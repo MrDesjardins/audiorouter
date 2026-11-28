@@ -81,5 +81,11 @@ was changed and no rollback of owner data is authorized.
 
 ## Next action
 
-Owner reviews the draft and outstanding M08 gates. Final publication is a
-separate human action under DIST-05; this draft remains unpublished.
+Owner explicitly requested publication on 2026-11-28. Rechecked the draft's
+15 assets and installer digest against the verified candidate, then published
+with `gh release edit v0.0.33 --draft=false --prerelease`. GitHub confirms
+isDraft false, isPrerelease true, publishedAt 2026-11-28T19:44:35Z.
+Published release: [v0.0.33](https://github.com/MrDesjardins/audiorouter/releases/tag/v0.0.33).
+This supersedes the draft-only status above; no assets were replaced and no
+open qualification gate was passed by publication. Next: the outstanding M08
+installer/trust/attended qualification tasks in human-gated-tasks.md.
