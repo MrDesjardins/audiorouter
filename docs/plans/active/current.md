@@ -67,6 +67,8 @@ in for them.
 
 ## Active plan index
 
+- [Release 0.0.33 draft and verification](release-0.0.33.md): unsigned app-only
+  draft created 2026-11-28; publication remains a separate human action.
 - [Human-gated tasks](human-gated-tasks.md)
 - [Frontend and app-only qualification](ui-app-qualification.md)
 - [Next app-only candidate integration](app-candidate-integration.md)
