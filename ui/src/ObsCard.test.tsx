@@ -156,7 +156,7 @@ describe("ObsCard", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Restore previous OBS settings" }));
     });
-    expect(screen.getByText("OBS is no longer connected")).toBeTruthy();
+    expect(screen.getByText("OBS is no longer connected.")).toBeTruthy();
   });
 
   it("refuses an updated backend preview whose starting value was not shown", async () => {

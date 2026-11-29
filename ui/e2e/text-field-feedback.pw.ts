@@ -19,7 +19,7 @@ const VALIDATED = [
   /^Application executable path$/,
   // Plug-in path and directory are checked by the backend (Inspect path, Scan directory); the route
   // harness has no backend for plug-ins, so their feedback is recorded in the Round entry, not tested.
-  /^Absolute plugin (path|directory)$/,
+  /^(Plugin file|Plugin folder)$/,
   /^(Session|Tool) name$/,
 ];
 /** Fields where any text is acceptable (a search, an identifier the backend looks up, read-only output). */

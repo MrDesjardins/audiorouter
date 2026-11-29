@@ -37,7 +37,7 @@ for (const theme of ["dark", "light", "high-contrast"]) {
       .getByRole("tablist", { name: "Right sidebar" })
       .getByRole("tab", { name: "Recording", exact: true })
       .click();
-    const input = page.getByRole("checkbox", { name: "TPDF dither", exact: true });
+    const input = page.getByRole("checkbox", { name: "Dither", exact: true });
     await input.scrollIntoViewIfNeeded();
     await expect(input).toHaveAccessibleDescription("On");
     const field = input.locator("xpath=ancestor::label[1]");

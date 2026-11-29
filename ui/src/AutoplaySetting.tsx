@@ -72,25 +72,28 @@ function StartupSetting({ toggle, invoke }: { toggle: StartupToggle; invoke?: In
       <h3 id={`${toggle.id}-heading`}>{tr(toggle.heading)}</h3>
       <div className="setting-toggle-row">
         <label className="autoplay-toggle">
-          <input
-            type="checkbox"
-            checked={enabled === true}
-            disabled={!invoke || enabled === null || busy}
-            aria-describedby={`${toggle.id}-state`}
-            aria-busy={busy}
-            onChange={(event) => void change(event.target.checked)}
-          />
-          {tr(toggle.label)}
+          <span className="setting-toggle-label">{tr(toggle.label)}</span>
+          <span className="setting-toggle-control">
+            <input
+              type="checkbox"
+              aria-label={tr(toggle.label)}
+              checked={enabled === true}
+              disabled={!invoke || enabled === null || busy}
+              aria-describedby={`${toggle.id}-state`}
+              aria-busy={busy}
+              onChange={(event) => void change(event.target.checked)}
+            />
+            <span className="setting-toggle-state" id={`${toggle.id}-state`} data-testid={`${toggle.id}-state`}>
+              {!invoke || loadFailed
+                ? tr("common.unavailable")
+                : enabled === null
+                  ? tr("common.loading")
+                  : enabled
+                    ? tr("common.on")
+                    : tr("common.off")}
+            </span>
+          </span>
         </label>
-        <span className="setting-toggle-state" id={`${toggle.id}-state`} data-testid={`${toggle.id}-state`}>
-          {!invoke || loadFailed
-            ? tr("common.unavailable")
-            : enabled === null
-              ? tr("common.loading")
-              : enabled
-                ? tr("common.on")
-                : tr("common.off")}
-        </span>
       </div>
       <p className="muted">{invoke ? tr(toggle.description) : tr("common.availableInDesktop")}</p>
       <p className="muted autoplay-message" role="status">

@@ -200,17 +200,20 @@ export function UpdatesPanel({
       </div>
       <div className="setting-toggle-row">
         <label className="updates-toggle">
-          <input
-            type="checkbox"
-            checked={enabled}
-            aria-describedby="update-check-state"
-            onChange={(event) => onChange(event.target.checked)}
-          />
-          {tr("updates.dailyCheck")}
+          <span className="setting-toggle-label">{tr("updates.dailyCheck")}</span>
+          <span className="setting-toggle-control">
+            <input
+              type="checkbox"
+              aria-label={tr("updates.dailyCheck")}
+              checked={enabled}
+              aria-describedby="update-check-state"
+              onChange={(event) => onChange(event.target.checked)}
+            />
+            <span className="setting-toggle-state" id="update-check-state">
+              {enabled ? tr("common.on") : tr("common.off")}
+            </span>
+          </span>
         </label>
-        <span className="setting-toggle-state" id="update-check-state">
-          {enabled ? tr("common.on") : tr("common.off")}
-        </span>
       </div>
       <label className="updates-channel">
         <span>{tr("updates.channelLabel")}</span>

@@ -9,10 +9,10 @@ test("Recorder UI creates real WAV, arms, pauses, resumes and finalizes syntheti
   await expect(page.getByRole("heading", { name: "Offline qualification", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Recording", exact: true }).click();
   const panel = page.locator(".right-workbench .recorder-actions");
-  await panel.getByLabel("Recorder ID", { exact: true }).fill("synthetic-take");
+  await panel.getByLabel("Recorder name", { exact: true }).fill("synthetic-take");
   await panel.getByLabel("Recorder format", { exact: true }).selectOption("wavFloat32");
-  await expect(panel.getByLabel("TPDF dither", { exact: true })).toBeDisabled();
-  await expect(panel.getByLabel("TPDF dither", { exact: true })).not.toBeChecked();
+  await expect(panel.getByLabel("Dither", { exact: true })).toBeDisabled();
+  await expect(panel.getByLabel("Dither", { exact: true })).not.toBeChecked();
   await panel.getByRole("button", { name: "Create recorder", exact: true }).click();
   await expect(panel).toContainText(/created|attached/i);
   const run = async (action: string, frame: number, state: string) => {

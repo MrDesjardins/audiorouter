@@ -235,6 +235,78 @@ export const crampedLayout = (
     { where, selector, inset, fit, rows },
   );
 
+// R32-02: no visible control may be covered by another element. At the centre of
+// each control, the topmost element must be the control or one of its descendants.
+// Returns failures plus how many controls were judged, so a test can require a
+// minimum sample and prove it is really auditing something.
+export const controlsCovered = (page: Page, where: string, scope = "body") =>
+  page.evaluate(
+    ([label, scopeSelector]) => {
+      const found: string[] = [];
+      let judged = 0;
+      const root = document.querySelector(scopeSelector) ?? document.body;
+      for (const element of root.querySelectorAll<HTMLElement>(
+        "button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]",
+      )) {
+        const box = element.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) continue;
+        const style = getComputedStyle(element);
+        if (style.visibility === "hidden" || Number(style.opacity) < 0.05) continue;
+        if ((element as HTMLButtonElement).disabled) continue;
+        if (element.closest("[aria-hidden=true], .react-flow__minimap")) continue;
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        judged += 1;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && (hit === element || element.contains(hit))) continue;
+        const name = (element.getAttribute("aria-label") || element.textContent?.trim() || element.className)
+          .toString()
+          .slice(0, 30);
+        const coveredBy = hit
+          ? (hit.getAttribute("aria-label") || hit.textContent?.trim() || hit.className || hit.tagName)
+              .toString()
+              .slice(0, 30)
+          : "nothing";
+        found.push(`${label}: "${name}" is covered by "${coveredBy}"`);
+      }
+      return { found, judged };
+    },
+    [where, scope] as const,
+  );
+
+// R32-06: a closed select shows only its selected option. Its text must fit the
+// field's content box minus the native arrow, or the label is cut off.
+export const clippedSelectText = (page: Page, where: string, scope = "body") =>
+  page.evaluate(
+    ([label, scopeSelector]) => {
+      const found: string[] = [];
+      const root = document.querySelector(scopeSelector) ?? document.body;
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return found;
+      for (const select of root.querySelectorAll<HTMLSelectElement>("select")) {
+        const box = select.getBoundingClientRect();
+        const style = getComputedStyle(select);
+        if (box.width === 0 || box.height === 0 || style.visibility === "hidden") continue;
+        if (select.closest("[aria-hidden=true], .react-flow__minimap")) continue;
+        const text = select.selectedOptions[0]?.textContent?.trim() ?? "";
+        if (!text) continue;
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const textWidth = ctx.measureText(text).width;
+        const paddingLeft = parseFloat(style.paddingLeft) || 0;
+        const paddingRight = parseFloat(style.paddingRight) || 0;
+        // Allow for the native drop-down arrow.
+        const available = select.clientWidth - paddingLeft - paddingRight - 20;
+        if (textWidth > available + 0.5) {
+          found.push(`${label}: "${text}" ${Math.round(textWidth)}>${Math.round(available)}`);
+        }
+      }
+      return found;
+    },
+    [where, scope] as const,
+  );
+
 // Inputs criterion: every visible field has an accessible name (label, aria-label or
 // aria-labelledby), so Narrator announces what it is for.
 export const unnamedFields = (page: Page, where: string) =>

@@ -5,21 +5,34 @@ import { demoSession } from "../src/fixtures";
 for (const theme of ["dark", "light", "high-contrast"]) {
   test(`notifications never cover the Properties panel in ${theme}`, async ({ page }) => {
     await page.addInitScript((theme) => localStorage.setItem("audiorouter.ui.theme", theme), theme);
-    for (const width of [1280, 1440, 1000]) {
-      await page.setViewportSize({ width, height: 720 });
+    // Side-by-side widths put the message left of the panel; stacked widths put it over the
+    // canvas. At every size the message must not cover the Properties panel (R32-16).
+    for (const { width, height } of [
+      { width: 1280, height: 720 },
+      { width: 1440, height: 720 },
+      { width: 1000, height: 720 },
+      { width: 900, height: 640 },
+      { width: 640, height: 690 },
+    ]) {
+      await page.setViewportSize({ width, height });
       await page.goto("/route-harness.html");
       await expect(page.getByTestId("canvas-readiness")).toHaveAttribute("data-ready", "true");
       // The demo route has an unfed node, so its warning is showing; removing a node adds a message.
       await page
         .getByTestId("rf__node-voice")
         .getByRole("button", { name: /^Delete / })
-        // Dispatched: at 1000 px this card runs past the canvas edge until panned, and placement is the point here.
+        // Dispatched: at narrow widths this card runs past the canvas edge until panned, and placement is the point here.
         .dispatchEvent("click");
       const message = page.locator(".global-action-message");
       await expect(message).toContainText("Choose Undo at the top");
       const panel = await page.locator(".right-workbench").boundingBox();
       const notifications = await page.locator(".workspace-notifications").boundingBox();
-      expect(notifications!.x + notifications!.width).toBeLessThanOrEqual(panel!.x);
+      const overlaps =
+        notifications!.x < panel!.x + panel!.width &&
+        panel!.x < notifications!.x + notifications!.width &&
+        notifications!.y < panel!.y + panel!.height &&
+        panel!.y < notifications!.y + notifications!.height;
+      expect(overlaps, `${width}x${height}: the message covers Properties`).toBe(false);
       expect(notifications!.x).toBeGreaterThanOrEqual(0);
     }
   });

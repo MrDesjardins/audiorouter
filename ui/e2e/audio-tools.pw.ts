@@ -893,9 +893,9 @@ test("workspace and recording tab fit desktop viewports without page scrolling",
   await page.getByRole("tab", { name: "Recording" }).click();
   await expect(page.getByRole("heading", { name: "Recording", exact: true })).toBeVisible();
   const recordingPanel = page.locator(".right-workbench");
-  await expect(recordingPanel.getByLabel("Recorder ID")).toHaveValue("voice-recording");
+  await expect(recordingPanel.getByLabel("Recorder name")).toHaveValue("voice-recording");
   await expect(recordingPanel.getByLabel("Recorder sample rate")).toHaveValue("48000");
-  const recorderIdBox = await recordingPanel.getByLabel("Recorder ID").boundingBox();
+  const recorderIdBox = await recordingPanel.getByLabel("Recorder name").boundingBox();
   const sampleRateBox = await recordingPanel.getByLabel("Recorder sample rate").boundingBox();
   expect(recorderIdBox && sampleRateBox && Math.abs(recorderIdBox.width - sampleRateBox.width)).toBeLessThan(1);
   await page.screenshot({ path: `${process.env.TEMP}/audiorouter-designer-review/recording-tab-current.png` });

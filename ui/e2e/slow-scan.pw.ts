@@ -13,7 +13,7 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     await page.goto("/route-harness.html");
     await openSettings(page, "Plug-ins");
     const panel = page.getByRole("region", { name: "Plugin scan", exact: true });
-    const directory = panel.getByRole("textbox", { name: "Absolute plugin directory", exact: true });
+    const directory = panel.getByRole("textbox", { name: "Plugin folder", exact: true });
     await directory.fill("C:\\Plugins");
     await panel.getByRole("button", { name: "Scan directory", exact: true }).click();
     await expect(panel).toHaveAttribute("aria-busy", "true");

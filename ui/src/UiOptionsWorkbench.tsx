@@ -175,7 +175,7 @@ export function UiOptionsWorkbench({
   return (
     <div className="ui-options">
       <section className="panel theme-options" aria-labelledby="theme-options-title">
-        <h3 id="theme-options-title">{tr("appearance.title")}</h3>
+        <h3 id="theme-options-title">{tr("appearance.sectionTitle")}</h3>
         <label>
           {tr("appearance.language")}
           <select

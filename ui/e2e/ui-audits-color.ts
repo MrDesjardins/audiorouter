@@ -288,10 +288,9 @@ export const focusRingContrast = async (page: Page, where: string, steps: number
       if (!outside || !inside) return { skipped: `${label}: ${name}` } as const;
       const ratios: number[] = [];
       if (style.outlineStyle === "auto") {
-        // The browser's own focus ring (summary, scrollable regions): two-tone by design so it stays
-        // visible on any backdrop, and its computed colour does not describe what is drawn. Judged
-        // as present; it is not the app's --focus-ring, which is a consistency matter, not contrast.
-        ratios.push(3);
+        // R32-15: the browser's own focus ring is no longer accepted. Summaries and focusable
+        // scrolling regions must show the app's --focus-ring, the same one every other control uses.
+        return { problem: `${label}: ${name} uses the browser focus ring, not the app ring` } as const;
       } else if (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 1) {
         const color = tools.parse(style.outlineColor);
         if (color) ratios.push(tools.worst(color, parseFloat(style.outlineOffset) >= 0 ? outside : inside));

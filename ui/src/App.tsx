@@ -4188,60 +4188,66 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   <span className="global-action-message-text" title={text}>
                     {text}
                   </span>
-                  {text && tone === "error" && <CopyErrorButton message={text} />}
-                  {!actionMessage && backend.connected && Boolean(snapshot?.status.quarantinedSessions?.length) && (
-                    <button type="button" className="secondary" onClick={() => setWorkbenchTab("sessionJson")}>
-                      {tm("g1.appOpenRecovery")}
-                    </button>
-                  )}
-                  {backend.connected && offersAction(actionMessage, "goToIssueNode") && firstIssueNode && (
-                    <button type="button" className="secondary" onClick={() => selectNodeProperties(firstIssueNode.id)}>
-                      {tm("appShell.goToTool", { name: firstIssueNode.name })}
-                    </button>
-                  )}
-                  {backend.connected && offersAction(actionMessage, "openStatus") && workbenchTab !== "status" && (
-                    <button type="button" className="secondary" onClick={() => setWorkbenchTab("status")}>
-                      {tm("g1.appOpenStatus")}
-                    </button>
-                  )}
-                  {backend.connected && offersAction(actionMessage, "openSession") && workbenchTab !== "session" && (
-                    <button type="button" className="secondary" onClick={() => setWorkbenchTab("session")}>
-                      {tm("g1.appOpenSession")}
-                    </button>
-                  )}
-                  {backend.connected && offersAction(actionMessage, "discardEdits") && routeChanged && (
-                    <button type="button" className="secondary" onClick={discardRouteEdits}>
-                      {tm("g1.appDiscardEdits")}
-                    </button>
-                  )}
-                  {backend.connected && offersAction(actionMessage, "olderEdits") && olderEdits && (
-                    <>
+                  <div className="global-action-message-actions">
+                    {text && tone === "error" && <CopyErrorButton message={text} />}
+                    {!actionMessage && backend.connected && Boolean(snapshot?.status.quarantinedSessions?.length) && (
+                      <button type="button" className="secondary" onClick={() => setWorkbenchTab("sessionJson")}>
+                        {tm("g1.appOpenRecovery")}
+                      </button>
+                    )}
+                    {backend.connected && offersAction(actionMessage, "goToIssueNode") && firstIssueNode && (
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() => {
-                          recordDraftChange({ ...olderEdits, revision: session.revision });
-                          setOlderEdits(null);
-                          setActionMessage(say("g1.appOlderBack"));
-                        }}
+                        onClick={() => selectNodeProperties(firstIssueNode.id)}
                       >
-                        {tm("g1.appUseMyEdits")}
+                        {tm("appShell.goToTool", { name: firstIssueNode.name })}
                       </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => {
-                          setOlderEdits(null);
-                          setActionMessage(null);
-                          void draftRecovery
-                            .forget()
-                            .catch(() => recordUiDiagnostic("Removing older unsaved edits failed"));
-                        }}
-                      >
-                        {tm("g1.appKeepSaved")}
+                    )}
+                    {backend.connected && offersAction(actionMessage, "openStatus") && workbenchTab !== "status" && (
+                      <button type="button" className="secondary" onClick={() => setWorkbenchTab("status")}>
+                        {tm("g1.appOpenStatus")}
                       </button>
-                    </>
-                  )}
+                    )}
+                    {backend.connected && offersAction(actionMessage, "openSession") && workbenchTab !== "session" && (
+                      <button type="button" className="secondary" onClick={() => setWorkbenchTab("session")}>
+                        {tm("g1.appOpenSession")}
+                      </button>
+                    )}
+                    {backend.connected && offersAction(actionMessage, "discardEdits") && routeChanged && (
+                      <button type="button" className="secondary" onClick={discardRouteEdits}>
+                        {tm("g1.appDiscardEdits")}
+                      </button>
+                    )}
+                    {backend.connected && offersAction(actionMessage, "olderEdits") && olderEdits && (
+                      <>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            recordDraftChange({ ...olderEdits, revision: session.revision });
+                            setOlderEdits(null);
+                            setActionMessage(say("g1.appOlderBack"));
+                          }}
+                        >
+                          {tm("g1.appUseMyEdits")}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setOlderEdits(null);
+                            setActionMessage(null);
+                            void draftRecovery
+                              .forget()
+                              .catch(() => recordUiDiagnostic("Removing older unsaved edits failed"));
+                          }}
+                        >
+                          {tm("g1.appKeepSaved")}
+                        </button>
+                      </>
+                    )}
+                  </div>
                   {backend.connected && actionMessage && (
                     <button
                       type="button"
@@ -4469,7 +4475,13 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   sessionFileContent={
                     // Its own boundary: the session picker and actions above
                     // must not wait for this lazily loaded section.
-                    <Suspense fallback={<p role="status">{m("workflowUi.loadingSessionFile")}</p>}>
+                    <Suspense
+                      fallback={
+                        <p role="status" className="panel-loading-placeholder">
+                          {m("workflowUi.loadingSessionFile")}
+                        </p>
+                      }
+                    >
                       <SessionFilePanel
                         backend={editorBackend}
                         session={session}
@@ -4624,7 +4636,13 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   recordingContent={recordingWorkbenchContent}
                   settingsContent={settingsWorkbenchContent}
                   savedVersionsContent={
-                    <Suspense fallback={<p role="status">{tm("g1.appLoadingHistory")}</p>}>
+                    <Suspense
+                      fallback={
+                        <p role="status" className="panel-loading-placeholder">
+                          {tm("g1.appLoadingHistory")}
+                        </p>
+                      }
+                    >
                       <ChangeHistory
                         backend={backend}
                         session={session}

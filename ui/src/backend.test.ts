@@ -100,6 +100,12 @@ describe("UI error formatting", () => {
     );
     plain(formatUiError(rpc('Json("expected value at line 1")', "someFutureCode"), "x"));
     expect(formatUiError(rpc("Play stopped", "someFutureCode"), "x")).toContain("Settings → Logs and support");
+    // A plain Error can still begin with a bare wire code; never show the code.
+    const rawRoot = formatUiError(new Error("invalidRoot C:\\plugins"), "Plugin scan failed");
+    expect(rawRoot).toBe(plainErrors().invalidRoot);
+    expect(rawRoot).not.toContain("invalidRoot");
+    // A normal sentence starting with a capital is not mistaken for a code.
+    expect(formatUiError(new Error("Other things changed"), "x")).toBe("Other things changed.");
     expect(plainSentence("")).toBe("Something went wrong.");
     expect(plainSentence("already a sentence!")).toBe("Already a sentence!");
   });
