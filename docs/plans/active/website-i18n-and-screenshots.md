@@ -172,6 +172,71 @@ Review checklist, applied page by page, with the findings recorded below:
   feature where it belongs (homepage card, tools.html, compare table, manual).
 - Check that `compare.html` rows are still accurate.
 
+#### Appeal review findings (2026-11-29)
+
+Read as a first-time visitor who uses Voicemeeter or Discord and is unsure.
+UI names were checked against `git show v0.0.33:ui/src/i18n/locales/en.json`
+(presets: `146b56af5`).
+
+What blocks a first try:
+
+1. The first screen never answers "is it free, is it safe, does it replace
+   Voicemeeter, does it work with Discord?". The facts are scattered: a badge row
+   in the hero, a one-word strip, the SmartScreen story only on `download.html`.
+2. No FAQ anywhere. The common doubts (SmartScreen, whether a virtual cable is
+   needed, Windows 11 only, what leaves the PC, how to uninstall) are spread over
+   five pages or not written.
+3. `download.html` puts the sponsorship block (two sections about a driver that
+   is not shipped) before the install steps. Left as the owner wrote it, but it
+   pushes "how do I install" below the fold. The steps stay; a FAQ link is added
+   at the top of the page.
+4. Nothing says plainly that a virtual cable is needed only to feed another
+   app's microphone (Discord, OBS), not for headphones, recording or app capture.
+5. `index.html` hero is a drawing (`hero-route.svg`); the real screenshot sits
+   below the fold in `#setup`. Task 2 replaces the visuals, so no change here.
+
+Missing (shipped but not on the site):
+
+6. Global Windows keybindings (start/stop, privacy mute, push-to-talk,
+   soundboard slots), the Soundboard keys in the manual, VST3 sidechain input,
+   Instrument tool and 32-bit plugins on `tools.html`, the Mic to Discord
+   starting route, stereo routes on 2-32 channel float32 devices, plainer lost-
+   device and out-of-range-number errors, assistant recording permission details
+   and `rename_session`, the three theme presets, and the live theme preview and
+   contrast-aware picker.
+7. No "recently added" pointer, so a returning visitor cannot see movement.
+
+Stale or inaccurate:
+
+8. `tools.html` says "all 36 visual guides"; the catalog has 39. The number is
+   dropped.
+9. `stream-deck.html` badge "Seven key actions"; the plugin manifest has eight
+   (Sound was added).
+10. "UI Options" tab (index `#themes`, manual `#themes`): the app's page is
+    Settings -> Appearance. Index `#languages` still hedges "In a build with
+    language support"; the language selector shipped in 0.0.31.
+11. VST wording says x64 only (index band, `tools.html#vst`, compare cards/rows);
+    0.0.30 added 32-bit plugins in their own workers. Recording formats read
+    "WAV or FLAC" on index, tools and manual, while the Recorder also writes MP3
+    (compare says so).
+12. `compare.html` "Several setups ... each saved to its own file": sessions live
+    in the app's database; file export is optional. `mcp.html` says "Open
+    AudioRouter -> MCP"; the app says Settings -> AI assistants (MCP).
+13. `apps.html` hero note "Needs AudioRouter 0.0.22 or later" is fine; the page
+    lacks the Mic to Discord shortcut.
+
+Filler / voice:
+
+14. "Shape your sound", "Build the sound you want", "More ways to take control"
+    headings and the duplicated "See AudioRouter in action" eyebrow and h2 say
+    little. The `.trust` strip repeats the hero facts. Reworded where touched; the
+    hero h1 and unrelated headings are left alone to avoid churn before translation.
+
+Not changed on purpose: sponsorship text on `download.html`, the "virtual cable
+is in development" lines on compare/download (they are honest and not a feature
+claim), the MIDI controllers row (still "not yet"), `#themes` image and gallery
+structure (Task 2).
+
 ### Task 4: French and Simplified Chinese pages
 
 1. Translate every page (D1) into `site/fr/` and `site/zh-hans/`, and the guide
@@ -299,6 +364,15 @@ hreflang entries (rerun `generate-social.mjs`).
   (wrap in `tr()`, add to both tables); French and Chinese text unreviewed by a native
   speaker (G1); the videos show the English app (noted on the Videos tab).
 
+### Task 3 result (2026-11-29)
+
+- Pages changed: index (new #first-questions, #recent; languages, themes, plugin and recording copy), download (new #faq with details/summary, Questions button), tools (#control cards, sidechain/32-bit/Instrument in #vst, MP3, no hard-coded guide count), manual (new #keybindings, Mic to Discord, Settings -> Appearance, presets, contrast picker, MP3), compare (plugin rows 32-bit, sessions row, Stream Deck and shortcuts row), apps (Mic to Discord shortcut), mcp (Settings path, recording permission, rename), stream-deck (Eight key actions), site.css (.faq only).
+- Evidence per claim: keybindings in v0.0.31 notes (merge 8f42bf8de, tags v0.0.31+); 'Add sidechain input', 'Also allow recordings', hotkey strings, goalTitleMicDiscord present in v0.0.33 en.json; sidechain and 32-bit plugins in v0.0.30 notes (2dfa32c74, 9f8d6ed37 in v0.0.30); out-of-range numbers aca46c500 in v0.0.28+; live theme preview, contrast picker, languages in v0.0.30/v0.0.31 notes; 2-32 channel float32, Mic to Discord, assistant recording, rename_session, device recovery in v0.0.33 notes; presets from 146b56af5 per D2 (no version number on the site); 8 Stream Deck actions from the plugin manifest; 14 voice presets, MP3, 64 nodes from code.
+- Dropped: Instrument 'MIDI keyboard' (hardware MIDI not qualified, only on-screen keyboard and assistant claimed), any VST2 sidechain claim (only VST3 stated), Donate, updater, driver, signing as features.
+- Privacy FAQ discloses the once-a-day GitHub release check (Settings -> New versions) so 'no telemetry' stays accurate.
+- Checks: generate-social, generate-csp (and --check), check-guides, check-i18n pass; node --test 44/44. Edge at 1280 and 360 px: no horizontal scroll, no script errors on index, download, tools, manual, compare, apps, mcp; new sections viewed. Stock Firefox headless screenshot of index at 1280 looks right. Server on 4187 stopped (curl: down).
+- Open for the owner: download.html still says signing is planned and sponsors fund a certificate for the driver, which sits oddly with the 2026-11-25 note that no certificate is being bought; left unchanged. check-csp-browser.mjs was not run for Task 3.
+
 ## Next action
 
-Task 2 (screenshots) or Task 3 (appeal review) on `feat/site-i18n-screenshots`; Tasks 1 and 2b are done. Task 4 fills `site/guide-content/{fr,zh-hans}/` for the other 38 tools and wraps the remaining animation labels.
+Task 3 is done (English). Next: Task 2 (screenshots; replace themes.svg and add the language gallery in #themes and #languages), then Task 4 translates the final English, including the new sections #first-questions, #recent, #faq, #control and #keybindings. Tasks 1, 2b and 3 are done.
