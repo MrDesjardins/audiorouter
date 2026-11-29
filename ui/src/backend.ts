@@ -191,7 +191,18 @@ export function formatUiError(error: unknown, fallback: string): string {
     )
   )
     return lostBackend();
-  if (!(error instanceof AudioRouterRpcError) || !error.data) return plainSentence(error.message);
+  if (!(error instanceof AudioRouterRpcError) || !error.data) {
+    // A plain Error can still carry a bare wire code first ("invalidRoot …").
+    // Show the localized sentence for it instead of the code. Wire codes are
+    // camelCase and start lowercase, so a normal sentence ("Play stopped") is
+    // not mistaken for one.
+    const leadingCode = /^([a-z][A-Za-z]+)\b/.exec(error.message.trim())?.[1];
+    if (leadingCode) {
+      const messages = plainErrors();
+      if (Object.hasOwn(messages, leadingCode)) return messages[leadingCode];
+    }
+    return plainSentence(error.message);
+  }
   // Already names the node and what to do there.
   if (error.data.code === "nodeNotReady") return plainSentence(error.message);
   const messages = plainErrors();

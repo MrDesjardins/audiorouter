@@ -165,19 +165,22 @@ export function StartupPanel({ backend }: { backend: UiBackend }) {
       </div>
       <div className="setting-toggle-row">
         <label className="autoplay-toggle">
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={!backend.connected || busy}
-            aria-describedby="startup-state"
-            aria-busy={busy}
-            onChange={(event) => void change(event.target.checked)}
-          />
-          {tr("settingsCopy.startupToggle")}
+          <span className="setting-toggle-label">{tr("settingsCopy.startupToggle")}</span>
+          <span className="setting-toggle-control">
+            <input
+              type="checkbox"
+              aria-label={tr("settingsCopy.startupToggle")}
+              checked={enabled}
+              disabled={!backend.connected || busy}
+              aria-describedby="startup-state"
+              aria-busy={busy}
+              onChange={(event) => void change(event.target.checked)}
+            />
+            <span className="setting-toggle-state" id="startup-state" data-testid="startup-state">
+              {stateLabel}
+            </span>
+          </span>
         </label>
-        <span className="setting-toggle-state" id="startup-state" data-testid="startup-state">
-          {stateLabel}
-        </span>
       </div>
       <p className="muted">
         {tr(backend.registerStartup ? "settingsCopy.startupNative" : "settingsCopy.startupPreview")}

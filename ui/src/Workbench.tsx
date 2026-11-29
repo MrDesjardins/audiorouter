@@ -784,7 +784,8 @@ export function Workbench({
         )}
         {tab === "status" && (
           <section className="workbench-page" role="tabpanel" {...panelProps}>
-            <h2>{tr("workbench.status")}</h2>
+            {/* The Status views tabs already name this page; a "Status" heading here
+                repeated the tab (R32-07). The panel's own "Readiness" heading follows. */}
             {statusContent}
           </section>
         )}

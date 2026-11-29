@@ -893,9 +893,9 @@ test("workspace and recording tab fit desktop viewports without page scrolling",
   await page.getByRole("tab", { name: "Recording" }).click();
   await expect(page.getByRole("heading", { name: "Recording", exact: true })).toBeVisible();
   const recordingPanel = page.locator(".right-workbench");
-  await expect(recordingPanel.getByLabel("Recorder ID")).toHaveValue("voice-recording");
+  await expect(recordingPanel.getByLabel("Recorder name")).toHaveValue("voice-recording");
   await expect(recordingPanel.getByLabel("Recorder sample rate")).toHaveValue("48000");
-  const recorderIdBox = await recordingPanel.getByLabel("Recorder ID").boundingBox();
+  const recorderIdBox = await recordingPanel.getByLabel("Recorder name").boundingBox();
   const sampleRateBox = await recordingPanel.getByLabel("Recorder sample rate").boundingBox();
   expect(recorderIdBox && sampleRateBox && Math.abs(recorderIdBox.width - sampleRateBox.width)).toBeLessThan(1);
   await page.screenshot({ path: `${process.env.TEMP}/audiorouter-designer-review/recording-tab-current.png` });
@@ -984,7 +984,7 @@ test("desktop workspace keeps task-focused tabs, MCP setup, and diagnostics reac
   await page.screenshot({ path: `${shotBase}/workspace-properties.png`, fullPage: false });
   await page.getByRole("tab", { name: "Session" }).click();
   for (const [tab, heading] of [
-    ["Status", "Status"],
+    ["Status", "Readiness"],
     ["Virtual Cables", "Virtual Cables"],
     ["Appearance", "Appearance"],
     ["Recording", "Recording"],

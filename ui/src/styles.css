@@ -90,6 +90,17 @@ button:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: -3px;
 }
+/* R32-15: a disclosure summary and a focusable region that scrolls get the app
+   ring, inset so the whole panel is not ringed with an outside outline. */
+summary:focus-visible,
+a:focus-visible,
+[role="tabpanel"]:focus-visible,
+[role="tablist"]:focus-visible,
+[tabindex="0"]:not(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
 .app-shell.app-startup {
   display: grid;
   place-items: center;
@@ -606,13 +617,22 @@ button:disabled {
   box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
 }
 .canvas-context-menu button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   width: 100%;
   border-color: transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   padding: 0.5rem 0.75rem;
   text-align: left;
+}
+.canvas-context-shortcut {
+  color: var(--text-soft);
+  font-family: var(--font-mono, var(--font-small));
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 .canvas-context-menu button:disabled {
   cursor: not-allowed;
@@ -1325,8 +1345,10 @@ button:disabled {
 .flow-node-delete {
   display: grid;
   place-items: center;
-  min-width: 1.75rem;
-  min-height: 1.75rem;
+  /* Keep a 24 px hit target at 60% fit without changing the card's
+     measured height as the canvas zooms. */
+  min-width: 2.5rem;
+  min-height: 2.5rem;
   flex: none;
   padding: 0;
   border: 0;
@@ -1549,6 +1571,15 @@ button:disabled {
 .workbench-page > p + .panel {
   margin-top: 0.75rem;
 }
+/* R32-13: a lazily loaded Session section reserves its space while it loads, so
+   the text does not jump when the real panel arrives. */
+.panel-loading-placeholder {
+  min-height: 6rem;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--text-sm);
+  font-family: var(--font-small);
+}
 /* A button row inside a panel keeps space from the text above and below it. */
 .panel > .actions {
   margin-block: 0.5rem;
@@ -1628,6 +1659,9 @@ button:disabled {
 .workbench-page .recorder-actions fieldset > label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Stack each caption above a full-width field (AGENTS UI conventions) so long
+     format labels are never cut off, even in French. */
+  grid-column: 1 / -1;
   gap: 0.25rem;
   min-width: 0;
   color: var(--text-soft);
@@ -6378,6 +6412,11 @@ input[aria-invalid="true"]:focus-visible {
     width: min(26rem, calc(100vw - var(--sidebar-width, 400px) - 4rem));
   }
 }
+@media (max-width: 900px) {
+  .workspace-notifications {
+    max-height: min(40vh, calc(100dvh - 4rem));
+  }
+}
 /* Only a message's buttons take the pointer, so canvas gestures still work underneath it. */
 .workspace-notifications > * {
   flex: 0 0 auto;
@@ -6432,11 +6471,29 @@ input[aria-invalid="true"]:focus-visible {
   grid-column: 1;
   grid-row: 1;
 }
-.global-action-message > button:not(.global-action-message-dismiss) {
+.global-action-message-actions {
   grid-column: 2 / -1;
-  justify-self: start;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.global-action-message-actions:empty {
+  display: none;
+}
+.global-action-message-actions button,
+.global-action-message-actions > .copy-error {
   max-width: 100%;
   white-space: normal;
+}
+/* The message itself takes no pointer events, so canvas gestures still work underneath it.
+   Every interactive child must opt back in, otherwise Copy error cannot be clicked. */
+.global-action-message-actions button,
+.global-action-message-actions textarea,
+.global-action-message-dismiss {
+  pointer-events: auto;
 }
 .global-action-message-dismiss {
   grid-column: 3;
@@ -8037,9 +8094,22 @@ input[type="color"] {
 .autoplay-toggle {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
+  width: 100%;
   color: var(--text-strong);
   font-size: var(--text-md);
+}
+.setting-toggle-label {
+  min-width: 0;
+}
+/* The switch and its On/Off word stay together; the word sits directly after
+   the switch instead of being pushed to the far edge of the row. */
+.setting-toggle-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
 }
 .setting-toggle-row {
   display: flex;
@@ -8055,11 +8125,12 @@ input[type="color"] {
   min-width: 0;
 }
 .setting-toggle-state {
-  flex: 0 0 6rem;
-  width: 6rem;
-  text-align: right;
+  flex: 0 0 auto;
+  min-width: 3ch;
+  text-align: left;
   color: var(--text-soft);
   font-size: var(--text-sm);
+  white-space: nowrap;
 }
 .boolean-field {
   display: grid;
@@ -9885,6 +9956,12 @@ button.danger {
 .right-workbench.settings-view > [role="tabpanel"] {
   padding: 1rem 1.5rem;
 }
+/* R32-11: a readable Settings column. Full-width fields stay full width within
+   it instead of stretching across a wide monitor. */
+.right-workbench.settings-view > .workbench-page,
+.right-workbench.settings-view > [role="tabpanel"] {
+  max-inline-size: 48rem;
+}
 @media (max-width: 760px) {
   .main-content.settings-open > .right-workbench {
     grid-template-columns: minmax(0, 1fr);
@@ -10321,11 +10398,11 @@ button.danger {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 .goal-card p {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--text-soft);
 }
 .goal-card-adds {
@@ -10425,7 +10502,7 @@ button.danger {
   display: flex;
   justify-content: space-between;
   margin: 4px 0 8px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -10470,7 +10547,7 @@ button.danger {
   gap: 6px;
   min-height: 36px;
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-soft);
 }
 .tool-compare-note > .icon {
@@ -10485,7 +10562,7 @@ button.danger {
 .tool-presets-message {
   min-height: 1.4em;
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--text-soft);
 }
 
@@ -10503,7 +10580,7 @@ button.danger {
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 .change-history-list li small {
   display: block;
@@ -10516,7 +10593,7 @@ button.danger {
 .change-history-message {
   min-height: 1.4em;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 /* Command palette */
@@ -10554,7 +10631,7 @@ button.danger {
   min-height: 36px;
   padding: 0 10px;
   border-radius: 7px;
-  font-size: 13.5px;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 .command-palette-item > span {
@@ -10565,7 +10642,7 @@ button.danger {
   min-width: 0;
   overflow: hidden;
   color: var(--text-soft);
-  font-size: 12px;
+  font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -10581,7 +10658,7 @@ button.danger {
   display: flex;
   justify-content: space-between;
   padding: 6px 10px 0;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--text-soft);
 }
 
@@ -10611,11 +10688,11 @@ button.danger {
 }
 .tour-coach h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 .tour-coach p {
   margin: 4px 0 10px;
-  font-size: 13px;
+  font-size: var(--type-help);
   color: var(--text-soft);
 }
 .tour-actions {

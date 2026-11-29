@@ -344,7 +344,8 @@ export function PluginToolsGroup({
         // Missing optional standard folders are normal. Other failures must
         // not be presented as a successful scan finding zero plugins.
         const text = error instanceof Error ? error.message : String(error);
-        if (!/invalidRoot|not found|does not exist/i.test(text)) failures.push(`${folder}: ${text}`);
+        if (!/invalidRoot|not found|does not exist/i.test(text))
+          failures.push(`${folder}: ${formatUiError(error, tr("g3Plug.folderUnreadable"))}`);
       }
     }
     const merged = [

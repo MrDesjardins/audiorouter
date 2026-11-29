@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatUiError } from "./backend";
 import { AppLogo } from "./appLogos";
 import type { ObsChangeRequest, ObsPreview, ObsStatus } from "@audiorouter/contracts";
 import { AppStateBadge } from "./AppsPanel";
@@ -23,8 +24,8 @@ const CHANGE_ERRORS = {
   connectionLost: "g2.obsErrLost",
 } as const satisfies Record<NonNullable<ObsStatus["lastChange"]["error"]>, MessageKey>;
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function errorText(error: unknown, fallback: string): string {
+  return formatUiError(error, fallback);
 }
 
 /** The steps to turn on OBS's WebSocket server, or a password field when OBS asks for one. */
@@ -42,7 +43,7 @@ function ConnectSteps({ status, actions }: { status: ObsStatus; actions: ObsActi
     actions
       .connect(pasted)
       .then(() => actions.poll())
-      .catch((reason: unknown) => setError(errorText(reason)))
+      .catch((reason: unknown) => setError(errorText(reason, tr("g2.obsFailed"))))
       .finally(() => setBusy(false));
   };
   return (
@@ -154,7 +155,7 @@ function FixDialog({
         onClose();
       })
       .catch((reason: unknown) => {
-        if (!cancelled.current) setError(errorText(reason));
+        if (!cancelled.current) setError(errorText(reason, tr("g2.obsNotComplete")));
       })
       .finally(() => {
         if (!cancelled.current) setBusy(false);
@@ -350,7 +351,7 @@ export function ObsCard({
               actions
                 .restore()
                 .then(() => actions.poll())
-                .catch((reason: unknown) => setRestoreError(errorText(reason)))
+                .catch((reason: unknown) => setRestoreError(errorText(reason, tr("g2.obsNotComplete"))))
                 .finally(() => setRestoring(false));
             }}
           >

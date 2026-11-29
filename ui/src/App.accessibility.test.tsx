@@ -904,7 +904,7 @@ describe("VB-Cable endpoint selection", () => {
     };
     await renderReady(<App backend={backend} />);
     await openSettingsPage("Plug-ins");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Absolute plugin directory" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "Plugin folder" }), {
       target: { value: "C:\\Plugins" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
@@ -955,7 +955,7 @@ describe("VB-Cable endpoint selection", () => {
     await renderReady(<App backend={backend} />);
     fireEvent.click(await screen.findByRole("button", { name: "Plugin (VST2/VST3)" }));
     const dialog = await screen.findByRole("dialog", { name: "Add a VST2/VST3 plugin" });
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Absolute plugin directory" }), {
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Plugin folder" }), {
       target: { value: "C:\\Plugins" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Scan directory" }));
@@ -1003,7 +1003,7 @@ describe("VB-Cable endpoint selection", () => {
     let dialog = await screen.findByRole("dialog", { name: "Add a VST2/VST3 plugin" });
     expect(within(dialog).getByText(/no vst2\/vst3 plugin is in this route/i)).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Absolute plugin directory" }), {
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Plugin folder" }), {
       target: { value: "C:\\Plugins" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Scan directory" }));
@@ -1029,7 +1029,7 @@ describe("VB-Cable endpoint selection", () => {
     opener.focus();
     fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog", { name: "Add a VST2/VST3 plugin" });
-    expect(document.activeElement).toBe(within(dialog).getByRole("textbox", { name: "Absolute plugin directory" }));
+    expect(document.activeElement).toBe(within(dialog).getByRole("textbox", { name: "Plugin folder" }));
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add a VST2/VST3 plugin" })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(opener));
@@ -1065,7 +1065,7 @@ describe("VB-Cable endpoint selection", () => {
     };
     await renderReady(<App backend={backend} />);
     await openSettingsPage("Plug-ins");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Absolute plugin directory" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "Plugin folder" }), {
       target: { value: "C:\\Plugins" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
@@ -1077,7 +1077,7 @@ describe("VB-Cable endpoint selection", () => {
     expect(screen.queryByText(/inspected C:\\Plugins\\one\.dll/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Inspect path" }));
     expect(await screen.findByText(/inspected C:\\Plugins\\two\.dll/)).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox", { name: "Absolute plugin path" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Plugin file" }), {
       target: { value: "C:\\Plugins\\manual.dll" },
     });
     expect(screen.queryByText(/inspected C:\\Plugins\\two\.dll/)).toBeNull();
@@ -1093,7 +1093,7 @@ describe("VB-Cable endpoint selection", () => {
     const scanPlugins = vi.fn(() => scanResult);
     await renderReady(<App backend={{ ...connectedPreviewBackend(), scanPlugins }} />);
     await openSettingsPage("Plug-ins");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Absolute plugin directory" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "Plugin folder" }), {
       target: { value: "C:\\Plugins" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
@@ -1112,7 +1112,7 @@ describe("VB-Cable endpoint selection", () => {
     const scanPlugins = vi.fn(() => scanResult);
     await renderReady(<App backend={{ ...connectedPreviewBackend(), scanPlugins }} />);
     await openSettingsPage("Plug-ins");
-    const directory = await screen.findByRole("textbox", { name: "Absolute plugin directory" });
+    const directory = await screen.findByRole("textbox", { name: "Plugin folder" });
     fireEvent.change(directory, { target: { value: "C:\\Plugins\\old" } });
     fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
     await screen.findByText("Scanning selected directory...");
@@ -2246,8 +2246,10 @@ describe("keyboard connection dialog", () => {
     const backend = { ...connectedPreviewBackend(), createRecorder };
     await renderReady(<App backend={backend} />);
     openTab("Recording");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Recorder ID" }), { target: { value: "voice-take" } });
-    const dither = screen.getByRole("checkbox", { name: "TPDF dither" });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Recorder name" }), {
+      target: { value: "voice-take" },
+    });
+    const dither = screen.getByRole("checkbox", { name: "Dither" });
     expect((dither as HTMLInputElement).checked).toBe(true);
     expect(document.getElementById(dither.getAttribute("aria-describedby") ?? "")?.textContent).toBe("On");
     fireEvent.click(dither);
@@ -2304,7 +2306,7 @@ describe("keyboard connection dialog", () => {
     fireEvent.change(await screen.findByRole("combobox", { name: "Recorder format" }), {
       target: { value: "wavFloat32" },
     });
-    const dither = screen.getByRole("checkbox", { name: "TPDF dither" }) as HTMLInputElement;
+    const dither = screen.getByRole("checkbox", { name: "Dither" }) as HTMLInputElement;
     expect(dither.checked).toBe(false);
     expect(dither.disabled).toBe(true);
     expect(await screen.findByText("Float32 output is not dithered.")).toBeTruthy();
@@ -2823,7 +2825,7 @@ describe("keyboard connection dialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Insert VST plugin" }));
 
     const pickerDialog = await screen.findByRole("dialog", { name: "Insert a VST2/VST3 plugin into this connection" });
-    fireEvent.change(within(pickerDialog).getByRole("textbox", { name: "Absolute plugin directory" }), {
+    fireEvent.change(within(pickerDialog).getByRole("textbox", { name: "Plugin folder" }), {
       target: { value: "C:\\Plugins" },
     });
     fireEvent.click(within(pickerDialog).getByRole("button", { name: "Scan directory" }));

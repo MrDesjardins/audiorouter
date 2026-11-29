@@ -3981,29 +3981,136 @@ export function SessionFlowCanvas({
               label={tr(contextMenu.kind === "node" ? "g4Canvas.toolActions" : "g4Canvas.canvasActions")}
               onClose={closeContextMenu}
             >
-              {contextMenu.kind === "node" ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  autoFocus
-                  onClick={() => {
-                    onCopyNode?.(contextMenu.nodeId);
-                    closeContextMenu();
-                  }}
-                >
-                  {tr("g4Canvas.copyTool")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  autoFocus
-                  disabled={!canEdit || !canPasteNode}
-                  onClick={() => pasteNode(contextMenu.flowPosition, contextMenu)}
-                >
-                  {tr("g4Canvas.pasteTool")}
-                </button>
-              )}
+              {contextMenu.kind === "node"
+                ? (() => {
+                    const id = contextMenu.nodeId;
+                    const close = () => closeContextMenu();
+                    const remove = () => {
+                      if (onRemoveNode) onRemoveNode(id);
+                      else
+                        globalThis.dispatchEvent(
+                          new CustomEvent("audiorouter:remove-node", { detail: { nodeId: id } }),
+                        );
+                    };
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          autoFocus
+                          onClick={() => {
+                            onCopyNode?.(id);
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.copyTool")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            Ctrl C
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!canEdit}
+                          onClick={() => {
+                            onDuplicateNode?.(id);
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.menuDuplicate")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            Ctrl D
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!canEdit}
+                          onClick={() => {
+                            onRenameNode?.(id);
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.menuRename")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            F2
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!canEdit}
+                          onClick={() => {
+                            remove();
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.menuDelete")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            Del
+                          </span>
+                        </button>
+                      </>
+                    );
+                  })()
+                : (() => {
+                    const close = () => closeContextMenu();
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          autoFocus
+                          disabled={!canEdit || !canPasteNode}
+                          onClick={() => pasteNode(contextMenu.flowPosition, contextMenu)}
+                        >
+                          {tr("g4Canvas.pasteTool")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            Ctrl V
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            if (onSelectItems)
+                              onSelectItems([...session.nodes.map((node) => node.id), ...groups.map((g) => g.id)]);
+                            else onSelectMany?.(session.nodes.map((node) => node.id));
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.menuSelectAll")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            Ctrl A
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            void flowInstanceRef.current?.fitView({ padding: "12%", duration: 0 });
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.menuFit")}
+                          <span className="canvas-context-shortcut" aria-hidden="true">
+                            Ctrl 0
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={session.nodes.length === 0}
+                          onClick={() => {
+                            tidyLayout();
+                            close();
+                          }}
+                        >
+                          {tr("g4Canvas.menuArrange")}
+                        </button>
+                      </>
+                    );
+                  })()}
             </CanvasContextMenu>
           )}
         </div>

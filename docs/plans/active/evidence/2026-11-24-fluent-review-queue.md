@@ -177,6 +177,19 @@ sortie/输出设备** for these keys. Other, older messages still use
    `« »`. The catalog uses the non-breaking-space convention where the text
    was written; confirm it renders as intended at 200 % zoom.
 
+## Plain-word wording changed on 2026-11-29 (Round 32, English only)
+
+The English values changed; the French and Simplified Chinese catalogs still
+carry the older jargon until a reviewer supplies new values for the same keys:
+
+- `recordingUi.recorderId`: "Recorder ID" → "Recorder name".
+- `recordingUi.dither`: "TPDF dither" → "Dither".
+- `g3Plug.absDir`: "Absolute plugin directory" → "Plugin folder".
+- `g3Plug.absPath`: "Absolute plugin path" → "Plugin file".
+- `g3Plug.enterDir` and `g3Plug.enterPath`: now say "Choose a folder/file on
+  this PC", not "Enter an absolute …".
+- `g3Plug.scanNote`: rewritten without `pluginScan` and "filesystem scan".
+
 ## Not in this queue
 
 Windows-owned dialogs, Narrator pronunciation, the packaged shell and the

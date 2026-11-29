@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Node } from "@audiorouter/contracts";
-import type { UiBackend, ProcessorResponse } from "./backend";
+import { formatUiError, type UiBackend, type ProcessorResponse } from "./backend";
 import { NumberField } from "./NumberField";
 import { useMessages } from "./i18n/useMessages";
 import type { MessageKey } from "./i18n/generated/messageKeys";
@@ -127,7 +127,7 @@ export function AdvancedEqEditor({
   const bands = useMemo(() => readBands(node.parameters), [node.parameters]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [response, setResponse] = useState<ProcessorResponse | null>(null);
-  const [responseError, setResponseError] = useState<string | null>(null);
+  const [responseError, setResponseError] = useState<unknown>(null);
   const [drag, setDrag] = useState<{
     index: number;
     frequencyHz: number;
@@ -178,7 +178,7 @@ export function AdvancedEqEditor({
         .catch((error) => {
           if (live) {
             setResponse(null);
-            setResponseError(String(error));
+            setResponseError(error);
           }
         });
     }, 90);
@@ -354,7 +354,11 @@ export function AdvancedEqEditor({
         })}
       </svg>
       <p role="status" className="muted advanced-eq-status">
-        {responseError ? tr("g5.eqUnavailable", { error: responseError }) : !response ? tr("g5.eqCalculating") : " "}
+        {responseError
+          ? tr("g5.eqUnavailable", { error: formatUiError(responseError, tr("g5.eqFailed")) })
+          : !response
+            ? tr("g5.eqCalculating")
+            : " "}
       </p>
       {selected && (
         <div className="advanced-eq-controls" key={selected.index}>
