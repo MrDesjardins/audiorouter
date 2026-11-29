@@ -82,3 +82,11 @@ The local 0.0.34 shell at `target/theme-presets-preview/audiorouter-shell.exe`
 loaded the final preset bundle in WebView2 on a private pipe and disposable
 profile. Its SHA-256 is
 `3918AF4E49B9502024FCAE067313995F1578745B4D3E64D278CA841998E30900`.
+
+PR #209's [Edge shard](https://github.com/MrDesjardins/audiorouter/actions/runs/46221527850/job/141217851031)
+failed because the custom-theme import/export test counted the original
+built-in choices. The assertion now checks the exact custom entries before
+and after deletion. Windows Edge passed all 12 cases in
+`workbench-organization.pw.ts` and `appearance-presets.pw.ts` together.
+The changed test also passed Prettier and ESLint. The desktop preview bytes
+are unchanged by this test correction.
