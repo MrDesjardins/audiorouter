@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CUSTOM_THEME } from "./customTheme";
+import { DEFAULT_CUSTOM_THEME, THEME_PRESETS } from "./customTheme";
 import {
   contrastForRequirement,
   contrastRequirementsFor,
@@ -17,6 +17,10 @@ describe("custom theme contrast", () => {
 
   it("finds nothing wrong with the starting theme", () => {
     expect(themeContrastWarnings(DEFAULT_CUSTOM_THEME)).toEqual([]);
+  });
+
+  it.each(Object.values(THEME_PRESETS))("checks the $theme.name preset", ({ theme }) => {
+    expect(themeContrastWarnings(theme)).toEqual([]);
   });
 
   it("checks error text on buttons, which sit on raised surfaces", () => {

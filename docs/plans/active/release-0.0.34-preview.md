@@ -63,3 +63,22 @@ corrected embedded CSS in native WebView2 with a disposable profile and private
 pipe. Its SHA-256 is
 `75DAF204DD792771CED3D408CE7146A285EFA906A094129A6795899C37D51310`.
 The original running preview stayed open during verification.
+
+## Additional appearance presets
+
+Add Neon Cyber Punk, Hacker and Golden Olive to the built-in Appearance picker
+(M05, UI-11, L10N-01). Reuse the custom palette renderer and existing theme
+preference. Verify selection, reload and the canvas and Properties surfaces in
+Edge. Roll back the preset entries and picker wiring together; stored unknown
+theme IDs fall back to Dark.
+
+Windows Edge passed all three preset selection/reload cases and the three
+existing canvas theme cases. The preset screenshots were checked on both the
+canvas and Properties. Twenty focused preference, custom theme and contrast
+tests passed, including the existing contrast rules for each preset. UI
+typecheck/build, lint, formatting, the three language catalogs and docs
+acceptance passed. Live audio was outside this presentation-only check.
+The local 0.0.34 shell at `target/theme-presets-preview/audiorouter-shell.exe`
+loaded the final preset bundle in WebView2 on a private pipe and disposable
+profile. Its SHA-256 is
+`3918AF4E49B9502024FCAE067313995F1578745B4D3E64D278CA841998E30900`.

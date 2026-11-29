@@ -913,6 +913,9 @@ export const ENGLISH_MESSAGES = {
     "themeDark": "Dark",
     "themeLight": "Light",
     "themeHighContrast": "High contrast",
+    "themeNeonCyberPunk": "Neon Cyber Punk",
+    "themeHacker": "Hacker",
+    "themeGoldenOlive": "Golden Olive",
     "language": "Language",
     "languageSystem": "System default",
     "languageHint": "AudioRouter switches language immediately. Device names, tool names and your own session names stay as they are."

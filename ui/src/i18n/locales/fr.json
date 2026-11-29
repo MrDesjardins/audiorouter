@@ -923,6 +923,9 @@
       "themeDark": "Sombre",
       "themeLight": "Clair",
       "themeHighContrast": "Contraste élevé",
+      "themeNeonCyberPunk": "Cyberpunk néon",
+      "themeHacker": "Hacker",
+      "themeGoldenOlive": "Olive dorée",
       "language": "Langue",
       "languageSystem": "Langue du système",
       "languageHint": "Le changement de langue est immédiat. Les noms des périphériques, des outils et de vos sessions sont conservés."

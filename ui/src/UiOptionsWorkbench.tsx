@@ -7,6 +7,7 @@ import {
   DEFAULT_CUSTOM_THEME,
   MAX_THEME_BYTES,
   THEME_COLORS,
+  THEME_PRESETS,
   addCustomTheme,
   deleteCustomTheme,
   parseCustomTheme,
@@ -208,6 +209,11 @@ export function UiOptionsWorkbench({
             <option value="dark">{tr("appearance.themeDark")}</option>
             <option value="light">{tr("appearance.themeLight")}</option>
             <option value="high-contrast">{tr("appearance.themeHighContrast")}</option>
+            {Object.entries(THEME_PRESETS).map(([id, preset]) => (
+              <option key={id} value={id}>
+                {tr(preset.label)}
+              </option>
+            ))}
             {customThemes.themes.map((entry) => (
               <option key={entry.id} value={CUSTOM_PREFIX + entry.id}>
                 {tr("g1.themeCustomSuffix", { name: entry.theme.name })}

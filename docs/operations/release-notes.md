@@ -4,6 +4,10 @@
 
 ## 0.0.34 — not yet released (unsigned app-only preview)
 
+- **Three new color themes.** Choose Neon Cyber Punk, Hacker, or Golden Olive
+  in Settings → Appearance. AudioRouter remembers your selection when you reopen it.
+- **Lighter canvas in Light mode.** The canvas keeps its pale gradient when
+  Windows uses a dark color scheme.
 - Recorder ownership and recovery are scoped to the saved session. The app
   surfaces recording failures and preserves legacy recording IDs during migration.
 - Comparison sessions restore correctly after failed saves. Retried requests
