@@ -120,7 +120,7 @@ Start-Transcript -LiteralPath (Join-Path $work ('transcript-' + (Get-Date -Forma
 # --- state: steps, results and the running step survive restarts ------------
 $done = [Collections.Generic.List[string]]::new()
 $results = [Collections.Generic.List[object]]::new()
-$state = [pscustomobject]@{ current = $null; crashed = $false; startedUtc = [DateTime]::UtcNow.ToString('o'); hostRows = 0 }
+$state = [pscustomobject]@{ current = $null; crashed = $false; startedUtc = [DateTime]::UtcNow.ToString('o'); hostRows = 0; hostWindows = @{}; hostWindowEnds = @{} }
 if ($Resume -and (Test-Path -LiteralPath $statePath)) {
     $saved = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
     foreach ($name in @($saved.done | ForEach-Object { $_ })) { $done.Add([string]$name) }
@@ -129,13 +129,24 @@ if ($Resume -and (Test-Path -LiteralPath $statePath)) {
     $state.crashed = [bool]$saved.crashed
     $state.startedUtc = $saved.startedUtc
     $state.hostRows = if ($null -ne $saved.hostRows) { [int]$saved.hostRows } else { 0 }
+    if ($saved.hostWindows) {
+        foreach ($entry in $saved.hostWindows.PSObject.Properties) {
+            $state.hostWindows[$entry.Name] = [int]$entry.Value
+        }
+    }
+    if ($saved.hostWindowEnds) {
+        foreach ($entry in $saved.hostWindowEnds.PSObject.Properties) {
+            $state.hostWindowEnds[$entry.Name] = [int]$entry.Value
+        }
+    }
     Write-Host "Resuming '$Session' after a restart; $($done.Count) steps already done." -ForegroundColor Cyan
 } elseif (Test-Path -LiteralPath $statePath) {
     Remove-Item -LiteralPath $statePath
 }
 function Save-State {
     [ordered]@{ session = $Session; done = @($done); results = @($results); current = $state.current
-        crashed = $state.crashed; startedUtc = $state.startedUtc; hostRows = $state.hostRows } |
+        crashed = $state.crashed; startedUtc = $state.startedUtc; hostRows = $state.hostRows
+        hostWindows = $state.hostWindows; hostWindowEnds = $state.hostWindowEnds } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $statePath -Encoding UTF8
     # Keep a copy on the shared folder after every step: a guest that hangs for
     # hours (the 2026-11-11 Verifier freeze) must not take the results with it.
@@ -207,8 +218,8 @@ function Read-HostLoadRows {
     try { return @(Get-HostLoadRows @(Get-Content -LiteralPath $Path -ErrorAction Stop)) } catch { return @() }
 }
 function Add-HostLoadResult {
-    param([string] $Name, [int] $From = 0, [string] $Note = '')
-    $window = Get-HostLoadWindow -Rows (Read-HostLoadRows) -From $From
+    param([string] $Name, [int] $From = 0, [string] $Note = '', [int] $To = 0)
+    $window = Get-HostLoadWindow -Rows (Read-HostLoadRows) -From $From -To $To
     $verdict = Get-HostLoadVerdict $window
     $detail = $verdict.Detail
     if ($Note) { $detail = "$detail; $Note" }
@@ -1453,7 +1464,14 @@ function Session-Round2([string] $P) {
         Add-Result "${P}round2 blocks" 'SKIP' 'the host-load sampler check did not pass, so no block was run and no driver result is claimed'
         return
     }
-    $processRows = @(Read-HostLoadRows).Count
+    # Persist window starts: a planned reboot resumes this function and skips
+    # finished steps. Replacing the starts then grades only the final tail.
+    # Legacy state has no boundaries; begin here rather than invent coverage.
+    if (-not $state.hostWindows.ContainsKey('runner')) {
+        $state.hostWindows['runner'] = @(Read-HostLoadRows).Count
+        Save-State
+    }
+    $processRows = $state.hostWindows['runner']
     $selected = @($Blocks -split ',')
     if ($selected -contains 'pause' -and -not $WithHostPause) {
         Step 'pause: skipped' { Add-Result 'pause: skipped' 'SKIP' 'the pause block needs -WithHostPause and the host watcher' }
@@ -1462,7 +1480,15 @@ function Session-Round2([string] $P) {
     if ($WithHostPause -and $selected -notcontains 'pause') { $selected = @('pause') + $selected }
     foreach ($block in @('ab', 'pause', 'pool', 'verifier', 'control', 'repro', 'live')) {
         if ($selected -notcontains $block) { continue }
-        $from = @(Read-HostLoadRows).Count
+        if (-not $state.hostWindows.ContainsKey($block)) {
+            $state.hostWindows[$block] = @(Read-HostLoadRows).Count
+            Save-State
+        }
+        $from = $state.hostWindows[$block]
+        if ($state.hostWindowEnds.ContainsKey($block)) {
+            Add-HostLoadResult "$block block" $from -To $state.hostWindowEnds[$block]
+            continue
+        }
         switch ($block) {
             'ab' { Block-Ab }
             'pause' { Block-Pause }
@@ -1472,7 +1498,9 @@ function Session-Round2([string] $P) {
             'control' { Block-Control }
             'repro' { Block-Repro }
         }
-        Add-HostLoadResult "$block block" $from
+        $state.hostWindowEnds[$block] = @(Read-HostLoadRows).Count
+        Save-State
+        Add-HostLoadResult "$block block" $from -To $state.hostWindowEnds[$block]
     }
     Add-HostLoadResult 'this runner process' $processRows
 }

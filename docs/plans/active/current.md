@@ -23,6 +23,14 @@ predate the fix; the 0.0.33 candidate includes it.
 
 ## Current priorities
 
+Owner-authorized driver continuation, night of 2026-11-28/29, ended with
+the VM and owned workloads stopped. [Campaign record](../archived/2026-11-29-driver-night.md):
+six-hour tagged pool and both fuzz controls passed; final short two-boot
+rehearsal was interrupted by a VM stall. Host-load windows now survive
+reboots with focused regressions and real guest evidence. Next: W1/D3
+frame-clock and live-update/restart decisions; continuity and long-run
+memory/signing gates remain open. Driver release remains gated.
+
 Owner requested the next non-driver work on 2026-11-27. Backend A5-A9 baseline
 investigation is in [recovery-state consistency](recovery-state-consistency.md);
 the owner approved all five repairs, now implemented and locally verified

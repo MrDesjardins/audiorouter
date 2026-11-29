@@ -12,7 +12,7 @@ function Assert-That([string] $Name, [bool] $Condition, [string] $Detail = '') {
 }
 
 # 1. Every script parses and is ASCII-only (PowerShell 5.1 reads BOM-less files as Windows-1252).
-foreach ($name in 'round2-support.ps1', 'round2-support.tests.ps1', 'round2-restart-render.ps1', 'round2-pause-watcher.ps1',
+foreach ($name in 'round2-support.ps1', 'round2-support.tests.ps1', 'round2-window.tests.ps1', 'round2-restart-render.ps1', 'round2-pause-watcher.ps1',
     'prepare-round2-bundle.ps1', 'run-stage-a.ps1', 'vm-checks.ps1', 'host-load.ps1', 'round2-host-preflight.ps1') {
     $path = Join-Path $PSScriptRoot $name
     $errors = $null
@@ -313,6 +313,9 @@ try {
     if (-not $sampler.HasExited) { Stop-Process -Id $sampler.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $sampleCsv -Force -ErrorAction SilentlyContinue
 }
+
+& (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'round2-window.tests.ps1')
+Assert-That 'runner: real window and state functions survive planned restarts' ($LASTEXITCODE -eq 0)
 
 if ($script:failures -gt 0) { Write-Host "`n$($script:failures) check(s) failed." -ForegroundColor Red; exit 1 }
 Write-Host "`nAll round-2 host checks passed."
