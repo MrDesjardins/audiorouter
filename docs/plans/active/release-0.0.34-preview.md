@@ -43,3 +43,23 @@ passed. Vite reported chunk-size and dependency module-directive warnings;
 the bundle completed and passed the packaged launch and restart checks.
 This metadata-only version bump leaves bundle splitting and dependency
 behavior as currently configured.
+
+## Light canvas correction
+
+The owner reported a black canvas in Light mode on the Windows 0.0.34 preview
+(M05, UI-02/UI-11). Reproduced in Edge with React Flow resolving its vendor
+background to #141414 under a dark color scheme. Keep the canvas wrapper in
+charge of the background, verify all three themes in Edge, and rebuild the
+embedded UI for the preview. Roll back the CSS and its browser regression
+together. Device and runtime behavior are outside this change.
+
+On Windows Edge, the regression first measured the covered surface as
+`rgb(20, 20, 20)`. After the fix, the React Flow container and grid are
+transparent in all three themes. The reviewed screenshots show the pale
+gradient in Light, slate in Dark, and black in High contrast. All three
+browser cases, UI build/typecheck, lint, format and docs acceptance passed.
+The rebuilt 0.0.34 shell in `target/light-canvas-preview/release` loaded the
+corrected embedded CSS in native WebView2 with a disposable profile and private
+pipe. Its SHA-256 is
+`75DAF204DD792771CED3D408CE7146A285EFA906A094129A6795899C37D51310`.
+The original running preview stayed open during verification.

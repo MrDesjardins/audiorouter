@@ -507,6 +507,8 @@ button:disabled {
 /* Fill the canvas even when the stacked layout gives it an automatic height
    plus a minimum. A percentage-height flex child otherwise collapses to 0. */
 .session-flow-canvas > .react-flow {
+  /* Let the canvas theme show through React Flow and its grid. */
+  --xy-background-color: transparent;
   /* React Flow supplies these three defaults inline. */
   position: absolute !important;
   inset: 0;
@@ -6216,7 +6218,7 @@ input[aria-invalid="true"]:focus-visible {
   background: #000;
 }
 .theme-light .session-flow-canvas {
-  background: radial-gradient(circle at 36% 18%, rgb(255 255 255 / 70%), transparent 30rem), #dfe5ec;
+  background: radial-gradient(ellipse at 36% 18%, #ffffff, transparent 80%), var(--ambient-bg);
   border-color: #b7c2d1;
   box-shadow: inset 0 1px 3px rgb(20 32 51 / 12%);
 }
