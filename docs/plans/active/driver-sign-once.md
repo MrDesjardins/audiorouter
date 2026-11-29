@@ -584,3 +584,22 @@ listed in D3 of the human-gated tasks.
 
 Requirement IDs: VCAB-24, VCAB-25 (A/B), VCAB-28 (pool), SEC-08 and VCAB-30 (Verifier),
 VDEV-09 (live update), NFR-02.
+
+### Night of 2026-11-27/28: results
+
+[Unattended night record](evidence/2026-11-28-unattended-driver-night.md):
+equal-start six-phase A/B completed, no comparative regression (23/24 valid
+tone runs); Verifier recovered from the long VM stall and both 30-minute
+fuzz rounds passed, with guest host-load matching still REVIEW. The
+sixteen-cable soak produced no valid hours and was paused at 07:02 under
+the all-segments-unusable stop rule. Session 3 has one failed route/probe
+exit and seven VM-correlated invalid completed segments, zero corruption
+recorded. The 10:30 final check confirmed the VM was saved and the test
+processes, host samplers and status reporter had exited. Continuity and
+hardware timing gates remain open.
+The failed segment was traced to both continuity tools exhausting their
+recording buffers after a roughly 97-second VM-wide gap. The prior rehearsal
+shows the same error after a roughly 120-second gap. See the linked record
+for timestamps, archive identity and the reproduced grader result. Next,
+reconcile the Verifier host/guest time windows and use an environment that
+can sustain real-time audio for continuity qualification.
