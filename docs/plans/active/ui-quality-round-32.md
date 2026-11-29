@@ -429,3 +429,8 @@ commit.
 - Next action: verify the hosted Edge shards and Quality gate on the repair
   commit. Local coverage used browser fixtures and did not run the full
   hosted matrix, a packaged app or attended hardware checks.
+
+The hosted run for `73f5877bd` passed all four Edge shards and the required
+Quality gate. PR #211 merged into `main` at `f13899355`. The saved local plan
+matched the first 346 lines of this file, and the committed copy also includes
+the execution and CI records. Continue with [Round 33](ui-quality-round-33.md).

@@ -88,6 +88,7 @@ in for them.
 
 - [Human-gated tasks](human-gated-tasks.md)
 - [Frontend and app-only qualification](ui-app-qualification.md)
+- [UI quality Round 33](ui-quality-round-33.md)
 - [Next app-only candidate integration](app-candidate-integration.md)
 - [One driver, signed once](driver-sign-once.md): cables, performance and stability before signing (accepted 2026-11-25, freeze 2027-01-24);
   its [W0 inventory](driver-irreversibility-inventory.md) is approved (driver edits still wait for D2), hours are collected with the [driver soak](../../operations/virtual-cable-soak.md)
