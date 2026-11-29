@@ -840,6 +840,9 @@
       "checkAgain": "Check again"
     },
     "topbar": {
+      "donation": "Donate",
+      "donationTitle": "Support AudioRouter through GitHub Sponsors (opens your browser)",
+      "donationUnavailable": "Couldn't open your browser. To donate, visit github.com/sponsors/MrDesjardins.",
       "skipNavigation": "Skip navigation",
       "skipToCanvas": "Skip to canvas",
       "skipToTools": "Skip to tools and settings",
@@ -1909,6 +1912,7 @@
       "pickHintHue": "Change the hue or saturation to find the passing side.",
       "pickOpen": "Open {{label}} color picker",
       "pickColor": "{{label}} color",
+      "pickHexError": "Use six hexadecimal digits, like #12ab34.",
       "pickPicker": "{{label}} color picker",
       "pickSquare": "{{label}} saturation and brightness. Use the arrow keys or the hex field.",
       "pickHue": "{{label}} hue",
@@ -3404,7 +3408,7 @@
       "addToRoute": "Add to route",
       "absPath": "Plugin file",
       "inspectPath": "Inspect path",
-      "scanNote": "Windows asks before AudioRouter reads a plugin folder. Picking a result only copies its path, and inspecting a plugin happens only when you ask. Loading the last scan does not read your disk again.",
+      "scanNote": "Scan directory reads the folder you select. Choosing a result fills in the file path. Use Inspect path to check that file. Load last scan uses the saved results.",
       "listUnavailable": "Plugin list unavailable.",
       "scanningStd": "Scanning standard plugin folders…",
       "notPermitted": "Plugin scanning is not permitted.",

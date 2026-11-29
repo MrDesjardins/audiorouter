@@ -100,12 +100,17 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     await shortcut.focus();
     await expect(draft.getByText(/Listening/)).toBeVisible();
     expect(await save.boundingBox()).toEqual(saveBeforeCapture);
+    await shortcut.dispatchEvent("keydown", { key: "Unidentified", code: "Unidentified", bubbles: true });
+    await expect(shortcut).toHaveAttribute("aria-invalid", "true");
+    await expect(shortcut).toHaveAccessibleDescription(/That key isn't supported/);
+    expect(await save.boundingBox()).toEqual(saveBeforeCapture);
     await page.keyboard.press("Tab");
     await expect(draft.getByLabel("Enabled", { exact: true })).toBeFocused();
     await expect(shortcut).toHaveValue("");
     await shortcut.focus();
     await shortcut.press("Control+Shift+m");
     await expect(shortcut).toHaveValue(/Control.*Shift.*M/);
+    await expect(shortcut).toHaveAttribute("aria-invalid", "false");
     await expect(draft.getByRole("button", { name: "Save keybinding" })).toBeEnabled();
     expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await panel.screenshot({ path: `../target/keybinding-ux/draft-${theme}.png` });

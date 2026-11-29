@@ -147,10 +147,12 @@ export function ThemeColorPicker({
   const tr = useMessages();
   const label = themeColorLabel(colorKey);
   const inputId = `theme-color-${colorKey}`;
+  const hexErrorId = `${inputId}-error`;
   const popoverId = `theme-color-picker-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const guidanceId = `${popoverId}-guidance`;
   const [hue, setHue] = useState(() => hexToHsv(value)?.h ?? 0);
   const [draft, setDraft] = useState(value);
+  const invalidHex = hexInput(draft) === null;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const squareRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -260,6 +262,8 @@ export function ThemeColorPicker({
           type="text"
           className={`theme-color-hex${highlighted ? " is-picker-target" : ""}`}
           aria-label={tr("g1.pickColor", { label })}
+          aria-invalid={invalidHex}
+          aria-describedby={invalidHex ? hexErrorId : undefined}
           value={draft}
           maxLength={7}
           spellCheck={false}
@@ -274,7 +278,7 @@ export function ThemeColorPicker({
             if (parsed) {
               setDraft(parsed);
               onChange(parsed);
-            } else setDraft(value);
+            }
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur();
@@ -285,6 +289,9 @@ export function ThemeColorPicker({
           }}
         />
       </div>
+      <small id={hexErrorId} className="field-rejection">
+        {invalidHex ? tr("g1.pickHexError") : ""}
+      </small>
       {open && (
         <div
           ref={popoverRef}

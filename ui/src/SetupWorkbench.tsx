@@ -16,6 +16,8 @@ export function SetupWorkbench({
   section,
   backend,
   devices,
+  devicesRefreshing,
+  devicesError,
   refreshDevices,
   setupSteps,
   cableRoute,
@@ -29,6 +31,8 @@ export function SetupWorkbench({
   section: "status" | "virtualCables";
   backend: UiBackend;
   devices: DeviceListItem[];
+  devicesRefreshing?: boolean;
+  devicesError?: string | null;
   refreshDevices: ({ announce }?: { announce?: boolean }) => void;
   setupSteps: SetupStep[];
   cableRoute?: DiagnosticsSnapshot["cableRoute"];
@@ -77,7 +81,13 @@ export function SetupWorkbench({
               onOpenFinding={onOpenFinding}
             />
           )}
-          <ThisPcDevices devices={devices} connected={backend.connected} onRefresh={() => refreshDevices()} />
+          <ThisPcDevices
+            devices={devices}
+            connected={backend.connected}
+            refreshing={devicesRefreshing}
+            error={devicesError}
+            onRefresh={() => refreshDevices()}
+          />
         </>
       ) : (
         <>

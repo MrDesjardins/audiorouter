@@ -174,3 +174,56 @@ reversible independently and require no data migration.
 Next action: add the failing badge and narrow-fit regressions from step 1.
 The badge repair must preserve the title row across status changes. The
 canvas repair must preserve Arrange/Undo geometry even when zoom changes.
+
+## Implementation pass
+
+The owner authorized work on the eight categories scored below 9. Start
+with R33-01 through R33-05, then exercise the remaining delayed actions
+and field validation. Use the matching CI backend for Windows browser
+checks while the desktop app is open. Check the three themes and locale
+layouts, and keep attended F1/F3/F4, I1 and guide playback evidence separate.
+Revert the frontend changes as a unit to roll back. No API or saved data
+changes are planned.
+
+- **Typography, spacing and buttons.** The Properties badge reserves a
+  wider slot for translated text. Canvas Delete uses a constant 48 CSS px
+  box and keeps a 24 px target on the tested 640 px fit. The six new
+  narrow-fit and French Properties cases failed before the repair. The
+  revised layout passed in the three themes, with Arrange/Undo and flag-row
+  stability checks. See `target/round-33-layout-before.log` and
+  `target/round-33-layout-after.log`.
+- **Consistency and clarity.** The shared Properties flag uses the same
+  switch grouping as Settings and reserves space for both On and Off.
+  Recorded the updated [silent Gain walkthrough](../../../site/assets/tool-guides/shared-flags.mp4)
+  at 720×1280. The shared manifest and generated guides are current, and
+  Firefox played the recording. Scan notes and Recorder labels were
+  updated in all three catalogs. Fluent review and I1 are still open.
+- **Inputs and errors.** Plug-in refusals now describe the affected input
+  and preserve the typed path and previous inventory. Hex entry retains
+  invalid text for correction, and shortcut capture associates an
+  unsupported-key message with the field. Browser checks exercise the
+  refused paths and stable slots. The Plug-ins refusal uses the isolated
+  browser fixture because the existing real-backend example excludes
+  filesystem scan and inspect methods.
+- **Loading and progress.** Pending session changes, saved-version restore,
+  recorder operations, device refresh, Setup check, Plug-ins Inspect, MCP
+  permission changes, update checks and API token replacement expose
+  progress and block repeats. A rejected recorder request keeps the last
+  confirmed state, while a backend-reported failed state still displays as
+  failed. Rename and Revert edits change only the draft, so the delayed
+  rename flow is exercised at Save and the delayed stored revert at
+  Go back to a saved version. The version check uses an injected rejection
+  and the API test uses the shell bridge fixture.
+
+Browser qualification ran the compiled Windows Edge fixture with retries
+disabled. The 105-scenario regression run passed
+(`target/round-33-implementation-edge.log`). After the final Plug-ins
+error adjustment, all 17 focused cases passed
+(`target/round-33-verified-edge.log`), as did the 12 matching real-backend
+cases (`target/round-33-verified-backend.log`). Vitest passed 1,217 tests
+(`target/round-33-verified-unit.log`). Typecheck, lint, format, localization,
+site, guide coverage, video checks and documentation validation passed.
+The local shell stayed open and no native build was started.
+F1/F3/F4, G-DM, fluent review, the five-person I1 study and I3 are the
+remaining attended or independent checks. Keep the accepted Round 33
+scorecard as the pre-repair baseline until the new build is re-graded.

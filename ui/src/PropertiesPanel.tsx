@@ -753,38 +753,40 @@ export function PropertiesPanel({
         <div className="inspector-grid">
           <div className="inspector-toggles">
             <div className="inspector-flag">
-              <label>
-                {tr("toolProperties.enabled")}
+              <label htmlFor={`${flagId}-enabled-switch`}>{tr("toolProperties.enabled")}</label>
+              <div className="setting-toggle-control">
                 <input
+                  id={`${flagId}-enabled-switch`}
                   type="checkbox"
                   checked={selectedNode.enabled}
                   aria-describedby={`${flagId}-enabled`}
                   disabled={!backend.connected || sessionActionBusy || graphBusy}
                   onChange={(event) => changeNodeFlag("enabled", event.target.checked)}
                 />
-              </label>
-              <span className="inspector-flag-state" id={`${flagId}-enabled`}>
-                <span aria-hidden="true">{tr("common.on")}</span>
-                <span aria-hidden="true">{tr("common.off")}</span>
-                <span>{tr(selectedNode.enabled ? "common.on" : "common.off")}</span>
-              </span>
+                <span className="inspector-flag-state" id={`${flagId}-enabled`}>
+                  <span aria-hidden="true">{tr("common.on")}</span>
+                  <span aria-hidden="true">{tr("common.off")}</span>
+                  <span>{tr(selectedNode.enabled ? "common.on" : "common.off")}</span>
+                </span>
+              </div>
             </div>
             <div className="inspector-flag">
-              <label>
-                {tr("toolProperties.bypass")}
+              <label htmlFor={`${flagId}-bypass-switch`}>{tr("toolProperties.bypass")}</label>
+              <div className="setting-toggle-control">
                 <input
+                  id={`${flagId}-bypass-switch`}
                   type="checkbox"
                   checked={selectedNode.bypass}
                   aria-describedby={`${flagId}-bypass`}
                   disabled={!backend.connected || sessionActionBusy || graphBusy}
                   onChange={(event) => changeNodeFlag("bypass", event.target.checked)}
                 />
-              </label>
-              <span className="inspector-flag-state" id={`${flagId}-bypass`}>
-                <span aria-hidden="true">{tr("common.on")}</span>
-                <span aria-hidden="true">{tr("common.off")}</span>
-                <span>{tr(selectedNode.bypass ? "common.on" : "common.off")}</span>
-              </span>
+                <span className="inspector-flag-state" id={`${flagId}-bypass`}>
+                  <span aria-hidden="true">{tr("common.on")}</span>
+                  <span aria-hidden="true">{tr("common.off")}</span>
+                  <span>{tr(selectedNode.bypass ? "common.on" : "common.off")}</span>
+                </span>
+              </div>
             </div>
           </div>
           <EqSpectrumContext.Provider

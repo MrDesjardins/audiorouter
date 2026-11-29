@@ -20,10 +20,14 @@ const ROLE_LABELS: Record<string, MessageKey> = {
 export function ThisPcDevices({
   devices,
   connected,
+  refreshing = false,
+  error,
   onRefresh,
 }: {
   devices: DeviceListItem[];
   connected: boolean;
+  refreshing?: boolean;
+  error?: string | null;
   onRefresh: () => void;
 }) {
   const tr = useMessages();
@@ -88,11 +92,22 @@ export function ThisPcDevices({
     <section className="panel this-pc-devices" aria-labelledby="this-pc-devices-heading">
       <div className="section-heading">
         <h3 id="this-pc-devices-heading">{tr("devices.heading")}</h3>
-        <button type="button" className="secondary" onClick={onRefresh} disabled={!connected}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={onRefresh}
+          disabled={!connected || refreshing}
+          aria-busy={refreshing}
+        >
           {tr("devices.refresh")}
         </button>
       </div>
       <p className="muted">{tr("devices.help")}</p>
+      <div className="action-feedback-slot">
+        <p role="status">
+          {refreshing ? tr("g1.appRefreshingEndpoints") : error ? tr("g1.appRefreshFailed", { message: error }) : ""}
+        </p>
+      </div>
       {group("capture", tr("devices.inputs"))}
       {group("render", tr("devices.outputs"))}
       {inactive > 0 && <p className="muted">{tr("devices.inactive", { count: inactive })}</p>}

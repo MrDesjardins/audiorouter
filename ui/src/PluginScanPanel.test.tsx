@@ -11,6 +11,32 @@ afterEach(async () => {
   await applyLanguage("en");
 });
 
+it("associates folder and file refusals with the submitted fields and keeps both inputs", async () => {
+  const backend = {
+    ...createDisconnectedBackend(demoSession),
+    connected: true,
+    scanPlugins: vi.fn().mockRejectedValue(new Error("invalidRoot: test fixture")),
+    inspectPlugin: vi
+      .fn()
+      .mockResolvedValue({ path: "C:/Plugins/missing.vst3", errorCode: "missing", error: "missing" }),
+  };
+  render(<PluginScanPanel backend={backend} />);
+  const folder = screen.getByLabelText<HTMLInputElement>("Plugin folder");
+  const file = screen.getByLabelText<HTMLInputElement>("Plugin file");
+  fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
+  expect(folder.getAttribute("aria-invalid")).toBe("true");
+  expect(document.getElementById(folder.getAttribute("aria-describedby")!)?.textContent).toMatch(/Choose a folder/);
+  fireEvent.change(folder, { target: { value: "C:/Missing" } });
+  fireEvent.change(file, { target: { value: "C:/Plugins/missing.vst3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
+  await waitFor(() => expect(folder.getAttribute("aria-invalid")).toBe("true"));
+  fireEvent.click(screen.getByRole("button", { name: "Inspect path" }));
+  await waitFor(() => expect(file.getAttribute("aria-invalid")).toBe("true"));
+  expect(folder.value).toBe("C:/Missing");
+  expect(file.value).toBe("C:/Plugins/missing.vst3");
+  expect(document.getElementById(file.getAttribute("aria-describedby")!)?.textContent).not.toBe("missing");
+});
+
 it("reports failed standard scans instead of claiming zero plugins were found", async () => {
   const backend = {
     ...createDisconnectedBackend(demoSession),

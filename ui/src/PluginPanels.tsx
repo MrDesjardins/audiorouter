@@ -4,13 +4,28 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 import { useMessages } from "./i18n/useMessages";
 import type { MethodResult, Node } from "@audiorouter/contracts";
-import { infoMessage, say, type UiMessage } from "./actionMessage";
-import { formatUiError, uiError, type UiBackend } from "./backend";
+import { AudioRouterRpcError } from "@audiorouter/contracts";
+import { errorMessage, infoMessage, say, type UiMessage } from "./actionMessage";
+import { formatUiError, plainErrors, uiError, type UiBackend } from "./backend";
 import { pluginCatalog, STANDARD_PLUGIN_FOLDERS, SUPPORTED_PLUGIN_COMPATIBILITY } from "./draft";
 import { uiIdempotencyKey } from "./idempotency";
 import { PanelMessage } from "./PanelMessage";
 import { BooleanField } from "./BooleanField";
 import { endLibraryDrag, startPluginDrag } from "./libraryDrag";
+
+const pluginErrorCode = (error: unknown) =>
+  error instanceof AudioRouterRpcError
+    ? error.data?.code
+    : error instanceof Error
+      ? /^([a-z][A-Za-z]+)\b/.exec(error.message)?.[1]
+      : undefined;
+const invalidPluginFile = (code: string | null | undefined) =>
+  code === "outsideConfiguredRoot" ||
+  code === "unsupportedExtension" ||
+  code === "missing" ||
+  code === "tooLarge" ||
+  code === "notPe" ||
+  code === "unsupportedArchitecture";
 
 export function PluginScanPanel({
   backend,
@@ -28,6 +43,10 @@ export function PluginScanPanel({
   const [inspection, setInspection] = useState<import("@audiorouter/contracts").PluginScanEntry | null>(null);
   const [message, setMessage] = useState<UiMessage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [folderError, setFolderError] = useState("");
+  const [fileError, setFileError] = useState("");
+  const folderErrorId = `${headingId}-folder-error`;
+  const fileErrorId = `${headingId}-file-error`;
   const requestGeneration = useRef(0);
   const directoryRef = useRef("");
   const inspectionPathRef = useRef("");
@@ -35,15 +54,28 @@ export function PluginScanPanel({
     directoryRef.current = directory;
     inspectionPathRef.current = inspectionPath;
   }, [directory, inspectionPath]);
+  const rejectFolder = () => {
+    setFolderError(tr("g3Plug.enterDir"));
+    setMessage(null);
+  };
+  const reportFolderFailure = (error: unknown, fallback: string) => {
+    if (pluginErrorCode(error) === "invalidRoot") {
+      setFolderError(formatUiError(error, fallback));
+      setMessage(null);
+    } else {
+      setMessage(uiError(error, fallback));
+    }
+  };
   const scan = async (shellPath?: string) => {
+    if (busy || !backend.connected) return;
     if (!directory.trim()) {
-      setMessage(say("g3Plug.enterDir"));
+      rejectFolder();
       return;
     }
-    if (busy || !backend.connected) return;
     const requestedDirectory = directory.trim();
     const request = ++requestGeneration.current;
     setBusy(true);
+    setFolderError("");
     setMessage(say("g3Plug.scanning"));
     try {
       const next = shellPath
@@ -53,28 +85,27 @@ export function PluginScanPanel({
         setResult(next);
         setInspection(null);
         setInspectionPath("");
+        setFileError("");
         setMessage(say(shellPath ? "g3Plug.shellChecked" : "g3Plug.scanDone"));
       }
     } catch (error) {
-      if (request === requestGeneration.current) {
-        setResult(null);
-        setInspection(null);
-        setInspectionPath("");
-        setMessage(uiError(error, tr("g3Plug.scanUnavailable")));
+      if (request === requestGeneration.current && directoryRef.current.trim() === requestedDirectory) {
+        reportFolderFailure(error, tr("g3Plug.scanUnavailable"));
       }
     } finally {
       if (request === requestGeneration.current) setBusy(false);
     }
   };
   const list = async () => {
+    if (busy || !backend.connected) return;
     if (!directory.trim()) {
-      setMessage(say("g3Plug.enterDir"));
+      rejectFolder();
       return;
     }
-    if (busy || !backend.connected) return;
     const requestedDirectory = directory.trim();
     const request = ++requestGeneration.current;
     setBusy(true);
+    setFolderError("");
     setMessage(say("g3Plug.loadingLast"));
     try {
       const next = await backend.listPlugins(requestedDirectory);
@@ -82,53 +113,72 @@ export function PluginScanPanel({
         setResult(next);
         setInspection(null);
         setInspectionPath("");
+        setFileError("");
         setMessage(say("g3Plug.loadedLast"));
       }
     } catch (error) {
-      if (request === requestGeneration.current) {
-        setResult(null);
-        setInspection(null);
-        setInspectionPath("");
-        setMessage(uiError(error, tr("g3Plug.inventoryUnavailable")));
+      if (request === requestGeneration.current && directoryRef.current.trim() === requestedDirectory) {
+        reportFolderFailure(error, tr("g3Plug.inventoryUnavailable"));
       }
     } finally {
       if (request === requestGeneration.current) setBusy(false);
     }
   };
   const inspect = async () => {
+    if (busy || !backend.connected) return;
     if (!inspectionPath.trim()) {
-      setMessage(say("g3Plug.enterPath"));
+      setFileError(tr("g3Plug.enterPath"));
+      setMessage(null);
       return;
     }
-    if (busy || !backend.connected) return;
     const requestedPath = inspectionPath.trim();
     const request = ++requestGeneration.current;
     setBusy(true);
+    setFileError("");
     setMessage(say("g3Plug.inspecting"));
     try {
       const next = await backend.inspectPlugin(requestedPath);
       if (request === requestGeneration.current && inspectionPathRef.current.trim() === requestedPath) {
+        if (next.error || next.errorCode) {
+          const messages = plainErrors();
+          const reason =
+            next.errorCode && Object.hasOwn(messages, next.errorCode)
+              ? messages[next.errorCode]
+              : tr("g3Plug.inspectUnavailable");
+          if (invalidPluginFile(next.errorCode)) {
+            setFileError(reason);
+            setMessage(null);
+          } else {
+            setMessage(errorMessage(next.error ? formatUiError(new Error(next.error), reason) : reason));
+          }
+          return;
+        }
         setInspection(next);
         setMessage(say("g3Plug.inspectDone"));
       }
     } catch (error) {
-      if (request === requestGeneration.current) {
-        setInspection(null);
-        setMessage(uiError(error, tr("g3Plug.inspectUnavailable")));
+      if (request === requestGeneration.current && inspectionPathRef.current.trim() === requestedPath) {
+        if (invalidPluginFile(pluginErrorCode(error))) {
+          setFileError(formatUiError(error, tr("g3Plug.inspectUnavailable")));
+          setMessage(null);
+        } else {
+          setMessage(uiError(error, tr("g3Plug.inspectUnavailable")));
+        }
       }
     } finally {
       if (request === requestGeneration.current) setBusy(false);
     }
   };
   const retry = async () => {
+    if (busy || !backend.connected) return;
     if (!directory.trim()) {
-      setMessage(say("g3Plug.enterDir"));
+      rejectFolder();
       return;
     }
-    if (busy || !backend.connected) return;
     const requestedDirectory = directory.trim();
     const request = ++requestGeneration.current;
     setBusy(true);
+    setFolderError("");
     setMessage(say("g3Plug.retrying"));
     try {
       const next = await backend.retryPlugins(requestedDirectory, uiIdempotencyKey("plugins-retry"));
@@ -136,14 +186,12 @@ export function PluginScanPanel({
         setResult(next);
         setInspection(null);
         setInspectionPath("");
+        setFileError("");
         setMessage(say("g3Plug.retryDone"));
       }
     } catch (error) {
-      if (request === requestGeneration.current) {
-        setResult(null);
-        setInspection(null);
-        setInspectionPath("");
-        setMessage(uiError(error, tr("g3Plug.retryUnavailable")));
+      if (request === requestGeneration.current && directoryRef.current.trim() === requestedDirectory) {
+        reportFolderFailure(error, tr("g3Plug.retryUnavailable"));
       }
     } finally {
       if (request === requestGeneration.current) setBusy(false);
@@ -152,6 +200,7 @@ export function PluginScanPanel({
   const selectInspectionPath = (path: string) => {
     setInspectionPath(path);
     setInspection(null);
+    setFileError("");
     setMessage(say("g3Plug.selectedPath"));
   };
   const addToDraft = (entry: import("@audiorouter/contracts").PluginScanEntry) => {
@@ -173,11 +222,20 @@ export function PluginScanPanel({
         {tr("g3Plug.absDir")}
         <input
           aria-label={tr("g3Plug.absDir")}
+          aria-invalid={!!folderError}
+          aria-describedby={folderError ? folderErrorId : undefined}
           value={directory}
-          onChange={(event) => setDirectory(event.target.value)}
+          onChange={(event) => {
+            setDirectory(event.target.value);
+            setFolderError("");
+            setMessage(null);
+          }}
           disabled={!backend.connected}
           placeholder="C:\Plugins"
         />
+        <small className="field-rejection" id={folderErrorId} aria-live="polite">
+          {folderError}
+        </small>
       </label>
       <div className="actions">
         <button type="button" className="secondary" onClick={() => void scan()} disabled={!backend.connected || busy}>
@@ -261,14 +319,21 @@ export function PluginScanPanel({
         {tr("g3Plug.absPath")}
         <input
           aria-label={tr("g3Plug.absPath")}
+          aria-invalid={!!fileError}
+          aria-describedby={fileError ? fileErrorId : undefined}
           value={inspectionPath}
           onChange={(event) => {
             setInspectionPath(event.target.value);
             setInspection(null);
+            setFileError("");
+            setMessage(null);
           }}
           disabled={!backend.connected}
           placeholder="C:\Plugins\effect.vst3 or effect.dll"
         />
+        <small className="field-rejection" id={fileErrorId} aria-live="polite">
+          {fileError}
+        </small>
       </label>
       <button type="button" className="secondary" onClick={() => void inspect()} disabled={!backend.connected || busy}>
         {tr("g3Plug.inspectPath")}
@@ -280,7 +345,9 @@ export function PluginScanPanel({
             : `${inspection.errorCode ?? tr("g3Plug.unknown")}: ${inspection.error ?? tr("g3Plug.inspectFailed")}`}
         </p>
       )}
-      <PanelMessage message={message} />
+      <div className="action-feedback-slot">
+        <PanelMessage message={message} />
+      </div>
       <p className="muted">{tr("g3Plug.scanNote")}</p>
     </section>
   );

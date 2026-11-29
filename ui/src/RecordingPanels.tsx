@@ -140,7 +140,6 @@ export function RecorderActions({
       // A recorder that reports `failed` is a failure, whatever language its label is in.
       setMessage(result.state === "failed" ? withTone(updated, "error") : updated);
     } catch (error) {
-      setState("failed");
       setMessage(uiError(error, tr("recordingUi.actionError")));
     } finally {
       setBusy(false);
@@ -172,7 +171,7 @@ export function RecorderActions({
           ))}
         </select>
       </label>
-      <fieldset disabled={!connected}>
+      <fieldset disabled={!connected || busy} aria-busy={busy}>
         <legend>{tr("recordingUi.setup")}</legend>
         <label>
           {tr("recordingUi.recorderId")}
@@ -246,7 +245,7 @@ export function RecorderActions({
           disabled={!connected}
         />
       </label>
-      <div className="actions">
+      <div className="actions" aria-busy={busy}>
         <button
           type="button"
           className="secondary"
@@ -255,7 +254,7 @@ export function RecorderActions({
               backend.armRecorder(sessionId, uiIdempotencyKey("recorder-arm"), selectedRecorderNodeId || undefined),
             )
           }
-          disabled={!connected}
+          disabled={!connected || busy}
         >
           {tr("recordingUi.arm")}
         </button>
@@ -272,7 +271,7 @@ export function RecorderActions({
               ),
             )
           }
-          disabled={!connected || !validFrame}
+          disabled={!connected || busy || !validFrame}
         >
           {tr("recordingUi.start")}
         </button>
@@ -289,7 +288,7 @@ export function RecorderActions({
               ),
             )
           }
-          disabled={!connected || !validFrame}
+          disabled={!connected || busy || !validFrame}
         >
           {tr("recordingUi.pause")}
         </button>
@@ -306,7 +305,7 @@ export function RecorderActions({
               ),
             )
           }
-          disabled={!connected || !validFrame}
+          disabled={!connected || busy || !validFrame}
         >
           {tr("recordingUi.resume")}
         </button>
@@ -323,7 +322,7 @@ export function RecorderActions({
               ),
             )
           }
-          disabled={!connected || !validFrame}
+          disabled={!connected || busy || !validFrame}
         >
           {tr("recordingUi.split")}
         </button>
@@ -340,12 +339,14 @@ export function RecorderActions({
               ),
             )
           }
-          disabled={!connected || !validFrame}
+          disabled={!connected || busy || !validFrame}
         >
           {tr("recordingUi.stop")}
         </button>
       </div>
-      {message && <PanelMessage message={message} />}
+      <div className="action-feedback-slot">
+        <PanelMessage message={message} />
+      </div>
       {nodeId && (
         <p className="muted" role="status">
           {tr("recordingUi.attached", { id: nodeId })}

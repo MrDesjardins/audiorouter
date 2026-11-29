@@ -1072,17 +1072,19 @@ describe("VB-Cable endpoint selection", () => {
     const selections = await screen.findAllByRole("button", { name: "Select for inspection" });
     fireEvent.click(selections[0]);
     fireEvent.click(screen.getByRole("button", { name: "Inspect path" }));
-    expect(await screen.findByText(/inspected C:\\Plugins\\one\.dll/)).toBeTruthy();
+    expect(await screen.findByText(/inspected C:\\Plugins\\one\.dll/i)).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Select for inspection" })[1]);
-    expect(screen.queryByText(/inspected C:\\Plugins\\one\.dll/)).toBeNull();
+    expect(screen.queryByText(/inspected C:\\Plugins\\one\.dll/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Inspect path" }));
-    expect(await screen.findByText(/inspected C:\\Plugins\\two\.dll/)).toBeTruthy();
+    expect(await screen.findByText(/inspected C:\\Plugins\\two\.dll/i)).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Plugin file" }), {
       target: { value: "C:\\Plugins\\manual.dll" },
     });
-    expect(screen.queryByText(/inspected C:\\Plugins\\two\.dll/)).toBeNull();
+    expect(screen.queryByText(/inspected C:\\Plugins\\two\.dll/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
-    expect(screen.queryByText(/inspected C:\\Plugins\\two\.dll/)).toBeNull();
+    expect(screen.queryByText(/inspected C:\\Plugins\\two\.dll/i)).toBeNull();
+    expect(await screen.findByText("Refresh failed.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Select for inspection" })).toHaveLength(2);
   });
 
   it("prevents duplicate plugin scans while the first scan is pending", async () => {
@@ -2347,7 +2349,7 @@ describe("keyboard connection dialog", () => {
     expect(screen.queryByText("Backend last frame: 480")).toBeNull();
   });
 
-  it("shows a failed recorder state when a lifecycle operation is rejected", async () => {
+  it("reports a rejected recorder action and keeps the last confirmed state", async () => {
     const backend = {
       ...connectedPreviewBackend(),
       armRecorder: async () => {
@@ -2357,9 +2359,12 @@ describe("keyboard connection dialog", () => {
     await renderReady(<App backend={backend} />);
     openTab("Recording");
     const panel = await screen.findByRole("region", { name: "Recorder" });
+    const state = await within(panel).findByText("idle", { exact: true });
     fireEvent.click(within(panel).getByRole("button", { name: "Arm" }));
-    await waitFor(() => expect(within(panel).getByText("failed")).toBeTruthy());
-    expect(within(panel).getByText("Disk full.")).toBeTruthy();
+    const rejection = await within(panel).findByRole("alert");
+    expect(rejection.textContent).toContain("Disk full.");
+    expect(state.textContent).toBe("idle");
+    expect((within(panel).getByRole("button", { name: "Arm" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("prevents duplicate recorder lifecycle actions while one is pending", async () => {

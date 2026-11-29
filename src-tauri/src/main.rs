@@ -594,17 +594,16 @@ fn open_sound_settings() -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn open_release_page(tag: String) -> Result<(), String> {
-    let url = release_page_url(&tag).ok_or("Not an AudioRouter release tag")?;
+/// Open one of AudioRouter's own fixed web pages in the default browser.
+fn open_fixed_url(url: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows::core::{w, PCWSTR};
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
         let wide = url.encode_utf16().chain(Some(0)).collect::<Vec<_>>();
-        // SAFETY: only this repository's release URL for a validated numeric tag is
-        // opened. Both strings are NUL-terminated and stay alive throughout
+        // SAFETY: callers pass only AudioRouter's own fixed or validated https
+        // URLs. Both strings are NUL-terminated and stay alive throughout
         // ShellExecuteW; no user-controlled command, path or argument is passed.
         let result = unsafe {
             ShellExecuteW(
@@ -623,6 +622,21 @@ fn open_release_page(tag: String) -> Result<(), String> {
     #[cfg(not(windows))]
     let _ = url;
     Ok(())
+}
+
+#[tauri::command]
+fn open_release_page(tag: String) -> Result<(), String> {
+    let url = release_page_url(&tag).ok_or("Not an AudioRouter release tag")?;
+    open_fixed_url(&url)
+}
+
+/// Where donations go: GitHub Sponsors, the channel named in `.github/FUNDING.yml`.
+const DONATION_URL: &str = "https://github.com/sponsors/MrDesjardins";
+
+/// Open AudioRouter's donation page in the default browser.
+#[tauri::command]
+fn open_donation_page() -> Result<(), String> {
+    open_fixed_url(DONATION_URL)
 }
 
 /// Open one documented tool in the user's default browser.
@@ -2782,6 +2796,7 @@ fn main() {
             http_api_control,
             http_api_addresses,
             open_release_page,
+            open_donation_page,
             open_sound_settings,
             open_tool_guide,
             open_plugin_editor,
@@ -3132,6 +3147,20 @@ mod tests {
         ] {
             assert_eq!(release_page_url(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn donation_page_is_the_sponsors_account_named_in_funding_yml() {
+        let funding = include_str!("../../.github/FUNDING.yml");
+        let account = funding
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("github: ["))
+            .and_then(|rest| rest.strip_suffix(']'))
+            .expect("FUNDING.yml names a GitHub Sponsors account");
+        assert_eq!(
+            DONATION_URL,
+            format!("https://github.com/sponsors/{account}")
+        );
     }
 
     /// Only the sign-in registration's own argument starts without a window;

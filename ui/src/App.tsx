@@ -47,6 +47,7 @@ import { humanizeNodeKind } from "./canvasNodeKinds";
 import { useWorkbenchStatus } from "./useWorkbenchStatus";
 import { useRecordingActions } from "./useRecordingActions";
 import { VersionLine } from "./UpdateNotice";
+import { openDonationPage } from "./donation";
 import { isAutomatedHarness, noNetworkUpdateFetcher, updateCheckEnabled, useUpdateCheck } from "./updateCheck";
 import {
   formatUiError,
@@ -404,7 +405,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   const [renderEndpointId, setRenderEndpointId] = useState(
     () => readEndpointBindingHint(demoSession.id).renderEndpointId ?? "",
   );
-  const [, setDevicesError] = useState<string | null>(null);
+  const [devicesError, setDevicesError] = useState<string | null>(null);
+  const [devicesRefreshing, setDevicesRefreshing] = useState(false);
+  const devicesRefreshingRef = useRef(false);
   const [applicationsError, setApplicationsError] = useState<string | null>(null);
   const [recordingsError, setRecordingsError] = useState<string | null>(null);
   const [metadataTitles, setMetadataTitles] = useState<Record<string, string>>({});
@@ -742,7 +745,10 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     applicationFollowUp.current = window.setTimeout(readApplications, APP_USAGE_FOLLOW_UP_MS);
   };
   const refreshDevices = ({ announce = true }: { announce?: boolean } = {}) => {
+    if (announce && devicesRefreshingRef.current) return;
     const generation = ++deviceRefreshGeneration.current;
+    devicesRefreshingRef.current = true;
+    setDevicesRefreshing(true);
     if (announce) setActionMessage(say("g1.appRefreshingEndpoints"));
     void backend
       .listDevices()
@@ -760,10 +766,14 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       })
       .catch((error) => {
         if (generation !== deviceRefreshGeneration.current) return;
-        setDevices([]);
         const message = formatUiError(error, "Device inventory unavailable");
         setDevicesError(message);
         if (announce) setActionMessage(say("g1.appRefreshFailed", { message }));
+      })
+      .finally(() => {
+        if (generation !== deviceRefreshGeneration.current) return;
+        devicesRefreshingRef.current = false;
+        setDevicesRefreshing(false);
       });
   };
   const refreshSessions = () => {
@@ -3613,6 +3623,8 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       runningSessionIds={snapshot?.status.activeSessionIds ?? []}
       backend={backend}
       devices={devices}
+      devicesRefreshing={devicesRefreshing}
+      devicesError={devicesError}
       refreshDevices={refreshDevices}
       setupSteps={setupSteps}
       sessions={availableSessions}
@@ -3999,7 +4011,17 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
           </nav>
           <header className="topbar">
             <div>
-              <VersionLine update={availableUpdate} />
+              <div className="header-version-actions">
+                <VersionLine update={availableUpdate} />
+                <button
+                  type="button"
+                  className="secondary header-donation"
+                  title={m("topbar.donationTitle")}
+                  onClick={() => openDonationPage(() => setActionMessage(say("topbar.donationUnavailable")))}
+                >
+                  {m("topbar.donation")}
+                </button>
+              </div>
               <h1>
                 <button
                   type="button"
@@ -4521,6 +4543,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   librarySearch={librarySearch}
                   onLibrarySearch={(value) => setLibrarySearch(value.slice(0, 80))}
                   onNewSession={() => void createSession()}
+                  sessionBusy={sessionCrudBusyState}
                   onDuplicate={() => void duplicateSession()}
                   onDelete={() => void deleteSession()}
                   onDiscard={discardRouteEdits}
