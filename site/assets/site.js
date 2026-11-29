@@ -51,3 +51,28 @@ if(gateDemo&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!navigator
   const start=()=>gateDemo.play().catch(()=>{});
   if("IntersectionObserver" in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();start()}},{threshold:0.25});observer.observe(gateDemo)}else start();
 }
+
+// Screenshot galleries: the markup lists plain links to each image (what visitors without script see).
+// Script turns them into toggle buttons that swap one image whose frame has a fixed aspect ratio.
+// Button text, alt text and the group label all come from the page, so translated pages need no script change.
+document.querySelectorAll("[data-shots]").forEach(gallery=>{
+  const image=gallery.querySelector("[data-shots-image]"),group=gallery.querySelector(".shots-choices");
+  if(!image||!group)return;
+  let current=0;
+  const buttons=[...group.querySelectorAll("a[data-shot-alt]")].map((link,index)=>{
+    const button=document.createElement("button");
+    button.type="button";button.className=link.className;button.textContent=link.textContent;
+    button.dataset.src=link.getAttribute("href");button.dataset.shotAlt=link.dataset.shotAlt;
+    if(link.lang)button.lang=link.lang;
+    button.setAttribute("aria-pressed",String(index===0));
+    button.addEventListener("click",()=>{
+      current=index;
+      buttons.forEach((other,i)=>other.setAttribute("aria-pressed",String(i===index)));
+      const load=new Image();
+      const show=()=>{if(current!==index)return;image.src=button.dataset.src;image.alt=button.dataset.shotAlt};
+      load.onload=show;load.onerror=show;load.src=button.dataset.src;
+    });
+    link.replaceWith(button);
+    return button;
+  });
+});

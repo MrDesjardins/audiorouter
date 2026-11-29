@@ -44,6 +44,33 @@ The gallery and limitations are recorded in
 plugin configuration overviews silent, and qualify every audible change with
 the production renderer. Site deployment remains the normal human merge step.
 
+## App screenshots
+
+`assets/screens/` holds eight WebP screenshots of the real main window (1600 x 1000):
+`app-{en,fr,zh-hans}-dark` and English in `light`, `high-contrast`, `neon-cyber-punk`,
+`hacker` and `golden-olive`. The homepage shows them in two galleries (`#theme-shots`
+in `#themes`, `#language-shots` in `#languages`). In the markup each choice is a plain
+link with `data-shot-alt`; `site.js` turns the links into toggle buttons and swaps one
+image inside a fixed-ratio frame. Button text, alt text and the group label come from
+the page, so translated pages only translate the markup.
+
+Regenerate them from the repository root (the shell app does not need to be stopped;
+the generator uses the Playwright harness and its own `e2e_backend` process, no pipe):
+
+1. `cargo build -p audiorouter-control --example e2e_backend` (Playwright does not
+   build it).
+2. In PowerShell, `cd ui`, then
+   `$env:AUDIOROUTER_SITE_SHOTS='1'; $env:AUDIOROUTER_SITE_SHOTS_DIR="$env:TEMP\shots"; npx playwright test e2e/site-screenshots.pw.ts; Remove-Item Env:AUDIOROUTER_SITE_SHOTS, Env:AUDIOROUTER_SITE_SHOTS_DIR`.
+   Without the variable the spec is skipped. Without `AUDIOROUTER_SITE_SHOTS_DIR` it
+   writes PNG files straight into `site/assets/screens/`.
+3. Convert every PNG and keep only the WebP files in the repository:
+   `ffmpeg -i app-en-dark.png -c:v libwebp -quality 82 site/assets/screens/app-en-dark.webp`
+   (each should stay under about 250 KB).
+4. Look at every image: no clipped pills, no English left in the French and Chinese
+   shots, no error toasts. The scene is built in `ui/e2e/site-screenshots.pw.ts`
+   (route names are given per language there; builders are shared with the README
+   screenshots in `ui/e2e/shot-scenes.ts`).
+
 ## Publish
 
 ### Content Security Policy
