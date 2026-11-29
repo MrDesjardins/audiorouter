@@ -369,6 +369,33 @@ fn scanned_vst2_node(
     Ok((plugin_node, fingerprint.to_owned()))
 }
 
+fn probe_recorder_action(
+    control: &mut audiorouter_control::ControlPlane,
+    session_id: &audiorouter_domain::EntityId,
+    method: &str,
+    frame: Option<u64>,
+) -> std::result::Result<(), String> {
+    let mut params = serde_json::json!({
+        "sessionId": session_id.as_str(),
+        "nodeId": "recorder",
+        "idempotencyKey": format!("probe-{method}"),
+    });
+    if let Some(frame) = frame {
+        params["frame"] = serde_json::json!(frame);
+    }
+    let response = control.dispatch(audiorouter_protocol::JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(serde_json::json!(method)),
+        method: method.into(),
+        params: Some(params),
+    });
+    match (response.result, response.error) {
+        (_, Some(error)) => Err(format!("{method}: {}", error.message)),
+        (Some(_), None) => Ok(()),
+        (None, None) => Err(format!("{method}: missing result")),
+    }
+}
+
 fn adapter_control_route(
     duration_ms: u64,
     capture_id: &str,
@@ -634,12 +661,8 @@ fn adapter_control_route(
             },
         )
         .map_err(|error| format!("recorder creation: {error:?}"))?;
-    control
-        .control_recorder_node(&EntityId::new("recorder"), "recorders.arm", None)
-        .map_err(|error| format!("recorder arm: {error:?}"))?;
-    control
-        .control_recorder_node(&EntityId::new("recorder"), "recorders.start", Some(0))
-        .map_err(|error| format!("recorder start: {error:?}"))?;
+    probe_recorder_action(&mut control, &session_id, "recorders.arm", None)?;
+    probe_recorder_action(&mut control, &session_id, "recorders.start", Some(0))?;
     control
         .attach_native_endpoint_worker(session_id.clone(), worker)
         .map_err(|error| format!("worker attach: {error:?}"))?;
@@ -713,13 +736,12 @@ fn adapter_control_route(
     } else {
         None
     };
-    control
-        .control_recorder_node(
-            &EntityId::new("recorder"),
-            "recorders.stop",
-            Some(captured_frames.max(128)),
-        )
-        .map_err(|error| format!("recorder stop: {error:?}"))?;
+    probe_recorder_action(
+        &mut control,
+        &session_id,
+        "recorders.stop",
+        Some(captured_frames.max(128)),
+    )?;
     control
         .session_stop(&session_id)
         .map_err(|error| format!("session stop: {error:?}"))?;

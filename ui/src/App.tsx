@@ -7,8 +7,10 @@ import { SessionSwitchDialog } from "./SessionSwitchDialog";
 import { SidechainReplaceDialog } from "./SidechainReplaceDialog";
 import {
   customThemeStyle,
+  isThemePreset,
   readCustomThemeLibrary,
   selectedCustomTheme,
+  THEME_PRESETS,
   writeCustomThemeLibrary,
   type CustomThemeLibrary,
 } from "./customTheme";
@@ -455,10 +457,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   };
   // "custom" with no saved custom theme (all deleted) shows the dark theme.
   const activeCustomTheme = theme === "custom" ? (selectedCustomTheme(customThemes)?.theme ?? null) : null;
-  const themeClassName = activeCustomTheme
-    ? `theme-${activeCustomTheme.base} theme-custom`
+  const palette = isThemePreset(theme) ? THEME_PRESETS[theme].theme : activeCustomTheme;
+  const themeClassName = palette
+    ? `theme-${palette.base} theme-custom`
     : `theme-${theme === "custom" ? "dark" : theme}`;
-  const themeStyle = activeCustomTheme ? customThemeStyle(activeCustomTheme) : undefined;
+  const themeStyle = palette ? customThemeStyle(palette) : undefined;
   const [flowAnimation, setFlowAnimation] = useState<FlowAnimationMode>(() =>
     readFlowAnimation(optionalLocalStorage()),
   );

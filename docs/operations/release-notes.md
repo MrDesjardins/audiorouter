@@ -2,7 +2,23 @@
 
 ## Unreleased
 
-## 0.0.33 — not yet released (unsigned experimental preview)
+## 0.0.34 — not yet released (unsigned app-only preview)
+
+- **Three new color themes.** Choose Neon Cyber Punk, Hacker, or Golden Olive
+  in Settings → Appearance. AudioRouter remembers your selection when you reopen it.
+- **Lighter canvas in Light mode.** The canvas keeps its pale gradient when
+  Windows uses a dark color scheme.
+- **Version checks work in the Windows app.** The desktop window can reach
+  AudioRouter's public release list again.
+- Recorder ownership and recovery are scoped to the saved session. The app
+  surfaces recording failures and preserves legacy recording IDs during migration.
+- Comparison sessions restore correctly after failed saves. Retried requests
+  keep the existing comparison state consistent.
+- Known issue: the French device status can overflow its pill in Properties.
+- The database moves to schema v5. Keep the pre-upgrade backup if you need to
+  return to a build that supports schema v4 only.
+
+### Also included from the unpublished 0.0.33 preview
 
 - **Assistants can record, if you allow it.** In Settings > Connected clients,
   tick "Also allow recordings" when you authorize a client. That client (for

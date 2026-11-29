@@ -69,6 +69,84 @@ export const DEFAULT_CUSTOM_THEME: CustomTheme = {
   },
 };
 const KEY = "audiorouter.ui.custom-theme";
+
+export const THEME_PRESETS = {
+  "neon-cyber-punk": {
+    label: "appearance.themeNeonCyberPunk",
+    theme: {
+      ...DEFAULT_CUSTOM_THEME,
+      name: "Neon Cyber Punk",
+      colors: {
+        ...DEFAULT_CUSTOM_THEME.colors,
+        background: "#130c23",
+        surface: "#231538",
+        raised: "#34204b",
+        border: "#765592",
+        text: "#fff2ff",
+        muted: "#d4bbeb",
+        accent: "#55efff",
+        signal: "#d988ff",
+        highlight: "#ff70d9",
+        plugin: "#f5a4ff",
+        input: "#55efff",
+        output: "#ff70d9",
+      },
+    },
+  },
+  hacker: {
+    label: "appearance.themeHacker",
+    theme: {
+      ...DEFAULT_CUSTOM_THEME,
+      name: "Hacker",
+      colors: {
+        ...DEFAULT_CUSTOM_THEME.colors,
+        background: "#0a140e",
+        surface: "#132419",
+        raised: "#1c3424",
+        border: "#52795d",
+        text: "#effff0",
+        muted: "#afcbb3",
+        accent: "#95f5a3",
+        signal: "#64d983",
+        highlight: "#b3fa75",
+        plugin: "#b8e5a5",
+        input: "#72e5c3",
+        output: "#b3fa75",
+      },
+    },
+  },
+  "golden-olive": {
+    label: "appearance.themeGoldenOlive",
+    theme: {
+      ...DEFAULT_CUSTOM_THEME,
+      base: "light",
+      name: "Golden Olive",
+      colors: {
+        background: "#e5dec5",
+        surface: "#f7f3e4",
+        raised: "#eee8d4",
+        border: "#8a805a",
+        text: "#302e1b",
+        muted: "#60593b",
+        accent: "#4e5c29",
+        signal: "#835619",
+        highlight: "#d0a150",
+        success: "#3d5d2c",
+        danger: "#8b372e",
+        plugin: "#694a72",
+        input: "#425f4e",
+        output: "#835619",
+      },
+    },
+  },
+} satisfies Record<string, { label: MessageKey; theme: CustomTheme }>;
+
+export type ThemePreset = keyof typeof THEME_PRESETS;
+
+export function isThemePreset(value: unknown): value is ThemePreset {
+  return typeof value === "string" && Object.hasOwn(THEME_PRESETS, value);
+}
+
 export const MAX_THEME_BYTES = 32 * 1024;
 
 export function parseCustomTheme(text: string): CustomTheme {

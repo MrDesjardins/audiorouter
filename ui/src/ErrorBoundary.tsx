@@ -2,6 +2,7 @@ import { Component, useState, type ErrorInfo, type ReactNode } from "react";
 import { browserDiagnosticStorage } from "./clientDiagnostics";
 import { tx } from "./i18n";
 import { readTheme } from "./preferences";
+import { customThemeStyle, isThemePreset, THEME_PRESETS } from "./customTheme";
 
 /** Keeps an error's name safe to show and to store as a diagnostic. */
 export function safeErrorName(error: unknown): string {
@@ -96,9 +97,12 @@ export function RootRecoveryPanel({ onPrivacyMute }: { onPrivacyMute?: () => Pro
   };
   const status =
     muteState === "done" ? tx("g1.rootMuteOn") : muteState === "failed" ? tx("g1.rootMuteFailed") : "\u00a0";
+  const theme = readTheme(browserDiagnosticStorage());
+  const preset = isThemePreset(theme) ? THEME_PRESETS[theme].theme : undefined;
   return (
     <main
-      className={`app-shell theme-${readTheme(browserDiagnosticStorage())} root-recovery`}
+      className={`app-shell ${preset ? `theme-${preset.base} theme-custom` : `theme-${theme}`} root-recovery`}
+      style={preset ? customThemeStyle(preset) : undefined}
       role="alert"
       aria-label={tx("g1.rootStoppedLabel")}
     >
