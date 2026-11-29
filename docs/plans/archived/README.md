@@ -14,6 +14,11 @@ Keep an index below with date, milestone/task, outcome, and path. Do not move st
 
 ## Index
 
+- **2026-11-29 — Bounded driver night:** campaign ended and workloads stopped;
+  six-hour tagged memory and fuzz controls passed, host-load restart windows
+  repaired. Final short repro was VM-stalled and incomplete; no driver gate
+  waived. [Execution record](2026-11-29-driver-night.md).
+
 - **2026-11-16 — Active-plan consolidation:** completed November execution plans
   and the former active plan's chronological history were archived; the active
   plan is now a short priorities page. History:
