@@ -18,3 +18,15 @@ Windows verification passed for storage, control, CLI, engine and source/tool
 combinations, UI typing, lint, formatting and Recorder Controls tests, contract
 drift, and workspace and Tauri formatting and Clippy. Next: review the PR and
 run its CI checks. The site catalog generator produced no catalog change.
+
+## Merged as #208 and re-verified (2026-11-28)
+
+#208 merged to `main` as `caf2f8b75`. The post-merge app-only build re-ran the
+schema v4→v5 and node-checkpoint storage tests, the dispatcher recorder-recovery
+and comparison-retry/failed-save restoration tests, MCP stdio parity and the
+REST HTTP contract tests; all passed, together with both formatting and Clippy
+runs and contract drift. The pair changed schema to v5, so rolling back to a
+v4-only build requires the automatic pre-migration backup, not the v5
+database. Packaged desktop qualification of the new bytes is pending a free
+control pipe. See
+[post-#208 evidence](evidence/2026-11-28-app-candidate-208.md).

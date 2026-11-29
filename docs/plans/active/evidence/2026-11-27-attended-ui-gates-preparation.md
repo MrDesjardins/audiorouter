@@ -239,3 +239,6 @@ Owner attendance is required for one 50-70 minute quiet window using the launch
 block above. After the session, record the per-gate outcome and screenshots in
 this file, restore the Windows scale/theme/language/Narrator state, and only then
 decide whether any reproduced defect needs a regression and three-theme fix.
+The 2026-11-28 session aligns to the app-only candidate shell and keeps its
+preparation and blockers in the
+[session record](2026-11-28-attended-ui-gates.md).

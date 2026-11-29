@@ -1,0 +1,47 @@
+UTC start: 2026-11-29T01:30:55Z
+UTC end: 2026-11-29T01:31:17Z
+chain: gain
+elapsed s: 22.2
+exit: 0
+    Finished `release` profile [optimized] target(s) in 0.10s
+     Running tests\live_audio_continuity.rs (target\release\deps\live_audio_continuity-18ab35349cb7f89b.exe)
+
+running 1 test
+tone render buffer: 2400 frames
+prepared: {"branchNodeIds":["destination"],"generation":1,"pathCount":1,"renderEndpointIds":["{0.0.0.00000000}.{03498a2a-ef6a-4dd4-b9ba-72e22f567d7a}"],"sessionId":"continuity","sourceNodeIds":["source"],"state":"configured-stopped"}
+started: {"generation":1,"preview":false,"runtime":"native","savedRevision":0,"sessionId":"continuity","state":"running"}
+t=0.0s utc_ms=1795915856968 outputQueueMs=29.2 outputUnderruns=1 (+1) submittedQuanta=375 (+375) cpuBusyPercent=0 audioThread={"lateGaps":0,"maxGapMicros":2579,"passes":843,"pumpErrors":0,"skippedPasses":2}
+t=1.0s utc_ms=1795915857983 outputQueueMs=31.3 outputUnderruns=1 (+0) submittedQuanta=753 (+378) cpuBusyPercent=9 audioThread={"lateGaps":0,"maxGapMicros":2649,"passes":1692,"pumpErrors":0,"skippedPasses":6}
+t=2.0s utc_ms=1795915858999 outputQueueMs=26.3 outputUnderruns=1 (+0) submittedQuanta=1136 (+383) cpuBusyPercent=12 audioThread={"lateGaps":0,"maxGapMicros":2649,"passes":2540,"pumpErrors":0,"skippedPasses":8}
+t=3.0s utc_ms=1795915860015 outputQueueMs=31.2 outputUnderruns=1 (+0) submittedQuanta=1515 (+379) cpuBusyPercent=23 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":3389,"pumpErrors":0,"skippedPasses":13}
+t=4.1s utc_ms=1795915861031 outputQueueMs=26.1 outputUnderruns=1 (+0) submittedQuanta=1897 (+382) cpuBusyPercent=16 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":4234,"pumpErrors":0,"skippedPasses":17}
+t=5.1s utc_ms=1795915862046 outputQueueMs=29.9 outputUnderruns=1 (+0) submittedQuanta=2276 (+379) cpuBusyPercent=7 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":5087,"pumpErrors":0,"skippedPasses":25}
+t=6.1s utc_ms=1795915863060 outputQueueMs=28.6 outputUnderruns=1 (+0) submittedQuanta=2658 (+382) cpuBusyPercent=15 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":5928,"pumpErrors":0,"skippedPasses":29}
+t=7.1s utc_ms=1795915864075 outputQueueMs=28.9 outputUnderruns=1 (+0) submittedQuanta=3037 (+379) cpuBusyPercent=23 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":6775,"pumpErrors":0,"skippedPasses":36}
+t=8.1s utc_ms=1795915865090 outputQueueMs=28.4 outputUnderruns=1 (+0) submittedQuanta=3420 (+383) cpuBusyPercent=7 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":7629,"pumpErrors":0,"skippedPasses":42}
+t=9.1s utc_ms=1795915866105 outputQueueMs=27.9 outputUnderruns=1 (+0) submittedQuanta=3798 (+378) cpuBusyPercent=6 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":8488,"pumpErrors":0,"skippedPasses":45}
+t=10.2s utc_ms=1795915867122 outputQueueMs=26.7 outputUnderruns=1 (+0) submittedQuanta=4181 (+383) cpuBusyPercent=7 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":9358,"pumpErrors":0,"skippedPasses":47}
+t=11.2s utc_ms=1795915868137 outputQueueMs=27.5 outputUnderruns=1 (+0) submittedQuanta=4563 (+382) cpuBusyPercent=8 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":10220,"pumpErrors":0,"skippedPasses":51}
+t=12.2s utc_ms=1795915869151 outputQueueMs=26.1 outputUnderruns=1 (+0) submittedQuanta=4942 (+379) cpuBusyPercent=11 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":11066,"pumpErrors":0,"skippedPasses":55}
+t=13.2s utc_ms=1795915870167 outputQueueMs=26.3 outputUnderruns=1 (+0) submittedQuanta=5321 (+379) cpuBusyPercent=7 audioThread={"lateGaps":0,"maxGapMicros":3125,"passes":11930,"pumpErrors":0,"skippedPasses":59}
+t=14.2s utc_ms=1795915871181 outputQueueMs=26.5 outputUnderruns=1 (+0) submittedQuanta=5703 (+382) cpuBusyPercent=7 audioThread={"lateGaps":0,"maxGapMicros":3153,"passes":12793,"pumpErrors":0,"skippedPasses":62}
+t=15.2s utc_ms=1795915872195 outputQueueMs=29.7 outputUnderruns=1 (+0) submittedQuanta=6082 (+379) cpuBusyPercent=13 audioThread={"lateGaps":0,"maxGapMicros":3581,"passes":13652,"pumpErrors":0,"skippedPasses":69}
+t=16.2s utc_ms=1795915873208 outputQueueMs=29.2 outputUnderruns=1 (+0) submittedQuanta=6465 (+383) cpuBusyPercent=9 audioThread={"lateGaps":0,"maxGapMicros":3581,"passes":14530,"pumpErrors":0,"skippedPasses":72}
+t=17.3s utc_ms=1795915874223 outputQueueMs=28.5 outputUnderruns=1 (+0) submittedQuanta=6843 (+378) cpuBusyPercent=7 audioThread={"lateGaps":0,"maxGapMicros":3581,"passes":15410,"pumpErrors":0,"skippedPasses":74}
+t=18.3s utc_ms=1795915875239 outputQueueMs=25.7 outputUnderruns=1 (+0) submittedQuanta=7226 (+383) cpuBusyPercent=11 audioThread={"lateGaps":0,"maxGapMicros":3581,"passes":16290,"pumpErrors":0,"skippedPasses":78}
+t=19.3s utc_ms=1795915876254 outputQueueMs=28.0 outputUnderruns=1 (+0) submittedQuanta=7605 (+379) cpuBusyPercent=13 audioThread={"lateGaps":0,"maxGapMicros":3581,"passes":17153,"pumpErrors":0,"skippedPasses":83}
+output underruns during measurement: 0 (start 1, end 1)
+service phase maxima (wait, dispatch, pump): [3.021ms, 790.1┬╡s, 254.3┬╡s]
+chain: [Gain]; audio service: {"active":true,"lateGaps":0,"maxGapMicros":3036,"passes":19765}; output underruns: 1
+  "source" timing={"delayMs":13.550015127930855} plugin=null network=null processor=null
+  "tool-0" timing={"delayMs":0.0,"processingUsAvg":0.5761904761904761,"processingUsMax":50.3} plugin=null network=null processor=null
+  "destination" timing={"delayMs":29.384543862536432} plugin=null network=null processor=null
+reference (CABLE Output): 20.0 s analysed, peak 0.0500, 0 glitches, 0 silent runs (0 samples), 0 WASAPI discontinuity flags
+  capture position: contiguous (no lost packets, no SILENT-flagged packets)
+  glitches per 5 s: [0, 0, 0, 0]
+routed result (CABLE-B Output): 20.0 s analysed, peak 0.0500, 0 glitches, 0 silent runs (0 samples), 0 WASAPI discontinuity flags
+  capture position: contiguous (no lost packets, no SILENT-flagged packets)
+  glitches per 5 s: [0, 0, 0, 0]
+test live::live_backend_service_keeps_a_routed_tone_continuous ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 14 filtered out; finished in 22.01s

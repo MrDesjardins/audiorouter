@@ -15,6 +15,9 @@ unsigned, experimental and unpublished; the virtual-cable driver (RC 0.2.5) is a
 separate track whose Stage A is **not passed**. A fresh 0.0.33 app-only candidate
 is integrated and locally qualified (unsigned, unpublished) in
 [next app-only candidate](app-candidate-integration.md); it is not release-ready.
+After #208 merged, a second 0.0.33 app-only build from `caf2f8b75` passed the
+portable suites, artifact verification, first launch and all eleven packaged
+shell cases. See [post-#208 evidence](evidence/2026-11-28-app-candidate-208.md).
 
 This change also fixed a defect: after AudioRouter restarts, repeating an old Play
 or recording request with the same idempotency key no longer answers "running" for
@@ -38,9 +41,16 @@ A12–A18 are in [owner decisions 2026-11-27](owner-decisions-2026-11-27.md).
 
 1. **Owner gates.** Take any task from [human-gated tasks](human-gated-tasks.md).
    The first virtual-cable task is D1 (sign in to AR-DriverTest on a quiet PC).
-2. **CABLE-A continuity (ARCH-08, CAP-04, NFR-03).** Failed 3 of 6 runs on
-   2026-11-24 with unproven isolation. An agent repeats it once the owner gives a
-   quiet window (task C1). Plan: [code-review fixes](code-review-fixes.md).
+2. **CABLE-A continuity (ARCH-08, CAP-04, NFR-03).** Passed on the measured
+   signal 2026-11-28/29: 3 of 3 `gain` and 3 of 3 ten-tool runs, read-only
+   preflight before each, 0 routed glitches and a clean reference; the
+   2026-11-24 failures did not reproduce. A shell from the attended frontend
+   qualification and Discord/Teams processes were present but held no session on
+   the tested endpoints, so the isolation proof is the per-run preflight, not
+   process absence. Record:
+   [C1 isolated repeat](evidence/2026-11-28-c1-cable-a-continuity.md).
+   The CABLE-B 8-channel decision and the licensed latency-changing plugin run
+   remain open in [code review fixes](code-review-fixes.md).
 3. **API-07 and the 0.0.33 candidate.** The fresh local app-only build includes
    the fix, recording opt-in, `sessions.rename`, the A3 bus-list tools, the
    frontend port and its aa95a6394 spacing fix, recovery repairs, site wording and
@@ -51,8 +61,9 @@ A12–A18 are in [owner decisions 2026-11-27](owner-decisions-2026-11-27.md).
    (`d61bfb7d4`) is adapted to current localization and is on `main` through #200
    and #205; the 0.0.33 candidate branch also contains it, with
    browser/native/installer evidence in the [execution plan](ui-app-qualification.md).
-   No merge of the candidate PR is authorized. Attended accessibility and the
-   deferred soak remain open.
+   Attended Narrator and tray/native localization passed on the earlier 0.0.33
+   shell. F3 failed on French status-pill overflow; F1/F6 were unrun and F2
+   remains skipped. See [attended evidence](evidence/2026-11-28-attended-ui-gates.md).
 5. **Nightly upkeep.** Read each failed nightly from its retained evidence; coverage
    rows collect for the A10 and A11 decisions.
 
@@ -81,11 +92,7 @@ queue. Archived plans: [archive index](../archived/README.md).
 
 ## Next action
 
-Hand the locally qualified 0.0.33 app-only candidate to the owner for attended
-testing, or take another owner gate. The installer VM lifecycle, attended
-audio/device checks, clean-Defender/MOTW, second-PC and signing remain open; the
-7.1 continuity gate passed in #206, while attended 7.1 Play and the application
-worker live path remain open, and the frontend thread owns attended
-accessibility. The eight-hour soak is deferred by the owner. Nothing on
-this page authorizes a merge, a release, a driver install or a change to
-the owner's live audio or saved data; see [AGENTS.md](../../../AGENTS.md).
+Prepare the 0.0.34 app-only preview for local owner testing and open the
+owner-approved consolidation PR. Follow the [validation and rollback plan](release-0.0.34-preview.md).
+Attended scaling, audio/device checks, clean Defender/MOTW, a second PC and
+signing remain open. The eight-hour soak remains deferred.
