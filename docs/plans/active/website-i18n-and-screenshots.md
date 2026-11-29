@@ -1,0 +1,241 @@
+# Website refresh: real screenshots, appeal review, French and Simplified Chinese
+
+Status: planned 2026-11-29 at the owner's request. Not started. No PR may be
+opened without the owner's explicit approval (AGENTS.md). Deployment happens
+only when a reviewed PR merges to `main` (`pages.yml`).
+
+## Objective
+
+1. Show the real app on audiorouter.org: screenshots of the main window in each
+   supported language (English, French, Simplified Chinese) and each built-in
+   look (dark, light, high contrast and the presets).
+2. Review the site for what would convince a Windows user to try AudioRouter,
+   and add the shipped features the site does not mention yet.
+3. Publish the site in French (`/fr/`) and Simplified Chinese (`/zh-hans/`) as
+   well as English.
+
+Out of scope: app code changes, new features, hosting/DNS changes, marketing
+posts to outside communities.
+
+## Ground rules for this work
+
+- **Advertise only what a user can download.** The newest published release is
+  **0.0.33** (2026-11-28, prerelease). Before adding a feature claim, find it in a
+  published release's notes (`gh release view v0.0.NN`) or in code that a
+  published tag contains (`git tag --contains <commit>`). Do not advertise the
+  Donate button, the updater, the virtual-cable driver (Stage A not passed) or
+  signing. Exception (owner decision D2): the three theme presets (`146b56af5`,
+  Neon Cyber Punk, Hacker, Golden Olive) are shown plainly. The owner will publish
+  0.0.34 before this change merges, so merging waits for that release.
+- Keep the unsigned/experimental, privacy, permission and SmartScreen wording
+  accurate in every language. Write in a plain, human voice (AGENTS.md "Static
+  website writing"): no slogans, no inflated claims.
+- Paths are **lowercase** and must match exactly (`/zh-hans/`, not `/zh-Hans/`).
+  Windows ignores case; GitHub Pages does not, so a mismatch passes locally and
+  404s live. The HTML `lang` attribute stays `zh-Hans`.
+- Stage files by name; never `git add -A`. Run the generators in the README order.
+- Heavy builds (`cargo build`, Playwright with the real backend) starve live
+  audio: ask before running them if the owner may be on a call.
+
+## Decisions
+
+- D1 (owner, 2026-11-29): **translate the whole site**: every top-level page
+  (index, download, tools, compare, apps, stream-deck, siege, manual, api, mcp,
+  releases, 404) and the 38 generated tool guides (`site/tools/`). What stays
+  English, with a note in the reader's language: the guide videos (they show the
+  English app), release notes fetched from GitHub, API method names and code.
+- D2 (owner, 2026-11-29): show the presets plainly. Merge only after 0.0.34 is
+  published (gate G2).
+- D3: the branch is `feat/site-i18n-screenshots`, cut from `main`. The unmerged
+  `feat/ui-round-33-and-donate` is excluded.
+- D4: build model. Opus writes the plan and reviews. Sonnet subagents build each
+  task sequentially (native `Agent`, `model: "sonnet"`). Task 1 runs alone
+  because every later task depends on its shared files.
+- D5: UI wording on the site (menu paths, control names) is taken from
+  `ui/src/i18n/locales/fr.json` and `zh-Hans.json`, so the site names what a
+  French or Chinese user actually sees in the app.
+
+## Current site facts (for a cold start)
+
+- Static pages in `site/*.html`, mostly one long line each. The header, nav (11
+  links), footer, download status and release-status strings are built in
+  English by `site/assets/site.js`.
+- `site/generate-social.mjs` writes canonical URLs, Open Graph tags, sitemap.xml
+  and robots.txt. `site/generate-csp.mjs` writes the CSP meta tag (`--check`
+  detects drift). `site/check-guides.mjs` checks the guides. `site/generate-guides.mjs`
+  generates `site/tools/*.html` from `guide-content/*.json`.
+- The homepage already mentions the three app languages (`#languages`) and shows
+  `assets/themes.svg`, a drawing, not a screenshot (`#themes`).
+- App languages: `ui/src/i18n/locales/{en,fr,zh-Hans}.json`. The UI keeps the
+  language in localStorage key `audiorouter.ui.language`. Themes are `ThemeMode`
+  in `ui/src/preferences.ts`, and presets are `THEME_PRESETS` in `ui/src/customTheme.ts`.
+- Screenshot generator: `ui/e2e/readme-screenshots.pw.ts`, opt-in with
+  `AUDIOROUTER_README_SHOTS=1`. It builds realistic sessions (`Builder`), uses
+  `setColorTheme`, needs the real backend example (rebuild it with
+  `cargo build -p audiorouter-control --example e2e_backend` first) and writes to
+  `docs/images/`.
+- Known French layout defect: attended check F3 failed on status-pill overflow
+  (`docs/plans/active/evidence/2026-11-28-attended-ui-gates.md`). Check every French
+  and Chinese shot for clipping and leftover English.
+
+## Ordered tasks
+
+### Task 1: localization infrastructure (one agent, alone)
+
+1. `site.js`: read `document.documentElement.lang` and pick a string table
+   (en, fr, zh-Hans) for nav labels, footer, menu button labels, download/release
+   status, release-page and catalog/endpoint messages. Build links relative to the
+   language root. Dates on the releases page use the page's locale.
+2. Language switcher in the header, keeping the reader on the same page
+   (`/fr/download.html` ↔ `/download.html` ↔ `/zh-hans/download.html`). Each
+   option is labelled in its own language. Check it at 360 px width with the
+   menu open. No layout shift (UI-17 spirit): reserve its width.
+3. Shared assets: translated pages reference `../assets/...`. Do not copy assets.
+4. `generate-social.mjs`: scan `fr/` and `zh-hans/`, then write per-locale
+   canonical URLs, `<link rel="alternate" hreflang>` for en/fr/zh-Hans plus
+   `x-default`, `og:locale` and `og:locale:alternate`, and sitemap entries with
+   alternates.
+5. `generate-csp.mjs` and its `--check` cover the new folders. `404.html` gets a
+   short trilingual line.
+6. Add `site/check-i18n.mjs`. For every translated page it checks that each
+   language has the page, the same section `id`s in the same order, the same
+   local links (resolved), the right `lang`, and that each language's
+   unsigned/privacy notices are present. It reports leftover English sentences
+   with a simple heuristic plus an allowlist (product names, code, paths). Add
+   the check to the website CI job beside the existing checks.
+7. Fonts: make sure the CSS font stack has CJK fallbacks (`"Microsoft YaHei",
+   "PingFang SC", "Noto Sans SC", sans-serif`) and that Chinese line breaking
+   does not overflow buttons and cards.
+
+### Task 2: real screenshots
+
+1. Add an opt-in mode to `readme-screenshots.pw.ts` (or a sibling
+   `site-screenshots.pw.ts` that reuses its builders). It runs only with
+   `AUDIOROUTER_SITE_SHOTS=1` and writes to `site/assets/screens/`. This env-gated
+   generator is the only allowed exception to "tests never write into the
+   repository".
+2. Set the language through `audiorouter.ui.language` before load. Set the
+   theme through `setColorTheme` or the preset storage. Use one realistic route
+   (the streamer voice chain: mic → gate → denoise → EQ → compressor → Discord /
+   OBS / headphones) with the Properties panel open.
+3. Set: 3 languages × dark theme, plus English × {dark, light, high contrast},
+   plus the three presets (D2). About 1600×1000, exported as WebP (and a PNG
+   fallback only if needed), each under about 250 KB. Use the same crop and size
+   for all so swapping causes no layout shift.
+4. Review every image: no clipped pills, no English left in fr/zh shots, no
+   personal device names, no debug text. Record any app defect found in the plan
+   (do not fix app code here).
+5. Homepage: replace `themes.svg` in `#themes` with a theme picker gallery
+   (buttons that swap the image, reserved aspect ratio, keyboard accessible,
+   `alt` text per image). Put a language gallery (en / fr / zh) in `#languages`.
+   Keep it working without JavaScript: show the first image and list the others
+   as links.
+
+### Task 2b: translatable tool guides
+
+1. `generate-guides.mjs` emits `site/tools/`, `site/fr/tools/` and
+   `site/zh-hans/tools/` from one template. Translations live beside the English
+   source: `site/guide-content/fr/*.json` and `site/guide-content/zh-hans/*.json`
+   (same keys, translated text). The generator fails if a key is missing in a
+   translation, so drift is caught.
+2. Localize the guide chrome in `assets/guides.js` (tabs, player labels, clip
+   list) from `<html lang>` like `site.js`.
+3. `assets/tool-catalog.json` gets `fr` and `zh-Hans` name/description fields, or
+   sibling files, consumed by `site.js` on `tools.html`.
+4. `check-guides.mjs`, `check-tool-guide-*` and the Firefox guide-audio sweep
+   (`tools/site/firefox-guide-audio.mjs`) must pass for all three languages. The
+   audio examples are language-neutral; the videos stay English and the Videos tab
+   says so in the reader's language.
+5. Guide copy is translated in Task 4 together with the pages.
+
+### Task 3: appeal review and new features (English first)
+
+Review checklist, applied page by page, with the findings recorded below:
+
+- The hero shows a drawing, not the product. Use a real screenshot (or the
+  existing `many-tools-poster.jpg`) above the fold.
+- Answer the first doubts near the top: Is it free? (yes, GPL, no account). Is
+  it safe? (unsigned preview, so explain SmartScreen and the open source build).
+  Does it work with Discord/OBS? What does it replace (Voicemeeter, Sonar, Wave
+  Link: link `compare.html`)?
+- A short "What's new" strip linking `releases.html`, kept small so it does not
+  go stale. Mention the release number only through the existing release API
+  status, never hard-coded.
+- A short FAQ on the homepage or download page: SmartScreen, VB-Cable need,
+  Windows 11 only, privacy (no telemetry, no cloud), how to uninstall.
+- Feature candidates, each verified against published notes or tags first:
+  the app in French and Chinese; the live theme preview and contrast-aware color
+  picker; global Windows keybindings for soundboard triggers; VST3 sidechain
+  inputs; multichannel (2–32 channel float32) output devices (0.0.33); the
+  Mic to Discord starting route (0.0.33); assistant recording permission (0.0.33);
+  clearer errors for lost devices and out-of-range numbers. Add each verified
+  feature where it belongs (homepage card, tools.html, compare table, manual).
+- Check that `compare.html` rows are still accurate.
+
+### Task 4: French and Simplified Chinese pages
+
+1. Translate every page (D1) into `site/fr/` and `site/zh-hans/`, and the guide
+   content into `site/guide-content/{fr,zh-hans}/`, from the **final** English of
+   Task 3. Split the work by page group so each agent translates a bounded set. Keep the same structure, ids, classes and asset
+   references.
+2. Use the app glossary (D5). Translate titles, meta descriptions and `alt` text
+   too. Keep product, plugin and app names (Discord, OBS, Stream Deck, VST3,
+   VB-Cable) in English.
+3. Natural French (vous, typographic spacing before `: ; ! ?` with a
+   non-breaking space, « » quotes) and natural Simplified Chinese (full-width
+   punctuation, no spaces between Chinese characters, a space between Chinese and
+   Latin words only where it reads naturally).
+4. Say on translated pages, in the reader's language, what stays English (guide
+   videos, GitHub release notes).
+5. A human review by a native speaker is an open owner gate (G1). Machine
+   quality is not claimed as reviewed.
+
+### Task 5: verification and handoff
+
+Run everything in the validation matrix. Inspect the full diff. Update this plan
+with the results and evidence. Report the branch, commit and limitations, then
+wait for PR approval.
+
+## Validation matrix
+
+| Check | Command / method | Required |
+| --- | --- | --- |
+| Generators clean | `node site/generate-social.mjs --check`, `node site/generate-csp.mjs --check` | yes |
+| Guides intact | `node site/check-guides.mjs` | yes |
+| i18n parity | `node site/check-i18n.mjs` | yes |
+| CSP in browser | `node site/check-csp-browser.mjs` (no violations on new pages) | yes |
+| Firefox render | Serve repo at `http://127.0.0.1:4187`; open en/fr/zh home and download pages in stock Firefox, desktop and 360 px | yes (owner's browser) |
+| Edge render | Same pages in Edge, three widths; switcher round-trip on every page | yes |
+| Links | Every internal link on the new pages resolves (check-i18n), lowercase paths | yes |
+| Screenshots | Visual review of each image; size budget | yes |
+| Native review | French and Chinese text read by a native speaker | owner gate G1 |
+| Release gate G2 | 0.0.34 published before merge (presets shown plainly) | yes, owner |
+| Guide audio in Firefox | `tools/site/firefox-guide-audio.mjs` for en/fr/zh guide pages | yes |
+| Live site | After merge: `curl -I` the fr/zh URLs, switcher on audiorouter.org | after merge |
+
+## Risks
+
+- Translations drift from English as pages change. Mitigation: `check-i18n.mjs`
+  in CI catches missing pages and ids. Content drift still needs a habit: change
+  all three languages in the same PR.
+- Screenshots go stale after UI changes. Mitigation: one opt-in command
+  regenerates them all, and it is documented in `site/README.md`.
+- French text overflow in app screenshots (F3). Mitigation: review each shot;
+  leave a language out of the gallery rather than show a broken one.
+- Advertising unreleased features. Mitigation: verify every claim against a
+  published tag (ground rules).
+
+## Rollback
+
+Everything is static files under `site/` plus the opt-in screenshot test and
+one CI step. Revert the merge commit; `pages.yml` redeploys the previous site.
+Translated folders can be removed independently, together with their sitemap and
+hreflang entries (rerun `generate-social.mjs`).
+
+## Evidence
+
+(none yet)
+
+## Next action
+
+Task 1 on `feat/site-i18n-screenshots` (cut from `main`).
