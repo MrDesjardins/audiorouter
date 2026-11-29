@@ -90,3 +90,33 @@ and after deletion. Windows Edge passed all 12 cases in
 `workbench-organization.pw.ts` and `appearance-presets.pw.ts` together.
 The changed test also passed Prettier and ESLint. The desktop preview bytes
 are unchanged by this test correction.
+
+### Update checks in the desktop preview
+
+Reproduce the UI-18 release request in the desktop entry page. The Tauri
+policy permits GitHub's API, but the entry page adds a second policy that
+restricts connections to the app origin. Align the entry policy for the
+public release-list request, run a network-free browser regression, and
+verify the rebuilt WebView against GitHub with a disposable profile.
+Rollback is limited to the entry policy and its regression.
+
+The old 0.0.34 build reproduced the failed check and WebView2 logged the
+entry-page policy block. The rebuilt shell received HTTP 200 from the real
+GitHub endpoint, recorded a successful check and found no newer release.
+Both runs used disposable profiles and a private control pipe. The rebuilt
+shell is `target/update-check-preview/audiorouter-shell.exe`, SHA-256
+`D2B274992BBBD11B4A182D4D3C7F04479B84B6007975C963D337886878CCF1B7`.
+The new browser test failed before the fix and passed afterwards alongside
+the six existing update-notice tests. UI lint and format passed.
+
+### Windows probe compile repair
+
+The PR's probe-build job found three calls to the private recorder helper
+after #208 (REC-08, ARCH-04). The Windows probe now dispatches the same arm,
+start and stop operations with explicit session and recorder IDs, supplying
+frames only for start and stop. The control crate retains recorder ownership.
+Rollback restores the prior probe source and its known compile failure.
+The exact Windows CI `probe-build` check passed locally, including the
+native C++ acceptance build. The Rust probe also linked, and the control
+crate's dispatcher test exercised arm, start and stop on attached recorder
+nodes. The live audio probe was not run.
