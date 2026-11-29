@@ -105,15 +105,23 @@ impl ControlPlane {
             drained = drained.saturating_add(count);
         }
         // A failed one-click recording must not stop the audio pump or the
-        // other recorders: remember why, keep its written prefix for Stop.
-        for (node_id, worker) in self.recorder_node_workers.iter_mut() {
+        // other recorders: remember why, keep its written prefix for Stop, and
+        // surface the failure at once rather than reporting "recording" until
+        // the user presses Stop (REC-08).
+        let mut failed = Vec::new();
+        for (key, worker) in self.recorder_node_workers.iter_mut() {
             match worker.drain_pending(MAX_RECORDER_PUMP_CHUNKS) {
                 Ok(count) => drained = drained.saturating_add(count),
-                Err(error) => {
-                    self.recorder_node_failures
-                        .entry(node_id.clone())
-                        .or_insert(error);
-                }
+                Err(error) => failed.push((key.clone(), error)),
+            }
+        }
+        for (key, error) in failed {
+            if self
+                .recorder_node_failures
+                .insert(key.clone(), error)
+                .is_none()
+            {
+                self.publish_recorder_failure(&key);
             }
         }
         self.audio_service.recorder_drain_micros = self
@@ -175,16 +183,17 @@ impl ControlPlane {
         node_id: &EntityId,
         single_recorder: bool,
     ) -> Arc<dyn audiorouter_engine::AudioTap> {
+        let key = RecorderNodeKey::new(session_id, node_id);
         let inlet = self
             .recorder_inlets
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .entry(node_id.clone())
+            .entry(key.clone())
             .or_default()
             .clone();
         let target = self
             .recorder_node_workers
-            .get(node_id)
+            .get(&key)
             .and_then(|worker| worker.shared_audio_tap())
             .or_else(|| {
                 single_recorder
@@ -199,47 +208,65 @@ impl ControlPlane {
         inlet
     }
 
+    /// Report a one-click recording that stopped saving while the route keeps
+    /// playing: tell connected clients at once so the take is shown as failed
+    /// with its cause instead of staying "recording" until Stop.
+    fn publish_recorder_failure(&mut self, key: &RecorderNodeKey) {
+        let revision = self
+            .get_session(&key.session)
+            .map(|session| session.revision)
+            .unwrap_or_default();
+        self.events.append(
+            revision,
+            None,
+            "recorder.changed",
+            Some(key.session.clone()),
+        );
+    }
+
     /// Drop every per-node recorder record of a deleted session through one
     /// place, so the five maps cannot drift apart (SES-4). Covers the session's
-    /// Recorder nodes and any node still mapped to the session.
+    /// Recorder nodes and any node still owned by the session.
     pub(crate) fn forget_session_recorder_nodes(
         &mut self,
         session_id: &EntityId,
         session: &Session,
     ) {
-        let mut nodes = session
+        let mut keys = session
             .nodes
             .iter()
             .filter(|node| node.kind == NodeKind::Recorder)
-            .map(|node| node.id.clone())
+            .map(|node| RecorderNodeKey::new(session_id, &node.id))
             .collect::<Vec<_>>();
-        nodes.extend(
-            self.recorder_node_sessions
-                .iter()
-                .filter(|(_, owner)| *owner == session_id)
-                .map(|(node, _)| node.clone()),
+        keys.extend(
+            self.recorder_node_workers
+                .keys()
+                .chain(self.recorder_node_states.keys())
+                .chain(self.recorder_node_failures.keys())
+                .chain(self.recording_splits.keys())
+                .filter(|key| key.session == *session_id)
+                .cloned(),
         );
-        for node_id in nodes {
-            self.recorder_node_workers.remove(&node_id);
-            self.recorder_node_states.remove(&node_id);
-            self.recorder_node_sessions.remove(&node_id);
-            self.recorder_node_failures.remove(&node_id);
-            self.recording_splits.remove(&node_id);
-            self.sync_recorder_inlet(&node_id);
+        for key in keys {
+            self.recorder_node_workers.remove(&key);
+            self.recorder_node_states.remove(&key);
+            self.recorder_node_failures.remove(&key);
+            self.recording_splits.remove(&key);
+            self.sync_recorder_inlet(&key);
         }
     }
 
     /// Point a bound inlet at the node's current worker after attach/remove.
-    pub(crate) fn sync_recorder_inlet(&self, node_id: &EntityId) {
+    pub(crate) fn sync_recorder_inlet(&self, key: &RecorderNodeKey) {
         if let Some(inlet) = self
             .recorder_inlets
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(node_id)
+            .get(key)
         {
             inlet.set(
                 self.recorder_node_workers
-                    .get(node_id)
+                    .get(key)
                     .and_then(|worker| worker.shared_audio_tap()),
             );
         }
@@ -313,7 +340,8 @@ impl ControlPlane {
                 ControlError::InvalidRequest("enabled recorder node is not in the session".into())
             })?;
         let _ = node;
-        if self.recorder_node_workers.contains_key(&node_id) {
+        let key = RecorderNodeKey::new(session_id, &node_id);
+        if self.recorder_node_workers.contains_key(&key) {
             return Err(ControlError::InvalidRequest(
                 "recorder node worker is already attached".into(),
             ));
@@ -323,12 +351,10 @@ impl ControlPlane {
                 "recorder worker has no realtime tap".into(),
             ));
         }
-        self.recorder_node_workers.insert(node_id.clone(), worker);
-        self.sync_recorder_inlet(&node_id);
+        self.recorder_node_workers.insert(key.clone(), worker);
+        self.sync_recorder_inlet(&key);
         self.recorder_node_states
-            .insert(node_id.clone(), RecorderController::new());
-        self.recorder_node_sessions
-            .insert(node_id, session_id.clone());
+            .insert(key, RecorderController::new());
         Ok(())
     }
 
@@ -354,9 +380,10 @@ impl ControlPlane {
                 ControlError::InvalidRequest("enabled recorder node is not in the session".into())
             })?;
         let settings = recorder_node_settings(&node);
+        let key = RecorderNodeKey::new(session_id, node_id);
         let state = self
             .recorder_node_states
-            .get(node_id)
+            .get(&key)
             .map(RecorderController::state);
         if matches!(
             state,
@@ -369,10 +396,9 @@ impl ControlPlane {
         let mut path = Value::Null;
         if !matches!(state, Some(RecorderState::Idle | RecorderState::Armed)) {
             // Completed/Failed leftovers are replaced by a fresh file.
-            self.recorder_node_failures.remove(node_id);
-            self.recorder_node_workers.remove(node_id);
-            self.recorder_node_states.remove(node_id);
-            self.recorder_node_sessions.remove(node_id);
+            self.recorder_node_failures.remove(&key);
+            self.recorder_node_workers.remove(&key);
+            self.recorder_node_states.remove(&key);
             self.recording_sequence += 1;
             let stamp = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -401,18 +427,18 @@ impl ControlPlane {
         }
         if self
             .recorder_node_states
-            .get(node_id)
+            .get(&key)
             .map(RecorderController::state)
             == Some(RecorderState::Idle)
         {
-            self.control_recorder_node(node_id, "recorders.arm", None)?;
+            self.control_recorder_node(&key, "recorders.arm", None)?;
         }
         // Only blocks that arrive after attaching reach the file, so frame 0
         // means "from now".
-        self.control_recorder_node(node_id, "recorders.start", Some(0))?;
+        self.control_recorder_node(&key, "recorders.start", Some(0))?;
         if settings.split_minutes > 0 {
             self.recording_splits.insert(
-                node_id.clone(),
+                key,
                 RecordingSplit {
                     every_frames: settings.split_minutes * 60 * 48_000,
                     started_at: None,
@@ -420,7 +446,7 @@ impl ControlPlane {
                 },
             );
         } else {
-            self.recording_splits.remove(node_id);
+            self.recording_splits.remove(&key);
         }
         Ok(
             json!({ "sessionId": session_id, "nodeId": node_id, "state": "recording", "format": settings.format_name, "path": path, "splitMinutes": settings.split_minutes }),
@@ -464,21 +490,25 @@ impl ControlPlane {
 
     /// Stop a Recorder node's recording and finalize its file at the last
     /// audio it received. Without an active recording this is a no-op.
-    pub fn stop_node_recording(&mut self, node_id: &EntityId) -> Result<Value, ControlError> {
-        self.recording_splits.remove(node_id);
-        let session_id = self.recorder_node_sessions.get(node_id).cloned();
+    pub fn stop_node_recording(
+        &mut self,
+        session_id: &EntityId,
+        node_id: &EntityId,
+    ) -> Result<Value, ControlError> {
+        let key = RecorderNodeKey::new(session_id, node_id);
+        self.recording_splits.remove(&key);
         let state = self
             .recorder_node_states
-            .get(node_id)
+            .get(&key)
             .map(RecorderController::state);
         match state {
             Some(RecorderState::Recording | RecorderState::Paused) => {
                 let frame = self
                     .recorder_node_workers
-                    .get(node_id)
+                    .get(&key)
                     .and_then(|worker| worker.committed_end_frame())
                     .unwrap_or(0);
-                self.control_recorder_node(node_id, "recorders.stop", Some(frame))
+                self.control_recorder_node(&key, "recorders.stop", Some(frame))
             }
             Some(RecorderState::Stopping | RecorderState::Failed) => {
                 Err(ControlError::InvalidRequest(
@@ -486,10 +516,9 @@ impl ControlPlane {
                 ))
             }
             _ => {
-                self.recorder_node_workers.remove(node_id);
-                self.sync_recorder_inlet(node_id);
-                self.recorder_node_states.remove(node_id);
-                self.recorder_node_sessions.remove(node_id);
+                self.recorder_node_workers.remove(&key);
+                self.sync_recorder_inlet(&key);
+                self.recorder_node_states.remove(&key);
                 Ok(json!({ "sessionId": session_id, "nodeId": node_id, "state": "idle" }))
             }
         }
@@ -510,53 +539,48 @@ impl ControlPlane {
         let due = self
             .recording_splits
             .iter_mut()
-            .filter_map(|(node_id, split)| {
-                let end = workers.get(node_id)?.committed_end_frame()?;
+            .filter_map(|(key, split)| {
+                let end = workers.get(key)?.committed_end_frame()?;
                 let started = *split.started_at.get_or_insert(end);
                 (end.saturating_sub(started) >= split.every_frames)
-                    .then(|| (node_id.clone(), end, split.in_place))
+                    .then(|| (key.clone(), end, split.in_place))
             })
             .collect::<Vec<_>>();
-        for (node_id, frame, in_place) in due {
+        for (key, frame, in_place) in due {
             let split = if in_place {
-                self.control_recorder_node(&node_id, "recorders.split", Some(frame))
+                self.control_recorder_node(&key, "recorders.split", Some(frame))
                     .map(|_| ())
             } else {
-                match self.recorder_node_sessions.get(&node_id).cloned() {
-                    Some(session_id) => self
-                        .stop_node_recording(&node_id)
-                        .and_then(|_| self.start_node_recording(&session_id, &node_id))
-                        .map(|_| ()),
-                    None => Ok(()),
-                }
+                let session_id = key.session.clone();
+                let node_id = key.node.clone();
+                self.stop_node_recording(&session_id, &node_id)
+                    .and_then(|_| self.start_node_recording(&session_id, &node_id))
+                    .map(|_| ())
             };
-            match (split, self.recording_splits.get_mut(&node_id)) {
+            match (split, self.recording_splits.get_mut(&key)) {
                 (Ok(()), Some(state)) => state.started_at = Some(frame),
                 (Err(_), _) => {
                     // Keep recording into the current file rather than lose audio.
-                    self.recording_splits.remove(&node_id);
+                    self.recording_splits.remove(&key);
                 }
                 _ => {}
             }
         }
     }
 
-    pub fn control_recorder_node(
+    pub(crate) fn control_recorder_node(
         &mut self,
-        node_id: &EntityId,
+        key: &RecorderNodeKey,
         method: &str,
         frame: Option<u64>,
     ) -> Result<Value, ControlError> {
-        let session_id = self
-            .recorder_node_sessions
-            .get(node_id)
-            .cloned()
-            .ok_or_else(|| ControlError::InvalidRequest("recorder node is not attached".into()))?;
+        let session_id = key.session.clone();
+        let node_id = key.node.as_str();
         let session_revision = self.get_session(&session_id)?.revision;
         if method == "recorders.arm"
             && !self
                 .recorder_node_states
-                .get(node_id)
+                .get(key)
                 .is_some_and(|recorder| recorder_is_active(recorder.state()))
             && self
                 .recorders
@@ -578,12 +602,9 @@ impl ControlPlane {
             }
         };
         let mut recorder_candidate =
-            self.recorder_node_states
-                .get(node_id)
-                .cloned()
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest("recorder node state is not attached".into())
-                })?;
+            self.recorder_node_states.get(key).cloned().ok_or_else(|| {
+                ControlError::InvalidRequest("recorder node state is not attached".into())
+            })?;
         match method {
             "recorders.arm" => recorder_candidate.arm(),
             "recorders.start" => recorder_candidate.start(frame(true)?),
@@ -602,7 +623,7 @@ impl ControlPlane {
         let mut finalized_recordings = Vec::new();
         let mut stopped_after_failure = false;
         {
-            let worker = self.recorder_node_workers.get_mut(node_id).ok_or_else(|| {
+            let worker = self.recorder_node_workers.get_mut(key).ok_or_else(|| {
                 ControlError::InvalidRequest("recorder node worker is not attached".into())
             })?;
             let result = match method {
@@ -633,7 +654,7 @@ impl ControlPlane {
                 _ => return Err(ControlError::InvalidRequest("method not found".into())),
             };
             if let Err(error) = result {
-                if let Some(state) = self.recorder_node_states.get_mut(node_id) {
+                if let Some(state) = self.recorder_node_states.get_mut(key) {
                     state.fail();
                 }
                 return Err(ControlError::InvalidRequest(format!(
@@ -643,10 +664,10 @@ impl ControlPlane {
         }
         let (checkpoint, state, parts, pauses) = {
             self.recorder_node_states
-                .insert(node_id.clone(), recorder_candidate);
+                .insert(key.clone(), recorder_candidate);
             let recorder = self
                 .recorder_node_states
-                .get(node_id)
+                .get(key)
                 .ok_or(ControlError::Internal(
                     "inserted recorder node state missing",
                 ))?;
@@ -677,18 +698,18 @@ impl ControlPlane {
         };
         if let Some(storage) = &self.storage {
             storage
-                .save_recording_checkpoint(node_id.as_str(), &checkpoint)
+                .save_node_recording_checkpoint(key.session.as_str(), node_id, &checkpoint)
                 .map_err(storage_error)?;
             for recording in &finalized_recordings {
                 storage.save_recording(recording).map_err(storage_error)?;
                 storage
-                    .save_recording_node_binding(recording.id.as_str(), node_id.as_str())
+                    .save_recording_node_binding(recording.id.as_str(), node_id)
                     .map_err(storage_error)?;
             }
         }
         let last_frame = checkpoint.last_frame;
         let mut result = json!({
-            "nodeId": node_id.as_str(),
+            "nodeId": node_id,
             "sessionId": session_id,
             "state": if stopped_after_failure { "failed" } else { state },
             "parts": parts,
@@ -700,10 +721,7 @@ impl ControlPlane {
                 .iter()
                 .map(|recording| recording.frames / u64::from(recording.sample_rate.max(1)))
                 .sum::<u64>();
-            let cause = self
-                .recorder_node_failures
-                .remove(node_id)
-                .unwrap_or_default();
+            let cause = self.recorder_node_failures.remove(key).unwrap_or_default();
             // Without an I/O error the only way to fail mid-take is a gap in
             // the audio (found while playing or in Stop's final drain).
             let reason = if cause.contains("Io(") {
@@ -724,11 +742,10 @@ impl ControlPlane {
         self.events
             .append(session_revision, None, "recorder.changed", Some(session_id));
         if method == "recorders.stop" {
-            self.recorder_node_failures.remove(node_id);
-            self.recorder_node_workers.remove(node_id);
-            self.sync_recorder_inlet(node_id);
-            self.recorder_node_states.remove(node_id);
-            self.recorder_node_sessions.remove(node_id);
+            self.recorder_node_failures.remove(key);
+            self.recorder_node_workers.remove(key);
+            self.sync_recorder_inlet(key);
+            self.recorder_node_states.remove(key);
         }
         Ok(result)
     }
@@ -878,7 +895,10 @@ impl ControlPlane {
     pub(crate) fn session_is_recording(&self, session_id: &EntityId) -> bool {
         let node_recording = self.get_session(session_id).is_ok_and(|session| {
             session.nodes.iter().any(|node| {
-                node.kind == NodeKind::Recorder && self.recorder_node_workers.contains_key(&node.id)
+                node.kind == NodeKind::Recorder
+                    && self
+                        .recorder_node_workers
+                        .contains_key(&RecorderNodeKey::new(session_id, &node.id))
             })
         });
         node_recording
@@ -1053,16 +1073,9 @@ impl ControlPlane {
         let result = if method == "recorders.startRecording" {
             self.start_node_recording(&session_id, &node_id)?
         } else {
-            if self
-                .recorder_node_sessions
-                .get(&node_id)
-                .is_some_and(|owner| *owner != session_id)
-            {
-                return Err(ControlError::InvalidRequest(
-                    "recorder node belongs to another session".into(),
-                ));
-            }
-            self.stop_node_recording(&node_id)?
+            // Recorder ownership is scoped to this session, so a node ID that
+            // another session also uses cannot be confused across sessions.
+            self.stop_node_recording(&session_id, &node_id)?
         };
         self.journal_idempotent_result(&scoped_key, method, &request_hash, &result)?;
         Ok(result)
@@ -1112,12 +1125,13 @@ impl ControlPlane {
             return Ok(result);
         }
         if let Some(node_id) = node_id {
-            if self.recorder_node_sessions.get(&node_id) != Some(&session_id) {
+            let key = RecorderNodeKey::new(&session_id, &node_id);
+            if !self.recorder_node_states.contains_key(&key) {
                 return Err(ControlError::InvalidRequest(
                     "recorder node is not attached to the session".into(),
                 ));
             }
-            let result = self.control_recorder_node(&node_id, method, frame)?;
+            let result = self.control_recorder_node(&key, method, frame)?;
             self.journal_idempotent_result(&scoped_key, method, &request_hash, &result)?;
             return Ok(result);
         }

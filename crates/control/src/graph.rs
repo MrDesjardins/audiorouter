@@ -630,9 +630,14 @@ impl ControlPlane {
         // advance between the durable write and the graph rebuild so a save
         // while playing cannot starve the outputs (heard as a click).
         self.service_running_native_audio(std::time::Instant::now());
+        let mut comparison_awaiting_restore = false;
         if !result.idempotent_replay {
-            // A save replaces what is playing, so any held comparison ends here.
-            self.clear_comparison(&result.session_id);
+            // A save ends any held comparison, but its bypass must not outlive
+            // the save if the live replacement fails. Mark it released (so the
+            // saved graph is applied without the bypass) and keep it until the
+            // replacement succeeds or the route stops; otherwise a failed live
+            // update would leave processing bypassed with no retry state.
+            comparison_awaiting_restore = self.mark_comparison_released(&result.session_id);
             self.note_saved_revision(&result.session_id, result.revision);
             self.events.append(
                 result.revision,
@@ -732,6 +737,7 @@ impl ControlPlane {
                     generation,
                     live,
                     reuse_base,
+                    None,
                 )
             }) {
                 Ok(Some((adapter, timing))) => {
@@ -775,6 +781,25 @@ impl ControlPlane {
                     }
                 }
             };
+            // The comparison is done once the saved graph replaces the playing
+            // one. If the live update was refused and the old graph keeps
+            // playing, keep the released entry and restore the graph that was
+            // playing, so a persistent failure in the new save (for example a
+            // plugin that will not load) cannot leave processing bypassed while
+            // every retry rebuilds the same saved graph.
+            let kept_old_graph =
+                native.get("state").and_then(Value::as_str) == Some("restartRequired");
+            if comparison_awaiting_restore {
+                if kept_old_graph {
+                    self.set_comparison_restore(
+                        &result.session_id,
+                        previous_session.clone(),
+                        std::time::Instant::now(),
+                    );
+                } else {
+                    self.clear_comparison(&result.session_id);
+                }
+            }
             let warning = self.live_publication_warnings.remove(&result.session_id);
             let still_running = self
                 .runtimes
@@ -800,6 +825,11 @@ impl ControlPlane {
             // A simulated commit publishes nothing, so there is no preparation
             // to time. Keeping the shape free of per-request numbers also keeps
             // an idempotent replay equal to the response it replays.
+            if comparison_awaiting_restore {
+                // Nothing is playing, so the saved graph is already the truth
+                // and the comparison can go.
+                self.clear_comparison(&result.session_id);
+            }
             response["activation"] = json!({ "state": "pending", "runtime": "fake" });
         }
         self.remember_operation_outcome(idempotency_key, response.clone(), "graph.commit", None);

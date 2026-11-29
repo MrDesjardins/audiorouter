@@ -3932,7 +3932,8 @@
       "bridgeTimedOut": "La liaison du câble virtuel pour {{bus}} a expiré, ce qui coupe le son concerné. Appuyez sur Arrêter, puis sur Lecture pour la relancer.",
       "bridgeTimedOutUnnamed": "La liaison du câble virtuel d’un bus concerné a expiré, ce qui coupe le son concerné. Appuyez sur Arrêter, puis sur Lecture pour la relancer.",
       "bridgeFailed": "La liaison du câble virtuel pour {{bus}} a échoué, ce qui coupe le son concerné. Appuyez sur Arrêter, puis sur Lecture pour la relancer.",
-      "bridgeFailedUnnamed": "La liaison du câble virtuel d’un bus concerné a échoué, ce qui coupe le son concerné. Appuyez sur Arrêter, puis sur Lecture pour la relancer."
+      "bridgeFailedUnnamed": "La liaison du câble virtuel d’un bus concerné a échoué, ce qui coupe le son concerné. Appuyez sur Arrêter, puis sur Lecture pour la relancer.",
+      "comparisonRestoreFailed": "Une comparaison n’a pas pu être rétablie ; certains traitements sont peut-être encore contournés. Appuyez sur Arrêter, puis sur Lecture pour recharger le trajet."
     },
     "appShell": {
       "goToTool": "Aller à {{name}}",

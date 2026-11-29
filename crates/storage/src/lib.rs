@@ -123,7 +123,7 @@ pub const MAX_REQUEST_HASH_BYTES: usize = 128;
 pub const MAX_SESSION_LIST_ITEMS: usize = 500;
 /// Highest schema migration this binary knows how to apply. Newer databases
 /// must be opened by a newer binary rather than silently written by this one.
-pub const MAX_SCHEMA_VERSION: i64 = 4;
+pub const MAX_SCHEMA_VERSION: i64 = 5;
 /// One extra row is permitted so callers can detect a full page.
 pub const MAX_SESSION_HISTORY_ITEMS: usize = 101;
 /// Maximum number of directory entries inspected by recovery retention.
@@ -151,6 +151,61 @@ fn validate_recording_id(recording_id: &str) -> Result<(), StorageError> {
         ));
     }
     Ok(())
+}
+
+/// Namespace prefixes for the merged recovery listing. They keep a legacy
+/// session-recorder ID and a node-recorder handle distinct even when their raw
+/// text matches, so the listing can never hide one row behind the other and
+/// the pagination cursor identifies exactly one record.
+const RECORDING_CHECKPOINT_PREFIX: &str = "rec:";
+const NODE_CHECKPOINT_PREFIX: &str = "node:";
+/// A namespaced recovery handle is longer than a raw ID by its short prefix.
+const MAX_RECOVERY_HANDLE_BYTES: usize = MAX_RECORDING_ID_BYTES + 8;
+
+fn validate_recovery_handle(handle: &str) -> Result<(), StorageError> {
+    if handle.is_empty() || handle.len() > MAX_RECOVERY_HANDLE_BYTES {
+        return Err(StorageError::InvalidRecording(
+            "invalid recording recovery ID".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Escape one half of a node checkpoint handle so the `:` separator can never
+/// be part of an ID. Entity IDs allow any text, so `session:node` alone is
+/// ambiguous (`a:b` + `c` vs `a` + `b:c`).
+fn escape_checkpoint_part(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '%' => escaped.push_str("%25"),
+            ':' => escaped.push_str("%3A"),
+            other => escaped.push(other),
+        }
+    }
+    escaped
+}
+
+/// Namespaced handle for a node-owned recorder's checkpoint. Node checkpoints
+/// live in their own table, so they can never overwrite a session recorder's
+/// checkpoint (keyed by the session ID) or a legacy bare-node key. The short
+/// form is injective and always contains a `:` separator, while the digest
+/// fallback for an over-long pair never does; the two forms cannot collide.
+fn node_checkpoint_handle(session_id: &str, node_id: &str) -> String {
+    let readable = format!(
+        "node-checkpoint/{}:{}",
+        escape_checkpoint_part(session_id),
+        escape_checkpoint_part(node_id)
+    );
+    if readable.len() <= MAX_RECORDING_ID_BYTES {
+        return readable;
+    }
+    let mut digest = Sha256::new();
+    digest.update((session_id.len() as u64).to_le_bytes());
+    digest.update(session_id.as_bytes());
+    digest.update((node_id.len() as u64).to_le_bytes());
+    digest.update(node_id.as_bytes());
+    format!("node-checkpoint/{}", lower_hex(&digest.finalize()))
 }
 
 /// The destination of a backup must be a new absolute file in an existing,
@@ -1654,6 +1709,13 @@ impl Storage {
                  checkpoint TEXT NOT NULL,
                  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
              );
+             CREATE TABLE IF NOT EXISTS node_recording_checkpoints (
+                 handle TEXT PRIMARY KEY,
+                 session_id TEXT NOT NULL,
+                 node_id TEXT NOT NULL,
+                 checkpoint TEXT NOT NULL,
+                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+             );
              CREATE TABLE IF NOT EXISTS plugin_states (
                  id TEXT PRIMARY KEY,
                  plugin_id TEXT NOT NULL,
@@ -1742,6 +1804,16 @@ impl Storage {
         )?;
         self.connection.execute(
             "INSERT OR IGNORE INTO schema_migrations(version) VALUES (4)",
+            [],
+        )?;
+        // Version 5 moved node-owned recorder checkpoints into their own
+        // `node_recording_checkpoints` table (created above) so they can never
+        // overwrite a session recorder's checkpoint. Recording the marker here
+        // makes v4 databases take the versioned upgrade path (integrity check
+        // and a pre-migration backup); an older build refuses a v5 database
+        // instead of silently ignoring its node recovery rows.
+        self.connection.execute(
+            "INSERT OR IGNORE INTO schema_migrations(version) VALUES (5)",
             [],
         )?;
         self.connection.execute(
@@ -2463,6 +2535,10 @@ impl Storage {
             params![id.as_str()],
         )?;
         transaction.execute(
+            "DELETE FROM node_recording_checkpoints WHERE session_id = ?1",
+            params![id.as_str()],
+        )?;
+        transaction.execute(
             "DELETE FROM control_settings WHERE key = 'activeSessionId' AND value = ?1",
             params![id.as_str()],
         )?;
@@ -2642,6 +2718,163 @@ impl Storage {
         ids.truncate(limit);
         for id in &ids {
             validate_recording_id(id)?;
+        }
+        Ok((ids, has_more))
+    }
+
+    /// Persist one node-owned recorder's state checkpoint in its own table, so
+    /// it can never overwrite a session recorder's checkpoint or a legacy
+    /// bare-node key.
+    pub fn save_node_recording_checkpoint(
+        &self,
+        session_id: &str,
+        node_id: &str,
+        checkpoint: &RecorderCheckpoint,
+    ) -> Result<(), StorageError> {
+        validate_recording_id(session_id)?;
+        validate_recording_id(node_id)?;
+        let checkpoint = audiorouter_recording::RecorderController::restore(checkpoint.clone())
+            .map_err(|_| StorageError::InvalidRecording("invalid recording checkpoint".into()))?;
+        let document = checkpoint
+            .checkpoint_json()
+            .map_err(|error| StorageError::InvalidRecording(error.to_string()))?;
+        let handle = node_checkpoint_handle(session_id, node_id);
+        validate_recording_id(&handle)?;
+        self.connection.execute(
+            "INSERT INTO node_recording_checkpoints(handle, session_id, node_id, checkpoint)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(handle) DO UPDATE SET
+               session_id=excluded.session_id,
+               node_id=excluded.node_id,
+               checkpoint=excluded.checkpoint,
+               updated_at=CURRENT_TIMESTAMP",
+            params![handle, session_id, node_id, document],
+        )?;
+        Ok(())
+    }
+
+    pub fn load_node_recording_checkpoint(
+        &self,
+        session_id: &str,
+        node_id: &str,
+    ) -> Result<Option<RecorderCheckpoint>, StorageError> {
+        validate_recording_id(session_id)?;
+        validate_recording_id(node_id)?;
+        self.load_node_recording_checkpoint_by_handle(&node_checkpoint_handle(session_id, node_id))
+    }
+
+    pub fn load_node_recording_checkpoint_by_handle(
+        &self,
+        handle: &str,
+    ) -> Result<Option<RecorderCheckpoint>, StorageError> {
+        validate_recording_id(handle)?;
+        let document = self
+            .connection
+            .query_row(
+                "SELECT checkpoint FROM node_recording_checkpoints WHERE handle = ?1",
+                params![handle],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
+        document
+            .map(|document| {
+                audiorouter_recording::RecorderController::restore_json(&document)
+                    .map(|controller| controller.checkpoint())
+                    .map_err(|_| {
+                        StorageError::InvalidRecording(
+                            "persisted recording checkpoint is invalid".into(),
+                        )
+                    })
+            })
+            .transpose()
+    }
+
+    pub fn clear_node_recording_checkpoint(
+        &self,
+        session_id: &str,
+        node_id: &str,
+    ) -> Result<bool, StorageError> {
+        validate_recording_id(session_id)?;
+        validate_recording_id(node_id)?;
+        Ok(self.connection.execute(
+            "DELETE FROM node_recording_checkpoints WHERE handle = ?1",
+            params![node_checkpoint_handle(session_id, node_id)],
+        )? == 1)
+    }
+
+    /// Load a recovery checkpoint by the namespaced ID listed by
+    /// [`Self::list_any_recording_checkpoint_ids`]. An un-namespaced ID from an
+    /// older client still loads from either table.
+    pub fn load_any_recording_checkpoint(
+        &self,
+        id: &str,
+    ) -> Result<Option<RecorderCheckpoint>, StorageError> {
+        if let Some(raw) = id.strip_prefix(RECORDING_CHECKPOINT_PREFIX) {
+            return self.load_recording_checkpoint(raw);
+        }
+        if let Some(handle) = id.strip_prefix(NODE_CHECKPOINT_PREFIX) {
+            return self.load_node_recording_checkpoint_by_handle(handle);
+        }
+        if let Some(checkpoint) = self.load_recording_checkpoint(id)? {
+            return Ok(Some(checkpoint));
+        }
+        self.load_node_recording_checkpoint_by_handle(id)
+    }
+
+    /// Read a bounded, stable page over both checkpoint namespaces. IDs are
+    /// namespaced (`rec:` / `node:`) so a legacy row and a node row with the
+    /// same raw text stay distinct, and the cursor can identify either one.
+    pub fn list_any_recording_checkpoint_ids(
+        &self,
+        cursor: Option<&str>,
+        limit: usize,
+    ) -> Result<(Vec<String>, bool), StorageError> {
+        if !(1..=MAX_RECORDING_LIST_ITEMS).contains(&limit) {
+            return Err(StorageError::InvalidRecording(
+                "recording recovery page limit must be between 1 and 500".into(),
+            ));
+        }
+        if let Some(cursor) = cursor {
+            validate_recovery_handle(cursor)?;
+            let exists = self
+                .connection
+                .query_row(
+                    "SELECT 1 FROM (
+                         SELECT 'rec:' || recording_id AS id FROM recording_checkpoints
+                         UNION ALL
+                         SELECT 'node:' || handle AS id FROM node_recording_checkpoints
+                     )
+                     WHERE id = ?1
+                     LIMIT 1",
+                    params![cursor],
+                    |_| Ok(()),
+                )
+                .optional()?;
+            if exists.is_none() {
+                return Err(StorageError::InvalidRecording(
+                    "invalid recording recovery cursor".into(),
+                ));
+            }
+        }
+        let mut statement = self.connection.prepare(
+            "SELECT id FROM (
+                 SELECT 'rec:' || recording_id AS id FROM recording_checkpoints
+                 UNION ALL
+                 SELECT 'node:' || handle AS id FROM node_recording_checkpoints
+             )
+             WHERE (?1 IS NULL OR id > ?1)
+             ORDER BY id ASC
+             LIMIT ?2",
+        )?;
+        let mut ids = statement
+            .query_map(params![cursor, (limit + 1) as i64], |row| {
+                row.get::<_, String>(0)
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let has_more = ids.len() > limit;
+        ids.truncate(limit);
+        for id in &ids {
+            validate_recovery_handle(id)?;
         }
         Ok((ids, has_more))
     }
@@ -6171,6 +6404,13 @@ mod tests {
                 expires_at: i64::MAX,
             })
             .unwrap();
+        storage
+            .save_node_recording_checkpoint(
+                original.id.as_str(),
+                "node",
+                &audiorouter_recording::RecorderController::new().checkpoint(),
+            )
+            .unwrap();
         assert!(storage.delete_session(&original.id).unwrap());
         assert!(!storage.delete_session(&original.id).unwrap());
         assert!(storage.load_session(&original.id).unwrap().is_none());
@@ -6182,6 +6422,10 @@ mod tests {
             .is_empty());
         assert!(!storage.plugin_node_state_in_use("state-solo").unwrap());
         assert!(storage.plugin_node_state_in_use("state-shared").unwrap());
+        assert!(storage
+            .load_node_recording_checkpoint(original.id.as_str(), "node")
+            .unwrap()
+            .is_none());
         // Any future session-owned table requires an explicit deletion/keep
         // decision and a fixture here, rather than silently leaking rows.
         let mut tables = storage.connection.prepare("SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND p.name = 'session_id' ORDER BY m.name").unwrap();
@@ -6194,6 +6438,7 @@ mod tests {
             tables,
             [
                 "graph_plans",
+                "node_recording_checkpoints",
                 "plugin_node_states",
                 "recordings",
                 "session_history"
@@ -7345,6 +7590,98 @@ mod tests {
         std::fs::remove_dir(directory).unwrap();
     }
 
+    /// STATE-07: a version 4 database upgrades to version 5 through the
+    /// versioned path (integrity check + pre-migration backup), keeps its
+    /// legacy recovery rows, and gains the node-checkpoint table. The backup is
+    /// the true before image, and an older build refuses a version 5 file.
+    #[test]
+    fn version_four_database_upgrades_to_node_checkpoint_namespace() {
+        let directory = std::env::temp_dir().join(format!(
+            "audiorouter-v4-upgrade-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let database = directory.join("state.sqlite");
+        let checkpoint = audiorouter_recording::RecorderController::new()
+            .checkpoint_json()
+            .unwrap();
+        {
+            let old = Connection::open(&database).unwrap();
+            old.execute_batch(
+                "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY);
+                 INSERT INTO schema_migrations VALUES(4);
+                 CREATE TABLE recording_checkpoints(
+                     recording_id TEXT PRIMARY KEY,
+                     checkpoint TEXT NOT NULL,
+                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                 );",
+            )
+            .unwrap();
+            old.execute(
+                "INSERT INTO recording_checkpoints(recording_id, checkpoint) VALUES (?1, ?2)",
+                params!["legacy", checkpoint],
+            )
+            .unwrap();
+        }
+        let storage = Storage::open(&database).unwrap();
+        let version: i64 = storage
+            .connection
+            .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(version, MAX_SCHEMA_VERSION);
+        let node_table: i64 = storage
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table'
+                 AND name='node_recording_checkpoints'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(node_table, 1);
+        assert!(storage
+            .load_recording_checkpoint("legacy")
+            .unwrap()
+            .is_some());
+        let (ids, _) = storage.list_any_recording_checkpoint_ids(None, 10).unwrap();
+        assert!(ids.contains(&"rec:legacy".to_owned()));
+        // The pre-migration backup is the untouched version 4 before image.
+        let backup = Storage::recovery_backup_directory(&database)
+            .join("audiorouter-pre-migration-0004-to-0005.sqlite");
+        assert!(
+            backup.exists(),
+            "a v4 upgrade must keep a pre-migration backup"
+        );
+        let before = Connection::open(&backup).unwrap();
+        let before_version: i64 = before
+            .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(before_version, 4);
+        let before_node_table: i64 = before
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table'
+                 AND name='node_recording_checkpoints'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(before_node_table, 0);
+        drop(before);
+        drop(storage);
+        std::fs::remove_file(backup).unwrap();
+        std::fs::remove_dir(Storage::recovery_backup_directory(&database)).unwrap();
+        std::fs::remove_file(&database).unwrap();
+        std::fs::remove_dir(directory).unwrap();
+    }
+
     /// 2026-10-07 review P1-3: commits run on the audio service thread, and a
     /// second process got an immediate "database is locked".
     #[test]
@@ -7709,6 +8046,99 @@ mod tests {
             storage.list_recording_checkpoint_ids(None, 0),
             Err(StorageError::InvalidRecording(_))
         ));
+    }
+
+    #[test]
+    fn node_checkpoints_use_their_own_namespace_and_coexist_with_legacy_rows() {
+        let storage = Storage::open_memory().unwrap();
+        let mut armed = audiorouter_recording::RecorderController::new();
+        armed.arm().unwrap();
+        let armed_checkpoint = armed.checkpoint();
+        let mut recording = audiorouter_recording::RecorderController::new();
+        recording.arm().unwrap();
+        recording.start(10).unwrap();
+        let recording_checkpoint = recording.checkpoint();
+        // A legacy session recorder checkpoint and a legacy bare-node row.
+        storage
+            .save_recording_checkpoint("node-checkpoint", &armed_checkpoint)
+            .unwrap();
+        storage
+            .save_recording_checkpoint("shared-node", &armed_checkpoint)
+            .unwrap();
+        // A legacy row whose ID is exactly a node handle for session "a",
+        // node "b": the merged listing must keep both rows distinct.
+        storage
+            .save_recording_checkpoint("node-checkpoint/a:b", &armed_checkpoint)
+            .unwrap();
+        // Two node checkpoints whose ambiguous plain join would collide, one
+        // whose session/node text equals the legacy row above.
+        storage
+            .save_node_recording_checkpoint("a:b", "c", &armed_checkpoint)
+            .unwrap();
+        storage
+            .save_node_recording_checkpoint("a", "b:c", &armed_checkpoint)
+            .unwrap();
+        storage
+            .save_node_recording_checkpoint("a", "b", &recording_checkpoint)
+            .unwrap();
+        storage
+            .save_node_recording_checkpoint("shared", "node", &armed_checkpoint)
+            .unwrap();
+        // Each pair loads independently even though a bare join would share a key.
+        assert_eq!(
+            storage
+                .load_node_recording_checkpoint("a:b", "c")
+                .unwrap()
+                .as_ref()
+                .map(|checkpoint| checkpoint.state),
+            Some(armed_checkpoint.state)
+        );
+        assert_eq!(
+            storage
+                .load_node_recording_checkpoint("a", "b:c")
+                .unwrap()
+                .as_ref()
+                .map(|checkpoint| checkpoint.state),
+            Some(armed_checkpoint.state)
+        );
+        // Legacy rows are untouched and still addressable.
+        assert!(storage
+            .load_recording_checkpoint("node-checkpoint")
+            .unwrap()
+            .is_some());
+        assert!(storage
+            .load_recording_checkpoint("shared-node")
+            .unwrap()
+            .is_some());
+        // The merged list namespaces both tables, so the colliding legacy row
+        // and node row appear separately and each loads its own checkpoint.
+        let (all, more) = storage
+            .list_any_recording_checkpoint_ids(None, 500)
+            .unwrap();
+        assert!(!more);
+        assert_eq!(all.len(), 7);
+        assert!(all.iter().any(|id| id == "rec:node-checkpoint"));
+        assert!(all.iter().any(|id| id == "rec:shared-node"));
+        assert!(all.iter().any(|id| id == "rec:node-checkpoint/a:b"));
+        assert!(all.iter().any(|id| id == "node:node-checkpoint/a:b"));
+        assert_eq!(
+            storage
+                .load_any_recording_checkpoint("rec:node-checkpoint/a:b")
+                .unwrap()
+                .as_ref()
+                .map(|checkpoint| checkpoint.state),
+            Some(armed_checkpoint.state),
+            "the legacy row loads as the legacy checkpoint"
+        );
+        assert_eq!(
+            storage
+                .load_any_recording_checkpoint("node:node-checkpoint/a:b")
+                .unwrap()
+                .as_ref()
+                .map(|checkpoint| checkpoint.state),
+            Some(recording_checkpoint.state),
+            "the node row loads as the node checkpoint"
+        );
     }
 
     #[test]

@@ -271,7 +271,6 @@ impl ControlPlane {
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
-            recorder_node_sessions: HashMap::new(),
             recording_splits: HashMap::new(),
             recording_sequence: 0,
             recording_maintained_at: None,
@@ -303,6 +302,10 @@ impl ControlPlane {
             comparison: HashMap::new(),
             #[cfg(test)]
             comparison_test_publications: None,
+            #[cfg(test)]
+            comparison_test_publication_fails: false,
+            #[cfg(test)]
+            live_publication_refused: false,
             #[cfg(test)]
             panic_on_method: None,
             revision_notes: HashMap::new(),

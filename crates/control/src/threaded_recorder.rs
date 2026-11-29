@@ -209,11 +209,31 @@ impl RecorderWorker for ThreadedRecorderWorker {
     }
     fn finalize(&mut self, frame: u64) -> Result<RecorderFinalizationOutcome, String> {
         self.queue.close_tap_admission();
-        let lost = self.queue.overruns() != 0;
+        let queue = self.queue.clone();
         let (mut outcome, mut recordings) = self.call(move |worker| {
+            // Closing admission does not wait for a callback already inside the
+            // tap. Retire those callbacks first (bounded, as Pause does) so the
+            // writer's final drain sees the last block instead of finalizing an
+            // empty queue that a later callback then feeds. The writer's own
+            // finalize still owns the drain and its deliberate-gap handling.
+            let deadline = Instant::now() + Duration::from_millis(100);
+            while queue.taps_in_flight() {
+                if Instant::now() >= deadline {
+                    return (
+                        Err("recorder callback retirement timed out".into()),
+                        Vec::new(),
+                    );
+                }
+                std::thread::yield_now();
+            }
             let outcome = worker.finalize(frame);
             (outcome, worker.finalized_recordings())
         })?;
+        // Read the overrun count only after retirement: a callback that fails
+        // to acquire a buffer during the wait increments it after the old
+        // pre-wait read, and with no later block to expose the gap Stop would
+        // otherwise report a complete file with a missing tail.
+        let lost = self.queue.overruns() != 0;
         // A dropped tail may have no later block to expose a frame gap.
         if lost {
             if let Ok(outcome) = &mut outcome {
@@ -398,11 +418,12 @@ mod tests {
                     plane
                         .attach_recorder_worker_to_node(&id, node.clone(), Box::new(worker))
                         .unwrap();
+                    let key = RecorderNodeKey::new(&id, &node);
                     plane
-                        .control_recorder_node(&node, "recorders.arm", None)
+                        .control_recorder_node(&key, "recorders.arm", None)
                         .unwrap();
                     plane
-                        .control_recorder_node(&node, "recorders.start", Some(0))
+                        .control_recorder_node(&key, "recorders.start", Some(0))
                         .unwrap();
                 }
                 let params = if method == "sessions.stop" {
@@ -646,5 +667,110 @@ mod tests {
         );
         drop(worker);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Finalization must retire a callback that is already inside the tap before
+    /// it declares the file done; otherwise Stop can finalize an empty queue
+    /// and the committed block arrives afterwards (P2, silent tail loss).
+    #[test]
+    fn finalize_waits_for_admitted_callbacks_before_completing() {
+        struct Completed {
+            queue: Arc<RecordingQueue>,
+        }
+        impl RecorderWorker for Completed {
+            fn shared_recording_queue(&self) -> Option<Arc<RecordingQueue>> {
+                Some(self.queue.clone())
+            }
+            fn finalize(&mut self, _: u64) -> Result<RecorderFinalizationOutcome, String> {
+                Ok(RecorderFinalizationOutcome {
+                    state: "completed".into(),
+                    file_finalized: true,
+                    recoverable: false,
+                })
+            }
+        }
+        let queue = Arc::new(RecordingQueue::new(4).unwrap());
+        let mut worker = ThreadedRecorderWorker::new(
+            Box::new(Completed {
+                queue: queue.clone(),
+            }),
+            4,
+        )
+        .unwrap();
+        worker.start(0).unwrap();
+        // A callback admitted just before Stop, not yet committed.
+        let permit = queue.try_begin_tap().expect("admit one callback");
+        let (done, result) = mpsc::sync_channel(1);
+        let handle = std::thread::spawn(move || {
+            let outcome = worker.finalize(0);
+            let _ = done.send(outcome.map(|outcome| outcome.state));
+        });
+        // While the callback is in flight, finalization must not complete.
+        assert!(
+            result.recv_timeout(Duration::from_millis(50)).is_err(),
+            "finalize completed before the admitted callback retired"
+        );
+        drop(permit);
+        let state = result
+            .recv_timeout(Duration::from_secs(2))
+            .expect("finalize completes after the callback retires")
+            .unwrap();
+        assert_eq!(state, "completed");
+        handle.join().unwrap();
+    }
+
+    /// An overrun that happens while a callback retires must mark the take
+    /// failed: the count is read after retirement, so a last-block loss cannot
+    /// be reported as a complete file.
+    #[test]
+    fn finalize_sees_an_overrun_that_happens_while_callbacks_retire() {
+        struct Completed {
+            queue: Arc<RecordingQueue>,
+        }
+        impl RecorderWorker for Completed {
+            fn shared_recording_queue(&self) -> Option<Arc<RecordingQueue>> {
+                Some(self.queue.clone())
+            }
+            fn finalize(&mut self, _: u64) -> Result<RecorderFinalizationOutcome, String> {
+                Ok(RecorderFinalizationOutcome {
+                    state: "completed".into(),
+                    file_finalized: true,
+                    recoverable: false,
+                })
+            }
+        }
+        let queue = Arc::new(RecordingQueue::new(4).unwrap());
+        let mut worker = ThreadedRecorderWorker::new(
+            Box::new(Completed {
+                queue: queue.clone(),
+            }),
+            4,
+        )
+        .unwrap();
+        worker.start(0).unwrap();
+        let permit = queue.try_begin_tap().expect("admit one callback");
+        let (done, result) = mpsc::sync_channel(1);
+        let handle = std::thread::spawn(move || {
+            let outcome = worker.finalize(0);
+            let _ = done.send(outcome.map(|outcome| outcome.state));
+        });
+        // Give finalization time to close admission and start waiting.
+        std::thread::sleep(Duration::from_millis(50));
+        // Overflow after finalization began but while the callback still holds
+        // the tap: no later block will expose this gap.
+        for index in 0..5u64 {
+            let _ = queue.try_push(RecordingChunk {
+                start_frame: index * 128,
+                samples: vec![0.0; 128],
+            });
+        }
+        assert!(queue.overruns() > 0);
+        drop(permit);
+        let state = result
+            .recv_timeout(Duration::from_secs(2))
+            .expect("finalize completes after the callback retires")
+            .unwrap();
+        assert_eq!(state, "failed");
+        handle.join().unwrap();
     }
 }

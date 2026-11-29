@@ -227,6 +227,7 @@ import type { ObsActions } from "./ObsCard";
 import { obsCheck } from "./obsUsage";
 import { useObsStatus } from "./useObsStatus";
 import { PropertiesPanel } from "./PropertiesPanel";
+import { recordingEntryKey } from "./RecorderControls";
 import { SignalFlowPanel } from "./SignalFlowPanel";
 export { WORKSPACE_EVENT_CATEGORIES, DIAGNOSTICS_REFRESH_INTERVAL_MS, formatNativePumpSummary };
 export { NATIVE_COUNTERS_REFRESH_MS } from "./useNativeCounters";
@@ -796,7 +797,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   };
   // One-click Record / Stop for a Recorder node (canvas button and Properties).
   const [recordingBusy, setRecordingBusy] = useState<string | null>(null);
-  const [recordingMessage, setRecordingMessage] = useState<{ nodeId: string; text: string } | null>(null);
+  const [recordingMessage, setRecordingMessage] = useState<{
+    sessionId: string;
+    nodeId: string;
+    text: string;
+  } | null>(null);
   const [lastRecordingPaths, setLastRecordingPaths] = useState<Record<string, string>>({});
   const toggleNodeRecording = async (nodeId: string, record: boolean) => {
     if (recordingBusy || !backend.connected) return;
@@ -806,12 +811,21 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         ? await backend.startNodeRecording(session.id, nodeId, uiIdempotencyKey("record-start"))
         : await backend.stopNodeRecording(session.id, nodeId, uiIdempotencyKey("record-stop"));
       const keptPath = typeof result.path === "string" ? result.path : result.paths?.at(-1);
-      if (keptPath) setLastRecordingPaths((current) => ({ ...current, [nodeId]: keptPath }));
+      if (keptPath)
+        setLastRecordingPaths((current) => ({
+          ...current,
+          [recordingEntryKey(session.id, nodeId)]: keptPath,
+        }));
       if (!record && result.state === "failed") {
         // The take stopped saving early; the file is kept up to that point.
         const early = recordingStoppedEarly(result.reason);
-        setRecordingMessage({ nodeId, text: early.text });
+        setRecordingMessage({ sessionId: session.id, nodeId, text: early.text });
         setActionMessage(early);
+      } else if (record && result.alreadyRecording) {
+        // A stale status asked to start a take that is still owned: never
+        // claim a new take began. Refreshing shows the real Stop-and-save action.
+        setRecordingMessage(null);
+        setActionMessage(null);
       } else {
         setRecordingMessage(null);
         setActionMessage(record ? say("g1.appRecordingStarted") : say("g1.appRecordingSaved"));
@@ -819,7 +833,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       refreshRecordings(session.id);
     } catch (error) {
       const text = formatUiError(error, record ? tm("g1.appRecordingStartFail") : tm("g1.appRecordingStopFail"));
-      setRecordingMessage({ nodeId, text });
+      setRecordingMessage({ sessionId: session.id, nodeId, text });
       setActionMessage(errorMessage(text));
     } finally {
       setRecordingBusy(null);

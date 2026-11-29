@@ -390,7 +390,7 @@ pub(crate) fn validate_method_params(
         "recordings.getRoot" => &[],
         "recordings.setRoot" => &["root", "create", "idempotencyKey"],
         "recordings.get" | "recordings.reveal" | "recordings.preview" => &["recordingId"],
-        "recordings.recovery" => &["recordingId", "cursor", "limit"],
+        "recordings.recovery" => &["recordingId", "recoveryRef", "cursor", "limit"],
         "recordings.setMetadata" => &[
             "recordingId",
             "title",

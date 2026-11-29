@@ -3055,7 +3055,9 @@ export function SessionFlowCanvas({
       privacyMuted: diagnostics?.privacyMute.muted ?? false,
     });
     const recorderStatus =
-      node.kind === "recorder" ? (recorderStatuses.find((status) => status.nodeId === node.id) ?? null) : null;
+      node.kind === "recorder"
+        ? (recorderStatuses.find((status) => status.sessionId === session.id && status.nodeId === node.id) ?? null)
+        : null;
     const mixerInputCount =
       node.kind === "mixer" ? session.edges.filter((edge) => edge.destinationNode === node.id).length : 0;
     return {

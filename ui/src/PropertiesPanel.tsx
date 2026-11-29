@@ -27,7 +27,7 @@ import { SpectralGateEditor } from "./SpectralGateEditor";
 import { FunVoiceChangerEditor } from "./FunVoiceChangerEditor";
 import { DynamicsEditor } from "./DynamicsEditor";
 import { DuckEditor } from "./DuckEditor";
-import { RecorderControls, RecordingFolderField } from "./RecorderControls";
+import { RecorderControls, RecordingFolderField, recordingEntryKey } from "./RecorderControls";
 import {
   BassTrebleEditor,
   DehumEditor,
@@ -140,7 +140,7 @@ export function PropertiesPanel({
   recorderStatuses: RecorderStatus[];
   recordingBusy: string | null;
   lastRecordingPaths: Record<string, string>;
-  recordingMessage: { nodeId: string; text: string } | null;
+  recordingMessage: { sessionId: string; nodeId: string; text: string } | null;
   toggleNodeRecording: (nodeId: string, record: boolean) => Promise<void>;
   audioSourceStates: Record<string, "paused" | "playing" | "stopped">;
   currentSessionIdRef: RefObject<string>;
@@ -585,12 +585,18 @@ export function PropertiesPanel({
         {selectedNode.kind === "recorder" && (
           <RecorderControls
             node={selectedNode}
-            status={recorderStatuses.find((status) => status.nodeId === selectedNode.id)}
+            status={recorderStatuses.find(
+              (status) => status.sessionId === session.id && status.nodeId === selectedNode.id,
+            )}
             running={sessionRunning}
             connected={backend.connected}
             busy={recordingBusy === selectedNode.id}
-            lastPath={lastRecordingPaths[selectedNode.id] ?? null}
-            message={recordingMessage?.nodeId === selectedNode.id ? recordingMessage.text : null}
+            lastPath={lastRecordingPaths[recordingEntryKey(session.id, selectedNode.id)] ?? null}
+            message={
+              recordingMessage?.sessionId === session.id && recordingMessage.nodeId === selectedNode.id
+                ? recordingMessage.text
+                : null
+            }
             onToggle={(nodeId, record) => void toggleNodeRecording(nodeId, record)}
           />
         )}

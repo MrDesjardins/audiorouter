@@ -770,6 +770,48 @@ fn a_running_commit_reports_its_own_timing() {
     );
 }
 
+/// A save ends a held comparison, but if the live update is refused and the
+/// old graph keeps playing, the comparison must stay (released) so the restore
+/// loop can retry. Clearing it before activation left processing bypassed with
+/// no retry.
+#[test]
+fn a_save_during_a_comparison_keeps_restore_state_when_the_live_update_is_refused() {
+    let mut plane = ControlPlane::default();
+    let original = session();
+    plane.insert_session(original.clone()).unwrap();
+    let id = original.id.clone();
+    plane.session_start(&id).unwrap();
+    plane.comparison.insert(
+        id.clone(),
+        crate::compare::Comparison::held(
+            vec![EntityId::new("gate")],
+            std::time::Instant::now() + std::time::Duration::from_secs(30),
+        ),
+    );
+    // The save cannot replace the playing graph.
+    plane.live_publication_refused = true;
+    let mut candidate = original.clone();
+    candidate.name = "saved-during-compare".into();
+    let plan = plane.plan_graph(&id, 0, candidate).unwrap();
+    let committed = plane.commit_graph(&plan, 0, "save-compare").unwrap();
+    assert_eq!(
+        committed["activation"]["native"]["state"],
+        "restartRequired"
+    );
+    assert!(
+        plane.comparison.contains_key(&id),
+        "the comparison must stay so the restore loop can retry"
+    );
+    assert!(
+        plane
+            .with_comparison(plane.get_session(&id).unwrap().clone())
+            .nodes
+            .iter()
+            .all(|node| !node.bypass),
+        "a saved comparison must never reapply its bypass"
+    );
+}
+
 #[test]
 fn graph_commit_acknowledgments_are_validated_and_cannot_grant_scope() {
     let mut plane = ControlPlane::default();

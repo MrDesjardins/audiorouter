@@ -968,10 +968,16 @@ impl SwitchableAudioTap {
             .retired
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Anything retired by an earlier swap has long been released by the
-        // audio thread (it holds a target for one block only).
-        retired.clear();
-        retired.extend(previous);
+        if let Some(previous) = previous {
+            retired.push(previous);
+        }
+        // Keep only observers a callback still holds, and drop the rest here on
+        // the control thread. `on_processed_block` takes an owned reference for
+        // the block, so a strong count of one means no callback can still reach
+        // this target: dropping it now cannot run its destructor (and release
+        // recorder buffers) on the audio thread. A target still in flight stays
+        // quarantined until a later swap confirms it has been released.
+        retired.retain(|target| Arc::strong_count(target) > 1);
     }
 
     pub fn is_attached(&self) -> bool {
@@ -981,7 +987,11 @@ impl SwitchableAudioTap {
 
 impl AudioTap for SwitchableAudioTap {
     fn on_processed_block(&self, start_frame: u64, block: &AudioBlock) {
-        if let Some(target) = &*self.target.load() {
+        // Hold an owned reference for the whole callback (not just an arc-swap
+        // hazard guard). That makes the target's strong count reflect every
+        // in-flight callback, which is how `set` decides that a retired observer
+        // is safe to free on the control thread instead of here.
+        if let Some(target) = self.target.load_full() {
             target.0.on_processed_block(start_frame, block);
         }
     }
@@ -18310,5 +18320,77 @@ mod tests {
                 "the set order follows library ids, not the media map"
             );
         }
+    }
+
+    /// A callback that still holds a replaced tap must let the control thread
+    /// free it afterwards, never the audio thread (ARCH-04). Two rapid swaps
+    /// while one callback runs, then the callback ends: the retired recorder
+    /// tap must be dropped on the thread that swaps again, not on the audio one.
+    #[test]
+    fn a_retired_switchable_tap_is_never_freed_on_the_audio_thread() {
+        use std::sync::mpsc;
+        use std::sync::{Arc, Mutex};
+
+        struct Blocking {
+            entered: mpsc::SyncSender<()>,
+            release: Mutex<mpsc::Receiver<()>>,
+            dropped_on: Arc<Mutex<Option<std::thread::ThreadId>>>,
+        }
+        impl AudioTap for Blocking {
+            fn on_processed_block(&self, _start: u64, _block: &AudioBlock) {
+                let _ = self.entered.send(());
+                let _ = self.release.lock().unwrap().recv();
+            }
+        }
+        impl Drop for Blocking {
+            fn drop(&mut self) {
+                *self.dropped_on.lock().unwrap() = Some(std::thread::current().id());
+            }
+        }
+        struct Noop;
+        impl AudioTap for Noop {
+            fn on_processed_block(&self, _start: u64, _block: &AudioBlock) {}
+        }
+
+        let dropped_on = Arc::new(Mutex::new(None));
+        let (entered, entered_rx) = mpsc::sync_channel(1);
+        let (release, release_rx) = mpsc::sync_channel(1);
+        let blocking = Blocking {
+            entered,
+            release: Mutex::new(release_rx),
+            dropped_on: dropped_on.clone(),
+        };
+        let tap = Arc::new(SwitchableAudioTap::default());
+        tap.set(Some(Arc::new(blocking)));
+
+        // A callback loads the current tap and blocks inside it.
+        let audio = {
+            let tap = tap.clone();
+            std::thread::spawn(move || {
+                let block = AudioBlock::new(1, 128).unwrap();
+                tap.on_processed_block(0, &block);
+                std::thread::current().id()
+            })
+        };
+        entered_rx
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .unwrap();
+        // Two replacements while the callback is in flight.
+        tap.set(None);
+        tap.set(Some(Arc::new(Noop)));
+        release.send(()).unwrap();
+        let audio_thread = audio.join().unwrap();
+        // The callback has ended; nothing was freed on the audio thread.
+        assert!(
+            dropped_on.lock().unwrap().is_none(),
+            "the retired tap was freed before the control thread reclaimed it"
+        );
+        drop(tap);
+        assert_eq!(
+            *dropped_on.lock().unwrap(),
+            Some(std::thread::current().id()),
+            "the retired tap must be freed on the control thread, never the audio thread"
+        );
+        assert_ne!(*dropped_on.lock().unwrap(), Some(audio_thread));
     }
 }

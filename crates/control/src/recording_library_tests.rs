@@ -216,18 +216,25 @@ fn recording_recovery_dispatch_returns_validated_checkpoint_or_missing() {
     recorder.arm().unwrap();
     recorder.start(100).unwrap();
     storage
-        .save_recording_checkpoint("recovery-recording", &recorder.checkpoint())
+        .save_recording_checkpoint("rec:recovery-recording", &recorder.checkpoint())
         .unwrap();
     let mut plane = ControlPlane::with_storage("recovery", storage);
     let response = plane.dispatch(JsonRpcRequest {
         jsonrpc: "2.0".into(),
         id: Some(json!(1)),
         method: "recordings.recovery".into(),
-        params: Some(json!({ "recordingId": "recovery-recording" })),
+        params: Some(json!({ "recordingId": "rec:recovery-recording" })),
     });
     let result = response.result.unwrap();
     assert_eq!(result["status"], "available");
     assert_eq!(result["checkpoint"]["state"], "Recording");
+    let typed = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(3)),
+        method: "recordings.recovery".into(),
+        params: Some(json!({ "recoveryRef": "rec:rec:recovery-recording" })),
+    });
+    assert_eq!(typed.result.unwrap()["status"], "available");
     let missing = plane.dispatch(JsonRpcRequest {
         jsonrpc: "2.0".into(),
         id: Some(json!(2)),
@@ -259,6 +266,7 @@ fn recording_recovery_without_id_lists_bounded_checkpoint_entries() {
     let result = response.result.unwrap();
     assert_eq!(result["items"].as_array().unwrap().len(), 1);
     assert_eq!(result["items"][0]["recordingId"], "recovery-a");
+    assert_eq!(result["items"][0]["recoveryRef"], "rec:recovery-a");
     assert_eq!(result["items"][0]["status"], "available");
     let cursor = result["nextCursor"].as_str().unwrap();
     let response = plane.dispatch(JsonRpcRequest {

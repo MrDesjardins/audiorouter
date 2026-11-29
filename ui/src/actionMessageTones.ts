@@ -294,6 +294,7 @@ export const MESSAGE_TONES = {
   "workspaceEvents.bridgeTimedOut": ERROR,
   "workspaceEvents.bridgeTimedOutUnnamed": ERROR,
   "workspaceEvents.deviceChanged": ERROR,
+  "workspaceEvents.comparisonRestoreFailed": ERROR,
   "workspaceEvents.recovered": INFO,
   "workspaceEvents.recoveryFailed": ERROR,
 } as const satisfies Partial<Record<MessageKey, Declared>>;

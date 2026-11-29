@@ -263,21 +263,21 @@ fn deleting_a_session_finalizes_its_one_click_recordings_and_clears_recorder_sta
         json!({ "sessionId": session_id, "idempotencyKey": "delete" }),
     );
 
+    let key = RecorderNodeKey::new(&session_id, &node_id);
     assert!(
-        !plane.recorder_node_workers.contains_key(&node_id),
+        !plane.recorder_node_workers.contains_key(&key),
         "worker dropped"
     );
     assert!(
-        !plane.recorder_node_states.contains_key(&node_id),
+        !plane.recorder_node_states.contains_key(&key),
         "recorder state left behind: {:?}",
         plane
             .recorder_node_states
-            .get(&node_id)
+            .get(&key)
             .map(RecorderController::state)
     );
-    assert!(!plane.recorder_node_sessions.contains_key(&node_id));
-    assert!(!plane.recorder_node_failures.contains_key(&node_id));
-    assert!(!plane.recording_splits.contains_key(&node_id));
+    assert!(!plane.recorder_node_failures.contains_key(&key));
+    assert!(!plane.recording_splits.contains_key(&key));
     assert_playable_wav(&path);
     // Quit meets no node whose session is gone.
     let quit = plane.dispatch(JsonRpcRequest {
@@ -365,7 +365,7 @@ fn one_click_recording_writes_splits_stops_and_never_blocks_stopping_playback() 
     // Automatic split (shortened for the test): the WAV splits in place.
     plane
         .recording_splits
-        .get_mut(&node_id)
+        .get_mut(&RecorderNodeKey::new(&session_id, &node_id))
         .unwrap()
         .every_frames = 128 * 10;
     plane.maintain_node_recordings(std::time::Instant::now());
@@ -400,7 +400,9 @@ fn one_click_recording_writes_splits_stops_and_never_blocks_stopping_playback() 
         "{stop_error:?}"
     );
     assert!(
-        !plane.recorder_node_workers.contains_key(&node_id),
+        !plane
+            .recorder_node_workers
+            .contains_key(&RecorderNodeKey::new(&session_id, &node_id)),
         "recording finalized by Stop"
     );
     let _ = std::fs::remove_dir_all(&root);
@@ -1240,18 +1242,20 @@ fn failed_node_recorder_does_not_stop_healthy_sibling() {
         )
         .unwrap();
     for node_id in ["failed-recorder", "healthy-recorder"] {
+        let key = RecorderNodeKey::new(&session_id, &EntityId::new(node_id));
         plane
-            .control_recorder_node(&EntityId::new(node_id), "recorders.arm", None)
+            .control_recorder_node(&key, "recorders.arm", None)
             .unwrap();
         plane
-            .control_recorder_node(&EntityId::new(node_id), "recorders.start", Some(0))
+            .control_recorder_node(&key, "recorders.start", Some(0))
             .unwrap();
     }
+    let failed_key = RecorderNodeKey::new(&session_id, &EntityId::new("failed-recorder"));
     assert!(plane
-        .control_recorder_node(&EntityId::new("failed-recorder"), "recorders.stop", Some(0),)
+        .control_recorder_node(&failed_key, "recorders.stop", Some(0),)
         .is_err());
     assert_eq!(
-        plane.recorder_node_states[&EntityId::new("failed-recorder")].state(),
+        plane.recorder_node_states[&failed_key].state(),
         RecorderState::Failed
     );
     let listed = plane
@@ -1268,20 +1272,15 @@ fn failed_node_recorder_does_not_stop_healthy_sibling() {
         .unwrap()
         .iter()
         .any(|entry| entry["nodeId"] == "failed-recorder" && entry["state"] == "failed"));
+    let healthy_key = RecorderNodeKey::new(&session_id, &EntityId::new("healthy-recorder"));
     assert!(plane
-        .control_recorder_node(
-            &EntityId::new("healthy-recorder"),
-            "recorders.stop",
-            Some(0),
-        )
+        .control_recorder_node(&healthy_key, "recorders.stop", Some(0),)
         .is_ok());
-    assert!(!plane
-        .recorder_node_workers
-        .contains_key(&EntityId::new("healthy-recorder")));
-    assert!(plane
-        .recorder_node_workers
-        .contains_key(&EntityId::new("failed-recorder")));
-    plane.delete_session(&session_id).unwrap();
+    assert!(!plane.recorder_node_workers.contains_key(&healthy_key));
+    assert!(plane.recorder_node_workers.contains_key(&failed_key));
+    // The failed take is recoverable, so deleting the session would erase the
+    // recovery evidence; deletion is refused until it is recovered.
+    assert!(plane.delete_session(&session_id).is_err());
     let _ = std::fs::remove_file(healthy_path);
 }
 
@@ -1319,11 +1318,12 @@ fn mixed_legacy_and_node_recorders_share_the_active_capacity_limit() {
             }),
         )
         .unwrap();
+    let capacity_key = RecorderNodeKey::new(&session_id, &EntityId::new("capacity-recorder"));
     assert!(plane
-        .control_recorder_node(&EntityId::new("capacity-recorder"), "recorders.arm", None,)
+        .control_recorder_node(&capacity_key, "recorders.arm", None,)
         .is_err());
     assert_eq!(
-        plane.recorder_node_states[&EntityId::new("capacity-recorder")].state(),
+        plane.recorder_node_states[&capacity_key].state(),
         RecorderState::Idle
     );
     plane.delete_session(&session_id).unwrap();
@@ -1733,4 +1733,238 @@ fn recorder_checkpoint_survives_control_restart() {
     });
     assert_eq!(response.result.unwrap()["state"], "paused");
     let _ = std::fs::remove_file(path);
+}
+
+/// `sessions.duplicate` keeps every node ID. Recorder ownership is therefore
+/// scoped by (session, node): each session binds and records through its own
+/// inlet, and audio for one session never reaches the other's recorder.
+#[test]
+fn a_duplicated_session_has_an_independent_recorder_inlet_and_worker() {
+    use std::sync::atomic::Ordering;
+    let mut graph = session();
+    graph.nodes.push(Node {
+        id: EntityId::new("rec"),
+        kind: NodeKind::Recorder,
+        type_version: 1,
+        name: "Recorder".into(),
+        enabled: true,
+        bypass: false,
+        parameters: Default::default(),
+        ports: vec![],
+    });
+    let a = graph.id.clone();
+    let mut plane = ControlPlane::default();
+    plane.insert_session(graph).unwrap();
+    let b = EntityId::new("copy");
+    plane.duplicate_session(&a, b.clone(), None).unwrap();
+
+    let counter_a = Arc::new(CountingTap::default());
+    let counter_b = Arc::new(CountingTap::default());
+    plane
+        .attach_recorder_worker_to_node(
+            &a,
+            EntityId::new("rec"),
+            Box::new(SuccessfulTapRecorderWorker {
+                tap: counter_a.clone(),
+            }),
+        )
+        .unwrap();
+    // Attaching B no longer collides with A's node ID.
+    plane
+        .attach_recorder_worker_to_node(
+            &b,
+            EntityId::new("rec"),
+            Box::new(SuccessfulTapRecorderWorker {
+                tap: counter_b.clone(),
+            }),
+        )
+        .unwrap();
+
+    let inlet_a = plane
+        .recorder_tap_set_for_node(&a, &EntityId::new("rec"))
+        .unwrap();
+    let inlet_b = plane
+        .recorder_tap_set_for_node(&b, &EntityId::new("rec"))
+        .unwrap();
+    let block = AudioBlock::new(1, 128).unwrap();
+    inlet_a.on_processed_block(0, &block);
+    inlet_a.on_processed_block(128, &block);
+    assert_eq!(counter_a.0.load(Ordering::Relaxed), 2);
+    assert_eq!(
+        counter_b.0.load(Ordering::Relaxed),
+        0,
+        "session A audio must not reach session B's recorder"
+    );
+    inlet_b.on_processed_block(0, &block);
+    assert_eq!(counter_a.0.load(Ordering::Relaxed), 2);
+    assert_eq!(counter_b.0.load(Ordering::Relaxed), 1);
+
+    // Cleaning up A's recorder leaves B's untouched.
+    plane
+        .stop_node_recording(&a, &EntityId::new("rec"))
+        .unwrap();
+    assert!(!plane
+        .recorder_node_workers
+        .contains_key(&RecorderNodeKey::new(&a, &EntityId::new("rec"))));
+    assert!(plane
+        .recorder_node_workers
+        .contains_key(&RecorderNodeKey::new(&b, &EntityId::new("rec"))));
+}
+
+/// Duplicated sessions keep node IDs, so durable recovery checkpoints must be
+/// scoped by session and node; a bare node key let one session overwrite the
+/// other's recovery state, and node checkpoints now live in their own table so
+/// they cannot collide with legacy session keys.
+#[test]
+fn duplicated_sessions_save_separate_recovery_checkpoints() {
+    let mut graph = session();
+    graph.nodes.push(Node {
+        id: EntityId::new("rec"),
+        kind: NodeKind::Recorder,
+        type_version: 1,
+        name: "Recorder".into(),
+        enabled: true,
+        bypass: false,
+        parameters: Default::default(),
+        ports: vec![],
+    });
+    let a = graph.id.clone();
+    let mut plane = ControlPlane::with_storage("checkpoints", Storage::open_memory().unwrap());
+    plane.insert_session(graph).unwrap();
+    let b = EntityId::new("copy");
+    plane.duplicate_session(&a, b.clone(), None).unwrap();
+    let node = EntityId::new("rec");
+    for (session_id, worker_tap) in [
+        (&a, Arc::new(CountingTap::default()) as Arc<dyn AudioTap>),
+        (&b, Arc::new(CountingTap::default()) as Arc<dyn AudioTap>),
+    ] {
+        plane
+            .attach_recorder_worker_to_node(
+                session_id,
+                node.clone(),
+                Box::new(SuccessfulTapRecorderWorker { tap: worker_tap }),
+            )
+            .unwrap();
+        let key = RecorderNodeKey::new(session_id, &node);
+        plane
+            .control_recorder_node(&key, "recorders.arm", None)
+            .unwrap();
+        plane
+            .control_recorder_node(&key, "recorders.start", Some(0))
+            .unwrap();
+        plane
+            .control_recorder_node(&key, "recorders.stop", Some(0))
+            .unwrap();
+    }
+    let storage = plane.storage.as_ref().unwrap();
+    assert!(storage
+        .load_node_recording_checkpoint(a.as_str(), node.as_str())
+        .unwrap()
+        .is_some());
+    assert!(storage
+        .load_node_recording_checkpoint(b.as_str(), node.as_str())
+        .unwrap()
+        .is_some());
+    // Neither session writes a legacy shared key (bare node ID or session ID).
+    assert!(
+        storage
+            .load_recording_checkpoint(node.as_str())
+            .unwrap()
+            .is_none(),
+        "no session may write the shared bare node key"
+    );
+    assert!(storage
+        .load_recording_checkpoint(a.as_str())
+        .unwrap()
+        .is_none());
+}
+
+/// A take whose drain fails must be reported as failed immediately (with a
+/// reason), not stay "recording" until the user presses Stop, while the written
+/// prefix can still be finalized.
+#[test]
+fn a_drain_failure_is_reported_and_still_finalizes_the_prefix() {
+    struct FailingDrainWorker {
+        tap: Arc<dyn AudioTap>,
+    }
+    impl RecorderWorker for FailingDrainWorker {
+        fn shared_audio_tap(&self) -> Option<Arc<dyn AudioTap>> {
+            Some(self.tap.clone())
+        }
+        fn drain_pending(&mut self, _: usize) -> Result<usize, String> {
+            Err("synthetic storage failure".into())
+        }
+        fn finalize(&mut self, _: u64) -> Result<RecorderFinalizationOutcome, String> {
+            Ok(RecorderFinalizationOutcome {
+                state: "failed".into(),
+                file_finalized: true,
+                recoverable: false,
+            })
+        }
+    }
+
+    let mut graph = session();
+    graph.nodes.push(Node {
+        id: EntityId::new("rec"),
+        kind: NodeKind::Recorder,
+        type_version: 1,
+        name: "Recorder".into(),
+        enabled: true,
+        bypass: false,
+        parameters: Default::default(),
+        ports: vec![],
+    });
+    let session_id = graph.id.clone();
+    let mut plane = ControlPlane::default();
+    plane.insert_session(graph).unwrap();
+    let node = EntityId::new("rec");
+    let key = RecorderNodeKey::new(&session_id, &node);
+    plane
+        .attach_recorder_worker_to_node(
+            &session_id,
+            node.clone(),
+            Box::new(FailingDrainWorker {
+                tap: Arc::new(CountingTap::default()),
+            }),
+        )
+        .unwrap();
+    plane
+        .control_recorder_node(&key, "recorders.arm", None)
+        .unwrap();
+    plane
+        .control_recorder_node(&key, "recorders.start", Some(0))
+        .unwrap();
+
+    // The service pass sees the failed drain and must surface it now.
+    plane.drain_attached_recorders().unwrap();
+    assert!(plane.recorder_node_failures.contains_key(&key));
+    let listed = plane
+        .dispatch(JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(1)),
+            method: "recorders.list".into(),
+            params: None,
+        })
+        .result
+        .unwrap();
+    let entry = listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["nodeId"] == "rec")
+        .expect("the node is listed");
+    assert_eq!(entry["state"], "failed", "the failure is reported live");
+    assert!(
+        entry["reason"]
+            .as_str()
+            .is_some_and(|reason| !reason.is_empty()),
+        "the failure carries an actionable reason: {entry}"
+    );
+    // The worker stays so Stop can finalize what was written.
+    assert!(plane.recorder_node_workers.contains_key(&key));
+
+    let stopped = plane.stop_node_recording(&session_id, &node).unwrap();
+    assert_eq!(stopped["state"], "failed");
+    assert!(!plane.recorder_node_workers.contains_key(&key));
+    assert!(!plane.recorder_node_failures.contains_key(&key));
 }

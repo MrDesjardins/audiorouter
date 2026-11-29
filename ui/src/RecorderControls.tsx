@@ -18,6 +18,25 @@ export function isNodeRecording(status: RecorderStatus | null | undefined): bool
   return status?.state === "recording" || status?.state === "paused";
 }
 
+/**
+ * True while Stop can still save this take: it is recording/paused, or it
+ * stopped saving early but still owns a worker the backend can finalize. A
+ * failed take with a reason must offer Stop-and-save, never Start (which the
+ * backend answers with `alreadyRecording`).
+ */
+export function isRecorderStoppable(status: RecorderStatus | null | undefined): boolean {
+  return isNodeRecording(status) || (status?.state === "failed" && status?.reason != null);
+}
+
+/**
+ * Key for per-recorder UI state (last saved file, action message). Duplicated
+ * sessions keep the same node IDs, so keying by node alone shows one session's
+ * take in the other. JSON encoding is injective for any ID text.
+ */
+export function recordingEntryKey(sessionId: string, nodeId: string): string {
+  return JSON.stringify([sessionId, nodeId]);
+}
+
 /** Elapsed time since a recording was first seen running, ticking each second. */
 export function useRecordingClock(recording: boolean): number {
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -61,20 +80,21 @@ export function RecordButton({
 }) {
   const tr = useMessages();
   const recording = isNodeRecording(status);
+  const stoppable = isRecorderStoppable(status);
   const elapsed = useRecordingClock(recording);
-  const disabled = !connected || busy || !node.enabled || (!recording && !running);
-  const title = tr(recording ? "workflowUi.stopSave" : !running ? "workflowUi.playFirst" : "workflowUi.startNode");
+  const disabled = !connected || busy || !node.enabled || (!stoppable && !running);
+  const title = tr(stoppable ? "workflowUi.stopSave" : !running ? "workflowUi.playFirst" : "workflowUi.startNode");
   return (
     <button
       type="button"
-      className={`record-button${recording ? " is-recording" : ""}${compact ? " is-compact" : ""} nodrag nopan`}
-      aria-pressed={recording}
-      aria-label={tr(recording ? "workflowUi.stopName" : "workflowUi.recordName", { name: node.name })}
+      className={`record-button${stoppable ? " is-recording" : ""}${compact ? " is-compact" : ""} nodrag nopan`}
+      aria-pressed={stoppable}
+      aria-label={tr(stoppable ? "workflowUi.stopName" : "workflowUi.recordName", { name: node.name })}
       title={title}
       disabled={disabled}
       onClick={(event) => {
         event.stopPropagation();
-        onToggle(node.id, !recording);
+        onToggle(node.id, !stoppable);
       }}
     >
       <span className="record-button-icon" aria-hidden="true" />
@@ -83,7 +103,9 @@ export function RecordButton({
           ? "…"
           : recording
             ? tr("workflowUi.stopElapsed", { time: formatElapsed(elapsed) })
-            : tr("workflowUi.record")}
+            : stoppable
+              ? tr("workflowUi.stopSave")
+              : tr("workflowUi.record")}
       </span>
     </button>
   );
@@ -244,6 +266,8 @@ export function RecorderControls({
 }) {
   const tr = useMessages();
   const recording = isNodeRecording(status);
+  const stoppable = isRecorderStoppable(status);
+  const failedReason = status?.state === "failed" ? (status.reason ?? null) : null;
   const format = FORMAT_LABELS[String(node.parameters.format ?? "wavPcm24")] ?? "WAV 24-bit";
   const split = Number(node.parameters.splitMinutes ?? 0);
   const auto = node.parameters.autoRecord === true;
@@ -257,8 +281,16 @@ export function RecorderControls({
             {auto ? ` · ${tr("workflowUi.autoWithPlay")}` : ""}
           </small>
         </div>
-        <span className={`dynamics-pill is-${recording ? "work" : "idle"}`} role="status">
-          {tr(recording ? "recordingUi.recording" : running ? "workflowUi.ready" : "workflowUi.notPlaying")}
+        <span className={`dynamics-pill is-${stoppable ? "work" : "idle"}`} role="status">
+          {tr(
+            failedReason
+              ? "g4Canvas.recStateFailed"
+              : recording
+                ? "recordingUi.recording"
+                : running
+                  ? "workflowUi.ready"
+                  : "workflowUi.notPlaying",
+          )}
         </span>
       </div>
       <RecordButton
@@ -270,7 +302,9 @@ export function RecorderControls({
         onToggle={onToggle}
       />
       <p className="muted dynamics-status">
-        {message ?? tr(recording ? "workflowUi.working" : running ? "workflowUi.readyHelp" : "workflowUi.stoppedHelp")}
+        {message ??
+          failedReason ??
+          tr(recording ? "workflowUi.working" : running ? "workflowUi.readyHelp" : "workflowUi.stoppedHelp")}
       </p>
       {lastPath && (
         <p className="recorder-last-file" title={lastPath}>

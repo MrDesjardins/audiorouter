@@ -3820,6 +3820,7 @@ export const MESSAGE_KEYS = [
   "workspaceEvents.bridgeFailedUnnamed",
   "workspaceEvents.bridgeTimedOut",
   "workspaceEvents.bridgeTimedOutUnnamed",
+  "workspaceEvents.comparisonRestoreFailed",
   "workspaceEvents.deviceChanged",
   "workspaceEvents.recovered",
   "workspaceEvents.recoveryFailed",

@@ -169,10 +169,7 @@ fn another_sessions_release_or_failed_hold_preserves_the_first_hold() {
     plane.session_start(&b).unwrap();
     plane.comparison.insert(
         a.clone(),
-        Comparison {
-            nodes: vec![EntityId::new("gate")],
-            expires_at: Instant::now() + MAX_HOLD,
-        },
+        Comparison::held(vec![EntityId::new("gate")], Instant::now() + MAX_HOLD),
     );
     call(
         &mut plane,
@@ -225,10 +222,7 @@ fn expiration_removes_only_expired_sessions() {
     for (id, expires_at) in [(&a, now), (&b, now + MAX_HOLD)] {
         plane.comparison.insert(
             id.clone(),
-            Comparison {
-                nodes: vec![EntityId::new("gate")],
-                expires_at,
-            },
+            Comparison::held(vec![EntityId::new("gate")], expires_at),
         );
     }
     plane.expire_comparison(now);
@@ -241,6 +235,218 @@ fn expiration_removes_only_expired_sessions() {
         .any(|node| node.bypass));
     plane.expire_comparison(now + MAX_HOLD);
     assert!(plane.comparison.is_empty());
+}
+
+/// A failed timeout restore must keep the (expired) hold so the next service
+/// pass retries; clearing it before republishing left the bypassed graph live
+/// with no further attempt (DEC-UI-21b safety).
+#[test]
+fn an_expired_hold_stays_pending_until_its_restore_publishes() {
+    let mut plane = ControlPlane::new("test");
+    let id = goal_session(&mut plane);
+    plane.session_start(&id).unwrap();
+    plane.comparison_test_publications = Some(Vec::new());
+    let expires_at = Instant::now();
+    plane.comparison.insert(
+        id.clone(),
+        Comparison::held(vec![EntityId::new("gate")], expires_at),
+    );
+    // The first restore attempt fails.
+    plane.comparison_test_publication_fails = true;
+    plane.expire_comparison(expires_at);
+    assert!(
+        plane.comparison.contains_key(&id),
+        "a failed restore must stay pending for a retry"
+    );
+    // After the backoff window the next pass succeeds, publishes the saved
+    // graph, and clears the hold.
+    plane.expire_comparison(expires_at + RESTORE_BACKOFF_BASE);
+    assert!(!plane.comparison.contains_key(&id));
+    let publications = plane.comparison_test_publications.as_ref().unwrap();
+    assert_eq!(
+        publications.len(),
+        1,
+        "the successful restore republished the saved graph"
+    );
+    assert!(publications[0].nodes.iter().all(|node| !node.bypass));
+}
+
+/// API-07: a same-key retry returns the recorded outcome and never starts a
+/// fresh hold or timeout; the same key with different parameters conflicts.
+#[test]
+fn a_compare_retry_replays_and_a_changed_request_conflicts() {
+    let mut plane = ControlPlane::new("test");
+    let id = goal_session(&mut plane);
+    plane.session_start(&id).unwrap();
+    plane.comparison_test_publications = Some(Vec::new());
+    let first = call(
+        &mut plane,
+        json!({ "sessionId": id, "nodes": ["gate"], "idempotencyKey": "hold" }),
+    )
+    .unwrap();
+    let replay = call(
+        &mut plane,
+        json!({ "sessionId": id, "nodes": ["gate"], "idempotencyKey": "hold" }),
+    )
+    .unwrap();
+    assert_eq!(first, replay, "the retry returns the recorded result");
+    assert_eq!(
+        plane.comparison_test_publications.as_ref().unwrap().len(),
+        1,
+        "the retry did not start a second hold or republish"
+    );
+    let conflict = call(
+        &mut plane,
+        json!({ "sessionId": id, "nodes": [], "idempotencyKey": "hold" }),
+    )
+    .unwrap_err();
+    assert!(
+        conflict.contains("idempotency key was already used"),
+        "{conflict}"
+    );
+}
+
+/// A manual release must use the same pending-restore path as a timeout: a
+/// failed publication keeps the released hold so the service pass retries it
+/// instead of leaving the bypassed graph published forever.
+#[test]
+fn a_failed_manual_release_keeps_the_pending_restore() {
+    let mut plane = ControlPlane::new("test");
+    let id = goal_session(&mut plane);
+    plane.session_start(&id).unwrap();
+    plane.comparison_test_publications = Some(Vec::new());
+    call(
+        &mut plane,
+        json!({ "sessionId": id, "nodes": ["gate"], "idempotencyKey": "hold" }),
+    )
+    .unwrap();
+    plane.comparison_test_publication_fails = true;
+    let error = call(
+        &mut plane,
+        json!({ "sessionId": id, "nodes": [], "idempotencyKey": "release" }),
+    )
+    .unwrap_err();
+    assert!(error.contains("test:"), "{error}");
+    let held = plane
+        .comparison
+        .get(&id)
+        .expect("the released hold is kept for a retry");
+    assert!(held.released);
+    assert!(
+        plane
+            .with_comparison(plane.get_session(&id).unwrap().clone())
+            .nodes
+            .iter()
+            .all(|node| !node.bypass),
+        "a released hold must never reapply the bypass"
+    );
+    // After the backoff window the next service pass restores the saved graph
+    // and drops the hold.
+    let before = plane.comparison_test_publications.as_ref().unwrap().len();
+    plane.expire_comparison(Instant::now() + RESTORE_BACKOFF_BASE);
+    assert!(!plane.comparison.contains_key(&id));
+    assert_eq!(
+        plane.comparison_test_publications.as_ref().unwrap().len(),
+        before + 1,
+        "the retry republished the saved graph"
+    );
+}
+
+/// A save that cannot apply live must restore the graph that was playing, not
+/// keep rebuilding the failed save; otherwise a persistent preparation failure
+/// leaves the old graph bypassed forever.
+#[test]
+fn a_save_failure_restores_the_previous_graph_not_the_failed_save() {
+    let mut plane = ControlPlane::new("test");
+    let id = goal_session(&mut plane);
+    plane.session_start(&id).unwrap();
+    plane.comparison_test_publications = Some(Vec::new());
+    plane.comparison.insert(
+        id.clone(),
+        Comparison::held(vec![EntityId::new("gate")], Instant::now() + MAX_HOLD),
+    );
+    let mut previous = plane.get_session(&id).unwrap().clone();
+    previous.name = "previous-graph".into();
+    // A refused save arms the restore with the graph that was playing.
+    plane.set_comparison_restore(&id, Some(previous), Instant::now());
+    let mut refused = plane.get_session(&id).unwrap().clone();
+    refused.name = "first-refused-save".into();
+    plane.set_comparison_restore(&id, Some(refused), Instant::now());
+    plane.expire_comparison(Instant::now());
+    let publications = plane.comparison_test_publications.as_ref().unwrap();
+    assert_eq!(publications.len(), 1);
+    assert_eq!(publications[0].name, "previous-graph");
+    assert!(!plane.comparison.contains_key(&id));
+}
+
+/// A failing restore is reported once and then backs off, so it is not retried
+/// at the 1 ms service cadence while the bypass stays published.
+#[test]
+fn a_failed_restore_reports_once_and_backs_off() {
+    let mut plane = ControlPlane::new("test");
+    let id = goal_session(&mut plane);
+    plane.session_start(&id).unwrap();
+    plane.comparison_test_publications = Some(Vec::new());
+    let expires_at = Instant::now();
+    plane.comparison.insert(
+        id.clone(),
+        Comparison::held(vec![EntityId::new("gate")], expires_at),
+    );
+    plane.comparison_test_publication_fails = true;
+    plane.expire_comparison(expires_at);
+    let held = plane.comparison.get(&id).expect("the hold stays pending");
+    assert!(held.retry_at > expires_at, "a failure sets a retry time");
+    let reports = plane
+        .events
+        .since(0, 500)
+        .unwrap()
+        .into_iter()
+        .filter(|event| event.category == "comparison.restoreFailed")
+        .count();
+    assert_eq!(reports, 1, "the failure is reported once");
+    // A pass inside the backoff window does not touch the graph.
+    plane.expire_comparison(expires_at + std::time::Duration::from_millis(1));
+    assert!(plane.comparison.contains_key(&id));
+    assert!(plane
+        .comparison_test_publications
+        .as_ref()
+        .unwrap()
+        .is_empty());
+    // A pass after the backoff retries and restores the saved graph.
+    plane.expire_comparison(expires_at + RESTORE_BACKOFF_BASE);
+    assert!(!plane.comparison.contains_key(&id));
+    assert_eq!(
+        plane.comparison_test_publications.as_ref().unwrap().len(),
+        1
+    );
+}
+
+/// API-07 durable outcomes: a begin recorded before a restart claims a live
+/// hold this process cannot honour, so the retry is refused rather than
+/// re-running and bypassing processing.
+#[test]
+fn a_compare_retry_after_restart_is_refused() {
+    let path = std::env::temp_dir().join(format!(
+        "audiorouter-compare-restart-{}-{}.db",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let params = {
+        let mut first = ControlPlane::with_storage("first", Storage::open(&path).unwrap());
+        let id = goal_session(&mut first);
+        first.session_start(&id).unwrap();
+        first.comparison_test_publications = Some(Vec::new());
+        let params = json!({ "sessionId": id, "nodes": ["gate"], "idempotencyKey": "hold" });
+        call(&mut first, params.clone()).unwrap();
+        params
+    };
+    let mut second = ControlPlane::with_storage("second", Storage::open(&path).unwrap());
+    let error = call(&mut second, params).unwrap_err();
+    assert!(error.contains("restarted"), "{error}");
+    let _ = std::fs::remove_file(&path);
 }
 
 fn call(plane: &mut ControlPlane, params: Value) -> Result<Value, String> {
@@ -305,10 +511,7 @@ fn a_comparison_marks_only_the_chosen_tools_and_is_never_saved() {
     let id = goal_session(&mut plane);
     plane.comparison.insert(
         id.clone(),
-        Comparison {
-            nodes: vec![EntityId::new("gate")],
-            expires_at: Instant::now() + MAX_HOLD,
-        },
+        Comparison::held(vec![EntityId::new("gate")], Instant::now() + MAX_HOLD),
     );
     let saved = plane.get_session(&id).unwrap().clone();
     let live = plane.with_comparison(saved.clone());
@@ -333,10 +536,7 @@ fn refused_delete_preserves_the_comparison_timeout() {
     // Seed the hold without a native device; deletion still uses real dispatch.
     plane.comparison.insert(
         id.clone(),
-        Comparison {
-            nodes: vec![EntityId::new("gate")],
-            expires_at,
-        },
+        Comparison::held(vec![EntityId::new("gate")], expires_at),
     );
     let response = plane.dispatch(JsonRpcRequest {
         jsonrpc: "2.0".into(),
@@ -357,10 +557,7 @@ fn a_hold_that_is_never_released_ends_by_itself() {
     let now = Instant::now();
     plane.comparison.insert(
         id.clone(),
-        Comparison {
-            nodes: vec![EntityId::new("gate")],
-            expires_at: now,
-        },
+        Comparison::held(vec![EntityId::new("gate")], now),
     );
     // An expired hold no longer changes what would be published, even before the service tick.
     let saved = plane.get_session(&id).unwrap().clone();
@@ -379,10 +576,7 @@ fn stopping_a_route_ends_its_comparison() {
     let id = goal_session(&mut plane);
     plane.comparison.insert(
         id.clone(),
-        Comparison {
-            nodes: vec![EntityId::new("gate")],
-            expires_at: Instant::now() + MAX_HOLD,
-        },
+        Comparison::held(vec![EntityId::new("gate")], Instant::now() + MAX_HOLD),
     );
     let response = plane.dispatch(JsonRpcRequest {
         jsonrpc: "2.0".into(),
