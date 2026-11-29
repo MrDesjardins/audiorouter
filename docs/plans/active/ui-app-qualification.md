@@ -115,10 +115,49 @@ tray inspection or sleep was performed.
 The exact 50-70 minute attended runbook, launch block with isolated database and
 WebView profile, per-gate pass criteria, evidence capture and restore steps are
 in the [preparation record](evidence/2026-11-27-attended-ui-gates-preparation.md).
-F1, F3, F4, F5 and F6 remain open; F2 stays skipped by owner decision. A5-A9
-permits bounded automatic recovery of the exact saved endpoint, so F1 records
-that outcome rather than requiring Stop+Play after a brief reconnect.
+F4 and F5 passed on 2026-11-28; F3 failed on a French translation overflow; F1 and
+F6 remain open. F2 stays skipped by owner decision. A5-A9 permits bounded
+automatic recovery of the exact saved endpoint, so F1 records that outcome
+rather than requiring Stop+Play after a brief reconnect.
 
-Next: request one quiet owner window and run that runbook. The 0.0.32 installer
-artifact predates A5-A9 and is not the build used for these gates; no fresh
-installer or release claim is made.
+Next: fix the F3 translation pill defect, rebuild, and finish the remaining
+attended gates. The 0.0.32 installer artifact predates A5-A9 and is not the build
+used for these gates; no fresh installer or release claim is made.
+
+## Attended session (2026-11-28)
+
+The owner granted a quiet window and the gates ran on the app-only candidate
+shell, not a fresh rebuild: 0.0.33, 28,065,792 bytes, 2026-11-27T22:35:14-08:00,
+SHA-256 `0F319C48...DBCF43E`, unsigned, matching the candidate record. The
+isolated database, AppData and WebView profile kept the owner's data untouched;
+Windows was restored to 100% scale, dark, Narrator off, `en-US`.
+
+- **F4 Narrator: passed.** Goal picker, Status/Apps OBS card, tabs with
+  arrows/Home/End and the invalid API port were announced correctly; the main
+  screens were also correct in French and Simplified Chinese.
+- **F5 tray and native dialogs: passed.** Tray and status lines followed English,
+  French and Chinese; `zh-Hans` survived quit and relaunch with no English flash;
+  force-close left one backend; Cancel kept the existing window.
+- **F3 Windows scaling: failed at the first reproduced defect.** At 150%
+  (DPI 144) and 200% (DPI 192) narrow, in light theme, the French
+  "Aucun périphérique" status leaves the fixed-width Properties status pill next
+  to the selected input tool. The owner also sees it at 100%; Chinese is fine.
+  This is L10N-07/UI-12/UI-17, not a scaling-only problem. The runbook stopped
+  the session at this defect, so no source or build was changed. The later
+  post-#208 candidate (`2AC18C95...`) shares the unchanged `styles.css`, so it
+  inherits the defect and is not an F3-passing build. That shell did pass the
+  app-only thread's separate packaged qualification (`fresh_install_shell` 1/1,
+  11/11 smoke on a clean tree), which is packaging evidence, not F3.
+- **F1 and F6: not run** because they need the live route that was scheduled
+  after the stopped step. No endpoint opened and no sleep/resume performed.
+- F2 stays skipped by the owner and the eight-hour soak stays deferred.
+- A CABLE-A continuity window (01:30:55-01:33:10Z) overlapped the idle first
+  shell during F4/F5. No route, Play, recording or capture ran here; the
+  continuity preflight saw 0 active sessions and records the result clean with
+  the overlap as a deviation. Future windows will have no AudioRouter shell open.
+
+Evidence, screenshots, log counts and the exact reproduction are in the
+[session record](evidence/2026-11-28-attended-ui-gates.md). Next: make the status
+pill fit the longest shipped translation without moving the title row, add a
+regression at 100/150/200% narrow, rebuild, re-run the failing F3 case, then
+finish F1/F6 with sleep last in a new owner window.

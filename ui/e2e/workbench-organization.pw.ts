@@ -118,28 +118,22 @@ test("custom theme file import, export and persistence", async ({ page }) => {
   // A new theme is added beside the imported one, then deleted again.
   await page.getByRole("button", { name: "Create a new theme" }).click();
   await expect(page.getByLabel("Theme name")).toHaveValue("Studio mint copy");
-  const choices = page.getByLabel("Color theme").locator("option");
-  await expect(choices).toHaveText([
-    "Dark",
-    "Light",
-    "High contrast",
-    "Studio mint (custom)",
-    "Studio mint copy (custom)",
-  ]);
+  const customChoices = page.getByLabel("Color theme").locator('option[value^="custom:"]');
+  await expect(customChoices).toHaveText(["Studio mint (custom)", "Studio mint copy (custom)"]);
   await page.getByRole("button", { name: "Delete this theme…" }).click();
   await page
     .getByRole("group", { name: "Confirm theme deletion" })
     .getByRole("button", { name: "Delete theme" })
     .click();
   await expect(page.getByLabel("Theme name")).toHaveValue("Studio mint");
-  await expect(choices).toHaveCount(4);
+  await expect(customChoices).toHaveText(["Studio mint (custom)"]);
   await page.getByRole("button", { name: "Delete this theme…" }).click();
   await page
     .getByRole("group", { name: "Confirm theme deletion" })
     .getByRole("button", { name: "Delete theme" })
     .click();
   await expect(page.getByLabel("Color theme")).toHaveValue("dark");
-  await expect(choices).toHaveCount(3);
+  await expect(customChoices).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Export this theme" })).toBeDisabled();
 });
 test("a selected tool has a direct, allowlisted visual guide", async ({ page }) => {

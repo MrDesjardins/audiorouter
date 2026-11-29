@@ -10,14 +10,19 @@
 > were not provably isolated (CABLE-A Output is the default capture and
 > Discord/Zoom were open), so the automated continuity gate is **failed under
 > non-isolated conditions**, not passed and not attributed to the engine.
-> Remaining: isolated CABLE-A repeats once the manager opens a quiet window,
-> the CABLE-B 8-channel owner decision (no valid CABLE-B result endpoint
-> exists), and the licensed latency-changing commercial-plugin run. This plan
-> stays **KEEP** until a clean isolated repeat passes; the three of six
-> failures are not a human gate yet. On 2026-11-27 the failed logs were audited
-> and capture-side instrumentation plus C2/G8 harness options were prepared; see
+> Remaining: the CABLE-B 8-channel owner decision (no valid CABLE-B result
+> endpoint exists) and the licensed latency-changing commercial-plugin run. This
+> plan stays **KEEP** for those two items. On 2026-11-27 the failed logs were
+> audited and capture-side instrumentation plus C2/G8 harness options were
+> prepared; see
 > [C1/C2/G8 preparation](evidence/2026-11-27-live-audio-reliability-gates.md).
-> No live tone was rendered.
+> **2026-11-28/29: C1 passed on the measured signal in the owner's window** —
+> six 20 s runs (3 `gain`, 3 ten-tool), read-only preflight before each, 0
+> routed glitches, 0 silent runs, clean reference, 0 late gaps and 0 underruns
+> during measurement. A shell from the attended frontend qualification and
+> Discord/Teams processes were present but held no session on the tested
+> endpoints, so isolation is preflight-based. See
+> [C1 isolated repeat](evidence/2026-11-28-c1-cable-a-continuity.md).
 
 Owner request, 2026-11-01: "do the two code review markdown in the future
 folder. Set them in current and tackle all of them." Sources:
@@ -670,12 +675,13 @@ CABLE-B was not run: its Input is 8-channel, which the stereo worker refuses
 (owner decision). Latency samples: source 12.1–19.9 ms, destination
 22.5–28.1 ms.
 
-**Still open (KEEP this plan).** (1) Three clean isolated runs per chain once
-the manager opens a quiet window; a reproducible failure then becomes a defect
-to trace at the glitch offset. (2) The CABLE-B 8-channel decision. (3) A
-licensed latency-changing non-Blue-Cat plugin run; installed UADx/TDR
-candidates were not used because licensing and the exact choice are the
-owner’s, and UADx previously returned input unchanged.
+**Still open (KEEP this plan).** (1) Done 2026-11-28/29: three clean isolated
+runs per chain in the owner's window (see the C1 section below); the earlier
+failures did not reproduce, so no defect offset was available to trace.
+Reproduce with per-second instrumentation if it returns. (2) The CABLE-B
+8-channel decision. (3) A licensed latency-changing non-Blue-Cat plugin run;
+installed UADx/TDR candidates were not used because licensing and the exact
+choice are the owner’s, and UADx previously returned input unchanged.
 
 ### C1/C2/G8 preparation (2026-11-27)
 
@@ -704,3 +710,22 @@ The 2026-11-24 failures were audited before any new run; the full record is
 - Portable checks: the harness test binary has 3 passing portable tests and 12
   ignored live tests, Clippy for `audiorouter-transport` all targets/features is
   clean, and formatting is clean. No live tone was rendered.
+
+### C1 isolated repeat (2026-11-28/29)
+
+[Run record](evidence/2026-11-28-c1-cable-a-continuity.md) and
+[logs](evidence/2026-11-28-live-continuity/). On `caf2f8b75` (equal to
+`origin/main`) the release harness was rebuilt locked, the four runbook
+endpoints were re-resolved at 48 kHz stereo, and the read-only preflight ran
+seven times (session start plus before each run) with 0 active sessions each
+time. In the owner-confirmed 15-minute window, six 20 s runs (three `gain`,
+three `gain,parametricEq,graphicEq,bassTreble,dehum,compressor,gate,limiter,delay,meter`)
+on the in-memory plane and a disposable private pipe all passed: 0 routed
+glitches, 0 silent runs, clean reference, contiguous capture on both recordings,
+0 late gaps, 0 output underruns during measurement. The 2026-11-24 failures did
+not reproduce. Caveats: an `audiorouter-shell` PID 48608 (launched by the
+attended frontend qualification, stopped at ~01:42Z) and Discord/Teams processes
+were running but held no session on the four endpoints at any preflight; the
+harness still prints its fixed "CABLE-B Output" result label. C1 is **passed on
+the measured signal** for this window; a process-absence repeat is an owner
+option.

@@ -1,0 +1,13 @@
+session-start preflight exit=0
+gain-1 preflight exit=0
+gain-1 run exit=0
+gain-2 preflight exit=0
+gain-2 run exit=0
+gain-3 preflight exit=0
+gain-3 run exit=0
+chain-1 preflight exit=0
+chain-1 run exit=0
+chain-2 preflight exit=0
+chain-2 run exit=0
+chain-3 preflight exit=0
+chain-3 run exit=0

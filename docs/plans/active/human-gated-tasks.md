@@ -18,7 +18,7 @@ names another one.
    link. When all of a plan's tasks are finished, its archived record needs no
    further change.
 
-Results that are **FAILED today** are marked so. Nothing on this page has passed.
+Results carry their date, build and evidence link. Failed and open results remain open until a later run passes.
 
 2026-11-27 app-only follow-up: the frontend port, automated keyboard/layout/MCP
 checks and a fresh installer's signed-in VM lifecycle passed; see the
@@ -160,13 +160,20 @@ You give a time window; **an agent can run** all commands.
 
 ### C1. CABLE-A continuity
 
-- **Status: FAILED today, 3 of 6 runs** (2026-11-24; gain 2/3, ten-tool chain 1/3).
-  The cables were not proven free: Discord and Zoom were open, and CABLE-A Output
-  is your default communications microphone. The cause is **not known**. On
-  2026-11-27 the failed logs were audited and test-only capture provenance
-  (`device_position` gaps, `SILENT` flags, measurement underrun delta) plus a
-  read-only endpoint preflight were added; no tone was rendered. See the
-  [preparation record](evidence/2026-11-27-live-audio-reliability-gates.md).
+- **Status: PASSED on the measured signal, 2026-11-28/29** (3 of 3 `gain`, 3 of 3
+  ten-tool; 0 routed glitches, 0 silent runs, clean reference, 0 late gaps). The
+  2026-11-24 failures (gain 2/3, ten-tool 1/3, not proven isolated: Discord and
+  Zoom open, CABLE-A Output is the default communications microphone) did not
+  reproduce. Cause of those failures is still **not known**. On 2026-11-27 the
+  failed logs were audited and test-only capture provenance (`device_position`
+  gaps, `SILENT` flags, measurement underrun delta) plus a read-only endpoint
+  preflight were added; the preflight ran seven times in the passing window with
+  0 active sessions each time. **Deviation:** a shell from the attended frontend
+  qualification (PID 48608, stopped after the window) and Discord/Teams
+  processes were running but held no session on the four endpoints, so isolation
+  is preflight-based, not process absence. See the
+  [preparation record](evidence/2026-11-27-live-audio-reliability-gates.md) and
+  [run record](evidence/2026-11-28-c1-cable-a-continuity.md).
 - **You do:** close Discord, Zoom, games and AudioRouter, and say the cables are
   free for 15 minutes. Nobody may be listening to CABLE-A. The agent repeats the
   read-only preflight before every run.
@@ -195,7 +202,10 @@ You give a time window; **an agent can run** all commands.
   underrun, or a contiguous capture with rendered silence.
 - **IDs:** ARCH-08, CAP-04, NFR-03. Source: [Code review fixes](code-review-fixes.md),
   [record](evidence/2026-11-24-code-review-fixes-residual.md),
-  [preparation](evidence/2026-11-27-live-audio-reliability-gates.md). **Result:** failed.
+  [preparation](evidence/2026-11-27-live-audio-reliability-gates.md),
+  [run](evidence/2026-11-28-c1-cable-a-continuity.md). **Result:** passed
+  (2026-11-28/29, isolated window; Discord and Teams processes were running but
+  held no session on the four endpoints).
 
 ### C2. Live fault cases and recovery
 
@@ -380,12 +390,20 @@ whole is FAILED by design:** offline setup exits 2 for a reason not yet identifi
 
 One build and one disposable profile serve all of these.
 
+2026-11-28 attended run on the 0.0.33 app-only candidate shell (SHA-256
+`0F319C48...DBCF43E`), with isolated data/profile and Windows restored afterwards:
+**F4 and F5 passed**. **F3 failed at the first defect**: in French, light theme,
+the "Aucun périphérique" status leaves the fixed-width Properties status pill
+next to the selected input tool at 100%, 150% and 200% narrow; Chinese is fine.
+The runbook stopped there, so **F1 and F6 were not run** (no live route, no
+sleep). Evidence: [2026-11-28 session](evidence/2026-11-28-attended-ui-gates.md).
+
 ### F1. Device unplugged while playing, and sleep
 
 Route mic → headphones, Play, speak, unplug one; then replug, Stop, Play. Then sleep
 and resume the PC on a running route. **Pass:** a lasting red alert names the
 device, nothing moves, sound returns only after Stop + Play.
-**IDs:** UI-04/05/08/17. **Result:** open.
+**IDs:** UI-04/05/08/17. **Result:** not run 2026-11-28 (session stopped at F3 before live audio; no sleep). [Session](evidence/2026-11-28-attended-ui-gates.md).
 
 ### F2. Cancel a device list with real keys
 
@@ -404,26 +422,26 @@ checkpoint timed out without confirmation; no pass. See the
 At 150 %, 200 % and 200 % with the window about half the screen, check the top bar,
 tabs, canvas, Properties, Settings and a playing route in dark, light and high
 contrast, and in English, French and Chinese. **Pass:** nothing clipped, no sideways
-page scroll, no movement when values change. **IDs:** UI-02/12/17/36, L10N-07. **Result:** open.
+page scroll, no movement when values change. **IDs:** UI-02/12/17/36, L10N-07. **Result:** FAILED 2026-11-28: French "Aucun périphérique" leaves the Properties status pill at 100/150/200% narrow; Chinese fine. [Session](evidence/2026-11-28-attended-ui-gates.md).
 
 ### F4. Narrator
 
 Win+Ctrl+Enter. The "Mic to Discord" goal, Apps OBS card, the lost-device alert, tabs
 with arrows/Home/End, Settings → API invalid port; then repeat the main screens in
 French or Chinese. **Pass:** everything is announced, in the chosen language, and
-focus is never lost. **IDs:** UI-02/11, L10N-07. **Result:** open.
+focus is never lost. **IDs:** UI-02/11, L10N-07. **Result:** passed 2026-11-28 on the 0.0.33 candidate shell; English, French and Chinese announcements. [Session](evidence/2026-11-28-attended-ui-gates.md).
 
 ### F5. Tray and native dialogs in each language
 
 Settings → Appearance → Language, English → Français → 简体中文: check every tray item and
 status line; restart (no English flash); start a copy of the exe from another folder
 and check the "already running" dialog, Cancel, then force close once. **Pass:** all in
-the chosen language, one backend only. **IDs:** L10N-01/02/03/05/07, UI-10. **Result:** open.
+the chosen language, one backend only. **IDs:** L10N-01/02/03/05/07, UI-10. **Result:** passed 2026-11-28 on the 0.0.33 candidate shell; tray, persistence/no flash, force close and Cancel. [Session](evidence/2026-11-28-attended-ui-gates.md).
 
 ### F6. Language switch during audio
 
 Play a disposable route with real devices and switch languages. **Pass:** the sound and
-route are unchanged; no backend error. **IDs:** L10N-03. **Result:** open.
+route are unchanged; no backend error. **IDs:** L10N-03. **Result:** not run 2026-11-28 (session stopped at F3 before live audio). [Session](evidence/2026-11-28-attended-ui-gates.md).
 
 ### F7. MCP page look
 

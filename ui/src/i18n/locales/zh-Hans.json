@@ -909,6 +909,9 @@
       "themeDark": "深色",
       "themeLight": "浅色",
       "themeHighContrast": "高对比度",
+      "themeNeonCyberPunk": "霓虹赛博朋克",
+      "themeHacker": "黑客",
+      "themeGoldenOlive": "金色橄榄",
       "language": "语言",
       "languageSystem": "跟随系统",
       "languageHint": "语言切换立即生效。设备名称、工具名称和您自己的会话名称保持原样。"

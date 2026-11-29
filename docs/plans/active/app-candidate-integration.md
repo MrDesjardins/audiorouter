@@ -122,3 +122,39 @@ Next: hand the candidate to the owner for attended testing. The 7.1 continuity
 evidence is merged in #206; attended 7.1 Play and the application worker live
 path remain open, the frontend thread owns attended accessibility, and
 publication/signing/PR approval remain separate.
+
+## Post-#208 candidate (2026-11-28)
+
+After #208 merged, the same app-only flow was repeated from
+`caf2f8b750c132a695659692696e5c4a21c65be0` with an isolated output directory.
+The prior 0.0.33 bytes above were preserved and re-hashed, not overwritten.
+Fresh unsigned bytes: installer
+`afe3b55dcfc1a0ca08f59685736ac3049373fda9869040dbd8b06a7373437f41`
+(24,566,209 bytes), shell
+`2AC18C95B17D0A537C8EB6027DD2B0E3C09C954E2B11C042B1F7B62A90B0721B`
+(28,027,392 bytes, 0.0.33), UI dist `01:38:51Z` before the shell at
+`01:39:37Z`. The manifest names the exact source revision, `includesDriver:
+false`, `signed: false`, `publicationReady: false`; the artifact verifier
+passed.
+
+Formatting, both Clippy runs, contract drift (157 methods, 25 event
+categories), the storage/control/CLI unit suites, MCP stdio, the REST HTTP
+contract tests, UI build/typecheck, focused Recorder/Canvas/event tests and UI
+format/lint are green. #208's recovery, schema v4→v5, comparison-retry and
+failed-save restoration regressions passed through the dispatcher and SQLite
+fixtures. See the
+[post-#208 evidence](evidence/2026-11-28-app-candidate-208.md).
+
+`fresh_install_shell` passed on the new shell with a disposable database and
+WebView profile, a default pipe and no developer variables (backend answered
+`status.get` in 70 ms; raw callers denied). The packaged-shell qualifier passed
+**11/11** cases on a clean tree (`workingTreeDirty: false`): baseline, missing
+binary, occupied pipe, shell exit, bridge, readiness, page error, cleanup
+fallback and the three cancellation cases. Baseline: cold UI ready 1,286 ms,
+warm restart 1,968 ms, no uncaught UI errors, both owned shells exited 0 with
+graceful quit, 0 active sessions and device access denied in both bridge
+states. Evidence: `target/qualification-post-208-clean/qualification.json`.
+The attended thread reports an F3 French status-pill overflow that also affects
+these bytes, so this is not an F3-passing artifact. The installer was not
+installed. The prior installer remains the rollback artifact; a v4-only build
+needs the pre-migration backup rather than opening the v5 database.

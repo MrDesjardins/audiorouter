@@ -1,6 +1,7 @@
 import { normalizeLanguageTag } from "./i18n/resolve";
+import { isThemePreset, type ThemePreset } from "./customTheme";
 
-export type ThemeMode = "dark" | "light" | "high-contrast" | "custom";
+export type ThemeMode = "dark" | "light" | "high-contrast" | "custom" | ThemePreset;
 
 const THEME_KEY = "audiorouter.ui.theme";
 const LAST_SESSION_KEY = "audiorouter.ui.last-session";
@@ -101,7 +102,7 @@ export function writeLiveAutosave(storage: Pick<Storage, "setItem"> | null, enab
 
 export function readTheme(storage: Pick<Storage, "getItem"> | null): ThemeMode {
   const value = storage?.getItem(THEME_KEY);
-  return value === "light" || value === "high-contrast" || value === "custom" ? value : "dark";
+  return value === "light" || value === "high-contrast" || value === "custom" || isThemePreset(value) ? value : "dark";
 }
 
 export function writeTheme(storage: Pick<Storage, "setItem"> | null, theme: ThemeMode): void {
