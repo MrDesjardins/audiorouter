@@ -176,7 +176,7 @@ const MAX_PLAN_REQUIRED_SCOPES: usize = 1;
 const MAX_PLAN_WARNINGS: usize = 1;
 const AUDIO_UPLOAD_CHUNK_BYTES: usize = 192 * 1024;
 const AUDIO_UPLOAD_TTL: Duration = Duration::from_secs(30 * 60);
-const STATE_CATEGORIES: [&str; 24] = [
+const STATE_CATEGORIES: [&str; 25] = [
     "session.created",
     "session.deleted",
     "session.selectionChanged",
@@ -201,6 +201,7 @@ const STATE_CATEGORIES: [&str; 24] = [
     "application.captureStateChanged",
     "runtime.recovered",
     "runtime.recoveryFailed",
+    "comparison.restoreFailed",
 ];
 const APPLICATION_SNAPSHOT_TTL: std::time::Duration = std::time::Duration::from_millis(100);
 #[allow(
@@ -416,6 +417,25 @@ pub const AUDIO_SERVICE_LATE_GAP: std::time::Duration = std::time::Duration::fro
 pub(crate) const MIDI_DEVICE_POLL_INTERVAL: std::time::Duration =
     std::time::Duration::from_millis(250);
 
+/// Identity of a Recorder node. Node IDs are only unique within a session, and
+/// `sessions.duplicate` keeps every node ID, so recorder ownership must be
+/// keyed by the owning session as well; keying by node alone let a duplicated
+/// session share (and contaminate) the original's recorder inlet and worker.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct RecorderNodeKey {
+    pub(crate) session: EntityId,
+    pub(crate) node: EntityId,
+}
+
+impl RecorderNodeKey {
+    pub(crate) fn new(session: &EntityId, node: &EntityId) -> Self {
+        Self {
+            session: session.clone(),
+            node: node.clone(),
+        }
+    }
+}
+
 pub struct ControlPlane {
     store: GraphStore,
     quarantined_sessions: Vec<audiorouter_storage::QuarantinedSession>,
@@ -431,22 +451,22 @@ pub struct ControlPlane {
     recorder_shutdown_budget: Option<Duration>,
     #[cfg(test)]
     fail_next_session_activation: bool,
-    recorder_node_workers: HashMap<EntityId, Box<dyn RecorderWorker>>,
+    recorder_node_workers: HashMap<RecorderNodeKey, Box<dyn RecorderWorker>>,
     /// Stable realtime inlet per Recorder node. Playback binds the inlet, so
     /// a route with a Recorder always plays; Record attaches a file worker
     /// behind it at any time. Control thread only (never the audio callback).
     recorder_inlets:
-        std::sync::Mutex<HashMap<EntityId, Arc<audiorouter_engine::SwitchableAudioTap>>>,
-    recorder_node_states: HashMap<EntityId, RecorderController>,
-    recorder_node_sessions: HashMap<EntityId, EntityId>,
+        std::sync::Mutex<HashMap<RecorderNodeKey, Arc<audiorouter_engine::SwitchableAudioTap>>>,
+    recorder_node_states: HashMap<RecorderNodeKey, RecorderController>,
     /// One-click recordings: per Recorder node, the automatic split interval
     /// and the frame the current file began.
-    recording_splits: HashMap<EntityId, RecordingSplit>,
+    recording_splits: HashMap<RecorderNodeKey, RecordingSplit>,
     recording_sequence: u64,
     recording_maintained_at: Option<std::time::Instant>,
     /// Why a one-click recording stopped saving (first failure per node);
-    /// reported once at Stop (REC-08: mark the gap and its cause).
-    recorder_node_failures: HashMap<EntityId, String>,
+    /// reported as soon as it happens and again at Stop (REC-08: mark the gap
+    /// and its cause).
+    recorder_node_failures: HashMap<RecorderNodeKey, String>,
     recording_policy: Option<RecordingPathPolicy>,
     storage: Option<Storage>,
     audio_upload: Option<AudioMediaUpload>,
@@ -497,6 +517,14 @@ pub struct ControlPlane {
     comparison: HashMap<EntityId, compare::Comparison>,
     #[cfg(test)]
     comparison_test_publications: Option<Vec<Session>>,
+    /// One-shot fault: the next comparison republication fails, so a timeout
+    /// restore can be shown to stay pending and retry.
+    #[cfg(test)]
+    comparison_test_publication_fails: bool,
+    /// One-shot fault: the next live graph publication is refused, so a save
+    /// that cannot replace the playing graph can be exercised.
+    #[cfg(test)]
+    live_publication_refused: bool,
     #[cfg(test)]
     panic_on_method: Option<&'static str>,
     /// Who saved each revision and when, by session; written through to storage.
@@ -694,7 +722,6 @@ impl ControlPlane {
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
-            recorder_node_sessions: HashMap::new(),
             recording_splits: HashMap::new(),
             recording_sequence: 0,
             recording_maintained_at: None,
@@ -726,6 +753,10 @@ impl ControlPlane {
             comparison: HashMap::new(),
             #[cfg(test)]
             comparison_test_publications: None,
+            #[cfg(test)]
+            comparison_test_publication_fails: false,
+            #[cfg(test)]
+            live_publication_refused: false,
             #[cfg(test)]
             panic_on_method: None,
             revision_notes: HashMap::new(),

@@ -657,6 +657,11 @@ impl ControlPlane {
             "recorders.create" => result.get("recorderId").is_some().then_some(
                 "the recorder it created no longer exists. Send a new request to create it.",
             ),
+            "nodes.compare" => result
+                .get("comparing")
+                .and_then(Value::as_array)
+                .is_some_and(|nodes| !nodes.is_empty())
+                .then_some("that comparison is no longer held. Send a new request to compare."),
             "safety.togglePrivacyMute" | "safety.setPrivacyMute" => {
                 (result.get("muted").and_then(Value::as_bool) != Some(self.privacy_muted))
                     .then_some(

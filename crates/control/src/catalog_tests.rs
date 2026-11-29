@@ -1137,9 +1137,15 @@ fn describe_exposes_input_and_output_schemas_for_methods() {
         } else {
             "recordingId"
         };
+        // A recovery identity carries a short `rec:`/`node:` namespace prefix
+        // so a legacy row and a node row with the same text stay distinct.
+        let expected = if method_name == "recordings.recovery" {
+            audiorouter_storage::MAX_RECORDING_ID_BYTES + 8
+        } else {
+            audiorouter_storage::MAX_RECORDING_ID_BYTES
+        };
         assert_eq!(
-            schema["properties"][field]["maxLength"],
-            audiorouter_storage::MAX_RECORDING_ID_BYTES,
+            schema["properties"][field]["maxLength"], expected,
             "{method_name} output identity bound"
         );
     }

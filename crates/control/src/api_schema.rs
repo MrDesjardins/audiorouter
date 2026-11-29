@@ -844,7 +844,8 @@ pub(crate) fn method_input_schema(name: &str) -> Value {
         "recordings.recovery" => object_schema(
             json!({
                 "recordingId": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES },
-                "cursor": { "type": ["string", "null"], "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES },
+                "recoveryRef": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES + 8 },
+                "cursor": { "type": ["string", "null"], "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES + 8 },
                 "limit": { "type": "integer", "minimum": 1, "maximum": MAX_RECORDING_LIST_ITEMS }
             }),
             &[],

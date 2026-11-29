@@ -3914,7 +3914,8 @@ export const ENGLISH_MESSAGES = {
     "bridgeTimedOut": "The virtual cable link for {{bus}} timed out, so that audio is silent. Press Stop and Play to restart it.",
     "bridgeTimedOutUnnamed": "The virtual cable link for an affected bus timed out, so that audio is silent. Press Stop and Play to restart it.",
     "bridgeFailed": "The virtual cable link for {{bus}} failed, so that audio is silent. Press Stop and Play to restart it.",
-    "bridgeFailedUnnamed": "The virtual cable link for an affected bus failed, so that audio is silent. Press Stop and Play to restart it."
+    "bridgeFailedUnnamed": "The virtual cable link for an affected bus failed, so that audio is silent. Press Stop and Play to restart it.",
+    "comparisonRestoreFailed": "A comparison could not be restored, so some processing may still be bypassed. Press Stop and Play to reload the route."
   },
   "appShell": {
     "goToTool": "Go to {{name}}",

@@ -57,7 +57,7 @@ export function RecoveryCheckpointPanel({ backend }: { backend: UiBackend }) {
       ) : (
         <ul aria-label={tr("g3Adv.recList")}>
           {items.map((item) => (
-            <li key={item.recordingId}>
+            <li key={item.recoveryRef ?? item.recordingId}>
               <code>{item.recordingId}</code> — {item.status}
               {item.checkpoint ? ` (${item.checkpoint.state})` : ""}
             </li>

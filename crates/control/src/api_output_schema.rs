@@ -83,7 +83,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                     "sessionId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                     "nodeId": { "type": ["string", "null"], "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                     "state": { "enum": ["idle", "armed", "recording", "paused", "stopping", "completed", "failed"] },
-                    "lastFrame": { "type": ["integer", "null"], "minimum": 0 }
+                    "lastFrame": { "type": ["integer", "null"], "minimum": 0 },
+                    "reason": { "type": "string", "minLength": 1 }
                 },
                 "required": ["sessionId", "state", "lastFrame"],
                 "additionalProperties": false
@@ -1676,7 +1677,7 @@ fn method_output_schema_impl(name: &str) -> Value {
             "oneOf": [{
                 "type": "object",
                 "properties": {
-                "recordingId": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES },
+                "recordingId": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES + 8 },
                 "status": { "enum": ["missing", "available"] },
                 "checkpoint": recorder_checkpoint_schema()
                 },
@@ -1691,7 +1692,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "recordingId": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES },
+                                "recordingId": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES + 8 },
+                                "recoveryRef": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES + 8 },
                                 "status": { "enum": ["missing", "available", "invalid"] },
                                 "checkpoint": recorder_checkpoint_schema()
                             },
@@ -1699,7 +1701,7 @@ fn method_output_schema_impl(name: &str) -> Value {
                             "additionalProperties": false
                         }
                     },
-                    "nextCursor": { "type": ["string", "null"], "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES }
+                    "nextCursor": { "type": ["string", "null"], "maxLength": audiorouter_storage::MAX_RECORDING_ID_BYTES + 8 }
                 },
                 "required": ["items", "nextCursor"],
                 "additionalProperties": false

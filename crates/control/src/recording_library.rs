@@ -111,30 +111,37 @@ impl ControlPlane {
                 })
             })
             .collect::<Vec<_>>();
-        recorders.extend(
-            self.recorder_node_states
-                .iter()
-                .filter_map(|(node_id, recorder)| {
-                    let session_id = self.recorder_node_sessions.get(node_id)?;
-                    let checkpoint = recorder.checkpoint();
-                    // The newest audio the tap received: clients stop or
-                    // split "now" at this frame without knowing the timeline.
-                    let received = self
-                        .recorder_node_workers
-                        .get(node_id)
-                        .and_then(|worker| worker.committed_end_frame());
-                    let last_frame = match (checkpoint.last_frame, received) {
-                        (Some(transition), Some(received)) => Some(transition.max(received)),
-                        (transition, received) => transition.or(received),
-                    };
-                    Some(json!({
-                        "sessionId": session_id,
-                        "nodeId": node_id,
-                        "state": recorder_state_name(recorder.state()),
-                        "lastFrame": last_frame
-                    }))
-                }),
-        );
+        recorders.extend(self.recorder_node_states.iter().map(|(key, recorder)| {
+            let checkpoint = recorder.checkpoint();
+            // The newest audio the tap received: clients stop or
+            // split "now" at this frame without knowing the timeline.
+            let received = self
+                .recorder_node_workers
+                .get(key)
+                .and_then(|worker| worker.committed_end_frame());
+            let last_frame = match (checkpoint.last_frame, received) {
+                (Some(transition), Some(received)) => Some(transition.max(received)),
+                (transition, received) => transition.or(received),
+            };
+            // A drain failure stops audio being saved while the route
+            // keeps playing. Report it immediately (with its cause)
+            // instead of leaving the UI showing "recording" until Stop.
+            let failure = self.recorder_node_failures.get(key);
+            let mut entry = json!({
+                "sessionId": key.session,
+                "nodeId": key.node,
+                "state": if failure.is_some() {
+                    "failed"
+                } else {
+                    recorder_state_name(recorder.state())
+                },
+                "lastFrame": last_frame,
+            });
+            if let Some(reason) = failure {
+                entry["reason"] = json!(reason);
+            }
+            entry
+        }));
         recorders.sort_by(|left, right| {
             left["sessionId"]
                 .as_str()
@@ -206,7 +213,15 @@ impl ControlPlane {
                 "recordingId must be a non-empty string".into(),
             ));
         }
-        if recording_id.is_none() {
+        let recovery_ref = params.get("recoveryRef").and_then(Value::as_str);
+        if (params.get("recoveryRef").is_some() && recovery_ref.is_none_or(str::is_empty))
+            || (recording_id.is_some() && recovery_ref.is_some())
+        {
+            return Err(ControlError::InvalidRequest(
+                "pass either recordingId or a non-empty recoveryRef".into(),
+            ));
+        }
+        if recording_id.is_none() && recovery_ref.is_none() {
             let cursor = params
                 .get("cursor")
                 .and_then(Value::as_str)
@@ -217,11 +232,11 @@ impl ControlPlane {
                 .map(|value| usize::try_from(value).unwrap_or(usize::MAX))
                 .unwrap_or(MAX_RECORDING_LIST_ITEMS);
             let (ids, has_more) = storage
-                .list_recording_checkpoint_ids(cursor, limit)
+                .list_any_recording_checkpoint_ids(cursor, limit)
                 .map_err(storage_error)?;
             let mut items = Vec::with_capacity(ids.len());
             for id in &ids {
-                let item = match storage.load_recording_checkpoint(id) {
+                let mut item = match storage.load_any_recording_checkpoint(id) {
                     Ok(Some(checkpoint)) => json!({
                         "recordingId": id,
                         "status": "available",
@@ -237,23 +252,31 @@ impl ControlPlane {
                     }),
                     Err(error) => return Err(storage_error(error)),
                 };
+                item["recoveryRef"] = json!(id);
+                if let Some(raw) = id.strip_prefix("rec:") {
+                    item["recordingId"] = json!(raw);
+                }
                 items.push(item);
             }
             let next_cursor = has_more.then(|| ids.last().cloned()).flatten();
             return Ok(json!({ "items": items, "nextCursor": next_cursor }));
         }
-        let recording_id = recording_id.ok_or(ControlError::Internal("recording ID missing"))?;
-        let Some(checkpoint) = storage
-            .load_recording_checkpoint(&recording_id)
-            .map_err(storage_error)?
-        else {
+        let id = recovery_ref
+            .or(recording_id.as_deref())
+            .ok_or(ControlError::Internal("recording ID missing"))?;
+        let lookup = if recovery_ref.is_some() {
+            storage.load_any_recording_checkpoint(id)
+        } else {
+            storage.load_recording_checkpoint(id)
+        };
+        let Some(checkpoint) = lookup.map_err(storage_error)? else {
             return Ok(json!({
-                "recordingId": recording_id,
+                "recordingId": id,
                 "status": "missing"
             }));
         };
         Ok(json!({
-            "recordingId": recording_id,
+            "recordingId": id,
             "status": "available",
             "checkpoint": checkpoint
         }))

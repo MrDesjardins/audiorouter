@@ -97,10 +97,11 @@ See [network privacy and permissions](privacy-permissions.md#audio-privacy-bound
 | `soundboard.stop` | `sessionControl` | mutating; fades out one slot or all voices; same addressing as `soundboard.trigger` |
 | `soundboard.status` | `read` | read-only; live voices per slot; same addressing as `soundboard.trigger` |
 
-`recordings.recovery` accepts either a `recordingId` for one checkpoint or an
-optional `cursor`/`limit` for a bounded recovery listing. Listing returns
-checkpoint IDs and `available`, `missing`, or `invalid` status without touching
-audio devices or recording files.
+`recordings.recovery` accepts a legacy `recordingId` verbatim, or a
+`recoveryRef` copied from a listing entry. Omit both to list checkpoints.
+Pass the returned `nextCursor` as `cursor` to fetch another page. Listing
+returns `available`, `missing`, or `invalid` status without touching audio
+devices or recording files.
 
 Recorder lifecycle methods require `sessionId`; they may also receive
 `nodeId` to address an independently attached recorder node. Node-addressed

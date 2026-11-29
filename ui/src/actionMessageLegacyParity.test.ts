@@ -58,6 +58,9 @@ const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
   "workspaceEvents.deviceChanged": "error",
   "workspaceEvents.bridgeTimedOut": "error",
   "workspaceEvents.bridgeTimedOutUnnamed": "error",
+  // "restored" reads as success, but a comparison that could not be restored
+  // leaves processing bypassed until Stop/Play, so it stays an error.
+  "workspaceEvents.comparisonRestoreFailed": "error",
 };
 
 /**

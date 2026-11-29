@@ -405,7 +405,19 @@ impl ControlPlane {
         // reads the session), after every refusal above. A failed delete below
         // then leaves the session intact with its recording already saved.
         let deadline = self.recorder_shutdown_deadline();
-        let _ = self.finalize_session_recorders(id, deadline);
+        let recorder_outcomes = self.finalize_session_recorders(id, deadline);
+        if recorder_outcomes
+            .iter()
+            .any(|outcome| outcome["recoverable"].as_bool() == Some(true))
+        {
+            // Finalization wrote a checkpoint that preserves the failed take;
+            // deleting the session would erase that recovery evidence. Keep the
+            // session until the user recovers or clears the take.
+            return Err(ControlError::InvalidRequest(
+                "a recording could not be saved and needs recovery; open Recording recovery before deleting this session"
+                    .into(),
+            ));
+        }
         let checkpoint = self.store.clone();
         if let Some(storage) = &self.storage {
             if let Err(error) = storage.delete_session(id) {
@@ -838,17 +850,18 @@ impl ControlPlane {
         deadline: Instant,
     ) -> Vec<Value> {
         let recorder_node_ids = self
-            .recorder_node_sessions
-            .iter()
-            .filter(|(_, session)| *session == id)
-            .map(|(node, _)| node.clone())
+            .recorder_node_states
+            .keys()
+            .filter(|key| key.session == *id)
+            .map(|key| key.node.clone())
             .collect::<Vec<_>>();
         let mut outcomes = Vec::new();
         for node_id in recorder_node_ids {
-            if let Some(worker) = self.recorder_node_workers.get_mut(&node_id) {
+            let key = RecorderNodeKey::new(id, &node_id);
+            if let Some(worker) = self.recorder_node_workers.get_mut(&key) {
                 worker.set_shutdown_deadline(deadline);
             }
-            match self.stop_node_recording(&node_id) {
+            match self.stop_node_recording(id, &node_id) {
                 Ok(outcome) => {
                     let mut summary = json!({"sessionId": id, "nodeId": node_id,
                         "state": outcome["state"],
@@ -862,13 +875,16 @@ impl ControlPlane {
                 Err(error) => {
                     // Drop encoder ownership, not its recoverable file or
                     // failed checkpoint. Repeated Stop must remain usable.
-                    self.recorder_node_workers.remove(&node_id);
-                    self.sync_recorder_inlet(&node_id);
-                    if let Some(state) = self.recorder_node_states.get_mut(&node_id) {
+                    self.recorder_node_workers.remove(&key);
+                    self.sync_recorder_inlet(&key);
+                    if let Some(state) = self.recorder_node_states.get_mut(&key) {
                         state.fail();
                         if let Some(storage) = &self.storage {
-                            let _ = storage
-                                .save_recording_checkpoint(node_id.as_str(), &state.checkpoint());
+                            let _ = storage.save_node_recording_checkpoint(
+                                id.as_str(),
+                                node_id.as_str(),
+                                &state.checkpoint(),
+                            );
                         }
                     }
                     outcomes.push(json!({"sessionId": id, "nodeId": node_id,

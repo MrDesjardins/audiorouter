@@ -207,7 +207,14 @@ impl ControlPlane {
         generation: u64,
         live: LiveEdit,
         previous: Option<&Session>,
+        candidate: Option<&Session>,
     ) -> Result<Option<(&'static str, LivePublicationTiming)>, ControlError> {
+        #[cfg(test)]
+        if std::mem::take(&mut self.live_publication_refused) {
+            return Err(ControlError::RestartRequired(
+                "test: live graph publication refused".into(),
+            ));
+        }
         if self.native_endpoint_session_is_attached(session_id) {
             let sample_rate_hz = self
                 .native_endpoint_worker_for_session(session_id)
@@ -218,9 +225,9 @@ impl ControlPlane {
                 session_id,
                 generation,
                 sample_rate_hz,
-                None,
+                candidate,
                 live,
-                previous,
+                previous.or(candidate),
             )?;
             return Ok(Some((
                 self.native_adapter_kind().unwrap_or("endpoint"),
@@ -260,15 +267,20 @@ impl ControlPlane {
             // and has no committed previous session. The saved session is the
             // right reuse base: a comparison changes no plugin identity or
             // saved state. Without it a missing plugin worker made the
-            // preparation start every plugin in the chain.
+            // preparation start every plugin in the chain. A failed save
+            // passes the graph that was playing so the restore does not depend
+            // on the save that could not apply.
+            let previous = previous.or(candidate);
             let saved_reuse_base = self.saved_reuse_base(session_id, previous, live)?;
             let previous = previous.or(saved_reuse_base.as_ref());
-            let mut session = if live == LiveEdit::FlagsOnly {
-                self.adapt_native_paths_session(
+            let mut session = match candidate {
+                Some(candidate) => {
+                    self.adapt_native_paths_session(self.with_comparison((*candidate).clone()))?
+                }
+                None if live == LiveEdit::FlagsOnly => self.adapt_native_paths_session(
                     self.with_comparison(self.get_session(session_id)?.clone()),
-                )?
-            } else {
-                self.native_paths_session(session_id)?
+                )?,
+                None => self.native_paths_session(session_id)?,
             };
             if live == LiveEdit::FlagsOnly {
                 let worker = self

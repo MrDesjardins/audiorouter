@@ -1204,6 +1204,7 @@ export interface RecordingCheckpoint {
 }
 
 export interface RecordingRecoveryItem {
+  recoveryRef?: string;
   recordingId: EntityId;
   status: "missing" | "available" | "invalid";
   checkpoint?: RecordingCheckpoint;
@@ -1280,7 +1281,8 @@ export type StateEventCategory =
   | "recording.recycled"
   | "application.captureStateChanged"
   | "runtime.recovered"
-  | "runtime.recoveryFailed";
+  | "runtime.recoveryFailed"
+  | "comparison.restoreFailed";
 
 export interface StateEvent {
   sequence: number;
@@ -1916,7 +1918,7 @@ export type MethodParams = {
   "recordings.getRoot": Record<string, never> | undefined;
   "recordings.setRoot": { root: string; create?: boolean; idempotencyKey: string };
   "recordings.get": { recordingId: EntityId };
-  "recordings.recovery": { recordingId?: EntityId; cursor?: EntityId; limit?: number } | undefined;
+  "recordings.recovery": { recordingId?: EntityId; recoveryRef?: string; cursor?: EntityId; limit?: number } | undefined;
   "recordings.reveal": { recordingId: EntityId };
   "recordings.preview": { recordingId: EntityId };
   "recordings.setMetadata": {
@@ -2124,7 +2126,14 @@ export type MethodResult = {
     }>;
   };
   "soundLibrary.read": { id: string; format: "flac"; dataBase64: string };
-  "recorders.list": Array<{ sessionId: EntityId; nodeId?: EntityId | null; state: "idle" | "armed" | "recording" | "paused" | "stopping" | "completed" | "failed"; lastFrame: number | null }>;
+  "recorders.list": Array<{
+    sessionId: EntityId;
+    nodeId?: EntityId | null;
+    state: "idle" | "armed" | "recording" | "paused" | "stopping" | "completed" | "failed";
+    lastFrame: number | null;
+    /** Set when a still-owned take stopped saving: why, in plain words. */
+    reason?: string;
+  }>;
   "recorders.create": RecorderCreateResult;
   "recorders.arm": RecorderLifecycleResult;
   "recorders.start": RecorderLifecycleResult;

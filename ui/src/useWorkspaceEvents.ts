@@ -33,6 +33,7 @@ export const WORKSPACE_EVENT_CATEGORIES = [
   "application.captureStateChanged",
   "runtime.recovered",
   "runtime.recoveryFailed",
+  "comparison.restoreFailed",
 ] as const satisfies readonly StateEventCategory[];
 
 /** Polls the backend's state events once a second; an event or a resync
@@ -126,6 +127,7 @@ export function useWorkspaceEvents({
         const bridgeEvent = result.events.find(
           (event) => event.category === "virtualBridge.failed" || event.category === "virtualBridge.expired",
         );
+        const comparisonRestoreFailed = result.events.some((event) => event.category === "comparison.restoreFailed");
         // Declared as errors in MESSAGE_TONES: "stopped" otherwise reads as a
         // success, which showed a green check and closed itself after 8 s
         // (owner, 2026-11-07).
@@ -146,6 +148,8 @@ export function useWorkspaceEvents({
             showMessage(say(expired ? "workspaceEvents.bridgeTimedOut" : "workspaceEvents.bridgeFailed", { bus }));
           else
             showMessage(say(expired ? "workspaceEvents.bridgeTimedOutUnnamed" : "workspaceEvents.bridgeFailedUnnamed"));
+        } else if (comparisonRestoreFailed) {
+          showMessage(say("workspaceEvents.comparisonRestoreFailed"));
         }
         if (subscriptionFailed || result.resyncRequired || result.events.length > 0) {
           const nextState = await snapshotCache.refresh(backend, adoptedSessionId);

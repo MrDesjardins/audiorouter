@@ -619,11 +619,12 @@ fn stop_and_quit_report_node_finalize_failure_after_stopping_audio() {
                 }),
             )
             .unwrap();
+        let key = RecorderNodeKey::new(&id, &node_id);
         plane
-            .control_recorder_node(&node_id, "recorders.arm", None)
+            .control_recorder_node(&key, "recorders.arm", None)
             .unwrap();
         plane
-            .control_recorder_node(&node_id, "recorders.start", Some(0))
+            .control_recorder_node(&key, "recorders.start", Some(0))
             .unwrap();
         let params = if method == "sessions.stop" {
             json!({"sessionId": id, "idempotencyKey": "stop"})
@@ -643,9 +644,9 @@ fn stop_and_quit_report_node_finalize_failure_after_stopping_audio() {
         assert_eq!(result["recorders"][0]["nodeId"], "failed-recorder");
         assert_eq!(result["recorders"][0]["state"], "failed");
         assert_eq!(plane.runtimes[&id].state(), RuntimeState::Stopped);
-        assert!(!plane.recorder_node_workers.contains_key(&node_id));
+        assert!(!plane.recorder_node_workers.contains_key(&key));
         assert_eq!(
-            plane.recorder_node_states[&node_id].state(),
+            plane.recorder_node_states[&key].state(),
             RecorderState::Failed
         );
         assert_eq!(plane.session_stop(&id).unwrap()["state"], "stopped");
@@ -682,11 +683,12 @@ fn system_quit_finalizes_all_active_node_recorders_after_stopping_session() {
                 }),
             )
             .unwrap();
+        let key = RecorderNodeKey::new(&session_id, &EntityId::new(node_id));
         plane
-            .control_recorder_node(&EntityId::new(node_id), "recorders.arm", None)
+            .control_recorder_node(&key, "recorders.arm", None)
             .unwrap();
         plane
-            .control_recorder_node(&EntityId::new(node_id), "recorders.start", Some(0))
+            .control_recorder_node(&key, "recorders.start", Some(0))
             .unwrap();
     }
 
@@ -711,7 +713,6 @@ fn system_quit_finalizes_all_active_node_recorders_after_stopping_session() {
     );
     assert!(plane.recorder_node_workers.is_empty());
     assert!(plane.recorder_node_states.is_empty());
-    assert!(plane.recorder_node_sessions.is_empty());
     assert_eq!(plane.runtimes[&session_id].state(), RuntimeState::Stopped);
 }
 
