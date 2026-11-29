@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  const { t } = window.AudioRouterGuideI18n;
   // Tool pages group their sections into tabs. Every in-page link (table of
   // contents, hero button, "Watch in the app", a shared #anchor) first opens
   // the tab that holds its target, so no anchor lands on a hidden section.
@@ -151,7 +152,7 @@
     link.className = "guide-heading-link";
     link.href = `#${section.id}`;
     link.textContent = "#";
-    const label = `Copy link to ${heading.textContent.trim()}`;
+    const label = t("Copy link to {title}", { title: heading.textContent.trim() });
     link.setAttribute("aria-label", label);
     link.title = label;
     link.addEventListener("click", async (event) => {
@@ -163,11 +164,11 @@
       section.scrollIntoView({ block: "start" });
       try {
         await navigator.clipboard.writeText(url.href);
-        linkStatus.textContent = "Section link copied.";
-        link.title = "Link copied";
+        linkStatus.textContent = t("Section link copied.");
+        link.title = t("Link copied");
       } catch {
         location.hash = section.id;
-        linkStatus.textContent = "Copy the section link from the address bar.";
+        linkStatus.textContent = t("Copy the section link from the address bar.");
       }
     });
     heading.append(" ", link);
@@ -331,7 +332,9 @@
         if (!card.hidden) count++;
       });
       document.getElementById("guide-count").textContent =
-        count + " visual guide" + (count === 1 ? "" : "s");
+        count === 1
+          ? t("{n} visual guide", { n: count })
+          : t("{n} visual guides", { n: count });
       document.querySelector(".guide-no-results").hidden = count !== 0;
     });
 })();

@@ -7,7 +7,13 @@
       "description": "Bring in a selected microphone or other Windows capture endpoint.",
       "icon": "◉",
       "kind": "physicalInput",
-      "guide": "tools/physical-input.html"
+      "guide": "tools/physical-input.html",
+      "fr": {
+        "category": "Sources"
+      },
+      "zh-Hans": {
+        "category": "音频源"
+      }
     },
     {
       "name": "Application capture",
@@ -15,7 +21,13 @@
       "description": "Capture audio from a selected running application process tree.",
       "icon": "application",
       "kind": "applicationCapture",
-      "guide": "tools/application-capture.html"
+      "guide": "tools/application-capture.html",
+      "fr": {
+        "category": "Sources"
+      },
+      "zh-Hans": {
+        "category": "音频源"
+      }
     },
     {
       "name": "Endpoint loopback",
@@ -23,7 +35,13 @@
       "description": "Capture the sound being rendered by a selected output endpoint.",
       "icon": "↶",
       "kind": "endpointLoopback",
-      "guide": "tools/endpoint-loopback.html"
+      "guide": "tools/endpoint-loopback.html",
+      "fr": {
+        "category": "Sources"
+      },
+      "zh-Hans": {
+        "category": "音频源"
+      }
     },
     {
       "name": "Test signal",
@@ -31,7 +49,13 @@
       "description": "Generate a controlled tone to check a route and its levels.",
       "icon": "∿",
       "kind": "testSignal",
-      "guide": "tools/test-signal.html"
+      "guide": "tools/test-signal.html",
+      "fr": {
+        "category": "Sources"
+      },
+      "zh-Hans": {
+        "category": "音频源"
+      }
     },
     {
       "name": "Audio file",
@@ -39,7 +63,13 @@
       "description": "Play imported WAV or MP3 audio into a session, with optional looping.",
       "icon": "♫",
       "kind": "audioFile",
-      "guide": "tools/audio-file.html"
+      "guide": "tools/audio-file.html",
+      "fr": {
+        "category": "Sources"
+      },
+      "zh-Hans": {
+        "category": "音频源"
+      }
     },
     {
       "name": "Network receive",
@@ -47,7 +77,13 @@
       "description": "Receive an AudioRouter audio stream from another computer on your network.",
       "icon": "⇣",
       "kind": "networkReceive",
-      "guide": "tools/network-receive.html"
+      "guide": "tools/network-receive.html",
+      "fr": {
+        "category": "Sources"
+      },
+      "zh-Hans": {
+        "category": "音频源"
+      }
     },
     {
       "name": "Output device",
@@ -55,7 +91,13 @@
       "description": "Render a route to a selected Windows audio output.",
       "icon": "◎",
       "kind": "physicalOutput",
-      "guide": "tools/physical-output.html"
+      "guide": "tools/physical-output.html",
+      "fr": {
+        "category": "Destinations"
+      },
+      "zh-Hans": {
+        "category": "输出目标"
+      }
     },
     {
       "name": "Recorder",
@@ -63,7 +105,13 @@
       "description": "Record one route branch to WAV, FLAC, or MP3.",
       "icon": "●",
       "kind": "recorder",
-      "guide": "tools/recorder.html"
+      "guide": "tools/recorder.html",
+      "fr": {
+        "category": "Destinations"
+      },
+      "zh-Hans": {
+        "category": "输出目标"
+      }
     },
     {
       "name": "Network send",
@@ -71,7 +119,13 @@
       "description": "Send audio from a branch to another AudioRouter computer over UDP.",
       "icon": "⇡",
       "kind": "networkSend",
-      "guide": "tools/network-send.html"
+      "guide": "tools/network-send.html",
+      "fr": {
+        "category": "Destinations"
+      },
+      "zh-Hans": {
+        "category": "输出目标"
+      }
     },
     {
       "name": "Mixer",
@@ -79,7 +133,13 @@
       "description": "Combine explicit upstream sources and set each input's level.",
       "icon": "⋈",
       "kind": "mixer",
-      "guide": "tools/mixer.html"
+      "guide": "tools/mixer.html",
+      "fr": {
+        "category": "Routage"
+      },
+      "zh-Hans": {
+        "category": "路由"
+      }
     },
     {
       "name": "Input switch",
@@ -87,7 +147,13 @@
       "description": "Choose between input A and B with a crossfade.",
       "icon": "⇄",
       "kind": "inputSwitch",
-      "guide": "tools/input-switch.html"
+      "guide": "tools/input-switch.html",
+      "fr": {
+        "category": "Routage"
+      },
+      "zh-Hans": {
+        "category": "路由"
+      }
     },
     {
       "name": "Gain",
@@ -95,7 +161,13 @@
       "description": "Set a precise gain in decibels.",
       "icon": "◢",
       "kind": "gain",
-      "guide": "tools/gain.html"
+      "guide": "tools/gain.html",
+      "fr": {
+        "category": "Niveau"
+      },
+      "zh-Hans": {
+        "category": "电平"
+      }
     },
     {
       "name": "Volume",
@@ -103,7 +175,13 @@
       "description": "Set a simple level from 0 to 200 percent.",
       "icon": "◖",
       "kind": "volume",
-      "guide": "tools/volume.html"
+      "guide": "tools/volume.html",
+      "fr": {
+        "category": "Niveau"
+      },
+      "zh-Hans": {
+        "category": "电平"
+      }
     },
     {
       "name": "Mute",
@@ -111,7 +189,13 @@
       "description": "Silence or restore a branch while retaining its route.",
       "icon": "⊘",
       "kind": "mute",
-      "guide": "tools/mute.html"
+      "guide": "tools/mute.html",
+      "fr": {
+        "category": "Niveau"
+      },
+      "zh-Hans": {
+        "category": "电平"
+      }
     },
     {
       "name": "Meter",
@@ -119,7 +203,13 @@
       "description": "Inspect peak, RMS, clipping, and reduction telemetry.",
       "icon": "▥",
       "kind": "meter",
-      "guide": "tools/meter.html"
+      "guide": "tools/meter.html",
+      "fr": {
+        "category": "Niveau"
+      },
+      "zh-Hans": {
+        "category": "电平"
+      }
     },
     {
       "name": "Parametric EQ",
@@ -127,7 +217,13 @@
       "description": "Shape up to sixteen enabled bands with shelf, pass, and notch filters.",
       "icon": "⌁",
       "kind": "parametricEq",
-      "guide": "tools/parametric-eq.html"
+      "guide": "tools/parametric-eq.html",
+      "fr": {
+        "category": "Tonalité"
+      },
+      "zh-Hans": {
+        "category": "音色"
+      }
     },
     {
       "name": "Graphic EQ",
@@ -135,7 +231,13 @@
       "description": "Adjust ten familiar graphic equalizer bands.",
       "icon": "▤",
       "kind": "graphicEq",
-      "guide": "tools/graphic-eq.html"
+      "guide": "tools/graphic-eq.html",
+      "fr": {
+        "category": "Tonalité"
+      },
+      "zh-Hans": {
+        "category": "音色"
+      }
     },
     {
       "name": "Bass & Treble",
@@ -143,7 +245,13 @@
       "description": "Adjust low and high shelves with straightforward controls.",
       "icon": "♮",
       "kind": "bassTreble",
-      "guide": "tools/bass-treble.html"
+      "guide": "tools/bass-treble.html",
+      "fr": {
+        "category": "Tonalité"
+      },
+      "zh-Hans": {
+        "category": "音色"
+      }
     },
     {
       "name": "FIR Filter",
@@ -151,7 +259,13 @@
       "description": "Apply a supplied impulse response using convolution.",
       "icon": "⧉",
       "kind": "firFilter",
-      "guide": "tools/fir-filter.html"
+      "guide": "tools/fir-filter.html",
+      "fr": {
+        "category": "Tonalité"
+      },
+      "zh-Hans": {
+        "category": "音色"
+      }
     },
     {
       "name": "Compressor",
@@ -159,7 +273,13 @@
       "description": "Control peaks and even out the level with threshold, ratio, timing, and makeup.",
       "icon": "⤓",
       "kind": "compressor",
-      "guide": "tools/compressor.html"
+      "guide": "tools/compressor.html",
+      "fr": {
+        "category": "Dynamique"
+      },
+      "zh-Hans": {
+        "category": "动态"
+      }
     },
     {
       "name": "Gate / Expander",
@@ -167,7 +287,21 @@
       "description": "Turn down audio below a threshold while preserving deliberate signal flow.",
       "icon": "⊐",
       "kind": "gate",
-      "guide": "tools/gate.html"
+      "guide": "tools/gate.html",
+      "guideLangs": [
+        "fr",
+        "zh-Hans"
+      ],
+      "fr": {
+        "name": "Porte de bruit / expandeur",
+        "category": "Dynamique",
+        "description": "Atténue l’audio sous un seuil tout en préservant le cheminement voulu du signal."
+      },
+      "zh-Hans": {
+        "name": "噪声门 / 扩展器",
+        "category": "动态",
+        "description": "把低于阈值的音频压低，同时保留有意设置的信号流向。"
+      }
     },
     {
       "name": "Limiter",
@@ -175,7 +309,13 @@
       "description": "Set a sample-peak ceiling with lookahead.",
       "icon": "⊤",
       "kind": "limiter",
-      "guide": "tools/limiter.html"
+      "guide": "tools/limiter.html",
+      "fr": {
+        "category": "Dynamique"
+      },
+      "zh-Hans": {
+        "category": "动态"
+      }
     },
     {
       "name": "Duck",
@@ -183,7 +323,13 @@
       "description": "Lower a target source in response to another node's level or supported game phase.",
       "icon": "duck",
       "kind": "duck",
-      "guide": "tools/duck.html"
+      "guide": "tools/duck.html",
+      "fr": {
+        "category": "Dynamique"
+      },
+      "zh-Hans": {
+        "category": "动态"
+      }
     },
     {
       "name": "Delay",
@@ -191,7 +337,13 @@
       "description": "Add a controlled delay from 0 to 1,000 ms.",
       "icon": "◷",
       "kind": "delay",
-      "guide": "tools/delay.html"
+      "guide": "tools/delay.html",
+      "fr": {
+        "category": "Temps et hauteur"
+      },
+      "zh-Hans": {
+        "category": "时间与音高"
+      }
     },
     {
       "name": "Time Shift",
@@ -199,7 +351,13 @@
       "description": "Pause, jump back or forward, and return to live audio with a bounded buffer.",
       "icon": "↺",
       "kind": "timeShift",
-      "guide": "tools/time-shift.html"
+      "guide": "tools/time-shift.html",
+      "fr": {
+        "category": "Temps et hauteur"
+      },
+      "zh-Hans": {
+        "category": "时间与音高"
+      }
     },
     {
       "name": "Pitch",
@@ -207,7 +365,13 @@
       "description": "Shift pitch by semitones and cents in a streaming processor.",
       "icon": "↟",
       "kind": "pitch",
-      "guide": "tools/pitch.html"
+      "guide": "tools/pitch.html",
+      "fr": {
+        "category": "Temps et hauteur"
+      },
+      "zh-Hans": {
+        "category": "时间与音高"
+      }
     },
     {
       "name": "Fun Voice Changer",
@@ -215,7 +379,13 @@
       "description": "Turn your voice into a character with tweakable presets: pitch correct, deep, robot, radio and more.",
       "icon": "☺",
       "kind": "funVoiceChanger",
-      "guide": "tools/fun-voice-changer.html"
+      "guide": "tools/fun-voice-changer.html",
+      "fr": {
+        "category": "Temps et hauteur"
+      },
+      "zh-Hans": {
+        "category": "时间与音高"
+      }
     },
     {
       "name": "Dehum",
@@ -223,7 +393,13 @@
       "description": "Reduce mains hum and harmonics at 50 or 60 Hz.",
       "icon": "≁",
       "kind": "dehum",
-      "guide": "tools/dehum.html"
+      "guide": "tools/dehum.html",
+      "fr": {
+        "category": "Nettoyage"
+      },
+      "zh-Hans": {
+        "category": "音频修复"
+      }
     },
     {
       "name": "Declick",
@@ -231,7 +407,13 @@
       "description": "Repair click and crackle transients.",
       "icon": "⌇",
       "kind": "declick",
-      "guide": "tools/declick.html"
+      "guide": "tools/declick.html",
+      "fr": {
+        "category": "Nettoyage"
+      },
+      "zh-Hans": {
+        "category": "音频修复"
+      }
     },
     {
       "name": "Denoise",
@@ -239,7 +421,13 @@
       "description": "Learn a noise profile and reduce steady background noise.",
       "icon": "░",
       "kind": "denoise",
-      "guide": "tools/denoise.html"
+      "guide": "tools/denoise.html",
+      "fr": {
+        "category": "Nettoyage"
+      },
+      "zh-Hans": {
+        "category": "音频修复"
+      }
     },
     {
       "name": "Speech Denoise",
@@ -247,7 +435,13 @@
       "description": "Reduce noise with spectral processing tuned for speech.",
       "icon": "☊",
       "kind": "speechDenoise",
-      "guide": "tools/speech-denoise.html"
+      "guide": "tools/speech-denoise.html",
+      "fr": {
+        "category": "Nettoyage"
+      },
+      "zh-Hans": {
+        "category": "音频修复"
+      }
     },
     {
       "name": "Spectral Gate",
@@ -255,7 +449,13 @@
       "description": "Learn a per-frequency noise floor and turn down bands beneath it.",
       "icon": "▥",
       "kind": "spectralGate",
-      "guide": "tools/spectral-gate.html"
+      "guide": "tools/spectral-gate.html",
+      "fr": {
+        "category": "Nettoyage"
+      },
+      "zh-Hans": {
+        "category": "音频修复"
+      }
     },
     {
       "name": "VST Plugin",
@@ -263,7 +463,13 @@
       "description": "Host an installed VST3 or VST2 effect, 64-bit or 32-bit, in an isolated worker.",
       "icon": "plugin",
       "kind": "plugin",
-      "guide": "tools/plugin.html"
+      "guide": "tools/plugin.html",
+      "fr": {
+        "category": "Plugins"
+      },
+      "zh-Hans": {
+        "category": "插件"
+      }
     },
     {
       "name": "Instrument",
@@ -271,7 +477,13 @@
       "description": "Play an installed VST instrument from the on-screen keyboard, a MIDI keyboard or a script.",
       "icon": "♬",
       "kind": "instrument",
-      "guide": "tools/instrument.html"
+      "guide": "tools/instrument.html",
+      "fr": {
+        "category": "Plugins"
+      },
+      "zh-Hans": {
+        "category": "插件"
+      }
     },
     {
       "name": "Virtual Render Source",
@@ -279,7 +491,13 @@
       "description": "Bring an app playback stream from an installed AudioRouter cable into the graph.",
       "icon": "⇄",
       "kind": "virtualRenderSource",
-      "guide": "tools/virtual-render-source.html"
+      "guide": "tools/virtual-render-source.html",
+      "fr": {
+        "category": "Câbles virtuels"
+      },
+      "zh-Hans": {
+        "category": "虚拟音频线"
+      }
     },
     {
       "name": "Virtual Capture Sink",
@@ -287,7 +505,13 @@
       "description": "Deliver a graph branch to an installed AudioRouter cable for another app to record.",
       "icon": "⇄",
       "kind": "virtualCaptureSink",
-      "guide": "tools/virtual-capture-sink.html"
+      "guide": "tools/virtual-capture-sink.html",
+      "fr": {
+        "category": "Câbles virtuels"
+      },
+      "zh-Hans": {
+        "category": "虚拟音频线"
+      }
     },
     {
       "name": "Visual Group",
@@ -295,7 +519,13 @@
       "description": "Label and organize regions of your canvas.",
       "icon": "▢",
       "kind": "group",
-      "guide": "tools/group.html"
+      "guide": "tools/group.html",
+      "fr": {
+        "category": "Organisation"
+      },
+      "zh-Hans": {
+        "category": "整理"
+      }
     }
   ],
   "guideCount": 39

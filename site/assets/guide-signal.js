@@ -1,6 +1,7 @@
 /* Deterministic lesson fixtures. Browser examples are independent of the AudioRouter engine. */
 (() => {
   "use strict";
+  const tr = window.AudioRouterGuideI18n.t;
   const rate = 48000,
     seconds = 8,
     frames = rate * seconds;
@@ -178,8 +179,8 @@
     if (kind === "mixer" || kind === "inputSwitch")
       return {
         inputs: [
-          { label: "Input A · drums & bass", channels: [a] },
-          { label: "Input B · bell melody", channels: [b] },
+          { label: tr("Input A · drums & bass"), channels: [a] },
+          { label: tr("Input B · bell melody"), channels: [b] },
         ],
         clean,
         noise,
@@ -188,9 +189,9 @@
     if (kind === "duck")
       return {
         inputs: [
-          { label: "Music input · drums & bass", channels: [a] },
+          { label: tr("Music input · drums & bass"), channels: [a] },
           {
-            label: "Trigger reference · voice-like phrases",
+            label: tr("Trigger reference · voice-like phrases"),
             channels: [voice],
             controlOnly: true,
           },
@@ -203,7 +204,7 @@
       return {
         inputs: [
           {
-            label: "Input · synthetic sung voice, slightly out of tune",
+            label: tr("Input · synthetic sung voice, slightly out of tune"),
             channels: [sungVoice(p, false)],
           },
         ],
@@ -216,12 +217,12 @@
         {
           label:
             kind === "testSignal"
-              ? "Generated sine source"
+              ? tr("Generated sine source")
               : kind === "audioFile"
-                ? "Example file · beat & melody"
+                ? tr("Example file · beat & melody")
                 : kind === "networkReceive" || kind === "networkSend"
-                  ? "PC A · source signal"
-                  : "Input · " +
+                  ? tr("PC A · source signal")
+                  : tr("Input · {source}", { source: 
                     ([
                       "dehum",
                       "declick",
@@ -230,8 +231,8 @@
                       "spectralGate",
                       "gate",
                     ].includes(kind)
-                      ? "voice-like phrase with background"
-                      : "lesson source"),
+                      ? tr("voice-like phrase with background")
+                      : tr("lesson source")) }),
           channels:
             kind === "meter"
               ? [input, Float32Array.from(input, (v) => v * 0.76)]
@@ -565,10 +566,10 @@
       output: {
         label:
           kind === "duck"
-            ? "Duck output · music only"
+            ? tr("Duck output · music only")
             : kind === "networkSend" || kind === "networkReceive"
-              ? "PC B · received output"
-              : "Tool output",
+              ? tr("PC B · received output")
+              : tr("Tool output"),
         channels,
       },
     };

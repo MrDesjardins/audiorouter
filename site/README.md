@@ -138,6 +138,46 @@ notice, leftover English); `--strict` also fails on pages with no translation.
 Add `data-notice="..."` to an English element when its translation must not be
 dropped.
 
+### Translating the tool guides
+
+`generate-guides.mjs` writes `tools/` (English) and, for each language with
+translated tools, `fr/tools/` and `zh-hans/tools/`. A translator only fills JSON
+files in `guide-content/fr/` and `guide-content/zh-hans/`; the file names are
+those of the English sources (`processing.json`, `routing.json`,
+`tutorials.json`, `recordings.json`, `shared-controls.json`, `page-text.json`)
+plus `catalog.json` (card name and description on `tools.html`). Each file is an
+overlay with only the prose, never numbers, keys, units, file names or option
+values. Tools are matched by `kind`, properties/actions/filter shapes by `key`,
+clips by their video file name; recipes, steps, mistakes and route labels are
+matched by position and need the same length:
+
+```json
+// guide-content/fr/processing.json  (a tool lives in the file of its English source)
+{ "tools": { "gate": { "title": "...", "purpose": "...", "concept": "...", "signalBehavior": "...",
+  "properties": { "thresholdDb": { "label": "...", "meaning": "...", "increase": "...", "decrease": "...", "example": "...", "caution": "..." } },
+  "recipes": [ { "title": "...", "steps": ["..."] } ], "commonMistakes": ["..."] } } }
+// tutorials.json: { "gate": { "route": [..], "steps": [..], "success": "..", "check": "..", "listen": ".." } }
+// recordings.json: { "gate": { "gate--ratio": { "title": "..", "description": ".." } } }
+// shared-controls.json: { "recordings": { "shared-flags": { "title": "..", "description": ".." } } }
+// page-text.json: { "gate": { "searchTitle": "..", "demo": { "thresholdDb": "Seuil" } } }
+// catalog.json: { "gate": { "description": ".." } }   (name follows the title when English does)
+```
+
+A tool with no entry in any file is simply not generated in that language
+(its card on the translated `tools.html` links to the English guide). A tool
+with some entries must have all of them: the generator lists every missing or
+unknown key and writes nothing. `node site/generate-guides.mjs --lang fr`
+validates and writes one language; `--count` prints how many strings the
+English content has per file. French punctuation spacing is normalized on load.
+The page frame (headings, tab names, notes) is in `guide-strings.mjs`, and the
+texts shown by the scripts are in `assets/guide-i18n.js`; control names there
+come from the app's own locale files. `check-guides.mjs` checks the translated
+pages, and the Firefox sweep takes a translated folder
+(`node tools/site/firefox-guide-audio.mjs file:///.../site/fr/tools/ gate`).
+Diagram labels drawn in `guide-animation.js` for tools other than the
+gain/volume/compressor/limiter/gate/duck/delay/pitch/cleanup pictures are still
+English until they are wrapped in `tr("...")` and added to the tables.
+
 ## Feature catalogs
 
 `site/generate-catalogs.mjs` reads the current backend method contract and

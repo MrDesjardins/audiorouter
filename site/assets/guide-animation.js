@@ -1,6 +1,7 @@
 /* Local, illustrative audio diagrams. Native WAAPI keeps motion finite and seekable. */
 (() => {
   "use strict";
+  const tr = window.AudioRouterGuideI18n.t;
   const duration = 8000;
   const ns = "http://www.w3.org/2000/svg";
   let sequence = 0;
@@ -45,7 +46,7 @@
       svgElement(
         "title",
         { id: `${id}-title` },
-        options.title || "Audio signal example",
+        options.title || tr("Audio signal example"),
       ),
     );
     svg.append(
@@ -53,7 +54,7 @@
         "desc",
         { id: `${id}-desc` },
         options.description ||
-          "An illustrative input and output comparison. The diagram is not a measurement or an audio preview.",
+          tr("An illustrative input and output comparison. The diagram is not a measurement or an audio preview."),
       ),
     );
     const add = (tag, attributes, text) => {
@@ -114,7 +115,7 @@
       accent = "#ffc980";
     for (let x = 70; x <= 710; x += 80) line(x, 52, x, 280);
     [88, 140, 192, 244, 280].forEach((y) => line(70, y, 710, y));
-    text(28, 32, options.title || "Input → output", "#eaf0fb", 19);
+    text(28, 32, options.title || tr("Input → output"), "#eaf0fb", 19);
     const wave = (fn, y, color) =>
       path(
         Array.from({ length: 321 }, (_, i) => {
@@ -126,7 +127,7 @@
     const envelope = (t) =>
       0.23 + 0.67 * Math.pow(Math.sin(t * Math.PI * 3), 2);
     const signal = (t) => Math.sin(t * Math.PI * 32) * envelope(t);
-    let detail = "Input and output shown over the same interval.";
+    let detail = tr("Input and output shown over the same interval.");
     // Time-axis pictures: the playhead crosses the same eight seconds that are
     // heard, so their traces are redrawn from the example audio (see below).
     const timelineTypes = new Set([
@@ -142,8 +143,8 @@
     const traces = [];
     let controlBand = null;
     const pair = (output, input = signal) => {
-      text(20, 108, "IN", inputColor, 13);
-      text(15, 235, "OUT", outputColor, 13);
+      text(20, 108, tr("IN"), inputColor, 13);
+      text(15, 235, tr("OUT"), outputColor, 13);
       traces.push({
         element: wave(input, 106, inputColor),
         y: 106,
@@ -225,12 +226,12 @@
           "stroke-width": 4,
         });
         text(x + 11, 266, channel ? "RIGHT" : "LEFT", "#d9e4f2", 10);
-        text(x - 8, 286, "RMS — · PK —", "#b6c6dd", 10).setAttribute(
+        text(x - 8, 286, tr("RMS — · PK —"), "#b6c6dd", 10).setAttribute(
           "data-meter-values",
           String(channel),
         );
       });
-      text(618, 64, "CLIPS 0", "#a4dec9", 10).setAttribute(
+      text(618, 64, tr("CLIPS 0"), "#a4dec9", 10).setAttribute(
         "data-meter-clips",
         "true",
       );
@@ -1453,12 +1454,16 @@
       if (type === "gain") {
         const gain = 10 ** (number(parameters.gainDb, 0, -18, 12) / 20);
         output = (t) => clamp(signal(t) * gain, -1, 1);
-        detail = `Example: ${number(parameters.gainDb, 0, -18, 12)} dB changes amplitude; timing stays the same.`;
+        detail = tr("Example: {db} dB changes amplitude; timing stays the same.", {
+          db: number(parameters.gainDb, 0, -18, 12),
+        });
       }
       if (type === "volume") {
         const percent = number(parameters.percent, 100, 0, 200) / 100;
         output = (t) => clamp(signal(t) * percent, -1, 1);
-        detail = `Volume at ${Math.round(percent * 100)}% changes this source's level; 100% is unity.`;
+        detail = tr("Volume at {percent}% changes this source's level; 100% is unity.", {
+          percent: Math.round(percent * 100),
+        });
       }
       if (type === "dynamics") {
         const ratio = number(parameters.ratio, 4, 1, 20);
@@ -1472,12 +1477,12 @@
           );
         };
         detail =
-          "Loud passages above the threshold are turned down by the ratio; quiet passages keep their level. Compare the IN and OUT heights from 4 s.";
+          tr("Loud passages above the threshold are turned down by the ratio; quiet passages keep their level. Compare the IN and OUT heights from 4 s.");
       }
       if (type === "limiter") {
         output = (t) => clamp(signal(t), -threshold, threshold);
         detail =
-          "The output never crosses the ceiling, even in the loud passage from 4 s; quieter parts pass unchanged.";
+          tr("The output never crosses the ceiling, even in the loud passage from 4 s; quieter parts pass unchanged.");
       }
       if (type === "gate") {
         const gateSignal = (t) => signal(t) * (t > 0.3 && t < 0.6 ? 0.014 : 1);
@@ -1487,13 +1492,13 @@
             : gateSignal(t);
         pair(output, gateSignal);
         detail =
-          "Between phrases the quiet background stays below the threshold and is turned down; the voice passes through.";
+          tr("Between phrases the quiet background stays below the threshold and is turned down; the voice passes through.");
       }
       if (type === "duck") {
         const gain = 10 ** (-number(parameters.amountDb, 6, 0, 40) / 20);
         output = (t) => signal(t) * (t > 0.3 && t < 0.72 ? gain : 1);
         detail =
-          "The target lowers while the separate control signal is active, then recovers.";
+          tr("The target lowers while the separate control signal is active, then recovers.");
         controlBand = add("path", {
           d: "M262,164 L531,164",
           stroke: accent,
@@ -1501,7 +1506,7 @@
           "stroke-linecap": "round",
           fill: "none",
         });
-        text(270, 183, "Ducking active", accent, 13);
+        text(270, 183, tr("Ducking active"), accent, 13);
       }
       if (type === "delay") {
         const shift =
@@ -1510,7 +1515,7 @@
             : number(parameters.delayMs, 140, 0, 1000) / 1000;
         output = (t) => (t < shift ? 0 : signal(t - shift));
         detail =
-          "The same sound arrives later. Across these eight seconds a short delay is a small shift to the right; listen for the later start.";
+          tr("The same sound arrives later. Across these eight seconds a short delay is a small shift to the right; listen for the later start.");
       }
       if (type === "pitch") {
         const multiplier =
@@ -1524,14 +1529,14 @@
             12);
         output = (t) => Math.sin(t * Math.PI * 32 * multiplier) * envelope(t);
         detail =
-          "More waveform cycles in the same interval means higher pitch. The example is schematic.";
+          tr("More waveform cycles in the same interval means higher pitch. The example is schematic.");
       }
       if (type === "cleanup") {
         pair(signal, (t) =>
           clamp(signal(t) + 0.12 * Math.sin(t * Math.PI * 178), -1, 1),
         );
         detail =
-          "Noise or unwanted transients are reduced. Stronger cleanup can also affect wanted detail.";
+          tr("Noise or unwanted transients are reduced. Stronger cleanup can also affect wanted detail.");
       } else if (type !== "gate") pair(output);
       // The traces show linear amplitude, so only the limiter ceiling (near
       // full scale) has a readable height; it bounds the output on both sides.
@@ -1542,7 +1547,7 @@
         text(
           560,
           232 - reach - 6,
-          `Ceiling ${number(parameters.ceilingDb, -1, -12, 0)} dB`,
+          tr("Ceiling {db} dB", { db: number(parameters.ceilingDb, -1, -12, 0) }),
           accent,
           12,
         );
@@ -1576,7 +1581,7 @@
     const footnote = text(
       70,
       333,
-      "Illustration • not an audio measurement",
+      tr("Illustration • not an audio measurement"),
       "#b6c6dd",
       13,
     );
@@ -1648,7 +1653,7 @@
       }
       if (traces.length)
         footnote.textContent =
-          "Traces drawn from the example audio · the line marks what you hear now";
+          tr("Traces drawn from the example audio · the line marks what you hear now");
     };
 
     root.append(svg);
@@ -1663,11 +1668,15 @@
     controls.setAttribute("role", "group");
     controls.setAttribute(
       "aria-label",
-      `${options.title || "Signal example"} animation controls`,
+      tr("{title} animation controls", {
+        title: options.title || tr("Signal example"),
+      }),
     );
-    const button = (label) => {
+    const button = (label, action) => {
       const b = document.createElement("button");
       b.type = "button";
+      // Stable hook for tests: the label changes with the page language.
+      b.dataset.guideAction = action;
       b.textContent = label;
       b.style.cssText =
         "font:600 14px system-ui,sans-serif;padding:9px 14px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;cursor:pointer";
@@ -1677,15 +1686,15 @@
     const recorder = options.type === "recording";
     const toggle = recorder
       ? null
-      : button(options.audioRelevant ? "Play example" : "Play animation");
+      : button(options.audioRelevant ? tr("Play example") : tr("Play animation"), "play");
     if (toggle) {
       toggle.style.minWidth = options.audioRelevant ? "136px" : "152px";
       toggle.style.textAlign = "center";
     }
     const replayButton = null;
-    const recordButton = recorder ? button("Record example") : null;
-    const stopRecordButton = recorder ? button("Stop recording") : null;
-    const filePlayButton = recorder ? button("Play recording") : null;
+    const recordButton = recorder ? button(tr("Record example"), "record") : null;
+    const stopRecordButton = recorder ? button(tr("Stop recording"), "stop-recording") : null;
+    const filePlayButton = recorder ? button(tr("Play recording"), "play-recording") : null;
     if (filePlayButton) {
       filePlayButton.style.minWidth = "138px";
       filePlayButton.style.textAlign = "center";
@@ -1693,7 +1702,7 @@
     const seekLabel = document.createElement("label");
     seekLabel.style.cssText =
       "display:flex;gap:8px;align-items:center;font:400 13px system-ui,sans-serif";
-    seekLabel.append(document.createTextNode("Seek example"));
+    seekLabel.append(document.createTextNode(tr("Seek example")));
     const seeker = document.createElement("input");
     seeker.type = "range";
     seeker.min = "0";
@@ -1782,11 +1791,11 @@
       if (toggle) {
         toggle.textContent = playing
           ? options.audioRelevant
-            ? "Stop example"
-            : "Stop animation"
+            ? tr("Stop example")
+            : tr("Stop animation")
           : options.audioRelevant
-            ? "Play example"
-            : "Play animation";
+            ? tr("Play example")
+            : tr("Play animation");
         toggle.setAttribute("aria-pressed", String(playing));
       }
       if (recorder && recordButton && stopRecordButton && filePlayButton) {
@@ -1796,16 +1805,16 @@
           recorderPhase !== "saved" && recorderPhase !== "filePlaying";
         filePlayButton.textContent =
           recorderPhase === "filePlaying" && playing
-            ? "Pause recording"
-            : "Play recording";
+            ? tr("Pause recording")
+            : tr("Play recording");
       }
       status.textContent =
         message ||
         (playing
           ? recorder
-            ? "Playing once"
-            : "Playing · repeats"
-          : "Paused");
+            ? tr("Playing once")
+            : tr("Playing · repeats")
+          : tr("Paused"));
       status.title = status.textContent;
     };
     function pause(notifyAudio = true) {
@@ -1828,7 +1837,7 @@
       seeker.value = "0";
       playing = false;
       options.transport?.stop?.();
-      update("Stopped");
+      update(tr("Stopped"));
     }
     /** Show a rebuilt picture at the running position without touching audio. */
     function restore(ms, wasPlaying) {
@@ -1864,14 +1873,14 @@
       if (resume && seekTask?.then)
         seekTask
           .then(resumeVisual)
-          .catch(() => update("Audio could not resume"));
+          .catch(() => update(tr("Audio could not resume")));
       else resumeVisual();
       update(
         ms === timelineDuration && recorder
-          ? "Finished"
+          ? tr("Finished")
           : resume
             ? undefined
-            : "Paused",
+            : tr("Paused"),
       );
     }
     function play() {
@@ -1892,10 +1901,10 @@
       };
       const startTask = !recorder ? options.transport?.play?.(offset) : null;
       if (startTask?.then) {
-        update("Starting audio example…");
+        update(tr("Starting audio example…"));
         startTask
           .then(beginVisual)
-          .catch(() => update("Audio could not start"));
+          .catch(() => update(tr("Audio could not start")));
       } else beginVisual();
     }
     function replay() {
@@ -1912,27 +1921,27 @@
       });
       const token = ++transportToken;
       const start = options.transport?.record?.();
-      update("Preparing synthetic recording…");
+      update(tr("Preparing synthetic recording…"));
       Promise.resolve(start)
         .then(() => {
           if (token !== transportToken || destroyed) return;
           animations.forEach((a) => a.play());
           playing = true;
-          update("Recording synthetic audio through Recorder");
+          update(tr("Recording synthetic audio through Recorder"));
         })
-        .catch(() => update("Recording example could not start"));
+        .catch(() => update(tr("Recording example could not start")));
     });
     stopRecordButton?.addEventListener("click", () => {
       pause(false);
       setRecorderPhase("saved");
       options.transport?.stopRecording?.();
-      update("Take ready · play it from Audio File");
+      update(tr("Take ready · play it from Audio File"));
     });
     filePlayButton?.addEventListener("click", () => {
       if (recorderPhase === "filePlaying" && playing) {
         pause();
         setRecorderPhase("saved");
-        update("Paused · completed take remains ready");
+        update(tr("Paused · completed take remains ready"));
         return;
       }
       setRecorderPhase("filePlaying");
@@ -1941,15 +1950,15 @@
       });
       const token = ++transportToken;
       const start = options.transport?.playRecording?.(0);
-      update("Opening the completed take…");
+      update(tr("Opening the completed take…"));
       Promise.resolve(start)
         .then(() => {
           if (token !== transportToken || destroyed) return;
           animations.forEach((a) => a.play());
           playing = true;
-          update("Playing the completed take from Audio File");
+          update(tr("Playing the completed take from Audio File"));
         })
-        .catch(() => update("The completed example could not play"));
+        .catch(() => update(tr("The completed example could not play")));
     });
     // This callback changes controls only. Every visual frame is defined by finite WAAPI keyframes.
     if (animations.length)
@@ -1960,12 +1969,12 @@
         if (recorder && recorderPhase === "recording") {
           options.transport?.stopRecording?.();
           setRecorderPhase("saved");
-          update("Recording complete · play it from Audio File");
+          update(tr("Recording complete · play it from Audio File"));
           return;
         }
         if (recorder && recorderPhase === "filePlaying")
           setRecorderPhase("saved");
-        update("Finished");
+        update(tr("Finished"));
       };
     const visibility = () => {
       if (document.hidden) pause();
@@ -1974,7 +1983,7 @@
     const motionChange = () => {
       if (reduced.matches) {
         seek(0);
-        update("Reduced motion");
+        update(tr("Reduced motion"));
       }
     };
     reduced.addEventListener("change", motionChange);
@@ -2021,14 +2030,14 @@
     if (!animations.length && !options.audioRelevant) {
       // A purely visual tool (for example Group) has nothing to play.
       controls.remove();
-      update("Static diagram");
+      update(tr("Static diagram"));
     } else
       update(
         reduced.matches
-          ? "Reduced motion"
+          ? tr("Reduced motion")
           : recorder
-            ? "Ready · 8 seconds"
-            : "Ready · 8 second loop",
+            ? tr("Ready · 8 seconds")
+            : tr("Ready · 8 second loop"),
       );
     return api;
   }

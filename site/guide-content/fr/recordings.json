@@ -1,0 +1,40 @@
+{
+  "gate": {
+    "gate-demo": {
+      "title": "Seuil",
+      "description": "Le Seuil passe de −45 dBFS à −80 dBFS environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans la Porte de bruit / expandeur. S’ouvre pour des sons plus faibles, et donc éventuellement pour le bruit de la pièce."
+    },
+    "gate--thresholdDb": {
+      "title": "Seuil",
+      "description": "Le Seuil passe de −35 dBFS à −80 dBFS environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. S’ouvre pour des sons plus faibles, et donc éventuellement pour le bruit de la pièce."
+    },
+    "gate--rangeDb": {
+      "title": "Atténuation",
+      "description": "L’Atténuation passe de 60 dB à 12 dB environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. Conserve davantage de bruit de fond ; 0 dB supprime toute atténuation."
+    },
+    "gate--attackMs": {
+      "title": "Attaque",
+      "description": "L’Attaque passe de 5 ms à 100 ms environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. Rend l’ouverture plus lente."
+    },
+    "gate--hysteresisDb": {
+      "title": "Hystérésis",
+      "description": "L’Hystérésis passe de 3 dB à 9 dB environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. La garde ouverte malgré des creux de niveau plus importants."
+    },
+    "gate--ratio": {
+      "title": "Ratio",
+      "description": "Le Ratio passe de 4:1 à 1:1 environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. Se rapproche d’une dynamique inchangée à 1:1."
+    },
+    "gate--holdMs": {
+      "title": "Maintien",
+      "description": "Le Maintien passe de 50 ms à 600 ms environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. Comble des pauses plus longues."
+    },
+    "gate--releaseMs": {
+      "title": "Relâchement",
+      "description": "Le Relâchement passe de 150 ms à 600 ms environ trois secondes après le début, pendant qu’une voix de test bourdonnante, sur un fond de souffle, passe dans la Porte de bruit / expandeur. Rend le retour plus lent."
+    },
+    "gate-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Porte de bruit / expandeur. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  }
+}

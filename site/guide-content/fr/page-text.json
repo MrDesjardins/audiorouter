@@ -1,0 +1,9 @@
+{
+  "gate": {
+    "searchTitle": "Porte de bruit pour votre microphone (Discord, OBS)",
+    "demo": {
+      "thresholdDb": "Seuil",
+      "rangeDb": "Atténuation maximale"
+    }
+  }
+}

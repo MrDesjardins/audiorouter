@@ -1,0 +1,9 @@
+{
+  "gate": {
+    "searchTitle": "麦克风噪声门（适用于 Discord、OBS）",
+    "demo": {
+      "thresholdDb": "阈值",
+      "rangeDb": "最大衰减量"
+    }
+  }
+}

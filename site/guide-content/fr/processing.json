@@ -1,0 +1,91 @@
+{
+  "tools": {
+    "gate": {
+      "title": "Porte de bruit / expandeur",
+      "purpose": "Atténue les moments calmes entre les sons que vous voulez garder.",
+      "concept": "Une porte de bruit réagit au niveau du signal, pas au sens des mots ni à la fréquence. Placez son seuil au-dessus du bruit de la pièce et en dessous de votre parole la plus faible. Le Ratio rend la transition plus marquée ; l’Atténuation plafonne la réduction maximale.",
+      "signalBehavior": "L’Attaque ouvre la porte. Le Maintien la garde ouverte un court instant après la chute du niveau. Le Relâchement la referme progressivement. L’Hystérésis sépare les seuils d’ouverture et de fermeture pour éviter les battements.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Seuil",
+          "meaning": "Seuil d’ouverture, mesuré sur le niveau global du signal.",
+          "increase": "Il faut un son plus fort pour ouvrir la porte ; les mots faibles peuvent être supprimés.",
+          "decrease": "S’ouvre pour des sons plus faibles, et donc éventuellement pour le bruit de la pièce.",
+          "example": "Placez-le entre le bruit mesuré de la pièce et votre parole la plus faible.",
+          "caution": "L’Hystérésis définit une limite de fermeture plus basse."
+        },
+        "rangeDb": {
+          "label": "Atténuation",
+          "meaning": "Atténuation maximale de la porte sous le niveau d’ouverture.",
+          "increase": "Permet de réduire davantage les moments calmes.",
+          "decrease": "Conserve davantage de bruit de fond ; 0 dB supprime toute atténuation.",
+          "example": "Essayez 20 dB pour un résultat doux, proche d’un expandeur.",
+          "caution": "L’Atténuation plafonne la réduction ; ce n’est pas le seuil d’ouverture."
+        },
+        "attackMs": {
+          "label": "Attaque",
+          "meaning": "Vitesse d’ouverture de la porte une fois que le signal voulu dépasse le seuil d’ouverture.",
+          "increase": "Rend l’ouverture plus lente.",
+          "decrease": "Rend l’ouverture plus rapide.",
+          "example": "Essayez 2 ms ; raccourcissez-la si les premières consonnes sont coupées.",
+          "caution": "Pour la porte de bruit, il s’agit de l’ouverture ; pour le Compresseur et l’Atténuation automatique, c’est la vitesse à laquelle l’atténuation augmente."
+        },
+        "hysteresisDb": {
+          "label": "Hystérésis",
+          "meaning": "Écart sous le seuil d’ouverture à partir duquel la porte peut se fermer.",
+          "increase": "La garde ouverte malgré des creux de niveau plus importants.",
+          "decrease": "Rapproche les seuils d’ouverture et de fermeture.",
+          "example": "Avec un seuil de −45 dBFS et une hystérésis de 3 dB, la limite de fermeture est à −48 dBFS.",
+          "caution": "Le Maintien et le Relâchement influencent aussi le mouvement final de fermeture."
+        },
+        "ratio": {
+          "label": "Ratio",
+          "meaning": "Expansion vers le bas sous le seuil, limitée par l’Atténuation. Plus le ratio est élevé, plus les sons faibles sont réprimés.",
+          "increase": "Applique une réduction de niveau plus forte.",
+          "decrease": "Se rapproche d’une dynamique inchangée à 1:1.",
+          "example": "À 2:1, un signal constant 6 dB sous le seuil est abaissé d’environ 6 dB de plus, jusqu’à ce que l’Atténuation limite la réduction.",
+          "caution": "La porte de bruit réduit le niveau sous son seuil ; le Compresseur le réduit au-dessus."
+        },
+        "holdMs": {
+          "label": "Maintien",
+          "meaning": "Durée pendant laquelle la porte reste ouverte après que le signal est passé sous son seuil de fermeture.",
+          "increase": "Comble des pauses plus longues.",
+          "decrease": "Permet une fermeture plus rapide.",
+          "example": "Essayez 100 ms pour combler les petites pauses entre les syllabes.",
+          "caution": "Le Relâchement commence une fois le Maintien écoulé."
+        },
+        "releaseMs": {
+          "label": "Relâchement",
+          "meaning": "Vitesse de fermeture progressive de la porte une fois le Maintien écoulé.",
+          "increase": "Rend le retour plus lent.",
+          "decrease": "Rend le retour plus rapide.",
+          "example": "Essayez 200 ms pour préserver la fin naturelle des mots.",
+          "caution": "Des changements extrêmement rapides peuvent donner un effet de pompage ou de la distorsion."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Réduire le bruit de la pièce entre les phrases",
+          "steps": [
+            "Observez le bruit de la pièce et votre parole la plus faible.",
+            "Placez le seuil entre les deux plutôt que de reprendre aveuglément −45 dBFS.",
+            "Essayez une Atténuation de 20 dB pour une réduction douce avant de passer à des valeurs plus fortes."
+          ]
+        },
+        {
+          "title": "Préserver la fin des mots",
+          "steps": [
+            "Si la fin des mots disparaît, augmentez le Maintien de 50 à 100 ms.",
+            "Essayez un Relâchement plus long, par exemple 200 ms.",
+            "Baissez le Seuil si les mots faibles n’ouvrent jamais la porte."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une porte de bruit ne peut pas retirer le bruit tant que votre voix la maintient ouverte.",
+        "Un seuil très élevé peut supprimer des mots faibles en entier.",
+        "Une Atténuation de 0 dB supprime la réduction tout en conservant l’indication d’état de la porte."
+      ]
+    }
+  }
+}

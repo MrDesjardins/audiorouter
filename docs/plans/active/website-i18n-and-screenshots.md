@@ -270,6 +270,35 @@ hreflang entries (rerun `generate-social.mjs`).
   `site.js` reads `tool-catalog.json` entries `fr`/`zh-Hans` (`name`,
   `category`, `description`) when Task 2b adds them.
 
+### Task 2b result (2026-11-29)
+
+- Built: `site/guide-i18n.mjs` (overlay merge, strict missing/unknown-key check per
+  tool), `site/guide-strings.mjs` (page frame text en/fr/zh-Hans),
+  `guide-content/page-text.json` (English per-tool text that used to be hard coded:
+  search titles, slider captions, route labels, select labels),
+  `assets/guide-i18n.js` (script text; guides.js, guide-animation.js,
+  guide-playback.js, guide-signal.js use it), per-language overlay folders, the
+  rewritten `generate-guides.mjs`, `check-guides.mjs` for translated pages,
+  `site/guide-i18n.test.mjs` (12 tests), `data-guide-action` hooks on the example
+  buttons (the Firefox sweep no longer matches English labels).
+- Decisions: strictness is per tool page; a tool with no overlay is not generated in
+  that language. The translated `tools/index.html` lists only generated pages and
+  links to the English index. Catalog cards of untranslated tools show the translated
+  category and English name/description and link to the English guide
+  (`guideLangs` in tool-catalog.json, read by site.js). Eyebrow numbers (07 / 39) use
+  the English position. Prev/next links are omitted when a language has one guide.
+  English output is unchanged except script tags (guide-i18n.js, guides.js
+  version), og:locale/hreflang for the Gate and the tools index, and new catalog fields.
+- Proof: complete fr and zh-Hans Gate translation (2303 translatable strings in total:
+  processing 1019, routing 417, tutorials 365, recordings 332, shared-controls 2,
+  page-text 125, catalog 43). All generators, `--check`s, check-guides, check-i18n,
+  `node --test` (44), check-tool-guide-videos pass. Edge at 1280 and 360 px, all
+  tabs, example and clip played, no overflow or script errors; stock Firefox
+  guide-audio sweep passes for en, fr and zh-Hans Gate.
+- Open: diagram labels in guide-animation.js for the other visual types are still English
+  (wrap in `tr()`, add to both tables); French and Chinese text unreviewed by a native
+  speaker (G1); the videos show the English app (noted on the Videos tab).
+
 ## Next action
 
-Task 2 (screenshots) or Task 2b (translatable tool guides) on `feat/site-i18n-screenshots`; Task 1 is done.
+Task 2 (screenshots) or Task 3 (appeal review) on `feat/site-i18n-screenshots`; Tasks 1 and 2b are done. Task 4 fills `site/guide-content/{fr,zh-hans}/` for the other 38 tools and wraps the remaining animation labels.

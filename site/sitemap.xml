@@ -4,6 +4,8 @@
   <url><loc>https://audiorouter.org/apps.html</loc></url>
   <url><loc>https://audiorouter.org/compare.html</loc></url>
   <url><loc>https://audiorouter.org/download.html</loc></url>
+  <url><loc>https://audiorouter.org/fr/tools/gate.html</loc><xhtml:link rel="alternate" hreflang="en" href="https://audiorouter.org/tools/gate.html"/><xhtml:link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/tools/gate.html"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/tools/gate.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://audiorouter.org/tools/gate.html"/></url>
+  <url><loc>https://audiorouter.org/fr/tools/index.html</loc><xhtml:link rel="alternate" hreflang="en" href="https://audiorouter.org/tools/index.html"/><xhtml:link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/tools/index.html"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/tools/index.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://audiorouter.org/tools/index.html"/></url>
   <url><loc>https://audiorouter.org/</loc></url>
   <url><loc>https://audiorouter.org/manual.html</loc></url>
   <url><loc>https://audiorouter.org/mcp.html</loc></url>
@@ -24,10 +26,10 @@
   <url><loc>https://audiorouter.org/tools/fir-filter.html</loc></url>
   <url><loc>https://audiorouter.org/tools/fun-voice-changer.html</loc></url>
   <url><loc>https://audiorouter.org/tools/gain.html</loc></url>
-  <url><loc>https://audiorouter.org/tools/gate.html</loc></url>
+  <url><loc>https://audiorouter.org/tools/gate.html</loc><xhtml:link rel="alternate" hreflang="en" href="https://audiorouter.org/tools/gate.html"/><xhtml:link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/tools/gate.html"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/tools/gate.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://audiorouter.org/tools/gate.html"/></url>
   <url><loc>https://audiorouter.org/tools/graphic-eq.html</loc></url>
   <url><loc>https://audiorouter.org/tools/group.html</loc></url>
-  <url><loc>https://audiorouter.org/tools/index.html</loc></url>
+  <url><loc>https://audiorouter.org/tools/index.html</loc><xhtml:link rel="alternate" hreflang="en" href="https://audiorouter.org/tools/index.html"/><xhtml:link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/tools/index.html"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/tools/index.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://audiorouter.org/tools/index.html"/></url>
   <url><loc>https://audiorouter.org/tools/input-switch.html</loc></url>
   <url><loc>https://audiorouter.org/tools/instrument.html</loc></url>
   <url><loc>https://audiorouter.org/tools/limiter.html</loc></url>
@@ -51,4 +53,6 @@
   <url><loc>https://audiorouter.org/tools/virtual-capture-sink.html</loc></url>
   <url><loc>https://audiorouter.org/tools/virtual-render-source.html</loc></url>
   <url><loc>https://audiorouter.org/tools/volume.html</loc></url>
+  <url><loc>https://audiorouter.org/zh-hans/tools/gate.html</loc><xhtml:link rel="alternate" hreflang="en" href="https://audiorouter.org/tools/gate.html"/><xhtml:link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/tools/gate.html"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/tools/gate.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://audiorouter.org/tools/gate.html"/></url>
+  <url><loc>https://audiorouter.org/zh-hans/tools/index.html</loc><xhtml:link rel="alternate" hreflang="en" href="https://audiorouter.org/tools/index.html"/><xhtml:link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/tools/index.html"/><xhtml:link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/tools/index.html"/><xhtml:link rel="alternate" hreflang="x-default" href="https://audiorouter.org/tools/index.html"/></url>
 </urlset>

@@ -1,0 +1,18 @@
+{
+  "gate": {
+    "route": [
+      "Microphone",
+      "Porte de bruit / expandeur",
+      "Compresseur → Sortie"
+    ],
+    "steps": [
+      "Mesurez le bruit de fond au calme, puis votre parole la plus faible que vous voulez conserver.",
+      "Réglez le Seuil entre ces deux niveaux et commencez par une Atténuation modérée, par exemple 20 dB.",
+      "Augmentez le Maintien ou le Relâchement si la fin des mots disparaît ; baissez le Seuil si les mots faibles n’ouvrent jamais la porte.",
+      "Utilisez l’Hystérésis pour éviter les réouvertures rapides près de la limite ; utilisez le Ratio pour une expansion vers le bas plus douce."
+    ],
+    "success": "Le bruit de fond baisse pendant les pauses, tandis que les phrases voulues ouvrent la porte. Une porte de bruit ne peut pas retirer le bruit qui se trouve sous votre voix.",
+    "check": "Si la porte s’ouvre et se ferme sans cesse, augmentez l’Hystérésis ou le Maintien avant d’augmenter l’Atténuation. Si la première consonne est coupée, raccourcissez l’Attaque ou baissez le Seuil.",
+    "listen": "Des phrases synthétiques proches d’une voix se détachent d’un fond silencieux. Écoutez les pauses et la fin des mots ; comparez l’Entrée avec la Sortie atténuée."
+  }
+}

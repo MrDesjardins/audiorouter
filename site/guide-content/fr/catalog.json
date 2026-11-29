@@ -1,0 +1,5 @@
+{
+  "gate": {
+    "description": "Atténue l’audio sous un seuil tout en préservant le cheminement voulu du signal."
+  }
+}
