@@ -37,6 +37,10 @@ jobs:
           node site/generate-csp.mjs
           node site/generate-csp.mjs --check
           node --test site/generate-csp.test.mjs
+      - name: Check French and Simplified Chinese pages against English
+        run: |
+          node site/check-i18n.mjs
+          node --test site/check-i18n.test.mjs
       - name: Upload static site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

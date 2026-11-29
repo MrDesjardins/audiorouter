@@ -122,6 +122,22 @@ node site/generate-social.mjs
 Give every new page a `<title>` and a `<meta name="description">`; the
 generator copies both into the preview tags.
 
+## Languages
+
+Pages exist in English (site root), French (`fr/`) and Simplified Chinese
+(`zh-hans/`). Folder names are lowercase because GitHub Pages is case-sensitive;
+`<html lang>` is `en`, `fr` or `zh-Hans`. A translated page keeps the English
+file name, the same element ids and the same asset references (`../assets/...`).
+`assets/site.js` reads `<html lang>` to build the header, footer, language
+switcher (same page in the other languages), download and release status text,
+and the catalog messages. `generate-social.mjs` adds `hreflang` alternates,
+`og:locale` and sitemap alternates for the language versions that exist.
+`node site/check-i18n.mjs` compares every translated page with its English
+original (ids, `lang`, links, `data-notice` markers such as the unsigned-preview
+notice, leftover English); `--strict` also fails on pages with no translation.
+Add `data-notice="..."` to an English element when its translation must not be
+dropped.
+
 ## Feature catalogs
 
 `site/generate-catalogs.mjs` reads the current backend method contract and
