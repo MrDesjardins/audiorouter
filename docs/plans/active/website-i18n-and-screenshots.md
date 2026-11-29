@@ -234,8 +234,42 @@ hreflang entries (rerun `generate-social.mjs`).
 
 ## Evidence
 
-(none yet)
+### Task 1 result (2026-11-29, commit 44612986e)
+
+- Built: localized `site.js` (header, nav, footer, switcher, download/release/
+  catalog/endpoint strings from `<html lang>`), CJK font fallbacks and
+  switcher/wrapping CSS, `generate-social.mjs` hreflang/og:locale/sitemap
+  alternates, `check-i18n.mjs` plus `check-i18n.test.mjs`, trilingual line on
+  `404.html`, `fr/404.html` and `zh-hans/404.html`, `data-notice="unsigned"` on
+  English `index.html` and `download.html`, CI step in `pages.yml`.
+- Switcher URLs: `X.html` <-> `fr/X.html` <-> `zh-hans/X.html` (nested pages
+  too, e.g. `tools/compressor.html`); keeps `?query` and `#hash`; the 404 pages
+  switch to each language's `404.html`. Labels EN / FR / 中文 with full
+  language names as `aria-label`/`title`, `lang`/`hreflang` per option,
+  `aria-current` on the current one.
+- Layout decision: the nav folds into the menu button below 1180 px (French
+  labels did not fit beside Download and the switcher); French gets a tighter
+  nav gap above that. This also changes the English layout between 621 and
+  1180 px.
+- Results: `generate-social.mjs --check`, `generate-csp.mjs --check`,
+  `check-guides.mjs` pass; `node --test site/*.test.mjs` 13/13 (9 new);
+  `check-i18n.mjs` passes for 2 pages and reports 51 untranslated English pages
+  per language as info (`--strict` fails on them, by design);
+  `check-csp-browser.mjs` passes for 54 pages (Edge). Alternates were checked
+  with a temporary fr/zh copy of `api.html` (removed again).
+- Visual: Edge at 1280/1200/800/360 px (menu open at 800 and 360) and stock
+  Firefox 1200/1280/360 px (headless `--screenshot`) for index, download,
+  fr/zh 404; no horizontal scroll, no script errors. Strings were also run in
+  Edge with `lang` switched to fr and zh-Hans on download, releases, tools and
+  api (GitHub API stubbed).
+- Limits: translated 404 buttons and the English 404 trilingual line link to
+  `/fr/` and `/zh-hans/` pages that exist only after Task 4 (`check-i18n.mjs`
+  reports these as info). Playwright's Firefox is not installed; Firefox was
+  checked with stock Firefox screenshots only, not interactively. French and
+  Chinese chrome strings are unreviewed by a native speaker (gate G1).
+  `site.js` reads `tool-catalog.json` entries `fr`/`zh-Hans` (`name`,
+  `category`, `description`) when Task 2b adds them.
 
 ## Next action
 
-Task 1 on `feat/site-i18n-screenshots` (cut from `main`).
+Task 2 (screenshots) or Task 2b (translatable tool guides) on `feat/site-i18n-screenshots`; Task 1 is done.
