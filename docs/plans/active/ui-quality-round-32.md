@@ -396,3 +396,36 @@ run because no Rust build was allowed.
 
 Not installed/verified: the owner gates (G-DM, F1, F3, F4, I1, I3) still decide the final 9s.
 The fr/zh wording follow-up is in `evidence/2026-11-24-fluent-review-queue.md`.
+
+## PR #211 browser CI repair
+
+The Windows Edge run at `5483fe397` failed eight tests in shards 1 and 3.
+The quality gate reported the shard failures. Repair the Status smoke
+locator (UI-19, R32-07), restore collision-aware notification placement
+(UI-17, R32-16), and keep card measurements stable through Arrange and Undo
+(UI-02/UI-11, R32-14). Re-run the failing tests and the related placement,
+target-size and visual checks on Windows Edge. The browser fixtures do not
+require live audio or a desktop shell. Roll back by reverting the CI repair
+commit.
+
+- The Readiness heading remains reachable from Status. The smoke test now
+  follows that heading. Notifications retain the bottom corner when clear,
+  and use the space below the measured top bar when they would cover the
+  tabs or when there is room above Properties.
+- Delete buttons use a constant 40 CSS px box, which preserves the fitted
+  hit target at 60% zoom and removes zoom-dependent card heights. The
+  three-theme regression measures the fitted target and icon alignment.
+- Windows Edge, compiled fixtures (`playwright.ci.config.ts`): 28 passes
+  across two runs of the 14 affected scenarios. The subsequent notification
+  fixture revision passed all four cases three times, with retries disabled.
+  Local results and screenshots are under `target/pr211-compiled-results`
+  and `target/pr211-final-notification-results`. Vitest passed all 1,216
+  tests. Typecheck, lint, format and docs checks passed.
+- The bundled asset guards passed. The fixture build reported the existing
+  locale chunk-size and dependency module-directive warnings. The browser
+  logged React Flow's attribution notice and Node's competing color options
+  notice. These have no bearing on the three failing checks. Their GitHub
+  annotations reported only exit code 1.
+- Next action: verify the hosted Edge shards and Quality gate on the repair
+  commit. Local coverage used browser fixtures and did not run the full
+  hosted matrix, a packaged app or attended hardware checks.

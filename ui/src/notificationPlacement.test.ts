@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cornerCoversTabs, topPlacement } from "./notificationPlacement";
+import { bottomCornerOverlaps, topPlacement } from "./notificationPlacement";
 
 it("clears the top bar when it is showing, and the window edge when it has scrolled away", () => {
   expect(topPlacement(58)).toBe(66);
@@ -18,5 +18,5 @@ it.each([
   ["tabs just above the message", { top: 244, bottom: 284 }, false],
   ["tabs scrolled above the window", { top: -50, bottom: -10 }, false],
 ])("%s", (_label, tabs, covers) => {
-  expect(cornerCoversTabs(tabs, MESSAGE, VIEWPORT)).toBe(covers);
+  expect(bottomCornerOverlaps(tabs, MESSAGE, VIEWPORT)).toBe(covers);
 });

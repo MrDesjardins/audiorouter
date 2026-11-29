@@ -984,7 +984,7 @@ test("desktop workspace keeps task-focused tabs, MCP setup, and diagnostics reac
   await page.screenshot({ path: `${shotBase}/workspace-properties.png`, fullPage: false });
   await page.getByRole("tab", { name: "Session" }).click();
   for (const [tab, heading] of [
-    ["Status", "Status"],
+    ["Status", "Readiness"],
     ["Virtual Cables", "Virtual Cables"],
     ["Appearance", "Appearance"],
     ["Recording", "Recording"],

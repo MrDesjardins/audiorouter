@@ -18,7 +18,6 @@ import {
   type Edge as FlowEdge,
   MiniMap,
   Panel,
-  useViewportStore,
   ViewportPortal,
   type EdgeProps,
   type Node as FlowNode,
@@ -127,20 +126,6 @@ const CANVAS_SNAP: [number, number] = [CANVAS_GRID, CANVAS_GRID];
  * card; opening a route instead fits the complete overview (UI-36).
  */
 const READABLE_ZOOM = 1;
-
-/**
- * Publish the canvas zoom as `--node-zoom` so card and edge buttons can keep a
- * 24 px screen hit area when React Flow scales the whole card down (R32-14).
- * Rendered inside React Flow, so it can read the viewport transform.
- */
-function CanvasZoomVar() {
-  const zoom = useViewportStore((state) => state.transform[2]);
-  useEffect(() => {
-    const canvas = document.querySelector<HTMLElement>(".session-flow-canvas");
-    canvas?.style.setProperty("--node-zoom", String(zoom || 1));
-  }, [zoom]);
-  return null;
-}
 
 /** Open with the complete route visible; users can zoom in to edit individual cards. */
 function openRouteView<N extends FlowNode, E extends FlowEdge>(flow: ReactFlowInstance<N, E>, duration: number) {
@@ -3929,7 +3914,6 @@ export function SessionFlowCanvas({
                 })),
               )}
             />
-            <CanvasZoomVar />
             <Background gap={24} size={1} color="#2e4057" />
             <Controls showInteractive={false} />
             {minimapOpen && (

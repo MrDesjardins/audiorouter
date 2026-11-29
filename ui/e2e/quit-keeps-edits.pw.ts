@@ -114,20 +114,31 @@ test("a message moves off the tabs when the page changes without a scroll or a r
   await open(page);
   const notifications = page.locator(".workspace-notifications");
   await expect(notifications.locator("> *").first()).toBeVisible();
-  // Content above the tabs grows, as a panel opening does, until they reach the message.
-  const before = await page.evaluate(() => {
+  // Move the workbench without firing scroll or resize events.
+  const workbench = page.locator(".right-workbench");
+  const startOffset = 1400;
+  await workbench.evaluate((element, offset) => {
+    element.style.translate = `0 ${offset}px`;
+  }, startOffset);
+  await expect.poll(() => notifications.evaluate((element) => element.style.top)).toBe("");
+  const tabsReachedMessage = await workbench.evaluate((element, offset) => {
     const tabs = document.querySelector(".workbench-tabs")!;
-    const message = document.querySelector<HTMLElement>(".workspace-notifications")!;
-    const gap = message.getBoundingClientRect().top + 10 - tabs.getBoundingClientRect().bottom;
-    const spacer = document.createElement("div");
-    spacer.style.height = `${Math.max(gap, 0)}px`;
-    const before = { gap, top: message.style.top };
-    tabs.parentElement!.insertBefore(spacer, tabs);
-    return before;
-  });
-  expect(before.gap).toBeGreaterThan(0);
-  expect(before.top).toBe("");
-  await expect.poll(() => notifications.evaluate((element: HTMLElement) => element.style.top)).not.toBe("");
+    const message = document.querySelector(".workspace-notifications")!;
+    const messageBox = message.getBoundingClientRect();
+    const change = messageBox.top + 10 - tabs.getBoundingClientRect().bottom;
+    element.style.translate = `0 ${offset + change}px`;
+    const tabsBox = tabs.getBoundingClientRect();
+    return tabsBox.bottom > messageBox.top && tabsBox.top < messageBox.bottom;
+  }, startOffset);
+  expect(tabsReachedMessage).toBe(true);
+  await expect
+    .poll(() =>
+      notifications.evaluate((element) => {
+        const tabs = document.querySelector(".workbench-tabs")!;
+        return element.getBoundingClientRect().bottom <= tabs.getBoundingClientRect().top;
+      }),
+    )
+    .toBe(true);
 });
 
 // 640×690 puts the tabs in the corner with the top bar still on screen, so moving up must clear that too.

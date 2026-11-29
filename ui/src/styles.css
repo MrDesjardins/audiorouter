@@ -1345,11 +1345,10 @@ button:disabled {
 .flow-node-delete {
   display: grid;
   place-items: center;
-  /* R32-14: React Flow scales the card, so a 28 px button is 21 px at the fit
-     zoom. Grow the real box (not an overflowing pseudo) so it stays at least
-     24 screen px; `--node-zoom` is published by CanvasZoomVar. */
-  min-width: clamp(1.75rem, calc(24px / var(--node-zoom, 1)), 2.5rem);
-  min-height: clamp(1.75rem, calc(24px / var(--node-zoom, 1)), 2.5rem);
+  /* Keep a 24 px hit target at 60% fit without changing the card's
+     measured height as the canvas zooms. */
+  min-width: 2.5rem;
+  min-height: 2.5rem;
   flex: none;
   padding: 0;
   border: 0;
@@ -6413,12 +6412,8 @@ input[aria-invalid="true"]:focus-visible {
     width: min(26rem, calc(100vw - var(--sidebar-width, 400px) - 4rem));
   }
 }
-/* R32-16: when the workspace stacks, Properties sits below the canvas. A message pinned to the
-   bottom of the window would cover it, so anchor it to the top over the canvas instead. */
 @media (max-width: 900px) {
   .workspace-notifications {
-    top: 3.25rem;
-    bottom: auto;
     max-height: min(40vh, calc(100dvh - 4rem));
   }
 }
