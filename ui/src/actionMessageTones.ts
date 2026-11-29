@@ -282,6 +282,7 @@ export const MESSAGE_TONES = {
   "recordingUi.creating": PROGRESS,
   "recordingUi.provideId": INFO,
   "recordingUi.updated": INFO,
+  "topbar.donationUnavailable": WARNING,
   "workflowActions.sessionCreated": SUCCESS,
   "workflowActions.sessionCreatedStopped": SUCCESS,
   "workflowActions.sessionDeleted": SUCCESS,

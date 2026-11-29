@@ -424,6 +424,7 @@ export function GlobalKeybinds({ snapshot }: { snapshot?: UiBackendSnapshot | nu
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [recordingId, setRecordingId] = useState<string | null>(null);
+  const [captureError, setCaptureError] = useState<MessageKey | null>(null);
   const [draft, setDraft] = useState<KeybindRule | null>(null);
   const [editingNames, setEditingNames] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -597,7 +598,7 @@ export function GlobalKeybinds({ snapshot }: { snapshot?: UiBackendSnapshot | nu
 
   const finishRecording = (ruleId: string, keys: string, target: HTMLInputElement) => {
     if (!isValidTrigger(keys)) {
-      setMessage(tr("g6.kbInvalidShortcut"));
+      setCaptureError("g6.kbInvalidShortcut");
       return;
     }
     heldModifiersRef.current.clear();
@@ -895,12 +896,15 @@ export function GlobalKeybinds({ snapshot }: { snapshot?: UiBackendSnapshot | nu
                         readOnly
                         placeholder={tr("g6.kbShortcutPlaceholder")}
                         value={isRecording ? tr("g6.kbPressKey") : rule.trigger.keys}
+                        aria-invalid={isRecording && !!captureError}
+                        aria-describedby={`keybind-${rule.id}-capture-help`}
                         aria-label={tr("g6.kbTriggerAria", {
                           name: rule.name?.trim() || tr(ACTION_LABELS[rule.action.type]),
                         })}
                         onFocus={() => {
                           heldModifiersRef.current.clear();
                           usedModifierComboRef.current = false;
+                          setCaptureError(null);
                           setRecordingId(rule.id);
                           setSuspended(true);
                         }}
@@ -922,7 +926,7 @@ export function GlobalKeybinds({ snapshot }: { snapshot?: UiBackendSnapshot | nu
                           const keys = chordFromCaptureKeyDown(event, heldModifiersRef.current);
                           if (!keys) {
                             if (event.code in MODIFIER_CODE_MAP) return;
-                            setMessage(tr("g6.kbUnsupportedKey"));
+                            setCaptureError("g6.kbUnsupportedKey");
                             return;
                           }
                           usedModifierComboRef.current = true;
@@ -949,8 +953,12 @@ export function GlobalKeybinds({ snapshot }: { snapshot?: UiBackendSnapshot | nu
                         }}
                       />
                     </label>
-                    <small className="keybind-capture-help muted">
-                      {isRecording ? tr("g6.kbListening") : tr("g6.kbCaptureHelp")}
+                    <small
+                      id={`keybind-${rule.id}-capture-help`}
+                      className="keybind-capture-help muted"
+                      aria-live="polite"
+                    >
+                      {isRecording ? tr(captureError ?? "g6.kbListening") : tr("g6.kbCaptureHelp")}
                     </small>
 
                     <div className="keybind-toggles">

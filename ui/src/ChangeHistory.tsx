@@ -107,6 +107,7 @@ export function ChangeHistory({
                 className="secondary"
                 aria-label={tr("historyUi.undoBefore", { step: step.text })}
                 onClick={() => onUndoSteps(step.steps)}
+                disabled={busy}
               >
                 {tr(index === 0 ? "historyUi.undoThis" : "historyUi.undoHere")}
               </button>
@@ -137,6 +138,7 @@ export function ChangeHistory({
                     type="button"
                     className="secondary"
                     disabled={busy}
+                    aria-busy={busy}
                     aria-label={tr("historyUi.goBackTo", { date: savedAtLabel(version.savedAtMs) })}
                     onClick={() => void goBack(version)}
                   >
@@ -149,7 +151,7 @@ export function ChangeHistory({
         </ol>
       )}
       <p className="change-history-message" role="status">
-        {message ?? ""}
+        {busy ? tr("g1.appUpdatingSession") : (message ?? "")}
       </p>
     </section>
   );

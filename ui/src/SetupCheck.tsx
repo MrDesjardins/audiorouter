@@ -65,10 +65,10 @@ export function SetupCheckPanel({
   if (!available) return null;
   const status = !connected
     ? tr("g1.setupNotConnected")
-    : failure
-      ? tr("g1.setupLastFailed", { failure })
-      : checking && result
-        ? tr("g1.setupCheckingAgain")
+    : checking && result
+      ? tr("g1.setupCheckingAgain")
+      : failure
+        ? tr("g1.setupLastFailed", { failure })
         : result?.notChecked[0]
           ? tr("g1.setupNotChecked", { reasons: result.notChecked.join(" ") })
           : "";
@@ -76,14 +76,20 @@ export function SetupCheckPanel({
     <section className="panel setup-panel setup-check" aria-labelledby="setup-check-heading">
       <div className="section-heading">
         <h3 id="setup-check-heading">{tr("g1.setupHeading")}</h3>
-        <button type="button" className="secondary" onClick={() => void run()} disabled={!connected || checking}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void run()}
+          disabled={!connected || checking}
+          aria-busy={checking}
+        >
           {tr("g1.setupCheckAgain")}
         </button>
       </div>
       <p className="setup-check-summary" aria-live="polite">
         {!connected && !result
           ? tr("g1.setupConnectToCheck")
-          : failure && !result
+          : failure && !checking && !result
             ? tr("g1.setupUnavailable")
             : setupCheckSummary(result)}
       </p>

@@ -61,7 +61,7 @@
           "title": "Enabled and Bypass: Gain example (silent)",
           "video": "assets/tool-guides/shared-flags.mp4",
           "poster": "assets/tool-guides/shared-flags.jpg",
-          "description": "A silent configuration recording of the shared Enabled and Bypass switches, shown on Gain. It shows their On/Off labels and status messages, then returns to the top of Properties. This is a control walkthrough, not an audible comparison.",
+          "description": "A silent walkthrough of Enabled and Bypass on Gain. Each switch shows its On or Off label beside it. Watch the status change as each switch is used, then follow the view back to the top of Properties.",
           "silent": true,
           "sharedControls": [
             "enabled",
@@ -120,7 +120,7 @@
           "title": "Enabled and Bypass: Gain example (silent)",
           "video": "assets/tool-guides/shared-flags.mp4",
           "poster": "assets/tool-guides/shared-flags.jpg",
-          "description": "A silent configuration recording of the shared Enabled and Bypass switches, shown on Gain. It shows their On/Off labels and status messages, then returns to the top of Properties. This is a control walkthrough, not an audible comparison.",
+          "description": "A silent walkthrough of Enabled and Bypass on Gain. Each switch shows its On or Off label beside it. Watch the status change as each switch is used, then follow the view back to the top of Properties.",
           "silent": true,
           "sharedControls": [
             "enabled",
@@ -5543,7 +5543,7 @@
     },
     {
       "kind": "physicalInput",
-      "title": "Physical Input",
+      "title": "Input device",
       "sourceFile": "routing.json",
       "fixture": "ui-only",
       "capture": "configuration",
@@ -5649,7 +5649,7 @@
     },
     {
       "kind": "physicalOutput",
-      "title": "Physical Output",
+      "title": "Output device",
       "sourceFile": "routing.json",
       "fixture": "ui-only",
       "capture": "configuration",
@@ -7423,7 +7423,7 @@
           "default": null,
           "options": null,
           "dynamic": true,
-          "nonAudibleReason": "Plugin-provided parameter title works with a plugin installed on your PC, which a prepared recording can't stand in for. The silent Properties tour shows where to find it.",
+          "nonAudibleReason": "Ranges and effect meaning belong to the exact installed plugin; do not invent a plugin fixture.",
           "recordingId": "plugin--pluginParameter-parameterId",
           "recordings": [
             {
