@@ -201,9 +201,9 @@ texts shown by the scripts are in `assets/guide-i18n.js`; control names there
 come from the app's own locale files. `check-guides.mjs` checks the translated
 pages, and the Firefox sweep takes a translated folder
 (`node tools/site/firefox-guide-audio.mjs file:///.../site/fr/tools/ gate`).
-Diagram labels drawn in `guide-animation.js` for tools other than the
-gain/volume/compressor/limiter/gate/duck/delay/pitch/cleanup pictures are still
-English until they are wrapped in `tr("...")` and added to the tables.
+Wrap any new visible string in `guides.js`, `guide-animation.js`,
+`guide-playback.js` or `guide-signal.js` in `tr("...")` / `t("...")` and add it
+to both tables in `assets/guide-i18n.js` (`site/guide-i18n.test.mjs` checks it).
 
 ## Feature catalogs
 

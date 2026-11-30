@@ -157,7 +157,7 @@
       });
     };
     if (type === "meter") {
-      text(72, 64, "SIGNAL LEVEL · STEREO", inputColor, 13);
+      text(72, 64, tr("SIGNAL LEVEL · STEREO"), inputColor, 13);
       const top = 82,
         bottom = 246,
         height = bottom - top;
@@ -175,7 +175,7 @@
         );
         text(94, y + 4, String(db), "#aebed3", 10);
       });
-      text(632, yFor(0) + 14, "CLIP > 0", "#ff766d", 10);
+      text(632, yFor(0) + 14, tr("CLIP > 0"), "#ff766d", 10);
       [244, 438].forEach((x, channel) => {
         add("rect", {
           x,
@@ -225,7 +225,7 @@
           stroke: accent,
           "stroke-width": 4,
         });
-        text(x + 11, 266, channel ? "RIGHT" : "LEFT", "#d9e4f2", 10);
+        text(x + 11, 266, channel ? tr("RIGHT") : tr("LEFT"), "#d9e4f2", 10);
         text(x - 8, 286, tr("RMS — · PK —"), "#b6c6dd", 10).setAttribute(
           "data-meter-values",
           String(channel),
@@ -235,15 +235,16 @@
         "data-meter-clips",
         "true",
       );
-      detail =
-        "AudioRouter's Meter shows separate left/right RMS bars, current peak and peak hold against a −60 to +6 dBFS scale. Red marks the over-full-scale region. Readings are computed from the synthetic samples shown below, not from your running session.";
+      detail = tr(
+        "AudioRouter's Meter shows separate left/right RMS bars, current peak and peak hold against a −60 to +6 dBFS scale. Red marks the over-full-scale region. Readings are computed from the synthetic samples shown below, not from your running session.",
+      );
     } else if (type === "fir") {
       const wet = number(parameters.wetPercent, 100, 0, 100) / 100;
       const gain = 10 ** (number(parameters.gainDb, 0, -24, 12) / 20);
       text(
         70,
         66,
-        "IMPORTED IMPULSE RESPONSE · SYNTHETIC SHAPE",
+        tr("IMPORTED IMPULSE RESPONSE · SYNTHETIC SHAPE"),
         inputColor,
         13,
       );
@@ -264,8 +265,8 @@
         fill: "#142338",
         stroke: "#40516a",
       });
-      text(86, 174, "DRY · equally delayed", inputColor, 12);
-      text(540, 174, `WET · ${Math.round(wet * 100)}%`, outputColor, 12);
+      text(86, 174, tr("DRY · equally delayed"), inputColor, 12);
+      text(540, 174, tr("WET · {pct}%", { pct: Math.round(wet * 100) }), outputColor, 12);
       const mixed = (t) => {
         const dry = signal(t);
         const tail =
@@ -274,16 +275,17 @@
       };
       wave((t) => signal(t) * (1 - wet), 207, inputColor);
       wave((t) => mixed(t) - signal(t) * (1 - wet), 207, outputColor);
-      text(86, 276, `Wet mix ${Math.round(wet * 100)}%`, accent, 13);
+      text(86, 276, tr("Wet mix {pct}%", { pct: Math.round(wet * 100) }), accent, 13);
       text(
         410,
         276,
-        `Output gain ${number(parameters.gainDb, 0, -24, 12)} dB`,
+        tr("Output gain {db} dB", { db: number(parameters.gainDb, 0, -24, 12) }),
         outputColor,
         13,
       );
-      detail =
-        "A synthetic impulse-response shape is convolved with a test tone, then blended with an equally delayed dry path. Real FIR uses the selected impulse-response file; this drawing does not load one.";
+      detail = tr(
+        "A synthetic impulse-response shape is convolved with a test tone, then blended with an equally delayed dry path. Real FIR uses the selected impulse-response file; this drawing does not load one.",
+      );
     } else if (type === "graphicEq") {
       const centers = options.graphicBands?.length
         ? options.graphicBands
@@ -298,7 +300,7 @@
         number(parameters[band.key], 0, -18, 18),
       );
       const xFor = (frequency) => 70 + (Math.log10(frequency / 20) / 3) * 640;
-      text(70, 65, "TEN FIXED-CENTER BANDS", inputColor, 13);
+      text(70, 65, tr("TEN FIXED-CENTER BANDS"), inputColor, 13);
       text(615, 65, "±18 dB", accent, 12);
       line(70, 158, 710, 158, inputColor, "5 5");
       const response = (t) =>
@@ -334,8 +336,9 @@
         add("circle", { cx: x, cy: y, r: 4, fill: "#f4f7fb" });
         text(x - 19, 282, band.label.replace(" Hz", ""), "#c8d6e9", 9);
       });
-      detail =
-        "Ten fixed bands match the Graphic EQ faders. Adjust each band below to reshape the combined response; neighboring centers overlap.";
+      detail = tr(
+        "Ten fixed bands match the Graphic EQ faders. Adjust each band below to reshape the combined response; neighboring centers overlap.",
+      );
     } else if (type === "parametricEq") {
       const bands = options.illustrationBands || [];
       const selected = number(
@@ -347,7 +350,7 @@
       const xFor = (hz) =>
         70 + (Math.log10(number(hz, 1000, 20, 20000) / 20) / 3) * 640;
       const colors = ["#7de3c2", "#ffc980", "#bb9cff", "#6fbdff"];
-      text(70, 65, "COMBINED FILTER RESPONSE", inputColor, 13);
+      text(70, 65, tr("COMBINED FILTER RESPONSE"), inputColor, 13);
       line(70, 168, 710, 168, inputColor, "5 5");
       const responseFor = (band, i, t) => {
         const center =
@@ -416,7 +419,7 @@
         );
       });
       const band = bands[selected] || {
-        label: "Band",
+        label: tr("Band"),
         frequencyHz: 1000,
         gainDb: 0,
         q: 1,
@@ -439,7 +442,7 @@
         text(
           76,
           269,
-          "ALL PASS · FLAT MAGNITUDE, SCHEMATIC PHASE BELOW",
+          tr("ALL PASS · FLAT MAGNITUDE, SCHEMATIC PHASE BELOW"),
           accent,
           10,
         );
@@ -447,26 +450,31 @@
         text(
           76,
           282,
-          `Selected: ${band.label} · ${Math.round(number(parameters.frequencyHz, band.frequencyHz, 20, 20000))} Hz · ${number(parameters.gainDb, band.gainDb, -24, 24)} dB · Q ${number(parameters.q, band.q, 0.1, 20)}`,
+          tr("Selected: {label} · {hz} Hz · {db} dB · Q {q}", {
+            label: band.label,
+            hz: Math.round(number(parameters.frequencyHz, band.frequencyHz, 20, 20000)),
+            db: number(parameters.gainDb, band.gainDb, -24, 24),
+            q: number(parameters.q, band.q, 0.1, 20),
+          }),
           accent,
           12,
         );
         text(
           76,
           307,
-          "Choose band + shape below; frequency, gain and Q update that band.",
+          tr("Choose band + shape below; frequency, gain and Q update that band."),
           "#c8d6e9",
           11,
         );
       }
       detail =
         selectedType === "allPass"
-          ? "All pass preserves magnitude while changing phase. The lower phase curve is schematic. Four illustrative filters combine into one response; the app supports up to 16 bands."
-          : "Four illustrative filters combine into one response. Select a band, choose among the app's eight shapes, then edit its frequency, gain and Q. The app supports up to 16 bands; this guide keeps four visible.";
+          ? tr("All pass preserves magnitude while changing phase. The lower phase curve is schematic. Four illustrative filters combine into one response; the app supports up to 16 bands.")
+          : tr("Four illustrative filters combine into one response. Select a band, choose among the app's eight shapes, then edit its frequency, gain and Q. The app supports up to 16 bands; this guide keeps four visible.");
     } else if (type === "bassTreble") {
       const bass = number(parameters.bassDb, 0, -12, 12) / 12;
       const treble = number(parameters.trebleDb, 0, -12, 12) / 12;
-      text(70, 65, "TWO TONE SHELVES", inputColor, 13);
+      text(70, 65, tr("TWO TONE SHELVES"), inputColor, 13);
       line(70, 168, 710, 168, inputColor, "5 5");
       const lowShelf = (t) => 1 / (1 + Math.exp((t - 0.18) * 28));
       const highShelf = (t) => 1 - 1 / (1 + Math.exp((t - 0.76) * 28));
@@ -484,30 +492,37 @@
       text(
         86,
         268,
-        `BASS · ${number(parameters.bassDb, 0, -12, 12)} dB @ ${number(parameters.bassFrequencyHz, 500, 80, 1000)} Hz`,
+        tr("BASS · {db} dB @ {hz} Hz", {
+          db: number(parameters.bassDb, 0, -12, 12),
+          hz: number(parameters.bassFrequencyHz, 500, 80, 1000),
+        }),
         inputColor,
         13,
       );
       text(
         388,
         268,
-        `TREBLE · ${number(parameters.trebleDb, 0, -12, 12)} dB @ ${number(parameters.trebleFrequencyHz, 1500, 800, 12000)} Hz`,
+        tr("TREBLE · {db} dB @ {hz} Hz", {
+          db: number(parameters.trebleDb, 0, -12, 12),
+          hz: number(parameters.trebleFrequencyHz, 1500, 800, 12000),
+        }),
         accent,
         13,
       );
       text(
         86,
         300,
-        "Broad low + high shelves · not a single peaking band",
+        tr("Broad low + high shelves · not a single peaking band"),
         "#c8d6e9",
         12,
       );
-      detail =
-        "Bass & Treble uses two broad shelves at separate frequencies. The Bass and Treble controls below affect their own ends of the spectrum.";
+      detail = tr(
+        "Bass & Treble uses two broad shelves at separate frequencies. The Bass and Treble controls below affect their own ends of the spectrum.",
+      );
     } else if (type === "eq" || type === "spectrum") {
-      text(70, 65, "LOW", inputColor, 12);
-      text(350, 65, "MID", inputColor, 12);
-      text(666, 65, "HIGH", inputColor, 12);
+      text(70, 65, tr("LOW"), inputColor, 12);
+      text(350, 65, tr("MID"), inputColor, 12);
+      text(666, 65, tr("HIGH"), inputColor, 12);
       const amount = number(parameters.gainDb, 6, -18, 18) / 18;
       const center =
         parameters.frequencyHz === undefined
@@ -537,13 +552,13 @@
         outputColor,
         4,
       );
-      text(84, 260, "Flat magnitude", inputColor, 14);
+      text(84, 260, tr("Flat magnitude"), inputColor, 14);
       text(
         470,
         260,
         filter === "allPass"
-          ? "Phase changes; level stays flat"
-          : "Shaped magnitude",
+          ? tr("Phase changes; level stays flat")
+          : tr("Shaped magnitude"),
         outputColor,
         14,
       );
@@ -556,16 +571,16 @@
           accent,
           2,
         );
-        text(84, 285, "Schematic phase response", accent, 12);
+        text(84, 285, tr("Schematic phase response"), accent, 12);
       }
       detail =
         filter === "allPass"
-          ? "All pass preserves magnitude while changing phase. The lower curve is a schematic phase view."
-          : "Low frequencies are on the left, high frequencies on the right. The selected filter changes a different part of the spectrum.";
+          ? tr("All pass preserves magnitude while changing phase. The lower curve is a schematic phase view.")
+          : tr("Low frequencies are on the left, high frequencies on the right. The selected filter changes a different part of the spectrum.");
     } else if (type === "dehum") {
       const frequency = number(parameters.frequencyHz, 60, 45, 65);
       const harmonics = number(parameters.harmonics, 4, 1, 8);
-      text(70, 68, `MAINS HUM · ${frequency} Hz FUNDAMENTAL`, inputColor, 13);
+      text(70, 68, tr("MAINS HUM · {hz} Hz FUNDAMENTAL", { hz: frequency }), inputColor, 13);
       for (let i = 1; i <= harmonics; i++) {
         const x = 70 + (Math.log10((frequency * i) / 20) / 3) * 640;
         line(x, 110, x, 232, accent, "4 3");
@@ -590,14 +605,18 @@
       text(
         70,
         293,
-        `${harmonics} narrow notches · ${number(parameters.amountPercent, 50, 0, 100)}% depth`,
+        tr("{n} narrow notches · {pct}% depth", {
+          n: harmonics,
+          pct: number(parameters.amountPercent, 50, 0, 100),
+        }),
         outputColor,
         13,
       );
-      detail =
-        "Dehum places narrow cuts at the selected mains frequency and its harmonics. It targets hum tones, not broadband hiss.";
+      detail = tr(
+        "Dehum places narrow cuts at the selected mains frequency and its harmonics. It targets hum tones, not broadband hiss.",
+      );
     } else if (type === "declick") {
-      text(70, 68, "SHORT IMPULSE DETECTION", inputColor, 13);
+      text(70, 68, tr("SHORT IMPULSE DETECTION"), inputColor, 13);
       const before = [
         [70, 176],
         [230, 176],
@@ -618,19 +637,22 @@
       ];
       path(before, accent, 3);
       path(after, outputColor, 4);
-      text(82, 115, "SPIKE", accent, 11);
+      text(82, 115, tr("SPIKE"), accent, 11);
       line(245, 94, 260, 94, accent, "3 3");
       text(
         70,
         300,
-        `Repair very short runs · threshold ${number(parameters.thresholdPercent, 50, 0, 100)}%`,
+        tr("Repair very short runs · threshold {pct}%", {
+          pct: number(parameters.thresholdPercent, 50, 0, 100),
+        }),
         outputColor,
         13,
       );
-      detail =
-        "Declick detects and repairs very short impulsive runs. The sharp spike is a schematic example; long dropouts are outside its repair window.";
+      detail = tr(
+        "Declick detects and repairs very short impulsive runs. The sharp spike is a schematic example; long dropouts are outside its repair window.",
+      );
     } else if (type === "denoise") {
-      text(70, 68, "LEARN THE BACKGROUND · THEN REDUCE IT", inputColor, 13);
+      text(70, 68, tr("LEARN THE BACKGROUND · THEN REDUCE IT"), inputColor, 13);
       for (let i = 0; i < 32; i++) {
         const x = 78 + i * 19;
         const level = 28 + 52 * Math.abs(Math.sin(i * 2.17));
@@ -657,23 +679,24 @@
         });
       }
       line(70, 165, 710, 165, "#64748b", "4 4");
-      text(75, 245, "PROFILE", accent, 11);
-      text(75, 273, "noise", inputColor, 12);
+      text(75, 245, tr("PROFILE"), accent, 11);
+      text(75, 273, tr("noise"), inputColor, 12);
       text(
         532,
         245,
-        `${number(parameters.reductionPercent, 70, 0, 100)}% reduction`,
+        tr("{pct}% reduction", { pct: number(parameters.reductionPercent, 70, 0, 100) }),
         outputColor,
         12,
       );
-      text(532, 273, "floor keeps a little background", "#c8d6e9", 11);
-      detail =
-        "Denoise learns a noise profile while the background alone is present, then reduces matching spectral content. The bars are not measured audio.";
+      text(532, 273, tr("floor keeps a little background"), "#c8d6e9", 11);
+      detail = tr(
+        "Denoise learns a noise profile while the background alone is present, then reduces matching spectral content. The bars are not measured audio.",
+      );
     } else if (type === "speechDenoise") {
       text(
         70,
         68,
-        "VOICE + ROOM NOISE → SPEECH-FOCUSED OUTPUT",
+        tr("VOICE + ROOM NOISE → SPEECH-FOCUSED OUTPUT"),
         inputColor,
         13,
       );
@@ -690,19 +713,20 @@
         235,
         outputColor,
       );
-      text(74, 111, "INPUT", inputColor, 11);
+      text(74, 111, tr("INPUT"), inputColor, 11);
       text(
         470,
         318,
-        `OUTPUT · strength ${number(parameters.strengthPercent, 70, 0, 100)}%`,
+        tr("OUTPUT · strength {pct}%", { pct: number(parameters.strengthPercent, 70, 0, 100) }),
         outputColor,
         11,
       );
-      detail =
-        "Speech Denoise is a locally adaptive speech-oriented reducer. This simple synthesized example softens a noise-like component; it does not model the production processor.";
+      detail = tr(
+        "Speech Denoise is a locally adaptive speech-oriented reducer. This simple synthesized example softens a noise-like component; it does not model the production processor.",
+      );
     } else if (type === "spectralGate") {
       const reduction = number(parameters.reductionDb, 40, 0, 80);
-      text(70, 68, "SPECTRAL GATE · BINS OPEN OR CLOSE", inputColor, 13);
+      text(70, 68, tr("SPECTRAL GATE · BINS OPEN OR CLOSE"), inputColor, 13);
       line(70, 173, 710, 173, accent, "4 4");
       for (let i = 0; i < 24; i++) {
         const x = 82 + i * 26;
@@ -721,26 +745,29 @@
       text(
         80,
         235,
-        `THRESHOLD ${number(parameters.thresholdDb, 3, -20, 20)} dB ABOVE LEARNED NOISE`,
+        tr("THRESHOLD {db} dB ABOVE LEARNED NOISE", {
+          db: number(parameters.thresholdDb, 3, -20, 20),
+        }),
         accent,
         11,
       );
       text(
         80,
         270,
-        `${reduction} dB reduction on blocked bins`,
+        tr("{db} dB reduction on blocked bins", { db: reduction }),
         outputColor,
         12,
       );
-      text(80, 302, "Frequency moves left → right", "#c8d6e9", 11);
-      detail =
-        "Each frequency region is compared with the learned noise profile. The threshold is relative to that profile; reduction controls how far closed bins are attenuated.";
+      text(80, 302, tr("Frequency moves left → right"), "#c8d6e9", 11);
+      detail = tr(
+        "Each frequency region is compared with the learned noise profile. The threshold is relative to that profile; reduction controls how far closed bins are attenuated.",
+      );
     } else if (type === "mixer") {
       const volumes = [100, 62];
-      text(70, 67, "TWO EXPLICIT SOURCES · ONE MIXED OUTPUT", inputColor, 13);
+      text(70, 67, tr("TWO EXPLICIT SOURCES · ONE MIXED OUTPUT"), inputColor, 13);
       for (let i = 0; i < 2; i++) {
         const y = 115 + i * 84;
-        text(72, y + 6, `INPUT ${i ? "B" : "A"}`, inputColor, 12);
+        text(72, y + 6, tr("INPUT {ch}", { ch: i ? "B" : "A" }), inputColor, 12);
         line(156, y, 414, y, i ? accent : inputColor, "4 3");
         add("rect", {
           x: 270,
@@ -763,21 +790,22 @@
         stroke: outputColor,
         "stroke-width": 2,
       });
-      text(485, 172, "MIXER", outputColor, 16);
+      text(485, 172, tr("MIXER"), outputColor, 16);
       line(579, 168, 700, 168, outputColor, "5 3");
-      text(607, 196, "SUM", outputColor, 11);
+      text(607, 196, tr("SUM"), outputColor, 11);
       text(
         70,
         286,
-        "Set a separate 0–100% level for each connected source",
+        tr("Set a separate 0–100% level for each connected source"),
         "#c8d6e9",
         12,
       );
-      detail =
-        "A Mixer sums explicitly connected inputs. The level is stored per source; use a Volume node for a boost above 100%.";
+      detail = tr(
+        "A Mixer sums explicitly connected inputs. The level is stored per source; use a Volume node for a boost above 100%.",
+      );
     } else if (type === "mute") {
       const muted = parameters.muted === true;
-      text(70, 68, "ONE BRANCH · EXPLICITLY MUTED", inputColor, 13);
+      text(70, 68, tr("ONE BRANCH · EXPLICITLY MUTED"), inputColor, 13);
       line(
         106,
         171,
@@ -799,17 +827,18 @@
       text(
         346,
         177,
-        muted ? "MUTED" : "OPEN",
+        muted ? tr("MUTED") : tr("OPEN"),
         muted ? accent : outputColor,
         16,
       );
       if (muted) line(464, 145, 494, 197, accent, 5);
-      text(110, 250, "other branches keep their own routes", "#c8d6e9", 12);
-      detail =
-        "Mute silences this node's branch. Independent connected branches keep their own signal.";
+      text(110, 250, tr("other branches keep their own routes"), "#c8d6e9", 12);
+      detail = tr(
+        "Mute silences this node's branch. Independent connected branches keep their own signal.",
+      );
     } else if (type === "outputSwitch") {
       const selected = parameters.selected === "b" ? "B" : "A";
-      text(70, 68, "ONE INPUT · ONE DESTINATION ACTIVE", inputColor, 13);
+      text(70, 68, tr("ONE INPUT · ONE DESTINATION ACTIVE"), inputColor, 13);
       line(92, 171, 276, 171, inputColor, 5);
       add("rect", {
         x: 276,
@@ -821,17 +850,18 @@
         stroke: accent,
         "stroke-width": 2,
       });
-      text(303, 177, "OUTPUT SWITCH", accent, 13);
+      text(303, 177, tr("OUTPUT SWITCH"), accent, 13);
       line(421, 156, 620, 111, selected === "A" ? outputColor : "#52647f", 5);
       line(421, 187, 620, 231, selected === "B" ? outputColor : "#52647f", 5);
-      text(557, 97, "A · HEADPHONES", selected === "A" ? outputColor : "#9fb0c8", 12);
-      text(580, 257, "B · OBS CABLE", selected === "B" ? outputColor : "#9fb0c8", 12);
-      text(72, 289, "Only the selected branch carries audio", "#c8d6e9", 12);
-      detail =
-        "Output Switch sends one signal to output A or output B. It never sends audio to both branches at the same time.";
+      text(557, 97, tr("A · HEADPHONES"), selected === "A" ? outputColor : "#9fb0c8", 12);
+      text(580, 257, tr("B · OBS CABLE"), selected === "B" ? outputColor : "#9fb0c8", 12);
+      text(72, 289, tr("Only the selected branch carries audio"), "#c8d6e9", 12);
+      detail = tr(
+        "Output Switch sends one signal to output A or output B. It never sends audio to both branches at the same time.",
+      );
     } else if (type === "inputSwitch") {
       const selected = parameters.selected === "b" ? "B" : "A";
-      text(70, 68, "TWO WIRED INPUTS · ONE SELECTED", inputColor, 13);
+      text(70, 68, tr("TWO WIRED INPUTS · ONE SELECTED"), inputColor, 13);
       line(160, 125, 340, 162, selected === "A" ? outputColor : "#52647f", 4);
       line(160, 221, 340, 182, selected === "B" ? outputColor : "#52647f", 4);
       add("rect", {
@@ -844,26 +874,27 @@
         stroke: outputColor,
         "stroke-width": 2,
       });
-      text(373, 164, `INPUT ${selected}`, outputColor, 15);
+      text(373, 164, tr("INPUT {ch}", { ch: selected }), outputColor, 15);
       text(
         367,
         190,
-        parameters.fade === "slow" ? "2 s fade" : "0.5 s fade",
+        parameters.fade === "slow" ? tr("2 s fade") : tr("0.5 s fade"),
         accent,
         12,
       );
       line(468, 171, 666, 171, outputColor, 4);
-      text(72, 289, "Selecting an unconnected side is silent", "#c8d6e9", 12);
-      detail =
-        "Input Switch selects one of two explicitly connected sources and crossfades between them. Normal is 0.5 seconds; Slow is 2 seconds.";
+      text(72, 289, tr("Selecting an unconnected side is silent"), "#c8d6e9", 12);
+      detail = tr(
+        "Input Switch selects one of two explicitly connected sources and crossfades between them. Normal is 0.5 seconds; Slow is 2 seconds.",
+      );
     } else if (type === "mixerTwoTrack") {
       const levels = [
         number(parameters.track1Percent, 80, 0, 100),
         number(parameters.track2Percent, 55, 0, 100),
       ];
       const tracks = [
-        { y: 111, label: "Input A · synthetic rhythm", color: inputColor },
-        { y: 235, label: "Input B · synthetic harmony", color: accent },
+        { y: 111, label: tr("Input A · synthetic rhythm"), color: inputColor },
+        { y: 235, label: tr("Input B · synthetic harmony"), color: accent },
       ];
       tracks.forEach((track, index) => {
         add("rect", {
@@ -916,12 +947,13 @@
         stroke: outputColor,
         "stroke-width": 2.5,
       });
-      text(422, 166, "MIXER", outputColor, 18);
-      text(415, 190, "two inputs summed", "#c8d6e9", 12);
+      text(422, 166, tr("MIXER"), outputColor, 18);
+      text(415, 190, tr("two inputs summed"), "#c8d6e9", 12);
       line(552, 174, 696, 174, outputColor, 4);
-      text(584, 154, "Combined output", "#dce7f5", 12);
-      detail =
-        "The Mixer combines two independent connected inputs. Adjust Input A and Input B below; the two synthetic rhythms change separately, then meet at one output. AudioRouter sets a volume for each connected source.";
+      text(584, 154, tr("Combined output"), "#dce7f5", 12);
+      detail = tr(
+        "The Mixer combines two independent connected inputs. Adjust Input A and Input B below; the two synthetic rhythms change separately, then meet at one output. AudioRouter sets a volume for each connected source.",
+      );
     } else if (type === "recording") {
       const phase = recorderPhase;
       const recordActive = phase === "recording";
@@ -954,8 +986,8 @@
         return shape;
       };
       recorderBoxes = [
-        box(92, "Recorder · in-memory take", recordActive),
-        box(480, "Audio File · completed take", fileActive),
+        box(92, tr("Recorder · in-memory take"), recordActive),
+        box(480, tr("Audio File · completed take"), fileActive),
       ];
       line(
         280,
@@ -969,22 +1001,22 @@
         300,
         158,
         phase === "recording"
-          ? "CAPTURING SYNTHETIC LOOP"
+          ? tr("CAPTURING SYNTHETIC LOOP")
           : phase === "filePlaying"
-            ? "PLAYING COMPLETED TAKE"
+            ? tr("PLAYING COMPLETED TAKE")
             : phase === "saved"
-              ? "TAKE READY"
-              : "WAITING TO RECORD",
+              ? tr("TAKE READY")
+              : tr("WAITING TO RECORD"),
         accent,
         12,
       );
       detail = recordActive
-        ? "A generated example is routed through Recorder while the take grows. Stop it, then play the completed in-memory take from the Audio File stage. No microphone or file is used."
+        ? tr("A generated example is routed through Recorder while the take grows. Stop it, then play the completed in-memory take from the Audio File stage. No microphone or file is used.")
         : fileActive
-          ? "The completed synthetic take is now being read from the Audio File stage; the playhead stays inside that part of the route."
+          ? tr("The completed synthetic take is now being read from the Audio File stage; the playhead stays inside that part of the route.")
           : phase === "saved"
-            ? "The synthetic take is complete and ready to play from Audio File. It exists only in this page's memory."
-            : "Record starts a generated example through Recorder. Stop it to create an in-memory take, then play that take from Audio File.";
+            ? tr("The synthetic take is complete and ready to play from Audio File. It exists only in this page's memory.")
+            : tr("Record starts a generated example through Recorder. Stop it to create an in-memory take, then play that take from Audio File.");
     } else if (
       type === "mixer" ||
       type === "routing" ||
@@ -994,12 +1026,12 @@
       const labels =
         options.routeLabels ||
         (type === "plugin"
-          ? ["Audio in", "Plugin worker", "Audio out"]
+          ? [tr("Audio in"), tr("Plugin worker"), tr("Audio out")]
           : type === "mixer"
-            ? ["Input A + B", "Mixer", "Combined output"]
+            ? [tr("Input A + B"), tr("Mixer"), tr("Combined output")]
             : type === "switch"
-              ? ["Input A / B", "Crossfade", "Selected output"]
-              : ["Source", "Audio route", "Destination"]);
+              ? [tr("Input A / B"), tr("Crossfade"), tr("Selected output")]
+              : [tr("Source"), tr("Audio route"), tr("Destination")]);
       const centers = [150, 380, 610];
       line(150, 169, 610, 169, outputColor);
       centers.forEach((x, i) => {
@@ -1049,12 +1081,12 @@
       }
       detail =
         type === "plugin"
-          ? "Audio crosses an isolated plugin worker. A failed protected path becomes silent."
+          ? tr("Audio crosses an isolated plugin worker. A failed protected path becomes silent.")
           : type === "mixer"
-            ? "Independent sources combine into one output. Input levels control their balance."
+            ? tr("Independent sources combine into one output. Input levels control their balance.")
             : type === "switch"
-              ? "A crossfade reduces one input as the other rises; both use explicit connections."
-              : "Audio follows explicit connections from a selected source to a selected destination.";
+              ? tr("A crossfade reduces one input as the other rises; both use explicit connections.")
+              : tr("Audio follows explicit connections from a selected source to a selected destination.");
     } else if (type === "network") {
       const receiving = options.kind === "networkReceive";
       const panel = (x, label) => {
@@ -1069,7 +1101,7 @@
           "stroke-width": 1.5,
         });
         text(x + 13, 84, label, inputColor, 12);
-        text(x + 13, 105, "AUDIOROUTER SESSION", "#b6c6dd", 10);
+        text(x + 13, 105, tr("AUDIOROUTER SESSION"), "#b6c6dd", 10);
       };
       const node = (x, width, label, stroke = inputColor, fontSize = 12) => {
         const group = add("g", { "aria-label": label });
@@ -1100,8 +1132,8 @@
         );
         return group;
       };
-      panel(28, "PC A · THIS COMPUTER");
-      panel(534, "PC B · ANOTHER COMPUTER");
+      panel(28, tr("PC A · THIS COMPUTER"));
+      panel(534, tr("PC B · ANOTHER COMPUTER"));
       add("rect", {
         x: 238,
         y: 91,
@@ -1113,12 +1145,12 @@
         "stroke-width": 1.5,
         "stroke-dasharray": "7 5",
       });
-      text(313, 112, "IP NETWORK", accent, 12);
+      text(313, 112, tr("IP NETWORK"), accent, 12);
 
-      node(40, 76, "Source");
-      node(132, 84, "Network Send", outputColor, 11);
-      node(544, 92, "Network Receive", outputColor, 10);
-      node(650, 72, "Output");
+      node(40, 76, tr("Source"));
+      node(132, 84, tr("Network Send"), outputColor, 11);
+      node(544, 92, tr("Network Receive"), outputColor, 10);
+      node(650, 72, tr("Output"));
       line(116, 171, 132, 171, inputColor, "3 3");
       line(226, 171, 544, 171, "#6f87a5", "7 7");
       line(636, 171, 650, 171, outputColor, "3 3");
@@ -1146,8 +1178,8 @@
             "font-family": "system-ui,sans-serif",
           },
           receiving
-            ? "WAITING FOR NETWORK SEND"
-            : "WAITING FOR NETWORK RECEIVE",
+            ? tr("WAITING FOR NETWORK SEND")
+            : tr("WAITING FOR NETWORK RECEIVE"),
         ),
       );
       const paired = add("g", { "data-network-stage": "paired" });
@@ -1173,8 +1205,8 @@
             "font-family": "system-ui,sans-serif",
           },
           receiving
-            ? "PAIRED · BUFFERING INCOMING AUDIO"
-            : "PAIRED · UDP AUDIO FLOWS",
+            ? tr("PAIRED · BUFFERING INCOMING AUDIO")
+            : tr("PAIRED · UDP AUDIO FLOWS"),
         ),
       );
       animate(waiting, [
@@ -1238,15 +1270,15 @@
           { transform: "translateX(318px)", opacity: 0, offset: 1 },
         ]);
       }
-      text(265, 190, "UDP PORT 47800 · MATCHING PAIRING KEY", "#d8e5f5", 10);
-      text(42, 225, "Send to PC B's IP", "#b6c6dd", 10);
-      text(548, 225, "Receive from PC A", "#b6c6dd", 10);
+      text(265, 190, tr("UDP PORT 47800 · MATCHING PAIRING KEY"), "#d8e5f5", 10);
+      text(42, 225, tr("Send to PC B's IP"), "#b6c6dd", 10);
+      text(548, 225, tr("Receive from PC A"), "#b6c6dd", 10);
       text(
         108,
         271,
         receiving
-          ? "1 · WAIT FOR NETWORK SEND ON PC A"
-          : "1 · WAIT FOR NETWORK RECEIVE ON PC B",
+          ? tr("1 · WAIT FOR NETWORK SEND ON PC A")
+          : tr("1 · WAIT FOR NETWORK RECEIVE ON PC B"),
         accent,
         12,
       );
@@ -1254,13 +1286,13 @@
         108,
         291,
         receiving
-          ? "2 · BUFFER PACKETS BEFORE THEY REACH THE ROUTE"
-          : "2 · PACKETS CROSS INTO PC B'S ROUTE",
+          ? tr("2 · BUFFER PACKETS BEFORE THEY REACH THE ROUTE")
+          : tr("2 · PACKETS CROSS INTO PC B'S ROUTE"),
         outputColor,
         12,
       );
       if (receiving) {
-        text(542, 263, "RECEIVE BUFFER", accent, 11);
+        text(542, 263, tr("RECEIVE BUFFER"), accent, 11);
         for (let i = 0; i < 6; i++)
           add("rect", {
             x: 548 + i * 24,
@@ -1275,21 +1307,21 @@
         text(
           550,
           303,
-          `${number(parameters.bufferMs, 40, 10, 500)} ms · added buffer delay`,
+          tr("{ms} ms · added buffer delay", { ms: number(parameters.bufferMs, 40, 10, 500) }),
           "#b6c6dd",
           9,
         );
       }
       detail = receiving
-        ? "PC B's Network Receive waits for Network Send in a second AudioRouter session on PC A, accepts the configured sender and holds a small amount of incoming audio in its receive buffer before playing it through the route. The small delay is illustrative; the drawing is not a live connection."
-        : "PC A's Network Send waits for Network Receive in a second AudioRouter session on PC B. Both sides name the other PC and use the same UDP port and pairing key. After pairing, audio packets cross the IP network into PC B's route. The drawing is illustrative; it does not show a cloud relay or encrypted audio.";
+        ? tr("PC B's Network Receive waits for Network Send in a second AudioRouter session on PC A, accepts the configured sender and holds a small amount of incoming audio in its receive buffer before playing it through the route. The small delay is illustrative; the drawing is not a live connection.")
+        : tr("PC A's Network Send waits for Network Receive in a second AudioRouter session on PC B. Both sides name the other PC and use the same UDP port and pairing key. After pairing, audio packets cross the IP network into PC B's route. The drawing is illustrative; it does not show a cloud relay or encrypted audio.");
     } else if (type === "channels") {
       const mono = parameters.channelMode !== "stereo";
-      text(70, 76, "CAPTURE CHANNELS", inputColor, 14);
+      text(70, 76, tr("CAPTURE CHANNELS"), inputColor, 14);
       text(
         440,
         76,
-        mono ? "CENTRED IN BOTH EARS" : "LEFT / RIGHT KEPT SEPARATE",
+        mono ? tr("CENTRED IN BOTH EARS") : tr("LEFT / RIGHT KEPT SEPARATE"),
         outputColor,
         14,
       );
@@ -1302,8 +1334,8 @@
             ? right
             : (t) => (left(t) + right(t)) * 0.5;
       for (const [y, fn, label] of [
-        [135, left, "L"],
-        [225, right, "R"],
+        [135, left, tr("L")],
+        [225, right, tr("R")],
       ]) {
         text(45, y, label, inputColor, 14);
         path(
@@ -1323,9 +1355,16 @@
       }
       line(310, 135, 420, mono ? 180 : 135, accent);
       line(310, 225, 420, mono ? 180 : 225, accent);
-      text(324, 260, parameters.channelMode || "mono", accent, 14);
-      detail =
-        "Stereo keeps channels distinct. Mono sends the selected or averaged input equally to both ears. Choose the channel that actually carries your microphone.";
+      const modeName = {
+        stereo: tr("stereo"),
+        left: tr("left"),
+        right: tr("right"),
+        mono: tr("mono"),
+      };
+      text(324, 260, modeName[parameters.channelMode] || modeName.mono, accent, 14);
+      detail = tr(
+        "Stereo keeps channels distinct. Mono sends the selected or averaged input equally to both ears. Choose the channel that actually carries your microphone.",
+      );
     } else if (type === "group") {
       add("rect", {
         x: 80,
@@ -1337,12 +1376,12 @@
         stroke: accent,
         "stroke-dasharray": "8 6",
       });
-      text(104, 115, "Voice processing · visual group", accent, 16);
+      text(104, 115, tr("Voice processing · visual group"), accent, 16);
       line(190, 195, 570, 195, outputColor);
       for (const [x, label] of [
-        [190, "Gain"],
-        [380, "EQ"],
-        [570, "Compressor"],
+        [190, tr("Gain")],
+        [380, tr("EQ")],
+        [570, tr("Compressor")],
       ]) {
         add("rect", {
           x: x - 68,
@@ -1355,11 +1394,12 @@
         });
         text(x - 53, 198, label, outputColor, 14);
       }
-      detail =
-        "The background groups related tools visually. Audio flows through their connections; the group itself never processes it.";
+      detail = tr(
+        "The background groups related tools visually. Audio flows through their connections; the group itself never processes it.",
+      );
     } else if (type === "media") {
-      text(70, 80, "FILE START", inputColor, 14);
-      text(565, 80, "FILE END", outputColor, 14);
+      text(70, 80, tr("FILE START"), inputColor, 14);
+      text(565, 80, tr("FILE END"), outputColor, 14);
       traces.push({
         element: wave(signal, 165, inputColor),
         y: 165,
@@ -1377,15 +1417,16 @@
         { transform: "translateX(0px)" },
         { transform: "translateX(640px)" },
       ]);
-      text(70, 260, "Play · Pause · Stop · Seek", outputColor, 15);
-      detail =
-        "The playhead reads a chosen local file. Pause keeps its position; Stop returns to the start. Seeking is deliberate.";
+      text(70, 260, tr("Play · Pause · Stop · Seek"), outputColor, 15);
+      detail = tr(
+        "The playhead reads a chosen local file. Pause keeps its position; Stop returns to the start. Seeking is deliberate.",
+      );
     } else if (type === "tone") {
       const cycles = number(parameters.frequencyHz, 440, 20, 20000) / 200;
       const amplitude = 10 ** (number(parameters.levelDb, -12, -60, 0) / 20);
       const tone = (t) => Math.sin(t * Math.PI * 2 * cycles) * amplitude;
       wave(tone, 168, outputColor);
-      text(70, 80, "SYNTHETIC TEST SOURCE", inputColor, 14);
+      text(70, 80, tr("SYNTHETIC TEST SOURCE"), inputColor, 14);
       text(
         70,
         260,
@@ -1396,11 +1437,12 @@
         accent,
         15,
       );
-      detail =
-        "Higher frequency packs more cycles into the same time. Amplitude controls the signal level; start quietly. The sample trace below follows the generated sine.";
+      detail = tr(
+        "Higher frequency packs more cycles into the same time. Amplitude controls the signal level; start quietly. The sample trace below follows the generated sine.",
+      );
     } else if (type === "buffer") {
-      text(70, 80, "PAST", inputColor, 14);
-      text(648, 80, "LIVE", outputColor, 14);
+      text(70, 80, tr("PAST"), inputColor, 14);
+      text(648, 80, tr("LIVE"), outputColor, 14);
       add("rect", {
         x: 70,
         y: 120,
@@ -1436,10 +1478,11 @@
         { transform: "translateX(0px)", offset: 0.7501 },
         { transform: "translateX(0px)", offset: 1 },
       ]);
-      text(72, 254, "Read from history", accent, 15);
-      text(490, 254, "Return to the live edge", outputColor, 15);
-      detail =
-        "The pointer stays on the live edge, jumps back into history at 2 s, reads the past until 6 s, then returns to the live edge, as in the example you hear.";
+      text(72, 254, tr("Read from history"), accent, 15);
+      text(490, 254, tr("Return to the live edge"), outputColor, 15);
+      detail = tr(
+        "The pointer stays on the live edge, jumps back into history at 2 s, reads the past until 6 s, then returns to the live edge, as in the example you hear.",
+      );
     } else {
       let output = signal;
       const threshold =
@@ -1769,12 +1812,12 @@
       });
       if (recorderStatusText)
         recorderStatusText.textContent = recordingNow
-          ? "CAPTURING SYNTHETIC LOOP"
+          ? tr("CAPTURING SYNTHETIC LOOP")
           : fileNow
-            ? "PLAYING COMPLETED TAKE"
+            ? tr("PLAYING COMPLETED TAKE")
             : phase === "saved"
-              ? "TAKE READY"
-              : "WAITING TO RECORD";
+              ? tr("TAKE READY")
+              : tr("WAITING TO RECORD");
       const start = recorderFileView ? 504 : 114;
       cursor.setAttribute("x1", String(start));
       cursor.setAttribute("x2", String(start));

@@ -5,5 +5,287 @@
       "thresholdDb": "Seuil",
       "rangeDb": "Atténuation maximale"
     }
+  },
+  "bassTreble": {
+    "searchTitle": "Réglage des graves et des aigus pour l’audio sous Windows",
+    "demo": {
+      "bassDb": "Graves",
+      "bassFrequencyHz": "Fréquence des graves",
+      "trebleDb": "Aigus",
+      "trebleFrequencyHz": "Fréquence des aigus"
+    }
+  },
+  "compressor": {
+    "searchTitle": "Compresseur audio pour votre microphone et votre stream",
+    "demo": {
+      "thresholdDb": "Seuil",
+      "ratio": "Ratio"
+    }
+  },
+  "declick": {
+    "searchTitle": "Supprimer les clics et les claquements de l’audio en direct",
+    "demo": {
+      "thresholdPercent": "Seuil de détection des clics"
+    }
+  },
+  "dehum": {
+    "searchTitle": "Supprimer le ronflement à 50/60 Hz de votre microphone",
+    "demo": {
+      "frequencyHz": "Fréquence du secteur",
+      "harmonics": "Harmoniques",
+      "amountPercent": "Profondeur du filtre"
+    }
+  },
+  "delay": {
+    "searchTitle": "Retard audio : synchroniser le son avec la vidéo ou une autre source",
+    "demo": {
+      "delayMs": "Retard"
+    }
+  },
+  "denoise": {
+    "searchTitle": "Supprimer le bruit de fond de votre microphone",
+    "demo": {
+      "reductionPercent": "Réduction",
+      "floorPercent": "Bruit résiduel"
+    }
+  },
+  "gain": {
+    "searchTitle": "Gain : augmenter ou réduire le niveau audio en décibels",
+    "demo": {
+      "gainDb": "Gain"
+    }
+  },
+  "graphicEq": {
+    "searchTitle": "Égaliseur graphique 10 bandes pour l’audio sous Windows"
+  },
+  "limiter": {
+    "searchTitle": "Limiteur audio : éviter l’écrêtage et les crêtes fortes",
+    "demo": {
+      "ceilingDb": "Plafond"
+    }
+  },
+  "parametricEq": {
+    "searchTitle": "Égaliseur paramétrique pour votre microphone sous Windows",
+    "demo": {
+      "frequencyHz": "Fréquence de la bande sélectionnée",
+      "gainDb": "Gain de la bande sélectionnée",
+      "q": "Q de la bande sélectionnée"
+    },
+    "bands": [
+      "Graves",
+      "Corps",
+      "Présence",
+      "Air"
+    ]
+  },
+  "pitch": {
+    "searchTitle": "Transposition de hauteur pour l’audio en direct sous Windows",
+    "demo": {
+      "semitones": "Hauteur"
+    }
+  },
+  "spectralGate": {
+    "searchTitle": "Porte de bruit spectrale : supprimer le bruit de ventilateur et le souffle",
+    "demo": {
+      "thresholdDb": "Seuil au-dessus du bruit",
+      "reductionDb": "Réduction des bandes bloquées"
+    }
+  },
+  "speechDenoise": {
+    "searchTitle": "Réduction du bruit de la parole pour le chat vocal et les streams",
+    "demo": {
+      "strengthPercent": "Intensité"
+    }
+  },
+  "volume": {
+    "searchTitle": "Contrôle du volume de n’importe quelle source audio sous Windows",
+    "demo": {
+      "percent": "Volume"
+    }
+  },
+  "applicationCapture": {
+    "searchTitle": "Capturer l’audio d’une seule application (jeu, navigateur)",
+    "route": [
+      "Application choisie",
+      "Capture de processus",
+      "Route AudioRouter"
+    ]
+  },
+  "audioFile": {
+    "searchTitle": "Jouer un fichier WAV ou MP3 dans votre route audio"
+  },
+  "duck": {
+    "searchTitle": "Atténuation automatique : baisser la musique ou le son du jeu automatiquement",
+    "demo": {
+      "amountDb": "Atténuation de la cible"
+    }
+  },
+  "endpointLoopback": {
+    "searchTitle": "Capturer ce qui joue sur une sortie Windows (bouclage)",
+    "route": [
+      "Sortie Windows",
+      "Capture par bouclage",
+      "Route AudioRouter"
+    ]
+  },
+  "firFilter": {
+    "searchTitle": "Convolution : appliquer une réponse impulsionnelle (RI) en direct",
+    "demo": {
+      "wetPercent": "Dosage de l’effet",
+      "gainDb": "Gain de sortie"
+    }
+  },
+  "funVoiceChanger": {
+    "searchTitle": "Transformateur de voix gratuit en temps réel pour Discord et OBS",
+    "demo": {
+      "pitchSemitones": "Hauteur",
+      "formantSemitones": "Formant",
+      "ringDepthPercent": "Bourdonnement de robot"
+    }
+  },
+  "group": {
+    "searchTitle": "Organiser votre canevas de routage audio avec des groupes"
+  },
+  "inputSwitch": {
+    "searchTitle": "Passer instantanément d’une entrée audio à une autre",
+    "selects": {
+      "selected": {
+        "caption": "Entrée sélectionnée",
+        "aria": "Entrée sélectionnée de l’illustration",
+        "options": {
+          "a": "Entrée A",
+          "b": "Entrée B"
+        }
+      },
+      "fade": {
+        "caption": "Fondu",
+        "aria": "Fondu de commutation de l’illustration",
+        "options": {
+          "normal": "Normal · 0,5 s",
+          "slow": "Lent · 2 s"
+        }
+      }
+    }
+  },
+  "instrument": {
+    "searchTitle": "Jouer un instrument VST ou un synthétiseur dans votre route audio"
+  },
+  "meter": {
+    "searchTitle": "Vumètre audio pour n’importe quel point de votre route"
+  },
+  "mixer": {
+    "searchTitle": "Mélanger plusieurs sources audio en une seule sous Windows",
+    "demo": {
+      "track1Percent": "Volume de l’entrée A",
+      "track2Percent": "Volume de l’entrée B"
+    }
+  },
+  "mute": {
+    "searchTitle": "Couper un chemin audio sans toucher aux autres",
+    "route": [
+      "Brancher la route",
+      "Couper / rétablir",
+      "Même destination"
+    ],
+    "selects": {
+      "muted": {
+        "caption": "État de la branche",
+        "aria": "État de coupure de l’illustration",
+        "options": {
+          "false": "Le signal passe",
+          "true": "Muet"
+        }
+      }
+    }
+  },
+  "networkReceive": {
+    "searchTitle": "Recevoir l’audio d’un autre PC (diffusion entre deux PC)",
+    "demo": {
+      "bufferMs": "Tampon de réception"
+    },
+    "route": [
+      "PC A · AudioRouter",
+      "Réseau UDP / IP",
+      "PC B · Réception réseau"
+    ]
+  },
+  "networkSend": {
+    "searchTitle": "Envoyer l’audio vers un autre PC sur votre réseau domestique",
+    "route": [
+      "PC A · Envoi réseau",
+      "Réseau UDP / IP",
+      "PC B · AudioRouter"
+    ]
+  },
+  "outputSwitch": {
+    "searchTitle": "Aiguiller un signal audio vers l’une de deux destinations de sortie",
+    "selects": {
+      "selected": {
+        "caption": "Destination sélectionnée",
+        "aria": "Sortie sélectionnée de l’illustration",
+        "options": {
+          "a": "A · Casque",
+          "b": "B · Câble OBS"
+        }
+      }
+    }
+  },
+  "physicalInput": {
+    "searchTitle": "Utiliser votre microphone ou votre interface audio comme source",
+    "selects": {
+      "channelMode": {
+        "caption": "Mode des canaux",
+        "aria": "Mode des canaux de l’illustration",
+        "options": {
+          "mono": "Moyenne mono",
+          "stereo": "Stéréo",
+          "left": "Gauche uniquement",
+          "right": "Droite uniquement"
+        }
+      }
+    }
+  },
+  "physicalOutput": {
+    "searchTitle": "Envoyer l’audio vers votre casque ou vos haut-parleurs",
+    "route": [
+      "Route AudioRouter",
+      "Périphérique de sortie",
+      "Haut-parleurs / câble"
+    ]
+  },
+  "plugin": {
+    "searchTitle": "Utiliser des plugins VST sur votre microphone, sans risque de plantage"
+  },
+  "recorder": {
+    "searchTitle": "Enregistrer n’importe quelle route audio en WAV, FLAC ou MP3"
+  },
+  "soundboard": {
+    "searchTitle": "Boîte à sons : jouer des sons à la demande depuis des boutons ou un Stream Deck"
+  },
+  "testSignal": {
+    "searchTitle": "Générateur de tonalité de test pour vérifier votre routage audio",
+    "demo": {
+      "frequencyHz": "Fréquence",
+      "levelDb": "Niveau"
+    }
+  },
+  "timeShift": {
+    "searchTitle": "Mettre en pause et rejouer l’audio en direct (décalage temporel)"
+  },
+  "virtualCaptureSink": {
+    "searchTitle": "Envoyer l’audio vers un câble virtuel AudioRouter",
+    "route": [
+      "Route AudioRouter",
+      "Capture du Câble A",
+      "Application réceptrice"
+    ]
+  },
+  "virtualRenderSource": {
+    "searchTitle": "Récupérer l’audio d’une application depuis un câble virtuel AudioRouter",
+    "route": [
+      "Lecture de l’application",
+      "Rendu du Câble A",
+      "Source AudioRouter"
+    ]
   }
 }

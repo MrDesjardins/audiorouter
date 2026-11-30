@@ -5,5 +5,287 @@
       "thresholdDb": "阈值",
       "rangeDb": "最大衰减量"
     }
+  },
+  "gain": {
+    "searchTitle": "增益：以分贝提升或衰减音频电平",
+    "demo": {
+      "gainDb": "增益"
+    }
+  },
+  "volume": {
+    "searchTitle": "Windows 上任意音源的音量控制",
+    "demo": {
+      "percent": "音量"
+    }
+  },
+  "bassTreble": {
+    "searchTitle": "Windows 音频的低音和高音控制",
+    "demo": {
+      "bassDb": "低音",
+      "bassFrequencyHz": "低音频率",
+      "trebleDb": "高音",
+      "trebleFrequencyHz": "高音频率"
+    }
+  },
+  "graphicEq": {
+    "searchTitle": "Windows 音频的 10 段图形均衡器"
+  },
+  "parametricEq": {
+    "searchTitle": "Windows 上麦克风的参数均衡器",
+    "demo": {
+      "frequencyHz": "所选频段的频率",
+      "gainDb": "所选频段的增益",
+      "q": "所选频段的 Q"
+    },
+    "bands": [
+      "低频",
+      "厚度",
+      "存在感",
+      "空气感"
+    ]
+  },
+  "compressor": {
+    "searchTitle": "适用于麦克风和直播的音频压缩器",
+    "demo": {
+      "thresholdDb": "阈值",
+      "ratio": "比率"
+    }
+  },
+  "limiter": {
+    "searchTitle": "音频限幅器：防止削波和过响的峰值",
+    "demo": {
+      "ceilingDb": "上限"
+    }
+  },
+  "delay": {
+    "searchTitle": "音频延迟：让声音与视频或另一个音源同步",
+    "demo": {
+      "delayMs": "延迟"
+    }
+  },
+  "pitch": {
+    "searchTitle": "Windows 上实时音频的变调器",
+    "demo": {
+      "semitones": "音高"
+    }
+  },
+  "dehum": {
+    "searchTitle": "去除麦克风中的 50/60 Hz 嗡声",
+    "demo": {
+      "frequencyHz": "工频",
+      "harmonics": "谐波",
+      "amountPercent": "陷波深度"
+    }
+  },
+  "declick": {
+    "searchTitle": "去除实时音频中的爆音和噼啪声",
+    "demo": {
+      "thresholdPercent": "爆音阈值"
+    }
+  },
+  "denoise": {
+    "searchTitle": "去除麦克风中的背景噪声",
+    "demo": {
+      "reductionPercent": "降低量",
+      "floorPercent": "残留噪声"
+    }
+  },
+  "speechDenoise": {
+    "searchTitle": "适用于语音聊天和直播的语音降噪",
+    "demo": {
+      "strengthPercent": "强度"
+    }
+  },
+  "spectralGate": {
+    "searchTitle": "频谱噪声门：去除风扇噪声和嘶声",
+    "demo": {
+      "thresholdDb": "高于噪声的阈值",
+      "reductionDb": "被阻挡频格的降低量"
+    }
+  },
+  "applicationCapture": {
+    "searchTitle": "只捕获某一个应用的音频（游戏、浏览器）",
+    "route": [
+      "所选应用",
+      "进程捕获",
+      "AudioRouter 路由"
+    ]
+  },
+  "audioFile": {
+    "searchTitle": "通过你的音频路由播放 WAV 或 MP3 文件"
+  },
+  "duck": {
+    "searchTitle": "音频自动压低：自动降低音乐或游戏音量",
+    "demo": {
+      "amountDb": "目标衰减量"
+    }
+  },
+  "endpointLoopback": {
+    "searchTitle": "捕获 Windows 输出上播放的声音（回环）",
+    "route": [
+      "Windows 输出",
+      "回环捕获",
+      "AudioRouter 路由"
+    ]
+  },
+  "firFilter": {
+    "searchTitle": "卷积：实时应用脉冲响应（IR）",
+    "demo": {
+      "wetPercent": "湿声比例",
+      "gainDb": "输出增益"
+    }
+  },
+  "funVoiceChanger": {
+    "searchTitle": "适用于 Discord 和 OBS 的免费实时变声器",
+    "demo": {
+      "pitchSemitones": "音高",
+      "formantSemitones": "共振峰",
+      "ringDepthPercent": "机器人嗡鸣"
+    }
+  },
+  "group": {
+    "searchTitle": "用分组整理你的音频路由画布"
+  },
+  "inputSwitch": {
+    "searchTitle": "在两个音频输入之间即时切换",
+    "selects": {
+      "selected": {
+        "caption": "所选输入",
+        "aria": "示意图的所选输入",
+        "options": {
+          "a": "输入 A",
+          "b": "输入 B"
+        }
+      },
+      "fade": {
+        "caption": "淡化",
+        "aria": "示意图的切换淡化",
+        "options": {
+          "normal": "正常 · 0.5 s",
+          "slow": "慢 · 2 s"
+        }
+      }
+    }
+  },
+  "instrument": {
+    "searchTitle": "把 VST 乐器或合成器弹奏进你的音频路由"
+  },
+  "meter": {
+    "searchTitle": "适用于路由任意位置的音频电平表"
+  },
+  "mixer": {
+    "searchTitle": "在 Windows 上把多个音频源混合为一路",
+    "demo": {
+      "track1Percent": "输入 A 音量",
+      "track2Percent": "输入 B 音量"
+    }
+  },
+  "mute": {
+    "searchTitle": "让一路音频静音，而不影响其他路径",
+    "route": [
+      "路由分支",
+      "静音 / 恢复",
+      "同一个目标"
+    ],
+    "selects": {
+      "muted": {
+        "caption": "分支状态",
+        "aria": "示意图的静音状态",
+        "options": {
+          "false": "信号通过",
+          "true": "已静音"
+        }
+      }
+    }
+  },
+  "networkReceive": {
+    "searchTitle": "接收另一台电脑的音频（双机串流）",
+    "demo": {
+      "bufferMs": "接收缓冲"
+    },
+    "route": [
+      "电脑 A · AudioRouter",
+      "UDP / IP 网络",
+      "电脑 B · 网络接收"
+    ]
+  },
+  "networkSend": {
+    "searchTitle": "通过家庭网络把音频发送到另一台电脑",
+    "route": [
+      "电脑 A · 网络发送",
+      "UDP / IP 网络",
+      "电脑 B · AudioRouter"
+    ]
+  },
+  "outputSwitch": {
+    "searchTitle": "在两个输出目标之间切换一路音频信号",
+    "selects": {
+      "selected": {
+        "caption": "所选目标",
+        "aria": "示意图的所选输出",
+        "options": {
+          "a": "A · 耳机",
+          "b": "B · OBS 音频线"
+        }
+      }
+    }
+  },
+  "physicalInput": {
+    "searchTitle": "把麦克风或音频接口用作音频源",
+    "selects": {
+      "channelMode": {
+        "caption": "声道模式",
+        "aria": "示意图的声道模式",
+        "options": {
+          "mono": "单声道混合",
+          "stereo": "立体声",
+          "left": "仅左声道",
+          "right": "仅右声道"
+        }
+      }
+    }
+  },
+  "physicalOutput": {
+    "searchTitle": "把音频送到耳机或扬声器",
+    "route": [
+      "AudioRouter 路由",
+      "输出设备",
+      "扬声器 / 音频线"
+    ]
+  },
+  "plugin": {
+    "searchTitle": "在麦克风上使用 VST 插件，崩溃时也安全"
+  },
+  "recorder": {
+    "searchTitle": "把任意音频路由录制为 WAV、FLAC 或 MP3"
+  },
+  "soundboard": {
+    "searchTitle": "音效板：用按钮或 Stream Deck 按需播放音效"
+  },
+  "testSignal": {
+    "searchTitle": "用测试音生成器检查你的音频路由",
+    "demo": {
+      "frequencyHz": "频率",
+      "levelDb": "电平"
+    }
+  },
+  "timeShift": {
+    "searchTitle": "暂停并回放实时音频（时移）"
+  },
+  "virtualCaptureSink": {
+    "searchTitle": "把音频送到 AudioRouter 虚拟线缆",
+    "route": [
+      "AudioRouter 路由",
+      "线缆 A 捕获端",
+      "接收应用"
+    ]
+  },
+  "virtualRenderSource": {
+    "searchTitle": "从 AudioRouter 虚拟线缆获取应用音频",
+    "route": [
+      "应用播放",
+      "线缆 A 渲染端",
+      "AudioRouter 音频源"
+    ]
   }
 }

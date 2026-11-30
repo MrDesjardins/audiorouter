@@ -1,8 +1,8 @@
 # Website refresh: real screenshots, appeal review, French and Simplified Chinese
 
-Status: planned 2026-11-29 at the owner's request. Not started. No PR may be
-opened without the owner's explicit approval (AGENTS.md). Deployment happens
-only when a reviewed PR merges to `main` (`pages.yml`).
+Status: locally complete and verified 2026-11-29 on `feat/site-i18n-screenshots`.
+Waiting for owner PR approval and the 0.0.34 release before merging (AGENTS.md,
+gate G2). Deployment happens only when a reviewed PR merges to `main` (`pages.yml`).
 
 ## Objective
 
@@ -384,6 +384,84 @@ hreflang entries (rerun `generate-social.mjs`).
 - Checks: generate-social, generate-csp (and `--check`), check-guides, check-i18n pass; `node --test` 44/44; `npm run lint`, `format:check`, `typecheck:all` clean; the normal Playwright run skips both screenshot specs. Edge at 1280 and 360 px: every button clicked, pressed state moves, alt text changes, section height identical before and after every click (themes 1319 / 1143 px, languages 1112 / 771 px), keyboard Tab+Enter works, no horizontal scroll, no script errors; JavaScript disabled shows the first image and six links. Stock Firefox headless screenshots of the themes section at 1280 and 360 px look right (not interactive). Server on 4187 stopped (down).
 - Not verified: clicking through the gallery in Firefox; check-csp-browser.mjs.
 
+### Task 4 result (2026-11-29)
+
+- Translated all 11 remaining top-level pages (`index`, `download`, `tools`,
+  `compare`, `apps`, `stream-deck`, `siege`, `manual`, `api`, `mcp`, `releases`)
+  into `site/fr/` and `site/zh-hans/` from the final Task 2 + Task 3 English
+  pages (including `#first-questions`, `#recent`, `#faq`, `#control`,
+  `#keybindings` and both screenshot galleries' labels, `aria-label`s and
+  `data-shot-alt` descriptions).
+- Translated all 39 tool-guide overlays (`processing.json`, `routing.json`,
+  `tutorials.json`, `recordings.json`, `shared-controls.json`, `page-text.json`,
+  `catalog.json`) in `site/guide-content/fr/` and `site/guide-content/zh-hans/`,
+  and generated all 39 French and 39 Simplified Chinese guide pages plus both
+  localized `tools/index.html` pages.
+- Fixed an existing English catalog gap in `site/generate-catalogs.mjs`:
+  `Soundboard` and `Output switch` had guide pages (`tools/soundboard.html`,
+  `tools/output-switch.html`) and links from `tools.html`, `compare.html` and
+  `manual.html`, but were omitted from `site/assets/tool-catalog.json` (which
+  also blocked `generate-guides.mjs` when their overlays were added). Both are
+  now in the English, French and Simplified Chinese catalogs (39 catalog items).
+- Wrapped the remaining SVG diagram labels and captions in
+  `site/assets/guide-animation.js` in `tr(...)` and added all 156 strings to
+  both `fr` and `zh-Hans` tables in `site/assets/guide-i18n.js` (checked by
+  `site/guide-i18n.test.mjs`, and verified in Edge across all 78 translated
+  guides for zero clipped or overlapping SVG `<text>` boxes).
+- Enabled `node site/check-i18n.mjs --strict` and `site/guide-i18n.test.mjs` in
+  `.github/workflows/pages.yml`, and added `.webp` MIME support to
+  `site/check-csp-browser.mjs`.
+
+### Task 5 verification result (2026-11-29)
+
+- `node site/generate-catalogs.mjs`, `node site/generate-social.mjs --check`
+  (153 pages, `sitemap.xml`, `robots.txt`), `node site/generate-csp.mjs --check`:
+  pass.
+- `node site/check-guides.mjs`: pass (39 English + 78 translated guide pages,
+  151 property anchors, 0 pending links, UI and native allowlists matched).
+- `node site/check-i18n.mjs --strict`: pass (104 translated pages match their
+  English originals in ids, `lang`, `data-notice` markers, case-exact local
+  links and leftover-English heuristic; 0 untranslated pages).
+- `node --test site/*.test.mjs tools/site/*.test.mjs`: 44/44 pass (including
+  all-39-guides overlay completeness and script-string coverage in both
+  languages).
+- `node tools/site/check-tool-guide-videos.mjs`: pass (39 tools, 204 videos).
+- `node site/check-csp-browser.mjs`: pass across all 156 HTML pages in Edge
+  (0 page errors, 0 CSP violations on normal pages; injected inline script and
+  unapproved fetch blocked).
+- `npx playwright test e2e/site-guides.pw.ts` (`ui/`): 10/10 pass in Edge, plus
+  an Edge bounding-box sweep across all 78 `fr/tools/*.html` and
+  `zh-hans/tools/*.html` diagrams (0 clipped or overlapping SVG labels, 0 page
+  errors).
+- Edge render & switcher check (`http://127.0.0.1:4187`, server stopped after):
+  all 12 top-level pages + 5 guide pages checked in `en`, `fr` and `zh-hans` at
+  1280, 800 and 360 px (plus open mobile menu at 800 and 360 px) with 0
+  horizontal overflow and 0 page errors; `#themes` and `#languages` galleries
+  clicked through in all 3 locales at 1280 and 360 px with 0.0 px height change;
+  language switcher round-trip (`en` -> `fr` -> `zh-hans` -> `en`) verified on
+  all 52 pages; `tools.html` renders all 39 catalog cards in each language.
+- Stock Firefox render & gallery check (`http://127.0.0.1:4187` over WebDriver
+  BiDi, 1280 and 360 px): `index`, `download`, `tools`, `manual`, `tools/index`,
+  `tools/gate` and `tools/soundboard` in `en`, `fr` and `zh-hans` have 0
+  horizontal overflow, interactive `#themes` gallery button click updates
+  `aria-pressed` with 0.0 px height change.
+- Stock Firefox guide-audio sweep (`tools/site/firefox-guide-audio.mjs`):
+  sequential runs on `site/tools/`, `site/fr/tools/` and `site/zh-hans/tools/`
+  passed for all 29 audible guides in each language (`spectralGate` hit a pause
+  window once when three Firefox instances contended on port 9334, then passed
+  cleanly in English, French and Simplified Chinese when run one instance at a
+  time).
+- `npm --prefix ui run format:check`, `lint`, `typecheck:all` and
+  `tests/acceptance/docs.ps1` (346 Markdown files, 2027 local links): pass.
+- Open gates / limitations: French and Simplified Chinese copy has not been
+  reviewed by a native speaker (owner gate G1); guide videos show the English
+  app (stated on translated Videos tabs) and GitHub release notes remain English
+  (stated on translated Releases pages); merging waits for owner PR approval and
+  publication of 0.0.34 (gate G2).
+
 ## Next action
 
-Tasks 1, 2, 2b and 3 are done. Next: Task 4 translates the final English pages (index with the two galleries, #first-questions, #recent, #faq, #control, #keybindings): translate the `data-shot-alt` and `aria-label` text and the button labels in the markup; the screenshot files stay shared. Merging waits for the 0.0.34 release.
+All local tasks (1, 2, 2b, 3, 4 and 5) are complete on `feat/site-i18n-screenshots`.
+Wait for owner approval before opening a PR, and merge only after 0.0.34 is
+published (gate G2); keep native-speaker review of French and Simplified Chinese
+copy open as gate G1.

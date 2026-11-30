@@ -1,5 +1,120 @@
 {
   "gate": {
     "description": "把低于阈值的音频压低，同时保留有意设置的信号流向。"
+  },
+  "gain": {
+    "description": "以分贝为单位精确设定增益。"
+  },
+  "volume": {
+    "description": "用简单的 0 到 200 百分比设定电平。"
+  },
+  "bassTreble": {
+    "description": "用直观的控件调整低频和高频搁架。"
+  },
+  "graphicEq": {
+    "description": "调整十个熟悉的图形均衡器频段。"
+  },
+  "parametricEq": {
+    "name": "参数均衡器",
+    "description": "用搁架、高通/低通和陷波滤波器塑造最多十六个已启用的频段。"
+  },
+  "compressor": {
+    "description": "用阈值、比率、时间参数和补偿增益控制峰值，让电平更均匀。"
+  },
+  "limiter": {
+    "description": "用前瞻设定采样峰值上限。"
+  },
+  "delay": {
+    "name": "延迟",
+    "description": "增加 0 到 1,000 ms 的可控延迟。"
+  },
+  "pitch": {
+    "description": "在流式处理器中按半音和音分改变音高。"
+  },
+  "dehum": {
+    "description": "降低 50 或 60 Hz 的工频嗡声及其谐波。"
+  },
+  "declick": {
+    "description": "修复爆音和噼啪声这类瞬态。"
+  },
+  "denoise": {
+    "description": "学习噪声档案，并降低稳定的背景噪声。"
+  },
+  "speechDenoise": {
+    "description": "用针对语音调校的频谱处理来降低噪声。"
+  },
+  "spectralGate": {
+    "description": "学习每个频率的噪声底限，并把低于它的频段调低。"
+  },
+  "applicationCapture": {
+    "name": "应用捕获",
+    "description": "捕获所选的一个正在运行的应用的进程树音频。"
+  },
+  "audioFile": {
+    "name": "音频文件",
+    "description": "把导入的 WAV 或 MP3 音频播放到会话中，可选循环。"
+  },
+  "soundboard": {
+    "description": "通过按钮、快捷键、Stream Deck 或 API 按需播放简短的 WAV 或 MP3 音效。"
+  },
+  "duck": {
+    "description": "根据另一个节点的电平或受支持的游戏阶段，压低目标音频源。"
+  },
+  "endpointLoopback": {
+    "name": "输出回环",
+    "description": "捕获所选输出端点正在渲染的声音。"
+  },
+  "firFilter": {
+    "description": "使用卷积应用提供的脉冲响应。"
+  },
+  "funVoiceChanger": {
+    "description": "用可调整的预设把你的声音变成角色：音高校正、低沉、机器人、电台等。"
+  },
+  "inputSwitch": {
+    "name": "输入切换器",
+    "description": "用交叉淡化在输入 A 和 B 之间选择。"
+  },
+  "outputSwitch": {
+    "name": "输出切换器",
+    "description": "把一路输入送往输出 A 或 B，例如耳机或 OBS 的虚拟输入。"
+  },
+  "instrument": {
+    "description": "用屏幕键盘、MIDI 键盘或脚本，演奏已安装的 VST 乐器。"
+  },
+  "meter": {
+    "description": "检查峰值、RMS、削波和衰减遥测数据。"
+  },
+  "mixer": {
+    "description": "合并明确的上游音频源，并设置每个输入的电平。"
+  },
+  "mute": {
+    "description": "让一条分支静音或恢复，同时保留它的路由。"
+  },
+  "networkReceive": {
+    "name": "网络接收",
+    "description": "接收来自你网络中另一台电脑的 AudioRouter 音频流。"
+  },
+  "networkSend": {
+    "name": "网络发送",
+    "description": "通过 UDP 把一条分支的音频发送到另一台运行 AudioRouter 的电脑。"
+  },
+  "physicalInput": {
+    "description": "引入所选的麦克风或其他 Windows 采集端点。"
+  },
+  "physicalOutput": {
+    "description": "把路由渲染到所选的 Windows 音频输出。"
+  },
+  "plugin": {
+    "description": "在隔离的工作进程中托管已安装的 VST3 或 VST2 效果器，64 位或 32 位均可。"
+  },
+  "recorder": {
+    "description": "把一条路由分支录制为 WAV、FLAC 或 MP3。"
+  },
+  "testSignal": {
+    "name": "测试信号",
+    "description": "生成受控的音调，用来检查路由及其电平。"
+  },
+  "timeShift": {
+    "description": "暂停、后退或前进跳转，并借助有限的缓冲区回到实时音频。"
   }
 }

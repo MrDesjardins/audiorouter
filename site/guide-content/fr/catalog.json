@@ -1,5 +1,135 @@
 {
   "gate": {
     "description": "Atténue l’audio sous un seuil tout en préservant le cheminement voulu du signal."
+  },
+  "bassTreble": {
+    "description": "Ajuste les plateaux des graves et des aigus avec des commandes simples."
+  },
+  "compressor": {
+    "description": "Contrôle les crêtes et uniformise le niveau avec le seuil, le ratio, les temps de réaction et la compensation."
+  },
+  "declick": {
+    "description": "Répare les transitoires de clics et de craquements."
+  },
+  "dehum": {
+    "description": "Réduit le ronflement du secteur et ses harmoniques à 50 ou 60 Hz."
+  },
+  "delay": {
+    "name": "Retard",
+    "description": "Ajoute un retard maîtrisé de 0 à 1 000 ms."
+  },
+  "denoise": {
+    "description": "Apprend un profil de bruit et réduit le bruit de fond constant."
+  },
+  "gain": {
+    "description": "Règle un gain précis en décibels."
+  },
+  "graphicEq": {
+    "description": "Règle dix bandes d’égaliseur graphique familières."
+  },
+  "limiter": {
+    "description": "Fixe un plafond de crête d’échantillon avec anticipation."
+  },
+  "parametricEq": {
+    "name": "Égaliseur paramétrique",
+    "description": "Façonne jusqu’à seize bandes activées avec des filtres en plateau, passe-bande et coupe-bande."
+  },
+  "pitch": {
+    "description": "Décale la hauteur en demi-tons et en cents dans un processeur en flux continu."
+  },
+  "spectralGate": {
+    "description": "Apprend un plancher de bruit par fréquence et atténue les bandes qui restent en dessous."
+  },
+  "speechDenoise": {
+    "description": "Réduit le bruit par un traitement spectral adapté à la parole."
+  },
+  "volume": {
+    "description": "Règle un niveau simple de 0 à 200 %."
+  },
+  "firFilter": {
+    "description": "Applique par convolution une réponse impulsionnelle fournie."
+  },
+  "mute": {
+    "description": "Coupe ou rétablit le son d’une branche en conservant sa route."
+  },
+  "inputSwitch": {
+    "name": "Sélecteur d’entrée",
+    "description": "Choisit entre l’entrée A et l’entrée B avec un fondu enchaîné."
+  },
+  "outputSwitch": {
+    "name": "Sélecteur de sortie",
+    "description": "Envoie une entrée vers la sortie A ou B, par exemple un casque ou une entrée virtuelle d’OBS."
+  },
+  "duck": {
+    "description": "Baisse une source cible en réponse au niveau d’un autre nœud ou à une phase de jeu prise en charge."
+  },
+  "timeShift": {
+    "description": "Met en pause, saute en arrière ou en avant et revient à l’audio en direct grâce à un tampon limité."
+  },
+  "mixer": {
+    "description": "Combine des sources explicitement connectées en amont et règle le niveau de chaque entrée."
+  },
+  "meter": {
+    "description": "Inspecte la crête, le RMS, l’écrêtage et la télémétrie de réduction."
+  },
+  "funVoiceChanger": {
+    "description": "Transforme votre voix en personnage avec des préréglages ajustables : correction de hauteur, voix grave, robot, radio et plus encore."
+  },
+  "physicalInput": {
+    "name": "Périphérique d’entrée",
+    "description": "Amène un microphone choisi ou un autre point de terminaison de capture Windows."
+  },
+  "applicationCapture": {
+    "name": "Capture d’application",
+    "description": "Capture l’audio de l’arborescence de processus d’une application en cours d’exécution choisie."
+  },
+  "endpointLoopback": {
+    "name": "Bouclage de sortie",
+    "description": "Capture le son diffusé vers un point de terminaison de sortie choisi."
+  },
+  "testSignal": {
+    "name": "Signal de test",
+    "description": "Génère une tonalité contrôlée pour vérifier une route et ses niveaux."
+  },
+  "audioFile": {
+    "name": "Fichier audio",
+    "description": "Joue dans une session de l’audio WAV ou MP3 importé, avec bouclage facultatif."
+  },
+  "soundboard": {
+    "description": "Joue à la demande de courts sons WAV ou MP3 depuis des boutons, des raccourcis clavier, un Stream Deck ou l’API."
+  },
+  "networkReceive": {
+    "name": "Réception réseau",
+    "description": "Reçoit un flux audio AudioRouter d’un autre ordinateur de votre réseau."
+  },
+  "physicalOutput": {
+    "name": "Périphérique de sortie",
+    "description": "Diffuse une route vers une sortie audio Windows choisie."
+  },
+  "recorder": {
+    "name": "Enregistreur",
+    "description": "Enregistre une branche de la route en WAV, FLAC ou MP3."
+  },
+  "networkSend": {
+    "name": "Envoi réseau",
+    "description": "Envoie l’audio d’une branche vers un autre ordinateur AudioRouter en UDP."
+  },
+  "plugin": {
+    "name": "Plugin VST",
+    "description": "Héberge un effet VST3 ou VST2 installé, 64 bits ou 32 bits, dans un worker isolé."
+  },
+  "instrument": {
+    "description": "Joue un instrument VST installé depuis le clavier à l’écran, un clavier MIDI ou un script."
+  },
+  "virtualRenderSource": {
+    "name": "Entrée de câble",
+    "description": "Amène dans le graphe le flux de lecture d’une application depuis un câble AudioRouter installé."
+  },
+  "virtualCaptureSink": {
+    "name": "Sortie de câble",
+    "description": "Livre une branche du graphe à un câble AudioRouter installé pour qu’une autre application l’enregistre."
+  },
+  "group": {
+    "description": "Étiquette et organise des zones de votre canevas."
   }
 }

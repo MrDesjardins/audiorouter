@@ -36,5 +36,709 @@
       "title": "Tous les réglages",
       "description": "Une visite silencieuse du panneau Propriétés de la Porte de bruit / expandeur. Elle fait défiler tous les réglages, puis revient en haut."
     }
+  },
+  "bassTreble": {
+    "bassTreble-demo": {
+      "title": "Graves",
+      "description": "Les Graves passent de 0 dB à −12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’outil Graves et aigus. Atténue les basses fréquences."
+    },
+    "bassTreble--bassDb": {
+      "title": "Graves",
+      "description": "Les Graves passent de 0 dB à −12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’outil Graves et aigus. Atténue les basses fréquences."
+    },
+    "bassTreble--trebleDb": {
+      "title": "Aigus",
+      "description": "Les Aigus passent de 0 dB à −12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’outil Graves et aigus. Réduit la brillance."
+    },
+    "bassTreble--bassFrequencyHz": {
+      "title": "Fréquence des graves",
+      "description": "La Fréquence des graves passe de 500 Hz à 160 Hz environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’outil Graves et aigus. Garde le réglage plus bas dans le spectre."
+    },
+    "bassTreble--trebleFrequencyHz": {
+      "title": "Fréquence des aigus",
+      "description": "La Fréquence des aigus passe de 1 500 Hz à 5 000 Hz environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’outil Graves et aigus. Garde le réglage dans les fréquences plus hautes."
+    },
+    "bassTreble-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’outil Graves et aigus. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "compressor": {
+    "compressor-demo": {
+      "title": "Seuil",
+      "description": "Le Seuil passe de −18 dBFS à −60 dBFS environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Des valeurs plus basses compressent une plus grande partie du signal."
+    },
+    "compressor--thresholdDb": {
+      "title": "Seuil",
+      "description": "Le Seuil passe de −35 dBFS à −60 dBFS environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Des valeurs plus basses compressent une plus grande partie du signal."
+    },
+    "compressor--ratio": {
+      "title": "Ratio",
+      "description": "Le Ratio passe de 3:1 à 8:1 environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Applique une réduction de niveau plus forte."
+    },
+    "compressor--attackMs": {
+      "title": "Attaque",
+      "description": "L’Attaque passe de 10 ms à 100 ms environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Rend l’enclenchement plus lent."
+    },
+    "compressor--releaseMs": {
+      "title": "Relâchement",
+      "description": "Le Relâchement passe de 150 ms à 600 ms environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Rend le retour plus lent."
+    },
+    "compressor--kneeDb": {
+      "title": "Coude",
+      "description": "Le Coude passe de 6 dB à 18 dB environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Fait commencer la compression plus progressivement autour de la limite."
+    },
+    "compressor--makeupDb": {
+      "title": "Gain de compensation",
+      "description": "Le Gain de compensation passe de 0 dB à 24 dB environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Compresseur. Rend la sortie compressée plus forte."
+    },
+    "compressor-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Compresseur. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "declick": {
+    "declick-demo": {
+      "title": "Seuil",
+      "description": "Le Seuil passe de 50 % à 0 % environ trois secondes après le début, pendant qu’un léger souffle ponctué de clics secs passe dans le Suppresseur de craquements. Détecte des clics plus discrets."
+    },
+    "declick--thresholdPercent": {
+      "title": "Seuil",
+      "description": "Le Seuil passe de 50 % à 0 % environ trois secondes après le début, pendant qu’un léger souffle ponctué de clics secs passe dans le Suppresseur de craquements. Détecte des clics plus discrets."
+    },
+    "declick-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Suppresseur de craquements. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "dehum": {
+    "dehum-demo": {
+      "title": "Fréquence du secteur",
+      "description": "La Fréquence du secteur passe de 60 Hz à 45 Hz environ trois secondes après le début, pendant qu’une voix de test sur un ronflement du secteur à 50 Hz passe dans le Suppresseur de ronflement. Déplace la série vers le bas."
+    },
+    "dehum--frequencyHz": {
+      "title": "Fréquence du secteur",
+      "description": "La Fréquence du secteur passe de 60 Hz à 45 Hz environ trois secondes après le début, pendant qu’une voix de test sur un ronflement du secteur à 50 Hz passe dans le Suppresseur de ronflement. Déplace la série vers le bas."
+    },
+    "dehum--amountPercent": {
+      "title": "Intensité",
+      "description": "L’Intensité passe de 50 % à 0 % environ trois secondes après le début, pendant qu’une voix de test sur un ronflement du secteur à 50 Hz passe dans le Suppresseur de ronflement. Se rapproche exactement du gain unitaire à 0 %."
+    },
+    "dehum--harmonics": {
+      "title": "Harmoniques",
+      "description": "Les Harmoniques passe de 4 à 1 environ trois secondes après le début, pendant qu’une voix de test sur un ronflement à 50 Hz et ses harmoniques passe dans le Suppresseur de ronflement. Limite le traitement à moins de composantes du ronflement."
+    },
+    "dehum-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Suppresseur de ronflement. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "delay": {
+    "delay-demo": {
+      "title": "Retard",
+      "description": "Le Retard passe de 0 ms à 1 000 ms environ trois secondes après le début, pendant qu’une boucle de batterie simple passe dans l’outil Synchronisation (retard). Décale le son plus tard."
+    },
+    "delay--delayMs": {
+      "title": "Retard",
+      "description": "Le Retard passe de 0 ms à 1 000 ms environ trois secondes après le début, pendant qu’une boucle de batterie simple passe dans l’outil Synchronisation (retard). Décale le son plus tard."
+    },
+    "delay-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’outil Synchronisation (retard). Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "denoise": {
+    "denoise-demo": {
+      "title": "Réduction",
+      "description": "La Réduction passe de 70 % à 0 % environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Réduction du bruit. Conserve davantage du son d’origine."
+    },
+    "denoise--reductionPercent": {
+      "title": "Réduction",
+      "description": "La Réduction passe de 70 % à 0 % environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Réduction du bruit. Conserve davantage du son d’origine."
+    },
+    "denoise--floorPercent": {
+      "title": "Bruit résiduel",
+      "description": "Le Bruit résiduel passe de 10 % à 60 % environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Réduction du bruit. Conserve davantage de fond et peut sonner plus naturel."
+    },
+    "denoise--learning": {
+      "title": "Apprendre le bruit",
+      "description": "Apprendre le bruit est activé environ trois secondes après le début, pendant qu’un léger souffle de fond passe dans la Réduction du bruit. Ne lancez l’apprentissage que lorsque le fond indésirable est présent."
+    },
+    "denoise-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Réduction du bruit. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "gain": {
+    "gain-demo": {
+      "title": "Gain",
+      "description": "Le Gain passe de 0 dB à −60 dB environ trois secondes après le début, pendant qu’un signal de 220 Hz qui alterne entre faible et fort passe dans le Gain. Plus les valeurs sont négatives, plus la sortie est faible."
+    },
+    "gain--gainDb": {
+      "title": "Gain",
+      "description": "Le Gain passe de 0 dB à −12 dB environ trois secondes après le début, pendant qu’un signal de 220 Hz qui alterne entre faible et fort passe dans le Gain. Plus les valeurs sont négatives, plus la sortie est faible."
+    },
+    "gain-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Gain. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "graphicEq": {
+    "graphicEq--band0Db": {
+      "title": "31.5 Hz",
+      "description": "La bande 31,5 Hz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. N’amplifiez que si votre source contient des sous-graves propres et que vos haut-parleurs peuvent les reproduire."
+    },
+    "graphicEq--band1Db": {
+      "title": "63 Hz",
+      "description": "La bande 63 Hz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Ajoutez-en un peu quand une source propre manque de fond dans le bas."
+    },
+    "graphicEq--band2Db": {
+      "title": "125 Hz",
+      "description": "La bande 125 Hz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Ajoutez-en un peu si une voix ou un instrument pris de près paraît trop maigre."
+    },
+    "graphicEq--band3Db": {
+      "title": "250 Hz",
+      "description": "La bande 250 Hz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Amplifiez doucement quand une source manque de corps et paraît petite."
+    },
+    "graphicEq--band4Db": {
+      "title": "500 Hz",
+      "description": "La bande 500 Hz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Amplifiez modérément si le corps a disparu après d’autres coupes."
+    },
+    "graphicEq-demo": {
+      "title": "1 kHz",
+      "description": "La bande 1 kHz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Ajoutez-en un peu si le médium paraît lointain après l’égalisation des niveaux."
+    },
+    "graphicEq--band5Db": {
+      "title": "1 kHz",
+      "description": "La bande 1 kHz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Ajoutez-en un peu si le médium paraît lointain après l’égalisation des niveaux."
+    },
+    "graphicEq--band6Db": {
+      "title": "2 kHz",
+      "description": "La bande 2 kHz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Amplifiez doucement quand la voix est claire mais que l’articulation est noyée."
+    },
+    "graphicEq--band7Db": {
+      "title": "4 kHz",
+      "description": "La bande 4 kHz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Ajoutez-en un peu quand la parole manque de présence face au bruit de fond."
+    },
+    "graphicEq--band8Db": {
+      "title": "8 kHz",
+      "description": "La bande 8 kHz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Amplifiez avec subtilité si une source propre paraît terne et manque d’éclat."
+    },
+    "graphicEq--band9Db": {
+      "title": "16 kHz",
+      "description": "La bande 16 kHz passe de 0 dB à 12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur graphique. Une toute petite amplification peut ajouter de l’air à une source propre et pleine bande."
+    },
+    "graphicEq-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Égaliseur graphique. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "limiter": {
+    "limiter-demo": {
+      "title": "Plafond",
+      "description": "Le Plafond passe de −1 dBFS à −12 dBFS environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Limiteur. Laisse plus de marge."
+    },
+    "limiter--ceilingDb": {
+      "title": "Plafond",
+      "description": "Le Plafond passe de −10 dBFS à −12 dBFS environ trois secondes après le début, pendant qu’une boucle de batterie simple passe dans le Limiteur. Laisse plus de marge."
+    },
+    "limiter--lookaheadMs": {
+      "title": "Anticipation",
+      "description": "L’Anticipation passe de 5 ms à 10 ms environ trois secondes après le début, pendant qu’une boucle de batterie simple passe dans le Limiteur. Ajoute plus d’anticipation et de retard."
+    },
+    "limiter--releaseMs": {
+      "title": "Relâchement",
+      "description": "Le Relâchement passe de 100 ms à 600 ms environ trois secondes après le début, pendant qu’une boucle de batterie simple passe dans le Limiteur. Rend le retour plus lent."
+    },
+    "limiter-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Limiteur. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "parametricEq": {
+    "parametricEq--band0Enabled": {
+      "title": "Bande activée · bande 1",
+      "description": "Bande activée · bande 1 est désactivée environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Désactivée, elle retire sa contribution au traitement."
+    },
+    "parametricEq--band0Type": {
+      "title": "Type de filtre · bande 1",
+      "description": "Type de filtre · bande 1 passe de Cloche/Bande à Passe-bas environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Forme du filtre sélectionné."
+    },
+    "parametricEq-demo": {
+      "title": "Fréquence · bande 1",
+      "description": "Fréquence · bande 1 passe de 1 000 Hz à 20 Hz environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Déplace le filtre vers un contenu plus grave."
+    },
+    "parametricEq--band0FrequencyHz": {
+      "title": "Fréquence · bande 1",
+      "description": "Fréquence · bande 1 passe de 1 000 Hz à 20 Hz environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Déplace le filtre vers un contenu plus grave."
+    },
+    "parametricEq--band0Q": {
+      "title": "Q · bande 1",
+      "description": "Q · bande 1 passe de 1 à 8 environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Rétrécit les filtres en cloche, coupe-bande et passe-bande ; peut augmenter la résonance des filtres passe-haut ou passe-bas."
+    },
+    "parametricEq--band0GainDb": {
+      "title": "Gain · bande 1",
+      "description": "Gain · bande 1 passe de 9 dB à −12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Atténue leur zone concernée."
+    },
+    "parametricEq--other-bands": {
+      "title": "Autres bandes",
+      "description": "Les bandes 2 à 16 fonctionnent comme la bande 1 ; seule la bande 1 est donc enregistrée réglage par réglage. Environ trois secondes après le début, une deuxième bande est ajoutée en double-cliquant sur le graphique à l’endroit voulu (le bouton Ajouter un point en ajoute une à 1 000 Hz à la place), puis réglée sur une atténuation de 9 dB à 5 000 Hz. La bande 1 garde son amplification de 9 dB à 1 000 Hz : vous entendez donc les deux bandes en même temps pendant qu’un bruit rose constant passe dans l’Égaliseur avancé. Le panneau appelle chaque bande un point : choisissez-en un dans Sélectionner un point pour modifier son filtre, sa fréquence, son gain et son Q."
+    },
+    "parametricEq-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Égaliseur avancé. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "pitch": {
+    "pitch-demo": {
+      "title": "Demi-tons",
+      "description": "Les Demi-tons passent de 0 à −12 environ trois secondes après le début, pendant qu’un signal qui monte par paliers de 220 Hz à 1 760 Hz passe dans la Transposition. Abaisse la hauteur."
+    },
+    "pitch--semitones": {
+      "title": "Demi-tons",
+      "description": "Les Demi-tons passent de 0 à −12 environ trois secondes après le début, pendant qu’un signal qui monte par paliers de 220 Hz à 1 760 Hz passe dans la Transposition. Abaisse la hauteur."
+    },
+    "pitch--cents": {
+      "title": "Réglage fin",
+      "description": "Le Réglage fin passe de 0 cent à 70 cents environ trois secondes après le début, pendant qu’un signal qui monte par paliers de 220 Hz à 1 760 Hz passe dans la Transposition. Élève légèrement la hauteur."
+    },
+    "pitch-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Transposition. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "spectralGate": {
+    "spectralGate-demo": {
+      "title": "Seuil au-dessus du bruit",
+      "description": "Le Seuil au-dessus du bruit passe de 3 dB à −20 dB environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Porte spectrale. Laisse passer davantage de zones de fréquences."
+    },
+    "spectralGate--thresholdDb": {
+      "title": "Seuil au-dessus du bruit",
+      "description": "Le Seuil au-dessus du bruit passe de 3 dB à −20 dB environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Porte spectrale. Laisse passer davantage de zones de fréquences."
+    },
+    "spectralGate--reductionDb": {
+      "title": "Réduction",
+      "description": "La Réduction passe de 40 dB à 10 dB environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Porte spectrale. Garde davantage de son dans les zones bloquées."
+    },
+    "spectralGate--learning": {
+      "title": "Apprendre le bruit",
+      "description": "Apprendre le bruit est activé environ trois secondes après le début, pendant qu’un léger souffle de fond passe dans la Porte spectrale. Ne lancez l’apprentissage que lorsque le fond indésirable est présent."
+    },
+    "spectralGate-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Porte spectrale. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "speechDenoise": {
+    "speechDenoise-demo": {
+      "title": "Intensité",
+      "description": "L’Intensité passe de 70 % à 0 % environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Réduction du bruit de fond de la voix. Conserve davantage du signal d’origine."
+    },
+    "speechDenoise--strengthPercent": {
+      "title": "Intensité",
+      "description": "L’Intensité passe de 70 % à 0 % environ trois secondes après le début, pendant qu’une voix de test bourdonnante sur un souffle de fond passe dans la Réduction du bruit de fond de la voix. Conserve davantage du signal d’origine."
+    },
+    "speechDenoise-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Réduction du bruit de fond de la voix. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "volume": {
+    "volume-demo": {
+      "title": "Volume",
+      "description": "Le Volume passe de 100 % à 0 % environ trois secondes après le début, pendant qu’un signal de 220 Hz qui alterne entre faible et fort passe dans le Volume. 0 % coupe le son de cette sortie."
+    },
+    "volume--percent": {
+      "title": "Volume",
+      "description": "Le Volume passe de 100 % à 0 % environ trois secondes après le début, pendant qu’un signal de 220 Hz qui alterne entre faible et fort passe dans le Volume. 0 % coupe le son de cette sortie."
+    },
+    "volume-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Volume. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "applicationCapture": {
+    "applicationCapture-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Capture d’application. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "audioFile": {
+    "audioFile-demo": {
+      "title": "Boucle",
+      "description": "La Boucle est activée environ trois secondes après le début, pendant que le Fichier audio joue un fichier de tonalité préparé. Répète l’audio importé lorsqu’il arrive à la fin. L’extrait est plus court que le fichier : vous n’entendrez donc pas le redémarrage."
+    },
+    "audioFile-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Fichier audio. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "duck": {
+    "duck-demo": {
+      "title": "Niveau de déclenchement",
+      "description": "Le Niveau de déclenchement passe de −35 dBFS à −80 dBFS environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans l’Atténuation automatique. S’active pour un déclencheur plus faible, éventuellement le bruit de la pièce."
+    },
+    "duck--amountDb": {
+      "title": "Intensité",
+      "description": "L’Intensité passe de 6 dB à 0 dB environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans l’Atténuation automatique. La garde plus proche du niveau normal ; 0 dB n’applique aucune baisse."
+    },
+    "duck--attackMs": {
+      "title": "Attaque",
+      "description": "L’Attaque passe de 20 ms à 100 ms environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans l’Atténuation automatique. Rend l’enclenchement plus lent."
+    },
+    "duck--holdMs": {
+      "title": "Maintien",
+      "description": "Le Maintien passe de 300 ms à 600 ms environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans l’Atténuation automatique. Comble des pauses plus longues."
+    },
+    "duck--releaseMs": {
+      "title": "Relâchement",
+      "description": "Le Relâchement passe de 500 ms à 600 ms environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans l’Atténuation automatique. Rend le retour plus lent."
+    },
+    "duck-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Atténuation automatique. Elle fait défiler tous les réglages, puis revient en haut."
+    },
+    "duck--game": {
+      "title": "Déclencheur Manche Siege",
+      "description": "Un aperçu silencieux du déclencheur Manche Siege : choisissez quelles parties d’un match de Siege baissent le son. Pour l’entendre à l’œuvre, il faut des données de jeu en direct d’un match en cours ; cet extrait n’a donc pas d’audio."
+    },
+    "duck--level": {
+      "title": "Déclenché par un autre nœud",
+      "description": "Un aperçu silencieux du réglage Déclenché par : choisissez un autre nœud de la même session, par exemple votre voix traitée, dont le niveau baisse ce son. Pour l’entendre à l’œuvre, il faut que cette seconde source joue ; cet extrait n’a donc pas d’audio."
+    }
+  },
+  "endpointLoopback": {
+    "endpointLoopback-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Bouclage de sortie. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "firFilter": {
+    "firFilter-demo": {
+      "title": "Dosage de l’effet",
+      "description": "Le Dosage de l’effet passe de 100 % à 0 % environ trois secondes après le début, pendant qu’un bruit rose constant passe dans le Filtre FIR. Inclut davantage de son sec."
+    },
+    "firFilter--gainDb": {
+      "title": "Gain de sortie",
+      "description": "Le Gain de sortie passe de 0 dB à −12 dB environ trois secondes après le début, pendant qu’un bruit rose constant passe dans le Filtre FIR. Des valeurs plus négatives la rendent plus faible."
+    },
+    "firFilter-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Filtre FIR. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "funVoiceChanger": {
+    "funVoiceChanger--preset": {
+      "title": "Préréglage",
+      "description": "Le Préréglage passe de Personnalisé à Robot environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. La voix de départ. En choisir une écrit d’un coup tous ses réglages."
+    },
+    "funVoiceChanger-demo": {
+      "title": "Porte de bruit",
+      "description": "La Porte de bruit passe de −90 dBFS à −20 dBFS environ trois secondes après le début, pendant qu’une courte voix de test bourdonnante passe dans le Transformateur de voix. Ignore davantage le bruit de la pièce et du clavier."
+    },
+    "funVoiceChanger--correctEnabled": {
+      "title": "Correction de hauteur",
+      "description": "La Correction de hauteur est désactivée environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. La voix garde sa propre hauteur."
+    },
+    "funVoiceChanger--key": {
+      "title": "Tonalité",
+      "description": "La Tonalité passe de C à C♯ environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. La tonalité de la gamme de correction."
+    },
+    "funVoiceChanger--scale": {
+      "title": "Gamme",
+      "description": "La Gamme passe de Majeur à Chromatique environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Les notes que la correction peut utiliser."
+    },
+    "funVoiceChanger--retuneMs": {
+      "title": "Vitesse de correction",
+      "description": "La Vitesse de correction passe de 50 ms à 150 ms environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Correction plus lente et plus naturelle."
+    },
+    "funVoiceChanger--humanizePercent": {
+      "title": "Humanisation",
+      "description": "L’Humanisation passe de 0 % à 80 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Les notes longues gardent un vibrato plus naturel."
+    },
+    "funVoiceChanger--shiftEnabled": {
+      "title": "Hauteur et formant",
+      "description": "Hauteur et formant est désactivé environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. La voix garde sa hauteur et son ampleur."
+    },
+    "funVoiceChanger--pitchSemitones": {
+      "title": "Hauteur",
+      "description": "La Hauteur passe de 7 st à −7 st environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Voix plus grave ; −12 correspond à une octave vers le bas."
+    },
+    "funVoiceChanger--pitchCents": {
+      "title": "Réglage fin de la hauteur",
+      "description": "Le Réglage fin de la hauteur passe de 0 cent à 70 cents environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Légèrement plus aigu."
+    },
+    "funVoiceChanger--formantSemitones": {
+      "title": "Formant",
+      "description": "Le Formant passe de 3 st à −4 st environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Voix plus grande, plus sombre."
+    },
+    "funVoiceChanger--ringEnabled": {
+      "title": "Modulateur en anneau",
+      "description": "Le Modulateur en anneau est désactivé environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Pas de modulation en anneau."
+    },
+    "funVoiceChanger--ringHz": {
+      "title": "Fréquence de modulation en anneau",
+      "description": "La Fréquence de modulation en anneau passe de 70 Hz à 160 Hz environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Son de cloche, extraterrestre."
+    },
+    "funVoiceChanger--ringDepthPercent": {
+      "title": "Profondeur de modulation en anneau",
+      "description": "La Profondeur de modulation en anneau passe de 70 % à 20 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Davantage de voix normale."
+    },
+    "funVoiceChanger--crushEnabled": {
+      "title": "Réduction de résolution",
+      "description": "La Réduction de résolution est désactivée environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Son propre."
+    },
+    "funVoiceChanger--crushBits": {
+      "title": "Bits",
+      "description": "Bits passe de 6 à 12 environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Plus propre ; 16 est propre."
+    },
+    "funVoiceChanger--crushDownsample": {
+      "title": "Sous-échantillonnage",
+      "description": "Le Sous-échantillonnage passe de 4 à 12 environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Son lo-fi, étouffé et avec repliement."
+    },
+    "funVoiceChanger--driveEnabled": {
+      "title": "Saturation",
+      "description": "La Saturation est désactivée environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Pas de distorsion."
+    },
+    "funVoiceChanger--drivePercent": {
+      "title": "Niveau de saturation",
+      "description": "Le Niveau de saturation passe de 45 % à 80 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Plus de distorsion."
+    },
+    "funVoiceChanger--whisperPercent": {
+      "title": "Chuchotement",
+      "description": "Le Chuchotement passe de 0 % à 85 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Chuchotement plus soufflé."
+    },
+    "funVoiceChanger--toneEnabled": {
+      "title": "Timbre",
+      "description": "Le Timbre est désactivé environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Toute la plage."
+    },
+    "funVoiceChanger--lowCutHz": {
+      "title": "Coupe-bas",
+      "description": "Le Coupe-bas passe de 20 Hz à 350 Hz environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Son plus mince."
+    },
+    "funVoiceChanger--highCutHz": {
+      "title": "Coupe-haut",
+      "description": "Le Coupe-haut passe de 20 000 Hz à 3 000 Hz environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Son plus terne, plus étouffé."
+    },
+    "funVoiceChanger--peakHz": {
+      "title": "Fréquence du pic",
+      "description": "La Fréquence du pic passe de 1 000 Hz à 2 500 Hz environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Caractère plus brillant, plus mince."
+    },
+    "funVoiceChanger--peakDb": {
+      "title": "Pic",
+      "description": "Le Pic passe de 9 dB à −12 dB environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Coupe cette fréquence."
+    },
+    "funVoiceChanger--modEnabled": {
+      "title": "Modulation",
+      "description": "La Modulation est désactivée environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Pas de modulation."
+    },
+    "funVoiceChanger--modType": {
+      "title": "Type de modulation",
+      "description": "Le Type de modulation passe de Chorus à Flanger environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Le chorus double la voix ; le flanger la balaie."
+    },
+    "funVoiceChanger--modRateHz": {
+      "title": "Vitesse",
+      "description": "La Vitesse passe de 0,5 Hz à 5 Hz environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Ondulation plus rapide."
+    },
+    "funVoiceChanger--modDepthPercent": {
+      "title": "Profondeur",
+      "description": "La Profondeur passe de 60 % à 15 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Effet plus subtil."
+    },
+    "funVoiceChanger--modFeedbackPercent": {
+      "title": "Réinjection",
+      "description": "La Réinjection passe de 0 % à 70 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Balayages résonnants, métalliques."
+    },
+    "funVoiceChanger--spaceEnabled": {
+      "title": "Espace",
+      "description": "L’Espace est désactivé environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Voix sèche."
+    },
+    "funVoiceChanger--spaceSizePercent": {
+      "title": "Taille de la pièce",
+      "description": "La Taille de la pièce passe de 50 % à 85 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Espace plus grand, plus lointain."
+    },
+    "funVoiceChanger--spaceDecayMs": {
+      "title": "Durée de l’écho",
+      "description": "La Durée de l’écho passe de 1 000 ms à 3 000 ms environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Écho plus long."
+    },
+    "funVoiceChanger--spaceLevelPercent": {
+      "title": "Niveau de l’écho",
+      "description": "Le Niveau de l’écho passe de 40 % à 75 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Plus d’écho."
+    },
+    "funVoiceChanger--mixPercent": {
+      "title": "Mélange",
+      "description": "Le Mélange passe de 100 % à 30 % environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Davantage de votre voix normale ; 0 % signifie inchangé."
+    },
+    "funVoiceChanger--outputDb": {
+      "title": "Sortie",
+      "description": "La Sortie passe de 0 dB à −12 dB environ trois secondes après le début, pendant qu’une voix de test dont la hauteur monte et descend passe dans le Transformateur de voix. Plus faible."
+    },
+    "funVoiceChanger-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Transformateur de voix. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "group": {
+    "group-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Groupe visuel. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "inputSwitch": {
+    "inputSwitch-demo": {
+      "title": "Entrée active",
+      "description": "L’Entrée active passe de A à B environ trois secondes après le début, pendant que l’entrée A transporte un son grave de 110 Hz et l’entrée B un son aigu de 880 Hz. Le port explicitement câblé qui s’entend."
+    },
+    "inputSwitch--fade": {
+      "title": "Vitesse de commutation",
+      "description": "La Vitesse de commutation passe de Normal à Lent environ trois secondes après le début, pendant que l’entrée A transporte un son grave de 110 Hz et l’entrée B un son aigu de 880 Hz. Durée de la transition à puissance égale entre les entrées."
+    },
+    "inputSwitch-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Sélecteur d’entrée. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "instrument": {
+    "instrument-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Instrument. Elle choisit un périphérique MIDI sous Les notes viennent de, joue les touches à l’écran avec Entrée, un pointeur et Espace, puis utilise Arrêter toutes les notes. Relâchez la touche ou déplacez le focus ailleurs pour terminer une note. L’enregistrement ne joue pas un vrai instrument."
+    }
+  },
+  "meter": {
+    "meter-demo": {
+      "title": "Niveau en direct",
+      "description": "Un son de 220 Hz qui alterne entre faible et fort passe dans le Vumètre. Regardez les mesures monter et descendre avec lui."
+    },
+    "meter-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Vumètre. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "mixer": {
+    "mixer-demo": {
+      "title": "Volume d’entrée",
+      "description": "Le Volume d’entrée passe de 100 % à 0 % environ trois secondes après le début, pendant qu’un accord à deux notes de 110 Hz et 880 Hz passe dans le Mélangeur. Le baisse ; 0 % supprime sa contribution."
+    },
+    "mixer-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Mélangeur. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "mute": {
+    "mute-demo": {
+      "title": "Muet",
+      "description": "Muet est activé environ trois secondes après le début, pendant qu’un son de 220 Hz qui alterne entre faible et fort passe dans la Coupure du son. Activé, il envoie du silence depuis cet outil."
+    },
+    "mute-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Coupure du son. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "networkReceive": {
+    "networkReceive-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Réception réseau, avec un exemple de clé d’appairage et la note sur l’audio chiffré. Mettez à jour les deux pairs ensemble. Cet enregistrement de configuration ne démontre pas un flux réseau en direct."
+    }
+  },
+  "networkSend": {
+    "networkSend-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Envoi réseau, avec un exemple de clé d’appairage et la note sur l’audio chiffré. Mettez à jour les deux pairs ensemble. Cet enregistrement de configuration ne démontre pas un flux réseau en direct."
+    }
+  },
+  "outputSwitch": {
+    "outputSwitch-demo": {
+      "title": "Sortie active",
+      "description": "La Sortie active passe de A à B environ trois secondes après le début, pendant qu’un son grave de 110 Hz passe dans le Sélecteur de sortie. Le port de sortie qui reçoit l’audio. Vous écoutez la sortie A : le son s’arrête donc quand le sélecteur passe à B."
+    },
+    "outputSwitch-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Sélecteur de sortie. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "physicalInput": {
+    "physicalInput-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Périphérique d’entrée. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "physicalOutput": {
+    "physicalOutput-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Périphérique de sortie. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "plugin": {
+    "plugin-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Plugin. Elle montre les choix de récupération, active brièvement Autoriser l’audio inchangé, puis ajoute et retire une entrée sidechain VST3 avant de revenir en haut. Le déclencheur sidechain se connecte sur le canevas et n’est pas mélangé au signal principal. Aucun plugin n’est chargé et aucun audio n’est traité dans cet enregistrement de configuration."
+    }
+  },
+  "recorder": {
+    "recorder-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Enregistreur. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "soundboard": {
+    "soundboard--slot1Caption": {
+      "title": "Légende · bouton 1",
+      "description": "La Légende · bouton 1 est réglée sur « Bright tone » environ trois secondes après le début. Le changement n’a pas de son propre ; cet extrait est donc silencieux. Le nom affiché sur le bouton. Quand elle est vide, le nom de fichier du son est utilisé."
+    },
+    "soundboard-demo": {
+      "title": "Niveau · bouton 1",
+      "description": "Le Niveau · bouton 1 passe de 0 dB à −24 dB environ trois secondes après le début, pendant que la Boîte à sons joue un fichier de tonalité préparé. Le son joue plus faiblement."
+    },
+    "soundboard--slot1Mode": {
+      "title": "À l'appui · bouton 1",
+      "description": "À l'appui · bouton 1 est réglé sur Activer/désactiver environ trois secondes après le début. Le changement n’a pas de son propre ; cet extrait est donc silencieux. Lire une fois (un second appui le relance), Boucler, Activer/désactiver, ou Lire tant que le bouton est maintenu. Pour Lire tant que le bouton est maintenu, gardez le bouton de la souris, Espace ou Entrée enfoncé ; relâchez-le pour arrêter. Déplacer le focus ailleurs relâche aussi un son maintenu."
+    },
+    "soundboard--other-buttons": {
+      "title": "Autres boutons",
+      "description": "Les boutons 2 à 9 ont les mêmes commandes Légende, Niveau et À l'appui que le bouton 1. Cet extrait de configuration silencieux change la légende du bouton 2 en Applaudissements, baisse son niveau à -12 dB et choisit Boucler (appuyez de nouveau pour arrêter), puis revient en haut. L’enregistrement Niveau séparé vous permet d’entendre le changement de niveau avec le moteur de production. Déposez un WAV ou un MP3 sur un bouton pour remplacer son son, ou sur la carte ou les Propriétés pour remplir le prochain bouton libre."
+    },
+    "soundboard-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Boîte à sons. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "testSignal": {
+    "testSignal-demo": {
+      "title": "Fréquence du signal",
+      "description": "La Fréquence du signal passe de 440 Hz à 880 Hz environ trois secondes après le début, pendant que le Signal de test joue sa tonalité de test. Fait osciller la sinusoïde plus vite et sonner plus aigu."
+    },
+    "testSignal--levelDb": {
+      "title": "Niveau",
+      "description": "Le Niveau passe de −18 dBFS à −30 dBFS environ trois secondes après le début, pendant que le Signal de test joue sa tonalité de test. Réduit l’amplitude de la tonalité."
+    },
+    "testSignal--durationMs": {
+      "title": "Durée",
+      "description": "La Durée passe de 8 000 ms à 2 000 ms environ trois secondes après le début, pendant que le Signal de test joue sa tonalité de test. Produit une salve plus courte."
+    },
+    "testSignal-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Signal de test. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "timeShift": {
+    "timeShift-demo": {
+      "title": "Mémoire de retour",
+      "description": "La Mémoire de retour passe de 60 s à 10 s environ trois secondes après le début, pendant qu’une simple boucle de batterie passe dans le Décalage temporel. Conserve moins d’historique."
+    },
+    "timeShift-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés du Décalage temporel. Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "virtualCaptureSink": {
+    "virtualCaptureSink-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de la Sortie de câble (puits de capture virtuel). Elle fait défiler tous les réglages, puis revient en haut."
+    }
+  },
+  "virtualRenderSource": {
+    "virtualRenderSource-overview": {
+      "title": "Tous les réglages",
+      "description": "Une visite silencieuse du panneau Propriétés de l’Entrée de câble (source de rendu virtuelle). Elle fait défiler tous les réglages, puis revient en haut."
+    }
   }
 }

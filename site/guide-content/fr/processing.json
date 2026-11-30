@@ -86,6 +86,1591 @@
         "Un seuil très élevé peut supprimer des mots faibles en entier.",
         "Une Atténuation de 0 dB supprime la réduction tout en conservant l’indication d’état de la porte."
       ]
+    },
+    "bassTreble": {
+      "title": "Graves et aigus",
+      "purpose": "Ajuste la chaleur et la brillance avec deux plateaux.",
+      "concept": "Deux plateaux distincts façonnent les extrémités grave et aiguë. Les Graves et les Aigus ont chacun leur propre gain et leur propre fréquence de transition ; ce n’est pas une seule bande en cloche déplaçable.",
+      "signalBehavior": "Les deux réglages se combinent. Les valeurs par défaut actuelles, 500 Hz et 1500 Hz, touchent davantage la voix que le réglage d’origine à 120 Hz / 6000 Hz.",
+      "properties": {
+        "bassDb": {
+          "label": "Graves",
+          "meaning": "Quantité de plateau large dans les basses fréquences.",
+          "increase": "Amplifie les basses fréquences.",
+          "decrease": "Atténue les basses fréquences.",
+          "example": "Essayez −3 dB pour réduire un excès de chaleur.",
+          "caution": "Sa fréquence détermine dans quelle mesure la voix est touchée."
+        },
+        "trebleDb": {
+          "label": "Aigus",
+          "meaning": "Quantité de plateau large dans les hautes fréquences.",
+          "increase": "Amplifie la brillance.",
+          "decrease": "Réduit la brillance.",
+          "example": "Essayez +2 dB pour un léger coup d’éclat.",
+          "caution": "Une amplification peut aussi accentuer le souffle et les consonnes."
+        },
+        "bassFrequencyHz": {
+          "label": "Fréquence des graves",
+          "meaning": "Limite de la transition du plateau des graves.",
+          "increase": "Fait entrer davantage de voix dans le réglage des graves.",
+          "decrease": "Garde le réglage plus bas dans le spectre.",
+          "example": "Essayez 120 Hz pour un changement ciblé dans les basses profondes ; 500 Hz touche davantage la chaleur des bas-médiums.",
+          "caution": "Un changement de fréquence peut donner l’impression que la même valeur en dB est plus forte."
+        },
+        "trebleFrequencyHz": {
+          "label": "Fréquence des aigus",
+          "meaning": "Limite de la transition du plateau des aigus.",
+          "increase": "Garde le réglage dans les fréquences plus hautes.",
+          "decrease": "Fait entrer davantage de voix dans le réglage des aigus.",
+          "example": "Essayez 6000 Hz pour agir sur le haut du spectre en préservant davantage la présence de la voix.",
+          "caution": "Les fréquences utilisables à l’exécution dépendent de la fréquence d’échantillonnage."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Réduire un micro qui bourdonne",
+          "steps": [
+            "Essayez des Graves à −3 dB à 500 Hz.",
+            "Gardez les Aigus à 0 dB pendant l’évaluation.",
+            "Comparez avec le contournement à un niveau d’écoute identique."
+          ]
+        },
+        {
+          "title": "Cibler les extrémités du spectre",
+          "steps": [
+            "Réglez la Fréquence des graves à 120 Hz et la Fréquence des aigus à 6000 Hz.",
+            "Gardez les gains choisis et comparez les zones plus étroites touchées."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Les fortes amplifications peuvent consommer la marge.",
+        "Changer une fréquence peut donner l’impression que le même gain est beaucoup plus fort."
+      ]
+    },
+    "compressor": {
+      "title": "Compresseur",
+      "purpose": "Réduit l’écart entre les passages faibles et forts.",
+      "concept": "Au-dessus du seuil, le ratio détermine la part de niveau supplémentaire qui passe. Avec un ratio de 4:1, 4 dB au-dessus du seuil deviennent 1 dB au-dessus dans l’exemple en régime établi avec un coude dur. L’attaque et le relâchement contrôlent la vitesse à laquelle la réduction évolue.",
+      "signalBehavior": "Cela réduit les crêtes par rapport au son plus doux. Le gain de compensation relève ensuite le résultat ; il ne modifie pas le seuil. La détection est liée en stéréo.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Seuil",
+          "meaning": "Niveau au-dessus duquel la compression réduit le niveau excédentaire.",
+          "increase": "Des valeurs plus élevées compressent moins de moments.",
+          "decrease": "Des valeurs plus basses compressent une plus grande partie du signal.",
+          "example": "Un seuil de −18 dBFS et un ratio de 3:1 sont des points de départ.",
+          "caution": "La compression agit au-dessus du seuil."
+        },
+        "ratio": {
+          "label": "Ratio",
+          "meaning": "Force de la réduction de niveau au-delà du seuil.",
+          "increase": "Applique une réduction de niveau plus forte.",
+          "decrease": "Se rapproche d’une dynamique inchangée à 1:1.",
+          "example": "Avec le Compresseur à 4:1, un dépassement constant de 4 dB devient 1 dB.",
+          "caution": "La porte de bruit réduit le niveau sous son seuil ; le Compresseur le réduit au-dessus."
+        },
+        "attackMs": {
+          "label": "Attaque",
+          "meaning": "Vitesse à laquelle le processeur passe à son état actif.",
+          "increase": "Rend l’enclenchement plus lent.",
+          "decrease": "Rend l’enclenchement plus rapide.",
+          "example": "10 ms pour le Compresseur est un point de départ, pas un calibrage automatique.",
+          "caution": "Pour la porte de bruit, il s’agit de l’ouverture ; pour le Compresseur et l’Atténuation automatique, c’est la vitesse à laquelle l’atténuation augmente."
+        },
+        "releaseMs": {
+          "label": "Relâchement",
+          "meaning": "Vitesse à laquelle le processeur revient à son état normal une fois la condition de déclenchement terminée.",
+          "increase": "Rend le retour plus lent.",
+          "decrease": "Rend le retour plus rapide.",
+          "example": "Essayez 200 ms si 100 ms paraît abrupt.",
+          "caution": "Des changements extrêmement rapides peuvent donner un effet de pompage ou de la distorsion."
+        },
+        "kneeDb": {
+          "label": "Coude",
+          "meaning": "Largeur de la transition douce autour du seuil du compresseur.",
+          "increase": "Fait commencer la compression plus progressivement autour de la limite.",
+          "decrease": "Se rapproche d’un coude dur et brusque à 0 dB.",
+          "example": "Comparez 0 dB et 6 dB en regardant la courbe de réponse.",
+          "caution": "Le coude modifie la transition, pas le ratio bien au-dessus du seuil."
+        },
+        "makeupDb": {
+          "label": "Gain de compensation",
+          "meaning": "Niveau ajouté après la compression.",
+          "increase": "Rend la sortie compressée plus forte.",
+          "decrease": "Réduit le gain ajouté vers 0 dB.",
+          "example": "Partez de 0 et n’augmentez que ce qu’il faut pour une comparaison équitable avec le contournement.",
+          "caution": "Le niveau ajouté consomme de la marge en aval."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Égaliser la parole",
+          "steps": [
+            "Partez d’un seuil de −18 dBFS, d’un ratio de 3:1, d’une attaque de 10 ms et d’un relâchement de 150 ms.",
+            "Parlez normalement et observez la réduction de gain sur les phrases les plus fortes.",
+            "N’ajoutez que le gain de compensation nécessaire pour une comparaison équitable avec le contournement."
+          ]
+        },
+        {
+          "title": "Garder des transitoires vivants",
+          "steps": [
+            "Essayez d’allonger l’attaque de 10 à 25 ms.",
+            "Écoutez le début des consonnes ou des percussions.",
+            "Placez ensuite un Limiteur si un plafond de crête d’échantillon est nécessaire."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un Compresseur n’est pas un plafond de crête garanti.",
+        "Un gain de compensation excessif peut écrêter l’étage suivant.",
+        "Un relâchement très rapide peut rendre les changements de niveau audibles."
+      ]
+    },
+    "declick": {
+      "title": "Suppresseur de craquements",
+      "purpose": "Répare les pics impulsifs très brefs.",
+      "concept": "Le suppresseur de craquements détecte les variations anormalement brusques et interpole les très courtes séquences repérées. Son anticipation de 64 échantillons répare des séquences allant jusqu’à 32 échantillons ; il n’est pas fait pour les longues coupures.",
+      "signalBehavior": "L’algorithme utilise une anticipation de 64 échantillons et répare des séquences repérées d’au plus 32 échantillons. Ce n’est pas une méthode de récupération pour de longues coupures.",
+      "properties": {
+        "thresholdPercent": {
+          "label": "Seuil",
+          "meaning": "Degré d’exception qu’une courte impulsion doit atteindre avant d’être réparée.",
+          "increase": "Exige un pic plus marqué, donc détecte moins de clics.",
+          "decrease": "Détecte des clics plus discrets.",
+          "example": "Faites passer 50 % à 30 % avec prudence quand un clic connu subsiste.",
+          "caution": "Un réglage trop sensible peut toucher des sons brefs voulus."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Supprimer des craquements isolés",
+          "steps": [
+            "Commencez avec un Seuil de 50 %.",
+            "Baissez-le progressivement en rejouant le même clic.",
+            "Vérifiez que les consonnes et les percussions ne sont pas adoucies à tort."
+          ]
+        },
+        {
+          "title": "Protéger un son bref voulu",
+          "steps": [
+            "Si les coups de batterie ou les consonnes s’adoucissent, augmentez le Seuil.",
+            "Comparez le même court passage avec le contournement."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un seuil plus bas signifie plus de détection, pas moins.",
+        "Les longs craquements et les blocs manquants peuvent dépasser la fenêtre de réparation."
+      ]
+    },
+    "dehum": {
+      "title": "Suppresseur de ronflement",
+      "purpose": "Supprime le ronflement du secteur et sa série d’harmoniques.",
+      "concept": "Une fréquence fondamentale du secteur de 50 ou 60 Hz crée une série pouvant atteindre huit coupes étroites de profondeur finie, placées sur ses harmoniques. L’Intensité contrôle la profondeur de ces coupes.",
+      "signalBehavior": "L’Intensité modifie la profondeur des filtres coupe-bande, pas un niveau de bruit à large bande. Une Intensité nulle correspond au gain unitaire. Les fréquences centrales des harmoniques doivent rester sous la limite d’éligibilité liée à la fréquence d’échantillonnage du graphe.",
+      "properties": {
+        "frequencyHz": {
+          "label": "Fréquence du secteur",
+          "meaning": "Fondamentale de la série de ronflement indésirable.",
+          "increase": "Déplace vers le haut chaque filtre coupe-bande de la série d’harmoniques.",
+          "decrease": "Déplace la série vers le bas.",
+          "example": "Utilisez 60 Hz pour un ronflement mesuré à 60 Hz, ou 50 Hz pour un ronflement à 50 Hz.",
+          "caution": "Faites correspondre la valeur au bruit réel ; l’emplacement seul n’est pas une mesure."
+        },
+        "amountPercent": {
+          "label": "Intensité",
+          "meaning": "Profondeur de chaque filtre coupe-bande du ronflement.",
+          "increase": "Rend les coupes étroites sélectionnées plus profondes.",
+          "decrease": "Se rapproche exactement du gain unitaire à 0 %.",
+          "example": "50 % correspond à −18 dB au centre de chaque coupe.",
+          "caution": "100 % correspond à −36 dB par coupe ; ce n’est pas une suppression infinie."
+        },
+        "harmonics": {
+          "label": "Harmoniques",
+          "meaning": "Nombre de multiples sélectionnés, fondamentale comprise.",
+          "increase": "Coupe davantage de multiples plus aigus.",
+          "decrease": "Limite le traitement à moins de composantes du ronflement.",
+          "example": "À 60 Hz avec quatre harmoniques : 60, 120, 180 et 240 Hz.",
+          "caution": "Seules les harmoniques éligibles, sous la limite de la fréquence d’échantillonnage du graphe, sont utilisées."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Traiter un bourdonnement à 60 Hz",
+          "steps": [
+            "Choisissez 60 Hz, une Intensité de 50 % et quatre harmoniques.",
+            "Comparez le ronflement entre les sons voulus.",
+            "N’augmentez l’Intensité ou les harmoniques que là où la série indésirable subsiste."
+          ]
+        },
+        {
+          "title": "Traiter un ronflement du secteur à 50 Hz",
+          "steps": [
+            "Choisissez 50 Hz.",
+            "Commencez avec deux harmoniques et écoutez.",
+            "Augmentez leur nombre si des multiples plus aigus restent audibles."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une mauvaise fondamentale rate le ronflement réel.",
+        "Plus d’harmoniques touchent plus de zones étroites du son voulu.",
+        "Le Suppresseur de ronflement n’est pas un suppresseur général de bruit de ventilateur."
+      ]
+    },
+    "delay": {
+      "title": "Synchronisation (retard)",
+      "purpose": "Retient le son pour l’aligner sur un autre signal.",
+      "concept": "Le retard décale un signal plus tard dans le temps. Il ne peut pas faire arriver plus tôt une source en retard. L’alignement manuel est distinct de la compensation automatique des chemins du Mélangeur.",
+      "signalBehavior": "La plage intégrée va de 0 à 1000 ms. Les changements en direct utilisent un court fondu enchaîné entre points de lecture pour réduire les clics ; les grands sauts peuvent rester audibles.",
+      "properties": {
+        "delayMs": {
+          "label": "Retard",
+          "meaning": "Temps ajouté volontairement à ce signal.",
+          "increase": "Décale le son plus tard.",
+          "decrease": "Le rapproche de son heure d’arrivée d’origine.",
+          "example": "N’ajoutez 40 ms que si le son doit arriver 40 ms plus tard.",
+          "caution": "De grands changements en direct peuvent rester audibles malgré la réduction des clics."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Aligner le son sur la vidéo",
+          "steps": [
+            "Utilisez un claquement de mains ou un autre transitoire visible.",
+            "Si le son arrive avant l’image, ajoutez un petit retard positif.",
+            "Vérifiez de nouveau le résultat enregistré après chaque changement."
+          ]
+        },
+        {
+          "title": "Comparer deux chemins",
+          "steps": [
+            "Placez le Retard sur le chemin le plus en avance.",
+            "Ajustez par petits pas en comparant le même transitoire.",
+            "Évitez d’envoyer des versions en double vers les mêmes haut-parleurs en usage normal."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le retard ne peut pas corriger un son déjà en retard sur la vidéo.",
+        "Ne promettez pas qu’un grand changement de retard en direct sonne sans accroc."
+      ]
+    },
+    "denoise": {
+      "title": "Réduction du bruit",
+      "purpose": "Apprend un bruit de fond et réduit le bruit spectral similaire.",
+      "concept": "Apprenez un profil de bruit de fond pendant que la voix voulue est absente, puis réduisez le contenu spectral qui correspond à ce profil. La Réduction règle l’intensité et le Bruit résiduel fixe un plancher de gain minimal.",
+      "signalBehavior": "Pendant l’apprentissage, le son passe sans changement. L’apprentissage exige un outil en cours d’exécution, activé et non contourné. L’algorithme utilise des fenêtres d’analyse de 1024 échantillons et déclare une latence de 1024 échantillons.",
+      "properties": {
+        "reductionPercent": {
+          "label": "Réduction",
+          "meaning": "Intensité de la soustraction spectrale du profil appris.",
+          "increase": "Retire davantage du fond spectral appris.",
+          "decrease": "Conserve davantage du son d’origine.",
+          "example": "Partez de 70 % après avoir appris le bruit de la pièce.",
+          "caution": "Des valeurs élevées peuvent créer des artefacts aqueux ou musicaux."
+        },
+        "floorPercent": {
+          "label": "Bruit résiduel",
+          "meaning": "Gain minimal autorisé dans chaque bande de fréquence du spectre.",
+          "increase": "Conserve davantage de fond et peut sonner plus naturel.",
+          "decrease": "Autorise une atténuation spectrale plus profonde.",
+          "example": "Essayez 20 % si un plancher de 10 % sonne trop creux.",
+          "caution": "C’est un plancher de gain, pas la garantie d’un pourcentage précis de bruit final."
+        },
+        "learning": {
+          "label": "Apprendre le bruit",
+          "meaning": "Apprentissage en cours d’exécution, commandé par les actions Apprendre et Garder le profil.",
+          "increase": "Ne lancez l’apprentissage que lorsque le fond indésirable est présent.",
+          "decrease": "Arrêtez et gardez le profil mesuré avant d’évaluer la parole.",
+          "example": "Restez silencieux pendant que le ventilateur tourne, puis gardez son profil.",
+          "caution": "Exige un outil en cours d’exécution, activé et non contourné ; le profil est enregistré par l’éditeur plutôt que saisi en hexadécimal brut."
+        }
+      },
+      "actions": {
+        "learning": {
+          "label": "Apprendre le bruit",
+          "meaning": "Lancez l’apprentissage pendant que la route fonctionne, que l’outil est activé et non contourné, et que seul le fond indésirable est présent."
+        },
+        "noiseProfile": {
+          "label": "Arrêter l’apprentissage et garder le profil",
+          "meaning": "Enregistre le profil en direct à 64 bandes et quitte le mode d’apprentissage. L’éditeur écrit le profil borné ; vous n’avez pas à saisir sa représentation hexadécimale de 128 caractères."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Apprendre le bruit de la pièce",
+          "steps": [
+            "Lancez la route et restez silencieux.",
+            "Cliquez sur Apprendre le bruit pendant que le ventilateur ou le fond de la pièce est présent.",
+            "Cliquez sur Arrêter l’apprentissage et garder le profil, puis parlez et ajustez la Réduction."
+          ]
+        },
+        {
+          "title": "Réduire les artefacts aqueux",
+          "steps": [
+            "Si la parole devient aqueuse, baissez la Réduction.",
+            "Augmentez légèrement le Bruit résiduel, par exemple de 10 % à 20 %.",
+            "Réapprenez après avoir déplacé le microphone ou changé le fond sonore de la pièce."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Parler pendant l’apprentissage peut apprendre à l’outil à retirer des parties de votre voix.",
+        "Un Bruit résiduel à 0 % autorise une suppression plus profonde ; il ne garantit pas que tous les sons indésirables seront retirés."
+      ]
+    },
+    "gain": {
+      "title": "Gain",
+      "purpose": "Règle un niveau précis en décibels.",
+      "concept": "Le gain multiplie chaque échantillon par le même facteur. Un changement de +6 dB double à peu près l’amplitude du signal ; −6 dB la divise à peu près par deux. Il ne rapproche pas les passages forts et faibles.",
+      "signalBehavior": "Les changements de niveau préservent la forme du son tant qu’un étage en aval n’est pas surchargé. Un enregistrement faible et bruité donne aussi un bruit plus fort.",
+      "properties": {
+        "gainDb": {
+          "label": "Gain",
+          "meaning": "Un réglage de niveau exprimé en décibels.",
+          "increase": "Plus les valeurs sont positives, plus la sortie est forte.",
+          "decrease": "Plus les valeurs sont négatives, plus elle est faible.",
+          "example": "Essayez −6 dB pour créer de la marge.",
+          "caution": "Une surcharge en amont ne se répare pas en baissant le gain ensuite."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Équilibrer deux sources",
+          "steps": [
+            "Écoutez une source à la fois.",
+            "Partez de 0 dB et réduisez la source la plus forte jusqu’à ce que les vumètres soient comparables.",
+            "Écoutez au même volume d’écoute."
+          ]
+        },
+        {
+          "title": "Créer de la marge",
+          "steps": [
+            "Placez le Gain avant un égaliseur qui amplifie ou avant un Mélangeur.",
+            "Essayez −6 dB avant l’étage suivant.",
+            "Surveillez les crêtes en aval ; une source déjà écrêtée ne se répare pas en la baissant."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Augmenter le Gain ne peut pas restaurer un son écrêté.",
+        "Une amplitude égale ne garantit pas un volume perçu égal."
+      ]
+    },
+    "graphicEq": {
+      "title": "Égaliseur graphique",
+      "purpose": "Façonne dix zones fixes du spectre.",
+      "concept": "Dix curseurs à fréquence centrale fixe contrôlent 31,5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 et 16000 Hz. Leurs amplifications et atténuations qui se chevauchent se combinent en une seule courbe de réponse.",
+      "signalBehavior": "Les dix fréquences centrales sont 31,5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 et 16000 Hz.",
+      "properties": {
+        "band0Db": {
+          "label": "31.5 Hz",
+          "meaning": "31,5 Hz contrôle l’extrême bas des sous-graves. La plupart des voix et des lectures courantes y contiennent peu de signal utile ; cette bande modifie surtout le grondement profond et le poids extrême du bas du spectre.",
+          "increase": "N’amplifiez que si votre source contient des sous-graves propres et que vos haut-parleurs peuvent les reproduire.",
+          "decrease": "Atténuez un peu pour réduire le grondement du sol, des manipulations ou de la mécanique.",
+          "example": "Essayez −3 dB en écoutant le grondement entre les phrases ; comparez à volume égal.",
+          "caution": "De fortes amplifications ici consomment de la marge et peuvent faire bouger la membrane d’un haut-parleur ou d’un casque sans rendre le son plus clair."
+        },
+        "band1Db": {
+          "label": "63 Hz",
+          "meaning": "63 Hz ajoute ou retire du poids dans les basses profondes : le coup de grosse caisse, les fondamentales de basse et les impacts graves de cinéma se situent souvent par là.",
+          "increase": "Ajoutez-en un peu quand une source propre manque de fond dans le bas.",
+          "decrease": "Réduisez-la quand la grosse caisse ou la basse paraît cotonneuse ou écrase la voix.",
+          "example": "Essayez +2 dB sur une boucle musicale riche en basses, puis vérifiez que la parole reste facile à entendre.",
+          "caution": "Une amplification peut faire saturer les petits haut-parleurs ; cette bande ne corrige pas le grondement de la pièce situé au-dessus."
+        },
+        "band2Db": {
+          "label": "125 Hz",
+          "meaning": "125 Hz façonne le corps et la chaleur des graves. Elle peut donner de la plénitude à une voix ou à un instrument ; en excès, elle rend un mixage épais ou cotonneux.",
+          "increase": "Ajoutez-en un peu si une voix ou un instrument pris de près paraît trop maigre.",
+          "decrease": "Retirez quelques dB si les voix paraissent lourdes ou si les notes de basse se brouillent.",
+          "example": "Essayez −2 dB sur un enregistrement de voix lourde et comparez sans changer le volume de lecture.",
+          "caution": "Écoutez en contexte : une coupe qui nettoie une voix peut appauvrir un mixage complet."
+        },
+        "band3Db": {
+          "label": "250 Hz",
+          "meaning": "250 Hz agit sur la chaleur des bas-médiums et sur le côté boîte et brouillé qui s’accumule quand plusieurs sons occupent le même espace.",
+          "increase": "Amplifiez doucement quand une source manque de corps et paraît petite.",
+          "decrease": "Atténuez légèrement quand une voix paraît voilée ou qu’un mixage prend un son de carton.",
+          "example": "Essayez −2 dB sur un mixage voix et musique brouillé, puis contournez l’outil pour confirmer que la clarté a progressé.",
+          "caution": "Des coupes larges peuvent creuser le son ; modifiez une bande à la fois."
+        },
+        "band4Db": {
+          "label": "500 Hz",
+          "meaning": "500 Hz façonne le corps des bas-médiums et le timbre boisé ou en boîte. Elle décide souvent si une voix ou un instrument sonne solide ou congestionné.",
+          "increase": "Amplifiez modérément si le corps a disparu après d’autres coupes.",
+          "decrease": "Atténuez un peu si une source paraît nasale, creuse ou congestionnée dans les bas-médiums.",
+          "example": "Essayez une petite coupe de −2 dB sur une voix en boîte, puis rétablissez-la si la voix devient mince.",
+          "caution": "Le libellé indique une fréquence centrale ; la bande fixe agit aussi sur les fréquences voisines."
+        },
+        "band5Db": {
+          "label": "1 kHz",
+          "meaning": "1 kHz se trouve au milieu du son et change le timbre central, vers l’avant, d’une source. Trop, cela sonne nasillard ; trop peu, la voix recule.",
+          "increase": "Ajoutez-en un peu si le médium paraît lointain après l’égalisation des niveaux.",
+          "decrease": "Réduisez-la légèrement si une voix ou un instrument a un nasillement persistant.",
+          "example": "Essayez −1,5 dB sur une voix nasillarde, puis comparez au même volume.",
+          "caution": "N’utilisez pas cette bande seule pour régler l’intelligibilité ; la clarté des consonnes se trouve plus haut en fréquence."
+        },
+        "band6Db": {
+          "label": "2 kHz",
+          "meaning": "2 kHz agit sur l’articulation et l’attaque dans le haut-médium. Elle peut faire ressortir les mots et les contours des instruments, mais aussi rendre un son dur.",
+          "increase": "Amplifiez doucement quand la voix est claire mais que l’articulation est noyée.",
+          "decrease": "Atténuez légèrement si la parole ou les instruments paraissent agressifs ou fatigants.",
+          "example": "Essayez +1,5 dB sur une voix qui manque un peu de définition, puis guettez la dureté.",
+          "caution": "Une forte amplification peut exagérer le bruit de la pièce et fatiguer l’écoute."
+        },
+        "band7Db": {
+          "label": "4 kHz",
+          "meaning": "4 kHz ajoute ou retire de la présence et une définition nette. Un petit réglage ici peut rapprocher une voix ou la rendre acérée.",
+          "increase": "Ajoutez-en un peu quand la parole manque de présence face au bruit de fond.",
+          "decrease": "Atténuez un peu si une voix a un bord dur ou si le mixage est fatigant.",
+          "example": "Essayez +1 dB et comparez à volume égal ; ne le gardez que si les mots sont plus faciles à suivre.",
+          "caution": "De fortes amplifications peuvent accentuer le bord des consonnes et fatiguer ; les sifflantes demandent souvent un outil plus ciblé."
+        },
+        "band8Db": {
+          "label": "8 kHz",
+          "meaning": "8 kHz modifie la brillance et la sensation d’air, ainsi qu’une partie des sifflantes et du souffle. Elle peut rendre les cymbales ou les consonnes plus apparentes.",
+          "increase": "Amplifiez avec subtilité si une source propre paraît terne et manque d’éclat.",
+          "decrease": "Réduisez-la si les « s », les cymbales ou le souffle de l’enregistrement ressortent trop.",
+          "example": "Essayez −2 dB sur un enregistrement de voix soufflée et vérifiez que les consonnes restent naturelles.",
+          "caution": "Cette bande peut rendre le bruit plus évident ; un dé-esseur ou une réduction de bruit convient parfois mieux à un problème précis."
+        },
+        "band9Db": {
+          "label": "16 kHz",
+          "meaning": "16 kHz modifie l’extrême aigu : un peu d’« air » sur les sources qui en contiennent. De nombreux haut-parleurs, casques et enregistrements ont peu d’énergie utile aussi haut.",
+          "increase": "Une toute petite amplification peut ajouter de l’air à une source propre et pleine bande.",
+          "decrease": "Atténuez si le haut du spectre porte du souffle ou du grésillement.",
+          "example": "Comparez un changement subtil de +1 dB sur un enregistrement clair et brillant ; si vous n’entendez aucun bénéfice, laissez la bande à plat.",
+          "caution": "De fortes amplifications ajoutent du bruit et consomment de la marge, et peuvent être inaudibles sur votre système d’écoute."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Faire une petite correction de timbre",
+          "steps": [
+            "Partez de tous les curseurs à 0 dB.",
+            "Essayez d’atténuer 250 Hz de 2 dB si les bas-médiums ont trop de corps.",
+            "Déplacez un curseur à la fois et comparez avec le contournement."
+          ]
+        },
+        {
+          "title": "Réduire une brillance excessive",
+          "steps": [
+            "Essayez −2 dB à 8 kHz.",
+            "Écoutez les consonnes autant que le souffle.",
+            "Préférez une petite coupe avant de combiner plusieurs coupes profondes."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une bande fixe n’est pas un filtre coupe-bande chirurgical.",
+        "Plusieurs amplifications s’additionnent et peuvent surcharger les étages suivants."
+      ]
+    },
+    "limiter": {
+      "title": "Limiteur",
+      "purpose": "Maintient les crêtes d’échantillon sous un plafond de sortie.",
+      "concept": "Le plafond est le niveau d’échantillon maximal visé. L’Anticipation retarde le signal pour que le limiteur puisse réagir aux crêtes ; le Relâchement détermine comment la réduction se relâche ensuite.",
+      "signalBehavior": "C’est une limitation de crête d’échantillon. Elle ne revendique aucune protection de crête vraie ni inter-échantillon, et elle ne répare pas un écrêtage déjà produit en amont.",
+      "properties": {
+        "ceilingDb": {
+          "label": "Plafond",
+          "meaning": "Niveau de crête d’échantillon maximal visé en sortie.",
+          "increase": "Autorise des crêtes plus proches de la pleine échelle.",
+          "decrease": "Laisse plus de marge.",
+          "example": "−1 dBFS est le plafond de crête d’échantillon par défaut.",
+          "caution": "Ce n’est pas une garantie de crête vraie, et une amplification ultérieure peut le dépasser."
+        },
+        "lookaheadMs": {
+          "label": "Anticipation",
+          "meaning": "Retard qui permet au limiteur d’anticiper les crêtes d’échantillon.",
+          "increase": "Ajoute plus d’anticipation et de retard.",
+          "decrease": "Réduit l’anticipation volontaire et le retard.",
+          "example": "5 ms est la valeur par défaut.",
+          "caution": "Tenez compte de la latence totale d’écoute."
+        },
+        "releaseMs": {
+          "label": "Relâchement",
+          "meaning": "Vitesse à laquelle le processeur revient à son état normal une fois la condition de déclenchement terminée.",
+          "increase": "Rend le retour plus lent.",
+          "decrease": "Rend le retour plus rapide.",
+          "example": "Essayez 200 ms si 100 ms paraît abrupt.",
+          "caution": "Des changements extrêmement rapides peuvent donner un effet de pompage ou de la distorsion."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Rattraper les crêtes occasionnelles",
+          "steps": [
+            "Placez le Limiteur après l’égaliseur et les réglages de gain.",
+            "Partez d’un plafond de −1 dBFS, d’une anticipation de 5 ms et d’un relâchement de 100 ms.",
+            "Observez s’il rattrape des crêtes occasionnelles ou s’il réduit en permanence."
+          ]
+        },
+        {
+          "title": "Conserver la dynamique de la conversation",
+          "steps": [
+            "Si la limitation est constante, réduisez le Gain en amont.",
+            "Utilisez un Compresseur pour le contrôle général du niveau et réservez le Limiteur aux crêtes."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une amplification ultérieure peut dépasser ce plafond.",
+        "L’anticipation ajoute du retard.",
+        "Une anticipation de 0 ms est un autre compromis de réaction, pas une connaissance gratuite du futur."
+      ]
+    },
+    "parametricEq": {
+      "title": "Égaliseur avancé",
+      "purpose": "Choisissez où et comment agit chacun des seize filtres au maximum.",
+      "concept": "L’Égaliseur avancé contient jusqu’à seize filtres activables séparément. Sélectionnez une bande, choisissez parmi huit formes, puis réglez sa fréquence et son Q. Le gain s’applique aux filtres en cloche et aux plateaux ; le filtre passe-tout garde une amplitude plate et modifie la phase.",
+      "signalBehavior": "La courbe de réponse représente les filtres configurés. Le spectre en direct représente le son qui entre dans l’égaliseur ; ce n’est pas la courbe de réponse. Le graphique affiche ±12 dB, alors que les commandes de gain précises permettent ±24 dB.",
+      "properties": {
+        "band{index}Enabled": {
+          "label": "Bande activée",
+          "meaning": "Indique si ce filtre numéroté contribue à la courbe.",
+          "increase": "Activée, la bande ajoute ce filtre à la réponse combinée.",
+          "decrease": "Désactivée, elle retire sa contribution au traitement.",
+          "example": "Désactivez une bande pour comparer sa contribution exacte.",
+          "caution": "Désactiver une bande conserve ses autres réglages enregistrés."
+        },
+        "band{index}Type": {
+          "label": "Type de filtre",
+          "meaning": "Forme du filtre sélectionné.",
+          "increase": "Choisissez un autre type pour un autre usage.",
+          "decrease": "Revenez à Cloche/Bande pour une amplification ou une atténuation en forme de cloche.",
+          "example": "Le passe-haut retire les basses fréquences ; le passe-bas retire les hautes fréquences.",
+          "caution": "Le gain ne s’applique qu’au filtre en cloche et aux plateaux ; le passe-tout modifie la phase avec une amplitude plate."
+        },
+        "band{index}FrequencyHz": {
+          "label": "Fréquence",
+          "meaning": "Centre, transition du plateau ou fréquence de coupure, selon le type.",
+          "increase": "Déplace le filtre vers un contenu plus aigu.",
+          "decrease": "Déplace le filtre vers un contenu plus grave.",
+          "example": "Un point en cloche à 300 Hz cible une zone de bas-médiums.",
+          "caution": "La limite supérieure valide effective dépend aussi de la fréquence d’échantillonnage du graphe."
+        },
+        "band{index}Q": {
+          "label": "Q",
+          "meaning": "Sélectivité ou résonance de ce filtre.",
+          "increase": "Rétrécit les filtres en cloche, coupe-bande et passe-bande ; peut augmenter la résonance des filtres passe-haut ou passe-bas.",
+          "decrease": "Élargit ces filtres sélectifs.",
+          "example": "Comparez un Q de 1 et un Q de 4 sur une petite atténuation en cloche.",
+          "caution": "Le sens du Q dépend de la forme de filtre choisie ; les filtres passe-haut et passe-bas peuvent devenir plus résonants."
+        },
+        "band{index}GainDb": {
+          "label": "Gain",
+          "meaning": "Amplification ou atténuation pour la cloche et les filtres en plateau.",
+          "increase": "Amplifie leur zone concernée.",
+          "decrease": "Atténue leur zone concernée.",
+          "example": "Essayez −3 dB avant de tenter une forte atténuation.",
+          "caution": "Le graphique n’affiche que ±12 dB ; les commandes précises acceptent ±24 dB."
+        }
+      },
+      "filterTypes": {
+        "peaking": {
+          "meaning": "Amplification ou atténuation en forme de cloche autour de la Fréquence ; le Gain et le Q s’appliquent."
+        },
+        "lowShelf": {
+          "meaning": "Amplification ou atténuation sous la transition ; le Gain s’applique."
+        },
+        "highShelf": {
+          "meaning": "Amplification ou atténuation au-dessus de la transition ; le Gain s’applique."
+        },
+        "lowPass": {
+          "meaning": "Atténue au-dessus de la fréquence de coupure ; pas de Gain."
+        },
+        "highPass": {
+          "meaning": "Atténue sous la fréquence de coupure ; pas de Gain."
+        },
+        "bandPass": {
+          "meaning": "Laisse passer une bande avec une amplitude unitaire au centre ; le Q règle la largeur ; pas de Gain."
+        },
+        "allPass": {
+          "meaning": "Préserve l’amplitude tout en modifiant la phase ; la Fréquence et le Q s’appliquent ; pas de Gain."
+        },
+        "notch": {
+          "meaning": "Retire une zone de fréquences étroite ; pas de Gain."
+        }
+      },
+      "propertyFamily": {
+        "recordingNote": "Les enregistrements ci-dessous modifient la bande 1 réglage par réglage. Les bandes 2 à 16 fonctionnent comme la bande 1, et la séquence Autres bandes montre comment en ajouter une."
+      },
+      "recipes": [
+        {
+          "title": "Atténuer une résonance étroite",
+          "steps": [
+            "Ajoutez un point en cloche à 300 Hz.",
+            "Essayez −3 dB et un Q de 2.",
+            "Déplacez lentement la fréquence vers la zone à problème, puis utilisez la plus petite atténuation utile."
+          ]
+        },
+        {
+          "title": "Retirer le grondement grave",
+          "steps": [
+            "Ajoutez une bande passe-haut vers 80 Hz.",
+            "Écoutez les notes graves de la voix et descendez la coupure si elles perdent du corps."
+          ]
+        },
+        {
+          "title": "Explorer la phase",
+          "steps": [
+            "Choisissez Passe-tout à 1000 Hz, avec un Q de 1.",
+            "Remarquez que la courbe d’amplitude reste plate.",
+            "Comparez la phase ou une démonstration par impulsion ; un tracé d’amplitude plat ne signifie pas qu’il n’y a aucun traitement."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le gain ne s’applique pas aux types coupe-bande, passe-haut, passe-bas, passe-bande et passe-tout.",
+        "Un Q plus élevé est plus sélectif pour les filtres en cloche, coupe-bande et passe-bande, mais il peut aussi ajouter de la résonance aux filtres passe-haut et passe-bas.",
+        "Utilisez les commandes de type de filtre et de Q pour façonner un filtre passe-haut ou passe-bas ; il n’y a pas de commande de pente séparée."
+      ]
+    },
+    "pitch": {
+      "title": "Transposition",
+      "purpose": "Change la hauteur tout en conservant la durée de lecture.",
+      "concept": "Les demi-tons sont des pas musicaux : 12 forment une octave. Les cents permettent un réglage fin : 100 cents font un demi-ton. Les deux commandes se combinent.",
+      "signalBehavior": "Le processeur ajoute une latence algorithmique. La parole peut présenter des artefacts ; changer la hauteur ne préserve pas les formants et ne convertit pas l’identité vocale.",
+      "properties": {
+        "semitones": {
+          "label": "Demi-tons",
+          "meaning": "Décalage de hauteur musical grossier.",
+          "increase": "Élève la hauteur.",
+          "decrease": "Abaisse la hauteur.",
+          "example": "+12 monte d’une octave ; −12 descend d’une octave.",
+          "caution": "Ne propose pas de contrôle optionnel des formants, qui pourrait venir plus tard."
+        },
+        "cents": {
+          "label": "Réglage fin",
+          "meaning": "Décalage de hauteur fin, ajouté aux Demi-tons.",
+          "increase": "Élève légèrement la hauteur.",
+          "decrease": "Abaisse légèrement la hauteur.",
+          "example": "+50 cents correspondent à un demi-ton.",
+          "caution": "100 cents équivalent à un demi-ton."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Essayer une voix de personnage subtile",
+          "steps": [
+            "Partez de −2 demi-tons et de 0 cent.",
+            "Écoutez une phrase complète, sifflantes comprises.",
+            "Comparez la latence et la clarté avant de tenter un décalage plus grand."
+          ]
+        },
+        {
+          "title": "Affiner une source stable",
+          "steps": [
+            "Laissez les demi-tons à 0.",
+            "Essayez +10 cents pour un petit ajustement vers le haut.",
+            "Évaluez une fois que le processeur est réchauffé."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une transposition ne modifie pas le réglage de durée d’un fichier.",
+        "Les grands décalages peuvent nuire à l’intelligibilité de la parole."
+      ]
+    },
+    "spectralGate": {
+      "title": "Porte spectrale",
+      "purpose": "Applique une porte à chaque zone de fréquences selon un profil de bruit appris.",
+      "concept": "La Porte spectrale apprend un profil de bruit, puis compare chaque zone de fréquences à un seuil placé au-dessus de ce profil. La Réduction détermine de combien les bandes sous le seuil sont atténuées.",
+      "signalBehavior": "Le Seuil au-dessus du bruit est une marge relative, pas un seuil absolu en dBFS. La Réduction détermine de combien les zones bloquées sont atténuées. Apprenez pendant que seul le fond indésirable est présent.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Seuil au-dessus du bruit",
+          "meaning": "Marge requise au-dessus du bruit appris dans chaque zone de fréquences.",
+          "increase": "Bloque davantage de zones.",
+          "decrease": "Laisse passer davantage de zones de fréquences.",
+          "example": "Essayez 3 dB, puis descendez vers 0 dB si la voix s’amincit.",
+          "caution": "Ce sont des dB relatifs au-dessus du profil, pas des dBFS."
+        },
+        "reductionDb": {
+          "label": "Réduction",
+          "meaning": "Atténuation des zones de fréquences que la porte spectrale bloque.",
+          "increase": "Rend les zones bloquées plus silencieuses.",
+          "decrease": "Garde davantage de son dans les zones bloquées.",
+          "example": "40 dB est la valeur par défaut ; essayez moins si des trous spectraux sont audibles.",
+          "caution": "Le Seuil décide de ce qui est bloqué ; la Réduction décide de la profondeur."
+        },
+        "learning": {
+          "label": "Apprendre le bruit",
+          "meaning": "Apprentissage en cours d’exécution, commandé par les actions Apprendre et Garder le profil.",
+          "increase": "Ne lancez l’apprentissage que lorsque le fond indésirable est présent.",
+          "decrease": "Arrêtez et gardez le profil mesuré avant d’évaluer la parole.",
+          "example": "Restez silencieux pendant que le ventilateur tourne, puis gardez son profil.",
+          "caution": "Exige un outil en cours d’exécution, activé et non contourné ; le profil est enregistré par l’éditeur plutôt que saisi en hexadécimal brut."
+        }
+      },
+      "actions": {
+        "learning": {
+          "label": "Apprendre le bruit",
+          "meaning": "Lancez l’apprentissage pendant que la route fonctionne, que l’outil est activé et non contourné, et que seul le fond indésirable est présent."
+        },
+        "noiseProfile": {
+          "label": "Arrêter l’apprentissage et garder le profil",
+          "meaning": "Enregistre le profil en direct à 64 bandes et quitte le mode d’apprentissage. L’éditeur écrit le profil borné ; vous n’avez pas à saisir sa représentation hexadécimale de 128 caractères."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Créer une limite de bruit",
+          "steps": [
+            "Lancez la route et cliquez sur Apprendre le bruit en restant silencieux.",
+            "Gardez le profil appris.",
+            "Commencez avec un Seuil au-dessus du bruit de 3 dB et une Réduction de 40 dB, puis évaluez une parole faible."
+          ]
+        },
+        {
+          "title": "Retrouver une voix mince",
+          "steps": [
+            "Baissez le Seuil au-dessus du bruit vers 0 dB.",
+            "Réduisez la profondeur d’atténuation si des trous spectraux restent audibles.",
+            "Réapprenez si le profil de bruit contenait du son voulu."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Augmenter le seuil laisse passer moins de zones de fréquences.",
+        "Une forte réduction peut créer des trous peu naturels dans le spectre."
+      ]
+    },
+    "speechDenoise": {
+      "title": "Réduction du bruit de fond de la voix",
+      "purpose": "S’adapte localement au bruit qui entoure la parole.",
+      "concept": "Cet outil s’adapte localement au bruit de fond autour de la parole, sans étape d’apprentissage. C’est un outil classique de traitement du signal, pas une inférence dans le cloud.",
+      "signalBehavior": "L’Intensité modifie le plancher de suppression. Il partage la limite de latence de 1024 échantillons du débruiteur à apprentissage.",
+      "properties": {
+        "strengthPercent": {
+          "label": "Intensité",
+          "meaning": "Quantité de suppression adaptative autour de la parole.",
+          "increase": "Autorise une atténuation plus forte du bruit estimé.",
+          "decrease": "Conserve davantage du signal d’origine.",
+          "example": "Comparez 70 % et 40 % sur une parole faible.",
+          "caution": "La musique et les sons qui ne sont pas de la parole peuvent être altérés."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Commencer avec un microphone de conversation",
+          "steps": [
+            "Placez la Réduction du bruit de fond de la voix avant un Compresseur.",
+            "Commencez avec une Intensité de 70 %.",
+            "Écoutez les syllabes faibles en augmentant ou en baissant l’intensité."
+          ]
+        },
+        {
+          "title": "Préserver un matériau délicat",
+          "steps": [
+            "Pour une respiration, de la musique ou une voix douce qui paraît amincie, baissez l’Intensité.",
+            "Comparez avec le contournement et choisissez le réglage le plus bas qui reste utile."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un outil centré sur la parole peut altérer la musique ou d’autres sons voulus qui ne sont pas de la parole.",
+        "Une suppression plus forte ne donne pas automatiquement une parole plus claire."
+      ]
+    },
+    "volume": {
+      "title": "Volume",
+      "purpose": "Équilibre une source avec une commande en pourcentage familière.",
+      "concept": "C’est une commande d’amplitude linéaire : 100 % ne change rien, 50 % correspond à la moitié de l’amplitude et 200 % la double. Le pourcentage n’est pas une échelle de volume perçu.",
+      "signalBehavior": "Une source entre, une source sort. Le Volume utilise le même chemin de traitement que le Gain.",
+      "properties": {
+        "percent": {
+          "label": "Volume",
+          "meaning": "Amplitude linéaire du signal par rapport à l’entrée.",
+          "increase": "200 % double l’amplitude.",
+          "decrease": "0 % coupe le son de cette sortie.",
+          "example": "50 % correspond à environ −6 dB.",
+          "caution": "Le pourcentage ne correspond pas au volume perçu."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Équilibrer le jeu et la voix",
+          "steps": [
+            "Placez le Volume sur la branche du jeu, avant le Mélangeur.",
+            "Réglez le jeu à 50 % et la voix à 100 %.",
+            "Ajustez en parlant par-dessus l’activité normale du jeu."
+          ]
+        },
+        {
+          "title": "Comparaison sans le son",
+          "steps": [
+            "Réglez le Volume à 0 % pour entendre l’autre route.",
+            "Rétablissez exactement le pourcentage précédent une fois terminé."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "200 % peut surcharger l’étage suivant.",
+        "Une amplitude à 50 % correspond à environ −6 dB ; elle ne donne pas forcément un son perçu deux fois plus faible."
+      ]
+    },
+    "duck": {
+      "title": "Atténuation automatique",
+      "purpose": "Baisse cette branche quand un autre signal ou une phase de jeu prise en charge la déclenche.",
+      "concept": "Placez l’Atténuation automatique sur l’audio qui doit devenir plus discret, par exemple la musique. En mode niveau, choisissez un autre nœud comme déclencheur, par exemple une chaîne de voix. Le déclencheur commande la baisse de niveau, mais il n’est pas mélangé à cette branche.",
+      "signalBehavior": "Au niveau de déclenchement ou au-dessus, l’Atténuation automatique baisse le niveau de la valeur d’Intensité selon l’Attaque. Le Maintien comble les courtes pauses et le Relâchement rétablit le volume. Un déclencheur sans niveau publié pendant 100 ms est considéré comme silencieux. Le mode manche Siege suit Stats.cc en local ; un état manquant, inconnu ou périmé ramène le volume à son plein niveau.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Niveau de déclenchement",
+          "meaning": "Niveau crête du déclencheur sélectionné à partir duquel l’atténuation s’active.",
+          "increase": "Exige un déclencheur plus fort.",
+          "decrease": "S’active pour un déclencheur plus faible, éventuellement le bruit de la pièce.",
+          "example": "Placez-le entre le bruit de la pièce et le niveau de la voix.",
+          "caution": "Utilisé en mode Niveau ; l’absence de mesures du déclencheur est considérée comme du silence."
+        },
+        "amountDb": {
+          "label": "Intensité",
+          "meaning": "Valeur positive retranchée de cet audio tant que l’Atténuation automatique est active.",
+          "increase": "Rend cette branche plus discrète pendant le déclencheur.",
+          "decrease": "La garde plus proche du niveau normal ; 0 dB n’applique aucune baisse.",
+          "example": "6 dB correspondent à environ la moitié de l’amplitude ; 12 dB à environ un quart.",
+          "caution": "Ces exemples d’amplitude ne garantissent pas un volume perçu équivalent."
+        },
+        "attackMs": {
+          "label": "Attaque",
+          "meaning": "Vitesse à laquelle la cible est baissée quand le déclencheur séparé franchit le seuil.",
+          "increase": "Rend l’enclenchement plus lent.",
+          "decrease": "Rend l’enclenchement plus rapide.",
+          "example": "Essayez 10 ms pour une baisse rapide au début d’une phrase.",
+          "caution": "Pour la porte de bruit, il s’agit de l’ouverture ; pour le Compresseur et l’Atténuation automatique, c’est la vitesse à laquelle l’atténuation augmente."
+        },
+        "holdMs": {
+          "label": "Maintien",
+          "meaning": "Durée pendant laquelle l’atténuation de la cible subsiste après que le déclencheur est passé sous le seuil.",
+          "increase": "Comble des pauses plus longues.",
+          "decrease": "Permet un désenclenchement plus rapide.",
+          "example": "Essayez 300 ms pour combler les courtes pauses de la parole.",
+          "caution": "Le Relâchement suit l’intervalle de maintien."
+        },
+        "releaseMs": {
+          "label": "Relâchement",
+          "meaning": "Progressivité avec laquelle le volume de la cible se rétablit une fois le déclencheur et le Maintien terminés.",
+          "increase": "Rend le retour plus lent.",
+          "decrease": "Rend le retour plus rapide.",
+          "example": "Essayez 500 ms pour un retour en douceur de la musique.",
+          "caution": "Des changements extrêmement rapides peuvent donner un effet de pompage ou de la distorsion."
+        },
+        "trigger": {
+          "label": "Déclencheur",
+          "meaning": "La source de la décision d’enclencher l’Atténuation automatique.",
+          "increase": "Choisissez Manche Siege pour un déclenchement local par les phases de jeu prises en charge.",
+          "decrease": "Choisissez Niveau pour suivre le niveau d’un autre nœud.",
+          "example": "Utilisez Niveau pour une voix par-dessus la musique.",
+          "caution": "Manche Siege dépend du flux Stats.cc configuré."
+        },
+        "keyNodeId": {
+          "label": "Déclenché par",
+          "meaning": "Un autre nœud producteur d’audio de la même session.",
+          "increase": "Choisissez le signal voulu par son nom.",
+          "decrease": "Choisissez un autre nœud pour suivre un autre signal.",
+          "example": "Choisissez la voix traitée plutôt que la musique à atténuer.",
+          "caution": "Le nœud référencé commande le gain, mais il n’est pas mélangé à la sortie de l’Atténuation automatique."
+        },
+        "duckMenu": {
+          "label": "Menu et matchmaking",
+          "meaning": "Indique si le menu et le matchmaking enclenchent l’Atténuation automatique en mode Manche Siege.",
+          "increase": "Activé, il baisse cette branche pendant cette phase.",
+          "decrease": "Désactivé, il laisse cette phase au volume normal.",
+          "example": "Activez-le pour baisser le jeu pendant l’attente.",
+          "caution": "Utilisé uniquement avec le déclencheur Manche Siege."
+        },
+        "duckPrep": {
+          "label": "Planification, choix de l'opérateur et préparation",
+          "meaning": "Indique si les phases de préparation, hors action, enclenchent l’Atténuation automatique.",
+          "increase": "Activé, il baisse cette branche pendant la préparation.",
+          "decrease": "Désactivé, il laisse la préparation au volume normal.",
+          "example": "Activez-le pour une période de choix des opérateurs plus calme.",
+          "caution": "Utilisé uniquement avec le déclencheur Manche Siege."
+        },
+        "duckAction": {
+          "label": "Pendant une manche, en jeu",
+          "meaning": "Indique si une manche en cours enclenche l’Atténuation automatique en mode Manche Siege.",
+          "increase": "Activé, il baisse cette branche pendant que vous jouez une manche.",
+          "decrease": "Désactivé, il laisse les manches au volume normal.",
+          "example": "Activez-le sur une branche de musique ou de stream pour la baisser pendant que vous jouez.",
+          "caution": "Désactivé par défaut, afin que le jeu lui-même reste à plein volume pendant les manches."
+        },
+        "duckBetweenRounds": {
+          "label": "Entre les manches et résultats",
+          "meaning": "Indique si les phases de résultats et d’entre-manches enclenchent l’Atténuation automatique.",
+          "increase": "Activé, il baisse cette branche entre les manches.",
+          "decrease": "Désactivé, il laisse les résultats au volume normal.",
+          "example": "Activez-le pour baisser le son des écrans de score et de résultats.",
+          "caution": "Un état de flux inconnu, déconnecté ou périmé ramène le volume à son plein niveau."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Placer la parole par-dessus la musique",
+          "steps": [
+            "Placez l’Atténuation automatique sur la branche de la musique.",
+            "Sélectionnez votre microphone ou votre voix traitée dans Déclenché par.",
+            "Réglez le Niveau de déclenchement entre le bruit de la pièce et la parole ; commencez avec une Intensité de 6 dB, une Attaque de 20 ms, un Maintien de 300 ms et un Relâchement de 500 ms."
+          ]
+        },
+        {
+          "title": "Éviter l’effet de pompage entre les mots",
+          "steps": [
+            "Augmentez le Maintien si la musique revient entre les syllabes.",
+            "Allongez le Relâchement si le retour est trop brusque.",
+            "Vérifiez que le bruit de la pièce seul n’enclenche pas le déclencheur."
+          ]
+        },
+        {
+          "title": "Suivre les phases de Siege",
+          "steps": [
+            "Choisissez le déclencheur Manche Siege et lancez le flux local Stats.cc configuré.",
+            "Cochez les phases à baisser : par défaut le menu, la préparation et l’entre-manches, ou Pendant une manche, en jeu pour baisser la musique pendant que vous jouez.",
+            "Vérifiez l’état du flux ; les phases non cochées et un flux indisponible laissent le son à plein volume."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Placez l’Atténuation automatique sur le son à baisser, pas par erreur sur la voix qui sert de déclencheur.",
+        "6 dB correspondent approximativement à la moitié de l’amplitude ; le volume perçu n’est pas une fraction fixe.",
+        "L’intégration de Stats.cc est une dépendance locale précise, pas une détection générale des applications."
+      ]
+    },
+    "firFilter": {
+      "title": "Filtre FIR",
+      "purpose": "Applique la réponse d’un fichier de réponse impulsionnelle importé.",
+      "concept": "Choisissez un WAV ou un MP3 de réponse impulsionnelle. AudioRouter utilise au maximum les deux premières secondes, les normalise à énergie unitaire et les convolue avec l’entrée. Le Dosage de l’effet mélange le résultat filtré avec un chemin sec retardé de la même durée ; le Gain de sortie règle le niveau final. Sans fichier sélectionné, le nœud laisse passer l’audio sans modification.",
+      "signalBehavior": "Choisir un fichier WAV ou MP3. Le backend le décode à la fréquence du graphe, utilise les deux premières secondes et les normalise à énergie unitaire. Le traitement déclare 512 échantillons de latence ; les chemins traité et sec sont retardés de la même durée. Sans fichier de réponse, l’audio passe sans modification.",
+      "properties": {
+        "mediaId": {
+          "label": "Choisir un fichier WAV ou MP3",
+          "meaning": "Choisissez la réponse impulsionnelle avec le sélecteur de fichier. Le backend importe le média et l’éditeur conserve son identité de média ; fileName est le nom affiché, pas un second réglage de l’effet.",
+          "increase": "Choisissez une autre réponse pour changer le comportement du filtrage.",
+          "decrease": "Aucune augmentation ni diminution numérique ne s’applique au choix d’un fichier.",
+          "example": "Choisissez une courte réponse impulsionnelle WAV, puis comparez 100 % traité avec 50 % traité.",
+          "caution": "Seules les deux premières secondes sont utilisées et normalisées à énergie unitaire. Sans réponse choisie, l’outil laisse passer l’audio sans modification."
+        },
+        "wetPercent": {
+          "label": "Dosage de l’effet",
+          "meaning": "Mélange entre le son filtré et le son sec retardé de la même durée.",
+          "increase": "Inclut davantage de sortie convoluée.",
+          "decrease": "Inclut davantage de son sec.",
+          "example": "100 % ne donne que le son filtré ; 50 % mélange les deux.",
+          "caution": "Sans fichier de réponse impulsionnelle, le nœud laisse passer l’audio sans modification."
+        },
+        "gainDb": {
+          "label": "Gain de sortie",
+          "meaning": "Un réglage de niveau exprimé en décibels.",
+          "increase": "Des valeurs plus positives rendent cette sortie plus forte.",
+          "decrease": "Des valeurs plus négatives la rendent plus faible.",
+          "example": "Essayez −6 dB pour ménager de la marge.",
+          "caution": "Pour le filtre FIR, il s’agit du gain de sortie après filtrage ; une surcharge en amont n’est pas corrigée."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Explorer une réponse fournie",
+          "steps": [
+            "Choisissez une réponse impulsionnelle WAV que vous avez le droit d’utiliser.",
+            "Commencez avec un Dosage de l’effet de 100 % et un Gain de sortie de 0 dB.",
+            "Comparez avec le contournement, puis baissez le Dosage de l’effet pour obtenir un mélange."
+          ]
+        },
+        {
+          "title": "Égaliser le volume perçu",
+          "steps": [
+            "Avec une réponse sélectionnée, comparez le même passage à travers l’outil et en le contournant.",
+            "Utilisez le Gain de sortie pour réduire un résultat anormalement fort.",
+            "Surveillez les crêtes en aval autant que le volume perçu."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un fichier de chanson n’est généralement pas une réponse impulsionnelle utile.",
+        "Seules les deux premières secondes sont utilisées.",
+        "La normalisation à énergie unitaire ne garantit pas un volume perçu identique."
+      ]
+    },
+    "funVoiceChanger": {
+      "title": "Transformateur de voix",
+      "purpose": "Transforme votre voix en personnage grâce à des préréglages que vous pouvez ajuster.",
+      "concept": "Choisissez un préréglage comme Pitch Correct, Deep, Robot ou Radio, puis ajustez n’importe lequel de ses réglages. La correction de hauteur rapproche votre voix des notes d’une gamme ; le décalage de hauteur et de formant change le caractère aigu ou ample de la voix ; la modulation en anneau, la réduction de résolution, la saturation, le chuchotement, le timbre, la modulation et l’espace ajoutent du caractère.",
+      "signalBehavior": "L’outil retarde toujours la voix de 21 ms, quel que soit le préréglage actif, et envoie la même voix sur les deux canaux. Un limiteur de sécurité maintient les crêtes sous −1 dBFS. C’est un effet amusant, pas une anonymisation de la voix : on peut encore vous reconnaître.",
+      "properties": {
+        "preset": {
+          "label": "Préréglage",
+          "meaning": "La voix de départ. En choisir une écrit d’un coup tous ses réglages.",
+          "increase": "Choisissez un personnage comme Robot ou Deep.",
+          "decrease": "Choisissez Personnalisé pour partir avec tous les effets désactivés.",
+          "example": "Partez de Pitch Correct (hard) pour le son de voix accordée.",
+          "caution": "Après un changement de réglage, le préréglage s’affiche comme modifié ; Revenir au préréglage le rétablit."
+        },
+        "gateDb": {
+          "label": "Porte de bruit",
+          "meaning": "Coupe les sons plus faibles que ce niveau avant les effets.",
+          "increase": "Ignore davantage le bruit de la pièce et du clavier.",
+          "decrease": "Laisse passer des sons plus faibles ; −90 dB signifie désactivé.",
+          "example": "Essayez −55 dB avec un micro-casque.",
+          "caution": "Trop haut, il coupe le début et la fin des mots."
+        },
+        "correctEnabled": {
+          "label": "Correction de hauteur",
+          "meaning": "Rapproche la voix de la note la plus proche de la gamme.",
+          "increase": "Activée : les notes se calent sur la gamme.",
+          "decrease": "Désactivée : la voix garde sa propre hauteur.",
+          "example": "Activez-la et chantez une gamme lentement.",
+          "caution": "Demande un son net et voisé ; le bruit et les chuchotements sont laissés tels quels."
+        },
+        "key": {
+          "label": "Tonalité",
+          "meaning": "La tonalité de la gamme de correction.",
+          "increase": "Choisissez la tonalité du morceau que vous chantez.",
+          "decrease": "Chromatique ignore la tonalité.",
+          "example": "Do majeur convient à beaucoup de mélodies simples.",
+          "caution": "Avec Monotone, la tonalité est l’unique note tenue."
+        },
+        "scale": {
+          "label": "Gamme",
+          "meaning": "Les notes que la correction peut utiliser.",
+          "increase": "Les gammes plus étroites sautent entre moins de notes.",
+          "decrease": "Chromatique autorise toutes les notes.",
+          "example": "Monotone avec une correction à 0 ms donne une voix de robot plate.",
+          "caution": "Une gamme qui ne correspond pas au morceau tire les notes vers de mauvaises hauteurs."
+        },
+        "retuneMs": {
+          "label": "Vitesse de correction",
+          "meaning": "La rapidité avec laquelle une note est ramenée juste.",
+          "increase": "Correction plus lente et plus naturelle.",
+          "decrease": "Correction plus rapide ; 0 ms cale instantanément.",
+          "example": "0 ms pour l’effet marqué de voix accordée ; 80 ms pour une aide discrète.",
+          "caution": "Une correction très lente change à peine les notes courtes."
+        },
+        "humanizePercent": {
+          "label": "Humanisation",
+          "meaning": "Relâche la correction sur les notes tenues.",
+          "increase": "Les notes longues gardent un vibrato plus naturel.",
+          "decrease": "Les notes tenues restent calées sur la note.",
+          "example": "Essayez 40 % pour une correction discrète.",
+          "caution": "Sans effet tant que la vitesse de correction est à 0 ms."
+        },
+        "shiftEnabled": {
+          "label": "Hauteur et formant",
+          "meaning": "Active le décalage de hauteur et de formant.",
+          "increase": "Activé : la Hauteur et le Formant s’appliquent.",
+          "decrease": "Désactivé : la voix garde sa hauteur et son ampleur.",
+          "example": "Activez-le pour Deep, Chipmunk ou Monster.",
+          "caution": "De grands décalages peuvent bourdonner ; cela fait partie du plaisir."
+        },
+        "pitchSemitones": {
+          "label": "Hauteur",
+          "meaning": "Monte ou descend la voix en demi-tons.",
+          "increase": "Voix plus aiguë ; 12 correspond à une octave vers le haut.",
+          "decrease": "Voix plus grave ; −12 correspond à une octave vers le bas.",
+          "example": "−5 pour une voix grave, +7 pour un écureuil.",
+          "caution": "Les mots gardent leur rythme ; seule la note change."
+        },
+        "pitchCents": {
+          "label": "Réglage fin de la hauteur",
+          "meaning": "De petits pas de hauteur ajoutés à la Hauteur.",
+          "increase": "Légèrement plus aigu.",
+          "decrease": "Légèrement plus grave.",
+          "example": "100 cents font un demi-ton.",
+          "caution": "Utile pour des personnages désaccordés et chancelants."
+        },
+        "formantSemitones": {
+          "label": "Formant",
+          "meaning": "Change l’ampleur de la voix sans changer sa note.",
+          "increase": "Voix plus petite, plus jeune.",
+          "decrease": "Voix plus grande, plus sombre.",
+          "example": "Combinez un formant de −3 avec une hauteur de −5 pour Deep.",
+          "caution": "Éloigner beaucoup les formants du décalage de hauteur sonne de façon peu naturelle."
+        },
+        "ringEnabled": {
+          "label": "Modulateur en anneau",
+          "meaning": "Multiplie la voix par une tonalité.",
+          "increase": "Activé : son métallique, robotique ou extraterrestre.",
+          "decrease": "Désactivé : pas de modulation en anneau.",
+          "example": "Robot utilise 50 Hz avec une profondeur de 70 %.",
+          "caution": "Les hautes fréquences rendent les mots plus difficiles à comprendre."
+        },
+        "ringHz": {
+          "label": "Fréquence de modulation en anneau",
+          "meaning": "Fréquence de la tonalité de modulation.",
+          "increase": "Son de cloche, extraterrestre.",
+          "decrease": "Bourdonnement grave.",
+          "example": "30 à 80 Hz pour des robots, 300 Hz pour des extraterrestres.",
+          "caution": "Autour de 100 à 200 Hz, la voix peut sembler désaccordée."
+        },
+        "ringDepthPercent": {
+          "label": "Profondeur de modulation en anneau",
+          "meaning": "La part de son modulé en anneau qui remplace la voix.",
+          "increase": "Effet plus fort.",
+          "decrease": "Davantage de voix normale.",
+          "example": "Commencez à 50 %.",
+          "caution": "100 % remplace entièrement la voix."
+        },
+        "crushEnabled": {
+          "label": "Réduction de résolution",
+          "meaning": "Dégrade volontairement la qualité audio.",
+          "increase": "Activée : son granuleux, numérique.",
+          "decrease": "Désactivée : son propre.",
+          "example": "Telephone utilise 12 bits et un sous-échantillonnage de 6.",
+          "caution": "Des réglages forts ajoutent un bruit agressif."
+        },
+        "crushBits": {
+          "label": "Bits",
+          "meaning": "Résolution du son dégradé.",
+          "increase": "Plus propre ; 16 est propre.",
+          "decrease": "Distorsion plus granuleuse.",
+          "example": "Essayez 8 bits pour une vieille console de jeu.",
+          "caution": "Sous 6 bits, les mots deviennent difficiles à suivre."
+        },
+        "crushDownsample": {
+          "label": "Sous-échantillonnage",
+          "meaning": "Maintient chaque échantillon plus longtemps.",
+          "increase": "Son lo-fi, étouffé et avec repliement.",
+          "decrease": "Plus proche de l’original ; 1 signifie désactivé.",
+          "example": "6 donne à peu près un son de téléphone à 8 kHz.",
+          "caution": "Ajoute des tons métalliques de repliement."
+        },
+        "driveEnabled": {
+          "label": "Saturation",
+          "meaning": "Distord la voix.",
+          "increase": "Activée : son granuleux, de radio ou de mégaphone.",
+          "decrease": "Désactivée : pas de distorsion.",
+          "example": "Megaphone utilise 70 % de saturation.",
+          "caution": "La distorsion ajoute du volume ; vérifiez le niveau de sortie."
+        },
+        "drivePercent": {
+          "label": "Niveau de saturation",
+          "meaning": "À quel point la voix est poussée dans la distorsion.",
+          "increase": "Plus de distorsion.",
+          "decrease": "Plus propre.",
+          "example": "30 % pour une radio, 70 % pour un mégaphone.",
+          "caution": "La sortie est égalisée automatiquement, mais une saturation très élevée sonne quand même plus fort."
+        },
+        "whisperPercent": {
+          "label": "Chuchotement",
+          "meaning": "Remplace le ton voisé par du souffle.",
+          "increase": "Chuchotement plus soufflé.",
+          "decrease": "Voix plus normale ; 0 % signifie désactivé.",
+          "example": "100 % pour un chuchotement complet.",
+          "caution": "La suppression de bruit de Discord peut retirer le son chuchoté."
+        },
+        "toneEnabled": {
+          "label": "Timbre",
+          "meaning": "Active les filtres de timbre.",
+          "increase": "Activé : la coupe-bas, la coupe-haut et le pic s’appliquent.",
+          "decrease": "Désactivé : toute la plage.",
+          "example": "Radio utilise 300 à 3 000 Hz.",
+          "caution": "Les plages étroites sonnent mince ; c’est le but pour la radio et le téléphone."
+        },
+        "lowCutHz": {
+          "label": "Coupe-bas",
+          "meaning": "Retire les basses sous cette fréquence.",
+          "increase": "Son plus mince.",
+          "decrease": "Plus de basses.",
+          "example": "300 Hz pour une radio.",
+          "caution": "Sans effet tant que le Timbre est désactivé."
+        },
+        "highCutHz": {
+          "label": "Coupe-haut",
+          "meaning": "Retire les aigus au-dessus de cette fréquence.",
+          "increase": "Son plus brillant.",
+          "decrease": "Son plus terne, plus étouffé.",
+          "example": "3 000 Hz pour une radio.",
+          "caution": "Sans effet tant que le Timbre est désactivé."
+        },
+        "peakHz": {
+          "label": "Fréquence du pic",
+          "meaning": "L’endroit où agit le pic de timbre.",
+          "increase": "Caractère plus brillant, plus mince.",
+          "decrease": "Caractère plus chaud, plus boxé.",
+          "example": "2 kHz pour un mégaphone nasillard.",
+          "caution": "Sans effet tant que le Pic est à 0 dB."
+        },
+        "peakDb": {
+          "label": "Pic",
+          "meaning": "Renfort ou coupure à la fréquence du pic.",
+          "increase": "Nasillement plus fort à cette fréquence.",
+          "decrease": "Coupe cette fréquence.",
+          "example": "+6 dB à 2 kHz pour un mégaphone.",
+          "caution": "De grands renforts peuvent sonner de façon agressive."
+        },
+        "modEnabled": {
+          "label": "Modulation",
+          "meaning": "Active le chorus ou le flanger.",
+          "increase": "Activée : son doublé ou balayé.",
+          "decrease": "Désactivée : pas de modulation.",
+          "example": "Alien utilise un chorus ; Robot utilise un flanger.",
+          "caution": "La modulation brouille légèrement la parole."
+        },
+        "modType": {
+          "label": "Type de modulation",
+          "meaning": "Le chorus double la voix ; le flanger la balaie.",
+          "increase": "Flanger pour un balayage de réacteur.",
+          "decrease": "Chorus pour une voix épaisse et doublée.",
+          "example": "Flanger avec réinjection pour des robots.",
+          "caution": "Changer de type fait sortir l’effet en fondu, puis le fait revenir."
+        },
+        "modRateHz": {
+          "label": "Vitesse",
+          "meaning": "La rapidité du balayage de la modulation.",
+          "increase": "Ondulation plus rapide.",
+          "decrease": "Balayage plus lent.",
+          "example": "0,2 Hz pour un balayage lent de robot.",
+          "caution": "Des vitesses élevées donnent le mal de mer."
+        },
+        "modDepthPercent": {
+          "label": "Profondeur",
+          "meaning": "L’ampleur du balayage de la modulation.",
+          "increase": "Effet plus fort.",
+          "decrease": "Effet plus subtil.",
+          "example": "60 % pour un scintillement extraterrestre.",
+          "caution": "Sans effet tant que la Modulation est désactivée."
+        },
+        "modFeedbackPercent": {
+          "label": "Réinjection",
+          "meaning": "Flanger uniquement : réinjecte le balayage.",
+          "increase": "Balayages résonnants, métalliques.",
+          "decrease": "Les valeurs négatives inversent la résonance.",
+          "example": "50 % pour un robot.",
+          "caution": "Ignorée par le chorus."
+        },
+        "spaceEnabled": {
+          "label": "Espace",
+          "meaning": "Ajoute un écho de pièce ou de grotte.",
+          "increase": "Activé : écho autour de la voix.",
+          "decrease": "Désactivé : voix sèche.",
+          "example": "Cave utilise un espace grand et long.",
+          "caution": "L’écho rend la parole plus difficile à suivre quand on parle vite."
+        },
+        "spaceSizePercent": {
+          "label": "Taille de la pièce",
+          "meaning": "La taille de la pièce simulée.",
+          "increase": "Espace plus grand, plus lointain.",
+          "decrease": "Pièce plus petite, plus proche.",
+          "example": "90 % pour une grotte.",
+          "caution": "Sans effet tant que l’Espace est désactivé."
+        },
+        "spaceDecayMs": {
+          "label": "Durée de l’écho",
+          "meaning": "Le temps que met l’écho à s’éteindre.",
+          "increase": "Écho plus long.",
+          "decrease": "Écho plus court.",
+          "example": "2 500 ms pour une grotte.",
+          "caution": "Les longs échos s’accumulent pendant une parole continue."
+        },
+        "spaceLevelPercent": {
+          "label": "Niveau de l’écho",
+          "meaning": "Le volume de l’écho.",
+          "increase": "Plus d’écho.",
+          "decrease": "Moins d’écho.",
+          "example": "50 % pour une grotte.",
+          "caution": "Sans effet tant que l’Espace est désactivé."
+        },
+        "mixPercent": {
+          "label": "Mélange",
+          "meaning": "Dosage entre la voix modifiée et la voix normale.",
+          "increase": "À 100 %, uniquement la voix modifiée.",
+          "decrease": "Davantage de votre voix normale ; 0 % signifie inchangé.",
+          "example": "Utilisez 0 % pour comparer sans le saut de timing du Contournement.",
+          "caution": "Mélanger une voix décalée avec l’originale sonne comme deux voix."
+        },
+        "outputDb": {
+          "label": "Sortie",
+          "meaning": "Le niveau après les effets.",
+          "increase": "Plus fort.",
+          "decrease": "Plus faible.",
+          "example": "Les préréglages le fixent pour que chaque voix corresponde à votre niveau normal.",
+          "caution": "Un limiteur de sécurité maintient les crêtes sous −1 dBFS."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Sonner comme une voix accordée",
+          "steps": [
+            "Choisissez Pitch Correct (hard).",
+            "Réglez la Tonalité et la Gamme sur le morceau, ou laissez Chromatique.",
+            "Chantez lentement ; augmentez la Vitesse de correction pour un son plus naturel."
+          ]
+        },
+        {
+          "title": "Faire un robot",
+          "steps": [
+            "Choisissez Robot.",
+            "Baissez la Fréquence de modulation en anneau pour un bourdonnement plus grave.",
+            "Réduisez les Bits pour une machine plus rugueuse, plus ancienne."
+          ]
+        },
+        {
+          "title": "L’utiliser dans Discord",
+          "steps": [
+            "Placez le Transformateur de voix entre votre chaîne de microphone et le câble que Discord utilise comme microphone.",
+            "Dans Discord, désactivez la suppression de bruit ou réglez-la sur Standard pour cette entrée.",
+            "Demandez à un ami si le niveau correspond à votre voix normale ; ajustez la Sortie."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "La suppression de bruit de Discord peut retirer le chuchotement et le bourdonnement de robot ; désactivez-la pour l’entrée du câble.",
+        "S’écouter avec sa voix modifiée en parlant est déroutant, car elle arrive en retard.",
+        "Le Contournement supprime le retard de 21 ms, donc le timing saute ; comparez plutôt avec un Mélange à 0 %."
+      ]
+    },
+    "inputSwitch": {
+      "title": "Sélecteur d’entrée",
+      "purpose": "Choisit l’une de deux entrées explicitement connectées.",
+      "concept": "Connectez une source à A et une autre à B. Le côté sélectionné s’entend à l’unique sortie. Le changement se fait par un fondu enchaîné plutôt que par une coupure brutale.",
+      "signalBehavior": "Normal utilise un fondu enchaîné à puissance égale de 0,5 seconde ; Lent en utilise un de deux secondes. Un clic avec Maj propose le choix lent sur le canevas. Une source seule connectée n’est audible que lorsque son côté est sélectionné.",
+      "properties": {
+        "selected": {
+          "label": "Entrée active",
+          "meaning": "Le port explicitement câblé qui s’entend.",
+          "increase": "Choisissez B pour passer progressivement à B.",
+          "decrease": "Choisissez A pour passer progressivement à A.",
+          "example": "A peut être la voix et B une source de secours.",
+          "caution": "Sélectionner un côté vide donne du silence."
+        },
+        "fade": {
+          "label": "Vitesse de commutation",
+          "meaning": "Durée de la transition à puissance égale entre les entrées.",
+          "increase": "Lent dure deux secondes.",
+          "decrease": "Normal dure une demi-seconde.",
+          "example": "Choisissez Lent pour un passage de relais tout en douceur entre deux programmes.",
+          "caution": "Pendant la transition, les deux sources sont brièvement présentes."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Alterner entre deux programmes",
+          "steps": [
+            "Connectez le premier programme à A et le second à B.",
+            "Choisissez A, puis B pendant la lecture.",
+            "Utilisez Normal pour une transition franche."
+          ]
+        },
+        {
+          "title": "Faire un passage plus lent",
+          "steps": [
+            "Choisissez Lent, ou utilisez l’action de clic avec Maj sur le canevas.",
+            "Commutez une fois et laissez le fondu de deux secondes se terminer."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le Sélecteur d’entrée n’est pas un Mélangeur : il ne garde pas les deux entrées à plein volume.",
+        "Sélectionner un côté non connecté produit du silence."
+      ]
+    },
+    "meter": {
+      "title": "Vumètre",
+      "purpose": "Inspecte un signal sans le modifier.",
+      "concept": "La crête décrit l’amplitude d’échantillon la plus grande. Le RMS décrit l’énergie moyenne du signal. Le nombre d’écrêtages rapporte les observations de surcharge ; ce sont des mesures différentes, à lire ensemble.",
+      "signalBehavior": "Le Vumètre laisse passer l’audio. Une connexion configurée peut être silencieuse, et un état en cours d’exécution ne prouve pas à lui seul la présence d’un signal. Le silence est représenté par un plancher fini dans la télémétrie de l’API plutôt que par l’infini JSON.",
+      "properties": {},
+      "recipes": [
+        {
+          "title": "Trouver où le signal disparaît",
+          "steps": [
+            "Placez un Vumètre après une source et un autre après un processeur suspect.",
+            "Faites passer la même source dans la route.",
+            "Comparez des mesures récentes et examinez les états activé, contourné et en échec au premier étage silencieux."
+          ]
+        },
+        {
+          "title": "Comparer le niveau équitablement",
+          "steps": [
+            "Observez la crête et le RMS en rejouant le même passage.",
+            "Égalisez le niveau d’écoute avant de juger si un processeur sonne mieux."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le RMS n’est pas une mesure complète du volume perçu ni une mesure en LUFS.",
+        "Un vumètre à plat peut signifier le silence ou une télémétrie indisponible ou périmée ; lisez son état.",
+        "L’instantané actuel du graphe préparé fournit un RMS par bloc et une crête maintenue cumulée ; ne promettez pas de commandes configurables de 300 ms / 1 s."
+      ]
+    },
+    "mixer": {
+      "title": "Mélangeur",
+      "purpose": "Combine des sources explicitement connectées avec des niveaux d’entrée séparés.",
+      "concept": "Un Mélangeur additionne ses entrées. Chaque source a son propre volume de 0 à 100 %, ce qui permet d’équilibrer sans modifier la source ailleurs dans le graphe. Une seule source forte, tout comme plusieurs sources modérées, peut surcharger une somme.",
+      "signalBehavior": "Chaque niveau est enregistré selon l’ID du nœud en amont. Une clé de volume non connectée n’a aucun effet audible. Dirigez la sortie combinée vers une destination ou vers un traitement supplémentaire.",
+      "properties": {
+        "inputVolume:<upstreamNodeId>": {
+          "label": "Volume d’entrée",
+          "meaning": "Niveau appliqué à une source connectée dans ce Mélangeur.",
+          "increase": "Le rapproche de son amplitude inchangée de 100 %.",
+          "decrease": "Le baisse ; 0 % supprime sa contribution.",
+          "example": "Réglez le jeu à 50 % pendant que la voix reste à 100 %.",
+          "caution": "Plusieurs sources à 100 % peuvent surcharger la sortie combinée."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Mélanger la voix et l’audio d’une application",
+          "steps": [
+            "Connectez les sources de voix et d’application au Mélangeur.",
+            "Gardez la voix à 100 % et commencez l’entrée de l’application à 50 %.",
+            "Écoutez pendant une activité simultanée et baissez les niveaux si les crêtes combinées surchargent."
+          ]
+        },
+        {
+          "title": "Garder une source sur une branche indépendante",
+          "steps": [
+            "Utilisez le niveau d’entrée du Mélangeur pour la baisser uniquement dans ce mélange.",
+            "Gardez une connexion de sortie distincte de la source pour son autre destination.",
+            "Vérifiez qu’une destination ne reçoit pas aussi une route en double non voulue."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "100 % sur chaque entrée ne garantit pas une somme sans risque.",
+        "Le volume d’entrée du Mélangeur est plafonné à 100 % ; utilisez Gain ou Volume en amont pour un renforcement voulu."
+      ]
+    },
+    "mute": {
+      "title": "Coupure du son",
+      "purpose": "Réduit au silence une branche précise du graphe.",
+      "concept": "Placez la Coupure du son sur la branche exacte que vous voulez réduire au silence. Sa portée suit les connexions qui traversent ce nœud, ce qui montre clairement quelle entrée ou quel mélange est concerné.",
+      "signalBehavior": "Muet signifie une sortie nulle pour ce nœud. Les autres branches indépendantes ne sont pas touchées par ce nœud.",
+      "properties": {
+        "muted": {
+          "label": "Muet",
+          "meaning": "Réduit au silence la branche qui traverse ce nœud.",
+          "increase": "Activé, il envoie du silence depuis cet outil.",
+          "decrease": "Désactivé, il laisse passer le signal d’entrée de cet outil.",
+          "example": "Coupez la branche d’un microphone sans couper le son des applications.",
+          "caution": "Les routes parallèles qui contournent le nœud restent audibles."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Couper un seul microphone",
+          "steps": [
+            "Placez la Coupure du son directement après ce microphone.",
+            "Connectez les outils de voix suivants à la sortie de la Coupure du son.",
+            "Basculez Muet et vérifiez que cette branche se tait pendant que les sources sans rapport continuent."
+          ]
+        },
+        {
+          "title": "Couper un mélange complet",
+          "steps": [
+            "Placez la Coupure du son après le Mélangeur.",
+            "Utilisez-la pour réduire au silence toutes les sources qui convergent vers la sortie de ce Mélangeur."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une Coupure du son sur une branche ne réduit pas au silence une seconde connexion parallèle qui la contourne.",
+        "Contourner un outil de coupure peut rétablir son audio non traité."
+      ]
+    },
+    "outputSwitch": {
+      "title": "Sélecteur de sortie",
+      "purpose": "Envoie un signal vers l’une de deux destinations, par exemple un casque ou une entrée virtuelle d’OBS.",
+      "concept": "Connectez une source à l’entrée, puis la destination A et la destination B aux deux sorties. La destination sélectionnée reçoit le signal ; l’autre reste silencieuse.",
+      "signalBehavior": "Au changement, la destination active s’atténue en 10 ms, puis la nouvelle destination monte en 10 ms. Les deux destinations ne sont jamais actives en même temps, et un côté sélectionné mais non connecté reste silencieux.",
+      "properties": {
+        "selected": {
+          "label": "Sortie active",
+          "meaning": "Le port de sortie qui reçoit l’audio.",
+          "increase": "Choisissez B pour envoyer l’audio vers la sortie B.",
+          "decrease": "Choisissez A pour envoyer l’audio vers la sortie A.",
+          "example": "Utilisez A pour le casque et B pour le câble virtuel qui alimente OBS.",
+          "caution": "Sélectionner une sortie vide donne du silence ; le sélecteur ne bascule jamais de lui-même vers l’autre côté."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Choisir entre le casque et OBS",
+          "steps": [
+            "Connectez votre microphone ou votre voix traitée à l’entrée du Sélecteur de sortie.",
+            "Connectez la sortie A à votre casque et la sortie B au câble virtuel choisi dans OBS.",
+            "Sélectionnez A pour une écoute privée ou B pour envoyer la voix à OBS."
+          ]
+        },
+        {
+          "title": "Commuter pendant la lecture",
+          "steps": [
+            "Démarrez la route et vérifiez que la destination sélectionnée reçoit l’audio.",
+            "Choisissez l’autre destination dans Propriétés, sur le nœud du canevas, ou avec une action de bascule Stream Deck.",
+            "Vérifiez que la destination précédente devient silencieuse après le bref passage de relais."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le Sélecteur de sortie n’est pas le Sélecteur d’entrée : il envoie une entrée vers l’une de deux destinations de sortie.",
+        "Les deux ports de sortie peuvent alimenter plusieurs destinations, mais seul le côté sélectionné est audible.",
+        "Sélectionner un côté non connecté produit du silence au lieu de basculer vers l’autre."
+      ]
+    },
+    "timeShift": {
+      "title": "Décalage temporel",
+      "purpose": "Met en pause et rejoue l’audio en direct récent.",
+      "concept": "Un tampon glissant en mémoire conserve l’entrée la plus récente. Vous pouvez mettre la sortie en pause pendant que l’enregistrement continue, réécouter de l’audio antérieur et revenir au direct. Il s’agit d’un historique de transport temporaire, pas d’un fichier d’enregistrement terminé.",
+      "signalBehavior": "La Mémoire de retour est préallouée pour 10 à 120 secondes. Pause produit du silence. Les sauts sont limités par l’audio enregistré disponible. En direct n’ajoute aucun retard volontaire ; les sauts et les reprises montent en fondu sur 256 échantillons.",
+      "properties": {
+        "bufferSeconds": {
+          "label": "Mémoire de retour",
+          "meaning": "Capacité de l’historique audio récent conservé en mémoire.",
+          "increase": "Conserve un passé plus long et demande plus de mémoire tampon.",
+          "decrease": "Conserve moins d’historique.",
+          "example": "60 secondes donnent jusqu’à une minute d’historique enregistré une fois le tampon rempli.",
+          "caution": "Une capacité plus longue ne crée pas d’audio enregistré avant le démarrage."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Rattraper un moment manqué",
+          "steps": [
+            "Démarrez la route et laissez de l’audio s’accumuler.",
+            "Cliquez sur Reculer de 10 secondes.",
+            "Cliquez sur En direct quand vous voulez retrouver l’entrée actuelle."
+          ]
+        },
+        {
+          "title": "Mettre en pause sans perdre le passé immédiat",
+          "steps": [
+            "Cliquez sur Pause ; la sortie devient silencieuse pendant que l’historique de l’entrée continue.",
+            "Cliquez sur Reprendre pour continuer derrière le direct.",
+            "Revenez en direct avant que l’historique glissant dont vous avez besoin soit écrasé."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un tampon ne peut pas rejouer de l’audio antérieur au démarrage de la route.",
+        "Le tampon glissant n’est pas un enregistrement permanent.",
+        "Arrêter libère le tampon dès qu’aucun graphe en cours ne l’utilise."
+      ],
+      "actions": {
+        "pause": {
+          "label": "Pause",
+          "meaning": "Réduit la sortie au silence pendant que l’entrée continue d’alimenter le tampon glissant."
+        },
+        "resume": {
+          "label": "Reprendre",
+          "meaning": "Continue depuis la position de lecture conservée avec un court fondu d’entrée."
+        },
+        "back": {
+          "label": "Reculer de 10 secondes",
+          "meaning": "Se rapproche de l’audio conservé plus ancien, dans la limite de l’historique disponible."
+        },
+        "forward": {
+          "label": "Avancer de 10 secondes",
+          "meaning": "Se rapproche de l’audio conservé plus récent, dans la limite du direct."
+        },
+        "live": {
+          "label": "En direct",
+          "meaning": "Revient à l’entrée actuelle."
+        }
+      }
     }
   }
 }

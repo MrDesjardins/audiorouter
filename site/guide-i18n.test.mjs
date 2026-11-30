@@ -32,26 +32,31 @@ test("French typography puts a no-break space before : ; ! ? and around quotes",
   assert.equal(french("Attention : « oui » ; non !"), "Attention : « oui » ; non !");
 });
 
-test("the Gate overlays in every language are complete and merge into the English structure", () => {
+test("all tool overlays in every language are complete and merge into the English structure", () => {
+  const expectedKinds = english.tools.map((t) => t.kind).sort();
   for (const { lang, dir } of languages) {
     const overlay = loadOverlay(dir, site);
-    assert.deepEqual([...overlayKinds(overlay)], ["gate"]);
-    const result = gate(lang, overlay);
-    assert.deepEqual(result.problems, []);
-    const source = english.tools.find((t) => t.kind === "gate");
-    // Translated: prose. Untouched: numbers, keys, units, option lists.
-    assert.notEqual(result.tool.title, source.title);
-    assert.deepEqual(
-      result.tool.properties.map((p) => [p.key, p.unit, p.minimum, p.maximum, p.default]),
-      source.properties.map((p) => [p.key, p.unit, p.minimum, p.maximum, p.default]),
-    );
-    assert.notEqual(result.tool.properties[0].meaning, source.properties[0].meaning);
-    assert.equal(result.clips.length, merged.gate.length);
-    assert.deepEqual(
-      result.clips.map((c) => [c.video, c.poster, c.property, c.silent]),
-      merged.gate.map((c) => [c.video, c.poster, c.property, c.silent]),
-    );
-    assert.notEqual(result.clips.at(-1).description, merged.gate.at(-1).description);
+    assert.deepEqual([...overlayKinds(overlay)].sort(), expectedKinds);
+    for (const source of english.tools) {
+      const clips = merged[source.kind] ?? [];
+      const result = localizeKind(source.kind, english, overlay, lang, clips);
+      assert.deepEqual(result.problems, [], `${lang} ${source.kind}`);
+      // Translated: prose. Untouched: numbers, keys, units, option lists.
+      assert.deepEqual(
+        result.tool.properties.map((p) => [p.key, p.unit, p.minimum, p.maximum, p.default]),
+        source.properties.map((p) => [p.key, p.unit, p.minimum, p.maximum, p.default]),
+      );
+      assert.equal(result.clips.length, clips.length);
+      assert.deepEqual(
+        result.clips.map((c) => [c.video, c.poster, c.property, c.silent]),
+        clips.map((c) => [c.video, c.poster, c.property, c.silent]),
+      );
+    }
+    const gateResult = gate(lang, overlay);
+    const gateSource = english.tools.find((t) => t.kind === "gate");
+    assert.notEqual(gateResult.tool.title, gateSource.title);
+    assert.notEqual(gateResult.tool.properties[0].meaning, gateSource.properties[0].meaning);
+    assert.notEqual(gateResult.clips.at(-1).description, merged.gate.at(-1).description);
     assert.equal(english.tools.find((t) => t.kind === "gate").title, "Gate / Expander", "English must not be modified");
   }
 });
