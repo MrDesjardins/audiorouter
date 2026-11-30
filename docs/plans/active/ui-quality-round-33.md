@@ -227,3 +227,17 @@ The local shell stayed open and no native build was started.
 F1/F3/F4, G-DM, fluent review, the five-person I1 study and I3 are the
 remaining attended or independent checks. Keep the accepted Round 33
 scorecard as the pre-repair baseline until the new build is re-graded.
+
+## Post-#212 browser verification on 0.0.34 (`4b8424c0e`, 2026-11-29)
+
+On the released `0.0.34` source (`4b8424c0e`), 75 focused Edge scenarios
+(`round-33-layout`, `round-33-async-actions`, `donate-button`, `cowork-mcp`,
+`text-field-feedback`, `clipped-text`, `narrow-200-percent`,
+`scaled-layout-matrix`), 27/27 F7 MCP path/role/revoked/theme geometry checks
+(0.0 px `.mcp-path-picker` shift), and 1,220 Vitest unit checks passed.
+Categories 2 (Typography/size), 4 (Consistency), 5 (Spacing/alignment),
+7 (Errors/recovery), 8 (Inputs), 9 (Buttons) and 10 (Loading/progress) now pass
+their browser acceptance criteria (raising the browser-verified agent total from
+118/140 to **125/140**, with Clarity still 8/10 pending human I1/I2 review).
+Attended OS-level F1, F3, F4, F6, G-DM, eye review of F7 screenshots and
+independent I3 grading remain open before claiming full native/human sign-off.

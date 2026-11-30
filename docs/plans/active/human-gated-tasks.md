@@ -447,7 +447,7 @@ route are unchanged; no backend error. **IDs:** L10N-03. **Result:** not run 202
 
 Settings → AI assistants (MCP): three paths, exact client ID, role, not-authorized and
 revoked states, in three themes. **Pass:** correct text, no movement while switching.
-**IDs:** AUTO-06/13, UI-17/19. **Result:** open.
+**IDs:** AUTO-06/13, UI-17/19. **Result:** open (2026-11-29 Edge check on `4b8424c0e` passed 27/27 path × state × theme text and 0.0 px geometry checks; human visual confirmation remains open).
 
 ## G. Listening, plugins and MIDI
 
