@@ -35,15 +35,106 @@ const commonWords = new Set(`the and of to in is are you your it its this that t
   tool tools device devices app apps file files sound sounds mic microphone speakers headphones input output
   inputs outputs setting settings control controls level volume mute volume`.split(/\s+/).filter(Boolean));
 
+// A single pass over the string: an entity is decoded once, so "&amp;lt;" ends
+// as "&lt;" and never as "<". Unknown entities become a space, as before.
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const unescapeHtml = (s) =>
-  s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-    .replace(/&[a-z]+;/gi, ' ');
+  s.replace(/&(#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);/gi, (match, entity) => {
+    if (entity[0] === '#') {
+      const code = entity[1] === 'x' || entity[1] === 'X'
+        ? Number.parseInt(entity.slice(2), 16)
+        : Number.parseInt(entity.slice(1), 10);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+    }
+    return entities[entity.toLowerCase()] ?? ' ';
+  });
+
+// These helpers read only the markup they need. They walk the string and skip
+// comments / raw-text elements by position; they never rewrite markup, so a
+// checker cannot be mistaken for an HTML sanitizer.
+const tagBoundary = (lower, at) => at >= lower.length || /[\s/>]/.test(lower[at]);
+
+/** Index of the '>' that closes a start tag, honouring quoted attribute values. */
+function tagEnd(html, start) {
+  let quote = '';
+  for (let i = start + 1; i < html.length; i++) {
+    const c = html[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '>') return i;
+  }
+  return -1;
+}
+
+/** Index just past the matching close tag of `name`, counting nested opens. */
+function afterElement(lower, name, from) {
+  let depth = 1;
+  let i = from;
+  while (i < lower.length) {
+    const open = lower.indexOf('<' + name, i);
+    const close = lower.indexOf('</' + name, i);
+    if (close < 0) return lower.length;
+    if (open >= 0 && open < close && tagBoundary(lower, open + name.length + 1)) {
+      depth++;
+      i = open + name.length + 1;
+      continue;
+    }
+    if (!tagBoundary(lower, close + name.length + 2)) {
+      i = close + name.length + 2;
+      continue;
+    }
+    const gt = lower.indexOf('>', close);
+    i = gt < 0 ? lower.length : gt + 1;
+    if (--depth === 0) return i;
+  }
+  return lower.length;
+}
+
+/** Every start tag outside comments and outside `rawNames` elements. */
+function forEachStartTag(html, rawNames, visit) {
+  const raw = new Set(rawNames);
+  const lower = html.toLowerCase();
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt < 0) return;
+    if (html.startsWith('<!--', lt)) {
+      const end = html.indexOf('-->', lt + 4);
+      i = end < 0 ? html.length : end + 3;
+      continue;
+    }
+    if (html.startsWith('<!', lt) || html.startsWith('<?', lt) || html[lt + 1] === '/') {
+      const end = html.indexOf('>', lt);
+      i = end < 0 ? html.length : end + 1;
+      continue;
+    }
+    const end = tagEnd(html, lt);
+    if (end < 0) return;
+    const source = html.slice(lt + 1, end);
+    const name = (/^[a-zA-Z][a-zA-Z0-9:-]*/.exec(source) ?? [''])[0].toLowerCase();
+    i = end + 1;
+    if (!name) continue;
+    visit({ name, source });
+    if (raw.has(name)) i = afterElement(lower, name, i);
+  }
+}
+
+/** Attribute value from a start tag's source, or null when absent. */
+function attribute(source, name) {
+  const pattern = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
+  const match = pattern.exec(source);
+  return match ? match[1] ?? match[2] ?? match[3] ?? '' : null;
+}
 
 /** Element ids in document order. */
 export function elementIds(html) {
-  const body = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '').replace(/<!--[\s\S]*?-->/g, '');
-  return [...body.matchAll(/<[a-z][^>]*?\sid\s*=\s*"([^"]+)"/gi)].map((m) => m[1]);
+  const ids = [];
+  forEachStartTag(html, ['script', 'style'], ({ source }) => {
+    const id = attribute(source, 'id');
+    if (id) ids.push(id);
+  });
+  return ids;
 }
 
 /** Value of <html lang="...">, or null. */
@@ -58,13 +149,16 @@ export function notices(html) {
 
 /** Local href/src values (no scheme, no pure fragment), without query and fragment. */
 export function localRefs(html) {
-  const body = html.replace(/<!--[\s\S]*?-->/g, '');
   const out = [];
-  for (const m of body.matchAll(/<[a-z][^>]*?\s(?:href|src)\s*=\s*"([^"]*)"/gi)) {
-    const raw = unescapeHtml(m[1]).trim();
-    if (!raw || raw.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) continue;
-    out.push(raw.split(/[?#]/)[0]);
-  }
+  forEachStartTag(html, [], ({ source }) => {
+    for (const name of ['href', 'src']) {
+      const value = attribute(source, name);
+      if (value === null) continue;
+      const raw = unescapeHtml(value).trim();
+      if (!raw || raw.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) continue;
+      out.push(raw.split(/[?#]/)[0]);
+    }
+  });
   return out;
 }
 
@@ -80,14 +174,55 @@ export const hasUppercase = (path) => /[A-Z]/.test(path);
 
 /** Visible text and text-bearing attributes of a page, as fragments. */
 export function textFragments(html) {
-  let s = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|pre|code|kbd|svg|noscript)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<([a-z0-9]+)\b[^>]*\slang\s*=\s*"en(?:-[A-Za-z]+)?"[^>]*>[\s\S]*?<\/\1>/gi, ' ');
-  const attrs = [...s.matchAll(/\s(?:alt|title|aria-label|placeholder)\s*=\s*"([^"]*)"/gi)].map((m) => m[1]);
-  const meta = [...s.matchAll(/<meta\b[^>]*name\s*=\s*"description"[^>]*content\s*=\s*"([^"]*)"/gi)].map((m) => m[1]);
-  const text = s.replace(/<[^>]*>/g, '\n');
-  return [...text.split('\n'), ...attrs, ...meta].map((t) => unescapeHtml(t).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const hidden = new Set(['script', 'style', 'pre', 'code', 'kbd', 'svg', 'noscript']);
+  const lower = html.toLowerCase();
+  const text = [];
+  const attrs = [];
+  const meta = [];
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt < 0) {
+      text.push(html.slice(i));
+      break;
+    }
+    if (lt > i) text.push(html.slice(i, lt));
+    if (html.startsWith('<!--', lt)) {
+      const end = html.indexOf('-->', lt + 4);
+      i = end < 0 ? html.length : end + 3;
+      continue;
+    }
+    if (html.startsWith('<!', lt) || html.startsWith('<?', lt) || html[lt + 1] === '/') {
+      const end = html.indexOf('>', lt);
+      i = end < 0 ? html.length : end + 1;
+      continue;
+    }
+    const end = tagEnd(html, lt);
+    if (end < 0) {
+      text.push(html.slice(lt));
+      break;
+    }
+    const source = html.slice(lt + 1, end);
+    const name = (/^[a-zA-Z][a-zA-Z0-9:-]*/.exec(source) ?? [''])[0].toLowerCase();
+    i = end + 1;
+    // Quoted English examples (`lang="en"`) are allowed on translated pages.
+    const quoted = /^en(?:-[a-zA-Z]+)?$/.test(attribute(source, 'lang') ?? '');
+    if (hidden.has(name) || quoted) {
+      if (!/\/$/.test(source.trim())) i = afterElement(lower, name, i);
+      continue;
+    }
+    for (const attr of ['alt', 'title', 'aria-label', 'placeholder']) {
+      const value = attribute(source, attr);
+      if (value !== null) attrs.push(value);
+    }
+    if (name === 'meta' && attribute(source, 'name') === 'description') {
+      const value = attribute(source, 'content');
+      if (value !== null) meta.push(value);
+    }
+  }
+  return [...text, ...attrs, ...meta]
+    .map((fragment) => unescapeHtml(fragment).replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
 }
 
 /** Runs of `minWords` or more consecutive common English words in one text fragment. */
