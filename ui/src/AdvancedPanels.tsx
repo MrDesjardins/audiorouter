@@ -390,6 +390,7 @@ export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend;
                   type="button"
                   className="secondary"
                   disabled={!backend.connected || busy}
+                  aria-busy={busy}
                   onClick={() => void revoke(client.clientId)}
                 >
                   {tr("g3Adv.revoke")}
@@ -445,12 +446,15 @@ export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend;
           type="button"
           className="secondary"
           disabled={!backend.connected || busy || !newClientId.trim()}
+          aria-busy={busy}
           onClick={() => void authorize()}
         >
           {tr("g3Adv.authorize")}
         </button>
       </div>
-      <PanelMessage message={message} />
+      <div className="action-feedback-slot">
+        {busy ? <p role="status">{tr("settingsCopy.working")}</p> : <PanelMessage message={message} />}
+      </div>
     </section>
   );
 }

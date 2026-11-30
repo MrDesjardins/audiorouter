@@ -166,7 +166,13 @@ export function ApiPanel({ builder }: { builder?: (baseUrl: string) => ReactNode
       )}
       <p className="muted">{tr("settingsCopy.tokenHelp")}</p>
       {!status.token ? (
-        <button type="button" className="secondary" disabled={!invoke || busy} onClick={() => void control("reveal")}>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!invoke || busy}
+          aria-busy={busy}
+          onClick={() => void control("reveal")}
+        >
           {tr("settingsCopy.revealToken")}
         </button>
       ) : (
@@ -210,7 +216,7 @@ export function ApiPanel({ builder }: { builder?: (baseUrl: string) => ReactNode
         <div className="api-token-confirm">
           <p>{tr("g6.apiPanelConfirm")}</p>
           <div className="actions">
-            <button type="button" disabled={busy} onClick={() => void control("regenerate")}>
+            <button type="button" disabled={busy} aria-busy={busy} onClick={() => void control("regenerate")}>
               {tr("g6.apiPanelReplace")}
             </button>
             <button type="button" className="secondary" disabled={busy} onClick={() => setRegenerateConfirm(false)}>
@@ -219,7 +225,9 @@ export function ApiPanel({ builder }: { builder?: (baseUrl: string) => ReactNode
           </div>
         </div>
       )}
-      {message && <p role="status">{message}</p>}
+      <div className="action-feedback-slot">
+        <p role="status">{busy ? tr("settingsCopy.working") : message}</p>
+      </div>
       <StreamDeckPluginPanel />
       {builder?.(status.url ?? `http://127.0.0.1:${port}`)}
     </section>

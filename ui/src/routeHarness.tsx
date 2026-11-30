@@ -76,6 +76,13 @@ const injected = globalThis as {
   __routeFixtureUploadDurationMs?: number;
   __routeFixtureUploadDelayMs?: number;
   __routeFixtureUploadError?: string;
+  __routeFixtureSavedVersions?: Awaited<ReturnType<NonNullable<UiBackend["listSavedVersions"]>>>;
+  __routeFixtureHeldAction?: {
+    method: keyof UiBackend;
+    calls: number;
+    release?: () => void;
+    error: string;
+  };
 };
 /** A JSON-RPC error the next Play answers with, set by a test at any time. */
 type StartErrorFixture = ConstructorParameters<typeof AudioRouterRpcError>[0];
@@ -253,6 +260,16 @@ function silentWavBase64(): string {
 const previewBackend: UiBackend = {
   ...fixtureBackend,
   connected: true,
+  ...(injected.__routeFixtureSavedVersions
+    ? {
+        async listSavedVersions() {
+          return structuredClone(injected.__routeFixtureSavedVersions!);
+        },
+        async restoreVersionPlan() {
+          throw new Error("This fixture only exercises rejected version restores.");
+        },
+      }
+    : {}),
   ...(injected.__routeFixtureObsStatus
     ? {
         async obsStatus() {
@@ -866,5 +883,37 @@ const previewBackend: UiBackend = {
     };
   },
 };
+
+// Let a browser test hold one request after startup and release it on demand.
+// Bind the wrappers once so hooks see stable method identities.
+for (const method of [
+  "createSession",
+  "duplicateSession",
+  "deleteSession",
+  "createRecorder",
+  "startRecorder",
+  "stopRecorder",
+  "listDevices",
+  "checkSetup",
+  "inspectPlugin",
+  "authorizeClient",
+  "revokeClient",
+  "restoreVersionPlan",
+] as const) {
+  const original = previewBackend[method];
+  if (!original) continue;
+  Object.assign(previewBackend, {
+    [method]: (...args: unknown[]) => {
+      const held = injected.__routeFixtureHeldAction;
+      if (held?.method !== method) return Reflect.apply(original, previewBackend, args);
+      held.calls += 1;
+      return new Promise<void>((resolve) => {
+        held.release = resolve;
+      }).then(() => {
+        throw new Error(held.error);
+      });
+    },
+  });
+}
 
 createRoot(document.getElementById("root")!).render(<App backend={previewBackend} />);

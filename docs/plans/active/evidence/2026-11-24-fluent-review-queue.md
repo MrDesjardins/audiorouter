@@ -190,6 +190,25 @@ carry the older jargon until a reviewer supplies new values for the same keys:
   this PC", not "Enter an absolute …".
 - `g3Plug.scanNote`: rewritten without `pluginScan` and "filesystem scan".
 
+## Round 33 repairs
+
+French and Simplified Chinese now use the shorter Recorder name, Dither,
+Plug-in folder and Plug-in file labels. All three scan notes describe the
+directory scan, file inspection and saved scan actions. Review these keys
+and the new `g1.pickHexError` hint on the affected screens at ordinary and
+narrow widths.
+
+## Donate button (2026-11-29)
+
+New top-bar button. The agent wrote these strings; check them in the top bar
+at 1440 and 640 px:
+
+- `topbar.donation` (button): "Faire un don" / "捐助"
+- `topbar.donationTitle` (tooltip): "Soutenir AudioRouter avec GitHub Sponsors
+  (ouvre votre navigateur)" / "通过 GitHub Sponsors 支持 AudioRouter（会打开浏览器）"
+- `topbar.donationUnavailable` (warning when the browser cannot open), which
+  keeps the address github.com/sponsors/MrDesjardins.
+
 ## Not in this queue
 
 Windows-owned dialogs, Narrator pronunciation, the packaged shell and the

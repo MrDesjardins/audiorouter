@@ -42,7 +42,18 @@ test("the theme preview follows edited colours and shows flowing and inactive co
 
   await page.getByText("Edit palette colors").click();
   expect(await typography(page.locator(".theme-color-name").first())).toEqual(await typography(baseLabel));
-  await page.getByRole("textbox", { name: "Selection accent color", exact: true }).fill("#ff00aa");
+  const accent = page.getByRole("textbox", { name: "Selection accent color", exact: true });
+  const success = page.getByRole("textbox", { name: "Success color", exact: true });
+  const fieldOffset = async () => (await success.boundingBox())!.y - (await accent.boundingBox())!.y;
+  const nextField = await fieldOffset();
+  await accent.fill("#BADHEX");
+  await accent.blur();
+  await expect(accent).toHaveValue("#BADHEX");
+  await expect(accent).toHaveAttribute("aria-invalid", "true");
+  await expect(accent).toHaveAccessibleDescription(/Use six hexadecimal digits/);
+  expect(await fieldOffset()).toBe(nextField);
+  await accent.fill("#ff00aa");
+  await expect(accent).toHaveAttribute("aria-invalid", "false");
   await page.getByRole("textbox", { name: "Success color", exact: true }).fill("#00ff00");
   await page.getByRole("textbox", { name: "Primary actions color", exact: true }).fill("#ffee00");
   await page.getByRole("textbox", { name: "Sending ports color", exact: true }).fill("#1122ff");

@@ -61,6 +61,9 @@ const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
   // "restored" reads as success, but a comparison that could not be restored
   // leaves processing bypassed until Stop/Play, so it stays an error.
   "workspaceEvents.comparisonRestoreFailed": "error",
+  // New with the Donate button (2026-11-29): the browser did not open, so the
+  // user must notice the address in the message; it is not an audio failure.
+  "topbar.donationUnavailable": "warning",
 };
 
 /**

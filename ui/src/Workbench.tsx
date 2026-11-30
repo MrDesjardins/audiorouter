@@ -286,6 +286,7 @@ export function Workbench({
   librarySearch,
   onLibrarySearch,
   onNewSession,
+  sessionBusy = false,
   onDuplicate,
   onDelete,
   onDiscard,
@@ -330,6 +331,7 @@ export function Workbench({
   /** Adds a cable source or destination on its default cable. */
   onAddCable?: (direction: "renderSource" | "captureSink") => void;
   onNewSession: () => void;
+  sessionBusy?: boolean;
   onDuplicate: () => void;
   onApplicationPicker: () => void;
   librarySearch: string;
@@ -823,6 +825,7 @@ export function Workbench({
               <select
                 aria-label={tr("workflowUi.chooseSession")}
                 value={selectedSessionId}
+                disabled={sessionBusy}
                 onChange={(event) => {
                   setRenaming(false);
                   onSelectSession(event.target.value);
@@ -842,7 +845,7 @@ export function Workbench({
                   aria-label={tr("workflowUi.sessionName")}
                   value={sessionName}
                   maxLength={120}
-                  disabled={!connected}
+                  disabled={!connected || sessionBusy}
                   autoFocus
                   onValue={onNameChange}
                   onKeyDown={(event) => {
@@ -851,23 +854,31 @@ export function Workbench({
                 />
               </label>
             ) : (
-              <button type="button" className="secondary" onClick={() => setRenaming(true)} disabled={!connected}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setRenaming(true)}
+                disabled={!connected || sessionBusy}
+              >
                 {tr("workflowUi.rename")}
               </button>
             )}
-            <div className="session-action-grid">
-              <button type="button" onClick={onNewSession} disabled={!connected}>
+            <div className="session-action-grid" aria-busy={sessionBusy}>
+              <button type="button" onClick={onNewSession} disabled={!connected || sessionBusy}>
                 {tr("workflowUi.newSession")}
               </button>
-              <button type="button" className="secondary" onClick={onDuplicate} disabled={!connected}>
+              <button type="button" className="secondary" onClick={onDuplicate} disabled={!connected || sessionBusy}>
                 {tr("workflowUi.duplicate")}
               </button>
-              <button type="button" className="secondary" onClick={onDiscard} disabled={!connected}>
+              <button type="button" className="secondary" onClick={onDiscard} disabled={!connected || sessionBusy}>
                 {tr("workflowUi.revert")}
               </button>
-              <button type="button" className="danger" onClick={onDelete} disabled={!connected}>
+              <button type="button" className="danger" onClick={onDelete} disabled={!connected || sessionBusy}>
                 {tr("workflowUi.deleteSession")}
               </button>
+            </div>
+            <div className="action-feedback-slot">
+              <p role="status">{sessionBusy ? tr("g1.appUpdatingSession") : ""}</p>
             </div>
             {sessionFileContent}
             {savedVersionsContent}
