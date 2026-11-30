@@ -459,6 +459,31 @@ hreflang entries (rerun `generate-social.mjs`).
   (stated on translated Releases pages); merging waits for owner PR approval and
   publication of 0.0.34 (gate G2).
 
+### Defect found in owner local testing (2026-11-29)
+
+- **Symptom (owner):** on a wide screen the last top-menu entry, "Manual", slid
+  under the Download button.
+- **Reproduction:** header wrap is capped at 1160 px, but `nav` used
+  `gap:clamp(12px,1.3vw,22px)`, which grew with the viewport. Measured overlap
+  between the last link and Download: 1 px at 1440, 20 px at 1600, 31 px at 1920
+  (English; French and Chinese had room). The earlier "no horizontal page
+  scroll" check missed it because the spill stayed inside the page margin.
+- **Fix:** cap the nav gap (`clamp(10px,1.3vw,12px)`), stop the flex row from
+  compressing the nav (`flex:0 1 auto` on `nav`, `flex:0 0 auto` on links) in
+  `site/assets/site.css`. Measured result at 1181–1920 px: nav ends 24–84 px
+  left of Download, zero nav self-overflow, in all three languages.
+- **Regression test:** `ui/e2e/site-header.pw.ts` asserts, for en/fr/zh-Hans at
+  1181, 1200, 1280, 1366, 1440, 1600, 1920 and 2560 px, that the nav is inline,
+  fits its box, ends left of Download, and adds no page scrollbar; and at 1180,
+  1024, 800, 620 and 360 px that it folds into the menu button, opens stacked
+  with all 11 entries, and closes. Verified it fails on the old CSS (nav
+  self-overflow) and passes on the fix.
+- **Checks after the fix:** `ui/e2e/site-header.pw.ts` pass; `ui/e2e/site-guides.pw.ts`
+  unaffected; `node site/check-csp-browser.mjs` pass (156 pages);
+  `npm --prefix ui run format:check`, `lint`, `typecheck:all` clean. I could not
+  view the captured header screenshots myself (no image input), so the visual
+  confirmation rests on the measured gaps, not a personal look.
+
 ## Next action
 
 All local tasks (1, 2, 2b, 3, 4 and 5) are complete on `feat/site-i18n-screenshots`.

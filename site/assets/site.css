@@ -42,7 +42,10 @@
 
 /* Language switcher: fixed-width cells so the header never shifts when the page language changes. */
 .lang-switch{display:flex;flex:none;gap:2px;padding:2px;border:1px solid var(--edge);border-radius:9px}.lang-switch a{min-width:38px;padding:4px 6px;border-radius:7px;font-size:12px;font-weight:700;line-height:1.5;text-align:center;color:#b5c0d0}.lang-switch a:hover{color:#fff}.lang-switch a[aria-current]{background:#203a38;color:var(--mint)}
-.topbar-inner{gap:16px}.brand{flex:none}.topbar nav{min-width:0;gap:clamp(12px,1.3vw,22px)}.topbar nav a,.nav-download{white-space:nowrap}
+/* The header wrap is capped at 1160 px, so the nav gap must not grow with the
+   viewport: past ~1366 px the links spilled right and Manual slid under the
+   Download button. Cap the gap and let the flex row never compress the nav. */
+.topbar-inner{gap:16px}.brand{flex:none}.topbar nav{min-width:0;flex:0 1 auto;gap:clamp(10px,1.3vw,12px)}.topbar nav a{flex:0 0 auto}.topbar nav a,.nav-download{white-space:nowrap}
 @media(min-width:1181px){html:lang(fr) .topbar nav{gap:10px}}
 /* French and Chinese labels need more room than English: fold the nav into the menu button below 1180 px. */
 @media(max-width:1180px){.topbar nav{display:none;position:absolute;top:75px;left:0;right:0;background:#111720;padding:18px 24px;border-bottom:1px solid var(--edge);flex-direction:column;align-items:stretch;gap:14px}.topbar nav.nav-open{display:flex}.menu-toggle{display:block}.nav-download{margin-left:auto}}
