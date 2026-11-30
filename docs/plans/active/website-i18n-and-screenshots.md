@@ -484,6 +484,17 @@ hreflang entries (rerun `generate-social.mjs`).
   view the captured header screenshots myself (no image input), so the visual
   confirmation rests on the measured gaps, not a personal look.
 
+### Security scan findings fixed (2026-11-30)
+
+- CodeQL flagged four findings in the new `site/check-i18n.mjs`: double entity
+  unescaping and three "incomplete multi-character sanitization" reports where
+  comments and `script`/`style` contents were removed with `String.replace`.
+  Fixed in `99f5c3a5f` by replacing that markup munging with a small structural
+  scanner (walk start tags; skip comments and raw-text element contents by
+  position; honour quoted attribute values) and a single-pass entity decoder.
+  Behavior is unchanged: `check-i18n.test.mjs` 9/9, `check-i18n.mjs --strict`
+  104/104, and a deliberately injected English sentence is still reported.
+
 ## Next action
 
 All local tasks (1, 2, 2b, 3, 4 and 5) are complete on `feat/site-i18n-screenshots`.
