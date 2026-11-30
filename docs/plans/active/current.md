@@ -93,7 +93,8 @@ in for them.
 - [One driver, signed once](driver-sign-once.md): cables, performance and stability before signing (accepted 2026-11-25, freeze 2027-01-24);
   its [W0 inventory](driver-irreversibility-inventory.md) is approved (driver edits still wait for D2), hours are collected with the [driver soak](../../operations/virtual-cable-soak.md)
 - [Code-review fixes](code-review-fixes.md)
-- [Website refresh: screenshots, appeal, French and Simplified Chinese](website-i18n-and-screenshots.md) (owner request 2026-11-29; merge waits for 0.0.34)
+- [Website refresh: screenshots, appeal, French and Simplified Chinese](website-i18n-and-screenshots.md) (merged in #213; `v0.0.34` published)
+- [Release 0.0.34](release-0.0.34.md) (published 2026-11-30UTC as unsigned experimental app-only prerelease)
 - Evidence for active and archived plans stays in `evidence/`, because many records
   link to it.
 
@@ -102,7 +103,10 @@ queue. Archived plans: [archive index](../archived/README.md).
 
 ## Next action
 
-Prepare the 0.0.34 app-only preview for local owner testing and open the
-owner-approved consolidation PR. Follow the [validation and rollback plan](release-0.0.34-preview.md).
-Attended scaling, audio/device checks, clean Defender/MOTW, a second PC and
-signing remain open. The eight-hour soak remains deferred.
+`v0.0.34` is published as an unsigned experimental app-only prerelease
+([record](release-0.0.34.md)). Next when the owner finishes playing: continue
+the virtual-cable driver `0.3.0` track ([driver sign-once](driver-sign-once.md)),
+and optionally run the default-pipe smoke and attended UI/audio checks (F1/F3/F6)
+on the `0.0.34` shell. Attended scaling, audio/device checks, clean Defender/MOTW,
+a second PC, human language/UX studies and signing remain open. The eight-hour
+soak remains deferred.

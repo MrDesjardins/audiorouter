@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.0.34 — not yet released (unsigned app-only preview)
+## 0.0.34 — 2026-11-29 (unsigned experimental preview)
 
 - **Three new color themes.** Choose Neon Cyber Punk, Hacker, or Golden Olive
   in Settings → Appearance. AudioRouter remembers your selection when you reopen it.
@@ -10,15 +10,26 @@
   Windows uses a dark color scheme.
 - **Version checks work in the Windows app.** The desktop window can reach
   AudioRouter's public release list again.
+- **Donate button.** A Donate button in the top bar opens GitHub Sponsors in
+  your browser.
+- **Interface and localization polish (Rounds 32 and 33).** French status pills
+  in Properties fit without clipping, Properties On/Off state words sit beside
+  their switches like Settings, narrow canvas Delete buttons keep at least a
+  24 px target, Play errors keep Copy error and navigation buttons separate,
+  notifications stay clear of Properties on smaller windows, Plug-in/hex/shortcut
+  validation links to each field and preserves typed values, and delayed actions
+  block repeats while retaining previous state.
+- **Website in French and Simplified Chinese.** `audiorouter.org` includes real
+  app screenshots across themes and languages, a FAQ, and full French (`/fr/`)
+  and Simplified Chinese (`/zh-hans/`) pages and tool guides.
 - Recorder ownership and recovery are scoped to the saved session. The app
   surfaces recording failures and preserves legacy recording IDs during migration.
 - Comparison sessions restore correctly after failed saves. Retried requests
   keep the existing comparison state consistent.
-- Known issue: the French device status can overflow its pill in Properties.
 - The database moves to schema v5. Keep the pre-upgrade backup if you need to
   return to a build that supports schema v4 only.
 
-### Also included from the unpublished 0.0.33 preview
+## 0.0.33 — 2026-11-28 (unsigned experimental preview)
 
 - **Assistants can record, if you allow it.** In Settings > Connected clients,
   tick "Also allow recordings" when you authorize a client. That client (for
