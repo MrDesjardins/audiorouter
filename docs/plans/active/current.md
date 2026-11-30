@@ -103,6 +103,26 @@ queue. Archived plans: [archive index](../archived/README.md).
 
 ## Next action
 
+### PR 215 dependency repair (2026-11-30)
+
+ENG-02/05: both Windows jobs fail at `webview_keys.rs` because Tauri's
+updated controller uses WebView2 COM 0.39.1 while the shell pins 0.38.2.
+Align the direct COM and windows-core pins with Tauri, regenerate the lock,
+then run shell compilation/Clippy, formatting and documentation checks before
+pushing to the existing PR and monitoring its complete CI run. The real
+controller call is the compile-time regression gate for incompatible COM types.
+Preserve unrelated untracked preview files. No hardware or driver changes.
+Rollback: revert the dependency alignment; this restores the known build failure.
+Windows local validation passed: `cargo check --manifest-path src-tauri/Cargo.toml
+--all-targets --all-features`, shell Clippy with the same targets/features and
+`--locked -- -D warnings`, both Rust formatting commands and their check modes,
+documentation acceptance (346 files/2028 links), the packaged browser-key guard
+test and `git diff --check`. The lock removes the incompatible old COM/Windows
+packages without upgrading other packages. Both failing job annotations and the
+aggregate annotation report only the recorded build failure. Live audio and
+packaged UI were not run locally; release/build qualification remains with
+[PR 215 CI](https://github.com/MrDesjardins/audiorouter/pull/215).
+
 `v0.0.34` is published as an unsigned experimental app-only prerelease
 ([record](release-0.0.34.md)). Next when the owner finishes playing: continue
 the virtual-cable driver `0.3.0` track ([driver sign-once](driver-sign-once.md)),
