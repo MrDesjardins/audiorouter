@@ -43,9 +43,9 @@ windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security_
 custom-protocol = ["tauri/custom-protocol"]
 
 [target.'cfg(windows)'.dependencies]
-# Match Tauri/Wry's existing WebView2 COM ABI; this adds no package upgrade.
-webview2-com = "=0.38.2"
-windows-core = "=0.61.2"
+# Match Tauri/Wry's WebView2 COM ABI; update these pins together with Tauri.
+webview2-com = "=0.39.1"
+windows-core = "=0.62.2"
 
 [dev-dependencies]
 audiorouter-control = { path = "../crates/control" }
