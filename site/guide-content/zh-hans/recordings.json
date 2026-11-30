@@ -1,0 +1,744 @@
+{
+  "gate": {
+    "gate-demo": {
+      "title": "阈值",
+      "description": "开始约三秒后，阈值从 −45 dBFS 降到 −80 dBFS，同时一段短促的嗡鸣测试人声通过噪声门 / 扩展器。较轻的声音也会让它开启，也可能包括环境噪声。"
+    },
+    "gate--thresholdDb": {
+      "title": "阈值",
+      "description": "开始约三秒后，阈值从 −35 dBFS 降到 −80 dBFS，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。较轻的声音也会让它开启，也可能包括环境噪声。"
+    },
+    "gate--rangeDb": {
+      "title": "衰减范围",
+      "description": "开始约三秒后，衰减范围从 60 dB 降到 12 dB，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。保留更多背景声；0 dB 表示不做衰减。"
+    },
+    "gate--attackMs": {
+      "title": "起音",
+      "description": "开始约三秒后，起音从 5 ms 增加到 100 ms，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。开启更慢。"
+    },
+    "gate--hysteresisDb": {
+      "title": "迟滞",
+      "description": "开始约三秒后，迟滞从 3 dB 增加到 9 dB，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。电平下降幅度更大时仍保持开启。"
+    },
+    "gate--ratio": {
+      "title": "比率",
+      "description": "开始约三秒后，比率从 4:1 降到 1:1，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。接近 1:1 时，动态几乎不变。"
+    },
+    "gate--holdMs": {
+      "title": "保持",
+      "description": "开始约三秒后，保持从 50 ms 增加到 600 ms，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。可以跨过更长的间隙。"
+    },
+    "gate--releaseMs": {
+      "title": "释放",
+      "description": "开始约三秒后，释放从 150 ms 增加到 600 ms，同时一段带背景嘶声的嗡鸣测试人声通过噪声门 / 扩展器。恢复更慢。"
+    },
+    "gate-overview": {
+      "title": "全部设置",
+      "description": "对噪声门 / 扩展器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "gain": {
+    "gain-demo": {
+      "title": "增益",
+      "description": "开始约三秒后，增益从 0 dB 降到 −60 dB，同时一段在轻声与响亮之间跳变的 220 Hz 音调通过增益。数值越小（越负），声音越轻。"
+    },
+    "gain--gainDb": {
+      "title": "增益",
+      "description": "开始约三秒后，增益从 0 dB 降到 −12 dB，同时一段在轻声与响亮之间跳变的 220 Hz 音调通过增益。数值越小（越负），声音越轻。"
+    },
+    "gain-overview": {
+      "title": "全部设置",
+      "description": "对增益“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "volume": {
+    "volume-demo": {
+      "title": "音量",
+      "description": "开始约三秒后，音量从 100% 降到 0%，同时一段在轻声与响亮之间跳变的 220 Hz 音调通过音量。0% 使这路输出静音。"
+    },
+    "volume--percent": {
+      "title": "音量",
+      "description": "开始约三秒后，音量从 100% 降到 0%，同时一段在轻声与响亮之间跳变的 220 Hz 音调通过音量。0% 使这路输出静音。"
+    },
+    "volume-overview": {
+      "title": "全部设置",
+      "description": "对音量“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "bassTreble": {
+    "bassTreble-demo": {
+      "title": "低音",
+      "description": "开始约三秒后，低音从 0 dB 降到 −12 dB，同时一段稳定的粉红噪声通过低音和高音。衰减低频。"
+    },
+    "bassTreble--bassDb": {
+      "title": "低音",
+      "description": "开始约三秒后，低音从 0 dB 降到 −12 dB，同时一段稳定的粉红噪声通过低音和高音。衰减低频。"
+    },
+    "bassTreble--trebleDb": {
+      "title": "高音",
+      "description": "开始约三秒后，高音从 0 dB 降到 −12 dB，同时一段稳定的粉红噪声通过低音和高音。降低明亮度。"
+    },
+    "bassTreble--bassFrequencyHz": {
+      "title": "低音频率",
+      "description": "开始约三秒后，低音频率从 500 Hz 降到 160 Hz，同时一段稳定的粉红噪声通过低音和高音。让调整保持在频谱更低的位置。"
+    },
+    "bassTreble--trebleFrequencyHz": {
+      "title": "高音频率",
+      "description": "开始约三秒后，高音频率从 1,500 Hz 增加到 5,000 Hz，同时一段稳定的粉红噪声通过低音和高音。让调整保持在更高的频率。"
+    },
+    "bassTreble-overview": {
+      "title": "全部设置",
+      "description": "对低音和高音“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "graphicEq": {
+    "graphicEq--band0Db": {
+      "title": "31.5 Hz",
+      "description": "开始约三秒后，31.5 Hz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。仅当音源的次低频干净、且你的扬声器能够重放时才提升。"
+    },
+    "graphicEq--band1Db": {
+      "title": "63 Hz",
+      "description": "开始约三秒后，63 Hz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。当干净的音源在低端听起来过于单薄时，少量提升。"
+    },
+    "graphicEq--band2Db": {
+      "title": "125 Hz",
+      "description": "开始约三秒后，125 Hz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。如果近距离收音的人声或乐器显得太单薄，就稍微提升。"
+    },
+    "graphicEq--band3Db": {
+      "title": "250 Hz",
+      "description": "开始约三秒后，250 Hz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。当音源缺少厚度、听起来很小时，轻轻提升。"
+    },
+    "graphicEq--band4Db": {
+      "title": "500 Hz",
+      "description": "开始约三秒后，500 Hz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。如果经过其他衰减后失去了厚度，就适度提升。"
+    },
+    "graphicEq--band5Db": {
+      "title": "1 kHz",
+      "description": "开始约三秒后，1 kHz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。如果在匹配电平后中频显得遥远，就稍微提升。"
+    },
+    "graphicEq-demo": {
+      "title": "1 kHz",
+      "description": "开始约三秒后，1 kHz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。如果在匹配电平后中频显得遥远，就稍微提升。"
+    },
+    "graphicEq--band6Db": {
+      "title": "2 kHz",
+      "description": "开始约三秒后，2 kHz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。当人声清晰但咬字被埋没时，轻轻提升。"
+    },
+    "graphicEq--band7Db": {
+      "title": "4 kHz",
+      "description": "开始约三秒后，4 kHz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。当语音相对背景声缺乏存在感时，少量提升。"
+    },
+    "graphicEq--band8Db": {
+      "title": "8 kHz",
+      "description": "开始约三秒后，8 kHz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。如果干净的音源听起来发闷、需要一点闪亮感，就细微提升。"
+    },
+    "graphicEq--band9Db": {
+      "title": "16 kHz",
+      "description": "开始约三秒后，16 kHz从 0 dB 增加到 12 dB，同时一段稳定的粉红噪声通过图形均衡器。对干净的全频带音源，极小的提升就能增添空气感。"
+    },
+    "graphicEq-overview": {
+      "title": "全部设置",
+      "description": "对图形均衡器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "parametricEq": {
+    "parametricEq--band0Enabled": {
+      "title": "频段已启用 · 频段 1",
+      "description": "开始约三秒后，频段已启用 · 频段 1 被关闭，同时一段稳定的粉红噪声通过高级均衡器。关闭后，它不再参与处理。"
+    },
+    "parametricEq--band0Type": {
+      "title": "滤波器类型 · 频段 1",
+      "description": "开始约三秒后，滤波器类型 · 频段 1 从峰值/频段切换为低通，同时一段稳定的粉红噪声通过高级均衡器。所选滤波器的形状。"
+    },
+    "parametricEq-demo": {
+      "title": "频率 · 频段 1",
+      "description": "开始约三秒后，频率 · 频段 1 从 1,000 Hz 降到 20 Hz，同时一段稳定的粉红噪声通过高级均衡器。让它移向音调更低的内容。"
+    },
+    "parametricEq--band0FrequencyHz": {
+      "title": "频率 · 频段 1",
+      "description": "开始约三秒后，频率 · 频段 1 从 1,000 Hz 降到 20 Hz，同时一段稳定的粉红噪声通过高级均衡器。让它移向音调更低的内容。"
+    },
+    "parametricEq--band0Q": {
+      "title": "Q · 频段 1",
+      "description": "开始约三秒后，Q · 频段 1 从 1 增加到 8，同时一段稳定的粉红噪声通过高级均衡器。使钟形、陷波、带通滤波器变窄；在高通/低通滤波器中可能增加谐振。"
+    },
+    "parametricEq--band0GainDb": {
+      "title": "增益 · 频段 1",
+      "description": "开始约三秒后，增益 · 频段 1 从 9 dB 降到 −12 dB，同时一段稳定的粉红噪声通过高级均衡器。衰减它们所影响的区域。"
+    },
+    "parametricEq--other-bands": {
+      "title": "其他频段",
+      "description": "频段 2–16 的工作方式与频段 1 相同，因此只对频段 1 逐项录像。开始约三秒后，在图表上想放置的位置双击，添加第二个频段（“添加点”按钮则会在 1,000 Hz 处添加一个），再把它设为 5,000 Hz 处 9 dB 的衰减。频段 1 保持 1,000 Hz 处 9 dB 的提升，所以在一段稳定的粉红噪声通过高级均衡器时，你能同时听到两个频段。面板把每个频段称为一个点：在“选择点”中选择其中任意一个，即可更改它的滤波器、频率、增益和 Q。"
+    },
+    "parametricEq-overview": {
+      "title": "全部设置",
+      "description": "对高级均衡器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "compressor": {
+    "compressor-demo": {
+      "title": "阈值",
+      "description": "开始约三秒后，阈值从 −18 dBFS 降到 −60 dBFS，同时一段短促的嗡鸣测试人声通过压缩器。数值越低，信号被压缩的部分越多。"
+    },
+    "compressor--thresholdDb": {
+      "title": "阈值",
+      "description": "开始约三秒后，阈值从 −35 dBFS 降到 −60 dBFS，同时一段短促的嗡鸣测试人声通过压缩器。数值越低，信号被压缩的部分越多。"
+    },
+    "compressor--ratio": {
+      "title": "比率",
+      "description": "开始约三秒后，比率从 3:1 增加到 8:1，同时一段短促的嗡鸣测试人声通过压缩器。应用更强的电平降低。"
+    },
+    "compressor--attackMs": {
+      "title": "起音",
+      "description": "开始约三秒后，起音从 10 ms 增加到 100 ms，同时一段短促的嗡鸣测试人声通过压缩器。使进入工作状态更慢。"
+    },
+    "compressor--releaseMs": {
+      "title": "释放",
+      "description": "开始约三秒后，释放从 150 ms 增加到 600 ms，同时一段短促的嗡鸣测试人声通过压缩器。使恢复更慢。"
+    },
+    "compressor--kneeDb": {
+      "title": "拐点",
+      "description": "开始约三秒后，拐点从 6 dB 增加到 18 dB，同时一段短促的嗡鸣测试人声通过压缩器。使压缩在边界附近更渐进地开始。"
+    },
+    "compressor--makeupDb": {
+      "title": "补偿增益",
+      "description": "开始约三秒后，补偿增益从 0 dB 增加到 24 dB，同时一段短促的嗡鸣测试人声通过压缩器。使压缩后的输出更响。"
+    },
+    "compressor-overview": {
+      "title": "全部设置",
+      "description": "对压缩器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "limiter": {
+    "limiter-demo": {
+      "title": "上限",
+      "description": "开始约三秒后，上限从 −1 dBFS 降到 −12 dBFS，同时一段短促的嗡鸣测试人声通过限幅器。留出更多余量。"
+    },
+    "limiter--ceilingDb": {
+      "title": "上限",
+      "description": "开始约三秒后，上限从 −10 dBFS 降到 −12 dBFS，同时一段简单的鼓循环通过限幅器。留出更多余量。"
+    },
+    "limiter--lookaheadMs": {
+      "title": "前瞻",
+      "description": "开始约三秒后，前瞻从 5 ms 增加到 10 ms，同时一段简单的鼓循环通过限幅器。增加前瞻和延迟。"
+    },
+    "limiter--releaseMs": {
+      "title": "释放",
+      "description": "开始约三秒后，释放从 100 ms 增加到 600 ms，同时一段简单的鼓循环通过限幅器。使恢复更慢。"
+    },
+    "limiter-overview": {
+      "title": "全部设置",
+      "description": "对限幅器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "delay": {
+    "delay-demo": {
+      "title": "延迟",
+      "description": "开始约三秒后，延迟从 0 ms 增加到 1,000 ms，同时一段简单的鼓循环通过同步（延迟）。让声音更晚出现。"
+    },
+    "delay--delayMs": {
+      "title": "延迟",
+      "description": "开始约三秒后，延迟从 0 ms 增加到 1,000 ms，同时一段简单的鼓循环通过同步（延迟）。让声音更晚出现。"
+    },
+    "delay-overview": {
+      "title": "全部设置",
+      "description": "对同步（延迟）“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "pitch": {
+    "pitch-demo": {
+      "title": "半音",
+      "description": "开始约三秒后，半音从 0 降到 −12，同时一段从 220 Hz 逐级升到 1,760 Hz 的音调通过变调。降低音高。"
+    },
+    "pitch--semitones": {
+      "title": "半音",
+      "description": "开始约三秒后，半音从 0 降到 −12，同时一段从 220 Hz 逐级升到 1,760 Hz 的音调通过变调。降低音高。"
+    },
+    "pitch--cents": {
+      "title": "微调",
+      "description": "开始约三秒后，微调从 0 音分增加到 70 音分，同时一段从 220 Hz 逐级升到 1,760 Hz 的音调通过变调。略微升高音高。"
+    },
+    "pitch-overview": {
+      "title": "全部设置",
+      "description": "对变调“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "dehum": {
+    "dehum-demo": {
+      "title": "工频",
+      "description": "开始约三秒后，工频从 60 Hz 降到 45 Hz，同时一段叠加了 50 Hz 工频嗡声的测试人声通过工频嗡声消除。使整个序列下移。"
+    },
+    "dehum--frequencyHz": {
+      "title": "工频",
+      "description": "开始约三秒后，工频从 60 Hz 降到 45 Hz，同时一段叠加了 50 Hz 工频嗡声的测试人声通过工频嗡声消除。使整个序列下移。"
+    },
+    "dehum--amountPercent": {
+      "title": "强度",
+      "description": "开始约三秒后，强度从 50% 降到 0%，同时一段叠加了 50 Hz 工频嗡声的测试人声通过工频嗡声消除。在 0% 时趋近于精确的单位增益。"
+    },
+    "dehum--harmonics": {
+      "title": "谐波",
+      "description": "开始约三秒后，谐波从 4 降到 1，同时一段叠加了 50 Hz 嗡声及其泛音的测试人声通过工频嗡声消除。把处理限制在更少的嗡声成分上。"
+    },
+    "dehum-overview": {
+      "title": "全部设置",
+      "description": "对工频嗡声消除“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "declick": {
+    "declick-demo": {
+      "title": "阈值",
+      "description": "开始约三秒后，阈值从 50% 降到 0%，同时一段带有尖锐爆音的轻微嘶声通过爆音消除。能检测到更细微的爆音。"
+    },
+    "declick--thresholdPercent": {
+      "title": "阈值",
+      "description": "开始约三秒后，阈值从 50% 降到 0%，同时一段带有尖锐爆音的轻微嘶声通过爆音消除。能检测到更细微的爆音。"
+    },
+    "declick-overview": {
+      "title": "全部设置",
+      "description": "对爆音消除“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "denoise": {
+    "denoise-demo": {
+      "title": "降低量",
+      "description": "开始约三秒后，降低量从 70% 降到 0%，同时一段带有背景嘶声的嗡鸣测试人声通过降噪。保留更多原始声音。"
+    },
+    "denoise--reductionPercent": {
+      "title": "降低量",
+      "description": "开始约三秒后，降低量从 70% 降到 0%，同时一段带有背景嘶声的嗡鸣测试人声通过降噪。保留更多原始声音。"
+    },
+    "denoise--floorPercent": {
+      "title": "残留噪声",
+      "description": "开始约三秒后，残留噪声从 10% 增加到 60%，同时一段带有背景嘶声的嗡鸣测试人声通过降噪。保留更多背景声，听起来可能更自然。"
+    },
+    "denoise--learning": {
+      "title": "学习噪声",
+      "description": "开始约三秒后，学习噪声被打开，同时一段轻微的背景嘶声通过降噪。只有在不需要的背景声存在时才开始学习。"
+    },
+    "denoise-overview": {
+      "title": "全部设置",
+      "description": "对降噪“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "speechDenoise": {
+    "speechDenoise-demo": {
+      "title": "强度",
+      "description": "开始约三秒后，强度从 70% 降到 0%，同时一段带有背景嘶声的嗡鸣测试人声通过语音降噪。保留更多原始信号。"
+    },
+    "speechDenoise--strengthPercent": {
+      "title": "强度",
+      "description": "开始约三秒后，强度从 70% 降到 0%，同时一段带有背景嘶声的嗡鸣测试人声通过语音降噪。保留更多原始信号。"
+    },
+    "speechDenoise-overview": {
+      "title": "全部设置",
+      "description": "对语音降噪“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "spectralGate": {
+    "spectralGate-demo": {
+      "title": "高于噪声的阈值",
+      "description": "开始约三秒后，高于噪声的阈值从 3 dB 降到 −20 dB，同时一段带有背景嘶声的嗡鸣测试人声通过频谱噪声门。让更多频率区域通过。"
+    },
+    "spectralGate--thresholdDb": {
+      "title": "高于噪声的阈值",
+      "description": "开始约三秒后，高于噪声的阈值从 3 dB 降到 −20 dB，同时一段带有背景嘶声的嗡鸣测试人声通过频谱噪声门。让更多频率区域通过。"
+    },
+    "spectralGate--reductionDb": {
+      "title": "降低量",
+      "description": "开始约三秒后，降低量从 40 dB 降到 10 dB，同时一段带有背景嘶声的嗡鸣测试人声通过频谱噪声门。让被阻挡的区域保留更多声音。"
+    },
+    "spectralGate--learning": {
+      "title": "学习噪声",
+      "description": "开始约三秒后，学习噪声被打开，同时一段轻微的背景嘶声通过频谱噪声门。只有在不需要的背景声存在时才开始学习。"
+    },
+    "spectralGate-overview": {
+      "title": "全部设置",
+      "description": "对频谱噪声门“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "applicationCapture": {
+    "applicationCapture-overview": {
+      "title": "全部设置",
+      "description": "对应用捕获“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "audioFile": {
+    "audioFile-demo": {
+      "title": "循环",
+      "description": "开始约三秒后，“循环”被打开，同时音频文件播放一个准备好的音调文件。导入的音频播放到结尾时重复播放。这段录像比文件短，所以你听不到它重新开始。"
+    },
+    "audioFile-overview": {
+      "title": "全部设置",
+      "description": "对音频文件“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "duck": {
+    "duck-demo": {
+      "title": "触发电平",
+      "description": "开始约三秒后，触发电平从 −35 dBFS 降到 −80 dBFS，同时一段短促的嗡鸣测试人声通过自动压低。较轻的触发声音也会触发，可能包括室内噪声。"
+    },
+    "duck--amountDb": {
+      "title": "强度",
+      "description": "开始约三秒后，强度从 6 dB 降到 0 dB，同时一段短促的嗡鸣测试人声通过自动压低。更接近正常电平；0 dB 表示不做降低。"
+    },
+    "duck--attackMs": {
+      "title": "起音",
+      "description": "开始约三秒后，起音从 20 ms 增加到 100 ms，同时一段短促的嗡鸣测试人声通过自动压低。压低启动得更慢。"
+    },
+    "duck--holdMs": {
+      "title": "保持",
+      "description": "开始约三秒后，保持从 300 ms 增加到 600 ms，同时一段短促的嗡鸣测试人声通过自动压低。可以跨过更长的间隙。"
+    },
+    "duck--releaseMs": {
+      "title": "释放",
+      "description": "开始约三秒后，释放从 500 ms 增加到 600 ms，同时一段短促的嗡鸣测试人声通过自动压低。恢复更慢。"
+    },
+    "duck-overview": {
+      "title": "全部设置",
+      "description": "对自动压低“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    },
+    "duck--game": {
+      "title": "Siege 回合触发",
+      "description": "无声地展示 Siege 回合触发：选择 Siege 比赛的哪些阶段会降低声音。要听到效果，需要一场进行中的比赛提供实时游戏数据，所以这段录像没有声音。"
+    },
+    "duck--level": {
+      "title": "由另一个节点触发",
+      "description": "无声地展示“触发源”设置：选择同一会话中的另一个节点，例如你处理后的人声，由它的电平来降低这个声音。要听到效果，需要第二个音频源正在播放，所以这段录像没有声音。"
+    }
+  },
+  "endpointLoopback": {
+    "endpointLoopback-overview": {
+      "title": "全部设置",
+      "description": "对输出回环“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "firFilter": {
+    "firFilter-demo": {
+      "title": "湿声比例",
+      "description": "开始约三秒后，湿声比例从 100% 降到 0%，同时稳定的粉红噪声通过 FIR 滤波器。包含更多干声。"
+    },
+    "firFilter--gainDb": {
+      "title": "输出增益",
+      "description": "开始约三秒后，输出增益从 0 dB 降到 −12 dB，同时稳定的粉红噪声通过 FIR 滤波器。更大的负值会让它更轻。"
+    },
+    "firFilter-overview": {
+      "title": "全部设置",
+      "description": "对 FIR 滤波器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "funVoiceChanger": {
+    "funVoiceChanger--preset": {
+      "title": "预设",
+      "description": "开始约三秒后，预设从 Custom 切换到 Robot，同时一段音高上下滑动的测试人声通过趣味变声器。起始的音色。选择一个预设，会一次写入它的所有设置。"
+    },
+    "funVoiceChanger-demo": {
+      "title": "噪声门",
+      "description": "开始约三秒后，噪声门从 −90 dBFS 增加到 −20 dBFS，同时一段短促的嗡鸣测试人声通过趣味变声器。忽略更多的房间噪声和键盘声。"
+    },
+    "funVoiceChanger--correctEnabled": {
+      "title": "音高校正",
+      "description": "开始约三秒后，音高校正被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。人声保持自己的音高。"
+    },
+    "funVoiceChanger--key": {
+      "title": "调性",
+      "description": "开始约三秒后，调性从 C 切换到 C♯，同时一段音高上下滑动的测试人声通过趣味变声器。校正音阶的调性。"
+    },
+    "funVoiceChanger--scale": {
+      "title": "音阶",
+      "description": "开始约三秒后，音阶从 大调 切换到 半音音阶，同时一段音高上下滑动的测试人声通过趣味变声器。校正可以使用哪些音符。"
+    },
+    "funVoiceChanger--retuneMs": {
+      "title": "校正速度",
+      "description": "开始约三秒后，校正速度从 50 ms 增加到 150 ms，同时一段音高上下滑动的测试人声通过趣味变声器。校正更慢、更自然。"
+    },
+    "funVoiceChanger--humanizePercent": {
+      "title": "自然度",
+      "description": "开始约三秒后，自然度从 0% 增加到 80%，同时一段音高上下滑动的测试人声通过趣味变声器。长音保留更多自然的颤音。"
+    },
+    "funVoiceChanger--shiftEnabled": {
+      "title": "音高与共振峰",
+      "description": "开始约三秒后，音高与共振峰被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。人声保持自己的音高和大小。"
+    },
+    "funVoiceChanger--pitchSemitones": {
+      "title": "音高",
+      "description": "开始约三秒后，音高从 7 st 降到 −7 st，同时一段音高上下滑动的测试人声通过趣味变声器。声音更低；−12 表示降低一个八度。"
+    },
+    "funVoiceChanger--pitchCents": {
+      "title": "音高微调",
+      "description": "开始约三秒后，音高微调从 0 cents 增加到 70 cents，同时一段音高上下滑动的测试人声通过趣味变声器。略微升高。"
+    },
+    "funVoiceChanger--formantSemitones": {
+      "title": "共振峰",
+      "description": "开始约三秒后，共振峰从 3 st 降到 −4 st，同时一段音高上下滑动的测试人声通过趣味变声器。声音更大、更暗沉。"
+    },
+    "funVoiceChanger--ringEnabled": {
+      "title": "环形调制器",
+      "description": "开始约三秒后，环形调制器被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。没有环形调制。"
+    },
+    "funVoiceChanger--ringHz": {
+      "title": "环形调制频率",
+      "description": "开始约三秒后，环形调制频率从 70 Hz 增加到 160 Hz，同时一段音高上下滑动的测试人声通过趣味变声器。类似铃声的外星音效。"
+    },
+    "funVoiceChanger--ringDepthPercent": {
+      "title": "环形调制深度",
+      "description": "开始约三秒后，环形调制深度从 70% 降到 20%，同时一段音高上下滑动的测试人声通过趣味变声器。保留更多正常的人声。"
+    },
+    "funVoiceChanger--crushEnabled": {
+      "title": "位深压缩",
+      "description": "开始约三秒后，位深压缩被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。干净的声音。"
+    },
+    "funVoiceChanger--crushBits": {
+      "title": "位数",
+      "description": "开始约三秒后，位数从 6 增加到 12，同时一段音高上下滑动的测试人声通过趣味变声器。更干净；16 位是干净的。"
+    },
+    "funVoiceChanger--crushDownsample": {
+      "title": "降采样",
+      "description": "开始约三秒后，降采样从 4 增加到 12，同时一段音高上下滑动的测试人声通过趣味变声器。低保真、发闷并带有混叠。"
+    },
+    "funVoiceChanger--driveEnabled": {
+      "title": "饱和",
+      "description": "开始约三秒后，饱和被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。没有失真。"
+    },
+    "funVoiceChanger--drivePercent": {
+      "title": "驱动",
+      "description": "开始约三秒后，驱动从 45% 增加到 80%，同时一段音高上下滑动的测试人声通过趣味变声器。失真更多。"
+    },
+    "funVoiceChanger--whisperPercent": {
+      "title": "耳语",
+      "description": "开始约三秒后，耳语从 0% 增加到 85%，同时一段音高上下滑动的测试人声通过趣味变声器。气声耳语更明显。"
+    },
+    "funVoiceChanger--toneEnabled": {
+      "title": "音色",
+      "description": "开始约三秒后，音色被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。全频段。"
+    },
+    "funVoiceChanger--lowCutHz": {
+      "title": "低切",
+      "description": "开始约三秒后，低切从 20 Hz 增加到 350 Hz，同时一段音高上下滑动的测试人声通过趣味变声器。声音更单薄。"
+    },
+    "funVoiceChanger--highCutHz": {
+      "title": "高切",
+      "description": "开始约三秒后，高切从 20,000 Hz 降到 3,000 Hz，同时一段音高上下滑动的测试人声通过趣味变声器。声音更暗、更发闷。"
+    },
+    "funVoiceChanger--peakHz": {
+      "title": "峰值频率",
+      "description": "开始约三秒后，峰值频率从 1,000 Hz 增加到 2,500 Hz，同时一段音高上下滑动的测试人声通过趣味变声器。更明亮、更单薄的特质。"
+    },
+    "funVoiceChanger--peakDb": {
+      "title": "峰值",
+      "description": "开始约三秒后，峰值从 9 dB 降到 −12 dB，同时一段音高上下滑动的测试人声通过趣味变声器。衰减该频率。"
+    },
+    "funVoiceChanger--modEnabled": {
+      "title": "调制",
+      "description": "开始约三秒后，调制被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。没有调制。"
+    },
+    "funVoiceChanger--modType": {
+      "title": "调制类型",
+      "description": "开始约三秒后，调制类型从 合唱 切换到 镶边，同时一段音高上下滑动的测试人声通过趣味变声器。合唱使人声加倍；镶边让它扫频。"
+    },
+    "funVoiceChanger--modRateHz": {
+      "title": "速率",
+      "description": "开始约三秒后，速率从 0.5 Hz 增加到 5 Hz，同时一段音高上下滑动的测试人声通过趣味变声器。摆动更快。"
+    },
+    "funVoiceChanger--modDepthPercent": {
+      "title": "深度",
+      "description": "开始约三秒后，深度从 60% 降到 15%，同时一段音高上下滑动的测试人声通过趣味变声器。效果更细微。"
+    },
+    "funVoiceChanger--modFeedbackPercent": {
+      "title": "反馈",
+      "description": "开始约三秒后，反馈从 0% 增加到 70%，同时一段音高上下滑动的测试人声通过趣味变声器。带共振、金属感的扫频。"
+    },
+    "funVoiceChanger--spaceEnabled": {
+      "title": "空间",
+      "description": "开始约三秒后，空间被关闭，同时一段音高上下滑动的测试人声通过趣味变声器。干声。"
+    },
+    "funVoiceChanger--spaceSizePercent": {
+      "title": "房间大小",
+      "description": "开始约三秒后，房间大小从 50% 增加到 85%，同时一段音高上下滑动的测试人声通过趣味变声器。更大、更远的空间。"
+    },
+    "funVoiceChanger--spaceDecayMs": {
+      "title": "回声时长",
+      "description": "开始约三秒后，回声时长从 1,000 ms 增加到 3,000 ms，同时一段音高上下滑动的测试人声通过趣味变声器。回声更长。"
+    },
+    "funVoiceChanger--spaceLevelPercent": {
+      "title": "回声电平",
+      "description": "开始约三秒后，回声电平从 40% 增加到 75%，同时一段音高上下滑动的测试人声通过趣味变声器。回声更多。"
+    },
+    "funVoiceChanger--mixPercent": {
+      "title": "混合",
+      "description": "开始约三秒后，混合从 100% 降到 30%，同时一段音高上下滑动的测试人声通过趣味变声器。保留更多你的正常人声；0 % 表示不变。"
+    },
+    "funVoiceChanger--outputDb": {
+      "title": "输出",
+      "description": "开始约三秒后，输出从 0 dB 降到 −12 dB，同时一段音高上下滑动的测试人声通过趣味变声器。更轻。"
+    },
+    "funVoiceChanger-overview": {
+      "title": "全部设置",
+      "description": "对趣味变声器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "group": {
+    "group-overview": {
+      "title": "全部设置",
+      "description": "对视觉分组“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "inputSwitch": {
+    "inputSwitch-demo": {
+      "title": "活动输入",
+      "description": "开始约三秒后，活动输入从 A 切换到 B，同时输入 A 是低音的 110 Hz 音调，输入 B 是高音的 880 Hz 音调。听到哪一个明确连线的端口。"
+    },
+    "inputSwitch--fade": {
+      "title": "切换速度",
+      "description": "开始约三秒后，切换速度从“正常”切换到“慢”，同时输入 A 是低音的 110 Hz 音调，输入 B 是高音的 880 Hz 音调。等功率输入过渡的时长。"
+    },
+    "inputSwitch-overview": {
+      "title": "全部设置",
+      "description": "对输入切换器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "instrument": {
+    "instrument-overview": {
+      "title": "全部设置",
+      "description": "对乐器“属性”面板的无声巡览。它在“音符来源”下选择一个 MIDI 设备，用回车键、指针和空格键弹奏屏幕琴键，然后使用“停止所有音符”。松开琴键或把焦点移开即可结束一个音符。这段录像不会演奏真实的乐器。"
+    }
+  },
+  "meter": {
+    "meter-demo": {
+      "title": "实时电平",
+      "description": "一个在轻与响之间跳变的 220 Hz 音调通过电平表。请观察读数随它起伏。"
+    },
+    "meter-overview": {
+      "title": "全部设置",
+      "description": "对电平表“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "mixer": {
+    "mixer-demo": {
+      "title": "输入音量",
+      "description": "开始约三秒后，输入音量从 100% 降到 0%，同时一个由 110 Hz 和 880 Hz 组成的双音和弦通过混音器。降低它；0% 会去掉它的贡献。"
+    },
+    "mixer-overview": {
+      "title": "全部设置",
+      "description": "对混音器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "mute": {
+    "mute-demo": {
+      "title": "静音",
+      "description": "开始约三秒后，“静音”被打开，同时一个在轻与响之间跳变的 220 Hz 音调通过静音工具。开启时，此工具输出静音。"
+    },
+    "mute-overview": {
+      "title": "全部设置",
+      "description": "对静音“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "networkReceive": {
+    "networkReceive-overview": {
+      "title": "全部设置",
+      "description": "对网络接收“属性”面板的无声巡览，包括一个示例配对密钥和加密音频的说明。请同时更新两端。这段配置录像并不演示实时的网络音频流。"
+    }
+  },
+  "networkSend": {
+    "networkSend-overview": {
+      "title": "全部设置",
+      "description": "对网络发送“属性”面板的无声巡览，包括一个示例配对密钥和加密音频的说明。请同时更新两端。这段配置录像并不演示实时的网络音频流。"
+    }
+  },
+  "outputSwitch": {
+    "outputSwitch-demo": {
+      "title": "活动输出",
+      "description": "开始约三秒后，活动输出从 A 切换到 B，同时一个 110 Hz 的低音调通过输出切换器。哪一个输出端口接收音频。你听到的是输出 A，所以切换到 B 时声音会停止。"
+    },
+    "outputSwitch-overview": {
+      "title": "全部设置",
+      "description": "对输出切换器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "physicalInput": {
+    "physicalInput-overview": {
+      "title": "全部设置",
+      "description": "对输入设备“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "physicalOutput": {
+    "physicalOutput-overview": {
+      "title": "全部设置",
+      "description": "对输出设备“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "plugin": {
+    "plugin-overview": {
+      "title": "全部设置",
+      "description": "对插件“属性”面板的无声巡览。画面会显示恢复选项，短暂启用“允许音频保持不变”，然后添加并移除一个 VST3 侧链输入，最后回到顶部。侧链键控信号在画布上连接，不会混入主信号。这段配置录像没有加载任何插件，也没有处理任何音频。"
+    }
+  },
+  "recorder": {
+    "recorder-overview": {
+      "title": "全部设置",
+      "description": "对录音器“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "soundboard": {
+    "soundboard--slot1Caption": {
+      "title": "标题 · 按钮 1",
+      "description": "开始约三秒后，标题 · 按钮 1 被设为“Bright tone”。这项更改本身没有声音，所以这段录像是无声的。按钮上显示的名称。为空时，使用音效的文件名。"
+    },
+    "soundboard-demo": {
+      "title": "音量 · 按钮 1",
+      "description": "开始约三秒后，音量 · 按钮 1 从 0 dB 降到 −24 dB，同时音效板播放一个准备好的音调文件。音效播放得更轻。"
+    },
+    "soundboard--slot1Mode": {
+      "title": "按下时 · 按钮 1",
+      "description": "开始约三秒后，按下时 · 按钮 1 被设为“开/关切换”。这项更改本身没有声音，所以这段录像是无声的。播放一次（再按一次会重新开始）、循环、开/关切换，或按住时播放。对于“按住时播放”，请一直按住鼠标键、空格键或回车键；松开即停止。把焦点移开也会松开按住的音效。"
+    },
+    "soundboard--other-buttons": {
+      "title": "其他按钮",
+      "description": "按钮 2–9 与按钮 1 一样，有相同的标题、音量和按下时控件。这段无声的配置录像把按钮 2 的标题改为 Applause，把它的音量降到 -12 dB，并选择“循环”（再按一次停止），然后回到顶部。单独的“音量”录像可以让你通过生产引擎听到音量的变化。把 WAV 或 MP3 拖到按钮上可替换它的音效，拖到卡片或“属性”上则会填入下一个空闲按钮。"
+    },
+    "soundboard-overview": {
+      "title": "全部设置",
+      "description": "对音效板“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "testSignal": {
+    "testSignal-demo": {
+      "title": "音调频率",
+      "description": "开始约三秒后，音调频率从 440 Hz 增加到 880 Hz，同时测试信号播放它的测试音。让正弦波振荡得更快，听起来更高。"
+    },
+    "testSignal--levelDb": {
+      "title": "电平",
+      "description": "开始约三秒后，电平从 −18 dBFS 降到 −30 dBFS，同时测试信号播放它的测试音。降低音调振幅。"
+    },
+    "testSignal--durationMs": {
+      "title": "持续时间",
+      "description": "开始约三秒后，持续时间从 8,000 ms 降到 2,000 ms，同时测试信号播放它的测试音。产生更短的一声。"
+    },
+    "testSignal-overview": {
+      "title": "全部设置",
+      "description": "对测试信号“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "timeShift": {
+    "timeShift-demo": {
+      "title": "回放缓冲",
+      "description": "开始约三秒后，回放缓冲从 60 s 降到 10 s，同时一段简单的鼓点循环通过时移。保留的历史更少。"
+    },
+    "timeShift-overview": {
+      "title": "全部设置",
+      "description": "对时移“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "virtualCaptureSink": {
+    "virtualCaptureSink-overview": {
+      "title": "全部设置",
+      "description": "对虚拟线输出“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  },
+  "virtualRenderSource": {
+    "virtualRenderSource-overview": {
+      "title": "全部设置",
+      "description": "对虚拟线输入“属性”面板的无声巡览。画面会滚动经过每一项设置，然后回到顶部。"
+    }
+  }
+}

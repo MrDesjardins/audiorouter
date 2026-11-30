@@ -3,6 +3,8 @@
 // Edge tolerate Web Audio usage that Firefox does not (see guide-signal.js),
 // and the Playwright suite only runs Edge. Usage, with Firefox installed:
 //   node tools/site/firefox-guide-audio.mjs file:///C:/code/audiorouter/site/tools/ [kind]
+// Translated guides: pass their folder and a kind that has a translation, e.g.
+//   node tools/site/firefox-guide-audio.mjs file:///C:/code/audiorouter/site/fr/tools/ gate
 // Exit code 1 when any guide is silent, not ready, or reports a page error.
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -97,10 +99,10 @@ for (const guide of manifest.guides.filter(
   const ready = await evaluate(
     `(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector("[data-guide-demo]")?.dataset.signalReady === "true") return "ready"; await new Promise((r) => setTimeout(r, 100)); } return "not-ready"; })()`,
   );
-  const buttonExpression =
-    guide.kind === "recorder"
-      ? '[...document.querySelectorAll(".guide-animation button")].find((b) => b.textContent.trim() === "Record example")'
-      : '[...document.querySelectorAll(".guide-animation button")].find((b) => b.textContent.trim() === "Play example")';
+  // The label depends on the page language; the action hook does not.
+  const buttonExpression = `document.querySelector('.guide-animation button[data-guide-action="${
+    guide.kind === "recorder" ? "record" : "play"
+  }"]')`;
   const node = await send("script.evaluate", {
     expression: buttonExpression,
     target: { context },

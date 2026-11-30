@@ -1,23 +1,25 @@
 /* Sample views and reference listening share the lesson's only transport. */
 (() => {
   "use strict";
+  const { t } = window.AudioRouterGuideI18n;
   function mount(host, audio) {
     const panel = document.createElement("section");
     panel.className = "guide-signal-panel";
-    panel.setAttribute("aria-label", "Example inputs and output");
+    panel.setAttribute("aria-label", t("Example inputs and output"));
     const heading = document.createElement("h3");
-    heading.textContent = "Follow the sound";
+    heading.textContent = t("Follow the sound");
     const label = document.createElement("label");
-    label.textContent = "Listen to";
+    label.textContent = t("Listen to");
     const select = document.createElement("select");
-    select.setAttribute("aria-label", "Listen to example signal");
+    select.setAttribute("aria-label", t("Listen to example signal"));
     label.append(select);
     const rows = document.createElement("div");
     rows.className = "guide-signal-rows";
     const note = document.createElement("p");
     note.className = "guide-note";
-    note.textContent =
-      "Waveforms and levels come from the example samples, before the browser monitor gain is set to 50%. Use the Play/Record controls above for every listening choice.";
+    note.textContent = t(
+      "Waveforms and levels come from the example samples, before the browser monitor gain is set to 50%. Use the Play/Record controls above for every listening choice.",
+    );
     panel.append(heading, label, rows, note);
     (host.closest("#see-it") || host).append(panel);
     let snapshot = null,
@@ -31,7 +33,7 @@
       const signals = [...next.inputs, next.output];
       select.replaceChildren();
       [
-        { label: "Processed output", value: "output" },
+        { label: t("Processed output"), value: "output" },
         ...next.inputs.map((input, i) => ({
           label: input.label,
           value: `input${i}`,
@@ -53,7 +55,7 @@
           index === signals.length - 1 ? "output" : `input${index}`;
         const name = document.createElement("strong");
         name.textContent =
-          signal.label + (signal.controlOnly ? " · control only" : "");
+          signal.label + (signal.controlOnly ? t(" · control only") : "");
         const plot = document.createElement("div");
         plot.className = "guide-signal-plot";
         const canvas = document.createElement("canvas");
@@ -62,7 +64,7 @@
         canvas.setAttribute("role", "img");
         canvas.setAttribute(
           "aria-label",
-          `${signal.label}, eight-second sample waveform`,
+          t("{label}, eight-second sample waveform", { label: signal.label }),
         );
         const color =
           index === signals.length - 1
@@ -96,7 +98,7 @@
         cursor.setAttribute("aria-hidden", "true");
         plot.append(canvas, cursor);
         const reading = document.createElement("output");
-        reading.textContent = "RMS — · Peak —";
+        reading.textContent = t("RMS — · Peak —");
         row.append(name, plot, reading);
         rows.append(row);
         return { cursor, reading, signal };
@@ -142,7 +144,10 @@
           signal.channels,
           seconds,
         )[0];
-        reading.textContent = `RMS ${db(values.rmsDb)} · Peak ${db(values.peakDb)} dBFS`;
+        reading.textContent = t("RMS {rms} · Peak {peak} dBFS", {
+          rms: db(values.rmsDb),
+          peak: db(values.peakDb),
+        });
       });
       const values = window.AudioRouterGuideSignal.reading(
         snapshot.output.channels,
@@ -170,11 +175,16 @@
         }
         const text = host.querySelector(`[data-meter-values='${channel}']`);
         if (text)
-          text.textContent = `RMS ${db(value.rmsDb)} · PK ${db(value.peakDb)}`;
+          text.textContent = t("RMS {rms} · PK {pk}", {
+            rms: db(value.rmsDb),
+            pk: db(value.peakDb),
+          });
       });
       const clipLabel = host.querySelector("[data-meter-clips]");
       if (clipLabel)
-        clipLabel.textContent = `CLIPS ${prefix.reduce((sum, channel) => sum + channel.clips[bucket], 0)}`;
+        clipLabel.textContent = t("CLIPS {n}", {
+          n: prefix.reduce((sum, channel) => sum + channel.clips[bucket], 0),
+        });
     }
     const timer = setInterval(update, 50);
     return {

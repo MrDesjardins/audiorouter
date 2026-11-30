@@ -1,0 +1,756 @@
+{
+  "tools": {
+    "applicationCapture": {
+      "title": "Capture d’application",
+      "purpose": "Capture l’arborescence de processus d’une application choisie.",
+      "concept": "Cliquez sur Choisir une source d’application pour ouvrir le sélecteur, puis sélectionnez une application en cours d’exécution. AudioRouter retient l’identité de l’application, pas seulement son PID actuel. Quand l’application se ferme, la capture attend ; quand elle redémarre avec un nouveau PID, AudioRouter retrouve l’application correspondante. Si plusieurs instances correspondantes sont en cours d’exécution, choisissez celle que vous voulez. La lecture normale de l’application continue.",
+      "signalBehavior": "Produit l’audio de l’application sélectionnée ; une application fermée produit du silence tout en conservant son nœud.",
+      "properties": {
+        "application": {
+          "label": "Application à capturer",
+          "meaning": "Choisissez une application en cours d’exécution. La sélection enregistre l’identité de l’exécutable et de son chemin ainsi que les informations de création du processus ; l’étiquette du PID sert seulement à distinguer les instances actuelles.",
+          "example": "Choisissez votre lecteur de musique dans Utilise l'audio actuellement, puis connectez-le à un Mélangeur.",
+          "caution": "Arrêtez la lecture avant de changer d’application. Actualisez les applications si elle vient de démarrer. Les onglets de navigateur ne sont pas des sources de capture séparées."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Séparer le jeu et la voix",
+          "steps": [
+            "Ajoutez une Capture d’application pour le jeu et un Périphérique d’entrée pour votre microphone.",
+            "Dirigez chacun vers sa propre chaîne de traitement.",
+            "Ne les combinez qu’à l’endroit où vous voulez un mélange."
+          ]
+        },
+        {
+          "title": "Dépanner une application trop faible",
+          "steps": [
+            "Vérifiez si le nœud indique application fermée, ambiguë, non prise en charge ou connectée.",
+            "Lancez de l’audio dans l’application choisie et actualisez son inventaire.",
+            "Confirmez avec le vumètre réel du nœud, au lieu de supposer que connecté signifie audible."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Capturer une application ne coupe pas sa lecture normale sur les haut-parleurs ; une écoute en double peut en résulter.",
+        "Deux instances vérifiées impossibles à distinguer exigent un choix délibéré.",
+        "Les applications protégées ou inhabituelles ne sont pas garanties d’être capturées."
+      ]
+    },
+    "audioFile": {
+      "title": "Fichier audio",
+      "purpose": "Rejoue un WAV ou un MP3 de durée limitée dans la même route de traitement.",
+      "concept": "Un média importé est une source du graphe, utile pour comparer des réglages avec un matériau reproductible.",
+      "signalBehavior": "Lecture, Pause et Arrêt commandent cette source dans la route native préparée. La Boucle relance l’échantillon sans changer le traitement en aval.",
+      "properties": {
+        "mediaId": {
+          "label": "Choisir un fichier WAV ou MP3",
+          "meaning": "Importez un WAV ou un MP3 ; le backend enregistre une référence au média et affiche son nom de fichier. Maximum 64 Mio et 120 secondes.",
+          "example": "Importez une courte phrase parlée et comparez les réglages du compresseur avec la même interprétation.",
+          "caution": "Enregistrez la source sélectionnée avant la lecture. L’affichage du nom de fichier est une métadonnée, pas un champ de texte de chemin."
+        },
+        "loop": {
+          "label": "Boucle",
+          "meaning": "Répète l’audio importé lorsqu’il arrive à la fin.",
+          "example": "Activez la Boucle pour un échantillon de voix reproductible de 10 secondes pendant que vous réglez l’égaliseur."
+        },
+        "temporaryRecorder": {
+          "label": "Nœud Enregistreur déjà routé",
+          "meaning": "Choisissez un Enregistreur activé qui reçoit déjà une source existante. Enregistrer une prise temporaire utilise cette route ; cela n’ouvre ni ne choisit un microphone.",
+          "example": "Dirigez votre micro vers un Enregistreur, démarrez la session, enregistrez une phrase, puis choisissez Arrêter et utiliser la prise.",
+          "caution": "Les prises s’arrêtent automatiquement à 120 secondes ; les échantillons temporaires importés expirent après 24 heures."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Régler avec une phrase reproductible",
+          "steps": [
+            "Importez un court WAV ou MP3 de voix.",
+            "Connectez-le à travers la chaîne d’effets et à votre sortie.",
+            "Enregistrez, activez la Boucle et lancez la lecture."
+          ]
+        },
+        {
+          "title": "Créer une référence vocale temporaire",
+          "steps": [
+            "Connectez un micro ou une source d’application existants à un Enregistreur activé.",
+            "Démarrez la session, choisissez cet Enregistreur dans les Propriétés du Fichier audio et enregistrez la prise.",
+            "Choisissez Arrêter et utiliser la prise, puis enregistrez la source de fichier audio."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un fichier importé n’est pas encore connecté à une sortie.",
+        "Pause/Reprendre se trouve dans Propriétés ; le nœud compact propose Lecture/Arrêt.",
+        "Une prise temporaire ne peut ni choisir ni ouvrir un microphone."
+      ]
+    },
+    "endpointLoopback": {
+      "title": "Bouclage de sortie",
+      "purpose": "Capture le mélange diffusé vers un point de terminaison de sortie choisi.",
+      "concept": "Le bouclage observe le mélange d’un périphérique de sortie, contrairement à la capture de processus qui suit l’arborescence d’une application.",
+      "signalBehavior": "Inclut les sons rendus vers ce point de terminaison ; exclut les sons rendus uniquement vers d’autres points de terminaison.",
+      "properties": {},
+      "recipes": [
+        {
+          "title": "Capturer un mélange de lecture",
+          "steps": [
+            "Repérez quel point de terminaison de lecture reçoit les applications voulues.",
+            "Utilisez une source de bouclage explicitement configurée pour ce point de terminaison.",
+            "Envoyez la capture vers un autre point de terminaison d’écoute afin de ne pas vous recapturer vous-même."
+          ]
+        },
+        {
+          "title": "Choisir une source plus ciblée",
+          "steps": [
+            "Si vous n’avez besoin que d’une application, utilisez la Capture d’application.",
+            "Si vous avez besoin d’un bus de lecture partagé, utilisez une source de rendu virtuelle ou un bouclage explicitement configuré."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le panneau Propriétés actuel n’a pas de sélecteur de point de terminaison propre au Bouclage de sortie ; ne supposez pas que le sélecteur du Périphérique de sortie configure ce nœud.",
+        "Un mélange du bureau n’est pas chaque périphérique de sortie du PC."
+      ]
+    },
+    "group": {
+      "title": "Groupe visuel",
+      "purpose": "Étiquette et organise des zones de votre canevas.",
+      "concept": "Un groupe est un rectangle de présentation placé derrière les nœuds et les câbles, sans port audio.",
+      "signalBehavior": "Le déplacer, le redimensionner ou le renommer ne modifie jamais les connexions audio.",
+      "properties": {
+        "name": {
+          "label": "Nom",
+          "meaning": "Nomme la zone visuelle.",
+          "example": "Appelez un groupe Traitement de la voix ou Audio du jeu.",
+          "caution": "Les groupes sont enregistrés localement par session et ne font pas partie des fichiers de session audio exportés."
+        },
+        "color": {
+          "label": "Couleur d'arrière-plan",
+          "meaning": "Définit la couleur du rectangle avec une couleur hexadécimale à six chiffres.",
+          "example": "Utilisez le bleu pour la voix et le vert pour le bureau tout en gardant des libellés lisibles."
+        },
+        "opacity": {
+          "label": "Opacité",
+          "meaning": "Contrôle l’intensité de l’arrière-plan. Une petite valeur garde les câbles et les commandes des nœuds visibles.",
+          "increase": "Renforce l’arrière-plan du rectangle.",
+          "decrease": "Rend la zone plus discrète tout en conservant sa légende.",
+          "example": "Commencez à 5 % ; n’augmentez que juste assez pour distinguer les zones."
+        },
+        "fontSize": {
+          "label": "Taille de police",
+          "meaning": "Règle la taille de la légende.",
+          "increase": "Agrandit la légende.",
+          "decrease": "Rend la légende plus petite.",
+          "example": "Utilisez 24 px pour étiqueter une plus grande zone du canevas."
+        },
+        "locked": {
+          "label": "Verrouiller la position et la taille",
+          "meaning": "Empêche le déplacement, le redimensionnement et la suppression accidentels sur le canevas. Les Propriétés peuvent toujours modifier son apparence et le déverrouiller.",
+          "example": "Verrouillez un groupe Voix terminé pendant que vous connectez les outils proches.",
+          "caution": "Déverrouillez-le pour le déplacer ou le redimensionner."
+        },
+        "moveContents": {
+          "label": "Déplacer le contenu avec le groupe",
+          "meaning": "Fait glisser ensemble les outils et groupes imbriqués entièrement contenus, en conservant leurs positions relatives. Redimensionner le cadre laisse le contenu immobile.",
+          "example": "Activez-le pour déplacer d’un bloc toute une zone de traitement.",
+          "caution": "Le plus petit groupe qui contient entièrement un outil le possède lorsque des cadres se chevauchent. Un enfant sélectionné ne suit son ancêtre porteur qu’une seule fois. Les groupes imbriqués verrouillés bloquent le déplacement ; déverrouillez-les ou désactivez cette option pour déplacer seul le cadre extérieur. Les groupes existants gardent le comportement de cadre seul tant que l’option n’est pas activée."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Organiser sans refaire les connexions",
+          "steps": [
+            "Ajoutez un Groupe depuis Outils.",
+            "Déplacez-le derrière les nœuds concernés et redimensionnez sa bordure.",
+            "Nommez-le, choisissez une couleur discrète et verrouillez sa position."
+          ]
+        },
+        {
+          "title": "Préparer une vue d’ensemble",
+          "steps": [
+            "Utilisez un groupe pour chaque zone de traitement compréhensible.",
+            "Gardez les légendes à l’écart des commandes importantes.",
+            "Utilisez l’ajustement ou la disposition ordonnée et vérifiez que les groupes décrivent toujours bien la route."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Les groupes ne mélangent pas l’audio et les faire glisser ne connecte pas les nœuds.",
+        "Les groupes utilisent un stockage de présentation local ; l’export de session ne les transporte pas.",
+        "Ctrl-clic sur des outils et des légendes de groupe pour sélectionner plusieurs éléments. Propriétés propose l’alignement, la plus petite ou la plus grande largeur et hauteur, et des écarts de bord égaux horizontaux ou verticaux. Les groupes verrouillés restent fixes. Les boutons d’alignement et d’espacement comportent des icônes. Les groupes sélectionnés partagent aussi les options Verrouiller et Déplacer le contenu ; Mixte signifie que leurs réglages enregistrés diffèrent, et un clic applique l’option à tous les groupes sélectionnés.",
+        "Utilisez Annuler la disposition et Rétablir la disposition pour annuler les changements de présentation, y compris les choix de côté des connecteurs. Le contenu d’un outil garde sa taille minimale utilisable ; le contenu d’un groupe n’est pas mis à l’échelle."
+      ]
+    },
+    "instrument": {
+      "title": "Instrument",
+      "purpose": "Joue un instrument VST installé (synthétiseur ou échantillonneur) comme source sonore dans votre route.",
+      "concept": "Un instrument produit du son à partir de notes au lieu de modifier un audio entrant. Il a une sortie et aucune entrée. Les notes viennent du clavier à l’écran, d’un clavier MIDI connecté, ou d’un script ou d’un assistant.",
+      "signalBehavior": "L’instrument s’exécute dans son propre worker isolé et reste silencieux jusqu’à ce qu’il reçoive une note. Arrêter la route, ou redémarrer le worker, relâche toutes les notes tenues.",
+      "properties": {
+        "path": {
+          "label": "Instrument analysé",
+          "meaning": "Analysez un dossier de plugins, puis choisissez l’instrument sous Instruments (VST2/VST3) et ajoutez-le. Le fichier exact que vous avez choisi est mémorisé.",
+          "example": "Analysez votre dossier VST3 et ajoutez un synthétiseur que vous possédez déjà.",
+          "caution": "Certains instruments ne sont reconnus qu’après le premier essai refusé de les utiliser comme effet ; ils passent alors dans la liste Instruments."
+        },
+        "midiInput": {
+          "label": "Les notes viennent de",
+          "meaning": "Choisit la source des notes : le clavier à l’écran seul, tous les périphériques MIDI connectés, ou un périphérique MIDI nommé. Le clavier à l’écran et l’API fonctionnent toujours.",
+          "example": "Choisissez votre clavier MIDI par son nom pour qu’un second contrôleur ne joue pas aussi cet instrument.",
+          "caution": "Un périphérique enregistré mais débranché reste sélectionné et s’affiche comme non connecté ; l’instrument est silencieux jusqu’à son retour ou jusqu’à ce que vous choisissiez une autre source."
+        },
+        "keyboard": {
+          "label": "Clavier à l'écran",
+          "meaning": "Deux octaves à partir de C4. Appuyez sur une touche pour jouer une note et relâchez-la pour l’arrêter. Les touches fonctionnent pendant la lecture de la route.",
+          "example": "Appuyez sur Lecture, puis maintenez C4 pour vérifier que l’instrument atteint votre sortie.",
+          "caution": "Un instrument à relâchement long continue de sonner un instant après que vous avez relâché."
+        },
+        "stopAllNotes": {
+          "label": "Arrêter toutes les notes",
+          "meaning": "Relâche d’un coup toutes les notes tenues sur cet instrument.",
+          "example": "Utilisez-le si une note continue de sonner après le débranchement d’un périphérique MIDI en pleine note."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Jouer un synthétiseur dans votre casque",
+          "steps": [
+            "Analysez votre dossier de plugins et ajoutez le synthétiseur depuis la liste Instruments.",
+            "Connectez Instrument → Périphérique de sortie, choisissez la sortie et enregistrez.",
+            "Appuyez sur Lecture, puis sur les touches du clavier à l’écran."
+          ]
+        },
+        {
+          "title": "Utiliser un clavier MIDI",
+          "steps": [
+            "Branchez le clavier avant d’ouvrir les Propriétés.",
+            "Choisissez-le sous Les notes viennent de et enregistrez.",
+            "Appuyez sur Lecture et jouez ; utilisez Arrêter toutes les notes si une note reste bloquée."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Les touches sont désactivées tant que la route n’est pas en lecture.",
+        "Un instrument n’a pas d’entrée : connectez sa sortie à un Mélangeur ou à une sortie, pas après un microphone.",
+        "Un instrument sous licence peut se charger et rester silencieux tant que l’application de son éditeur n’est pas connectée à un compte."
+      ]
+    },
+    "networkReceive": {
+      "title": "Réception réseau",
+      "purpose": "Reçoit l’audio d’un PC AudioRouter choisi.",
+      "concept": "La Réception réseau du PC B attend un Envoi réseau dans une seconde session AudioRouter sur le PC A. Elle n’accepte que l’adresse d’émetteur, le port UDP et la clé d’appairage configurés, puis lit les paquets à travers un tampon de réception borné. Un tampon plus grand ajoute un peu de retard et de tolérance aux variations de timing des paquets ; les paquets manquants deviennent du silence.",
+      "signalBehavior": "Accepte l’adresse d’émetteur configurée et lit à travers un tampon de gigue borné ; les paquets manquants deviennent du silence.",
+      "properties": {
+        "sender": {
+          "label": "Adresse IP de l'ordinateur émetteur",
+          "meaning": "Saisissez l’adresse littérale IPv4 ou IPv6 du PC source. L’audio provenant d’autres adresses est ignoré.",
+          "example": "Si le premier PC est 192.168.1.21, saisissez cette adresse dans la Réception réseau.",
+          "caution": "Utilisez l’adresse réseau réelle affichée pour l’autre PC ; n’inversez pas la source et la destination."
+        },
+        "port": {
+          "label": "Port UDP",
+          "meaning": "Identifie l’écouteur UDP récepteur. Réglez le même port sur les deux nœuds.",
+          "example": "Gardez 47800 sur les deux PC pour un seul flux.",
+          "caution": "Un pare-feu ou un autre écouteur peut empêcher la livraison."
+        },
+        "bufferMs": {
+          "label": "Tampon de réception",
+          "meaning": "Garde un peu d’audio prêt pour absorber les variations de timing des paquets. Plus de tampon ajoute du retard ; moins laisse moins de marge avant les coupures.",
+          "increase": "Garde plus d’audio entrant prêt, ce qui ajoute du retard et de la marge face à la gigue.",
+          "decrease": "Réduit le retard de mise en tampon mais laisse moins de tolérance aux variations de timing des paquets.",
+          "example": "Commencez à 40 ms. Passez à 80 ms si un réseau local chargé produit des coupures.",
+          "caution": "Cela change la mise en tampon réseau, pas la latence de capture du microphone."
+        },
+        "pairingKey": {
+          "label": "Clé d'appairage",
+          "meaning": "Utilisez la même clé générée sur les deux nœuds pour authentifier les paquets. Vide signifie non appairé ; ASCII imprimable uniquement, sans espaces aux extrémités.",
+          "example": "Utilisez Générer, puis copiez la clé obtenue en privé vers l’autre nœud.",
+          "caution": "L’appairage ne chiffre pas l’audio. Utilisez un réseau local de confiance. N’incluez jamais une vraie clé d’appairage dans des exemples ou des diagnostics."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Connecter deux PC",
+          "steps": [
+            "Sur le premier PC, connectez une source ou un mélange à l’Envoi réseau.",
+            "Saisissez l’adresse du second PC ; sur ce PC, ajoutez une Réception réseau avec l’adresse du premier PC.",
+            "Faites correspondre le port et la clé d’appairage générée. Connectez la Réception à une sortie, enregistrez et lancez la lecture des deux routes."
+          ]
+        },
+        {
+          "title": "Résoudre une attente d’audio",
+          "steps": [
+            "Vérifiez que les adresses de la source et de la destination sont dans les bons champs.",
+            "Vérifiez que le port et l’appairage correspondent, y compris si l’une des clés est vide.",
+            "Examinez les compteurs du nœud et l’accès du pare-feu ; un émetteur en cours d’exécution ne prouve pas la réception."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une clé d’appairage identique chiffre et authentifie l’audio et empêche la relecture après le redémarrage du récepteur. Mettez à jour AudioRouter sur les deux ordinateurs en même temps.",
+        "Les noms d’hôte ne sont pas pris en charge ; saisissez des adresses IP littérales.",
+        "Le tampon du récepteur échange du retard contre de la résilience."
+      ]
+    },
+    "networkSend": {
+      "title": "Envoi réseau",
+      "purpose": "Envoie une branche vers un autre PC AudioRouter en UDP.",
+      "concept": "L’Envoi réseau attend une Réception réseau dans une seconde session AudioRouter sur le PC B, un autre ordinateur. Les deux nœuds désignent l’autre PC et utilisent le même port UDP et la même clé d’appairage. Après l’appairage, les paquets audio traversent le réseau IP jusqu’à la route du PC B.",
+      "signalBehavior": "Consomme l’audio du graphe et ne le transmet qu’à l’adresse configurée.",
+      "properties": {
+        "host": {
+          "label": "Adresse IP de l'ordinateur récepteur",
+          "meaning": "Saisissez l’adresse littérale IPv4 ou IPv6 du PC de destination. Les noms d’hôte ne sont pas résolus.",
+          "example": "Si le second PC est 192.168.1.42, saisissez cette adresse dans l’Envoi réseau.",
+          "caution": "Utilisez l’adresse réseau réelle affichée pour l’autre PC ; n’inversez pas la source et la destination."
+        },
+        "port": {
+          "label": "Port UDP",
+          "meaning": "Identifie l’écouteur UDP récepteur. Réglez le même port sur les deux nœuds.",
+          "example": "Gardez 47800 sur les deux PC pour un seul flux.",
+          "caution": "Un pare-feu ou un autre écouteur peut empêcher la livraison."
+        },
+        "pairingKey": {
+          "label": "Clé d'appairage",
+          "meaning": "Utilisez la même clé générée sur les deux nœuds pour authentifier les paquets. Vide signifie non appairé ; ASCII imprimable uniquement, sans espaces aux extrémités.",
+          "example": "Utilisez Générer, puis copiez la clé obtenue en privé vers l’autre nœud.",
+          "caution": "L’appairage ne chiffre pas l’audio. Utilisez un réseau local de confiance. N’incluez jamais une vraie clé d’appairage dans des exemples ou des diagnostics."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Connecter deux PC",
+          "steps": [
+            "Sur le premier PC, connectez une source ou un mélange à l’Envoi réseau.",
+            "Saisissez l’adresse du second PC ; sur ce PC, ajoutez une Réception réseau avec l’adresse du premier PC.",
+            "Faites correspondre le port et la clé d’appairage générée. Connectez la Réception à une sortie, enregistrez et lancez la lecture des deux routes."
+          ]
+        },
+        {
+          "title": "Résoudre une attente d’audio",
+          "steps": [
+            "Vérifiez que les adresses de la source et de la destination sont dans les bons champs.",
+            "Vérifiez que le port et l’appairage correspondent, y compris si l’une des clés est vide.",
+            "Examinez les compteurs du nœud et l’accès du pare-feu ; un émetteur en cours d’exécution ne prouve pas la réception."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Une clé d’appairage identique chiffre et authentifie l’audio et empêche la relecture après le redémarrage du récepteur. Mettez à jour AudioRouter sur les deux ordinateurs en même temps.",
+        "Les noms d’hôte ne sont pas pris en charge ; saisissez des adresses IP littérales.",
+        "Le tampon du récepteur échange du retard contre de la résilience."
+      ]
+    },
+    "physicalInput": {
+      "title": "Périphérique d’entrée",
+      "purpose": "Amène un microphone, une interface audio ou un point de terminaison d’enregistrement virtuel dans votre route.",
+      "concept": "Une entrée est l’endroit où les échantillons pénètrent dans le graphe. Sa connexion sortante peut alimenter plusieurs branches.",
+      "signalBehavior": "La capture normale préserve la stéréo ; le traitement mono crée le même signal dans les deux oreilles. Le rendu surround produit de la stéréo à partir d’une source 5.1/7.1 qualifiée.",
+      "properties": {
+        "endpointId": {
+          "label": "Périphérique audio",
+          "meaning": "Lie ce nœud à un point de terminaison audio Windows précis. La disposition des canaux apparaît avant son nom convivial. Des noms semblables peuvent désigner des périphériques différents.",
+          "example": "Choisissez le microphone ou le point de terminaison de capture exact, puis vérifiez son vumètre en parlant.",
+          "caution": "Aucun périphérique n’est sélectionné sur un nouveau nœud. Choisissez-le délibérément et enregistrez ; arrêtez la lecture avant de changer de périphérique."
+        },
+        "channelMode": {
+          "label": "Canaux",
+          "meaning": "Stéréo garde la gauche et la droite séparées. Mono fait la moyenne 0,5 G + 0,5 D dans les deux canaux. Gauche ou droite n’utilise que ce canal de l’interface dans les deux oreilles.",
+          "example": "Si votre microphone occupe l’entrée 1 de l’interface et que vous ne l’entendez qu’à gauche, choisissez Mono : canal gauche uniquement.",
+          "caution": "Ignoré lorsque l’audio spatial restitue le surround. Choisir le mauvais canal unique peut supprimer votre voix."
+        },
+        "spatialMode": {
+          "label": "Audio spatial",
+          "meaning": "Désactivé capture normalement. Casque restitue chaque haut-parleur 5.1/7.1 dans une réponse de tête stéréo mesurée. Haut-parleurs ajoute une annulation de diaphonie pour deux haut-parleurs placés à environ ±30° devant un auditeur centré.",
+          "example": "Choisissez Surround vers casque pour un mixage de jeu 7.1 et connectez la sortie stéréo à votre casque.",
+          "caution": "Exige que le point de terminaison réellement sélectionné expose 6 ou 8 canaux float32 de 8 à 192 kHz avec un masque surround pris en charge. Un point de terminaison stéréo est refusé. Arrêtez puis relancez la lecture pour appliquer les changements."
+        },
+        "spatialRoomPercent": {
+          "label": "Pièce",
+          "meaning": "Ajoute une petite pièce simulée autour des haut-parleurs virtuels. Zéro désactive l’effet de pièce ; des valeurs plus élevées sonnent plus loin.",
+          "increase": "Ajoute davantage de caractère de pièce simulée et de distance perçue.",
+          "decrease": "Met l’accent sur la réponse directe des haut-parleurs virtuels.",
+          "example": "Comparez 0 % et 20 % avec la même scène de jeu pour entendre le positionnement direct par rapport à un peu de pièce.",
+          "caution": "Visible uniquement pour un mode surround. Les changements s’appliquent après un arrêt puis une relance de la lecture."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Un microphone d’interface centré",
+          "steps": [
+            "Choisissez le point de terminaison de capture exact de l’interface.",
+            "Choisissez Gauche ou Droite selon la prise qui porte votre microphone.",
+            "Connectez-le à un Vumètre, puis à la destination voulue. Enregistrez et lancez la lecture."
+          ]
+        },
+        {
+          "title": "Un jeu surround vers un casque",
+          "steps": [
+            "Configurez le point de terminaison de lecture du jeu en 5.1 ou 7.1 dans Windows.",
+            "Choisissez le mode Casque, puis le choix de bouclage surround correspondant.",
+            "Connectez-le à un autre point de terminaison de casque, enregistrez et lancez la lecture."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un point de terminaison d’enregistrement Windows nommé Sortie peut être l’extrémité réceptrice d’un câble virtuel ; vérifiez la direction et les canaux.",
+        "Ne renvoyez pas une source de bouclage dans le même point de terminaison.",
+        "Un microphone manquant reste manquant ; AudioRouter n’en substitue pas silencieusement un autre."
+      ]
+    },
+    "physicalOutput": {
+      "title": "Périphérique de sortie",
+      "purpose": "Écoute une route à travers un point de terminaison de lecture Windows choisi.",
+      "concept": "La sortie est la destination de la branche connectée à son entrée.",
+      "signalBehavior": "Consomme les échantillons routés ; les effets de la branche modifient cette route et non le volume principal de Windows.",
+      "properties": {
+        "endpointId": {
+          "label": "Périphérique audio",
+          "meaning": "Lie ce nœud à un point de terminaison audio Windows précis. La disposition des canaux apparaît avant son nom convivial. Des noms semblables peuvent désigner des périphériques différents.",
+          "example": "Choisissez votre microphone USB pour la capture, ou un casque filaire pour la sortie.",
+          "caution": "Aucun périphérique n’est sélectionné sur un nouveau nœud. Choisissez-le délibérément et enregistrez ; arrêtez la lecture avant de changer de périphérique."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Écouter au casque",
+          "steps": [
+            "Choisissez le point de terminaison de lecture exact de votre casque.",
+            "Connectez le dernier outil ou le Mélangeur à cette sortie.",
+            "Enregistrez et lancez la lecture ; confirmez son vumètre d’entrée."
+          ]
+        },
+        {
+          "title": "Écouter et enregistrer indépendamment",
+          "steps": [
+            "Faites partir le même outil traité vers un Périphérique de sortie et un Enregistreur.",
+            "Lancez la lecture pour écouter ; démarrez l’Enregistreur seulement quand vous êtes prêt."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Sélectionner une sortie ne la connecte pas : ajoutez un câble.",
+        "Capturer en amont le même point de terminaison d’écoute peut provoquer un larsen.",
+        "La latence Bluetooth et les changements de profil dépendent du périphérique."
+      ]
+    },
+    "plugin": {
+      "title": "Plugin VST",
+      "purpose": "Utilise un effet VST x64 compatible et installé dans un worker isolé.",
+      "concept": "Chaque plugin définit ses propres commandes automatisables ; l’analyse découvre des métadonnées, tandis qu’ajouter et préparer un plugin est une action distincte. Pour le VST3, Charger les programmes affiche aussi la hiérarchie d’unités déclarée par le plugin et les noms de ses programmes quand ils sont disponibles.",
+      "signalBehavior": "Un effet traite la branche dans son worker isolé. Un processeur en échec sur une voix protégée produit du silence jusqu’à une récupération délibérée.",
+      "properties": {
+        "path": {
+          "label": "Plugin analysé",
+          "meaning": "Analysez un répertoire absolu choisi explicitement, examinez un résultat pris en charge, puis Ajoutez au brouillon. L’identité exacte du binaire sélectionné est conservée.",
+          "example": "Analysez votre répertoire VST3 x64 installé et ajoutez l’effet voulu.",
+          "caution": "Les étiquettes de compatibilité ne garantissent pas que chaque plugin fonctionne. Le VST2 x64 reste soumis à qualification."
+        },
+        "passThroughAllowed": {
+          "label": "Autoriser l'audio inchangé",
+          "meaning": "Autorise délibérément ce plugin ou sa chaîne VST2 partagée à laisser une voix protégée inchangée sans que la protection de licence la coupe.",
+          "example": "Laissez-le désactivé pour un effet qui doit changer votre voix. N’activez-le que délibérément pour un vumètre, un analyseur ou un plugin volontairement contourné.",
+          "caution": "L’activer affaiblit la protection de la voix pour le plugin ou la chaîne partagée. Un changement en direct recharge le plugin et peut provoquer une brève coupure."
+        },
+        "recovery": {
+          "label": "Récupération du plugin",
+          "meaning": "Arrêtez la route et analysez de nouveau le dossier du plugin mis à jour. Utiliser la version analysée prépare sa nouvelle empreinte en conservant votre état et vos connexions. Enregistrez la route pour l’appliquer. Repartir des valeurs par défaut ignore délibérément l’état et les valeurs de curseurs enregistrés ; les anciens fichiers d’état sont conservés.",
+          "example": "Si une mise à jour de l’éditeur change le fichier du plugin, utilisez la version analysée plutôt que de supprimer le nœud et de refaire ses connexions.",
+          "caution": "Un plugin plus récent peut rejeter son état précédent. Repartir des valeurs par défaut est un repli explicite, jamais un contournement automatique avec microphone non traité."
+        },
+        "sidechain": {
+          "label": "Entrée sidechain",
+          "meaning": "Connectez la source de déclenchement à l’entrée sidechain nommée sur le canevas. AudioRouter l’envoie séparément de l’entrée principale. L’effet décide de la façon de l’utiliser. Déconnectez le déclencheur avant de supprimer le port.",
+          "example": "Connectez une source de voix à l’entrée principale du plugin et une source de musique à l’Entrée sidechain pour un effet d’atténuation automatique.",
+          "caution": "L’effet doit déclarer un bus auxiliaire VST3 ou étiqueter explicitement des broches de déclenchement VST2. Les effets VST2 de type shell ne peuvent pas utiliser ce chemin. Remplacer un déclencheur occupé demande d’abord confirmation et n’ajoute jamais de Mélangeur."
+        },
+        "pluginParameter:<parameterId>": {
+          "label": "Titre de paramètre fourni par le plugin",
+          "meaning": "Le plugin analysé fournit chaque titre, minimum, maximum et valeur par défaut. L’inspecteur propose un curseur et une valeur précise avec un pas de 0,001.",
+          "example": "Ajustez la commande de seuil définie par le plugin en utilisant la plage renvoyée pour ce plugin précis.",
+          "caution": "On ne peut supposer aucune plage de paramètres ni unité physique universelle. Certains plugins n’exposent aucun paramètre automatisable."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Ajouter un effet en toute sécurité",
+          "steps": [
+            "Analysez le répertoire de plugins installé, choisi explicitement.",
+            "Examinez un résultat pris en charge et Ajoutez au brouillon.",
+            "Câblez-le dans la branche voulue, enregistrez, puis vérifiez la télémétrie en cours et le vumètre de sortie."
+          ]
+        },
+        {
+          "title": "Comparer avec la route non traitée",
+          "steps": [
+            "Utilisez Contourner pour une comparaison délibérée avec le signal sec.",
+            "Égalisez le volume perçu avant de juger le résultat.",
+            "Si le plugin tombe en panne, examinez l’erreur et récupérez délibérément."
+          ]
+        },
+        {
+          "title": "Lire la structure des programmes VST3",
+          "steps": [
+            "Ouvrez les Propriétés du plugin pendant que la route est en lecture et choisissez Charger les programmes.",
+            "Examinez la hiérarchie d’unités et les noms de programmes que le plugin signale.",
+            "Choisissez un programme VST3 dans la fenêtre propre au plugin ; AudioRouter liste les métadonnées VST3 à titre de référence seulement."
+          ]
+        },
+        {
+          "title": "Configurer un sidechain VST3",
+          "steps": [
+            "Ajoutez un effet VST3 avec une entrée auxiliaire déclarée, ou un effet VST2 hors shell avec des broches de déclenchement explicitement étiquetées, puis enregistrez la route.",
+            "Dans Propriétés, choisissez Ajouter une entrée sidechain et enregistrez de nouveau la route.",
+            "Connectez l’audio du programme à l’entrée principale du plugin, puis connectez la source de déclenchement à la poignée du canevas étiquetée Entrée sidechain.",
+            "Le déclencheur commande le plugin par son bus auxiliaire ; il n’est pas additionné au signal principal. Si un déclencheur est déjà connecté, confirmez Remplacer la source sidechain pour le changer."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "La fin d’une analyse ne signifie pas que le code du plugin a été chargé ni qu’il a traité de l’audio.",
+        "Une session en cours peut contenir un chemin de plugin en échec et silencieux.",
+        "N’utilisez pas les valeurs d’un autre plugin comme si les identifiants et les échelles de paramètres étaient partagés.",
+        "Les commandes de menu contextuel propres à un plugin VST3 ne sont pas disponibles dans AudioRouter ; utilisez la fenêtre du plugin.",
+        "Une seconde connexion à une entrée principale occupée est un choix de Mélangeur/somme. Pour une atténuation automatique, ajoutez l’Entrée sidechain nommée du plugin et connectez-y le déclencheur."
+      ]
+    },
+    "recorder": {
+      "title": "Enregistreur",
+      "purpose": "Enregistre dans un fichier le signal qui arrive sur une branche de la route.",
+      "concept": "L’enregistrement est une destination séparée ; l’écoute et les autres branches peuvent continuer indépendamment.",
+      "signalBehavior": "Enregistrer démarre une prise à partir d’une route en cours d’exécution et activée. Arrêter vide les tampons et enregistre le fichier ; arrêter la lecture finalise les enregistrements actifs.",
+      "properties": {
+        "format": {
+          "label": "Format du fichier",
+          "meaning": "Choisissez WAV 16/24 bits, WAV 32 bits à virgule flottante, FLAC 16/24 bits ou MP3. Le WAV PCM 24 bits est le choix par défaut ; le MP3 utilise le profil fixe de 192 kbit/s.",
+          "example": "Utilisez le WAV 24 bits pour un master de montage ou le FLAC 24 bits pour une compression sans perte.",
+          "caution": "Le découpage du MP3 n’est pas pris en charge dans cette version. Aucun limiteur caché ni aucune normalisation n’est appliqué."
+        },
+        "autoRecord": {
+          "label": "Enregistrer automatiquement au démarrage de la lecture",
+          "meaning": "Démarre un nouvel enregistrement à chaque lecture de la session une fois que vous l’avez explicitement activé. Arrêter l’enregistre.",
+          "example": "Activez-le pour une session d’entretien dédiée que vous voulez toujours enregistrer.",
+          "caution": "Ouvrir une session ou l’importer ne démarre pas d’enregistrement en soi."
+        },
+        "splitMinutes": {
+          "label": "Nouveau fichier toutes les",
+          "meaning": "Démarre un autre fichier après cette durée ; zéro garde un seul fichier par prise, dans les limites opérationnelles du format.",
+          "increase": "Crée des segments d’enregistrement plus longs avant le fichier suivant.",
+          "decrease": "Crée des segments plus courts ; zéro choisit un seul fichier par prise, dans les limites du format.",
+          "example": "Choisissez 30 minutes pour obtenir des morceaux plus petits pendant une longue session.",
+          "caution": "Utilisez un format qui permet le découpage ; le MP3 ne le prend pas en charge."
+        },
+        "recordingRoot": {
+          "label": "Dossier d’enregistrement",
+          "meaning": "Choisissez et approuvez le dossier avant votre premier enregistrement. Il s’agit d’une configuration d’enregistrement partagée, et non d’un paramètre audio propre à un nœud.",
+          "example": "Utilisez le dossier suggéré Musique/AudioRouter Recordings ou un autre emplacement local approuvé.",
+          "caution": "Une suggestion n’est pas appliquée en silence ; utilisez Utiliser ce dossier."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Enregistrer la voix brute et la voix traitée",
+          "steps": [
+            "Dirigez le microphone vers un Enregistreur.",
+            "Dirigez la chaîne de voix traitée vers un autre Enregistreur.",
+            "Choisissez le dossier, enregistrez et lancez la lecture, puis lancez l’enregistrement de chaque branche voulue."
+          ]
+        },
+        {
+          "title": "Enregistrer sans casque",
+          "steps": [
+            "Connectez votre source, à travers les outils voulus, à l’Enregistreur.",
+            "Choisissez et approuvez le dossier.",
+            "Enregistrez, lancez la lecture, puis enregistrez ; Arrêter sauvegarde la prise."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Sans câble vers l’Enregistreur, la source voulue ne l’atteint pas.",
+        "Lancer la lecture seule n’enregistre pas, sauf si l’enregistrement automatique a été délibérément activé.",
+        "Retirer une entrée de la bibliothèque et mettre son fichier à la corbeille sont deux actions séparées."
+      ]
+    },
+    "soundboard": {
+      "title": "Boîte à sons",
+      "purpose": "Joue de courts sons à la demande : neuf boutons sur lesquels vous appuyez à l’écran, depuis un Stream Deck ou par l’API locale.",
+      "concept": "Une Boîte à sons est une source sans entrée. Chaque bouton contient un son, issu de la bibliothèque intégrée ou de l’un de vos fichiers, et se mélange à ce que vous y connectez.",
+      "signalBehavior": "Appuyer sur un bouton démarre son son au bloc audio suivant. Appuyer de nouveau le relance, avec un court fondu pour ne jamais produire de clic. Les sons qui se chevauchent sont mélangés et protégés contre l’écrêtage. Un bouton peut jouer une fois, boucler, s’activer et se désactiver, ou jouer seulement tant qu’il est maintenu.",
+      "properties": {
+        "slotMediaId": {
+          "label": "Son",
+          "meaning": "Choisissez un son intégré ou importez votre propre WAV ou MP3. Un son intégré est enregistré comme référence à la bibliothèque, ce qui garde les sessions enregistrées légères.",
+          "example": "Ajoutez un court ta-da de la catégorie Fanfares au premier bouton.",
+          "caution": "Vos propres fichiers peuvent durer jusqu’à 120 secondes ; une boîte contient environ 256 Mo de son décodé au total."
+        },
+        "slotCaption": {
+          "label": "Légende",
+          "meaning": "Le nom affiché sur le bouton. Quand elle est vide, le nom de fichier du son est utilisé.",
+          "example": "Appelez le troisième bouton Applaudissements plutôt que Applause crowd 02."
+        },
+        "slotGainDb": {
+          "label": "Niveau",
+          "meaning": "Rend ce son seul plus faible ou plus fort avant son mélange, de -24 dB à +6 dB. Faites glisser le curseur ou saisissez une valeur exacte à côté. Le bouton de réinitialisation, ou un double-clic sur le curseur, rétablit 0 dB.",
+          "increase": "Le son joue plus fort.",
+          "decrease": "Le son joue plus faiblement.",
+          "example": "Baissez une corne de brume trop forte de 6 dB pour qu’elle ne couvre pas votre voix.",
+          "caution": "La somme des sons qui se chevauchent est limitée, mais un seul son très fort peut quand même être trop fort pour vos auditeurs."
+        },
+        "slotMode": {
+          "label": "À l'appui",
+          "meaning": "Lire une fois (un second appui le relance), Boucler, Activer/désactiver, ou Lire tant que le bouton est maintenu. Pour Lire tant que le bouton est maintenu, gardez le bouton de la souris, Espace ou Entrée enfoncé ; relâchez-le pour arrêter. Déplacer le focus ailleurs relâche aussi un son maintenu.",
+          "example": "Réglez une ovation de fond sur Activer/désactiver, puis appuyez une fois pour la lancer et une autre fois pour l’arrêter."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Ajouter un son à la boîte",
+          "steps": [
+            "Ajoutez une Boîte à sons depuis le groupe Sources et connectez-la à votre sortie ou à un Mélangeur.",
+            "Ouvrez ses propriétés et choisissez Ajouter un son.",
+            "Cherchez dans la bibliothèque, appuyez sur Aperçu pour écouter, puis sur Utiliser.",
+            "Enregistrez la route, puis appuyez sur le bouton de l’outil."
+          ]
+        },
+        {
+          "title": "Déclencher un son depuis un Stream Deck",
+          "steps": [
+            "Démarrez l’API d’AudioRouter et installez le plugin Stream Deck.",
+            "Faites glisser l’action Son sur une touche et choisissez la Boîte à sons et le numéro de son.",
+            "Appuyez sur la touche ; AudioRouter démarre d’abord la session si elle est arrêtée."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "La Boîte à sons n’est pas connectée à une sortie, donc appuyer sur un bouton ne produit aucun son.",
+        "Un son réglé sur Lire tant que le bouton est maintenu s’arrête dès que la touche est relâchée.",
+        "Les aperçus du sélecteur ne jouent que sur cet ordinateur ; ils ne vont jamais dans votre route."
+      ]
+    },
+    "testSignal": {
+      "title": "Signal de test",
+      "purpose": "Génère une tonalité prévisible pour vérifier le câblage, les niveaux et les destinations.",
+      "concept": "Un signal connu lève le doute sur la question de savoir si un microphone ou une application produit actuellement du son.",
+      "signalBehavior": "Le bouton Jouer la tonalité de la carte lance sa tonalité limitée dans la route connectée ; Arrêter la tonalité n’arrête que la tonalité pendant que la route continue de fonctionner.",
+      "properties": {
+        "frequencyHz": {
+          "label": "Fréquence du signal",
+          "meaning": "Règle la hauteur de la tonalité. 440 Hz est le la musical au-dessus du do central.",
+          "increase": "Fait osciller la sinusoïde plus vite et sonner plus aigu.",
+          "decrease": "Rend l’oscillation plus lente et la hauteur plus grave.",
+          "example": "Utilisez 440 Hz pour repérer le signal, puis essayez 1000 Hz pour une référence stable dans les médiums."
+        },
+        "levelDb": {
+          "label": "Niveau",
+          "meaning": "Règle l’amplitude numérique de la tonalité. Plus c’est négatif, plus c’est faible ; 0 dBFS est le plafond numérique.",
+          "increase": "Augmente l’amplitude de la tonalité vers le plafond numérique.",
+          "decrease": "Réduit l’amplitude de la tonalité.",
+          "example": "Commencez à −18 dBFS avec un volume de casque confortable.",
+          "caution": "Évitez de passer directement à 0 dBFS."
+        },
+        "durationMs": {
+          "label": "Durée",
+          "meaning": "Règle la durée pendant laquelle chaque appui sur Jouer la tonalité génère la tonalité.",
+          "increase": "Fait jouer la tonalité plus longtemps après chaque appui sur Jouer la tonalité.",
+          "decrease": "Produit une salve plus courte.",
+          "example": "1000 ms donne une vérification d’une seconde ; 5000 ms laisse le temps d’examiner les vumètres."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Trouver une connexion défectueuse",
+          "steps": [
+            "Connectez Signal de test → Vumètre → Périphérique de sortie.",
+            "Choisissez la sortie et enregistrez.",
+            "Appuyez sur le bouton de lecture du nœud et suivez les vumètres le long de la route."
+          ]
+        },
+        {
+          "title": "Séparer la tonalité et le transport de la session",
+          "steps": [
+            "Lancez la tonalité avec Jouer la tonalité sur sa carte.",
+            "Arrêtez-la avec Arrêter la tonalité pendant que la route continue de fonctionner.",
+            "Utilisez Arrêter dans la barre du haut pour arrêter toute la route."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Un câble seul représente une connectivité configurée ; confirmez la présence du signal avec des vumètres récents.",
+        "Le transport du nœud et le transport de session de l’en-tête n’ont pas la même portée."
+      ]
+    },
+    "virtualCaptureSink": {
+      "title": "Sortie de câble (puits de capture virtuel)",
+      "purpose": "Livre une branche du graphe à un câble AudioRouter installé pour qu’une autre application l’enregistre.",
+      "concept": "Un câble a un côté lecture, choisi comme haut-parleur, et un côté enregistrement, choisi comme microphone.",
+      "signalBehavior": "Envoie cette branche vers le côté enregistrement du câble sélectionné.",
+      "properties": {
+        "busId": {
+          "label": "Câble",
+          "meaning": "Sélectionnez le câble installé dont le côté enregistrement doit exposer cette branche.",
+          "example": "Choisissez Câble B, puis sélectionnez le nom d’enregistrement affiché comme microphone du chat.",
+          "caution": "Le pilote doit être installé et disponible ; le sélecteur ne peut pas créer un câble manquant."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Voix traitée vers le chat",
+          "steps": [
+            "Connectez votre chaîne de voix à ce puits de capture.",
+            "Choisissez un câble installé. Enregistrez et lancez la lecture.",
+            "Choisissez le nom de microphone affiché dans l’application réceptrice."
+          ]
+        },
+        {
+          "title": "Vérifier les deux côtés",
+          "steps": [
+            "Lisez le nom du côté affiché par Propriétés.",
+            "Associez la lecture à un haut-parleur d’application et la capture à un microphone d’application.",
+            "Utilisez les vumètres pour confirmer l’audio avant de modifier d’autres réglages."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le sélecteur de câble renvoie aux capacités du pilote installé ; ce n’est pas une action d’installation.",
+        "Ne connectez pas la source et la destination par le même câble en boucle de réinjection."
+      ]
+    },
+    "virtualRenderSource": {
+      "title": "Entrée de câble (source de rendu virtuelle)",
+      "purpose": "Amène dans le graphe le flux de lecture d’une application depuis un câble AudioRouter installé.",
+      "concept": "Un câble a un côté lecture, choisi comme haut-parleur, et un côté enregistrement, choisi comme microphone.",
+      "signalBehavior": "Reçoit les échantillons qu’une application externe joue dans le câble sélectionné.",
+      "properties": {
+        "busId": {
+          "label": "Câble",
+          "meaning": "Sélectionnez le câble installé dont le côté lecture reçoit l’audio de votre application.",
+          "example": "Choisissez Câble A, puis sélectionnez le nom de lecture affiché comme haut-parleur du jeu.",
+          "caution": "Le pilote doit être installé et disponible ; le sélecteur ne peut pas créer un câble manquant."
+        }
+      },
+      "recipes": [
+        {
+          "title": "De l’application au traitement",
+          "steps": [
+            "Choisissez un câble installé dans Propriétés.",
+            "Choisissez le nom de haut-parleur affiché dans l’application source.",
+            "Connectez cette source à des outils et à une destination voulue. Enregistrez et lancez la lecture."
+          ]
+        },
+        {
+          "title": "Vérifier les deux côtés",
+          "steps": [
+            "Lisez le nom du côté affiché par Propriétés.",
+            "Associez la lecture à un haut-parleur d’application et la capture à un microphone d’application.",
+            "Utilisez les vumètres pour confirmer l’audio avant de modifier d’autres réglages."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Le sélecteur de câble renvoie aux capacités du pilote installé ; ce n’est pas une action d’installation.",
+        "Ne connectez pas la source et la destination par le même câble en boucle de réinjection."
+      ]
+    }
+  }
+}

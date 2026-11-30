@@ -93,6 +93,7 @@ in for them.
 - [One driver, signed once](driver-sign-once.md): cables, performance and stability before signing (accepted 2026-11-25, freeze 2027-01-24);
   its [W0 inventory](driver-irreversibility-inventory.md) is approved (driver edits still wait for D2), hours are collected with the [driver soak](../../operations/virtual-cable-soak.md)
 - [Code-review fixes](code-review-fixes.md)
+- [Website refresh: screenshots, appeal, French and Simplified Chinese](website-i18n-and-screenshots.md) (owner request 2026-11-29; merge waits for 0.0.34)
 - Evidence for active and archived plans stays in `evidence/`, because many records
   link to it.
 

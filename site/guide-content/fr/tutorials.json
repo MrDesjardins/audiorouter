@@ -1,0 +1,601 @@
+{
+  "gate": {
+    "route": [
+      "Microphone",
+      "Porte de bruit / expandeur",
+      "Compresseur → Sortie"
+    ],
+    "steps": [
+      "Mesurez le bruit de fond au calme, puis votre parole la plus faible que vous voulez conserver.",
+      "Réglez le Seuil entre ces deux niveaux et commencez par une Atténuation modérée, par exemple 20 dB.",
+      "Augmentez le Maintien ou le Relâchement si la fin des mots disparaît ; baissez le Seuil si les mots faibles n’ouvrent jamais la porte.",
+      "Utilisez l’Hystérésis pour éviter les réouvertures rapides près de la limite ; utilisez le Ratio pour une expansion vers le bas plus douce."
+    ],
+    "success": "Le bruit de fond baisse pendant les pauses, tandis que les phrases voulues ouvrent la porte. Une porte de bruit ne peut pas retirer le bruit qui se trouve sous votre voix.",
+    "check": "Si la porte s’ouvre et se ferme sans cesse, augmentez l’Hystérésis ou le Maintien avant d’augmenter l’Atténuation. Si la première consonne est coupée, raccourcissez l’Attaque ou baissez le Seuil.",
+    "listen": "Des phrases synthétiques proches d’une voix se détachent d’un fond silencieux. Écoutez les pauses et la fin des mots ; comparez l’Entrée avec la Sortie atténuée."
+  },
+  "bassTreble": {
+    "route": [
+      "Source",
+      "Graves et aigus",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Commencez avec les Graves et les Aigus à 0 dB pour que les plateaux soient plats.",
+      "Contre le bourdonnement, essayez des Graves à −3 dB et descendez la Fréquence des graves pour cibler le bas plutôt que tous les bas-médiums.",
+      "Pour plus de brillance, essayez des Aigus à +2 dB. Montez la Fréquence des aigus pour agir surtout sur le haut du spectre.",
+      "Égalisez le volume de sortie avant de comparer avec le Contournement ; vérifiez la marge après les amplifications."
+    ],
+    "success": "Les plateaux modifient de larges zones. La fréquence déplace la transition ; ce n’est pas un réglage de gain séparé.",
+    "check": "Si la voix paraît mince ou dure, réduisez la quantité ou éloignez la transition des fréquences importantes de la voix.",
+    "listen": "L’exemple combine des basses, des harmoniques de cloche et une texture à large bande. Écoutez le poids dans les graves et la brillance dans les aigus plutôt que le volume global seul."
+  },
+  "compressor": {
+    "route": [
+      "Voix / instrument",
+      "Compresseur",
+      "Limiteur → Sortie"
+    ],
+    "steps": [
+      "Jouez des phrases faibles et fortes. Commencez avec un Seuil de −18 dBFS, un Ratio de 3:1, une Attaque de 10 ms et un Relâchement de 150 ms.",
+      "Baissez le Seuil jusqu’à ce que les phrases fortes montrent une réduction utile ; gardez les phrases faibles naturelles.",
+      "Ajustez l’Attaque pour préserver ou adoucir le début des sons, et le Relâchement pour que le retour ne pompe pas entre les syllabes.",
+      "N’ajoutez de Gain de compensation que ce qu’il faut pour retrouver le niveau d’écoute avec contournement."
+    ],
+    "success": "Les passages forts se rapprochent des passages faibles. Le Ratio modifie le niveau au-dessus du seuil, tandis que le Gain de compensation relève l’ensemble du résultat.",
+    "check": "Si le son est seulement plus fort, remettez le Gain de compensation à 0 dB et comparez à nouveau. Si la réduction est constante, montez le Seuil ou baissez l’entrée.",
+    "listen": "Un signal pulsé arrive en quatre sections de niveaux différents. Comparez la troisième section, forte, avec la première, plus faible, puis modifiez le Seuil et le Ratio ; c’est un compresseur à enveloppe simplifié."
+  },
+  "declick": {
+    "route": [
+      "Source qui craque",
+      "Suppresseur de craquements",
+      "Sortie"
+    ],
+    "steps": [
+      "Faites tourner en boucle un passage qui contient un clic indésirable isolé et des sons brefs voulus.",
+      "Partez d’un Seuil de 50 %, puis baissez-le progressivement si le clic subsiste.",
+      "Augmentez le Seuil si les consonnes ou les percussions deviennent ternes."
+    ],
+    "success": "Les courtes impulsions exceptionnelles sont réduites, tandis que les attaques ordinaires restent reconnaissables.",
+    "check": "Des trous persistants, de l’écrêtage ou des coupures du pilote exigent de corriger la source ; un outil de réparation de clics ne peut pas reconstruire des passages manquants.",
+    "listen": "Plusieurs courtes impulsions injectées interrompent des phrases synthétiques. La leçon ne répare que ces impulsions connues lorsqu’elles franchissent le seuil ; elle ne reproduit pas le détecteur du moteur."
+  },
+  "dehum": {
+    "route": [
+      "Source avec ronflement",
+      "Suppresseur de ronflement",
+      "Sortie"
+    ],
+    "steps": [
+      "Repérez si la fondamentale indésirable est proche de 50 ou de 60 Hz.",
+      "Réglez cette Fréquence, puis commencez avec une Intensité de 50 % et un petit nombre d’harmoniques.",
+      "N’ajoutez des harmoniques que là où un bourdonnement plus aigu subsiste, puis vérifiez que les notes graves de la voix ou la basse ne sont pas abîmées."
+    ],
+    "success": "Des coupes étroites réduisent la fondamentale et les multiples choisis, en laissant intact l’essentiel du son environnant.",
+    "check": "Si le bourdonnement subsiste, vérifiez sa fréquence. Le souffle à large bande demande un autre traitement ; davantage de coupes peut retirer des notes graves voulues.",
+    "listen": "L’entrée contient un ronflement connu à 60 Hz avec huit harmoniques. Comparez 50 et 60 Hz et changez le nombre d’harmoniques pour entendre pourquoi la correspondance compte."
+  },
+  "delay": {
+    "route": [
+      "Chemin audio en avance",
+      "Synchronisation (retard)",
+      "Destination alignée"
+    ],
+    "steps": [
+      "Utilisez un événement reproductible, comme un claquement de mains enregistré, pour décider quel chemin arrive en avance.",
+      "Insérez la Synchronisation sur ce chemin en avance et commencez à 0 ms.",
+      "Ajoutez le décalage positif mesuré par petits pas, puis comparez de nouveau le résultat enregistré."
+    ],
+    "success": "Tout le signal arrive plus tard, avec la même forme. Cet outil ne mélange pas de copie sèche et ne crée pas d’effet d’écho.",
+    "check": "Si le son arrive déjà en retard, ajouter du retard aggrave la situation. Ajustez le chemin en avance ou le décalage de l’autre système.",
+    "listen": "Essayez 300 ms et comparez l’Entrée de référence avec la Sortie au même point de la ligne de temps. La première sortie est silencieuse jusqu’à l’arrivée de la source retardée."
+  },
+  "denoise": {
+    "route": [
+      "Micro avec bruit constant",
+      "Réduction du bruit",
+      "Compresseur → Sortie"
+    ],
+    "steps": [
+      "Lancez la route et gardez la source voulue silencieuse.",
+      "Cliquez sur Apprendre le bruit pendant que seul le fond constant de la pièce ou du ventilateur est présent, puis sur Arrêter l’apprentissage et garder le profil.",
+      "Reprenez la parole et ajustez la Réduction. Augmentez le Bruit résiduel si la parole devient aqueuse.",
+      "Réapprenez après avoir déplacé le micro ou changé le fond sonore."
+    ],
+    "success": "Le fond appris baisse, y compris sous les phrases, sans dommage excessif pour les détails voulus.",
+    "check": "Si le profil contient de la parole, réapprenez-le dans le silence. Augmenter la Réduction ne peut pas réparer un profil contaminé.",
+    "listen": "La leçon commence avec un profil de souffle synthétique préparé. Elle atténue une couche de bruit connue séparément, et non une vraie implémentation de soustraction spectrale ; utilisez-la pour comparer la réduction et le bruit résiduel."
+  },
+  "gain": {
+    "route": [
+      "Source",
+      "Gain",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Connectez le Gain avant l’étage qui a besoin de plus de marge, puis ajoutez un Vumètre en aval.",
+      "Partez de 0 dB. Jouez un passage fort représentatif et réduisez le Gain de 3 à 6 dB si l’étage suivant est surchargé.",
+      "Comparez au même volume d’écoute. N’augmentez que tant que la crête en aval garde de la marge."
+    ],
+    "success": "Le niveau change, tandis que le rythme et le timbre restent identiques. Une baisse de −6 dB divise à peu près par deux l’amplitude des échantillons.",
+    "check": "Si la distorsion persiste après une baisse, examinez la source et les étages précédents : l’atténuation ne peut pas restaurer des échantillons déjà écrêtés.",
+    "listen": "Comparez l’Entrée de référence avec la Sortie. La phrase de batterie et de basse garde son rythme quand le Gain change."
+  },
+  "graphicEq": {
+    "route": [
+      "Source à large bande",
+      "Égaliseur graphique",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Partez des dix bandes à 0 dB et repérez un problème précis à l’oreille.",
+      "Lisez les descriptions des bandes ci-dessous ; modifiez un curseur pertinent de 1 à 3 dB.",
+      "Comparez l’Entrée de référence avec la Sortie, puis regardez les bandes voisines seulement si la correction demande une forme plus large.",
+      "Après des amplifications, vérifiez les crêtes en aval et réduisez le Gain en amont si nécessaire."
+    ],
+    "success": "Chaque bande fixe façonne une zone qui chevauche ses voisines : les curseurs graves touchent le poids, les curseurs médiums le corps et l’articulation, les curseurs aigus la brillance.",
+    "check": "Une amplification à 16 kHz peut être à peine audible sur votre matériel. Ne compensez pas en ajoutant un gain extrême ; utilisez un contenu qui contient cette plage.",
+    "listen": "Des notes de basse, du grondement grave, des harmoniques de cloche et une texture discrète à large bande donnent aux dix bandes de quoi travailler. L’objectif et le compromis de chaque bande sont expliqués ci-dessous."
+  },
+  "limiter": {
+    "route": [
+      "Mixage traité",
+      "Limiteur",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Placez le Limiteur après les amplifications et le mixage, près de la fin du chemin audible.",
+      "Partez d’un Plafond de −1 dBFS, d’une Anticipation de 5 ms et d’un Relâchement de 100 ms.",
+      "Jouez le passage le plus fort attendu et vérifiez la limitation des crêtes.",
+      "Réduisez les niveaux en amont si la limitation est continue ; utilisez le Compresseur pour le contrôle courant de la dynamique."
+    ],
+    "success": "Les crêtes d’échantillon occasionnelles sont contenues, tandis que l’essentiel du son passe. Un plafond de crête d’échantillon n’est pas une garantie de loudness en crête vraie.",
+    "check": "Si tout paraît aplati, réduisez le niveau qui alimente le limiteur au lieu de baisser sans cesse le Plafond.",
+    "listen": "La troisième section contient des crêtes volontairement trop fortes. L’exemple borné montre un plafond d’échantillon et un relâchement, pas l’algorithme d’anticipation de production."
+  },
+  "parametricEq": {
+    "route": [
+      "Source",
+      "Égaliseur avancé",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Ajoutez une bande et choisissez son rôle : Cloche/Bande pour une correction locale, un plateau pour une zone large, ou Passe-haut/Passe-bas pour retirer une extrémité du spectre.",
+      "Sélectionnez le point ou la ligne de cette bande. Réglez la Fréquence, puis le Q pour la largeur ou la résonance ; n’utilisez le Gain que sur la cloche et les plateaux.",
+      "Activez et désactivez la commande Activée de cette bande pour comparer sa contribution avant d’en ajouter une autre.",
+      "Examinez la courbe combinée et la marge en aval. Gardez le moins de bandes possible pour résoudre le problème."
+    ],
+    "success": "La forme, l’emplacement et la largeur de la bande sélectionnée se distinguent de la réponse cumulée. Une amplitude plate avec le Passe-tout peut quand même modifier la phase.",
+    "check": "Si le Gain ne fait rien, vérifiez le type de filtre : les filtres passe-haut, passe-bas, coupe-bande et passe-tout n’utilisent pas cette commande de gain.",
+    "listen": "Modifiez l’une des quatre bandes de l’exemple, puis alternez l’écoute entre l’Entrée et la Sortie. Les filtres biquad du navigateur illustrent les formes choisies ; la courbe est illustrative et ne provient pas d’une mesure du moteur."
+  },
+  "pitch": {
+    "route": [
+      "Voix / instrument",
+      "Transposition",
+      "Sortie"
+    ],
+    "steps": [
+      "Commencez à 0 Demi-tons et 0 Cents.",
+      "Essayez un petit décalage, par exemple −2 demi-tons, puis écoutez une phrase entière.",
+      "Utilisez les Cents pour l’ajustement fin. Vérifiez la clarté et la latence avant d’utiliser un grand intervalle."
+    ],
+    "success": "La hauteur musicale change tandis que la durée de la phrase reste la même ; +12 demi-tons forment une octave.",
+    "check": "Si l’intelligibilité en souffre, réduisez le décalage et comparez avec la source non traitée. Les grands décalages peuvent révéler des artefacts.",
+    "listen": "Une mélodie de cloches synthétisée est régénérée à la nouvelle hauteur, avec exactement le rythme d’origine des notes. Cela enseigne l’intervalle et le rythme, pas les artefacts de transposition du moteur."
+  },
+  "spectralGate": {
+    "route": [
+      "Source bruitée",
+      "Porte spectrale",
+      "Sortie"
+    ],
+    "steps": [
+      "Apprenez un intervalle qui ne contient que du bruit, puis gardez le profil avant d’évaluer la parole.",
+      "Commencez avec un Seuil de 3 dB au-dessus du bruit appris et une Réduction de 40 dB.",
+      "Baissez le Seuil ou la Réduction si des syllabes faibles présentent des trous ; réapprenez quand le bruit change."
+    ],
+    "success": "Les zones de fréquences proches du fond appris sont atténuées ; ce n’est pas la même chose que fermer tout le signal avec la Porte de bruit.",
+    "check": "Un profil appris pendant la parole peut retirer des fréquences voulues. Corrigez le profil avant d’appliquer des réglages plus forts.",
+    "listen": "Une couche de bruit préparée rend audibles le seuil et la réduction des zones bloquées. Ce modèle de séparation volontairement simplifié ne simule ni les bandes FFT ni les artefacts de production."
+  },
+  "speechDenoise": {
+    "route": [
+      "Micro de conversation",
+      "Réduction du bruit de fond de la voix",
+      "Compresseur → Sortie"
+    ],
+    "steps": [
+      "Placez la Réduction du bruit de fond de la voix avant les étages qui amplifient le bruit.",
+      "Partez d’une Intensité de 70 % et parlez normalement, syllabes faibles comprises.",
+      "Réduisez l’Intensité si la respiration, les consonnes ou l’ambiance voulue paraissent peu naturelles."
+    ],
+    "success": "Le fond est réduit autour de la parole de conversation, sans étape d’apprentissage manuelle.",
+    "check": "Pour de la musique ou un matériau délicat, comparez soigneusement avec le Contournement ; un nettoyeur orienté parole peut supprimer un son que vous voulez garder.",
+    "listen": "Des phrases synthétiques proches d’une voix et du souffle illustrent un nettoyage plus fort ou plus doux. La couche de bruit connue est atténuée à des fins pédagogiques ; ce n’est pas le détecteur de parole de production."
+  },
+  "volume": {
+    "route": [
+      "Source",
+      "Volume",
+      "Mélangeur → Sortie"
+    ],
+    "steps": [
+      "Placez le Volume sur la branche que vous voulez équilibrer, avant qu’elle rejoigne les autres sources.",
+      "Partez de 100 %, puis baissez cette branche pendant que l’autre source joue.",
+      "Utilisez 0 % pour le silence et rétablissez le pourcentage précédent une fois terminé."
+    ],
+    "success": "50 % correspond à la moitié de l’amplitude, soit environ −6 dB ; 200 % double l’amplitude et demande de la marge.",
+    "check": "Si la baisse touche le mauvais son, suivez le fil entrant pour confirmer quelle branche cet outil contrôle.",
+    "listen": "Utilisez la même phrase pour comparer 50 %, 100 % et 200 %. La sortie change de niveau sans changer de hauteur."
+  },
+  "applicationCapture": {
+    "route": [
+      "Processus d’application choisi",
+      "Capture d’application",
+      "Route AudioRouter"
+    ],
+    "steps": [
+      "Ouvrez l’application et faites-lui jouer de l’audio.",
+      "Actualisez la liste des applications en cours et choisissez le processus voulu dans Outils.",
+      "Ajoutez la source, connectez-la à votre traitement ou à votre sortie, enregistrez et lancez la lecture.",
+      "Vérifiez le vumètre de la source pendant que l’application sélectionnée émet un son."
+    ],
+    "success": "L’audio de l’application sélectionnée entre dans la route indépendamment d’un bouclage de toute la sortie.",
+    "check": "Une application redémarrée peut avoir une nouvelle identité de processus. Actualisez et sélectionnez-la délibérément ; vérifiez si l’application cible produit réellement du son.",
+    "listen": "Ce schéma de sélection de processus est purement visuel ; le site web ne peut ni inspecter ni capturer vos applications en cours."
+  },
+  "audioFile": {
+    "route": [
+      "Fichier local choisi",
+      "Fichier audio",
+      "Traitement / Sortie"
+    ],
+    "steps": [
+      "Choisissez et approuvez le fichier local dans l’inspecteur réel du Fichier audio.",
+      "Connectez le lecteur au traitement et à la sortie voulus, puis enregistrez la route.",
+      "Utilisez ses commandes Lecture/Pause/Arrêt/Position ; comparez un passage reproductible pendant que vous réglez les effets."
+    ],
+    "success": "La pause conserve la position, l’arrêt revient au début, et la recherche choisit un point précis du fichier.",
+    "check": "Si le chargement échoue, examinez le format et l’accès au chemin. Une leçon qui joue dans le navigateur ne prouve pas que votre fichier local est pris en charge.",
+    "listen": "Une mélodie synthétique intégrée remplace un fichier pour que vous puissiez vous exercer à la lecture, à la pause et au déplacement. Aucun fichier d’utilisateur n’est lu ni envoyé."
+  },
+  "duck": {
+    "route": [
+      "Musique cible + voix déclencheuse",
+      "Atténuation automatique",
+      "Sortie musique"
+    ],
+    "steps": [
+      "Faites passer la musique par l’Atténuation automatique comme cible.",
+      "Choisissez un nœud de voix séparé comme déclencheur ; la clé commande l’atténuation et n’est pas mélangée à la sortie de l’Atténuation automatique.",
+      "Réglez le seuil pour que la parole déclenche le détecteur, puis ajustez l’Intensité pour la baisse de la musique.",
+      "Réglez l’Attaque, le Maintien et le Relâchement pour combler les courtes pauses. Ne mélangez la voix en aval que si vous la voulez dans la sortie finale."
+    ],
+    "success": "La musique baisse pendant les phrases clés et revient ensuite. Le niveau de la musique seul ne doit pas servir de déclencheur de parole.",
+    "check": "Si la musique ne baisse jamais, vérifiez le nœud déclencheur et son niveau par rapport au seuil. Si la voix manque dans le mélange final, connectez séparément sa branche audible.",
+    "listen": "L’entrée A est la musique ; la référence du déclencheur est une autre phrase de type voix, avec des pauses. La sortie ne contient que la musique qui suit cette clé. Écoutez la clé séparément pour comprendre le rythme."
+  },
+  "endpointLoopback": {
+    "route": [
+      "Mélange de lecture Windows",
+      "Bouclage de sortie",
+      "Route AudioRouter"
+    ],
+    "steps": [
+      "Choisissez le point de terminaison de rendu Windows dont vous voulez capturer la lecture.",
+      "Jouez de l’audio vers ce point de terminaison, puis câblez le Bouclage vers la route voulue.",
+      "Choisissez une destination d’écoute séparée ou une disposition qui évite de réinjecter l’audio capturé dans lui-même."
+    ],
+    "success": "La lecture combinée du point de terminaison est capturée, plutôt que le processus d’une seule application.",
+    "check": "Si le signal se répète ou grossit, arrêtez la route et supprimez le chemin de réinjection. S’il est silencieux, vérifiez où Windows envoie la lecture.",
+    "listen": "Le schéma distingue la capture d’un point de terminaison entier de la capture d’une application ; il n’effectue aucune capture par bouclage dans le navigateur."
+  },
+  "firFilter": {
+    "route": [
+      "Source",
+      "Filtre FIR",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Choisissez et approuvez un WAV de réponse impulsionnelle dans l’inspecteur FIR réel.",
+      "Attendez la préparation de la réponse, puis examinez sa durée, ses partitions et sa latence fixe.",
+      "Commencez avec un Dosage de l’effet de 100 % et un Gain de 0 dB. Comparez avec le signal sec à volume égal, puis mélangez si c’est utile.",
+      "Si le chargement échoue, examinez le fichier et l’erreur avant d’enregistrer la route prévue."
+    ],
+    "success": "La source est convoluée avec la réponse chargée. Le dosage traité/sec mélange des chemins alignés ; le Gain de sortie ajuste le résultat.",
+    "check": "Une réponse longue ou très colorée peut étaler les attaques ou augmenter le niveau. Vérifiez la réponse impulsionnelle et la marge avant d’incriminer la source.",
+    "listen": "La convolution du navigateur utilise une courte réponse intégrée à plusieurs prises, pas votre fichier. Comparez le signal sec et le signal traité pour entendre la queue ; le fonctionnement réel de l’inspecteur (chargement, préparation, partitions) est décrit plus bas."
+  },
+  "funVoiceChanger": {
+    "route": [
+      "Chaîne de microphone",
+      "Transformateur de voix",
+      "Câble vers Discord"
+    ],
+    "steps": [
+      "Ajoutez le Transformateur de voix après vos outils de microphone et avant la sortie que Discord utilise comme microphone.",
+      "Choisissez un préréglage, appuyez sur Lecture et parlez ; l’inspecteur affiche la note qu’il entend pendant que les étages de hauteur fonctionnent.",
+      "Ajustez les curseurs du préréglage, ou ouvrez les sections ci-dessous pour chaque réglage. Revenir au préréglage rétablit la recette."
+    ],
+    "success": "Votre voix ressort sous la forme du personnage choisi, à peu près au même volume que votre voix normale, avec 21 ms de retard.",
+    "check": "Si l’effet sonne mal dans Discord, désactivez la suppression de bruit de Discord pour l’entrée du câble. Si la correction de hauteur chevrote, baissez la porte de bruit ou ajoutez un Débruitage avant l’outil.",
+    "listen": "Une voix chantée synthétique est régénérée avec la hauteur et le formant choisis, puis reçoit le bourdonnement en anneau. Elle montre ce que change chaque commande, pas le son exact du moteur."
+  },
+  "group": {
+    "route": [
+      "Nœuds liés",
+      "Zone visuelle",
+      "Même câblage audio"
+    ],
+    "steps": [
+      "Ajoutez un Groupe depuis Outils, puis déplacez-le et redimensionnez-le derrière les nœuds liés.",
+      "Cliquez sur son nom pour le renommer, choisissez une couleur lisible et gardez une opacité d’arrière-plan discrète.",
+      "Verrouillez la zone terminée pour éviter tout déplacement accidentel pendant que vous travaillez à côté."
+    ],
+    "success": "Une zone nommée rend la route plus lisible. L’audio suit toujours les câbles existants ; le rectangle n’est pas un processeur audio.",
+    "check": "Si le déplacement ou le redimensionnement est indisponible, vérifiez Verrouillé. Gardez la légende à l’écart des commandes et des câbles.",
+    "listen": "Ce schéma d’organisation n’a pas d’exemple audio pertinent. Le regroupement ne change que la présentation du canevas."
+  },
+  "inputSwitch": {
+    "route": [
+      "Entrée A + Entrée B",
+      "Sélecteur d’entrée",
+      "Sortie"
+    ],
+    "steps": [
+      "Connectez les deux sources alternatives au sélecteur.",
+      "Choisissez la source à entendre et un fondu adapté à la transition.",
+      "Commutez pendant que les deux sources sont actives et écoutez le fondu en entier."
+    ],
+    "success": "Une source remplace l’autre au fil d’une transition ; ce n’est pas une somme permanente comme dans un Mélangeur.",
+    "check": "Si l’entrée choisie est silencieuse, vérifiez sa source en amont avant de commuter à répétition.",
+    "listen": "L’entrée A est de la batterie et de la basse ; l’entrée B est une mélodie de cloche. Écoutez chaque référence séparément, puis la sortie pendant que vous changez la sélection. Dans cet exemple, le fondu lent dure deux secondes."
+  },
+  "instrument": {
+    "route": [
+      "Notes",
+      "Instrument VST choisi",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Analysez votre dossier de plugins et ajoutez l’instrument depuis la liste Instruments.",
+      "Connectez sa sortie à un Vumètre et à une sortie, puis enregistrez et lancez la lecture.",
+      "Appuyez sur les touches du clavier à l’écran, ou choisissez un périphérique MIDI sous Les notes viennent de.",
+      "Utilisez Arrêter toutes les notes si quelque chose continue de sonner."
+    ],
+    "success": "Le vumètre bouge tant qu’une touche est maintenue et retombe après que vous l’avez relâchée.",
+    "check": "L’absence de son avec un clavier qui bouge signifie généralement que la route est arrêtée, que la sortie n’est pas choisie, ou que l’instrument demande que l’application de licence de son éditeur soit connectée.",
+    "listen": "Un son de site web ne peut pas remplacer un instrument installé sur votre PC. Cette page montre où se trouvent les commandes et comment vérifier l’instrument réel."
+  },
+  "meter": {
+    "route": [
+      "Signal à inspecter",
+      "Vumètre",
+      "Même signal en aval"
+    ],
+    "steps": [
+      "Placez le Vumètre avant ou après l’étage que vous voulez inspecter.",
+      "Lisez les barres RMS stéréo pour l’énergie moyenne, les repères blancs de crête actuelle pour les transitoires et les crêtes maintenues dorées pour les extrêmes récents.",
+      "Vérifiez le nombre d’écrêtages et la marge en aval pendant le passage le plus fort."
+    ],
+    "success": "Le Vumètre laisse passer l’audio sans le modifier. Le RMS est généralement inférieur à la crête ; les crêtes maintenues permettent de repérer des événements que vous avez manqués à l’œil.",
+    "check": "Un silence à ce vumètre pointe vers l’amont. Un signal sain ici mais un silence plus loin pointe vers une route en aval, une coupure ou un périphérique.",
+    "listen": "Quatre sections de niveau comprennent une troisième section volontairement hors plage. La barre, la crête actuelle, la crête maintenue et le nombre d’écrêtages de la leçon sont calculés à partir des mêmes échantillons stéréo que vous entendez, avant le gain faible du moniteur du navigateur."
+  },
+  "mixer": {
+    "route": [
+      "Batterie/basse + mélodie de cloche",
+      "Mélangeur",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Connectez chaque source voulue au même Mélangeur ; ses lignes d’entrée suivent les connexions en amont.",
+      "Jouez les sources séparément pour repérer leurs lignes, puis réglez leurs volumes individuels.",
+      "Jouez les deux ensemble et vérifiez la sortie additionnée. Baissez les entrées si leurs crêtes combinées surchargent l’étage suivant."
+    ],
+    "success": "Les deux pistes différentes sont audibles en sortie et chaque volume ne change que sa propre contribution. 100 % + 100 % peut dépasser la marge disponible.",
+    "check": "Si un curseur semble sans effet, écoutez cette entrée seule et vérifiez que son câble et sa source sont actifs.",
+    "listen": "Un morceau de batterie et de basse syncopé et une mélodie de cloche plus aiguë ont des rythmes et des spectres différents. Mettez l’un des curseurs à zéro pour isoler l’autre ; les formes d’onde brutes des deux entrées restent visibles."
+  },
+  "mute": {
+    "route": [
+      "Branche",
+      "Coupure du son",
+      "Destination"
+    ],
+    "steps": [
+      "Placez la Coupure du son sur la branche précise que vous voulez réduire au silence.",
+      "Activez Muet et vérifiez que le vumètre en aval retombe au silence.",
+      "Rétablissez le signal volontairement le moment venu ; les autres branches gardent leur propre état."
+    ],
+    "success": "Seul l’audio qui traverse ce nœud est réduit au silence ; il ne fait pas office de bouton de coupure générale du microphone.",
+    "check": "Si une autre source reste audible, suivez son chemin séparé. Ne supposez pas qu’une seule coupure commande toutes les entrées.",
+    "listen": "La référence d’entrée reste disponible pour la comparaison même quand la sortie est coupée. Ce choix d’écoute n’affecte que le moniteur de la leçon."
+  },
+  "networkReceive": {
+    "route": [
+      "Source du PC A → Envoi",
+      "Réseau",
+      "Réception du PC B → Sortie"
+    ],
+    "steps": [
+      "Sur le PC B, saisissez l’adresse littérale du PC émetteur dans Émetteur et choisissez le port UDP de réception.",
+      "Faites correspondre le port et la clé d’appairage de l’émetteur ; connectez la Réception à une sortie locale.",
+      "Enregistrez et lancez la lecture sur les deux PC. Commencez avec un Tampon de 40 ms et examinez l’activité entrante.",
+      "N’augmentez le Tampon que si la variation de timing cause des coupures ; revérifiez le retard ajouté."
+    ],
+    "success": "Seuls l’émetteur et la clé configurés alimentent cette source. Plus de tampon échange de la latence contre de la tolérance aux variations de timing des paquets.",
+    "check": "L’absence de paquets reçus indique généralement l’adresse, la clé, le port ou le pare-feu ; un tampon plus grand ne peut pas corriger un appairage qui ne correspond pas.",
+    "listen": "L’appairage se termine avant que le son reçu ne commence au PC B. Augmentez le Tampon et comparez avec la référence de l’émetteur pour entendre le retard local simulé supplémentaire ; aucun vrai réseau n’est utilisé."
+  },
+  "networkSend": {
+    "route": [
+      "Source du PC A → Envoi",
+      "Réseau",
+      "Réception du PC B → Sortie"
+    ],
+    "steps": [
+      "Sur le PC A, connectez une source à l’Envoi réseau et saisissez l’adresse IP littérale du PC B.",
+      "Sur le PC B, ajoutez une Réception réseau avec l’adresse de l’émetteur du PC A et connectez-la à une sortie.",
+      "Faites correspondre le port UDP et la clé d’appairage générée, copiée en privé, sur les deux PC.",
+      "Enregistrez et lancez la lecture des deux routes, puis examinez l’activité du récepteur et la sortie."
+    ],
+    "success": "L’appairage précède le flux de paquets. Le récepteur est un autre AudioRouter sur un autre PC ; un émetteur en cours d’exécution ne prouve pas une réception réussie.",
+    "check": "Vérifiez le sens des adresses, la correspondance du port et de la clé, l’accès du pare-feu et l’état du récepteur avant d’augmenter les tampons.",
+    "listen": "Les 2,4 premières secondes montrent l’appairage sans audio reçu. Puis une copie retardée traverse le réseau illustré jusqu’au PC B. C’est un modèle de timing local, sans paquets ni connexion distante."
+  },
+  "outputSwitch": {
+    "route": [
+      "Une source",
+      "Sélecteur de sortie",
+      "Casque (A) ou câble OBS (B)"
+    ],
+    "steps": [
+      "Connectez une source à l’entrée du Sélecteur de sortie.",
+      "Connectez la destination A au casque et la destination B au câble virtuel utilisé par OBS.",
+      "Sélectionnez A pour une écoute privée ou B pour envoyer le signal à OBS. Changez de choix pendant que la route est en lecture."
+    ],
+    "success": "La destination sélectionnée reçoit l’audio et l’autre destination reste silencieuse pendant le passage de relais.",
+    "check": "Si aucune destination n’est audible, vérifiez que le port de sortie sélectionné est connecté et que sa destination est active. Un côté vide reste silencieux par conception.",
+    "listen": "L’écoute du guide joue une seule fois le signal sélectionné pour illustrer qu’une destination est active. Dans AudioRouter, A et B sont des sorties distinctes du graphe, par exemple un casque et une entrée virtuelle d’OBS."
+  },
+  "physicalInput": {
+    "route": [
+      "Périphérique de capture choisi",
+      "Choix des canaux",
+      "Route AudioRouter"
+    ],
+    "steps": [
+      "Choisissez le microphone ou le point de terminaison de capture exact dans Propriétés ; ne laissez pas le périphérique non choisi.",
+      "Sélectionnez Mono, Stéréo, Gauche ou Droite selon le câblage de ce périphérique.",
+      "Enregistrez la route, lancez la lecture et vérifiez le vumètre d’entrée en faisant un bruit."
+    ],
+    "success": "Seul le périphérique de capture explicitement choisi alimente cette branche. Gauche/Droite permet de sélectionner un microphone présent d’un seul côté.",
+    "check": "Vérifiez l’autorisation Windows, la disponibilité du périphérique et le choix des canaux. Un microphone manquant doit être reconfiguré délibérément.",
+    "listen": "Ce schéma explique uniquement le choix des canaux. Il n’ouvre jamais votre microphone et n’invente aucun enregistrement du périphérique sélectionné dans le navigateur."
+  },
+  "physicalOutput": {
+    "route": [
+      "Route AudioRouter",
+      "Périphérique de rendu choisi",
+      "Casque / haut-parleurs"
+    ],
+    "steps": [
+      "Choisissez explicitement le point de terminaison de rendu voulu dans Propriétés.",
+      "Câblez la branche traitée vers lui, enregistrez et lancez la lecture à un niveau d’écoute faible.",
+      "Vérifiez le vumètre de la route ainsi que le volume et l’état muet de la sortie Windows choisie."
+    ],
+    "success": "La branche atteint ce périphérique de sortie. Choisir une sortie ne sélectionne pas de périphérique de capture.",
+    "check": "Si les vumètres bougent mais que rien n’est audible, confirmez le point de terminaison, le volume Windows et la connexion physique. Évitez une boucle vers la même sortie capturée.",
+    "listen": "Le schéma montre le choix de la destination sans accéder à vos haut-parleurs et sans prétendre vérifier une vraie route."
+  },
+  "plugin": {
+    "route": [
+      "Source",
+      "Effet VST choisi",
+      "Vumètre → Sortie"
+    ],
+    "steps": [
+      "Analysez un répertoire de plugins x64 installé, choisi explicitement, et examinez un résultat pris en charge.",
+      "Ajoutez au brouillon le plugin exact voulu et câblez-le dans la branche.",
+      "Enregistrez et lancez la lecture, puis vérifiez la télémétrie de fonctionnement du plugin et le vumètre en aval.",
+      "Utilisez les plages de paramètres définies par le plugin et des comparaisons avec Contourner à volume égal."
+    ],
+    "success": "L’identité du plugin choisi et ses propres métadonnées de paramètres déterminent les commandes. Un résultat d’analyse seul ne prouve pas un traitement en direct réussi.",
+    "check": "S’il tombe en panne, examinez l’erreur et récupérez délibérément. Les chemins de voix protégés restent silencieux plutôt que de contourner silencieusement un processeur en échec.",
+    "listen": "Un son générique de site web ne peut pas démontrer un plugin installé quelconque. Cette page utilise une explication visuelle du cycle de vie et enseigne comment vérifier l’effet réel."
+  },
+  "recorder": {
+    "route": [
+      "Branche voulue",
+      "Enregistreur",
+      "Prise terminée → Fichier audio"
+    ],
+    "steps": [
+      "Câblez la branche à enregistrer vers l’Enregistreur et choisissez et approuvez un dossier d’enregistrement avant la première prise.",
+      "Enregistrez et lancez la lecture de la session, puis appuyez sur Enregistrer. L’enregistrement est une action délibérée distincte, sauf si l’enregistrement automatique est activé.",
+      "Appuyez sur Arrêter pour finaliser la prise, retrouvez-la dans Enregistrement et jouez le fichier terminé.",
+      "Vérifiez le fichier enregistré et la branche avant de vous fier à une longue prise ; ne réglez le découpage que si c’est utile."
+    ],
+    "success": "L’activité de capture reste à l’Enregistreur ; la lecture du fichier terminé relève du Fichier audio. Arrêter finalise l’intervalle réellement enregistré.",
+    "check": "Si aucune prise ne démarre, vérifiez le dossier approuvé, l’état de la session et la branche connectée. Une route en cours d’exécution ne signifie pas à elle seule que l’enregistrement est actif.",
+    "listen": "Appuyez sur l’exemple Enregistrer, arrêtez après quelques secondes, puis lisez l’enregistrement. Seul cet intervalle synthétique en mémoire est rejoué ; il n’y a ni microphone, ni écriture sur disque, ni téléchargement."
+  },
+  "soundboard": {
+    "route": [
+      "Boîte à sons",
+      "Mélangeur ou Sortie"
+    ],
+    "steps": [
+      "Ajoutez une Boîte à sons, connectez-la à votre sortie (ou à un Mélangeur avec votre voix), puis ouvrez ses propriétés.",
+      "Choisissez Ajouter un son, cherchez dans la bibliothèque, appuyez sur Aperçu pour écouter et sur Utiliser pour le placer sur un bouton. Planifiez et validez.",
+      "Appuyez sur le bouton de l’outil, ou sur Lire dans les propriétés. Ajoutez Tout arrêter pour tout couper."
+    ],
+    "success": "Le son démarre dès que vous appuyez, un nouvel appui le relance proprement, et Tout arrêter fait disparaître tout en fondu.",
+    "check": "Si vous n’entendez rien, vérifiez que la Boîte à sons est connectée à une sortie et que la session est en cours. Les aperçus du sélecteur ne jouent que sur cet ordinateur et n’atteignent jamais la route.",
+    "listen": "La leçon joue un court ta-da intégré pour que vous entendiez l’effet d’un appui sur un bouton. Aucun fichier de votre ordinateur n’est lu."
+  },
+  "testSignal": {
+    "route": [
+      "Sinusoïde générée",
+      "Outils testés",
+      "Vumètre / Sortie"
+    ],
+    "steps": [
+      "Ajoutez un Signal de test et commencez à un Niveau faible, par exemple −24 dBFS.",
+      "Choisissez une Fréquence et une Durée pour une vérification reproductible.",
+      "Connectez uniquement le chemin que vous voulez tester, enregistrez et lancez la lecture. Vérifiez les vumètres avant d’augmenter le volume d’écoute."
+    ],
+    "success": "Une source connue aide à distinguer les défauts de traitement ou de routage des problèmes de périphérique de capture. Elle n’a aucune entrée microphone.",
+    "check": "Si le vumètre voit la tonalité mais que la destination ne la reçoit pas, examinez le chemin en aval. Évitez les tonalités continues fortes.",
+    "listen": "La Fréquence et le Niveau commandent une vraie sinusoïde générée. La leçon du site utilise une source de huit secondes pour la chronologie partagée ; la Durée de l’application fixe la durée réelle du test."
+  },
+  "timeShift": {
+    "route": [
+      "Source en direct",
+      "Décalage temporel",
+      "Sortie"
+    ],
+    "steps": [
+      "Réglez un tampon assez long pour l’historique dont vous avez besoin, puis démarrez la route.",
+      "Laissez l’historique s’accumuler, puis mettez en pause ou déplacez-vous dans la plage disponible.",
+      "Reprenez depuis l’historique et utilisez l’action de retour au direct quand vous voulez de nouveau l’audio actuel."
+    ],
+    "success": "La source continue d’avancer pendant que la lecture lit l’historique conservé. L’historique antérieur à la fenêtre conservée n’est pas disponible.",
+    "check": "Si vous ne pouvez pas reculer assez loin, vérifiez la capacité du tampon et la durée d’exécution de la route.",
+    "listen": "Le scénario fixe est : direct pendant deux secondes, pause pendant une seconde, puis en retard sur le direct, puis retour au direct à six secondes. La forme d’onde de sortie montre le trou et le contenu rejoué."
+  },
+  "virtualCaptureSink": {
+    "route": [
+      "Route AudioRouter",
+      "Sortie de câble",
+      "Entrée microphone de l’application"
+    ],
+    "steps": [
+      "Choisissez dans AudioRouter la sortie de câble installée voulue et câblez-y votre branche traitée.",
+      "Dans l’application réceptrice, choisissez le point de terminaison de capture de ce câble comme microphone ou entrée.",
+      "Enregistrez et lancez la route, puis vérifiez le vumètre d’entrée de l’application réceptrice."
+    ],
+    "success": "L’audio traité d’AudioRouter apparaît comme entrée de l’autre application. Il ne passe pas automatiquement par les haut-parleurs.",
+    "check": "Si l’application entend le microphone brut, changez l’entrée sélectionnée de cette application pour le point de terminaison de capture du câble.",
+    "listen": "Le schéma montre le sens de la route vers l’application. Il n’accède pas à vos applications et ne modifie pas les valeurs par défaut de Windows."
+  },
+  "virtualRenderSource": {
+    "route": [
+      "L’application joue vers le rendu du câble",
+      "Entrée de câble",
+      "Route AudioRouter"
+    ],
+    "steps": [
+      "Installez ou activez le câble voulu dans Câbles virtuels et repérez ses noms de rendu et de capture.",
+      "Dans l’application émettrice, choisissez le point de terminaison de rendu du câble comme lecture.",
+      "Choisissez cette source de câble dans AudioRouter, connectez le traitement ou la sortie, enregistrez et lancez la lecture."
+    ],
+    "success": "L’audio envoyé par l’application vers le câble devient une entrée AudioRouter. Le sens va de la lecture de l’application vers la route.",
+    "check": "Confirmez l’identité du câble et le choix de lecture de l’application émettrice ; des points de terminaison physiques au nom semblable ne sont pas le même câble.",
+    "listen": "Le schéma de direction explique la frontière entre Windows et l’application sans installer ni ouvrir de périphérique virtuel."
+  }
+}

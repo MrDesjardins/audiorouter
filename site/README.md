@@ -44,6 +44,33 @@ The gallery and limitations are recorded in
 plugin configuration overviews silent, and qualify every audible change with
 the production renderer. Site deployment remains the normal human merge step.
 
+## App screenshots
+
+`assets/screens/` holds eight WebP screenshots of the real main window (1600 x 1000):
+`app-{en,fr,zh-hans}-dark` and English in `light`, `high-contrast`, `neon-cyber-punk`,
+`hacker` and `golden-olive`. The homepage shows them in two galleries (`#theme-shots`
+in `#themes`, `#language-shots` in `#languages`). In the markup each choice is a plain
+link with `data-shot-alt`; `site.js` turns the links into toggle buttons and swaps one
+image inside a fixed-ratio frame. Button text, alt text and the group label come from
+the page, so translated pages only translate the markup.
+
+Regenerate them from the repository root (the shell app does not need to be stopped;
+the generator uses the Playwright harness and its own `e2e_backend` process, no pipe):
+
+1. `cargo build -p audiorouter-control --example e2e_backend` (Playwright does not
+   build it).
+2. In PowerShell, `cd ui`, then
+   `$env:AUDIOROUTER_SITE_SHOTS='1'; $env:AUDIOROUTER_SITE_SHOTS_DIR="$env:TEMP\shots"; npx playwright test e2e/site-screenshots.pw.ts; Remove-Item Env:AUDIOROUTER_SITE_SHOTS, Env:AUDIOROUTER_SITE_SHOTS_DIR`.
+   Without the variable the spec is skipped. Without `AUDIOROUTER_SITE_SHOTS_DIR` it
+   writes PNG files straight into `site/assets/screens/`.
+3. Convert every PNG and keep only the WebP files in the repository:
+   `ffmpeg -i app-en-dark.png -c:v libwebp -quality 82 site/assets/screens/app-en-dark.webp`
+   (each should stay under about 250 KB).
+4. Look at every image: no clipped pills, no English left in the French and Chinese
+   shots, no error toasts. The scene is built in `ui/e2e/site-screenshots.pw.ts`
+   (route names are given per language there; builders are shared with the README
+   screenshots in `ui/e2e/shot-scenes.ts`).
+
 ## Publish
 
 ### Content Security Policy
@@ -121,6 +148,62 @@ node site/generate-social.mjs
 
 Give every new page a `<title>` and a `<meta name="description">`; the
 generator copies both into the preview tags.
+
+## Languages
+
+Pages exist in English (site root), French (`fr/`) and Simplified Chinese
+(`zh-hans/`). Folder names are lowercase because GitHub Pages is case-sensitive;
+`<html lang>` is `en`, `fr` or `zh-Hans`. A translated page keeps the English
+file name, the same element ids and the same asset references (`../assets/...`).
+`assets/site.js` reads `<html lang>` to build the header, footer, language
+switcher (same page in the other languages), download and release status text,
+and the catalog messages. `generate-social.mjs` adds `hreflang` alternates,
+`og:locale` and sitemap alternates for the language versions that exist.
+`node site/check-i18n.mjs` compares every translated page with its English
+original (ids, `lang`, links, `data-notice` markers such as the unsigned-preview
+notice, leftover English); `--strict` also fails on pages with no translation.
+Add `data-notice="..."` to an English element when its translation must not be
+dropped.
+
+### Translating the tool guides
+
+`generate-guides.mjs` writes `tools/` (English) and, for each language with
+translated tools, `fr/tools/` and `zh-hans/tools/`. A translator only fills JSON
+files in `guide-content/fr/` and `guide-content/zh-hans/`; the file names are
+those of the English sources (`processing.json`, `routing.json`,
+`tutorials.json`, `recordings.json`, `shared-controls.json`, `page-text.json`)
+plus `catalog.json` (card name and description on `tools.html`). Each file is an
+overlay with only the prose, never numbers, keys, units, file names or option
+values. Tools are matched by `kind`, properties/actions/filter shapes by `key`,
+clips by their video file name; recipes, steps, mistakes and route labels are
+matched by position and need the same length:
+
+```json
+// guide-content/fr/processing.json  (a tool lives in the file of its English source)
+{ "tools": { "gate": { "title": "...", "purpose": "...", "concept": "...", "signalBehavior": "...",
+  "properties": { "thresholdDb": { "label": "...", "meaning": "...", "increase": "...", "decrease": "...", "example": "...", "caution": "..." } },
+  "recipes": [ { "title": "...", "steps": ["..."] } ], "commonMistakes": ["..."] } } }
+// tutorials.json: { "gate": { "route": [..], "steps": [..], "success": "..", "check": "..", "listen": ".." } }
+// recordings.json: { "gate": { "gate--ratio": { "title": "..", "description": ".." } } }
+// shared-controls.json: { "recordings": { "shared-flags": { "title": "..", "description": ".." } } }
+// page-text.json: { "gate": { "searchTitle": "..", "demo": { "thresholdDb": "Seuil" } } }
+// catalog.json: { "gate": { "description": ".." } }   (name follows the title when English does)
+```
+
+A tool with no entry in any file is simply not generated in that language
+(its card on the translated `tools.html` links to the English guide). A tool
+with some entries must have all of them: the generator lists every missing or
+unknown key and writes nothing. `node site/generate-guides.mjs --lang fr`
+validates and writes one language; `--count` prints how many strings the
+English content has per file. French punctuation spacing is normalized on load.
+The page frame (headings, tab names, notes) is in `guide-strings.mjs`, and the
+texts shown by the scripts are in `assets/guide-i18n.js`; control names there
+come from the app's own locale files. `check-guides.mjs` checks the translated
+pages, and the Firefox sweep takes a translated folder
+(`node tools/site/firefox-guide-audio.mjs file:///.../site/fr/tools/ gate`).
+Wrap any new visible string in `guides.js`, `guide-animation.js`,
+`guide-playback.js` or `guide-signal.js` in `tr("...")` / `t("...")` and add it
+to both tables in `assets/guide-i18n.js` (`site/guide-i18n.test.mjs` checks it).
 
 ## Feature catalogs
 

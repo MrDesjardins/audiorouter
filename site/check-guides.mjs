@@ -132,3 +132,100 @@ for (const guide of manifest.guides) {
 console.log(
   "PASS: all " + manifest.guides.length + " guides match UI and native destination allowlists.",
 );
+
+// ---- Translated guides (site/fr/tools, site/zh-hans/tools) -----------------
+import { readdir } from "node:fs/promises";
+import { languages, loadEnglish, loadOverlay, localizeKind } from "./guide-i18n.mjs";
+import { loadGuideRecordings } from "./guide-recordings.mjs";
+import { strings } from "./guide-strings.mjs";
+const english = loadEnglish(site);
+const merged = loadGuideRecordings(site);
+const slugOf = (kind) => kind.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+const escapeHtml = (value) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+const exists = (path) => access(path).then(() => true, () => false);
+let translatedPages = 0,
+  pendingLinks = 0;
+for (const { lang, dir } of languages) {
+  const folder = resolve(site, dir, "tools");
+  const names = (await readdir(folder).catch(() => [])).filter((n) => n.endsWith(".html"));
+  const pageNames = names.filter((n) => n !== "index.html").sort();
+  const S = strings[lang];
+  const overlay = loadOverlay(dir, site);
+  const generated = [];
+  for (const name of pageNames) {
+    const guide = manifest.guides.find((g) => g.path === "tools/" + name);
+    assert(guide, dir + "/tools/" + name + " has no English guide");
+    const file = resolve(folder, name),
+      html = await readFile(file, "utf8");
+    const label = dir + "/tools/" + name;
+    assert(overlay, label + " exists but guide-content/" + dir + "/ does not");
+    assert(html.includes('<html lang="' + lang + '"'), label + " has the wrong lang");
+    const result = localizeKind(guide.kind, english, overlay, lang, merged[guide.kind] ?? []);
+    assert.deepEqual(result.problems, [], label + " is incomplete: " + result.problems.join("; "));
+    assert(html.includes(escapeHtml(result.tutorial.success)), label + " missing its translated tutorial");
+    assert(html.includes(S.useIt), label + " missing the translated page frame");
+    assert(html.includes(S.videoLanguage), label + " is missing the note that recordings show the English app");
+    assert(
+      html.includes("guide-i18n.js") && html.includes('src="../../assets/'),
+      label + " must load the shared scripts from ../../assets/",
+    );
+    assert(!html.includes("[object Object]"), label + " contains an unrendered object");
+    const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    for (const property of english.tools.find((t) => t.kind === guide.kind).properties)
+      assert(ids.has("property-" + slugOf(property.key).replace(/[^a-z0-9-]/g, "")), label + " missing " + property.key);
+    for (const match of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      const url = match[1];
+      if (/^(https?:|data:|mailto:)/.test(url)) continue;
+      const [resource, fragment] = url.split("#");
+      const target = resource ? resolve(dirname(file), decodeURIComponent(resource.split("?")[0])) : file;
+      if (!(await exists(target))) {
+        // A top-level page of this language that is not translated yet: the
+        // English page must exist (check-i18n --strict reports these).
+        const rel = target.slice(site.length + 1).replaceAll("\\", "/");
+        const topLevel = rel.startsWith(dir + "/") ? rel.slice(dir.length + 1) : null;
+        assert(
+          topLevel && !topLevel.includes("/") && (await exists(resolve(site, topLevel))),
+          label + " has a broken link " + url,
+        );
+        pendingLinks++;
+        continue;
+      }
+      links++;
+      if (fragment) {
+        const text = target === file ? html : await readFile(target, "utf8");
+        assert(text.includes('id="' + fragment + '"'), label + " missing anchor " + url);
+      }
+    }
+    const data = JSON.parse(
+      html.match(/<script type="application\/json" id="guide-data">([\s\S]*?)<\/script>/)[1],
+    );
+    assert.equal(data.kind, guide.kind);
+    assert.equal(data.title, result.tool.title, label + " guide-data is not translated");
+    generated.push(guide.kind);
+    translatedPages++;
+  }
+  if (!names.length) continue;
+  const index = await readFile(resolve(folder, "index.html"), "utf8");
+  const listed = [...index.matchAll(/class="guide-index-card" href="([^"]+)\.html"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(listed, generated.map(slugOf).sort(), dir + "/tools/index.html must list exactly the generated guides");
+  for (const tool of catalog.tools) {
+    const has = generated.includes(tool.kind);
+    assert.equal(
+      (tool.guideLangs ?? []).includes(lang),
+      has,
+      "Catalog guideLangs for " + tool.kind + " must match " + dir + "/tools",
+    );
+    assert(tool[lang]?.category, "Catalog has no " + lang + " category for " + tool.name);
+    if (has) assert(tool[lang].name && tool[lang].description, "Catalog has no " + lang + " text for " + tool.name);
+  }
+}
+console.log(
+  "PASS: " + translatedPages + " translated guide pages (" +
+    pendingLinks + " links to top-level pages that are not translated yet).",
+);

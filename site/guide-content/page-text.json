@@ -1,0 +1,291 @@
+{
+  "gain": {
+    "searchTitle": "Gain: boost or cut audio level in decibels",
+    "demo": {
+      "gainDb": "Gain"
+    }
+  },
+  "volume": {
+    "searchTitle": "Volume control for any audio source on Windows",
+    "demo": {
+      "percent": "Volume"
+    }
+  },
+  "bassTreble": {
+    "searchTitle": "Bass and treble control for Windows audio",
+    "demo": {
+      "bassDb": "Bass",
+      "bassFrequencyHz": "Bass frequency",
+      "trebleDb": "Treble",
+      "trebleFrequencyHz": "Treble frequency"
+    }
+  },
+  "graphicEq": {
+    "searchTitle": "10-band graphic equalizer for Windows audio"
+  },
+  "parametricEq": {
+    "searchTitle": "Parametric EQ for your microphone on Windows",
+    "demo": {
+      "frequencyHz": "Selected band frequency",
+      "gainDb": "Selected band gain",
+      "q": "Selected band Q"
+    },
+    "bands": [
+      "Low",
+      "Body",
+      "Presence",
+      "Air"
+    ]
+  },
+  "compressor": {
+    "searchTitle": "Audio compressor for your microphone and stream",
+    "demo": {
+      "thresholdDb": "Threshold",
+      "ratio": "Ratio"
+    }
+  },
+  "gate": {
+    "searchTitle": "Noise gate for your microphone (Discord, OBS)",
+    "demo": {
+      "thresholdDb": "Threshold",
+      "rangeDb": "Maximum reduction"
+    }
+  },
+  "limiter": {
+    "searchTitle": "Audio limiter: stop clipping and loud peaks",
+    "demo": {
+      "ceilingDb": "Ceiling"
+    }
+  },
+  "delay": {
+    "searchTitle": "Audio delay: sync sound with video or another source",
+    "demo": {
+      "delayMs": "Delay"
+    }
+  },
+  "pitch": {
+    "searchTitle": "Pitch shifter for live audio on Windows",
+    "demo": {
+      "semitones": "Pitch"
+    }
+  },
+  "dehum": {
+    "searchTitle": "Remove 50/60 Hz hum from your microphone",
+    "demo": {
+      "frequencyHz": "Mains frequency",
+      "harmonics": "Harmonics",
+      "amountPercent": "Notch depth"
+    }
+  },
+  "declick": {
+    "searchTitle": "Remove clicks and pops from live audio",
+    "demo": {
+      "thresholdPercent": "Click threshold"
+    }
+  },
+  "denoise": {
+    "searchTitle": "Remove background noise from your microphone",
+    "demo": {
+      "reductionPercent": "Reduction",
+      "floorPercent": "Noise left"
+    }
+  },
+  "speechDenoise": {
+    "searchTitle": "Speech noise reduction for voice chat and streams",
+    "demo": {
+      "strengthPercent": "Strength"
+    }
+  },
+  "spectralGate": {
+    "searchTitle": "Spectral noise gate: remove fan noise and hiss",
+    "demo": {
+      "thresholdDb": "Threshold above noise",
+      "reductionDb": "Blocked-bin reduction"
+    }
+  },
+  "firFilter": {
+    "searchTitle": "Convolution: apply an impulse response (IR) live",
+    "demo": {
+      "wetPercent": "Wet mix",
+      "gainDb": "Output gain"
+    }
+  },
+  "mute": {
+    "searchTitle": "Mute one audio path without touching the others",
+    "route": [
+      "Route branch",
+      "Mute / restore",
+      "Same destination"
+    ],
+    "selects": {
+      "muted": {
+        "caption": "Branch state",
+        "aria": "Illustration mute state",
+        "options": {
+          "false": "Signal passes",
+          "true": "Muted"
+        }
+      }
+    }
+  },
+  "inputSwitch": {
+    "searchTitle": "Switch between two audio inputs instantly",
+    "selects": {
+      "selected": {
+        "caption": "Selected input",
+        "aria": "Illustration selected input",
+        "options": {
+          "a": "Input A",
+          "b": "Input B"
+        }
+      },
+      "fade": {
+        "caption": "Fade",
+        "aria": "Illustration switch fade",
+        "options": {
+          "normal": "Normal · 0.5 s",
+          "slow": "Slow · 2 s"
+        }
+      }
+    }
+  },
+  "outputSwitch": {
+    "searchTitle": "Switch one audio signal between two output destinations",
+    "selects": {
+      "selected": {
+        "caption": "Selected destination",
+        "aria": "Illustration selected output",
+        "options": {
+          "a": "A · Headphones",
+          "b": "B · OBS cable"
+        }
+      }
+    }
+  },
+  "duck": {
+    "searchTitle": "Audio ducking: lower music or game audio automatically",
+    "demo": {
+      "amountDb": "Target attenuation"
+    }
+  },
+  "timeShift": {
+    "searchTitle": "Pause and replay live audio (time shift)"
+  },
+  "mixer": {
+    "searchTitle": "Mix several audio sources into one on Windows",
+    "demo": {
+      "track1Percent": "Input A volume",
+      "track2Percent": "Input B volume"
+    }
+  },
+  "meter": {
+    "searchTitle": "Audio level meter for any point of your route"
+  },
+  "funVoiceChanger": {
+    "searchTitle": "Free real-time voice changer for Discord and OBS",
+    "demo": {
+      "pitchSemitones": "Pitch",
+      "formantSemitones": "Formant",
+      "ringDepthPercent": "Robot buzz"
+    }
+  },
+  "physicalInput": {
+    "searchTitle": "Use your microphone or audio interface as a source",
+    "selects": {
+      "channelMode": {
+        "caption": "Channel mode",
+        "aria": "Illustration channel mode",
+        "options": {
+          "mono": "Mono average",
+          "stereo": "Stereo",
+          "left": "Left only",
+          "right": "Right only"
+        }
+      }
+    }
+  },
+  "physicalOutput": {
+    "searchTitle": "Send audio to your headphones or speakers",
+    "route": [
+      "AudioRouter route",
+      "Output device",
+      "Speakers / cable"
+    ]
+  },
+  "applicationCapture": {
+    "searchTitle": "Capture audio from one app only (game, browser)",
+    "route": [
+      "Chosen app",
+      "Process capture",
+      "AudioRouter route"
+    ]
+  },
+  "endpointLoopback": {
+    "searchTitle": "Capture what plays on a Windows output (loopback)",
+    "route": [
+      "Windows output",
+      "Loopback capture",
+      "AudioRouter route"
+    ]
+  },
+  "virtualRenderSource": {
+    "searchTitle": "Take app audio from an AudioRouter virtual cable",
+    "route": [
+      "App playback",
+      "Cable A render",
+      "AudioRouter source"
+    ]
+  },
+  "virtualCaptureSink": {
+    "searchTitle": "Send audio to an AudioRouter virtual cable",
+    "route": [
+      "AudioRouter route",
+      "Cable A capture",
+      "Receiving app"
+    ]
+  },
+  "testSignal": {
+    "searchTitle": "Test tone generator to check your audio routing",
+    "demo": {
+      "frequencyHz": "Frequency",
+      "levelDb": "Level"
+    }
+  },
+  "audioFile": {
+    "searchTitle": "Play a WAV or MP3 file through your audio route"
+  },
+  "soundboard": {
+    "searchTitle": "Soundboard: play sounds on demand from buttons or a Stream Deck"
+  },
+  "recorder": {
+    "searchTitle": "Record any audio route to WAV, FLAC or MP3"
+  },
+  "networkSend": {
+    "searchTitle": "Send audio to another PC over your home network",
+    "route": [
+      "PC A · Network Send",
+      "UDP / IP network",
+      "PC B · AudioRouter"
+    ]
+  },
+  "networkReceive": {
+    "searchTitle": "Receive audio from another PC (two-PC streaming)",
+    "demo": {
+      "bufferMs": "Receive buffer"
+    },
+    "route": [
+      "PC A · AudioRouter",
+      "UDP / IP network",
+      "PC B · Network Receive"
+    ]
+  },
+  "plugin": {
+    "searchTitle": "Use VST plugins on your microphone, crash-safe"
+  },
+  "instrument": {
+    "searchTitle": "Play a VST instrument or synth into your audio route"
+  },
+  "group": {
+    "searchTitle": "Organize your audio routing canvas with groups"
+  }
+}

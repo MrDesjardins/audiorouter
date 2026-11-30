@@ -1,0 +1,8 @@
+{
+  "recordings": {
+    "shared-flags": {
+      "title": "Activé et Contourner : exemple avec Gain (silencieux)",
+      "description": "Un enregistrement de configuration silencieux des commutateurs partagés Activé et Contourner, montrés sur Gain. On y voit leurs libellés Activé/Désactivé et leurs messages d’état, puis le retour en haut de Propriétés. C’est une visite des commandes, pas une comparaison audio."
+    }
+  }
+}

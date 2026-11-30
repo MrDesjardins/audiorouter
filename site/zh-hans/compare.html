@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d1017"><meta name="description" content="对比 AudioRouter、Voicemeeter 和 Elgato Wave Link：可视化路由、应用声道、效果、虚拟设备、自动化、费用和平台支持。"><title>AudioRouter 与 Voicemeeter、Wave Link 对比 — AudioRouter</title><link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/site.css"><link rel="stylesheet" href="../assets/compare.css"><script defer src="../assets/site.js"></script><!-- social --><link rel="canonical" href="https://audiorouter.org/zh-hans/compare.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/compare.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/compare.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/compare.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/compare.html"><meta property="og:type" content="website"><meta property="og:locale" content="zh_CN"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="AudioRouter 与 Voicemeeter、Wave Link 对比 — AudioRouter"><meta property="og:description" content="对比 AudioRouter、Voicemeeter 和 Elgato Wave Link：可视化路由、应用声道、效果、虚拟设备、自动化、费用和平台支持。"><meta property="og:url" content="https://audiorouter.org/zh-hans/compare.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head><body><div data-header></div><main>
+<section class="page-hero wrap compare-hero"><div class="eyebrow">AudioRouter 与 Voicemeeter</div><h1>对比 AudioRouter<br><em>和 Voicemeeter。</em></h1><p>Voicemeeter 是一款备受尊重的虚拟调音台，积累了多年的功能。AudioRouter 走的是另一条路：在画布上画出任意路由，并内置人声清理、崩溃不影响路由的插件和按应用捕获。它免费且开源。下面是一份坦率的并排对比。</p><div class="actions"><a class="button primary" href="download.html">下载 AudioRouter</a><a class="button" href="#grid">查看对比</a></div><div class="facts"><b>免费</b><b>开源</b><b>Windows 11</b></div></section>
+
+<section class="section muted"><div class="wrap"><div class="heading"><div><div class="eyebrow">AudioRouter 的突出之处</div><h2>AudioRouter 的功能。</h2></div><p>试用它不需要放弃任何东西：AudioRouter 可以和你现有的设备及虚拟音频线配合使用，也从不更改 Windows 的默认设备。</p></div><div class="cards three">
+<article><div class="symbol">⌁</div><h3>在画布上看到你的路由</h3><p>音源在左，输出在右，工具居中。连线就是路由，播放音频时会随电平脉动。不用在脑子里记住哪些通道条和总线按钮。</p></article>
+<article><div class="symbol">◐</div><h3>内置清晰的人声处理</h3><p>噪声门、降噪、语音降噪、频谱噪声门、工频嗡声消除、爆音消除、16 点均衡器、压缩器和限幅器，顺序随你安排，想串联几个都可以。</p></article>
+<article><div class="symbol">▣</div><h3>插件在独立进程中运行</h3><p>直接加载 VST2 和 VST3 效果（32 位插件在各自的工作进程中运行），包括 Universal Audio UADx，不需要另外的宿主程序，播放时还能打开它们自己的编辑器窗口。每个插件都在自己的进程中运行，所以插件崩溃不会拖垮你的路由。</p></article>
+<article><div class="symbol">◎</div><h3>只捕获一个应用</h3><p>只路由游戏、只路由浏览器或只路由 Spotify，让桌面上的其他声音不进入你的直播。</p></article>
+<article><div class="symbol">{ }</div><h3>用脚本控制，或者问 AI</h3><p>本地 HTTP API、命令行和 MCP 服务器，让脚本、Stream Deck 或 AI 助手在你设置的权限范围内搭建和控制路由。</p></article>
+<article><div class="symbol">♥</div><h3>免费，而且开源</h3><p>没有付费功能，没有授权提醒，没有账号，也没有遥测。代码采用 GPL-3.0 协议，放在 GitHub 上，任何人都可以阅读、构建或改进。</p></article>
+</div></div></section>
+
+<section class="section wrap" id="grid"><div class="heading"><div><div class="eyebrow">逐项对比</div><h2>功能对比。</h2></div><p>Voicemeeter 在某些方面功能更多，表格里都列出来了。高亮的单元格表示该行中更强的一方。</p></div>
+<div class="compare-legend"><span><i class="win-ar"></i>AudioRouter 更强</span><span><i class="win-vm"></i>Voicemeeter 更强</span><span><i></i>相当</span></div>
+<table class="compare"><thead><tr><th scope="col">功能</th><th scope="col" class="col-ar">AudioRouter</th><th scope="col">Voicemeeter <small>Banana / Potato</small></th></tr></thead><tbody>
+<tr class="group"><th colspan="3" scope="colgroup">路由</th></tr>
+<tr data-win="ar"><th scope="row">路由方式</th><td>可视化画布：在音源、工具和输出之间画连线</td><td>固定的调音台：输入通道条上有按钮，把它们发送到各条总线</td></tr>
+<tr data-win="ar"><th scope="row">输入和输出</th><td>只添加你需要的，每个会话最多 64 个工具，布局不受限制</td><td>由版本决定：Banana 有 5 个输入和 5 条总线，Potato 是 8 个和 8 条</td></tr>
+<tr data-win="ar"><th scope="row">捕获单个应用</th><td>支持：只捕获游戏、浏览器或音乐应用</td><td>不支持：应用把声音播放到虚拟输入，需要你在 Windows 中选择</td></tr>
+<tr><th scope="row">一个音源到多个去处</th><td>支持：可以在路由的任意位置分流到任意多个输出</td><td>支持：每个通道条都可以发送到任意组合的总线</td></tr>
+<tr data-win="ar"><th scope="row">看清声音流向</th><td>连线会随实时电平亮起并脉动，沿着路由显示</td><td>每个通道条和总线上都有电平表</td></tr>
+<tr data-win="ar"><th scope="row">多套配置</th><td>可以在命名的会话之间切换，由应用保存，需要时可导出为文件</td><td>保存和载入设置文件</td></tr>
+<tr class="group"><th colspan="3" scope="colgroup">处理</th></tr>
+<tr data-win="ar"><th scope="row">人声清理</th><td>噪声门、降噪、语音降噪、频谱噪声门、工频嗡声消除和爆音消除</td><td>噪声门和压缩器（通过 Audibility 旋钮）；Potato 另有降噪器</td></tr>
+<tr><th scope="row">均衡和动态</th><td>16 点参量均衡器、图形均衡器、低音和高音、压缩器、限幅器、自动压低</td><td>每条总线都有参量均衡器，另有通道条均衡器、压缩器、限幅器；Potato 增加多频段压缩器</td></tr>
+<tr data-win="ar"><th scope="row">效果顺序</th><td>顺序任意，一条链里想放多少工具都可以</td><td>每个通道条的处理顺序是固定的</td></tr>
+<tr><th scope="row">创意效果</th><td>延迟、变调、带 14 个预设的变声器、卷积（FIR）</td><td>合唱和 3D 声像；Potato 增加混响、延迟和变调器</td></tr>
+<tr data-win="ar"><th scope="row">VST 插件</th><td>可在任意路由上加载 64 位或 32 位的 VST2 和 VST3 插件，并实时打开它们的编辑器；可以给带侧链的 VST3 插件添加侧链输入</td><td>通过虚拟 ASIO 插入和另外的 VST 宿主程序，且只能用于输入</td></tr>
+<tr data-win="ar"><th scope="row">效果出错时</th><td>每个插件在自己的进程中运行；你的人声上的效果出错时会静音，而不是发送未经处理的音频</td><td>插件在你选择的外部宿主中运行</td></tr>
+<tr class="group"><th colspan="3" scope="colgroup">设备和连接</th></tr>
+<tr data-win="vm"><th scope="row">虚拟音频设备</th><td>目前使用 VB-Cable 这类虚拟音频线；AudioRouter 自己的音频线正在开发中</td><td>自带虚拟输入和输出</td></tr>
+<tr data-win="vm"><th scope="row">ASIO 和 DAW</th><td>不支持；AudioRouter 使用 Windows 共享模式</td><td>支持 ASIO 输出，并为 DAW 提供虚拟 ASIO 设备</td></tr>
+<tr data-win="vm"><th scope="row">网络音频</th><td>在家庭网络内的电脑之间进行网络发送和接收，使用配对密钥</td><td>VBAN：大量音频流的输入和输出，另有 MIDI 和文本，以及一系列 VBAN 应用</td></tr>
+<tr><th scope="row">录音</th><td>可在路由的任意位置放置录音器工具，录成 WAV、FLAC 或 MP3，并有录音库</td><td>内置的磁带机，可录制和播放文件</td></tr>
+<tr class="group"><th colspan="3" scope="colgroup">控制和自动化</th></tr>
+<tr data-win="ar"><th scope="row">Stream Deck 和快捷键</th><td>应用自带官方插件。另外，Windows 全局快捷键可以启动或停止会话、静音麦克风、按键说话，或播放音效板的某个插槽</td><td>通过另外的 Macro Buttons 应用或社区插件</td></tr>
+<tr data-win="vm"><th scope="row">MIDI 控制器</th><td>暂不支持</td><td>支持，带 MIDI 学习功能</td></tr>
+<tr data-win="ar"><th scope="row">脚本</th><td>带请求构建器的本地 HTTP API、命令行，以及供 AI 助手使用的 MCP 服务器，全部受权限控制</td><td>以 Windows DLL 形式提供的远程 API，并有面向其他语言的社区封装</td></tr>
+<tr class="group"><th colspan="3" scope="colgroup">费用、信任和成熟度</th></tr>
+<tr data-win="ar"><th scope="row">价格</th><td>免费，没有付费功能，也没有提醒</td><td>捐赠软件：付多少随你，30 天后会出现授权提醒</td></tr>
+<tr data-win="ar"><th scope="row">源代码</th><td>开源（GPL-3.0）</td><td>闭源</td></tr>
+<tr><th scope="row">隐私</th><td>没有云，没有账号，没有遥测</td><td>不需要联网，也不收集用户数据</td></tr>
+<tr data-win="vm"><th scope="row">Windows 版本</th><td>仅支持 Windows 11 x64</td><td>Windows XP 到 11，32 位、64 位和 ARM64</td></tr>
+<tr data-win="vm"><th scope="row">成熟度</th><td>早期预览版；安装程序尚未签名</td><td>已存在多年，有庞大的社区和大量教程</td></tr>
+</tbody></table>
+<p class="compare-source">Voicemeeter 的详细信息来自 VB-Audio 的 <a href="https://vb-audio.com/Voicemeeter/banana.htm">Banana</a> 和 <a href="https://vb-audio.com/Voicemeeter/potato.htm">Potato</a> 产品页面及文档，核对日期为 2026 年 10 月 20 日。Voicemeeter 和 VBAN 是 VB-Audio Software 的产品；AudioRouter 与 VB-Audio 没有关联。如果这里有任何错误或已经过时，请<a href="https://github.com/MrDesjardins/audiorouter/issues">提交一个 issue</a>，我们会更正。</p>
+</section>
+
+<section class="section wrap" id="wave-link"><div class="heading"><div><div class="eyebrow">另一个选择</div><h2>AudioRouter 与 Elgato Wave Link 对比。</h2></div><p>两者都是免费的 Windows 音频工具。Wave Link 把应用和音频输入组织成声道和混音；AudioRouter 在可视化画布上搭建信号通路。请选择适合你的配置的工作方式。</p></div>
+<div class="compare-legend"><span><i class="win-ar"></i>AudioRouter 更强</span><span><i class="win-alt"></i>Wave Link 更强</span><span><i></i>相当</span></div>
+<table class="compare compare-wave"><thead><tr><th scope="col">功能</th><th scope="col" class="col-ar">AudioRouter</th><th scope="col" class="col-alt">Elgato Wave Link 3.0</th></tr></thead><tbody>
+<tr class="group"><th colspan="3" scope="colgroup">路由和设置</th></tr>
+<tr data-win="ar"><th scope="row">路由方式</th><td>在可视化画布上连接音源、处理工具和输出</td><td>在路由表中把输入声道分配给输出混音</td></tr>
+<tr data-win="alt"><th scope="row">整理应用音频</th><td>直接把选定的应用作为音源捕获；图中的路由可以分流到多个目的地</td><td>把应用归入最多 8 个软件声道，再把声道发送到混音</td></tr>
+<tr data-win="alt"><th scope="row">独立混音</th><td>在图中搭建各自独立的输出分支</td><td>最多 5 个独立混音，每个都有自己的路由和电平</td></tr>
+<tr data-win="alt"><th scope="row">虚拟音频声道</th><td>目前使用已安装的 Windows 端点和虚拟音频线；AudioRouter 的音频线正在开发中</td><td>随应用安装 Wave Link 虚拟音频声道</td></tr>
+<tr class="group"><th colspan="3" scope="colgroup">处理和控制</th></tr>
+<tr data-win="ar"><th scope="row">内置人声工具</th><td>噪声门、降噪、语音降噪、频谱噪声门、工频嗡声消除、爆音消除、均衡器、压缩器和限幅器</td><td>可对声道使用第三方 VST3 效果；受支持的 Wave 硬件还可增加板载 DSP</td></tr>
+<tr><th scope="row">声音检查</th><td>从现有的录音器路由录一段 10 秒的临时人声；保存路由后，可通过音频文件路径加上效果重新播放</td><td>在麦克风效果面板中录制并回放；边听边开关效果</td></tr>
+<tr data-win="ar"><th scope="row">第三方效果</th><td>64 位或 32 位的 VST2 和 VST3 效果（包括 UADx），并实时打开它们的编辑器</td><td>Windows 上的 VST3 效果</td></tr>
+<tr data-win="ar"><th scope="row">插件故障隔离</th><td>效果在独立进程中运行；受保护的人声处理器出错时输出静音</td><td>插件效果在 Wave Link 中应用；具体插件出错时的表现，请查看厂商的说明</td></tr>
+<tr data-win="alt"><th scope="row">Stream Deck</th><td>AudioRouter 的官方插件控制本地应用操作和路由</td><td>Wave Link 的插件控制声道电平、静音、效果和混音选择</td></tr>
+<tr data-win="ar"><th scope="row">自动化</th><td>本地 HTTP API、命令行和 MCP 服务器，权限由用户控制</td><td>主要围绕自身应用和 Stream Deck 控制</td></tr>
+<tr class="group"><th colspan="3" scope="colgroup">费用、设备和平台</th></tr>
+<tr><th scope="row">价格</th><td>免费</td><td>免费</td></tr>
+<tr data-win="ar"><th scope="row">源代码</th><td>开源（GPL-3.0）</td><td>闭源</td></tr>
+<tr data-win="alt"><th scope="row">Elgato 硬件控制</th><td>通用的 Windows 音频路由和处理</td><td>配合受支持的 Elgato Wave 硬件，提供额外的设备控制</td></tr>
+<tr data-win="alt"><th scope="row">操作系统</th><td>Windows 11 x64</td><td>Windows 11 x64/ARM 和 macOS 15 或更高版本</td></tr>
+</tbody></table>
+<p class="compare-source">Wave Link 的规格和声音检查的细节，来自 Elgato 的 <a href="https://www.elgato.com/pt/en/explorer/products/wave/wave-link-3-0-software-overview/">Wave Link 3.0 概览</a>、<a href="https://www.elgato.com/ww/en/s/wave-link-app">官方产品页面</a>和<a href="https://www.elgato.com/us/en/explorer/products/wave/which-microphones-work-with-wave-link/">第三方麦克风和硬件概览</a>，核对日期为 2026 年 10 月 22 日。AudioRouter 的插件验证记录在<a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/plugin-compatibility.md">插件兼容性快照</a>中。两款应用在 Windows 上都支持 VST3，AudioRouter 还能加载 VST2。八个免费的 UADx 效果已于 2026 年 10 月 22 日在 AudioRouter 中测试；仅有格式支持并不能保证每个插件都能正常工作，请试用你实际使用的插件。Wave Link 是 Elgato 的产品；AudioRouter 与 Elgato 没有关联。如果这里有任何错误或已经过时，请<a href="https://github.com/MrDesjardins/audiorouter/issues">提交一个 issue</a>。</p>
+</section>
+
+<section class="section muted"><div class="wrap split compare-honest"><div><div class="eyebrow">坦率地说</div><h2>什么时候 Voicemeeter 是更好的选择。</h2><p>如果你有下面这些情况，请选择 Voicemeeter，或者继续使用它：</p><ul class="setup-steps"><li>通过 ASIO 录音到 DAW，或者需要在音频接口上获得尽可能低的延迟；</li><li>用 MIDI 控制器控制混音；</li><li>希望一次安装就带上虚拟设备，不用另外安装虚拟音频线；</li><li>已经在多台机器之间使用 VBAN 应用；</li><li>使用 Windows 10 或更旧的系统，或者 32 位、ARM 电脑。</li></ul></div><div><div class="eyebrow">或者两者并用</div><h2>两者一起使用。</h2><p>AudioRouter 可以路由到任何 Windows 播放设备，而 Voicemeeter 的虚拟输入正是 Windows 播放设备。你可以在 AudioRouter 中清理麦克风，再把它送入你已有的 Voicemeeter 混音，等准备好了再一条一条路由地迁移过来。</p><p>AudioRouter 不会更改你的 Windows 默认设备或音量。</p></div></div></section>
+
+<section class="wrap"><div class="bottom-cta"><div><h2>试试 AudioRouter。</h2><p>下载，画出你的第一条路由，然后点击播放。大约只要一分钟。</p></div><div class="actions"><a class="button primary" href="download.html">下载 AudioRouter</a><a class="button" href="manual.html">阅读手册</a></div></div></section>
+</main><div data-footer></div></body></html>

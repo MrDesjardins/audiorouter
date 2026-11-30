@@ -1,0 +1,605 @@
+/* Visible text of the guide scripts, by page language (<html lang>: en, fr, zh-Hans).
+   English is the key, so English pages need no table and a string with no
+   translation shows in English. t("Text {n}", { n: 3 }) fills {n}.
+   Keep every t("...") / tr("...") literal in guides.js, guide-animation.js,
+   guide-playback.js and guide-signal.js present in BOTH tables:
+   site/guide-i18n.test.mjs checks it. Control names follow the app's own
+   French and Simplified Chinese (ui/src/i18n/locales). */
+(() => {
+  "use strict";
+  const html = (document.documentElement.lang || "en").toLowerCase();
+  const lang = html.startsWith("zh") ? "zh-Hans" : html.startsWith("fr") ? "fr" : "en";
+  const nb = String.fromCharCode(0xa0); // no-break space
+  // French: no-break space before : ; ! ? and around « ».
+  const french = (s) => s.replace(/(\S) ([:;!?»])/g, "$1" + nb + "$2").replace(/« /g, "«" + nb);
+  const tables = {
+    fr: {
+      "Copy link to {title}": "Copier le lien vers « {title} »",
+      "Section link copied.": "Lien de la section copié.",
+      "Link copied": "Lien copié",
+      "Copy the section link from the address bar.": "Copiez le lien de la section depuis la barre d’adresse.",
+      "{n} visual guide": "{n} guide visuel",
+      "{n} visual guides": "{n} guides visuels",
+      "Audio signal example": "Exemple de signal audio",
+      "An illustrative input and output comparison. The diagram is not a measurement or an audio preview.":
+        "Une comparaison illustrative entre l’entrée et la sortie. Ce schéma n’est ni une mesure ni un aperçu audio.",
+      "Input → output": "Entrée → sortie",
+      "Input and output shown over the same interval.": "Entrée et sortie affichées sur la même durée.",
+      "IN": "ENT.",
+      "OUT": "SORT.",
+      "RMS — · PK —": "RMS — · PIC —",
+      "CLIPS 0": "ÉCRÊTAGE 0",
+      "Example: {db} dB changes amplitude; timing stays the same.":
+        "Exemple : {db} dB modifient l’amplitude ; le déroulement dans le temps reste identique.",
+      "Volume at {percent}% changes this source's level; 100% is unity.":
+        "Un volume à {percent} % modifie le niveau de cette source ; 100 % correspond au gain unitaire.",
+      "Loud passages above the threshold are turned down by the ratio; quiet passages keep their level. Compare the IN and OUT heights from 4 s.":
+        "Les passages forts au-dessus du seuil sont atténués selon le ratio ; les passages faibles gardent leur niveau. Comparez les hauteurs ENT. et SORT. à partir de 4 s.",
+      "The output never crosses the ceiling, even in the loud passage from 4 s; quieter parts pass unchanged.":
+        "La sortie ne dépasse jamais le plafond, même dans le passage fort à partir de 4 s ; les parties plus faibles passent sans changement.",
+      "Between phrases the quiet background stays below the threshold and is turned down; the voice passes through.":
+        "Entre les phrases, le fond sonore faible reste sous le seuil et il est atténué ; la voix passe.",
+      "The target lowers while the separate control signal is active, then recovers.":
+        "La cible baisse tant que le signal de commande séparé est actif, puis elle remonte.",
+      "Ducking active": "Atténuation active",
+      "The same sound arrives later. Across these eight seconds a short delay is a small shift to the right; listen for the later start.":
+        "Le même son arrive plus tard. Sur ces huit secondes, un court retard se traduit par un léger décalage vers la droite ; écoutez le début retardé.",
+      "More waveform cycles in the same interval means higher pitch. The example is schematic.":
+        "Plus il y a de cycles d’onde sur la même durée, plus la hauteur est élevée. L’exemple est schématique.",
+      "Noise or unwanted transients are reduced. Stronger cleanup can also affect wanted detail.":
+        "Le bruit et les transitoires indésirables sont réduits. Un nettoyage plus fort peut aussi altérer des détails utiles.",
+      "Ceiling {db} dB": "Plafond {db} dB",
+      "Illustration • not an audio measurement": "Illustration • pas une mesure audio",
+      "Traces drawn from the example audio · the line marks what you hear now":
+        "Tracés dessinés à partir de l’audio de l’exemple · la ligne marque ce que vous entendez",
+      "{title} animation controls": "Commandes de l’animation : {title}",
+      "Signal example": "Exemple de signal",
+      "Play example": "Lire l’exemple",
+      "Play animation": "Lancer l’animation",
+      "Record example": "Enregistrer l’exemple",
+      "Stop recording": "Arrêter l’enregistrement",
+      "Play recording": "Lire l’enregistrement",
+      "Seek example": "Position dans l’exemple",
+      "Stop example": "Arrêter l’exemple",
+      "Stop animation": "Arrêter l’animation",
+      "Pause recording": "Mettre l’enregistrement en pause",
+      "Playing once": "Lecture unique",
+      "Playing · repeats": "Lecture · en boucle",
+      "Paused": "En pause",
+      "Stopped": "Arrêté",
+      "Audio could not resume": "Impossible de reprendre le son",
+      "Finished": "Terminé",
+      "Starting audio example…": "Démarrage de l’exemple sonore…",
+      "Audio could not start": "Impossible de démarrer le son",
+      "Preparing synthetic recording…": "Préparation de l’enregistrement synthétique…",
+      "Recording synthetic audio through Recorder": "Enregistrement d’un son synthétique avec l’enregistreur",
+      "Recording example could not start": "Impossible de lancer l’enregistrement de l’exemple",
+      "Take ready · play it from Audio File": "Prise prête · lisez-la depuis Fichier audio",
+      "Paused · completed take remains ready": "En pause · la prise terminée reste prête",
+      "Opening the completed take…": "Ouverture de la prise terminée…",
+      "Playing the completed take from Audio File": "Lecture de la prise terminée depuis Fichier audio",
+      "The completed example could not play": "Impossible de lire l’exemple terminé",
+      "Recording complete · play it from Audio File": "Enregistrement terminé · lisez-le depuis Fichier audio",
+      "Reduced motion": "Animations réduites",
+      "Static diagram": "Schéma fixe",
+      "Ready · 8 seconds": "Prêt · 8 secondes",
+      "Ready · 8 second loop": "Prêt · boucle de 8 secondes",
+      "Example inputs and output": "Entrées et sortie de l’exemple",
+      "Follow the sound": "Suivre le son",
+      "Listen to": "Écouter",
+      "Listen to example signal": "Choisir le signal de l’exemple à écouter",
+      "Waveforms and levels come from the example samples, before the browser monitor gain is set to 50%. Use the Play/Record controls above for every listening choice.":
+        "Les formes d’onde et les niveaux viennent des échantillons de l’exemple, avant que le gain d’écoute du navigateur soit réglé à 50 %. Pour chaque écoute, utilisez les commandes Lire et Enregistrer ci-dessus.",
+      "Processed output": "Sortie traitée",
+      " · control only": " · signal de commande uniquement",
+      "{label}, eight-second sample waveform": "{label}, forme d’onde de l’échantillon de huit secondes",
+      "RMS — · Peak —": "RMS — · Pic —",
+      "RMS {rms} · Peak {peak} dBFS": "RMS {rms} · Pic {peak} dBFS",
+      "RMS {rms} · PK {pk}": "RMS {rms} · PIC {pk}",
+      "CLIPS {n}": "ÉCRÊTAGE {n}",
+      "Input A · drums & bass": "Entrée A · batterie et basse",
+      "Input B · bell melody": "Entrée B · mélodie de cloches",
+      "Music input · drums & bass": "Entrée musique · batterie et basse",
+      "Trigger reference · voice-like phrases": "Référence du déclencheur · phrases proches d’une voix",
+      "Input · synthetic sung voice, slightly out of tune": "Entrée · voix chantée synthétique, légèrement fausse",
+      "Generated sine source": "Source sinusoïdale générée",
+      "Example file · beat & melody": "Fichier d’exemple · rythme et mélodie",
+      "PC A · source signal": "PC A · signal source",
+      "Input · {source}": "Entrée · {source}",
+      "voice-like phrase with background": "phrase proche d’une voix avec bruit de fond",
+      "lesson source": "source de la leçon",
+      "Duck output · music only": "Sortie d’atténuation automatique · musique seule",
+      "PC B · received output": "PC B · sortie reçue",
+      "Tool output": "Sortie de l’outil",
+      "SIGNAL LEVEL · STEREO": "NIVEAU DU SIGNAL · STÉRÉO",
+      "CLIP > 0": "ÉCRÊT. > 0",
+      "RIGHT": "DROITE",
+      "LEFT": "GAUCHE",
+      "AudioRouter's Meter shows separate left/right RMS bars, current peak and peak hold against a −60 to +6 dBFS scale. Red marks the over-full-scale region. Readings are computed from the synthetic samples shown below, not from your running session.":
+        "Le vumètre d’AudioRouter affiche des barres RMS gauche/droite séparées, la crête actuelle et le maintien de crête sur une échelle de −60 à +6 dBFS. Le rouge marque la zone au-dessus de la pleine échelle. Les valeurs sont calculées à partir des échantillons synthétiques ci-dessous, pas de votre session en cours.",
+      "IMPORTED IMPULSE RESPONSE · SYNTHETIC SHAPE": "RÉPONSE IMPULSIONNELLE IMPORTÉE · FORME SYNTHÉTIQUE",
+      "DRY · equally delayed": "SEC · même retard",
+      "WET · {pct}%": "TRAITÉ · {pct} %",
+      "Wet mix {pct}%": "Dosage traité {pct} %",
+      "Output gain {db} dB": "Gain de sortie {db} dB",
+      "A synthetic impulse-response shape is convolved with a test tone, then blended with an equally delayed dry path. Real FIR uses the selected impulse-response file; this drawing does not load one.":
+        "Une forme synthétique de réponse impulsionnelle est convoluée avec un son de test, puis mélangée à un chemin sec retardé de la même durée. Le filtre FIR réel utilise le fichier de réponse impulsionnelle sélectionné ; ce schéma n’en charge aucun.",
+      "TEN FIXED-CENTER BANDS": "DIX BANDES À FRÉQUENCES FIXES",
+      "Ten fixed bands match the Graphic EQ faders. Adjust each band below to reshape the combined response; neighboring centers overlap.":
+        "Dix bandes fixes correspondent aux curseurs de l’égaliseur graphique. Ajustez chaque bande ci-dessous pour remodeler la réponse combinée ; les fréquences voisines se chevauchent.",
+      "COMBINED FILTER RESPONSE": "RÉPONSE COMBINÉE DES FILTRES",
+      "Band": "Bande",
+      "ALL PASS · FLAT MAGNITUDE, SCHEMATIC PHASE BELOW": "PASSE-TOUT · AMPLITUDE PLATE, PHASE SCHÉMATIQUE CI-DESSOUS",
+      "Selected: {label} · {hz} Hz · {db} dB · Q {q}": "Sélection : {label} · {hz} Hz · {db} dB · Q {q}",
+      "Choose band + shape below; frequency, gain and Q update that band.":
+        "Choisissez la bande et la forme ci-dessous ; fréquence, gain et Q modifient cette bande.",
+      "All pass preserves magnitude while changing phase. The lower phase curve is schematic. Four illustrative filters combine into one response; the app supports up to 16 bands.":
+        "Le filtre passe-tout conserve l’amplitude tout en modifiant la phase. La courbe de phase inférieure est schématique. Quatre filtres illustratifs se combinent en une seule réponse ; l’application gère jusqu’à 16 bandes.",
+      "Four illustrative filters combine into one response. Select a band, choose among the app's eight shapes, then edit its frequency, gain and Q. The app supports up to 16 bands; this guide keeps four visible.":
+        "Quatre filtres illustratifs se combinent en une seule réponse. Sélectionnez une bande, choisissez parmi les huit formes de l’application, puis modifiez sa fréquence, son gain et son Q. L’application gère jusqu’à 16 bandes ; ce guide en garde quatre visibles.",
+      "TWO TONE SHELVES": "DEUX PLATEAUX DE TONALITÉ",
+      "BASS · {db} dB @ {hz} Hz": "GRAVES · {db} dB @ {hz} Hz",
+      "TREBLE · {db} dB @ {hz} Hz": "AIGUS · {db} dB @ {hz} Hz",
+      "Broad low + high shelves · not a single peaking band":
+        "Plateaux larges graves + aigus · pas une seule bande en cloche",
+      "Bass & Treble uses two broad shelves at separate frequencies. The Bass and Treble controls below affect their own ends of the spectrum.":
+        "Graves et aigus utilise deux plateaux larges à des fréquences distinctes. Les réglages Graves et Aigus ci-dessous agissent chacun sur leur extrémité du spectre.",
+      "LOW": "GRAVES",
+      "MID": "MÉDIUMS",
+      "HIGH": "AIGUS",
+      "Flat magnitude": "Amplitude plate",
+      "Phase changes; level stays flat": "Phase modifiée ; niveau plat",
+      "Shaped magnitude": "Amplitude façonnée",
+      "Schematic phase response": "Réponse de phase schématique",
+      "All pass preserves magnitude while changing phase. The lower curve is a schematic phase view.":
+        "Le filtre passe-tout conserve l’amplitude tout en modifiant la phase. La courbe inférieure donne une vue schématique de la phase.",
+      "Low frequencies are on the left, high frequencies on the right. The selected filter changes a different part of the spectrum.":
+        "Les basses fréquences sont à gauche, les hautes fréquences à droite. Le filtre choisi modifie une partie différente du spectre.",
+      "MAINS HUM · {hz} Hz FUNDAMENTAL": "RONFLEMENT SECTEUR · FONDAMENTALE {hz} Hz",
+      "{n} narrow notches · {pct}% depth": "{n} encoches étroites · profondeur {pct} %",
+      "Dehum places narrow cuts at the selected mains frequency and its harmonics. It targets hum tones, not broadband hiss.":
+        "Anti-ronflement place des coupures étroites sur la fréquence secteur choisie et ses harmoniques. Il cible les tonalités de ronflement, pas le souffle large bande.",
+      "SHORT IMPULSE DETECTION": "DÉTECTION D’IMPULSIONS COURTES",
+      "SPIKE": "PIC",
+      "Repair very short runs · threshold {pct}%": "Répare les très courts passages · seuil {pct} %",
+      "Declick detects and repairs very short impulsive runs. The sharp spike is a schematic example; long dropouts are outside its repair window.":
+        "Anti-clic détecte et répare de très courts passages impulsifs. Le pic franc est un exemple schématique ; les longues coupures dépassent sa fenêtre de réparation.",
+      "LEARN THE BACKGROUND · THEN REDUCE IT": "APPRENDRE LE BRUIT DE FOND · PUIS LE RÉDUIRE",
+      "PROFILE": "PROFIL",
+      "noise": "bruit",
+      "{pct}% reduction": "réduction {pct} %",
+      "floor keeps a little background": "le plancher garde un léger fond",
+      "Denoise learns a noise profile while the background alone is present, then reduces matching spectral content. The bars are not measured audio.":
+        "Réduction du bruit apprend un profil pendant que seul le bruit de fond est présent, puis atténue le contenu spectral correspondant. Les barres ne représentent pas une mesure audio.",
+      "VOICE + ROOM NOISE → SPEECH-FOCUSED OUTPUT": "VOIX + BRUIT DE PIÈCE → SORTIE AXÉE SUR LA PAROLE",
+      "INPUT": "ENTRÉE",
+      "OUTPUT · strength {pct}%": "SORTIE · intensité {pct} %",
+      "Speech Denoise is a locally adaptive speech-oriented reducer. This simple synthesized example softens a noise-like component; it does not model the production processor.":
+        "Débruitage vocal est un réducteur localement adaptatif orienté parole. Cet exemple synthétique simple adoucit une composante assimilable à du bruit ; il ne modélise pas le processeur de production.",
+      "SPECTRAL GATE · BINS OPEN OR CLOSE": "PORTE SPECTRALE · BANDES OUVERTES OU FERMÉES",
+      "THRESHOLD {db} dB ABOVE LEARNED NOISE": "SEUIL {db} dB AU-DESSUS DU BRUIT APPRIS",
+      "{db} dB reduction on blocked bins": "{db} dB de réduction sur les bandes fermées",
+      "Frequency moves left → right": "La fréquence va de gauche → droite",
+      "Each frequency region is compared with the learned noise profile. The threshold is relative to that profile; reduction controls how far closed bins are attenuated.":
+        "Chaque zone de fréquence est comparée au profil de bruit appris. Le seuil est relatif à ce profil ; la réduction règle l’atténuation des bandes fermées.",
+      "TWO EXPLICIT SOURCES · ONE MIXED OUTPUT": "DEUX SOURCES EXPLICITES · UNE SORTIE MIXÉE",
+      "INPUT {ch}": "ENTRÉE {ch}",
+      "MIXER": "MIXEUR",
+      "SUM": "SOMME",
+      "Set a separate 0–100% level for each connected source":
+        "Réglez un niveau distinct de 0 à 100 % pour chaque source connectée",
+      "A Mixer sums explicitly connected inputs. The level is stored per source; use a Volume node for a boost above 100%.":
+        "Un mélangeur additionne les entrées explicitement connectées. Le niveau est enregistré par source ; utilisez un nœud Volume pour amplifier au-delà de 100 %.",
+      "ONE BRANCH · EXPLICITLY MUTED": "UNE BRANCHE · COUPÉE EXPLICITEMENT",
+      "MUTED": "MUET",
+      "OPEN": "OUVERT",
+      "other branches keep their own routes": "les autres branches gardent leur propre route",
+      "Mute silences this node's branch. Independent connected branches keep their own signal.":
+        "Muet coupe le son de la branche de ce nœud. Les branches indépendantes connectées gardent leur propre signal.",
+      "ONE INPUT · ONE DESTINATION ACTIVE": "UNE ENTRÉE · UNE DESTINATION ACTIVE",
+      "OUTPUT SWITCH": "SÉL. DE SORTIE",
+      "A · HEADPHONES": "A · CASQUE",
+      "B · OBS CABLE": "B · CÂBLE OBS",
+      "Only the selected branch carries audio": "Seule la branche sélectionnée transporte le son",
+      "Output Switch sends one signal to output A or output B. It never sends audio to both branches at the same time.":
+        "Le sélecteur de sortie envoie un signal vers la sortie A ou la sortie B. Il n’envoie jamais d’audio aux deux branches en même temps.",
+      "TWO WIRED INPUTS · ONE SELECTED": "DEUX ENTRÉES CÂBLÉES · UNE SÉLECTIONNÉE",
+      "2 s fade": "fondu 2 s",
+      "0.5 s fade": "fondu 0,5 s",
+      "Selecting an unconnected side is silent": "Choisir un côté non connecté produit le silence",
+      "Input Switch selects one of two explicitly connected sources and crossfades between them. Normal is 0.5 seconds; Slow is 2 seconds.":
+        "Le sélecteur d’entrée choisit l’une de deux sources explicitement connectées et effectue un fondu enchaîné entre elles. Normal dure 0,5 seconde ; Lent dure 2 secondes.",
+      "Input A · synthetic rhythm": "Entrée A · rythme synthétique",
+      "Input B · synthetic harmony": "Entrée B · harmonie synthétique",
+      "two inputs summed": "deux entrées sommées",
+      "Combined output": "Sortie combinée",
+      "The Mixer combines two independent connected inputs. Adjust Input A and Input B below; the two synthetic rhythms change separately, then meet at one output. AudioRouter sets a volume for each connected source.":
+        "Le mélangeur combine deux entrées indépendantes connectées. Ajustez Entrée A et Entrée B ci-dessous ; les deux rythmes synthétiques changent séparément puis se rejoignent sur une sortie. AudioRouter règle un volume pour chaque source connectée.",
+      "Recorder · in-memory take": "Enregistreur · prise en mémoire",
+      "Audio File · completed take": "Fichier audio · prise terminée",
+      "CAPTURING SYNTHETIC LOOP": "CAPTURE DE LA BOUCLE",
+      "PLAYING COMPLETED TAKE": "LECTURE DE LA PRISE",
+      "TAKE READY": "PRISE PRÊTE",
+      "WAITING TO RECORD": "PRÊT À ENREGISTRER",
+      "A generated example is routed through Recorder while the take grows. Stop it, then play the completed in-memory take from the Audio File stage. No microphone or file is used.":
+        "Un exemple généré passe par l’enregistreur pendant que la prise s’allonge. Arrêtez-le, puis lisez la prise terminée en mémoire depuis l’étape Fichier audio. Aucun microphone ni fichier sur disque n’est utilisé.",
+      "The completed synthetic take is now being read from the Audio File stage; the playhead stays inside that part of the route.":
+        "La prise synthétique terminée est maintenant lue depuis l’étape Fichier audio ; la tête de lecture reste dans cette partie de la route.",
+      "The synthetic take is complete and ready to play from Audio File. It exists only in this page's memory.":
+        "La prise synthétique est terminée et prête à être lue depuis Fichier audio. Elle n’existe que dans la mémoire de cette page.",
+      "Record starts a generated example through Recorder. Stop it to create an in-memory take, then play that take from Audio File.":
+        "Enregistrer lance un exemple généré à travers l’enregistreur. Arrêtez-le pour créer une prise en mémoire, puis lisez cette prise depuis Fichier audio.",
+      "Audio in": "Entrée audio",
+      "Plugin worker": "Worker de plugin",
+      "Audio out": "Sortie audio",
+      "Input A + B": "Entrée A + B",
+      "Mixer": "Mélangeur",
+      "Input A / B": "Entrée A / B",
+      "Crossfade": "Fondu enchaîné",
+      "Selected output": "Sortie choisie",
+      "Source": "Source",
+      "Audio route": "Route audio",
+      "Destination": "Destination",
+      "Audio crosses an isolated plugin worker. A failed protected path becomes silent.":
+        "L’audio traverse un worker de plugin isolé. Un chemin protégé en échec devient silencieux.",
+      "Independent sources combine into one output. Input levels control their balance.":
+        "Des sources indépendantes se combinent en une sortie. Les niveaux d’entrée règlent leur équilibre.",
+      "A crossfade reduces one input as the other rises; both use explicit connections.":
+        "Un fondu enchaîné baisse une entrée pendant que l’autre monte ; les deux utilisent des connexions explicites.",
+      "Audio follows explicit connections from a selected source to a selected destination.":
+        "L’audio suit des connexions explicites d’une source choisie vers une destination choisie.",
+      "AUDIOROUTER SESSION": "SESSION AUDIOROUTER",
+      "PC A · THIS COMPUTER": "PC A · CET ORDINATEUR",
+      "PC B · ANOTHER COMPUTER": "PC B · AUTRE ORDINATEUR",
+      "IP NETWORK": "RÉSEAU IP",
+      "Network Send": "Envoi réseau",
+      "Network Receive": "Récept. réseau",
+      "Output": "Sortie",
+      "WAITING FOR NETWORK SEND": "ATTENTE D’ENVOI RÉSEAU",
+      "WAITING FOR NETWORK RECEIVE": "ATTENTE DE RÉCEPT. RÉSEAU",
+      "PAIRED · BUFFERING INCOMING AUDIO": "APPAIRÉ · MISE EN TAMPON",
+      "PAIRED · UDP AUDIO FLOWS": "APPAIRÉ · FLUX AUDIO UDP",
+      "UDP PORT 47800 · MATCHING PAIRING KEY": "PORT UDP 47800 · MÊME CLÉ D’APPAIRAGE",
+      "Send to PC B's IP": "Vers l’IP du PC B",
+      "Receive from PC A": "Reçu du PC A",
+      "1 · WAIT FOR NETWORK SEND ON PC A": "1 · ATTENDRE ENVOI RÉSEAU SUR PC A",
+      "1 · WAIT FOR NETWORK RECEIVE ON PC B": "1 · ATTENDRE RÉCEPTION RÉSEAU SUR PC B",
+      "2 · BUFFER PACKETS BEFORE THEY REACH THE ROUTE": "2 · METTRE LES PAQUETS EN TAMPON AVANT LA ROUTE",
+      "2 · PACKETS CROSS INTO PC B'S ROUTE": "2 · LES PAQUETS ENTRENT DANS LA ROUTE DU PC B",
+      "RECEIVE BUFFER": "TAMPON DE RÉCEPT.",
+      "{ms} ms · added buffer delay": "{ms} ms · délai de tampon",
+      "PC B's Network Receive waits for Network Send in a second AudioRouter session on PC A, accepts the configured sender and holds a small amount of incoming audio in its receive buffer before playing it through the route. The small delay is illustrative; the drawing is not a live connection.":
+        "Réception réseau sur le PC B attend Envoi réseau dans une seconde session AudioRouter sur le PC A, accepte l’émetteur configuré et garde un court instant d’audio entrant dans son tampon avant de le lire dans la route. Ce léger délai est illustratif ; le schéma n’est pas une connexion en direct.",
+      "PC A's Network Send waits for Network Receive in a second AudioRouter session on PC B. Both sides name the other PC and use the same UDP port and pairing key. After pairing, audio packets cross the IP network into PC B's route. The drawing is illustrative; it does not show a cloud relay or encrypted audio.":
+        "Envoi réseau sur le PC A attend Réception réseau dans une seconde session AudioRouter sur le PC B. Les deux côtés désignent l’autre PC et utilisent le même port UDP et la même clé d’appairage. Une fois appairés, les paquets audio traversent le réseau IP vers la route du PC B. Ce schéma est illustratif ; il ne montre ni relais cloud ni audio chiffré.",
+      "CAPTURE CHANNELS": "CANAUX CAPTURÉS",
+      "CENTRED IN BOTH EARS": "CENTRÉ DANS LES DEUX OREILLES",
+      "LEFT / RIGHT KEPT SEPARATE": "GAUCHE / DROITE SÉPARÉS",
+      "L": "G",
+      "R": "D",
+      "stereo": "stéréo",
+      "left": "gauche",
+      "right": "droite",
+      "mono": "mono",
+      "Stereo keeps channels distinct. Mono sends the selected or averaged input equally to both ears. Choose the channel that actually carries your microphone.":
+        "Stéréo garde les canaux distincts. Mono envoie l’entrée choisie ou moyennée de façon égale aux deux oreilles. Choisissez le canal qui transporte réellement votre microphone.",
+      "Voice processing · visual group": "Traitement vocal · groupe visuel",
+      "Gain": "Gain",
+      "EQ": "Égaliseur",
+      "Compressor": "Compresseur",
+      "The background groups related tools visually. Audio flows through their connections; the group itself never processes it.":
+        "L’arrière-plan regroupe visuellement les outils liés. L’audio circule par leurs connexions ; le groupe lui-même ne le traite jamais.",
+      "FILE START": "DÉBUT DU FICHIER",
+      "FILE END": "FIN DU FICHIER",
+      "Play · Pause · Stop · Seek": "Lire · Pause · Arrêter · Position",
+      "The playhead reads a chosen local file. Pause keeps its position; Stop returns to the start. Seeking is deliberate.":
+        "La tête de lecture lit un fichier local choisi. Pause conserve sa position ; Arrêter revient au début. Le déplacement dans le fichier est volontaire.",
+      "SYNTHETIC TEST SOURCE": "SOURCE DE TEST SYNTHÉTIQUE",
+      "Higher frequency packs more cycles into the same time. Amplitude controls the signal level; start quietly. The sample trace below follows the generated sine.":
+        "Une fréquence plus élevée concentre davantage de cycles sur la même durée. L’amplitude règle le niveau du signal ; commencez bas. Le tracé ci-dessous suit la sinusoïde générée.",
+      "PAST": "PASSÉ",
+      "LIVE": "DIRECT",
+      "Read from history": "Lecture dans l’historique",
+      "Return to the live edge": "Retour au direct",
+      "The pointer stays on the live edge, jumps back into history at 2 s, reads the past until 6 s, then returns to the live edge, as in the example you hear.":
+        "Le curseur reste sur le bord du direct, remonte dans l’historique à 2 s, lit le passé jusqu’à 6 s, puis revient au direct, comme dans l’exemple sonore.",
+    },
+    "zh-Hans": {
+      "Copy link to {title}": "复制“{title}”的链接",
+      "Section link copied.": "已复制本节链接。",
+      "Link copied": "链接已复制",
+      "Copy the section link from the address bar.": "请从地址栏复制本节链接。",
+      "{n} visual guide": "{n} 份可视化指南",
+      "{n} visual guides": "{n} 份可视化指南",
+      "Audio signal example": "音频信号示例",
+      "An illustrative input and output comparison. The diagram is not a measurement or an audio preview.":
+        "输入与输出的示意对比。此图不是测量结果，也不是音频预览。",
+      "Input → output": "输入 → 输出",
+      "Input and output shown over the same interval.": "输入和输出显示在同一时间段内。",
+      "IN": "输入",
+      "OUT": "输出",
+      "RMS — · PK —": "RMS — · 峰值 —",
+      "CLIPS 0": "削波 0",
+      "Example: {db} dB changes amplitude; timing stays the same.": "示例：{db} dB 会改变幅度，时间不变。",
+      "Volume at {percent}% changes this source's level; 100% is unity.":
+        "音量 {percent}% 会改变该音源的电平；100% 为原始电平。",
+      "Loud passages above the threshold are turned down by the ratio; quiet passages keep their level. Compare the IN and OUT heights from 4 s.":
+        "高于阈值的响亮部分会按比率被压低，较轻的部分保持原有电平。请对比 4 秒起“输入”和“输出”的高度。",
+      "The output never crosses the ceiling, even in the loud passage from 4 s; quieter parts pass unchanged.":
+        "输出不会超过上限，即使在 4 秒起的响亮片段也是如此；较轻的部分原样通过。",
+      "Between phrases the quiet background stays below the threshold and is turned down; the voice passes through.":
+        "在语句之间，安静的背景低于阈值，被压低；人声则正常通过。",
+      "The target lowers while the separate control signal is active, then recovers.":
+        "在单独的控制信号活动期间，目标音量会降低，之后恢复。",
+      "Ducking active": "正在压低",
+      "The same sound arrives later. Across these eight seconds a short delay is a small shift to the right; listen for the later start.":
+        "同一声音稍后才出现。在这八秒里，较短的延迟表现为向右的小幅平移；请听延后的起点。",
+      "More waveform cycles in the same interval means higher pitch. The example is schematic.":
+        "同样的时间内波形周期越多，音高越高。此示例为示意。",
+      "Noise or unwanted transients are reduced. Stronger cleanup can also affect wanted detail.":
+        "噪声或多余的瞬态被削减。降噪过强也会影响需要保留的细节。",
+      "Ceiling {db} dB": "上限 {db} dB",
+      "Illustration • not an audio measurement": "示意图 • 并非音频测量",
+      "Traces drawn from the example audio · the line marks what you hear now":
+        "曲线由示例音频绘制 · 竖线标出你当前听到的位置",
+      "{title} animation controls": "{title} 动画控件",
+      "Signal example": "信号示例",
+      "Play example": "播放示例",
+      "Play animation": "播放动画",
+      "Record example": "录制示例",
+      "Stop recording": "停止录制",
+      "Play recording": "播放录音",
+      "Seek example": "示例进度",
+      "Stop example": "停止示例",
+      "Stop animation": "停止动画",
+      "Pause recording": "暂停录音",
+      "Playing once": "播放一次",
+      "Playing · repeats": "播放中 · 循环",
+      "Paused": "已暂停",
+      "Stopped": "已停止",
+      "Audio could not resume": "无法恢复音频",
+      "Finished": "已结束",
+      "Starting audio example…": "正在启动音频示例…",
+      "Audio could not start": "无法启动音频",
+      "Preparing synthetic recording…": "正在准备合成录音…",
+      "Recording synthetic audio through Recorder": "正在通过录音器录制合成音频",
+      "Recording example could not start": "无法开始录制示例",
+      "Take ready · play it from Audio File": "录音已就绪 · 请从音频文件环节播放",
+      "Paused · completed take remains ready": "已暂停 · 完成的录音仍可播放",
+      "Opening the completed take…": "正在打开完成的录音…",
+      "Playing the completed take from Audio File": "正在从音频文件环节播放完成的录音",
+      "The completed example could not play": "无法播放完成的示例",
+      "Recording complete · play it from Audio File": "录制完成 · 请从音频文件环节播放",
+      "Reduced motion": "已减少动态效果",
+      "Static diagram": "静态示意图",
+      "Ready · 8 seconds": "就绪 · 8 秒",
+      "Ready · 8 second loop": "就绪 · 8 秒循环",
+      "Example inputs and output": "示例的输入与输出",
+      "Follow the sound": "跟随声音",
+      "Listen to": "试听",
+      "Listen to example signal": "选择要试听的示例信号",
+      "Waveforms and levels come from the example samples, before the browser monitor gain is set to 50%. Use the Play/Record controls above for every listening choice.":
+        "波形和电平来自示例采样，此时浏览器的监听增益尚未降到 50%。每种试听都请使用上方的“播放/录制”控件。",
+      "Processed output": "处理后的输出",
+      " · control only": " · 仅作控制",
+      "{label}, eight-second sample waveform": "{label}，八秒示例波形",
+      "RMS — · Peak —": "RMS — · 峰值 —",
+      "RMS {rms} · Peak {peak} dBFS": "RMS {rms} · 峰值 {peak} dBFS",
+      "RMS {rms} · PK {pk}": "RMS {rms} · 峰值 {pk}",
+      "CLIPS {n}": "削波 {n}",
+      "Input A · drums & bass": "输入 A · 鼓与贝斯",
+      "Input B · bell melody": "输入 B · 钟声旋律",
+      "Music input · drums & bass": "音乐输入 · 鼓与贝斯",
+      "Trigger reference · voice-like phrases": "触发参考 · 类似人声的语句",
+      "Input · synthetic sung voice, slightly out of tune": "输入 · 合成歌声，略有走音",
+      "Generated sine source": "生成的正弦信号源",
+      "Example file · beat & melody": "示例文件 · 节拍与旋律",
+      "PC A · source signal": "电脑 A · 源信号",
+      "Input · {source}": "输入 · {source}",
+      "voice-like phrase with background": "带背景声的类人声语句",
+      "lesson source": "示例音源",
+      "Duck output · music only": "自动压低输出 · 仅音乐",
+      "PC B · received output": "电脑 B · 接收到的输出",
+      "Tool output": "工具输出",
+      "SIGNAL LEVEL · STEREO": "信号电平 · 立体声",
+      "CLIP > 0": "削波 > 0",
+      "RIGHT": "右声道",
+      "LEFT": "左声道",
+      "AudioRouter's Meter shows separate left/right RMS bars, current peak and peak hold against a −60 to +6 dBFS scale. Red marks the over-full-scale region. Readings are computed from the synthetic samples shown below, not from your running session.":
+        "AudioRouter 的电平表在 −60 至 +6 dBFS 刻度上分别显示左/右声道 RMS 柱、当前峰值和峰值保持。红色标出超过满刻度的区域。读数根据下方展示的合成采样计算，并非来自你正在运行的会话。",
+      "IMPORTED IMPULSE RESPONSE · SYNTHETIC SHAPE": "导入的脉冲响应 · 合成波形",
+      "DRY · equally delayed": "干声 · 等量延迟",
+      "WET · {pct}%": "湿声 · {pct}%",
+      "Wet mix {pct}%": "湿声混合 {pct}%",
+      "Output gain {db} dB": "输出增益 {db} dB",
+      "A synthetic impulse-response shape is convolved with a test tone, then blended with an equally delayed dry path. Real FIR uses the selected impulse-response file; this drawing does not load one.":
+        "合成的脉冲响应形状与测试音进行卷积，再与等量延迟的干声路径混合。实际的 FIR 滤波器使用所选的脉冲响应文件；此示意图不会加载文件。",
+      "TEN FIXED-CENTER BANDS": "十个固定中心频段",
+      "Ten fixed bands match the Graphic EQ faders. Adjust each band below to reshape the combined response; neighboring centers overlap.":
+        "十个固定频段对应图形均衡器的推子。调整下方各频段即可改变合成响应；相邻中心频率会互相重叠。",
+      "COMBINED FILTER RESPONSE": "组合滤波器响应",
+      "Band": "频段",
+      "ALL PASS · FLAT MAGNITUDE, SCHEMATIC PHASE BELOW": "全通 · 幅度平坦，下方为相位示意",
+      "Selected: {label} · {hz} Hz · {db} dB · Q {q}": "已选：{label} · {hz} Hz · {db} dB · Q {q}",
+      "Choose band + shape below; frequency, gain and Q update that band.":
+        "在下方选择频段和滤波器形状；频率、增益和 Q 会更新该频段。",
+      "All pass preserves magnitude while changing phase. The lower phase curve is schematic. Four illustrative filters combine into one response; the app supports up to 16 bands.":
+        "全通滤波器在改变相位的同时保持幅度平坦。下方的相位曲线为示意图。四个示意滤波器组合成一条响应曲线；应用最多支持 16 个频段。",
+      "Four illustrative filters combine into one response. Select a band, choose among the app's eight shapes, then edit its frequency, gain and Q. The app supports up to 16 bands; this guide keeps four visible.":
+        "四个示意滤波器组合成一条响应曲线。选择一个频段，在应用的八种形状中挑选，然后调整它的频率、增益和 Q。应用最多支持 16 个频段；本指南展示其中四个。",
+      "TWO TONE SHELVES": "两个音色搁架",
+      "BASS · {db} dB @ {hz} Hz": "低音 · {db} dB @ {hz} Hz",
+      "TREBLE · {db} dB @ {hz} Hz": "高音 · {db} dB @ {hz} Hz",
+      "Broad low + high shelves · not a single peaking band":
+        "宽广的低频与高频搁架 · 并非单一峰值频段",
+      "Bass & Treble uses two broad shelves at separate frequencies. The Bass and Treble controls below affect their own ends of the spectrum.":
+        "低音和高音在各自频率上使用两个宽搁架滤波器。下方的“低音”和“高音”控件分别作用于频谱两端。",
+      "LOW": "低频",
+      "MID": "中频",
+      "HIGH": "高频",
+      "Flat magnitude": "平坦幅度",
+      "Phase changes; level stays flat": "相位改变；电平保持平坦",
+      "Shaped magnitude": "塑形后的幅度",
+      "Schematic phase response": "相位响应示意图",
+      "All pass preserves magnitude while changing phase. The lower curve is a schematic phase view.":
+        "全通滤波器在改变相位的同时保持幅度不变。下方曲线是相位示意图。",
+      "Low frequencies are on the left, high frequencies on the right. The selected filter changes a different part of the spectrum.":
+        "低频在左，高频在右。所选滤波器会改变频谱的不同部分。",
+      "MAINS HUM · {hz} Hz FUNDAMENTAL": "工频嗡声 · {hz} Hz 基频",
+      "{n} narrow notches · {pct}% depth": "{n} 个窄陷波 · 深度 {pct}%",
+      "Dehum places narrow cuts at the selected mains frequency and its harmonics. It targets hum tones, not broadband hiss.":
+        "去嗡声在所选工频及其谐波处放置窄陷波。它针对的是工频嗡声，而不是宽频嘶声。",
+      "SHORT IMPULSE DETECTION": "短脉冲检测",
+      "SPIKE": "尖峰",
+      "Repair very short runs · threshold {pct}%": "修复极短脉冲 · 阈值 {pct}%",
+      "Declick detects and repairs very short impulsive runs. The sharp spike is a schematic example; long dropouts are outside its repair window.":
+        "去爆音会检测并修复极短的脉冲片段。图中的尖峰只是示意；较长的断音超出它的修复范围。",
+      "LEARN THE BACKGROUND · THEN REDUCE IT": "先学习背景噪声 · 再予以削减",
+      "PROFILE": "样本",
+      "noise": "噪声",
+      "{pct}% reduction": "削减 {pct}%",
+      "floor keeps a little background": "底限保留少量背景声",
+      "Denoise learns a noise profile while the background alone is present, then reduces matching spectral content. The bars are not measured audio.":
+        "降噪会在只有背景声时学习噪声档案，然后削减匹配的频谱成分。图中的柱条并非实测音频。",
+      "VOICE + ROOM NOISE → SPEECH-FOCUSED OUTPUT": "人声 + 房间噪声 → 突出语音的输出",
+      "INPUT": "输入",
+      "OUTPUT · strength {pct}%": "输出 · 强度 {pct}%",
+      "Speech Denoise is a locally adaptive speech-oriented reducer. This simple synthesized example softens a noise-like component; it does not model the production processor.":
+        "语音降噪是面向语音的本地自适应降噪器。这个简单的合成示例只是柔化类似噪声的成分，并非实际处理器的精确模型。",
+      "SPECTRAL GATE · BINS OPEN OR CLOSE": "频谱噪声门 · 频段开启或关闭",
+      "THRESHOLD {db} dB ABOVE LEARNED NOISE": "高于已学习噪声 {db} dB 的阈值",
+      "{db} dB reduction on blocked bins": "关闭频段衰减 {db} dB",
+      "Frequency moves left → right": "频率由左 → 右递增",
+      "Each frequency region is compared with the learned noise profile. The threshold is relative to that profile; reduction controls how far closed bins are attenuated.":
+        "每个频率区域都会与已学习的噪声档案比较。阈值相对于该档案计算；衰减量决定关闭频段被压低的幅度。",
+      "TWO EXPLICIT SOURCES · ONE MIXED OUTPUT": "两个明确音源 · 一路混合输出",
+      "INPUT {ch}": "输入 {ch}",
+      "MIXER": "混音器",
+      "SUM": "混合",
+      "Set a separate 0–100% level for each connected source":
+        "为每个已连接的音源分别设置 0–100% 电平",
+      "A Mixer sums explicitly connected inputs. The level is stored per source; use a Volume node for a boost above 100%.":
+        "混音器把明确连接的输入相加。每个音源单独保存电平；如需超过 100% 的增益，请使用音量节点。",
+      "ONE BRANCH · EXPLICITLY MUTED": "单条分支 · 明确静音",
+      "MUTED": "已静音",
+      "OPEN": "导通",
+      "other branches keep their own routes": "其他分支保持各自的路由",
+      "Mute silences this node's branch. Independent connected branches keep their own signal.":
+        "静音只会让当前节点所在的分支无声。其他独立连接的分支仍保留各自的信号。",
+      "ONE INPUT · ONE DESTINATION ACTIVE": "一路输入 · 一个活动目标",
+      "OUTPUT SWITCH": "输出切换器",
+      "A · HEADPHONES": "A · 耳机",
+      "B · OBS CABLE": "B · OBS 虚拟线",
+      "Only the selected branch carries audio": "只有选中的分支传输音频",
+      "Output Switch sends one signal to output A or output B. It never sends audio to both branches at the same time.":
+        "输出切换器把一路信号送往输出 A 或输出 B，绝不会同时向两条分支发送音频。",
+      "TWO WIRED INPUTS · ONE SELECTED": "两路已连接输入 · 选中其一",
+      "2 s fade": "2 秒淡变",
+      "0.5 s fade": "0.5 秒淡变",
+      "Selecting an unconnected side is silent": "选择未连接的一侧会输出静音",
+      "Input Switch selects one of two explicitly connected sources and crossfades between them. Normal is 0.5 seconds; Slow is 2 seconds.":
+        "输入切换器在两个明确连接的音源之间选择其一并交叉淡化。“正常”为 0.5 秒，“慢速”为 2 秒。",
+      "Input A · synthetic rhythm": "输入 A · 合成节奏",
+      "Input B · synthetic harmony": "输入 B · 合成和声",
+      "two inputs summed": "两路输入相加",
+      "Combined output": "混合输出",
+      "The Mixer combines two independent connected inputs. Adjust Input A and Input B below; the two synthetic rhythms change separately, then meet at one output. AudioRouter sets a volume for each connected source.":
+        "混音器把两路独立连接的输入合并在一起。调整下方的输入 A 和输入 B；两段合成节奏会分别变化，再汇入同一输出。AudioRouter 为每个已连接音源单独设置音量。",
+      "Recorder · in-memory take": "录音器 · 内存录音",
+      "Audio File · completed take": "音频文件 · 已完成的录音",
+      "CAPTURING SYNTHETIC LOOP": "正在录制合成循环",
+      "PLAYING COMPLETED TAKE": "正在播放完成的录音",
+      "TAKE READY": "录音已就绪",
+      "WAITING TO RECORD": "等待录制",
+      "A generated example is routed through Recorder while the take grows. Stop it, then play the completed in-memory take from the Audio File stage. No microphone or file is used.":
+        "生成的示例流经录音器，录音随之增长。停止后，可从“音频文件”阶段播放内存中完成的录音。不会使用麦克风或磁盘文件。",
+      "The completed synthetic take is now being read from the Audio File stage; the playhead stays inside that part of the route.":
+        "已完成的合成录音正从“音频文件”阶段读取；播放头停留在该段路由内。",
+      "The synthetic take is complete and ready to play from Audio File. It exists only in this page's memory.":
+        "合成录音已完成，可从“音频文件”播放。它只保存在当前页面的内存中。",
+      "Record starts a generated example through Recorder. Stop it to create an in-memory take, then play that take from Audio File.":
+        "点击录制会让生成的示例流经录音器。停止后会在内存中生成一段录音，随后可从“音频文件”播放。",
+      "Audio in": "音频输入",
+      "Plugin worker": "插件工作进程",
+      "Audio out": "音频输出",
+      "Input A + B": "输入 A + B",
+      "Mixer": "混音器",
+      "Input A / B": "输入 A / B",
+      "Crossfade": "交叉淡化",
+      "Selected output": "所选输出",
+      "Source": "音源",
+      "Audio route": "音频路由",
+      "Destination": "目标",
+      "Audio crosses an isolated plugin worker. A failed protected path becomes silent.":
+        "音频穿过隔离的插件工作进程。受保护路径一旦出错就会转为静音。",
+      "Independent sources combine into one output. Input levels control their balance.":
+        "独立的音源合并为一路输出。各输入电平控制它们之间的平衡。",
+      "A crossfade reduces one input as the other rises; both use explicit connections.":
+        "交叉淡化在一侧降低的同时让另一侧升高；两侧都使用明确连接。",
+      "Audio follows explicit connections from a selected source to a selected destination.":
+        "音频沿着明确连接，从所选音源流向所选目标。",
+      "AUDIOROUTER SESSION": "AUDIOROUTER 会话",
+      "PC A · THIS COMPUTER": "电脑 A · 当前电脑",
+      "PC B · ANOTHER COMPUTER": "电脑 B · 另一台电脑",
+      "IP NETWORK": "IP 网络",
+      "Network Send": "网络发送",
+      "Network Receive": "网络接收",
+      "Output": "输出",
+      "WAITING FOR NETWORK SEND": "等待“网络发送”",
+      "WAITING FOR NETWORK RECEIVE": "等待“网络接收”",
+      "PAIRED · BUFFERING INCOMING AUDIO": "已配对 · 正在缓冲音频",
+      "PAIRED · UDP AUDIO FLOWS": "已配对 · UDP 音频传输中",
+      "UDP PORT 47800 · MATCHING PAIRING KEY": "UDP 端口 47800 · 相同配对密钥",
+      "Send to PC B's IP": "发往电脑 B 的 IP",
+      "Receive from PC A": "从电脑 A 接收",
+      "1 · WAIT FOR NETWORK SEND ON PC A": "1 · 等待电脑 A 上的“网络发送”",
+      "1 · WAIT FOR NETWORK RECEIVE ON PC B": "1 · 等待电脑 B 上的“网络接收”",
+      "2 · BUFFER PACKETS BEFORE THEY REACH THE ROUTE": "2 · 数据包先进入缓冲再送入路由",
+      "2 · PACKETS CROSS INTO PC B'S ROUTE": "2 · 数据包进入电脑 B 的路由",
+      "RECEIVE BUFFER": "接收缓冲区",
+      "{ms} ms · added buffer delay": "{ms} ms · 缓冲延迟",
+      "PC B's Network Receive waits for Network Send in a second AudioRouter session on PC A, accepts the configured sender and holds a small amount of incoming audio in its receive buffer before playing it through the route. The small delay is illustrative; the drawing is not a live connection.":
+        "电脑 B 上的“网络接收”等待电脑 A 上另一个 AudioRouter 会话中的“网络发送”，接受已配置的发送端，并在接收缓冲区中暂存少量传入音频后再送入路由播放。图中的短暂延迟仅为示意，并非实时连接。",
+      "PC A's Network Send waits for Network Receive in a second AudioRouter session on PC B. Both sides name the other PC and use the same UDP port and pairing key. After pairing, audio packets cross the IP network into PC B's route. The drawing is illustrative; it does not show a cloud relay or encrypted audio.":
+        "电脑 A 上的“网络发送”等待电脑 B 上另一个 AudioRouter 会话中的“网络接收”。双方互相指定对方电脑，并使用相同的 UDP 端口和配对密钥。配对后，音频数据包跨过 IP 网络进入电脑 B 的路由。此图仅为示意，不代表云端中继或加密音频。",
+      "CAPTURE CHANNELS": "采集声道",
+      "CENTRED IN BOTH EARS": "双耳居中相同",
+      "LEFT / RIGHT KEPT SEPARATE": "左 / 右声道保持独立",
+      "L": "左",
+      "R": "右",
+      "stereo": "立体声",
+      "left": "左声道",
+      "right": "右声道",
+      "mono": "单声道",
+      "Stereo keeps channels distinct. Mono sends the selected or averaged input equally to both ears. Choose the channel that actually carries your microphone.":
+        "立体声保留左右声道差异。单声道把所选或平均后的输入等量送到双耳。请选择真正承载麦克风信号的声道。",
+      "Voice processing · visual group": "人声处理 · 视觉分组",
+      "Gain": "增益",
+      "EQ": "均衡器",
+      "Compressor": "压缩器",
+      "The background groups related tools visually. Audio flows through their connections; the group itself never processes it.":
+        "背景框在视觉上把相关工具归为一组。音频通过各工具之间的连线流动；分组本身从不处理音频。",
+      "FILE START": "文件起点",
+      "FILE END": "文件终点",
+      "Play · Pause · Stop · Seek": "播放 · 暂停 · 停止 · 跳转",
+      "The playhead reads a chosen local file. Pause keeps its position; Stop returns to the start. Seeking is deliberate.":
+        "播放头读取所选本地文件。暂停会保留当前位置；停止会回到开头。跳转位置需手动操作。",
+      "SYNTHETIC TEST SOURCE": "合成测试信号源",
+      "Higher frequency packs more cycles into the same time. Amplitude controls the signal level; start quietly. The sample trace below follows the generated sine.":
+        "频率越高，同一时间内包含的周期越多。幅度控制信号电平；建议从较低音量开始。下方波形跟随所生成的正弦波。",
+      "PAST": "过去",
+      "LIVE": "实时",
+      "Read from history": "从历史缓冲读取",
+      "Return to the live edge": "回到实时位置",
+      "The pointer stays on the live edge, jumps back into history at 2 s, reads the past until 6 s, then returns to the live edge, as in the example you hear.":
+        "指针先停留在实时位置，在 2 秒处跳回历史缓冲，读取过去的声音直到 6 秒，再回到实时位置，与你听到的示例一致。",
+    },
+  };
+  const table = tables[lang] || {};
+  function t(text, vars) {
+    let out = Object.hasOwn(table, text) ? table[text] : text;
+    if (lang === "fr") out = french(out);
+    return vars ? out.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? "")) : out;
+  }
+  window.AudioRouterGuideI18n = Object.freeze({ lang, t, tables });
+})();
