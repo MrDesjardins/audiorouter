@@ -114,3 +114,24 @@ depend on it. Rollback: revert `7ad1078e9`. The VM returns to
   the flawed run (state kept as `round2-state-aborted.json`) and restarted
   Verifier at 23:52 on bundle `rc-0.2.9-p12-r3`, which is `r2` plus the
   fixed fuzzer.
+- 00:54 PST: Verifier on 0.2.9 is incomplete and VM-stalled. It is not a
+  driver result.
+  - Install, status (protocol 1.2, driver 0.2.9.0), identity, Verifier
+    on, and Verifier active all passed.
+  - The fixed fuzzer then ran under Verifier from about 00:12. At about
+    00:20 the guest went silent. After 30 minutes the watcher reset it,
+    using the night's single silence reset.
+  - VBox catch-up lag reached 1,838 s, which matches a VM-wide NEM stall.
+    The runner logged "1 bugcheck/unexpected-power event, 0 dumps" for that
+    reset.
+  - Round 2 was skipped. Verifier off, removal, and quieting restore
+    passed.
+  - Host-load verdicts are REVIEW, "host starvation": available memory was
+    about 4.1 GB, under the runner's 6 GB rule, because the other VM is
+    running.
+  - Archive: `results-20261130-2352-verifier\stage-a-round2-20261201-005347.zip`.
+- 01:08 PST: a 711-minute pool had started at 00:54. I stopped it for
+  the `repro` block (Verifier on, 4 boots with 600 s fuzz each, then a
+  2-minute watch). Short fuzz windows survived NEM better on 11-29. Pool
+  then runs for the remaining time. `stage3-1130.ps1` is now parameterized
+  (`-FirstBlocks repro`, `-Budget 1`).
