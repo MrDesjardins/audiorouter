@@ -97,3 +97,20 @@ depend on it. Rollback: revert `7ad1078e9`. The VM returns to
   PoolMinutes 697, a 13:30 hard stop, and MaxResets 2. The old-driver
   boot needed one restart-hang reset (22:17), which does not count against
   the silence budget.
+- 23:13 PST: the round-2 runner always runs its blocks in a fixed order,
+  pool before verifier. A `verifier,pool` run would have spent the whole
+  night on pool, so I stopped it after about 25 minutes of pool on 0.2.9
+  (samples kept as `aborted-verifier-pool-*`). `stage3-1130.ps1` now runs
+  the two blocks as separate watcher runs, verifier first.
+- 23:45 PST: harness defect in Verifier round 1. `m03-bridge-fuzz.exe`
+  still expected QUERY to report protocol 1.1. Every 1.2 QUERY counted as
+  unexpected, and the stderr line ended the step after one second under
+  PowerShell 5.1 (`QUERY returned 104 bytes, protocol 1.2`). The driver did
+  nothing wrong: QUERY returned 104 bytes and protocol 1.2, as specified.
+  Commit `659029f7d` fixes the fuzzer. It now reads the driver's minor first
+  and fuzzes minor-2 leases on 256-byte sections in workers 2 and 3. It
+  builds clean with `/W4 /WX`. The post-fuzz stall watch also recorded a
+  97.7 s guest gap with no fuzz load, so that gap is a VM stall. I stopped
+  the flawed run (state kept as `round2-state-aborted.json`) and restarted
+  Verifier at 23:52 on bundle `rc-0.2.9-p12-r3`, which is `r2` plus the
+  fixed fuzzer.
