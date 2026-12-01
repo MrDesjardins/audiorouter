@@ -873,6 +873,12 @@ int main() {
     auto request = validRequest();
     require(NT_SUCCESS(AudioRouterValidateBridgeOpenRequest(&request)), "valid OPEN");
     require(NT_SUCCESS(AudioRouterValidateMappingBytes(&request)), "exact logical mapping");
+    auto legacy = request;
+    legacy.ProtocolMinor = 1;
+    require(!NT_SUCCESS(AudioRouterValidateMappingBytes(&legacy)), "1.1 refuses 256-byte header");
+    legacy.MappingBytes -= AR_BRIDGE_PAYLOAD_OFFSET_V2 - AR_BRIDGE_PAYLOAD_OFFSET_V1;
+    require(NT_SUCCESS(AudioRouterValidateBridgeOpenRequest(&legacy)), "1.1 OPEN remains valid");
+    require(NT_SUCCESS(AudioRouterValidateMappingBytes(&legacy)), "1.1 accepts 128-byte header");
     auto shortMapping = request; shortMapping.MappingBytes--;
     require(!NT_SUCCESS(AudioRouterValidateMappingBytes(&shortMapping)), "short logical mapping");
     shortMapping.MappingBytes += 2;
@@ -969,7 +975,7 @@ int main() {
     std::memset(&info, 0xcd, sizeof(info));
     AR_BRIDGE_CONFIG reported = config; reported.CableCount = 3; reported.MinPeriodFrames = 256;
     AudioRouterFillDriverInfo(&info, &reported);
-    require(info.ProtocolMajor == 1 && info.ProtocolMinor == 1 && info.CableCount == 3 &&
+    require(info.ProtocolMajor == 1 && info.ProtocolMinor == 2 && info.CableCount == 3 &&
         info.MaxCables == 16 && info.MaxChannels == 8, "QUERY reports protocol and limits");
     require((info.Capabilities & AR_BRIDGE_CAP_SAMPLE_FLOAT64) &&
         (info.Capabilities & AR_BRIDGE_CAP_STREAM_COUNTERS) &&
@@ -1002,11 +1008,19 @@ int main() {
     samples[0] = -0.0; samples[1] = std::numeric_limits<DOUBLE>::denorm_min(); samples[2] = 0.5; samples[3] = -0.75;
     DOUBLE destination[5] = { 7, 7, 7, 7, 123 };
     AR_BRIDGE_BLOCK_HEADER copied = {};
-    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 4, &copied, &nonFinite)), "valid copy");
+    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite)), "valid copy");
     require(std::memcmp(destination, samples, 32) == 0 && destination[4] == 123, "bit exact and canary");
     require(copied.Frames == 2 && copied.Generation == 1, "returned snapshot");
+    auto legacySamples = reinterpret_cast<DOUBLE*>(view + AR_BRIDGE_PAYLOAD_OFFSET_V1);
+    legacySamples[0] = 0.25;
+    legacySamples[1] = -0.25;
+    legacySamples[2] = 0.75;
+    legacySamples[3] = -0.75;
+    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, AR_BRIDGE_PAYLOAD_OFFSET_V1 + 32,
+        1, 1, AR_BRIDGE_PAYLOAD_OFFSET_V1, destination, 4, &copied, &nonFinite)), "legacy copy");
+    require(std::memcmp(destination, legacySamples, 32) == 0, "legacy payload starts at 128");
     mutateHeader = true;
-    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 4, &copied, &nonFinite)), "header mutation uses local snapshot");
+    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite)), "header mutation uses local snapshot");
     require(copied.Frames == 2 && copied.Generation == 1 && destination[4] == 123, "hostile dimensions cannot resize copy");
     mutateHeader = false;
     // Two-page allocation with an inaccessible following page. The valid
@@ -1018,39 +1032,39 @@ int main() {
     *reinterpret_cast<AR_BRIDGE_BLOCK_HEADER*>(boundedView + AR_BRIDGE_HEADER_OFFSET) = { 1, 2, 2, 2, 32 };
     std::memcpy(boundedView + AR_BRIDGE_PAYLOAD_OFFSET, samples, 32);
     mutateHeader = true;
-    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(boundedView, kSmallView, 1, 1, destination, 4, &copied, &nonFinite)), "mutation at inaccessible page boundary");
+    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(boundedView, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite)), "mutation at inaccessible page boundary");
     require(destination[4] == 123 && copied.Frames == 2, "guarded snapshot and destination bound");
     mutateHeader = false;
     require(VirtualFree(guarded, 0, 0x8000) != 0, "guard-page release");
     *sharedHeader = { 1, 2, 2, 2, 32 };
-    require(AudioRouterCopyBridgeBlock(view, kSmallView - 1, 1, 1, destination, 4, &copied, &nonFinite) == STATUS_BUFFER_TOO_SMALL, "short view");
-    require(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 3, &copied, &nonFinite) == STATUS_BUFFER_TOO_SMALL, "short destination");
-    require(!NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 2, destination, 4, &copied, &nonFinite)), "repeated sequence");
+    require(AudioRouterCopyBridgeBlock(view, kSmallView - 1, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite) == STATUS_BUFFER_TOO_SMALL, "short view");
+    require(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 3, &copied, &nonFinite) == STATUS_BUFFER_TOO_SMALL, "short destination");
+    require(!NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 2, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite)), "repeated sequence");
     sharedHeader->PayloadBytes = 31;
-    require(!NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 4, &copied, &nonFinite)), "payload mismatch");
+    require(!NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite)), "payload mismatch");
     sharedHeader->PayloadBytes = 32;
     for (DOUBLE nonfinite : { std::numeric_limits<DOUBLE>::quiet_NaN(), std::numeric_limits<DOUBLE>::infinity(), -std::numeric_limits<DOUBLE>::infinity() }) {
         samples[3] = nonfinite;
-        require(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 4, &copied, &nonFinite) == STATUS_DATA_ERROR, "nonfinite rejection");
+        require(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite) == STATUS_DATA_ERROR, "nonfinite rejection");
         require(destination[0] == 0 && destination[1] == 0 && destination[2] == 0 && destination[3] == 0 && destination[4] == 123, "failed quantum scrubbed");
         require(nonFinite == 1, "rejected sample counted");
     }
     samples[0] = std::numeric_limits<DOUBLE>::quiet_NaN();
     samples[3] = std::numeric_limits<DOUBLE>::infinity();
-    require(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 4, &copied, &nonFinite) == STATUS_DATA_ERROR &&
+    require(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite) == STATUS_DATA_ERROR &&
         nonFinite == 2, "every non-finite sample in a rejected block is counted");
     samples[0] = 0.0; samples[3] = -0.75;
-    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, destination, 4, &copied, &nonFinite)) &&
+    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, kSmallView, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, destination, 4, &copied, &nonFinite)) &&
         nonFinite == 0, "clean block reports no non-finite samples");
     *sharedHeader = { 1, 2, AR_BRIDGE_MAX_FRAMES, AR_BRIDGE_MAX_CHANNELS, AR_BRIDGE_MAX_PAYLOAD_BYTES };
     std::vector<DOUBLE> full(AR_BRIDGE_MAX_FRAMES * AR_BRIDGE_MAX_CHANNELS, 0.25);
     std::memcpy(samples, full.data(), AR_BRIDGE_MAX_PAYLOAD_BYTES);
-    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, aligned.size() * 8, 1, 1, full.data(), full.size(), &copied, &nonFinite)), "maximum shape");
+    require(NT_SUCCESS(AudioRouterCopyBridgeBlock(view, aligned.size() * 8, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, full.data(), full.size(), &copied, &nonFinite)), "maximum shape");
     *sharedHeader = { 1, 2, 128, 2, 128 * 2 * sizeof(DOUBLE) };
     constexpr unsigned iterations = 200000;
     auto start = std::chrono::steady_clock::now();
     for (unsigned i = 0; i < iterations; ++i) {
-        if (!NT_SUCCESS(AudioRouterCopyBridgeBlock(view, aligned.size() * 8, 1, 1, full.data(), full.size(), &copied, &nonFinite))) return 2;
+        if (!NT_SUCCESS(AudioRouterCopyBridgeBlock(view, aligned.size() * 8, 1, 1, AR_BRIDGE_PAYLOAD_OFFSET, full.data(), full.size(), &copied, &nonFinite))) return 2;
     }
     auto elapsed = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
     std::printf("bridge checks passed: %u; host copy 128x2 float64: %.3f us/block (%u iterations); not kernel DPC evidence\n", checks, elapsed / iterations, iterations);

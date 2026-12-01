@@ -34,6 +34,11 @@ reboots with focused regressions and real guest evidence. Next: W1/D3
 frame-clock and live-update/restart decisions; continuity and long-run
 memory/signing gates remain open. Driver release remains gated.
 
+The 0.3.0 development branch now passes host qualification for bridge
+protocol 1.2 (W0 A3–A5). The next driver check is the three-pair VM
+compatibility run after preserving any needed guest diagnostics.
+See the [driver plan](driver-sign-once.md#2026-11-30-protocol-12-host-qualification-w0-a3a5).
+
 Owner requested the next non-driver work on 2026-11-27. Backend A5-A9 baseline
 investigation is in [recovery-state consistency](recovery-state-consistency.md);
 the owner approved all five repairs, now implemented and locally verified
