@@ -93,6 +93,8 @@ jobs:
           npm --prefix ui ci
           npm --prefix ui test
           npm --prefix ui run build
+          node --test tools/release/update-feed.test.mjs
+          ./tools/release/test-update-feed-artifacts.ps1
 
       - name: Create and verify GitHub draft release
         shell: pwsh
@@ -101,6 +103,10 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_NOTES: ${{ inputs.notes }}
           PER_USER_MSI: ${{ inputs.per_user_msi }}
+          # Signs the MSI's in-app update feed (latest.json). Required once
+          # tauri.conf.json carries the matching updater public key.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           $notesPath = Join-Path $env:RUNNER_TEMP 'audiorouter-release-notes.md'
           Set-Content -LiteralPath $notesPath -Value $env:RELEASE_NOTES -Encoding utf8

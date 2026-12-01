@@ -248,6 +248,22 @@ try {
     $installerSource = Join-Path $bundleRoot $installerName
     if ($PerUserMsi) {
         & (Join-Path $PSScriptRoot 'build-per-user-msi.ps1') -WixSourceDirectory (Join-Path $workspace 'src-tauri/target/release/wix/x64') -OutputPath $installerSource
+        # The in-app updater turns on only for an MSI-marked shell; the 0.0.35
+        # MSI shipped an unmarked one. Unpack (no install) and check.
+        $unpacked = Join-Path ([IO.Path]::GetTempPath()) "audiorouter-msi-unpack-$PID"
+        if (Test-Path -LiteralPath $unpacked) { throw "Temporary unpack folder already exists: $unpacked" }
+        try {
+            $unpack = Start-Process msiexec.exe -ArgumentList @('/a', "`"$installerSource`"", '/qn', "TARGETDIR=`"$unpacked`"") -Wait -PassThru
+            if ($unpack.ExitCode -ne 0) { throw "Unpacking the MSI for inspection failed with exit code $($unpack.ExitCode)" }
+            $packagedShell = Get-ChildItem -LiteralPath $unpacked -Recurse -Filter 'audiorouter-shell.exe' | Select-Object -First 1
+            if (-not $packagedShell) { throw 'The MSI does not contain audiorouter-shell.exe' }
+            $packagedText = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($packagedShell.FullName))
+            if (-not $packagedText.Contains('__TAURI_BUNDLE_TYPE_VAR_MSI') -or $packagedText.Contains('__TAURI_BUNDLE_TYPE_VAR_UNK')) {
+                throw 'The MSI packages a shell that is not marked as an MSI bundle; in-app updates would never turn on.'
+            }
+        } finally {
+            Remove-Item -LiteralPath $unpacked -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     if (-not (Test-Path -LiteralPath $installerSource -PathType Leaf)) {
         throw "The per-user installer is missing: $installerSource"
@@ -256,6 +272,39 @@ try {
         throw "The per-user installer is empty: $installerSource"
     }
     Copy-Item -LiteralPath $installerSource -Destination (Join-Path $output $installerName)
+    # In-app update (owner decision 2026-11-30): sign the final, relinked MSI
+    # and publish latest.json beside it. The app reads
+    # releases/download/<tag>/latest.json and checks the signature with the
+    # key in tauri.conf.json, so the feed must be signed by the same key.
+    $inAppUpdate = $false
+    $updaterKey = if ($PerUserMsi) { [string]$shellConfig.plugins.updater.pubkey } else { '' }
+    if ($PerUserMsi -and [string]::IsNullOrWhiteSpace($updaterKey)) {
+        Write-Warning 'tauri.conf.json has no updater public key: this MSI cannot update itself and no latest.json is published.'
+    } elseif ($PerUserMsi) {
+        if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw 'TAURI_SIGNING_PRIVATE_KEY (and its password) is required to sign the in-app update feed.'
+        }
+        $feedTag = "v$appVersion"
+        if (-not [string]::IsNullOrWhiteSpace($ReleaseTag) -and $ReleaseTag -cne $feedTag) {
+            throw "Release tag $ReleaseTag does not match the app version $feedTag."
+        }
+        # `signer sign` writes the .sig beside its input; keep it out of the
+        # release directory, which may hold only listed artifacts.
+        $signatureWork = Join-Path ([IO.Path]::GetTempPath()) "audiorouter-update-signature-$PID"
+        if (Test-Path -LiteralPath $signatureWork) { throw "Temporary signing folder already exists: $signatureWork" }
+        New-Item -ItemType Directory -Path $signatureWork | Out-Null
+        try {
+            $signedCopy = Join-Path $signatureWork $installerName
+            Copy-Item -LiteralPath (Join-Path $output $installerName) -Destination $signedCopy
+            & $tauriCli signer sign $signedCopy
+            if ($LASTEXITCODE -ne 0) { throw "Signing the in-app update failed with exit code $LASTEXITCODE" }
+            & node.exe (Join-Path $PSScriptRoot 'update-feed.mjs') write $updaterKey (Join-Path $output $installerName) "$signedCopy.sig" $feedTag (Join-Path $output 'latest.json')
+            if ($LASTEXITCODE -ne 0) { throw 'The in-app update feed did not verify against the configured public key.' }
+        } finally {
+            Remove-Item -LiteralPath $signatureWork -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        $inAppUpdate = $true
+    }
     Copy-Item -LiteralPath $uiLock -Destination (Join-Path $output "sbom.npm.package-lock.json")
     $npmSbom = Join-Path $output "sbom.npm.json"
     & node.exe (Join-Path $workspace "tools/release/generate-npm-sbom.mjs") $uiLock $npmSbom
@@ -349,6 +398,7 @@ try {
         sourceRevision = $revision
         includesDriver = -not [bool]$AppOnly
         installerType = $bundleType
+        inAppUpdate = $inAppUpdate
         build = [ordered]@{
             profile = "release"
             target = $rustcHost

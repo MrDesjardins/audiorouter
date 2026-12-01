@@ -30,6 +30,29 @@ foreach ($id in @('INSTALLDIR', 'REINSTALLMODE')) {
     $property = $product.SelectSingleNode("w:Property[@Id='$id']", $namespaces)
     if ($property) { $null = $product.RemoveChild($property) }
 }
+# Tauri marks the shell exe with its bundle type only while it builds its own
+# MSI, then restores the unmarked exe. This relink would package the restored
+# exe, and the in-app updater (which updates only MSI-marked builds) would
+# never turn on. Package a marked copy instead: the marker is a same-length
+# byte swap, as Tauri does it.
+$mainFile = $product.SelectSingleNode(".//w:File[@Id='Path']", $namespaces)
+if (!$mainFile) { throw 'Tauri did not generate the main executable entry; review the WiX template.' }
+$shellSource = $mainFile.GetAttribute('Source')
+$shellBytes = [IO.File]::ReadAllBytes($shellSource)
+# Latin-1 maps every byte to one character, so string offsets are byte offsets.
+$shellText = [Text.Encoding]::GetEncoding(28591).GetString($shellBytes)
+$unmarked = '__TAURI_BUNDLE_TYPE_VAR_UNK'
+$markerAt = $shellText.IndexOf($unmarked, [StringComparison]::Ordinal)
+if ($markerAt -lt 0) { throw 'The shell executable has no unmarked bundle-type marker; check the Tauri version.' }
+if ($shellText.LastIndexOf($unmarked, [StringComparison]::Ordinal) -ne $markerAt) {
+    throw 'The shell executable carries more than one bundle-type marker.'
+}
+$marked = [Text.Encoding]::ASCII.GetBytes('__TAURI_BUNDLE_TYPE_VAR_MSI')
+[Array]::Copy($marked, 0, $shellBytes, $markerAt, $marked.Length)
+$markedShell = Join-Path $work 'audiorouter-shell.exe'
+[IO.File]::WriteAllBytes($markedShell, $shellBytes)
+$mainFile.SetAttribute('Source', $markedShell)
+
 # The old per-user NSIS installation owns its own directory and registry key.
 foreach ($entry in $product.SelectNodes(".//w:RegistryValue[@Key='Software\audiorouter\AudioRouter']|.//w:RegistryKey[@Key='Software\audiorouter\AudioRouter']", $namespaces)) {
     $entry.SetAttribute('Key', 'Software\audiorouter\AudioRouterMsi')

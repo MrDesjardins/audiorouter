@@ -49,6 +49,7 @@ import { useRecordingActions } from "./useRecordingActions";
 import { VersionLine } from "./UpdateNotice";
 import { openDonationPage } from "./donation";
 import { isAutomatedHarness, noNetworkUpdateFetcher, updateCheckEnabled, useUpdateCheck } from "./updateCheck";
+import { backgroundUpdatesEnabled, setBackgroundUpdatesEnabled, updateTargetFor, useAppUpdate } from "./appUpdate";
 import {
   formatUiError,
   uiError,
@@ -574,6 +575,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     isAutomatedHarness() ? noNetworkUpdateFetcher : undefined,
   );
   const availableUpdate = updateState.update;
+  // The MSI copy downloads the found release in the background unless the
+  // user chose notice-only (owner, 2026-11-30).
+  const [backgroundUpdates, setBackgroundUpdatesState] = useState(backgroundUpdatesEnabled);
+  // Turning the daily check off also stops background downloads (PROD-06).
+  const appUpdate = useAppUpdate(updateTargetFor(updateState), updateChecks && backgroundUpdates);
   const selectNodeProperties = (id: string) => {
     groupState.selectGroup("");
     setSelectedNodeId(id);
@@ -3928,6 +3934,13 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
           setUpdateChannelState(channel);
         }}
         updateState={updateState}
+        appUpdate={appUpdate}
+        onMessage={setActionMessage}
+        beforeRestart={draftRecovery.flush}
+        onBackgroundChange={(enabled) => {
+          setBackgroundUpdatesEnabled(enabled);
+          setBackgroundUpdatesState(enabled);
+        }}
       />
     ),
     clients: <ClientsPanel backend={backend} />,
@@ -4012,7 +4025,12 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
           <header className="topbar">
             <div>
               <div className="header-version-actions">
-                <VersionLine update={availableUpdate} />
+                <VersionLine
+                  update={availableUpdate}
+                  appUpdate={appUpdate}
+                  onMessage={setActionMessage}
+                  beforeRestart={draftRecovery.flush}
+                />
                 <button
                   type="button"
                   className="secondary header-donation"

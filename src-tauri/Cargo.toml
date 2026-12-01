@@ -38,9 +38,17 @@ zeroize = "1.9.0"
 zip = { version = "9.0.4", default-features = false, features = ["deflate", "time"] }
 tauri = { version = "2.11.5", features = ["tray-icon"] }
 windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Graphics_Gdi", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Com", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+# In-app MSI update: minisign verification and the msiexec hand-off.
+# Windows' own TLS (schannel) and certificate store instead of rustls/ring;
+# no zip support, because releases publish the bare MSI.
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+# Qualification builds only (never the release workflow): read a test
+# updater key and feed from AUDIOROUTER_UPDATE_TEST_PUBKEY and
+# AUDIOROUTER_UPDATE_TEST_FEED.
+update-test-feed = []
 
 [target.'cfg(windows)'.dependencies]
 # Match Tauri/Wry's WebView2 COM ABI; update these pins together with Tauri.

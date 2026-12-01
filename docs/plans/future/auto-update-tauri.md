@@ -1,8 +1,12 @@
 # Tauri auto-update
 
-Status: future work, not authorized. This plan records what an in-app update
-would require, why it is not part of the current release, and the gates that
-must pass before AudioRouter downloads or installs a build itself.
+Status: **partly authorized (2026-11-30).** The owner chose background download
+plus restart-to-install for the per-user MSI. Users can turn background downloads
+off, which leaves only the notice. The implementation, the decisions it settles
+and its open gates are recorded in the
+[active plan](../active/current.md#in-app-msi-update-with-background-download-owner-decision-2026-11-30).
+The rest of this page is the original analysis. NSIS updates and the rollout
+gates below remain future work.
 
 ## Objective
 

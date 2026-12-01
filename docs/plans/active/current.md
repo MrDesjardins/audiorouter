@@ -194,3 +194,170 @@ result. Preserve the NSIS driver profile and keep the published link on its
 existing path until the candidate passes. A missing WebView2 runtime should
 produce an actionable prerequisite message. Roll back via MSI uninstall and
 the previous installer with the preserved database backup.
+
+### In-app MSI update with background download (owner decision 2026-11-30)
+
+**Decision.** The owner chose to keep the per-user MSI and make updates
+restart-only: download and verify the newer MSI in the background, then
+install when the user chooses "Restart to update". The owner then added
+that users must be able to turn background downloads off. Off restores the
+notice-only behavior: the release link only, with no download. The default
+is on. This authorizes the relevant part of
+[the auto-update plan](../future/auto-update-tauri.md). UI-18, PROD-06 and
+SEC-11 are updated to match. Requirements: UI-18, UI-17 (reserved slots),
+PROD-06, SEC-11.
+
+**Design.** The decisions previously listed as open are settled as follows:
+- **Signature:** the Tauri updater plugin (Rust side only, with no JavaScript
+  updater capability) uses minisign.
+- **Feed:** a `latest.json` asset per release, built by the shell from a
+  validated `vX.Y.Z` tag, at
+  `github.com/MrDesjardins/audiorouter/releases/download/<tag>/`. The UI-18
+  list check still discovers releases, because GitHub's `latest` URL skips
+  prereleases.
+- **Feed contents:** the feed lists only `windows-x86_64-msi`. An NSIS install
+  can never pull the MSI.
+- **Updating copies:** only a shell bundled as MSI that has a configured key
+  updates itself. Development builds and NSIS installs stay notice-only.
+- **Staging:** the MSI is staged in `<database dir>/updates` and verified again
+  before install.
+- **Restart:** runs Quit's `system.quit` finalization. A refusal installs
+  nothing. The restart is also refused while a foreign process runs from the
+  install folder (to avoid msiexec's `/promptrestart` reboot). The run marker
+  is removed and the tray icon cleared in `on_before_exit`.
+- **Install:** `msiexec` runs in passive mode without elevation, and
+  `AUTOLAUNCHAPP` reopens the new build.
+- **API surface:** no REST/MCP method. Replacing the build is reserved to the
+  person at the window, so AUTO-18 does not apply. `update_core.rs` is now
+  superseded and left inert; deleting it is the owner's call.
+
+**Code.** `src-tauri/src/app_update.rs` holds the feed, staging, phases,
+cancel, install and blocking-process check. `main.rs` holds the
+`update_install` command and the `finalize_for_exit` helper shared with Quit.
+The UI side is `ui/src/appUpdate.ts`: the hook and the background preference
+`audiorouter.ui.update-background-download`. `UpdateNotice.tsx` adds the
+restart button, the reserved install line and the toggle. Strings exist in
+en, fr and zh-Hans. Release tooling: `tools/release/update-feed.mjs` signs
+and checks, `prepare-artifacts.ps1` signs the final MSI and writes
+`latest.json`, and `verify-artifacts.ps1` checks the feed against the
+configured key. Both workflows run the feed tests, and the manual release
+passes `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+
+**Defect found and fixed: the MSI shipped an unmarked exe.** Tauri patches
+the `__TAURI_BUNDLE_TYPE_VAR_*` marker for its own MSI and then restores the
+exe. Our relink in `build-per-user-msi.ps1` packaged that restored copy, so
+the 0.0.35 MSI's exe reads `UNK`, and such an exe would never update itself.
+The script now writes a copy marked `MSI` and packages it, which was
+verified against the real 0.0.35 WiX source. `prepare-artifacts.ps1`
+unpacks the built MSI (`msiexec /a`) and refuses one whose exe is not
+marked `MSI`. Consequence: 0.0.35 itself cannot update in the app. The first
+self-updating copy is the first release built with this fix and a key.
+
+**Review fixes (2026-11-30).**
+- The page passes a target with three states. An update means stage it.
+  `null` means the check answered "nothing newer" (for example after
+  switching to stable releases only), and the staged file is discarded.
+  `undefined` means not known yet (startup, failed check), and nothing is
+  discarded.
+- Turning the daily check off also stops and discards downloads.
+- The shell starts a new download when a different newer version is asked
+  for (`prepare_decision`).
+- On startup it deletes staged installers that are not newer than the
+  running version, including `.partial` files.
+- If msiexec fails to launch after the exit hook has already run,
+  `exit_prepared` makes the app exit cleanly instead of running half shut
+  down.
+
+**Validation so far (2026-11-30, host):** shell Clippy (all features) is
+clean. All 196 shell tests pass, with 4 ignored. Nine of them are in
+`app_update` and include cancel against a late download report,
+blocking-process selection, and pruning at startup. All 1,246 UI tests pass
+(`npm test`), 25 of them in `appUpdate.test.tsx`. These cover background on
+(downloads, restart), background off (cancel, notice only), switching the
+setting both ways, the toggle disabled when unsupported, the daily check
+being off, a switch to stable only, and a startup that keeps the staged
+file. Mutations fail them: ignoring the background setting fails 3, and
+keeping a staged file after "nothing newer" fails 2. UI
+format and lint are clean, the i18n check passes, and docs validation
+passes. `test-prepare-artifacts`, `test-app-only-release`, and the cargo-deny
+licenses and bans checks pass. Node feed tests: 5 pass. They use real `tauri signer sign`
+signatures from a throwaway test key, and cover a wrong key, tampered bytes,
+a forged trusted comment, and a feed with a generic target.
+`test-update-feed-artifacts.ps1` and `test-verify-artifacts.ps1` pass.
+Project cargo-deny passes. The updater uses `native-tls` (schannel), because
+the default rustls/ring stack carries ISC licenses outside `deny.toml`.
+
+**Shell smoke test (2026-11-30, debug build with embedded UI).** The shell
+ran from an isolated LOCALAPPDATA, database and WebView profile, and the page
+was driven over CDP. It started with the plugin registered and logged no
+errors. `update_status`, `update_prepare` and `update_cancel` answer
+`unsupported/notMsiInstall`, as expected for a non-MSI build. A URL passed as
+the tag is refused, and `update_install` refuses with nothing staged. The
+page's own `plugin:updater|check` is denied ("not allowed"). Quit through the
+shared `finalize_for_exit` logged `system.quit` as `stopped`, the process
+exited, and the `.running` marker was removed.
+
+Rerun after the review fixes (2026-11-30, debug build with `custom-protocol`
+and the current `ui/dist`):
+- A fresh database with no `updates` folder started silently, gave the same
+  command answers, and logged no `outcome":"error"`.
+- Quit exited and left no `.running` marker.
+- A relaunch with `AudioRouter_0.0.1_x64.msi`, `AudioRouter_0.0.35_x64.msi`,
+  `AudioRouter_0.0.20_x64.msi.partial`, `AudioRouter_99.0.0_x64.msi` and
+  `notes.txt` staged kept only the 99.0.0 installer and the unrelated file.
+
+**Header and panel layout (UI-17).** Finishing a background download swaps
+"X available" for "Restart to update to X" with no user action, which moved
+the donation button. Both labels now share one grid cell (`.update-slot`),
+with the inactive label hidden but still taking space.
+
+The install line reserves `3em`, because a fallback glyph made the
+two-line failure text 39.2 px against 37.8 px for two plain lines.
+
+`ui/e2e/in-app-update.pw.ts` checks this in dark, light and high-contrast,
+in en, fr and zh-Hans. Its stand-in shell steps the phase from downloading
+to ready and requires an identical header box. It requires one install-line
+height and one panel height across ready, downloading, failed, idle and
+unsupported. It also checks that background off shows the plain notice and
+never prepares a download.
+
+10 tests pass, and `update-notice` and `update-entry-policy` (7) still pass.
+Collapsing the hidden label (`display: none`) fails the header assertion.
+The screenshots were reviewed (fr failure text, light ready panel,
+high-contrast header).
+
+**Not yet run (blocks calling it done):**
+1. Owner: generate the real key (`npm --prefix ui exec tauri signer generate
+   -- -w <offline path>`). Put the public key in `plugins.updater.pubkey` and
+   add both repository secrets. Until then, builds report "no key" and stay
+   notice-only.
+2. VirtualBox A-to-B qualification. Build two MSI builds with the
+   `update-test-feed` feature and a test key, served from a host feed. Check
+   that A downloads B, verifies it and restarts into B with the database
+   preserved and no reboot prompt. Check the refusal while an MCP CLI runs,
+   and a tampered feed. Also confirm that `AUTOLAUNCHAPP` fires on a major
+   upgrade of the transformed WiX source.
+3. (Done 2026-11-30, see "Header and panel layout" above.)
+4. After the first updater-enabled MSI is published, update the site download
+   FAQ (en, fr, zh-Hans), which still says the app never downloads anything.
+5. The signing block in `prepare-artifacts.ps1` (`tauri signer sign` plus
+   `update-feed.mjs write`) has not run with a real key. Check that a
+   missing or wrong password fails the release rather than waiting for input.
+6. The VM feed must be served over https, or the test build needs
+   `dangerousInsecureTransportProtocol` merged into its updater config.
+
+**Known limit: downloads need the window.** The daily check runs in the
+page, so a download starts only while the editor window is open. Downloads
+do not run while the app sits in the tray with the window closed.
+
+**Known limit.** Tauri CLI 2.12.4 does not write the version into the
+signature's trusted comment, so `requireSignedVersion` stays off. The shell
+instead requires the feed's version to equal the requested tag. Only the
+repository owner can upload a release asset.
+
+**Rollback.** Remove the `plugins.updater.pubkey` value, or delete a
+release's `latest.json`. Copies fall back to the notice. Users can reinstall
+the previous MSI from its release page.
+
+**Next action.** The owner generates the key. Then run the VM A-to-B
+qualification.
