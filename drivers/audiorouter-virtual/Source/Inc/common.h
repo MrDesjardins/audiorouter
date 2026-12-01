@@ -155,9 +155,6 @@ typedef enum
     eCablePRender,
     eCablePCapture,
     eMaxDeviceType,
-    // Kept as aliases while the sample-only topology sources are removed.
-    eSpeakerDevice = eCableARender,
-    eMicArrayDevice1 = eCableACapture,
 } eDeviceType;
 
 //

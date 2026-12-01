@@ -603,3 +603,27 @@ shows the same error after a roughly 120-second gap. See the linked record
 for timestamps, archive identity and the reproduced grader result. Next,
 reconcile the Verifier host/guest time windows and use an environment that
 can sustain real-time audio for continuity qualification.
+
+### 2026-11-30: protocol 1.2 host qualification (W0 A3–A5)
+
+[Bridge ABI](../../spec/17-virtual-cable.md#52-bridge-protocol-12-multi-cable)
+(VCAB-10, VCAB-21, VDEV-12). Keep the 128-byte mapping for minor 1
+and use a 256-byte header for minor 2. QUERY advertises the larger
+layout as `HEADER_256`. OPEN, HEARTBEAT, and CLOSE use the same minor
+for a lease. The Rust controller, prepared backend routes, and the
+tone harness choose the layout from QUERY before mapping audio.
+
+Windows host checks passed: the x64 WDK build and catalog acceptance,
+the C++ bridge suite (including both mapping sizes and all OPEN extension
+reserved words), the Windows-audio library suite (171 passed, four ignored),
+and Clippy for the control and Windows-audio crates across all targets and
+features. The existing E1/E2 sample cleanup remains a separate commit.
+
+Next, preserve any needed guest-local diagnostics from the
+[interrupted Verifier rehearsal](evidence/2026-11-29-driver-continuation.md#final-multi-block-vm-result-and-cleanup)
+before restoring a clean VM baseline. Exercise a 1.1 app on the new driver,
+the new app on a 1.1 driver, and a 1.2 app and driver together. For each
+pair, verify QUERY, OPEN, bidirectional nonzero audio, HEARTBEAT, and CLOSE.
+On 1.2, verify the reserved header area starts zero and stays clear of PCM.
+Driver install, live audio, Verifier, signing, and soak remain open.
+Rollback is a single A3–A5 revert. Retest the restored 1.1 app and driver pair.

@@ -86,6 +86,37 @@ if ($miniPairs.Contains('SpeakerWaveMiniportFilterDescriptor') -or
     $miniPairs.Contains('MicArray1TopoMiniportFilterDescriptor')) {
     throw 'cable pairs must not retain the sample wave/microphone-array descriptors'
 }
+# W0 E1/E2: a signed audio driver ships no sample file-writing code and no
+# unused sample topology sources. They were compiled by the original sample
+# even though every cable uses cabletopotable.h/cablewavtable.h.
+$utilitiesProject = Get-Content -LiteralPath (Join-Path $workspace 'drivers/audiorouter-virtual/Source/Utilities/Utilities.vcxproj') -Raw
+$mainProject = Get-Content -LiteralPath (Join-Path $workspace 'drivers/audiorouter-virtual/Source/Main/Main.vcxproj') -Raw
+$solution = Get-Content -LiteralPath (Join-Path $workspace 'drivers/audiorouter-virtual/AudioRouterVirtual.sln') -Raw
+foreach ($removed in @('savedata.cpp', 'micarraytopo.cpp', 'speakertopo.cpp')) {
+    if ($utilitiesProject.Contains($removed) -or $mainProject.Contains($removed) -or $solution.Contains($removed)) {
+        throw "sample source $removed must not be compiled into the release driver"
+    }
+}
+if ($solution.Contains('Source\Filters\Filters.vcxproj') -or $mainProject.Contains('Filters.lib')) {
+    throw 'the sample Filters static library must not be built or linked; its cable header tables stay in ..\Filters'
+}
+foreach ($path in @(
+        'Source/Utilities/savedata.cpp', 'Source/Utilities/savedata.h',
+        'Source/Filters/micarraytopo.cpp', 'Source/Filters/micarraytopo.h',
+        'Source/Filters/micarray1toptable.h', 'Source/Filters/micarraywavtable.h',
+        'Source/Filters/speakertopo.cpp', 'Source/Filters/speakertopo.h',
+        'Source/Filters/speakerwavtable.h', 'Source/Filters/speakerwavtable.h',
+        'Source/Filters/speakertoptable.h')) {
+    if (Test-Path -LiteralPath (Join-Path $workspace "drivers/audiorouter-virtual/$path")) {
+        throw "removed sample source is still present: $path"
+    }
+}
+$commonSource = Get-Content -LiteralPath (Join-Path $workspace 'drivers/audiorouter-virtual/Source/Main/common.cpp') -Raw
+foreach ($forbidden in @('CSaveData', 'InitializeWorkItems', 'DestroyWorkItems', 'savedata.h')) {
+    if ($commonSource.Contains($forbidden)) {
+        throw "adapter common must not reference the sample file writer: $forbidden"
+    }
+}
 if (-not $miniPairs.Contains('&DEVPKEY_KsAudio_PacketSize_Constraints2') -or
     $miniPairs.Contains('DEVPKEY_DeviceInterface_FriendlyName')) {
     throw 'wave interfaces must retain packet constraints without relying on ignored adapter friendly-name properties'
@@ -363,7 +394,10 @@ foreach ($required in @(
 # entries, so helper status opened the zero-extension control device in PortCls
 # and crashed the VM. Moving handlers alone must not intercept audio FDO IRPs.
 $portInit = $source.IndexOf('ntStatus =  PcInitializeAdapterDriver(')
-$controlPublish = $source.IndexOf('ntStatus = CreateBridgeControlDevice(DriverObject);')
+# Since the control device is published at StartDevice (not DriverEntry), the
+# creation call to compare against is StartDevice's. A check for the old
+# DriverEntry call site silently matched nothing (-1) and always threw.
+$controlPublish = $source.IndexOf('CreateBridgeControlDevice(DeviceObject->DriverObject)')
 foreach ($major in @('CREATE', 'CLEANUP', 'CLOSE', 'DEVICE_CONTROL')) {
     $registration = $source.IndexOf("DriverObject->MajorFunction[IRP_MJ_$major] = BridgeControl")
     if ($portInit -lt 0 -or $registration -le $portInit -or $controlPublish -le $registration) {
@@ -371,8 +405,13 @@ foreach ($major in @('CREATE', 'CLEANUP', 'CLOSE', 'DEVICE_CONTROL')) {
     }
 }
 foreach ($handler in @('BridgeControlCreateClose', 'BridgeControlDeviceControl')) {
-    $body = [regex]::Match($source, "(?s)NTSTATUS $handler\(_In_ PDEVICE_OBJECT DeviceObject, _In_ PIRP Irp\).*?\n\}").Value
-    if (-not $body.Contains('if (DeviceObject != g_BridgeControlDevice)') -or
+    # IRPs are completed by the handler, hence _Inout_ since the dispatch
+    # wrapper rewrite; the old _In_ pattern never matched and always threw.
+    $body = [regex]::Match($source, "(?s)NTSTATUS $handler\(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP Irp\).*?\n\}").Value
+    # Identity is resolved from the object (a deleted control device still
+    # receives CLEANUP/CLOSE), so the guard is IsBridgeControlDevice, not the
+    # old g_BridgeControlDevice pointer comparison.
+    if (-not $body.Contains('if (!IsBridgeControlDevice(DeviceObject))') -or
         -not $body.Contains('return PcDispatchIrp(DeviceObject, Irp);') -or
         $body.IndexOf('return PcDispatchIrp(DeviceObject, Irp);') -gt $body.IndexOf('CompleteBridgeIrp(')) {
         throw "$handler must forward audio device requests before bridge processing/completion"
@@ -457,7 +496,7 @@ if (-not $copyHelper.Contains('direction == AR_BRIDGE_DIRECTION_CAPTURE_SINK')) 
     throw 'capture endpoint consumer must read the capture-sink lease'
 }
 if (-not $source.Contains('AudioRouterValidateNextGeneration(') -or
-    -not $source.Contains('lease->LastGeneration = request->Generation;')) {
+    -not $source.Contains('AudioRouterRecordGeneration(&lease->LastGeneration, &lease->PriorGeneration, request->Generation);')) {
     throw 'bridge OPEN must reject reused generations and retain the last published generation'
 }
 $streamSource = Get-Content -LiteralPath (Join-Path $workspace 'drivers/audiorouter-virtual/Source/Main/minwavertstream.cpp') -Raw
@@ -513,7 +552,8 @@ foreach ($required in @(
         'InterlockedCompareExchange64',
         'generation == 0',
         'nextSequence == MAXULONGLONG',
-        'STATUS_DATA_ERROR',
+        'STATUS_DEVICE_NOT_READY',
+        'STATUS_DEVICE_BUSY',
         'STATUS_INTEGER_OVERFLOW',
         'ExReleaseRundownProtection')) {
     if (-not $publishHelper.Contains($required)) {
@@ -655,11 +695,11 @@ foreach ($required in @(
         'AudioRouterValidateBridgeQueryLength(',
         'AudioRouterValidateBridgeRequestLength(',
         'AudioRouterValidateBridgeOpenExtension(',
-        'InitializeBridgeViewHeader(mappedView);',
+        'InitializeBridgeViewHeader(mappedView, payloadOffset);',
         'AudioRouterRenderSlotAvailable(',
         'static_cast<UCHAR*>(view) + AR_BRIDGE_READER_SEQUENCE_OFFSET),')) {
     if (-not $source.Contains($required)) {
-        throw "bridge protocol 1.1 negotiation/counter invariant is missing: $required"
+        throw "bridge protocol negotiation/counter invariant is missing: $required"
     }
 }
 if (-not $writeBytesSource.Contains('while (writtenFrames < frames)')) {
@@ -711,14 +751,15 @@ if (-not $stream.Contains('static_cast<ULONGLONG>(hnsCurrentTime) < m_ullDmaTime
     $stream.Contains('static_cast<ULONGLONG>(ilQPC.QuadPart) < m_ullDmaTimeStamp')) {
     throw 'WaveRT position must compare converted 100ns time, never raw QPC ticks, to its timestamp'
 }
-if (-not $stream.Contains('ULONGLONG byteNumerator = static_cast<ULONGLONG>(m_ulDmaMovementRate)')) {
-    throw 'WaveRT DMA displacement arithmetic must widen before multiplication'
+# Frame-based displacement (AudioRouterAdvanceFrames): elapsed 100 ns units
+# are widened to ULONGLONG before the frame multiply, with the fractional
+# frame carried in m_ulFrameRemainder, and the byte result checked against
+# MAXULONG / nBlockAlign before the ULONG cast.
+if (-not $stream.Contains('AudioRouterAdvanceFrames(elapsedHns, sampleRate, &frameRemainder, &frames)') -or
+    -not $stream.Contains('frames > MAXULONG / m_pWfExt->Format.nBlockAlign')) {
+    throw 'WaveRT DMA displacement arithmetic must widen before multiplication and fail closed on overflow'
 }
-if (-not $stream.Contains('byteDisplacementWide > MAXULONG')) {
-    throw 'WaveRT DMA displacement must fail closed when it exceeds ULONG capacity'
-}
-if (-not $stream.Contains('AudioRouterFrameAlignedByteCount(') -or
-    -not $stream.Contains('byteNumerator % frameDenominator')) {
+if (-not $stream.Contains('m_ulFrameRemainder = static_cast<ULONG>(frameRemainder);')) {
     throw 'DMA updates must preserve fractional carry and never advance by partial sample frames'
 }
 if ($stream.Contains('m_ullLastDPCTimeStamp') -or $stream.Contains('m_hnsDPCTimeCarryForward') -or
@@ -734,7 +775,7 @@ if (-not $stream.Contains('AudioRouterSurvivingDmaWindow(') -or
 }
 $stopStart = $stream.IndexOf('case KSSTATE_STOP:')
 $stopSource = $stream.Substring($stopStart, $stream.IndexOf('case KSSTATE_ACQUIRE:', $stopStart) - $stopStart)
-foreach ($required in @('m_llLastNotifiedPacketCounter = 0', 'm_hnsElapsedTimeCarryForward = 0', 'm_byteDisplacementCarryForward = 0')) {
+foreach ($required in @('m_llLastNotifiedPacketCounter = 0', 'm_hnsElapsedTimeCarryForward = 0', 'm_ulFrameRemainder = 0')) {
     if (-not $stopSource.Contains($required)) { throw "STOP must reset the packet clock: $required" }
 }
 foreach ($required in @('generation != ExpectedGeneration', 'AudioRouterRenderSlotAvailable(nextSequence, readerSequence)',
@@ -825,8 +866,12 @@ if ($stream.Contains('m_SaveData') -or $stream.Contains('SetMaxWriteSize')) {
 if (-not $stream.Contains('static_cast<ULONGLONG>(RequestedSize_) * 10000000')) {
     throw 'WaveRT notification interval must be calculated in 100 ns units'
 }
-if (-not $stream.Contains('m_pDmaBuffer != NULL && m_pPortStream != NULL')) {
-    throw 'WaveRT buffer teardown must not dereference a missing PortCls stream owner'
+# R3: teardown detaches the DMA view under the position lock first
+# (DetachDmaBuffer), then frees the MDL only when the PortCls stream owner
+# that allocated it is still present.
+if (-not $stream.Contains('BYTE* dmaBuffer = DetachDmaBuffer();') -or
+    -not $stream.Contains('if (Mdl_ != NULL && m_pPortStream != NULL)')) {
+    throw 'WaveRT buffer teardown must detach under the position lock and never dereference a missing PortCls stream owner'
 }
 if (-not $stream.Contains('if (NotificationEvent_ == NULL)')) {
     throw 'WaveRT notification registration must reject a null event'
@@ -871,16 +916,19 @@ $commitBody = $stream.Substring($commitStart, $commitEnd - $commitStart)
 # The OS writes a packet before SetWritePacket: its slot provenance must be
 # recorded before progress consumes bytes, and admission (the documented
 # return code) must follow progress, all under one position lock.
+# The lock's early-exit re-check of the detached-buffer invariants (R3) owns
+# the one extra release; provenance, progress, admission and counter
+# publication all stay inside the single acquire region that ends at the
+# final release.
 $acquireOffset = $commitBody.IndexOf('KeAcquireSpinLock(')
 $recordOffset = $commitBody.IndexOf('m_RenderCommits.RecordWrite(')
 $progressOffset = $commitBody.IndexOf('UpdatePosition(')
 $admissionOffset = $commitBody.IndexOf('AudioRouterRenderCommitDelta(')
-$releaseOffset = $commitBody.IndexOf('KeReleaseSpinLock(')
+$releaseOffset = $commitBody.LastIndexOf('KeReleaseSpinLock(')
 if ($acquireOffset -lt 0 -or $recordOffset -le $acquireOffset -or $progressOffset -le $recordOffset -or
     $admissionOffset -le $progressOffset -or $releaseOffset -le $admissionOffset -or
     $commitBody.Contains('m_RenderCommits.Commit(') -or $commitBody.Contains('InvalidateSlot(') -or
-    ([regex]::Matches($commitBody, 'KeAcquireSpinLock\(').Count -ne 1) -or
-    ([regex]::Matches($commitBody, 'KeReleaseSpinLock\(').Count -ne 1)) {
+    ([regex]::Matches($commitBody, 'KeAcquireSpinLock\(').Count -ne 1)) {
     throw 'render slot provenance must be recorded before progress and admission under one position lock'
 }
 if (-not $commitBody.Contains('activity.PacketsLate = 1;') -or -not $commitBody.Contains('activity.PacketsOverrun = 1;') -or
@@ -892,7 +940,7 @@ if (-not $commitBody.Contains('activity.PacketsLate = 1;') -or -not $commitBody.
 if (-not $stream.Contains('m_RenderCommits.Contains(') -or
     -not $stream.Contains('if (!committed) { ++activity.UnderrunFrames; }') -or
     -not $stream.Contains('committed ? ReadBridgeSample(') -or
-    -not $stream.Contains('m_pWfExt) : 0.0;')) {
+    -not $stream.Contains('m_SampleEncoding) : 0.0;')) {
     throw 'render DMA must gate sample reads and count silence for missing packet commits'
 }
 
