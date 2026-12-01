@@ -20,8 +20,14 @@ constexpr DWORD kClose = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, F
 constexpr DWORD kHeartbeat = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_READ_DATA | FILE_WRITE_DATA);
 constexpr DWORD kQuery = CTL_CODE(FILE_DEVICE_UNKNOWN, 0x803, METHOD_BUFFERED, FILE_READ_DATA);
 // Protocol 1.1 (bridgeio.h): 128-byte shared header, float64 payload.
-constexpr DWORD kHeaderBytes = 128;
-constexpr DWORD kBytes = kHeaderBytes + 128 * 2 * sizeof(double);
+// Protocol 1.2 adds a 256-byte header for minor-2 leases (spec 17 §5.2);
+// a 1.2 driver still accepts minor-1 leases with the 128-byte layout.
+constexpr DWORD kPayloadBytes = 128 * 2 * sizeof(double);
+constexpr DWORD headerBytes(WORD minor) { return minor >= 2 ? 256 : 128; }
+constexpr DWORD layoutBytes(WORD minor) { return headerBytes(minor) + kPayloadBytes; }
+constexpr DWORD kBytes = layoutBytes(1);
+// Minor the loaded driver reports in QUERY (set once in wmain, before workers).
+WORD g_driverMinor = 1;
 constexpr DWORD kShortSectionBytes = 64;
 constexpr DWORD kPrefixBytes = 176;
 constexpr DWORD kDriverInfoBytes = 104;
@@ -42,23 +48,29 @@ static_assert(sizeof(Request) == 240, "bridge OPEN extension ABI drift");
 
 struct Stats { std::atomic<ULONGLONG> calls{0}, accepted{0}, rejected{0}, unexpected{0}, opened{0}, queried{0}; };
 struct SharedSection {
-    HANDLE handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kBytes, nullptr);
-    void* view = handle ? MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, kBytes) : nullptr;
+    DWORD bytes;
+    HANDLE handle;
+    void* view;
     ~SharedSection() { if (view) UnmapViewOfFile(view); if (handle) CloseHandle(handle); }
     SharedSection(const SharedSection&) = delete;
     SharedSection& operator=(const SharedSection&) = delete;
-    SharedSection() { if (view) ZeroMemory(view, kBytes); }
+    explicit SharedSection(DWORD size = kBytes)
+        : bytes(size),
+          handle(CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, size, nullptr)),
+          view(handle ? MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, size) : nullptr) {
+        if (view) ZeroMemory(view, bytes);
+    }
 };
 struct ShortSection {
     HANDLE handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kShortSectionBytes, nullptr);
     ~ShortSection() { if (handle) CloseHandle(handle); }
 };
-Request makeRequest(USHORT direction, HANDLE section, ULONGLONG generation) {
+Request makeRequest(USHORT direction, HANDLE section, ULONGLONG generation, WORD minor = 1) {
     Request value{};
-    value.major = 1; value.minor = 1; value.busBytes = 14;
+    value.major = 1; value.minor = minor; value.busBytes = 14;
     value.channels = 2; value.frames = 128; value.direction = direction;
     value.rate = 48000; value.leaseMs = 2000; value.generation = generation;
-    value.sectionHandle = reinterpret_cast<ULONG_PTR>(section); value.mappingBytes = kBytes;
+    value.sectionHandle = reinterpret_cast<ULONG_PTR>(section); value.mappingBytes = layoutBytes(minor);
     std::memcpy(value.busId, L"cable-a", 14);
     value.extensionBytes = 64; value.flags = 1;
     return value;
@@ -110,7 +122,10 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
         std::fprintf(stderr, "worker %u cannot open bridge: Win32 %lu\n", index, GetLastError());
         return;
     }
-    SharedSection section;
+    // On a 1.2 driver workers 2 and 3 lease the minor-2 layout, so both header
+    // sizes are fuzzed in both directions; on a 1.1 driver every worker uses minor 1.
+    const WORD minor = (g_driverMinor >= 2 && (index & 2)) ? 2 : 1;
+    SharedSection section(layoutBytes(minor));
     if (!section.handle || !section.view) {
         ++stats.unexpected;
         std::fprintf(stderr, "worker %u cannot create a section: Win32 %lu\n", index, GetLastError());
@@ -120,16 +135,16 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
     const ULONGLONG end = GetTickCount64() + static_cast<ULONGLONG>(seconds) * 1000;
     const USHORT direction = (index & 1) ? 2 : 1;
     ULONGLONG generation = (seed ^ (static_cast<ULONGLONG>(index + 1) << 32)) | 1;
-    Request current = makeRequest(direction, section.handle, generation);
+    Request current = makeRequest(direction, section.handle, generation, minor);
     invoke(device, kOpen, &current, sizeof(current), stats);
     ShortSection shortSection;
     if (shortSection.handle) {
         // Valid ABI/shape but a genuinely undersized section object: kernel
         // mapping must fail cleanly before it can publish the lease.
-        Request undersized = makeRequest(direction, shortSection.handle, generation + 1);
+        Request undersized = makeRequest(direction, shortSection.handle, generation + 1, minor);
         undersized.channels = 2; // valid prototype shape, larger than 64-byte section
         undersized.frames = 128;
-        undersized.mappingBytes = kHeaderBytes + undersized.channels * undersized.frames * sizeof(double);
+        undersized.mappingBytes = headerBytes(minor) + undersized.channels * undersized.frames * sizeof(double);
         invoke(device, kOpen, &undersized, sizeof(undersized), stats);
     }
     const DWORD lengths[] = { 0, 1, 23, 175, 176, 177, 239, 240, 241, 255, 4096 };
@@ -156,7 +171,11 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
             case 8: malformed.flags = 0; break;                            // no FLOAT64
             case 9: malformed.extensionReserved[random() % 14] = 1; break;
             case 10: malformed.extensionBytes = static_cast<DWORD>(random()); break;
-            case 11: malformed.minor = (random() & 1) ? 0 : 2; break;
+            case 11: { // unsupported minor, or the other minor with this layout's size
+                const WORD choices[] = { 0, static_cast<WORD>(g_driverMinor + 1), static_cast<WORD>(minor == 1 ? 2 : 1) };
+                malformed.minor = choices[random() % 3];
+                break;
+            }
             case 12: std::memcpy(malformed.busId, L"cable-z", 14); break;  // unknown cable
             case 13: std::memcpy(malformed.busId, L"cable-h", 14); break;  // likely not enabled
             case 14: bytes = kPrefixBytes; break;                          // prefix-only OPEN
@@ -171,11 +190,11 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
             ++stats.calls;
             if (DeviceIoControl(device, kQuery, nullptr, 0, out.data(), kDriverInfoBytes, &returned, nullptr)) {
                 ++stats.accepted; ++stats.queried;
-                WORD major = 0, minor = 0;
-                std::memcpy(&major, out.data(), 2); std::memcpy(&minor, out.data() + 2, 2);
-                if (returned != kDriverInfoBytes || major != 1 || minor != 1) {
+                WORD major = 0, reported = 0;
+                std::memcpy(&major, out.data(), 2); std::memcpy(&reported, out.data() + 2, 2);
+                if (returned != kDriverInfoBytes || major != 1 || reported != g_driverMinor) {
                     ++stats.unexpected;
-                    std::fprintf(stderr, "QUERY returned %lu bytes, protocol %u.%u\n", returned, major, minor);
+                    std::fprintf(stderr, "QUERY returned %lu bytes, protocol %u.%u (expected 1.%u)\n", returned, major, reported, g_driverMinor);
                 }
             } else if (expectedRejection(GetLastError())) { ++stats.rejected; } else { ++stats.unexpected; }
             const DWORD inBytes = static_cast<DWORD>(random() % 9);
@@ -219,12 +238,12 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
             invoke(device, kHeartbeat, &heartbeat, sizeof(heartbeat), stats);
             racingClose.join();
             generation += 2;
-            current = makeRequest(direction, section.handle, generation);
+            current = makeRequest(direction, section.handle, generation, minor);
             invoke(device, kOpen, &current, sizeof(current), stats);
             break;
         }
         case 6: { // Reusing one section for the other lease must conflict.
-            auto duplicate = makeRequest(direction == 1 ? 2 : 1, section.handle, generation + 1);
+            auto duplicate = makeRequest(direction == 1 ? 2 : 1, section.handle, generation + 1, minor);
             invoke(device, kOpen, &duplicate, sizeof(duplicate), stats);
             break;
         }
@@ -233,7 +252,7 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
             if (random() & 1) heartbeat.generation ^= 0x1000000000000000ULL;
             invoke(device, kHeartbeat, &heartbeat, sizeof(heartbeat), stats);
             if ((random() & 0x7ff) == 0) {
-                generation += 2; current = makeRequest(direction, section.handle, generation);
+                generation += 2; current = makeRequest(direction, section.handle, generation, minor);
                 invoke(device, kOpen, &current, sizeof(current), stats);
             }
             break;
@@ -337,7 +356,23 @@ int wmain(int argc, wchar_t** argv) {
         else if (!wcscmp(argv[i - 1], L"--seed")) seed = value;
         else { std::fwprintf(stderr, L"Usage: m03-bridge-fuzz.exe [--seconds 1800] [--seed N] [--workers 4]\n       m03-bridge-fuzz.exe --probe-io\n       m03-bridge-fuzz.exe --probe-stale-open \"<device restart command>\"\n"); return 2; }
     }
-    std::wprintf(L"Bridge IOCTL fuzz seconds=%lu workers=%u seed=%llu. Run only in the test VM with Driver Verifier enabled.\n", seconds, workers, seed);
+    // A 1.2 driver reports minor 2 in QUERY; fuzz both layouts against it.
+    if (HANDLE probe = openBridge(); probe != INVALID_HANDLE_VALUE) {
+        std::array<BYTE, kDriverInfoBytes> info{};
+        DWORD bytes = 0;
+        if (DeviceIoControl(probe, kQuery, nullptr, 0, info.data(), kDriverInfoBytes, &bytes, nullptr) && bytes == kDriverInfoBytes) {
+            WORD major = 0, reported = 0;
+            std::memcpy(&major, info.data(), 2); std::memcpy(&reported, info.data() + 2, 2);
+            if (major != 1 || reported < 1 || reported > 2) {
+                std::fwprintf(stderr, L"unsupported driver protocol %u.%u\n", major, reported);
+                CloseHandle(probe);
+                return 1;
+            }
+            g_driverMinor = reported;
+        }
+        CloseHandle(probe);
+    }
+    std::wprintf(L"Bridge IOCTL fuzz seconds=%lu workers=%u seed=%llu driver protocol 1.%u. Run only in the test VM with Driver Verifier enabled.\n", seconds, workers, seed, g_driverMinor);
     Stats stats;
     std::vector<std::thread> threads;
     for (unsigned i = 0; i < workers; ++i) threads.emplace_back(runWorker, seconds, seed, i, std::ref(stats));
