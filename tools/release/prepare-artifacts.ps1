@@ -281,8 +281,27 @@ try {
     if ($PerUserMsi -and [string]::IsNullOrWhiteSpace($updaterKey)) {
         Write-Warning 'tauri.conf.json has no updater public key: this MSI cannot update itself and no latest.json is published.'
     } elseif ($PerUserMsi) {
+        # CI passes the key in TAURI_SIGNING_PRIVATE_KEY(_PASSWORD). A local
+        # release reads the owner's key store instead (default
+        # %USERPROFILE%\.audiorouter-signing, see docs/operations/distribution.md),
+        # so every release signs its feed without extra steps.
+        $loadedKeyFromStore = $false
         if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
-            throw 'TAURI_SIGNING_PRIVATE_KEY (and its password) is required to sign the in-app update feed.'
+            $keyStore = if ([string]::IsNullOrWhiteSpace($env:AUDIOROUTER_UPDATER_KEY_DIR)) {
+                Join-Path $env:USERPROFILE '.audiorouter-signing'
+            } else { $env:AUDIOROUTER_UPDATER_KEY_DIR }
+            $storedKey = Join-Path $keyStore 'audiorouter-updater.key'
+            $storedPassword = Join-Path $keyStore 'updater-key-password.txt'
+            $storedPublic = Join-Path $keyStore 'audiorouter-updater.key.pub'
+            if (-not (Test-Path -LiteralPath $storedKey -PathType Leaf) -or -not (Test-Path -LiteralPath $storedPassword -PathType Leaf)) {
+                throw "The in-app update feed needs the updater signing key: set TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD, or keep audiorouter-updater.key and updater-key-password.txt in $keyStore."
+            }
+            if ((Test-Path -LiteralPath $storedPublic -PathType Leaf) -and ([IO.File]::ReadAllText($storedPublic).Trim() -cne $updaterKey.Trim())) {
+                throw "The key in $keyStore is not the one tauri.conf.json trusts (plugins.updater.pubkey)."
+            }
+            $env:TAURI_SIGNING_PRIVATE_KEY = [IO.File]::ReadAllText($storedKey).Trim()
+            $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [IO.File]::ReadAllText($storedPassword).Trim()
+            $loadedKeyFromStore = $true
         }
         $feedTag = "v$appVersion"
         if (-not [string]::IsNullOrWhiteSpace($ReleaseTag) -and $ReleaseTag -cne $feedTag) {
@@ -302,6 +321,9 @@ try {
             if ($LASTEXITCODE -ne 0) { throw 'The in-app update feed did not verify against the configured public key.' }
         } finally {
             Remove-Item -LiteralPath $signatureWork -Recurse -Force -ErrorAction SilentlyContinue
+            if ($loadedKeyFromStore) {
+                Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
+            }
         }
         $inAppUpdate = $true
     }
