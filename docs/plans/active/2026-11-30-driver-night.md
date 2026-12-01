@@ -135,3 +135,22 @@ depend on it. Rollback: revert `7ad1078e9`. The VM returns to
   2-minute watch). Short fuzz windows survived NEM better on 11-29. Pool
   then runs for the remaining time. `stage3-1130.ps1` is now parameterized
   (`-FirstBlocks repro`, `-Budget 1`).
+- 02:16 PST: repro block PASS on 0.2.9 with Driver Verifier.
+  - Four boots, each with a 600 s IOCTL fuzz under Verifier. Every run
+    reported no crash, `unexpected=0`, and exercised leases.
+  - Per run: 8.6M–9.9M calls, 1,209–1,295 successful OPENs, and
+    610k–706k QUERYs.
+  - The fuzzer counts a QUERY as unexpected unless it reports the minor
+    read at start. With zero unexpected results across about 2.6M QUERYs,
+    it ran in 1.2 mode, so workers 2 and 3 used minor-2 leases on 256-byte
+    sections.
+  - Stall watches: longest gap 5.9–7.5 s. No bugcheck event and no dump.
+    Verifier off, removal, and quieting restore passed. No silence reset.
+  - Host load is REVIEW, "host starvation", only because available memory
+    was about 4.3 GB, under the 6 GB rule, with the other VM running.
+    Non-VM CPU averaged 0.7 %.
+  - Archive `results-20261201-0108-repro\stage-a-round2-20261201-021403.zip`,
+    SHA-256 `b308711d…7ff1a`. This is the first Verifier fuzz of the 1.2
+    OPEN/QUERY paths. It is VM evidence toward SEC-08, not the full
+    30-minute two-round gate.
+- 02:16 PST: pool block started (628 min, d3v PID 31468, hard stop 13:35).
