@@ -334,12 +334,39 @@ high-contrast header).
    The public key is in `plugins.updater.pubkey`. Both repository secrets are
    set. The owner must keep an offline backup of the key and its password:
    GitHub secrets cannot be read back.
-2. VirtualBox A-to-B qualification. Build two MSI builds with the
-   `update-test-feed` feature and a test key, served from a host feed. Check
-   that A downloads B, verifies it and restarts into B with the database
-   preserved and no reboot prompt. Check the refusal while an MCP CLI runs,
-   and a tampered feed. Also confirm that `AUTOLAUNCHAPP` fires on a major
-   upgrade of the transformed WiX source.
+2. (Mostly done 2026-12-01, VirtualBox `AR-MSI-035-Qualification`, standard
+   user, evidence in
+   [2026-12-01-msi-update-ab](evidence/2026-12-01-msi-update-ab/).)
+   - **Builds.** B is the real 0.0.35 per-user MSI. It was signed from the key
+     store with `--app-version`, and `verify-artifacts` passed (MSI sha256
+     `e94041a9…0de51`). A is a 0.0.34 build from the unpushed, never-merge
+     branch `test/update-a-0.0.34`. That branch turns on `update-test-feed` and
+     `dangerousInsecureTransportProtocol` so A can read the host's http feed
+     (item 6). The release config is unchanged.
+   - **Download.** A's own daily check found v0.0.35 on the host feed,
+     downloaded it, and accepted the version-bound signature with
+     `requireSignedVersion` on (`feed-requests.log`).
+   - **Install.** Pressing "Restart to update" in the header did the full
+     update. 0.0.34 stopped its backend (`system.quit` logged "stopped") and
+     closed. msiexec installed B and reopened 0.0.35 by itself, so
+     `AUTOLAUNCHAPP` fires, and there was no reboot prompt. The "Clean up my
+     mic" route survived and the staged MSI was pruned. This ran twice. The
+     route also survived an MSI uninstall and reinstall.
+   - **Tampered feed.** With the MSI's last byte flipped, the update ended in
+     `failed/download` and nothing was staged.
+   - **Busy refusal.** A copy of `ping.exe` running from the install folder
+     stood in for another AudioRouter program. The header showed "Update not
+     installed: close these AudioRouter programs first…" naming it, and
+     nothing was installed. The shell log shows `shell.updateInstall`
+     `notInstalled`, no `system.quit`, and the backend answering afterwards.
+   - **Not qualified.**
+     - A real AudioRouter program (MCP CLI, plugin worker) as the holder. In
+       this harness each one exits at once when no client is attached.
+     - How long the refusal takes on a responsive machine. The guest was
+       CPU-starved, and the refusal took about 2 minutes. The UI's "Status
+       unavailable" during that run came from stale polls (`staleSnapshot`),
+       not from the update path.
+     - A feed served over https.
 3. (Done 2026-11-30, see "Header and panel layout" above.)
 4. After the first updater-enabled MSI is published, update the site download
    FAQ (en, fr, zh-Hans), which still says the app never downloads anything.
@@ -351,8 +378,9 @@ high-contrast header).
    fails within about a second ("Wrong password for that key") and does not
    wait for input. The store's refusal of a mismatched `.pub` has not been
    exercised.
-6. The VM feed must be served over https, or the test build needs
-   `dangerousInsecureTransportProtocol` merged into its updater config.
+6. (Done 2026-12-01.) The VM's test build A turned on
+   `dangerousInsecureTransportProtocol` in the test-only branch, never in the
+   release config.
 
 **Known limit: downloads need the window.** The daily check runs in the
 page, so a download starts only while the editor window is open. Downloads
@@ -371,5 +399,8 @@ can upload a release asset.
 release's `latest.json`. Copies fall back to the notice. Users can reinstall
 the previous MSI from its release page.
 
-**Next action.** The owner generates the key. Then run the VM A-to-B
-qualification.
+**Next action.** The owner backs up the signing key and its password
+offline. Then run `manual-release.yml` once with the repository secrets, to
+qualify the CI signing path. Before the first updater-enabled release,
+optionally repeat the busy refusal with a real AudioRouter program as the
+holder.
