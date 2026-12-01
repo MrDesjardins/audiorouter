@@ -195,6 +195,66 @@ existing path until the candidate passes. A missing WebView2 runtime should
 produce an actionable prerequisite message. Roll back via MSI uninstall and
 the previous installer with the preserved database backup.
 
+The 0.0.35 app-only MSI from `fc2d033e439d1db861ba70b9c2dc87982ece9c19`
+passed artifact verification. Its SHA-256 is
+`91aa8e349584780dd9b51d3fb8060f976565b8b5f40803f55638a0109aa573e4`.
+On VirtualBox guest `AR-MSI-035-Qualification` (Windows 11 build 26300,
+unchanged), Edge downloaded the package from the host test server with
+`ZoneId=3`. Edge displayed an uncommon-download warning. Defender engine
+`1.1.26110.3` with definitions `1.463.549.0` logged no detection or
+quarantine during download, standard-user installation, first launch, or
+uninstall. AudioRouter opened to the first-run route picker and identified
+itself as 0.0.35. Uninstall, reinstall, and repair returned exit code 0.
+Uninstall removed the shell binary and all three operations preserved the
+database hash. Screenshots and the runtime-absent MSI log are in
+[2026-11-30-msi-0.0.35](evidence/2026-11-30-msi-0.0.35/).
+
+On `AR-MSI-035-WebViewAbsent`, an offline clone of the known runtime-absent
+snapshot on the same Windows build, the identical MSI exited 1603 from
+`LaunchConditions`. The MSI log directed the user to the official Evergreen
+Runtime page. No app shell was installed. This was a silent installer run.
+The installed CLI returned exit code 0 from `status` on the runtime-present
+guest after repair.
+
+PR #218 tracks implementation and CI. Keep the exact tested artifact for
+the draft after CI and merge. Do not rebuild and assume the resulting MSI
+has the same Defender result. The default-branch ancestry of the reviewed
+source revision, draft asset hash, and GitHub-origin Defender result are
+recorded below. The prior migration
+and rollback trial used the 0.0.34 MSI prototype. The same lifecycle now
+passed with the exact 0.0.35 MSI and the retained 0.0.32 NSIS package. Both
+versions displayed the saved Compressor node on the canvas. A raw copy of
+the SQLite file let newer WAL state replay or missed the saved route. The
+successful rollback used the 0.0.32 CLI to make a validated backup before
+upgrading. After MSI uninstall, the test moved the newer database and its
+matching WAL/SHM out of the way while the app was stopped, restored the
+validated backup to an empty destination with the older CLI, and relaunched
+0.0.32. Defender reported zero detection or quarantine events during these
+steps. See `msi035-new-saved-route.png` and `msi035-rollback-route.png` in the same
+evidence folder.
+
+PR #218 passed CI and merged. The `v0.0.35` tag identifies the exact
+reviewed source commit on `main`. A draft prerelease is staged on GitHub.
+All 15 GitHub asset digests matched the local files, including the exact
+MSI tested in VirtualBox. Edge fetched the MSI from
+`release-assets.githubusercontent.com` through the draft asset URL. The
+download matched the local SHA-256, kept `ZoneId=3`, and showed an
+uncommon-download warning. The standard user installed it and launched
+the saved route from the setup wizard. Defender logged zero 1116/1117
+events from download through launch. Windows stayed on build 26300.
+Screenshots: `msi035-github-downloads2.png`, `msi035-github-installed.png`,
+and `msi035-github-launched.png`.
+
+Published [v0.0.35](https://github.com/MrDesjardins/audiorouter/releases/tag/v0.0.35)
+as a public app-only prerelease at the owner's request. The unauthenticated
+GitHub feed lists the release and its MSI. The unauthenticated public MSI
+download matches the VirtualBox-tested hash. The 25 updater tests pass.
+Running the tagged update selector against the public feed confirmed that
+0.0.35 reports current and that its MSI-aware selector finds the release
+when given an older version. Test entries for a future release verified both
+MSI and EXE support. The 0.0.34 selector skips the MSI-only release because
+it requires an EXE. The release notes document the one-time manual upgrade.
+
 ### In-app MSI update with background download (owner decision 2026-11-30)
 
 **Decision.** The owner chose to keep the per-user MSI and make updates
@@ -383,8 +443,9 @@ high-contrast header).
        request.
      - A feed served over https.
 3. (Done 2026-11-30, see "Header and panel layout" above.)
-4. After the first updater-enabled MSI is published, update the site download
-   FAQ (en, fr, zh-Hans), which still says the app never downloads anything.
+4. (Done on `release/v0.0.36`.) The site download FAQ (en, fr, zh-Hans) now
+   says what the updater does. It no longer says that the app never downloads
+   anything.
 5. (Done 2026-12-01.) A local `prepare-artifacts.ps1 -AppOnly -PerUserMsi`
    ran with no `TAURI_SIGNING_*` variables set. It loaded the key from the
    store and signed the final MSI. It wrote `latest.json`, and
@@ -419,3 +480,40 @@ offline. Then run `manual-release.yml` once with the repository secrets, to
 qualify the CI signing path. Before the first updater-enabled release,
 optionally repeat the busy refusal with a real AudioRouter program as the
 holder.
+
+### 0.0.36 release, the first that updates itself (owner request 2026-12-01)
+
+The owner asked for every MSI change on `main` and for a release that uses
+the in-app update. 0.0.35 shipped before #219, so 0.0.36 is the first build
+with the updater. It publishes `latest.json` and a version-bound `.sig`. Users
+install it by hand once, and the first in-app update happens at 0.0.37.
+
+- **Branch `release/v0.0.36`.**
+  - The uncommitted 0.0.35 release records from the main checkout are
+    ported, with their screenshots in
+    [2026-11-30-msi-0.0.35](evidence/2026-11-30-msi-0.0.35/).
+  - The release notes now have 0.0.35 and 0.0.36 entries.
+  - The site FAQ wording is fixed.
+  - The workspace version is bumped to 0.0.36, changing only `audiorouter-*`
+    lock entries.
+- **Release steps.** After the PR merges, tag the merge commit `v0.0.36`.
+  Build the draft from a clean worktree at that tag with
+  `create-draft-release.ps1 -AppOnly -PerUserMsi`. This is the local path
+  tested on 2026-12-01. The CI workflow last failed on 2026-11-20, for a cause
+  not yet found.
+- **Draft checks.**
+  - `verify-artifacts` passes.
+  - `update-feed check` passes, with the signature bound to 0.0.36.
+  - The MSI marker is present.
+  - The embedded UI is newer than the last UI change.
+  - The GitHub asset digests match the local files.
+  - VirtualBox: a standard user installs from the GitHub download with
+    Defender on.
+- **Publishing** waits for the owner.
+- **After publishing:**
+  - fetch the public `latest.json` and `.sig` over https and check them
+    against the configured key;
+  - confirm that an installed 0.0.36 reports itself current.
+- **Rollback.** Delete `latest.json` from the release. Installed copies then
+  fall back to the notice. Unpublish the release if needed. 0.0.35 stays
+  available.
