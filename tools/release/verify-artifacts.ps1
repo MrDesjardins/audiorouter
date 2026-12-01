@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string]$ManifestPath
+    [string]$ManifestPath,
+    # Tests only: the updater public key to check latest.json against.
+    # Releases use plugins.updater.pubkey from src-tauri/tauri.conf.json.
+    [string]$UpdaterPublicKey
 )
 
 $ErrorActionPreference = "Stop"
@@ -147,10 +150,34 @@ if ($includesDriver) {
 if ($manifest.PSObject.Properties.Name -contains "includesDriver") {
     $requiredArtifacts += @("tunnel-client-runtime-LICENSE.txt", "tunnel-client-runtime-NOTICE.txt", "tunnel-client-runtime-licenses.txt", "tunnel-client-runtime.spdx.json")
 }
+$inAppUpdate = $false
+if ($manifest.PSObject.Properties.Name -contains "inAppUpdate") {
+    if ($manifest.inAppUpdate -isnot [bool]) { throw "inAppUpdate must be a boolean" }
+    $inAppUpdate = $manifest.inAppUpdate
+}
+if ($inAppUpdate -and $installerType -cne 'msi') { throw "only the per-user MSI updates in the app" }
+if ($inAppUpdate) {
+    $requiredArtifacts += "latest.json"
+} elseif ($names.Contains("latest.json")) {
+    throw "release contains latest.json but does not declare an in-app update"
+}
 foreach ($required in $requiredArtifacts) {
     if (-not $names.Contains($required)) {
         throw "release manifest is missing required artifact: $required"
     }
+}
+if ($inAppUpdate) {
+    # The feed must name this release's MSI only and carry a signature of
+    # its exact bytes by the key compiled into the app.
+    $updaterKey = $UpdaterPublicKey
+    if ([string]::IsNullOrWhiteSpace($updaterKey)) {
+        $workspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
+        $shellConfig = Get-Content -LiteralPath (Join-Path $workspaceRoot "src-tauri/tauri.conf.json") -Raw | ConvertFrom-Json
+        $updaterKey = [string]$shellConfig.plugins.updater.pubkey
+    }
+    if ([string]::IsNullOrWhiteSpace($updaterKey)) { throw "in-app update declared but tauri.conf.json has no updater public key" }
+    & node.exe (Join-Path $PSScriptRoot "update-feed.mjs") check $updaterKey (Join-Path $root $installer) (Join-Path $root "latest.json") "v$($manifest.version)"
+    if ($LASTEXITCODE -ne 0) { throw "latest.json does not verify for this release" }
 }
 
 $checksumPath = Join-Path $root "SHA256SUMS.txt"

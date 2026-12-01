@@ -64,6 +64,12 @@ const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
   // New with the Donate button (2026-11-29): the browser did not open, so the
   // user must notice the address in the message; it is not an audio failure.
   "topbar.donationUnavailable": "warning",
+  // New with Restart to update (2026-11-30): like a refused Quit, nothing was
+  // installed and the user must act (close a program, retry), so they stay
+  // until dismissed even though "Update not installed" matches no old rule.
+  "updates.restartBusyMessage": "error",
+  "updates.restartRefusedMessage": "error",
+  "updates.restartUnresponsiveMessage": "error",
 };
 
 /**
