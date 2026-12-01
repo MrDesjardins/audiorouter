@@ -352,20 +352,35 @@ high-contrast header).
      `AUTOLAUNCHAPP` fires, and there was no reboot prompt. The "Clean up my
      mic" route survived and the staged MSI was pruned. This ran twice. The
      route also survived an MSI uninstall and reinstall.
+   - **Clean start after an update.** After each clean update, 0.0.35 started
+     with no `shell.previousProcessInterrupted` and its audio service running
+     (`guest-shell.jsonl`: pid 6388 after the quit at …5494265, pid 10212
+     after …5866288). The third update (pid 4072) started in safe mode. It
+     inherited that from 0.0.34 pid 1604, which was in safe mode before the
+     update.
+   - **Why some 0.0.34 starts were interrupted.** Every 0.0.34 start logged
+     as interrupted, and the safe-mode entries that followed, came from the
+     harness forcing 0.0.34 back on. It killed the running app and
+     reinstalled the old MSI. None of them followed an in-app update.
    - **Tampered feed.** With the MSI's last byte flipped, the update ended in
      `failed/download` and nothing was staged.
    - **Busy refusal.** A copy of `ping.exe` running from the install folder
      stood in for another AudioRouter program. The header showed "Update not
      installed: close these AudioRouter programs first…" naming it, and
      nothing was installed. The shell log shows `shell.updateInstall`
-     `notInstalled`, no `system.quit`, and the backend answering afterwards.
+     `notInstalled` (…6639781) and no `system.quit`. Requests then failed
+     with `transportError` for about 8 minutes, in the CPU-starved guest.
+     After that the same backend answered `sessions.get` (…7117795), so the
+     refusal did not stop it.
    - **Not qualified.**
      - A real AudioRouter program (MCP CLI, plugin worker) as the holder. In
        this harness each one exits at once when no client is attached.
      - How long the refusal takes on a responsive machine. The guest was
        CPU-starved, and the refusal took about 2 minutes. The UI's "Status
        unavailable" during that run came from stale polls (`staleSnapshot`),
-       not from the update path.
+       not from the update path. An `events.subscribe` `transportError` at
+       …6464447 shows this. It came about 3 minutes before the update
+       request.
      - A feed served over https.
 3. (Done 2026-11-30, see "Header and panel layout" above.)
 4. After the first updater-enabled MSI is published, update the site download
