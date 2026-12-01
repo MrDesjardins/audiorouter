@@ -315,7 +315,9 @@ try {
         try {
             $signedCopy = Join-Path $signatureWork $installerName
             Copy-Item -LiteralPath (Join-Path $output $installerName) -Destination $signedCopy
-            & $tauriCli signer sign $signedCopy
+            # --app-version binds the signature to this version; the app sets
+            # requireSignedVersion, so an unbound signature would never install.
+            & $tauriCli signer sign --app-version $appVersion $signedCopy
             if ($LASTEXITCODE -ne 0) { throw "Signing the in-app update failed with exit code $LASTEXITCODE" }
             & node.exe (Join-Path $PSScriptRoot 'update-feed.mjs') write $updaterKey (Join-Path $output $installerName) "$signedCopy.sig" $feedTag (Join-Path $output 'latest.json')
             if ($LASTEXITCODE -ne 0) { throw 'The in-app update feed did not verify against the configured public key.' }

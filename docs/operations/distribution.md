@@ -111,7 +111,14 @@ and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, repository secrets in the manual
 release workflow) and writes `latest.json` with `tools/release/update-feed.mjs`.
 The feed lists only `windows-x86_64-msi` and this release's MSI asset URL.
 `verify-artifacts.ps1` checks the signature against the configured key before
-the draft is created. Upload `latest.json` with the MSI; the app reads
+the draft is created. On the owner's PC the key needs no setup per release:
+when those variables are not set, `prepare-artifacts.ps1` reads
+`audiorouter-updater.key` and `updater-key-password.txt` from
+`%USERPROFILE%\.audiorouter-signing` (or `AUDIOROUTER_UPDATER_KEY_DIR`). It
+refuses that store if its `audiorouter-updater.key.pub` is not the trusted
+key. The key was created on 2026-12-01, and the same key and password are
+stored as the repository secrets. The manual release workflow builds the
+per-user MSI by default. Upload `latest.json` with the MSI; the app reads
 `releases/download/<tag>/latest.json`, so withdrawing a bad release means
 deleting its `latest.json` asset. With no key configured, the MSI is built
 without a feed and stays notice-only. Keep the private key and its password

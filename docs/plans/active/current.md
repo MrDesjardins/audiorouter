@@ -327,10 +327,13 @@ The screenshots were reviewed (fr failure text, light ready panel,
 high-contrast header).
 
 **Not yet run (blocks calling it done):**
-1. Owner: generate the real key (`npm --prefix ui exec tauri signer generate
-   -- -w <offline path>`). Put the public key in `plugins.updater.pubkey` and
-   add both repository secrets. Until then, builds report "no key" and stay
-   notice-only.
+1. (Done 2026-12-01.) The updater key was generated with `tauri signer
+   generate --ci`. It lives in `%USERPROFILE%\.audiorouter-signing`
+   (`audiorouter-updater.key`, `updater-key-password.txt`,
+   `audiorouter-updater.key.pub`), which only the owner's account can read.
+   The public key is in `plugins.updater.pubkey`. Both repository secrets are
+   set. The owner must keep an offline backup of the key and its password:
+   GitHub secrets cannot be read back.
 2. VirtualBox A-to-B qualification. Build two MSI builds with the
    `update-test-feed` feature and a test key, served from a host feed. Check
    that A downloads B, verifies it and restarts into B with the database
@@ -340,9 +343,14 @@ high-contrast header).
 3. (Done 2026-11-30, see "Header and panel layout" above.)
 4. After the first updater-enabled MSI is published, update the site download
    FAQ (en, fr, zh-Hans), which still says the app never downloads anything.
-5. The signing block in `prepare-artifacts.ps1` (`tauri signer sign` plus
-   `update-feed.mjs write`) has not run with a real key. Check that a
-   missing or wrong password fails the release rather than waiting for input.
+5. (Done 2026-12-01.) A local `prepare-artifacts.ps1 -AppOnly -PerUserMsi`
+   ran with no `TAURI_SIGNING_*` variables set. It loaded the key from the
+   store and signed the final MSI. It wrote `latest.json`, and
+   `update-feed.mjs check` and `verify-artifacts.ps1` passed on the output.
+   The MSI's exe carries the `MSI` bundle marker. A wrong or missing password
+   fails within about a second ("Wrong password for that key") and does not
+   wait for input. The store's refusal of a mismatched `.pub` has not been
+   exercised.
 6. The VM feed must be served over https, or the test build needs
    `dangerousInsecureTransportProtocol` merged into its updater config.
 
@@ -350,10 +358,14 @@ high-contrast header).
 page, so a download starts only while the editor window is open. Downloads
 do not run while the app sits in the tray with the window closed.
 
-**Known limit.** Tauri CLI 2.12.4 does not write the version into the
-signature's trusted comment, so `requireSignedVersion` stays off. The shell
-instead requires the feed's version to equal the requested tag. Only the
-repository owner can upload a release asset.
+**Version-bound signatures (2026-12-01).** Tauri CLI 2.12.4 writes the
+version into the signed trusted comment when given `--app-version`.
+`prepare-artifacts.ps1` passes it, and `plugins.updater.requireSignedVersion`
+is on, so the updater refuses a signature that names no version or another
+version. This stops a feed from pairing a new version number with an older
+signed MSI. `update-feed.mjs check` enforces the same rule, and the fixtures
+include unversioned and wrong-version signatures. Only the repository owner
+can upload a release asset.
 
 **Rollback.** Remove the `plugins.updater.pubkey` value, or delete a
 release's `latest.json`. Copies fall back to the notice. Users can reinstall

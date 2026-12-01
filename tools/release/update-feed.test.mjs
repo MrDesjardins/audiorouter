@@ -1,6 +1,7 @@
 // node --test tools/release/update-feed.test.mjs
 // Fixtures: a throwaway test key (public half only) and a file signed with it
-// by `tauri signer sign` (Tauri CLI 2.12.4). Never the release key.
+// by `tauri signer sign --app-version 9.9.9` (Tauri CLI 2.12.4), plus the
+// same file signed with no version and for 9.9.8. Never the release key.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, copyFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -58,6 +59,22 @@ test("a feed that would reach NSIS installs, another release or other bytes is r
   assert.throws(
     () => checkFeed(good(), { tag: "v9.9.9", publicKey: otherKey, msiBytes: msi }),
     /different key/,
+  );
+});
+
+test("the signature must be bound to the feed's version (requireSignedVersion)", () => {
+  const signedFor = (file) => buildFeed({ tag: "v9.9.9", signature: readFileSync(join(fixtures, file), "utf8") });
+  // Signed with `--app-version 9.9.9`: accepted.
+  checkFeed(signedFor(`${msiName}.sig`), { tag: "v9.9.9", publicKey: testKey, msiBytes: msi });
+  // Same bytes and key, but no version in the signature: the app would refuse it.
+  assert.throws(
+    () => checkFeed(signedFor(`${msiName}.unversioned.sig`), { tag: "v9.9.9", publicKey: testKey, msiBytes: msi }),
+    /not bound to a version/,
+  );
+  // Signed for 9.9.8, announced as 9.9.9: a replayed older release.
+  assert.throws(
+    () => checkFeed(signedFor(`${msiName}.wrong-version.sig`), { tag: "v9.9.9", publicKey: testKey, msiBytes: msi }),
+    /for version 9\.9\.8/,
   );
 });
 

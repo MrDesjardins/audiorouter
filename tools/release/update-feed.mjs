@@ -116,7 +116,20 @@ export function checkFeed(feed, { tag, publicKey, msiBytes }) {
   const entry = feed.platforms[MSI_TARGET];
   const expectedUrl = `${REPOSITORY_DOWNLOADS}${tag}/AudioRouter_${version}_x64.msi`;
   if (entry.url !== expectedUrl) throw new Error(`feed URL must be ${expectedUrl}`);
-  verifyMinisign(publicKey, msiBytes, entry.signature);
+  const parsed = verifyMinisign(publicKey, msiBytes, entry.signature);
+  // The app sets requireSignedVersion: the signed trusted comment must name
+  // this version (`tauri signer sign --app-version`), as the updater checks.
+  const signed = signedVersion(parsed.trustedComment);
+  if (signed === null) throw new Error("signature is not bound to a version (sign with --app-version)");
+  if (signed !== version) throw new Error(`signature is for version ${signed}, not ${version}`);
+}
+
+/** The `version:` field of a verified trusted comment, as tauri-plugin-updater reads it. */
+export function signedVersion(trustedComment) {
+  const field = String(trustedComment)
+    .split("\t")
+    .find((part) => part.startsWith("version:"));
+  return field === undefined ? null : field.slice("version:".length).replace(/^v/, "");
 }
 
 function main(argv) {

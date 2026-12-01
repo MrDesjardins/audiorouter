@@ -14,7 +14,7 @@ on:
       per_user_msi:
         description: Build the app-only per-user MSI
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
