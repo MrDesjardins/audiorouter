@@ -63,6 +63,14 @@ describe("update check", () => {
     expect(newestUpdate(releases, "0.0.8", { channel: "stable" })?.version).toBe("0.0.10");
   });
 
+  it("finds an MSI release only when the filename matches the tag", () => {
+    const releases = [
+      { tag_name: "v0.0.36", assets: [{ name: "AudioRouter_0.0.35_x64.msi" }] },
+      { tag_name: "v0.0.35", assets: [{ name: "AudioRouter_0.0.35_x64.msi" }] },
+    ];
+    expect(newestUpdate(releases, "0.0.34")?.version).toBe("0.0.35");
+  });
+
   it("looks at the newest releases first and only keeps the first page", () => {
     const dated = (version: string, day: number) => ({
       tag_name: `v0.0.${version}`,

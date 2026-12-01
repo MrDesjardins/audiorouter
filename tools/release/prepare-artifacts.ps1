@@ -4,7 +4,8 @@ param(
     [string]$OutputDirectory,
     [string]$ReleaseTag,
     [string]$DriverPackage = $env:AUDIOROUTER_SIGNED_DRIVER_PACKAGE,
-    [switch]$AppOnly
+    [switch]$AppOnly,
+    [switch]$PerUserMsi
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,6 +14,7 @@ $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (-not $AppOnly -and [string]::IsNullOrWhiteSpace($DriverPackage)) {
     throw "Set AUDIOROUTER_SIGNED_DRIVER_PACKAGE to the Microsoft-signed Partner Center driver payload directory."
 }
+if ($PerUserMsi -and -not $AppOnly) { throw 'The per-user MSI is app-only.' }
 $driverInput = if ($AppOnly) { $null } else { [IO.Path]::GetFullPath($DriverPackage) }
 $driverStage = Join-Path $workspace "target/release/driver"
 $driverStageCreated = $false
@@ -55,7 +57,8 @@ function Assert-NoReparsePath {
 }
 
 Push-Location $workspace
-$bundleRoot = Join-Path $workspace "src-tauri/target/release/bundle/nsis"
+$bundleType = if ($PerUserMsi) { 'msi' } else { 'nsis' }
+$bundleRoot = Join-Path $workspace "src-tauri/target/release/bundle/$bundleType"
 $cleanupNsis = $false
 $previousRustFlags = $env:RUSTFLAGS
 try {
@@ -148,7 +151,7 @@ try {
     }
 
     if (Test-Path -LiteralPath $bundleRoot) {
-        throw "NSIS output directory already exists; refusing to overwrite it: $bundleRoot"
+        throw "Installer output directory already exists; refusing to overwrite it: $bundleRoot"
     }
     # The installer bundles the Stream Deck plugin (tauri.release.conf.json
     # resources), so pack it before the NSIS build.
@@ -170,9 +173,9 @@ try {
         throw "Tauri CLI is missing; install locked UI dependencies with npm ci --prefix ui: $tauriCli"
     }
     $bundleConfig = if ($AppOnly) { "src-tauri/tauri.app-only.release.conf.json" } else { "src-tauri/tauri.release.conf.json" }
-    & $tauriCli build --no-sign --ci --bundles nsis --config $bundleConfig
+    & $tauriCli build --no-sign --ci --bundles $bundleType --config $bundleConfig
     if ($LASTEXITCODE -ne 0) {
-        throw "unsigned per-user NSIS bundle build failed with exit code $LASTEXITCODE"
+        throw "Unsigned installer build failed with exit code $LASTEXITCODE"
     }
     # Inspect the actual binaries consumed by NSIS, including the shell Tauri rebuilt.
     foreach ($binary in @(
@@ -241,13 +244,16 @@ try {
         # These ship inside the installer; they are not separate release assets.
         Assert-PortableExecutableArchitecture -Path $source -Architecture $binary.Architecture
     }
-    $installerName = "AudioRouter_${appVersion}_x64-setup.exe"
-    $installerSource = Join-Path $workspace "src-tauri/target/release/bundle/nsis/$installerName"
+    $installerName = if ($PerUserMsi) { "AudioRouter_${appVersion}_x64.msi" } else { "AudioRouter_${appVersion}_x64-setup.exe" }
+    $installerSource = Join-Path $bundleRoot $installerName
+    if ($PerUserMsi) {
+        & (Join-Path $PSScriptRoot 'build-per-user-msi.ps1') -WixSourceDirectory (Join-Path $workspace 'src-tauri/target/release/wix/x64') -OutputPath $installerSource
+    }
     if (-not (Test-Path -LiteralPath $installerSource -PathType Leaf)) {
-        throw "Tauri did not produce the per-user NSIS installer: $installerSource"
+        throw "The per-user installer is missing: $installerSource"
     }
     if ((Get-Item -LiteralPath $installerSource).Length -le 0) {
-        throw "Tauri produced an empty NSIS installer: $installerSource"
+        throw "The per-user installer is empty: $installerSource"
     }
     Copy-Item -LiteralPath $installerSource -Destination (Join-Path $output $installerName)
     Copy-Item -LiteralPath $uiLock -Destination (Join-Path $output "sbom.npm.package-lock.json")
@@ -342,6 +348,7 @@ try {
         architecture = "x64"
         sourceRevision = $revision
         includesDriver = -not [bool]$AppOnly
+        installerType = $bundleType
         build = [ordered]@{
             profile = "release"
             target = $rustcHost
@@ -364,7 +371,7 @@ finally {
     if ($cleanupNsis -and (Test-Path -LiteralPath $bundleRoot)) {
         $bundleItem = Get-Item -LiteralPath $bundleRoot -Force
         if (-not $bundleItem.PSIsContainer -or (($bundleItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) {
-            throw "generated NSIS bundle path is not a regular directory: $bundleRoot"
+            throw "generated installer bundle path is not a regular directory: $bundleRoot"
         }
         Remove-Item -LiteralPath $bundleRoot -Recurse -Force
     }

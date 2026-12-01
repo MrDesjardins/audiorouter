@@ -8,7 +8,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$OutputDirectory,
     [string]$DriverPackage = $env:AUDIOROUTER_SIGNED_DRIVER_PACKAGE,
-    [switch]$AppOnly
+    [switch]$AppOnly,
+    [switch]$PerUserMsi
 )
 
 $ErrorActionPreference = "Stop"
@@ -72,6 +73,7 @@ try {
 
     $prepareArguments = @("-OutputDirectory", $output, "-ReleaseTag", $Tag)
     if ($AppOnly) { $prepareArguments += "-AppOnly" } else { $prepareArguments += @("-DriverPackage", $DriverPackage) }
+    if ($PerUserMsi) { $prepareArguments += "-PerUserMsi" }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "prepare-artifacts.ps1") @prepareArguments
     if ($LASTEXITCODE -ne 0) { throw "release artifact preparation failed with exit code $LASTEXITCODE" }
     $manifestPath = Join-Path $output "release-manifest.json"
@@ -86,10 +88,16 @@ try {
     # Every release page opens with the same download guide, so testers know
     # the installer is the only file they need.
     $version = $manifest.version
+    $installer = if ($PerUserMsi) { "AudioRouter_${version}_x64.msi" } else { "AudioRouter_${version}_x64-setup.exe" }
+    $migration = if ($PerUserMsi) {
+        'If AudioRouter was installed using the older EXE installer, quit AudioRouter and uninstall that copy first. Leave the option to delete application data unchecked. The MSI opens the retained sessions. Microsoft Edge WebView2 Evergreen Runtime is required.'
+    } else { '' }
     $downloadGuide = @"
 ## Which file do I download?
 
-**Download ``AudioRouter_${version}_x64-setup.exe`` and run it.** That is all you need: it installs the app (window, tray and audio backend), the command-line tool, the plugin worker and the Stream Deck plugin for your Windows account, without administrator rights. Windows may warn that the installer is unsigned; choose **More info**, then **Run anyway**.
+**Download ``$installer`` and open it.** It installs AudioRouter and its companion tools for your Windows account. This experimental installer is unsigned and Windows may show a publisher or download-reputation warning.
+
+$migration
 
 - **Stream Deck:** after installing, open AudioRouter, go to **API**, start the API and choose **Install Stream Deck plugin**. ``com.mrdesjardins.audiorouter.streamDeckPlugin`` is the same plugin, for a Stream Deck on another PC that controls AudioRouter over your network.
 - **Everything else** (``SHA256SUMS.txt``, ``release-manifest.json``, ``sbom.*``, ``THIRD-PARTY-NOTICES.txt``) is for verifying the download and for license review. You do not need it to use AudioRouter.
