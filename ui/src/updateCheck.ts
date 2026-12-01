@@ -137,8 +137,11 @@ function hasInstaller(release: unknown, version: string): boolean {
   if (!release || typeof release !== "object" || Array.isArray(release)) return false;
   const assets = (release as { assets?: unknown }).assets;
   if (!Array.isArray(assets)) return false;
-  const expected = `AudioRouter_${version}_x64-setup.exe`;
-  return assets.some((asset) => asset && typeof asset === "object" && (asset as { name?: unknown }).name === expected);
+  const expected = [`AudioRouter_${version}_x64.msi`, `AudioRouter_${version}_x64-setup.exe`];
+  return assets.some((asset) => {
+    const name = asset && typeof asset === "object" ? (asset as { name?: unknown }).name : undefined;
+    return typeof name === "string" && expected.includes(name);
+  });
 }
 
 export type NewestUpdateOptions = {

@@ -32,6 +32,13 @@ try {
     $manifestPath = Join-Path $root 'release-manifest.json'
     $manifest | ConvertTo-Json -Depth 5 | Set-Content $manifestPath -Encoding utf8
     & $verifier $manifestPath | Out-Null
+    $manifest.installerType = 'msi'
+    try {
+        $manifest | ConvertTo-Json -Depth 5 | Set-Content $manifestPath -Encoding utf8
+        & $verifier $manifestPath | Out-Null
+        throw 'Verifier accepted the EXE as an MSI'
+    } catch { if ($_.Exception.Message -notmatch 'missing required artifact: AudioRouter_0.0.16_x64.msi') { throw } }
+    $manifest.Remove('installerType')
     $completeArtifacts = $manifest.artifacts
     $manifest.artifacts = @($completeArtifacts | Where-Object { $_.file -ne 'sbom.shell.cargo.json' })
     $manifest | ConvertTo-Json -Depth 5 | Set-Content $manifestPath -Encoding utf8

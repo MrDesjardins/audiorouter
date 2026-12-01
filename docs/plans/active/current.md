@@ -135,3 +135,62 @@ and optionally run the default-pipe smoke and attended UI/audio checks (F1/F3/F6
 on the `0.0.34` shell. Attended scaling, audio/device checks, clean Defender/MOTW,
 a second PC, human language/UX studies and signing remain open. The eight-hour
 soak remains deferred.
+
+PR #215 has merged. Both default-pipe smoke checks later passed against
+the published installer payload. Browser trust, first launch and default
+uninstall were exercised in VirtualBox. The native 125% live scaling change
+exposed new clipping that cleared on window resize, so F3 remains open.
+The guest could not exercise F1/F6. See
+[post-publication qualification](release-0.0.34.md#post-publication-qualification-2026-11-30)
+for the evidence, Defender limitations and remaining independent gates.
+
+### Native DPI retest
+
+UI-02/12/17/36 and L10N-07 (F3): refresh the editor WebView bounds from the
+actual native client size after Windows processes a scale change. Rebuild
+the embedded shell, run packaged smoke, and compare the published shell and
+the candidate through the same VirtualBox live scale change without resizing
+the native window. Repeat the display matrix and F1/F6 where the guest
+hardware supports them. Roll back by reverting the shell event handler.
+
+The local candidate passed the 100% ↔ 125% live regression in VirtualBox.
+The published shell failed the 125% → 100% transition in the same guest.
+The [native retest record](release-0.0.34.md#native-dpi-retest) contains
+the regression procedure and the remaining qualification gates.
+
+The owner approved opening the PR after the requested qualification is
+complete. Keep the PR unopened while the remaining gates are open.
+
+The [clean Defender retest](release-0.0.34.md#clean-defender-retest) failed
+on the published installer with current definitions and no exclusions.
+The [WiX MSI comparison](release-0.0.34.md#wix-msi-comparison) passed scan,
+browser download, install, launch and uninstall with the same app binaries
+and Defender definitions. The owner requested a path independent of a new
+Microsoft submission. App-only MSI distribution still needs installation
+scope, NSIS migration and distribution-origin qualification.
+
+### App-only per-user MSI qualification
+
+DIST-01/02/03/07/08 and RQ-04: build a local per-user WiX candidate from
+the verified 0.0.34 app payload. Keep binaries outside the data directory
+and separate from the legacy NSIS install path. Verify Windows Installer
+validation, standard-user installation, retained data, restore and clean
+Defender in a disposable Windows guest. Compare public-origin results before
+changing the download link. Rollback is MSI removal followed by restoration
+of the previously qualified package and preserved user data.
+
+The [per-user prototype](release-0.0.34.md#per-user-msi-prototype) passed
+the signed-in standard-user NSIS-to-MSI migration and database rollback
+in VirtualBox. Next: qualify a reproducible release build with WiX
+validation and the missing-WebView2 case, then test that exact artifact
+from the intended download origin.
+
+### 0.0.35 app-only MSI release
+
+The owner approved an app-only MSI release and its pull request. Build the
+package through the versioned release pipeline, verify its exact hash and
+standard-user lifecycle on Windows, and check its browser-download Defender
+result. Preserve the NSIS driver profile and keep the published link on its
+existing path until the candidate passes. A missing WebView2 runtime should
+produce an actionable prerequisite message. Roll back via MSI uninstall and
+the previous installer with the preserved database backup.

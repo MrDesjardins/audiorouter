@@ -2,6 +2,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
     "resources": {
       "../target/release/audiorouter-cli.exe": "audiorouter-cli.exe",
       "../target/release/audiorouter-plugin-worker.exe": "audiorouter-plugin-worker.exe",

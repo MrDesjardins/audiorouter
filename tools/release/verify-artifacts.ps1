@@ -120,8 +120,13 @@ if ($manifest.PSObject.Properties.Name -contains "includesDriver") {
     $includesDriver = $manifest.includesDriver
 }
 $driverArtifacts = @("audioroutervirtual.inf", "audioroutervirtual.sys", "audioroutervirtual.cat", "LICENSE-MS-PL.txt")
+$installerType = if ($manifest.PSObject.Properties.Name -contains 'installerType') { $manifest.installerType } else { 'nsis' }
+if ($installerType -cnotin @('nsis', 'msi') -or ($installerType -ceq 'msi' -and $includesDriver)) {
+    throw 'Invalid installer type for the release profile.'
+}
+$installer = if ($installerType -ceq 'msi') { "AudioRouter_$($manifest.version)_x64.msi" } else { "AudioRouter_$($manifest.version)_x64-setup.exe" }
 $requiredArtifacts = @(
-    "AudioRouter_$($manifest.version)_x64-setup.exe",
+    $installer,
     "sbom.cargo.json",
     "sbom.shell.cargo.json",
     "sbom.npm.json",

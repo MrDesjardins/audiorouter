@@ -11,6 +11,10 @@ on:
         description: Release notes to attach to the draft
         required: true
         type: string
+      per_user_msi:
+        description: Build the app-only per-user MSI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,8 +100,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
           RELEASE_NOTES: ${{ inputs.notes }}
+          PER_USER_MSI: ${{ inputs.per_user_msi }}
         run: |
           $notesPath = Join-Path $env:RUNNER_TEMP 'audiorouter-release-notes.md'
           Set-Content -LiteralPath $notesPath -Value $env:RELEASE_NOTES -Encoding utf8
           $artifactPath = Join-Path $env:RUNNER_TEMP 'audiorouter-release-artifacts'
-          ./tools/release/create-draft-release.ps1 -Tag $env:RELEASE_TAG -NotesPath $notesPath -OutputDirectory $artifactPath
+          $profile = @{}
+          if ($env:PER_USER_MSI -eq 'true') {
+            $profile.AppOnly = $true
+            $profile.PerUserMsi = $true
+          }
+          ./tools/release/create-draft-release.ps1 -Tag $env:RELEASE_TAG -NotesPath $notesPath -OutputDirectory $artifactPath @profile
