@@ -14,6 +14,13 @@ Keep an index below with date, milestone/task, outcome, and path. Do not move st
 
 ## Index
 
+- **2026-12-01 — Protocol 1.2 driver night (0.2.9):** 1.1↔1.2 pairings
+  passed on compatibility. The Verifier repro (4 × 600 s fuzz) passed. The
+  628-minute tagged pool passed at 0 MiB/h. The 30-minute Verifier rounds
+  were lost to a NEM stall. Two harness defects were fixed. No gate was
+  waived; host-load verdicts are REVIEW (memory).
+  [Execution record](2026-12-01-driver-night.md).
+
 - **2026-11-29 — Bounded driver night:** campaign ended and workloads stopped;
   six-hour tagged memory and fuzz controls passed, host-load restart windows
   repaired. Final short repro was VM-stalled and incomplete; no driver gate

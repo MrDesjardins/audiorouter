@@ -1,4 +1,4 @@
-# Driver night, November 30 / December 1
+# Driver night, November 30 / December 1 (archived)
 
 The owner authorized 16 unattended hours at 21:52 PST on 2026-11-30 and
 left for sleep and work. The hard stop is 2026-12-01 13:45 PST, a few minutes
@@ -154,3 +154,45 @@ depend on it. Rollback: revert `7ad1078e9`. The VM returns to
     OPEN/QUERY paths. It is VM evidence toward SEC-08, not the full
     30-minute two-round gate.
 - 02:16 PST: pool block started (628 min, d3v PID 31468, hard stop 13:35).
+- 12:54 PST: pool PASS on 0.2.9.
+  - Driver tags (MNWR, MNTR, SyAu, AUDR) held at 524 KiB in 28 live
+    allocations from start to end: growth 0 MiB/h over 1,247 samples.
+  - Whole non-paged pool growth was 0.06 MiB/h. The feeder tone into
+    Cable A never restarted.
+  - No bugcheck, no dump, no silence reset. Removal and quieting restore
+    passed. Two VM catch-up stalls (64 s and 76 s) recovered on their own.
+  - Host load is REVIEW: median available memory 4.8 GB, under the 6 GB
+    rule. A CPU peak of 96 % came from another session's release build at
+    about 09:00; that session paused the unused VM before booting its own,
+    so memory stayed neutral.
+  - Archive `results-20261201-0216-pool\stage-a-round2-20261201-125429.zip`,
+    SHA-256 `d83211b2…afc2a3`.
+- 12:55 PST: all workloads stopped. AR-DriverTest is powered off, and my
+  sampler (PID 49788) was stopped after a command-line check. The final CSV
+  is `results-20261130-night\host-load-final.csv`.
+
+## Outcome
+
+| Stage | Result | Scope |
+|---|---|---|
+| Protocol pairings (1.1↔1.2) | PASS on compatibility | Every pair ran QUERY, OPEN, audio, and CLOSE, plus a fresh re-OPEN. Header 128 or 256 bytes as specified. The reserved area stayed zero at OPEN and CLOSE. Zero counters are not attainable under NEM, even on 0.2.5. |
+| Verifier, 2 × 30 min | Incomplete (VM stall) | Not a driver result |
+| Verifier repro, 4 × 600 s | PASS | First Verifier fuzz of the 1.2 OPEN/QUERY paths. Partial SEC-08 evidence, not the full gate |
+| Tagged pool, 628 min | PASS | 10.5 h, 0 MiB/h. Partial VCAB-28 evidence; not the 24 h gate or the max-cable gate |
+
+Harness defects found and fixed: the fuzzer's minor-1 assumption
+(`659029f7d`) and the tone test's out-of-range cable (`7ad1078e9`). The
+night runner's pairing gate and block order were corrected live
+(`night-tools\stage2-1130.ps1`, `stage3-1130.ps1`). No kernel source
+changed. The host never had the driver installed or trusted.
+
+Not done:
+- harvesting the `pre-20261130-harvest` snapshot's guest data;
+- a 30-minute two-round Verifier pass without a NEM stall;
+- live product-route audio on 1.2 (`m03_cable_session` in the bundle is
+  still the 1.1 build);
+- 16 cables.
+
+Next action: open a PR for branch `driver/night-20261130-p12` once the
+owner approves. Then try a full-length Verifier round in a window where
+the host is idle, and harvest the snapshot before restoring it.

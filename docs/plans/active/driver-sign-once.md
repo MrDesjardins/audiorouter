@@ -627,3 +627,25 @@ pair, verify QUERY, OPEN, bidirectional nonzero audio, HEARTBEAT, and CLOSE.
 On 1.2, verify the reserved header area starts zero and stays clear of PCM.
 Driver install, live audio, Verifier, signing, and soak remain open.
 Rollback is a single A3–A5 revert. Retest the restored 1.1 app and driver pair.
+
+### 2026-12-01: protocol 1.2 on the VM (driver 0.2.9.0)
+
+[Night record](../archived/2026-12-01-driver-night.md). Results:
+
+- **Pairings:** all three pairs passed on compatibility. Each opened its
+  leases, carried a nonzero tone both ways, closed, and re-opened.
+  - New app with the 1.1 driver used the 128-byte layout.
+  - 1.2 app with the 1.2 driver used 256 bytes, and the reserved bytes
+    stayed zero at OPEN and before CLOSE.
+  - The old app ran unchanged on the new driver.
+- **Verifier repro:** 4 × 600 s IOCTL fuzz passed, covering both minors.
+- **Pool:** 628 minutes passed at 0 MiB/h.
+- **Not yet shown:**
+  - zero stream counters (NEM gives about 650k underrun frames even on
+    0.2.5);
+  - two full 30-minute Verifier rounds;
+  - live product-route audio on 1.2;
+  - 16 cables.
+
+The fuzzer now handles minor 2 (`659029f7d`). VM timing remains
+indicative, and signing and the hardware gates remain open.
