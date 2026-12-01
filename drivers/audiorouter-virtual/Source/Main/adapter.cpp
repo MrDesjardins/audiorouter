@@ -83,6 +83,10 @@ typedef struct _AR_BRIDGE_LEASE_STATE {
     PMDL LockedMdl;
     volatile PVOID MappedView;
     volatile ULONG MappedBytes;
+    // Shared layout negotiated at OPEN (W0 A3/A4): the payload offset of the
+    // protocol minor the client asked for. Zero when no view is published, so
+    // a callback cannot use a stale offset after close or retirement.
+    volatile ULONG PayloadOffset;
     volatile LONG64 NextSequence;
 } AR_BRIDGE_LEASE_STATE;
 
@@ -208,6 +212,24 @@ static void SetBridgeMappedBytes(
         static_cast<LONG>(Bytes));
 }
 
+// The payload offset a callback must use. Published with the other OPEN state
+// before the view pointer is exposed and cleared (to 0) with the view, so a
+// callback never reads a stale offset for a retired mapping.
+static void SetBridgePayloadOffset(
+    _In_ AR_BRIDGE_LEASE_STATE* Lease,
+    _In_ ULONG Offset)
+{
+    InterlockedExchange(
+        reinterpret_cast<volatile LONG*>(&Lease->PayloadOffset),
+        static_cast<LONG>(Offset));
+}
+
+static ULONG LoadBridgePayloadOffset(_In_ AR_BRIDGE_LEASE_STATE* Lease)
+{
+    return static_cast<ULONG>(InterlockedCompareExchange(
+        reinterpret_cast<volatile LONG*>(&Lease->PayloadOffset), 0, 0));
+}
+
 static USHORT LoadBridgeUshort(_In_ volatile USHORT* Value)
 {
     return static_cast<USHORT>(InterlockedCompareExchange16(
@@ -301,11 +323,16 @@ static __forceinline void AddBridgeCounter(
 
 // Runs at OPEN after the view is pinned and before any callback can see it:
 // reset the counters/acknowledgement of a reused file and announce the
-// negotiated sample size. The block header and payload are left untouched.
-static void InitializeBridgeViewHeader(_In_ PVOID View)
+// negotiated sample size. Everything from the counter block up to the
+// negotiated payload offset is driver-owned scratch, so the 1.2 future room
+// is zeroed here too. The block header and payload are left untouched.
+static void InitializeBridgeViewHeader(_In_ PVOID View, _In_ ULONG PayloadOffset)
 {
+    if (View == NULL || PayloadOffset <= AR_BRIDGE_COUNTERS_OFFSET) {
+        return;
+    }
     RtlZeroMemory(static_cast<UCHAR*>(View) + AR_BRIDGE_COUNTERS_OFFSET,
-                  AR_BRIDGE_HEADER_BYTES - AR_BRIDGE_COUNTERS_OFFSET);
+                  PayloadOffset - AR_BRIDGE_COUNTERS_OFFSET);
     *reinterpret_cast<volatile ULONG*>(
         static_cast<UCHAR*>(View) + AR_BRIDGE_SAMPLE_BYTES_OFFSET) =
         AR_BRIDGE_SAMPLE_BYTES_FLOAT64;
@@ -343,8 +370,9 @@ NTSTATUS AudioRouterCopyLeaseBlock(
         reinterpret_cast<volatile LONG64*>(&Lease->Request.Generation), 0, 0);
     KeMemoryBarrier();
     NTSTATUS status = STATUS_DEVICE_NOT_READY;
+    const ULONG payloadOffset = LoadBridgePayloadOffset(Lease);
     if (direction == AR_BRIDGE_DIRECTION_CAPTURE_SINK &&
-        view != NULL && mappedBytes != 0 && generation != 0) {
+        view != NULL && mappedBytes != 0 && payloadOffset != 0 && generation != 0) {
         volatile LONG64* state = reinterpret_cast<volatile LONG64*>(
             static_cast<UCHAR*>(view) + AR_BRIDGE_STATE_OFFSET);
         ULONGLONG stateBefore = static_cast<ULONGLONG>(
@@ -355,7 +383,7 @@ NTSTATUS AudioRouterCopyLeaseBlock(
         }
         status = AudioRouterCopyBridgeBlock(
             static_cast<const UCHAR*>(view), mappedBytes, generation,
-            MinimumSequence, Destination, DestinationCapacitySamples, Header,
+            MinimumSequence, payloadOffset, Destination, DestinationCapacitySamples, Header,
             NonFiniteSamples);
         KeMemoryBarrier();
         if (NT_SUCCESS(status) && static_cast<ULONGLONG>(
@@ -412,10 +440,12 @@ NTSTATUS AudioRouterPublishLeaseBlock(
     ULONGLONG generation = InterlockedCompareExchange64(
         reinterpret_cast<volatile LONG64*>(&Lease->Request.Generation), 0, 0);
     NTSTATUS status = STATUS_DEVICE_NOT_READY;
+    const ULONG payloadOffset = LoadBridgePayloadOffset(Lease);
     if (direction != AR_BRIDGE_DIRECTION_RENDER_SOURCE || view == NULL ||
         framesPerQuantum != Frames ||
         channels != Channels ||
-        mappedBytes < AR_BRIDGE_PAYLOAD_OFFSET + sampleCount * sizeof(DOUBLE) ||
+        payloadOffset == 0 ||
+        mappedBytes < payloadOffset + sampleCount * sizeof(DOUBLE) ||
         generation == 0 || generation != ExpectedGeneration) {
         ExReleaseRundownProtection(&Lease->Rundown);
         return status;
@@ -468,7 +498,7 @@ NTSTATUS AudioRouterPublishLeaseBlock(
         static_cast<ULONG>(sampleCount * sizeof(DOUBLE)) };
     RtlCopyMemory(static_cast<UCHAR*>(view) + AR_BRIDGE_HEADER_OFFSET,
                   &header, sizeof(header));
-    RtlCopyMemory(static_cast<UCHAR*>(view) + AR_BRIDGE_PAYLOAD_OFFSET,
+    RtlCopyMemory(static_cast<UCHAR*>(view) + payloadOffset,
                   Samples, sampleCount * sizeof(DOUBLE));
     KeMemoryBarrier();
     InterlockedExchange64(state, static_cast<LONG64>(current + 2));
@@ -531,6 +561,7 @@ static void ReleaseLeasesOwnedByFileObject(_In_opt_ PFILE_OBJECT FileObject)
             lease->Retiring = rundownStarted;
             lease->SectionObject = NULL;
             SetBridgeMappedBytes(lease, 0);
+            SetBridgePayloadOffset(lease, 0);
             lease->Active = FALSE;
             lease->OwnerFileObject = NULL;
             lease->OwnerSessionId = 0;
@@ -621,7 +652,7 @@ NTSTATUS AudioRouterRecordLeaseActivityForDirection(
     ULONG mappedBytes = static_cast<ULONG>(
         InterlockedCompareExchange(
             reinterpret_cast<volatile LONG*>(&lease->MappedBytes), 0, 0));
-    if (view == NULL || mappedBytes < AR_BRIDGE_HEADER_BYTES ||
+    if (view == NULL || mappedBytes < AR_BRIDGE_HEADER_BYTES_V1 ||
         LoadBridgeUshort(&lease->Request.Direction) != Direction ||
         ExpectedGeneration == 0 || static_cast<ULONGLONG>(InterlockedCompareExchange64(
             reinterpret_cast<volatile LONG64*>(&lease->Request.Generation), 0, 0)) != ExpectedGeneration) {
@@ -879,12 +910,13 @@ static NTSTATUS HandleBridgeControlRequest(
             PVOID mappedView = NULL;
             PMDL lockedMdl = NULL;
             SIZE_T mappedBytes = request->MappingBytes;
+            const ULONG payloadOffset = AudioRouterPayloadOffsetForMinor(request->ProtocolMinor);
             // A section is acquired only for OPEN. CLOSE and HEARTBEAT are
             // lease operations and must validate the existing identity under
             // the lease lock without touching a user handle or mapping.
             if (code == IOCTL_AUDIOROUTER_BRIDGE_OPEN &&
                 request->SectionHandle != 0) {
-                SIZE_T requiredBytes = AR_BRIDGE_HEADER_BYTES +
+                SIZE_T requiredBytes = payloadOffset +
                     static_cast<SIZE_T>(request->Channels) *
                     static_cast<SIZE_T>(request->FramesPerQuantum) * sizeof(DOUBLE);
                 status = AudioRouterValidateMappingBytes(request);
@@ -979,6 +1011,7 @@ static NTSTATUS HandleBridgeControlRequest(
                     oldRundownStarted = oldMappedView != NULL;
                     lease->RundownStarted = oldRundownStarted;
                     SetBridgeMappedBytes(lease, 0);
+                    SetBridgePayloadOffset(lease, 0);
                     lease->SectionObject = NULL;
                     lease->Active = FALSE;
                     lease->OwnerFileObject = NULL;
@@ -998,7 +1031,7 @@ static NTSTATUS HandleBridgeControlRequest(
                         }
                         // Ownership checks passed and no callback can see this
                         // view yet: reset counters, announce float64 samples.
-                        InitializeBridgeViewHeader(mappedView);
+                        InitializeBridgeViewHeader(mappedView, payloadOffset);
                         PublishBridgeRequest(lease, request);
                         AudioRouterRecordGeneration(&lease->LastGeneration, &lease->PriorGeneration, request->Generation);
                         lease->OwnerFileObject = stack->FileObject;
@@ -1009,6 +1042,7 @@ static NTSTATUS HandleBridgeControlRequest(
                         lease->LockedMdl = lockedMdl;
                         SetBridgeMappedBytes(
                             lease, static_cast<ULONG>(request->MappingBytes));
+                        SetBridgePayloadOffset(lease, payloadOffset);
                         InterlockedExchange64(&lease->NextSequence, 0);
                         // This pointer is the callback publication boundary.
                         // Sequence, extent and request must be ready first.
@@ -1047,6 +1081,7 @@ static NTSTATUS HandleBridgeControlRequest(
                     lease->RundownStarted = oldRundownStarted;
                     lease->SectionObject = NULL;
                     SetBridgeMappedBytes(lease, 0);
+                    SetBridgePayloadOffset(lease, 0);
                     lease->Active = FALSE;
                     lease->OwnerFileObject = NULL;
                     lease->OwnerSessionId = 0;
@@ -1071,6 +1106,7 @@ static NTSTATUS HandleBridgeControlRequest(
                 lease->LastHeartbeat100ns = 0;
                 lease->SectionObject = NULL;
                 SetBridgeMappedBytes(lease, 0);
+                SetBridgePayloadOffset(lease, 0);
                 status = STATUS_SUCCESS;
             } else {
                 lease->LastHeartbeat100ns = now;
@@ -1089,7 +1125,7 @@ static NTSTATUS HandleBridgeControlRequest(
                     lease->RundownStarted == oldRundownStarted) {
                     ExReInitializeRundownProtection(&lease->Rundown);
                     lease->RundownStarted = FALSE;
-                    InitializeBridgeViewHeader(mappedView);
+                    InitializeBridgeViewHeader(mappedView, payloadOffset);
                     PublishBridgeRequest(lease, request);
                     AudioRouterRecordGeneration(&lease->LastGeneration, &lease->PriorGeneration, request->Generation);
                     lease->OwnerFileObject = stack->FileObject;
@@ -1099,6 +1135,7 @@ static NTSTATUS HandleBridgeControlRequest(
                     lease->LockedMdl = lockedMdl;
                     SetBridgeMappedBytes(
                         lease, static_cast<ULONG>(request->MappingBytes));
+                    SetBridgePayloadOffset(lease, payloadOffset);
                     InterlockedExchange64(&lease->NextSequence, 0);
                     KeMemoryBarrier();
                     lease->MappedView = mappedView;
@@ -1258,6 +1295,7 @@ void DeleteBridgeControlDevice()
         g_BridgeLeases[index].SectionObject = NULL;
         g_BridgeLeases[index].MappedView = NULL;
         SetBridgeMappedBytes(&g_BridgeLeases[index], 0);
+        SetBridgePayloadOffset(&g_BridgeLeases[index], 0);
         g_BridgeLeases[index].Active = FALSE;
         g_BridgeLeases[index].OwnerFileObject = NULL;
         g_BridgeLeases[index].OwnerSessionId = 0;

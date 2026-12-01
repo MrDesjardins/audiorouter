@@ -265,6 +265,8 @@ pub const NATIVE_DRIVER_CAP_SAMPLE_FLOAT64: u32 = 0x20;
 /// `SetWritePacket` outcome counters (offsets 104..128). Older drivers leave
 /// those bytes zero, so read them only when QUERY reports this bit.
 pub const NATIVE_DRIVER_CAP_PACKET_COUNTERS: u32 = 0x40;
+/// Protocol 1.2 supports the 256-byte shared header.
+pub const NATIVE_DRIVER_CAP_HEADER_256: u32 = 0x80;
 
 /// Decoded `AR_BRIDGE_DRIVER_INFO` from the QUERY IOCTL.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -286,6 +288,17 @@ pub struct NativeBridgeDriverInfo {
 impl NativeBridgeDriverInfo {
     pub fn has(&self, capability: u32) -> bool {
         self.capabilities & capability == capability
+    }
+
+    fn payload_offset(&self) -> usize {
+        if self.protocol_major == 1
+            && self.protocol_minor >= 2
+            && self.has(NATIVE_DRIVER_CAP_HEADER_256)
+        {
+            BRIDGE_PAYLOAD_OFFSET_V2
+        } else {
+            BRIDGE_PAYLOAD_OFFSET
+        }
     }
 
     /// Decide whether this client can use the installed driver. A missing
@@ -1372,13 +1385,12 @@ impl NativeBridgeController {
     ) -> Result<Self, NativeBridgeControllerError> {
         let client = NativeBridgeControlClient::open(device_path)
             .map_err(NativeBridgeControllerError::Windows)?;
-        let session = match initial_samples {
-            Some(samples) => {
-                NativeBridgeSession::create_primed(&mapping_path, hello.clone(), samples)
-            }
-            None => NativeBridgeSession::create(&mapping_path, hello.clone()),
-        }
-        .map_err(NativeBridgeControllerError::Session)?;
+        let info = client
+            .query()
+            .map_err(NativeBridgeControllerError::Windows)?;
+        let session =
+            NativeBridgeSession::create_for_driver(mapping_path, hello, &info, initial_samples)
+                .map_err(NativeBridgeControllerError::Session)?;
         Self::claim_prepared_section(client, session)
     }
 
@@ -2006,14 +2018,19 @@ fn native_bridge_open_request(
     }
     let mut bus_id = [0; 64];
     bus_id[..encoded.len()].copy_from_slice(&encoded);
-    if (section_handle == 0) != (mapping_bytes == 0)
-        || (section_handle != 0 && (mapping_bytes as usize) < BRIDGE_PAYLOAD_OFFSET)
-    {
-        return Err(());
-    }
+    let payload_bytes = usize::from(hello.channels) * usize::from(hello.frames_per_quantum) * 8;
+    let protocol_minor = match (section_handle, mapping_bytes as usize) {
+        (0, 0) => NATIVE_DRIVER_BRIDGE_PROTOCOL_MINOR,
+        (0, _) => return Err(()),
+        (_, bytes) if bytes == BRIDGE_PAYLOAD_OFFSET + payload_bytes => {
+            NATIVE_DRIVER_BRIDGE_PROTOCOL_MINOR
+        }
+        (_, bytes) if bytes == BRIDGE_PAYLOAD_OFFSET_V2 + payload_bytes => 2,
+        _ => return Err(()),
+    };
     Ok(NativeBridgeOpenRequest {
         protocol_major: NATIVE_DRIVER_BRIDGE_PROTOCOL_MAJOR,
-        protocol_minor: NATIVE_DRIVER_BRIDGE_PROTOCOL_MINOR,
+        protocol_minor,
         bus_id_bytes: (encoded.len() * 2) as u16,
         channels: hello.channels,
         frames_per_quantum: hello.frames_per_quantum,
@@ -9504,6 +9521,7 @@ const BRIDGE_SAMPLE_BYTES_OFFSET: usize = 88;
 const BRIDGE_READER_SEQUENCE_OFFSET: usize = 96;
 const BRIDGE_PACKET_COUNTERS_OFFSET: usize = 104;
 const BRIDGE_PAYLOAD_OFFSET: usize = 128;
+const BRIDGE_PAYLOAD_OFFSET_V2: usize = 256;
 
 const BRIDGE_SAMPLE_BYTES_FLOAT64: u32 = 8;
 /// `AR_BRIDGE_MAX_CHANNELS`: the kernel cable bridge carries up to 7.1. This
@@ -9618,6 +9636,7 @@ pub struct NativeBridgeRegion {
     map: memmap2::MmapRaw,
     channels: u16,
     max_frames: u16,
+    payload_offset: usize,
 }
 
 impl NativeBridgeRegion {
@@ -9625,6 +9644,15 @@ impl NativeBridgeRegion {
         path: impl AsRef<std::path::Path>,
         channels: u16,
         max_frames: u16,
+    ) -> Result<Self, NativeBridgeRegionError> {
+        Self::create_with_layout(path, channels, max_frames, BRIDGE_PAYLOAD_OFFSET)
+    }
+
+    fn create_with_layout(
+        path: impl AsRef<std::path::Path>,
+        channels: u16,
+        max_frames: u16,
+        payload_offset: usize,
     ) -> Result<Self, NativeBridgeRegionError> {
         let path = path.as_ref();
         Self::validate_layout(path, channels, max_frames)?;
@@ -9640,7 +9668,7 @@ impl NativeBridgeRegion {
                     NativeBridgeRegionError::Io(error.to_string())
                 }
             })?;
-        let length = Self::buffer_len(channels, max_frames);
+        let length = Self::buffer_len(channels, max_frames, payload_offset);
         file.set_len(length as u64)
             .map_err(|error| NativeBridgeRegionError::Io(error.to_string()))?;
         // The file is resized to the exact mapping length immediately above
@@ -9654,6 +9682,7 @@ impl NativeBridgeRegion {
             map,
             channels,
             max_frames,
+            payload_offset,
         };
         // Announce the float64 sample size this client negotiates; the driver
         // rewrites the same value (and resets the counters) at OPEN.
@@ -9668,6 +9697,24 @@ impl NativeBridgeRegion {
         path: impl AsRef<std::path::Path>,
         channels: u16,
         max_frames: u16,
+    ) -> Result<Self, NativeBridgeRegionError> {
+        Self::open_with_layout(path, channels, max_frames, BRIDGE_PAYLOAD_OFFSET)
+    }
+
+    pub fn open_for_driver(
+        path: impl AsRef<std::path::Path>,
+        channels: u16,
+        max_frames: u16,
+        driver: &NativeBridgeDriverInfo,
+    ) -> Result<Self, NativeBridgeRegionError> {
+        Self::open_with_layout(path, channels, max_frames, driver.payload_offset())
+    }
+
+    fn open_with_layout(
+        path: impl AsRef<std::path::Path>,
+        channels: u16,
+        max_frames: u16,
+        payload_offset: usize,
     ) -> Result<Self, NativeBridgeRegionError> {
         let path = path.as_ref();
         Self::validate_layout(path, channels, max_frames)?;
@@ -9684,7 +9731,7 @@ impl NativeBridgeRegion {
             .write(true)
             .open(path)
             .map_err(|error| NativeBridgeRegionError::Io(error.to_string()))?;
-        let length = Self::buffer_len(channels, max_frames);
+        let length = Self::buffer_len(channels, max_frames, payload_offset);
         if file
             .metadata()
             .map_err(|error| NativeBridgeRegionError::Io(error.to_string()))?
@@ -9704,11 +9751,12 @@ impl NativeBridgeRegion {
             map,
             channels,
             max_frames,
+            payload_offset,
         })
     }
 
     pub fn mapping_bytes(&self) -> usize {
-        Self::buffer_len(self.channels, self.max_frames)
+        Self::buffer_len(self.channels, self.max_frames, self.payload_offset)
     }
 
     pub fn write(
@@ -9806,7 +9854,7 @@ impl NativeBridgeRegion {
         );
         for index in 0..sample_count {
             self.store(
-                BRIDGE_PAYLOAD_OFFSET + index * 8,
+                self.payload_offset + index * 8,
                 sample_at(index).to_le_bytes(),
             );
         }
@@ -9902,7 +9950,7 @@ impl NativeBridgeRegion {
         // Copy each shared sample once. On malformed or torn input, clear the
         // destination slice so callers cannot accidentally retain a prefix.
         for index in 0..sample_count {
-            let value = f64::from_le_bytes(self.load(BRIDGE_PAYLOAD_OFFSET + index * 8));
+            let value = f64::from_le_bytes(self.load(self.payload_offset + index * 8));
             let Some(converted) = value.is_finite().then(|| convert(value)).flatten() else {
                 samples[..sample_count].fill(T::default());
                 return Err(NativeBridgeRegionError::InvalidFrame);
@@ -10060,8 +10108,8 @@ impl NativeBridgeRegion {
         Ok(())
     }
 
-    fn buffer_len(channels: u16, max_frames: u16) -> usize {
-        BRIDGE_PAYLOAD_OFFSET
+    fn buffer_len(channels: u16, max_frames: u16, payload_offset: usize) -> usize {
+        payload_offset
             + usize::from(channels) * usize::from(max_frames) * std::mem::size_of::<f64>()
     }
 
@@ -10251,7 +10299,28 @@ impl NativeBridgeSession {
         hello: audiorouter_protocol::AudioBridgeHello,
         initial_samples: &[f64],
     ) -> Result<Self, NativeBridgeSessionError> {
-        let mut session = Self::create(path, hello)?;
+        Self::create_prepared(path, hello, BRIDGE_PAYLOAD_OFFSET, Some(initial_samples))
+    }
+
+    pub fn create_for_driver(
+        path: impl AsRef<std::path::Path>,
+        hello: audiorouter_protocol::AudioBridgeHello,
+        driver: &NativeBridgeDriverInfo,
+        initial_samples: Option<&[f64]>,
+    ) -> Result<Self, NativeBridgeSessionError> {
+        Self::create_prepared(path, hello, driver.payload_offset(), initial_samples)
+    }
+
+    fn create_prepared(
+        path: impl AsRef<std::path::Path>,
+        hello: audiorouter_protocol::AudioBridgeHello,
+        payload_offset: usize,
+        initial_samples: Option<&[f64]>,
+    ) -> Result<Self, NativeBridgeSessionError> {
+        let mut session = Self::create_with_layout(path, hello, payload_offset)?;
+        let Some(initial_samples) = initial_samples else {
+            return Ok(session);
+        };
         if let Err(error) = session.write_f64(initial_samples) {
             let _ = session.remove_owned_mapping();
             return Err(error);
@@ -10263,13 +10332,25 @@ impl NativeBridgeSession {
         path: impl AsRef<std::path::Path>,
         hello: audiorouter_protocol::AudioBridgeHello,
     ) -> Result<Self, NativeBridgeSessionError> {
+        Self::create_with_layout(path, hello, BRIDGE_PAYLOAD_OFFSET)
+    }
+
+    fn create_with_layout(
+        path: impl AsRef<std::path::Path>,
+        hello: audiorouter_protocol::AudioBridgeHello,
+        payload_offset: usize,
+    ) -> Result<Self, NativeBridgeSessionError> {
         hello
             .validate_with_max_channels(NATIVE_DRIVER_MAX_CHANNELS)
             .map_err(NativeBridgeSessionError::InvalidHello)?;
         let mapping_path = path.as_ref().to_path_buf();
-        let region =
-            NativeBridgeRegion::create(&mapping_path, hello.channels, hello.frames_per_quantum)
-                .map_err(NativeBridgeSessionError::Region)?;
+        let region = NativeBridgeRegion::create_with_layout(
+            &mapping_path,
+            hello.channels,
+            hello.frames_per_quantum,
+            payload_offset,
+        )
+        .map_err(NativeBridgeSessionError::Region)?;
         Ok(Self {
             hello,
             mapping_path,
@@ -10323,7 +10404,7 @@ impl NativeBridgeSession {
     }
 
     pub fn mapping_bytes(&self) -> usize {
-        NativeBridgeRegion::buffer_len(self.hello.channels, self.hello.frames_per_quantum)
+        self.region.mapping_bytes()
     }
 
     /// Open a separate producer mapping after negotiation. Preparation may
@@ -10333,10 +10414,11 @@ impl NativeBridgeSession {
         if self.hello.direction != audiorouter_protocol::AudioBridgeDirection::CaptureSink {
             return Err(NativeBridgeSessionError::WrongDirection);
         }
-        let region = NativeBridgeRegion::open(
+        let region = NativeBridgeRegion::open_with_layout(
             &self.mapping_path,
             self.hello.channels,
             self.hello.frames_per_quantum,
+            self.region.payload_offset,
         )
         .map_err(NativeBridgeSessionError::Region)?;
         NativeBridgeRealtimeWriter::new(region, self.hello.generation)
@@ -13390,6 +13472,66 @@ mod tests {
     }
 
     #[test]
+    fn native_bridge_realtime_writer_preserves_the_negotiated_layout() {
+        let path = std::env::temp_dir().join(format!(
+            "audiorouter-negotiated-{}-{}.slot",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let hello = audiorouter_protocol::AudioBridgeHello {
+            protocol_major: audiorouter_protocol::AUDIO_BRIDGE_PROTOCOL_MAJOR,
+            protocol_minor: audiorouter_protocol::AUDIO_BRIDGE_PROTOCOL_MINOR,
+            bus_id: "cable-a".to_owned(),
+            direction: audiorouter_protocol::AudioBridgeDirection::CaptureSink,
+            generation: 11,
+            sample_rate_hz: 48_000,
+            channels: 2,
+            frames_per_quantum: 2,
+            lease_ms: 1_000,
+        };
+        for (minor, header_capability, offset) in [
+            (1, 0, 128),
+            (2, 0, 128),
+            (2, NATIVE_DRIVER_CAP_HEADER_256, 256),
+        ] {
+            let info = NativeBridgeDriverInfo {
+                protocol_major: 1,
+                protocol_minor: minor,
+                driver_version: [0, 3, 0, 0],
+                cable_count: 2,
+                max_cables: 16,
+                max_channels: 8,
+                capabilities: NATIVE_DRIVER_CAP_SAMPLE_FLOAT64 | header_capability,
+                supported_rates: 7,
+                min_period_frames: 0,
+                default_period_frames: 0,
+            };
+            let session =
+                NativeBridgeSession::create_for_driver(&path, hello.clone(), &info, None).unwrap();
+            assert_eq!(session.mapping_bytes(), offset + 32);
+            let tap = session.realtime_writer().unwrap();
+            let reader = NativeBridgeRegion::open_for_driver(&path, 2, 2, &info).unwrap();
+            let mut block = audiorouter_engine::AudioBlock::new(2, 2).unwrap();
+            block
+                .copy_from_interleaved(&[0.125, 0.25, 0.5, 0.75])
+                .unwrap();
+            <NativeBridgeRealtimeWriter as audiorouter_engine::AudioTap>::on_processed_block(
+                &tap, 0, &block,
+            );
+            let mut output = [0.0; 4];
+            reader.read_into(11, &mut output).unwrap();
+            assert_eq!(output, [0.125, 0.25, 0.5, 0.75]);
+            assert_eq!(f64::from_le_bytes(reader.load(offset)), 0.125);
+            drop(reader);
+            drop(tap);
+            session.remove_owned_mapping().unwrap();
+        }
+    }
+
+    #[test]
     fn native_bridge_realtime_writer_publishes_engine_tap_without_allocation() {
         let path = std::env::temp_dir().join(format!(
             "audiorouter-tap-{}-{}.slot",
@@ -14275,8 +14417,16 @@ mod tests {
             0,
         )
         .is_err());
-        assert!(native_bridge_open_request(&hello, 1, 127).is_err());
-        assert!(native_bridge_open_request(&hello, 1, 128).is_ok());
+        for (header_bytes, minor) in [(128, 1), (256, 2)] {
+            let mapping_bytes = header_bytes + 2 * 128 * 8;
+            assert_eq!(
+                native_bridge_open_request(&hello, 1, mapping_bytes)
+                    .unwrap()
+                    .protocol_minor,
+                minor
+            );
+            assert!(native_bridge_open_request(&hello, 1, mapping_bytes - 1).is_err());
+        }
     }
 
     #[cfg(windows)]

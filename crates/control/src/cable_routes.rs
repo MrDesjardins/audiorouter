@@ -649,25 +649,28 @@ impl ControlPlane {
         let capture_path = mapping(&shape.capture_bus, "capture");
         let render_block_samples = usize::from(frames) * usize::from(shape.render_channels);
         let capture_block_samples = usize::from(frames) * usize::from(shape.capture_channels);
-        let render_session = NativeBridgeSession::create(
+        let render_session = NativeBridgeSession::create_for_driver(
             &render_path,
             hello(
                 &shape.render_bus,
                 AudioBridgeDirection::RenderSource,
                 shape.render_channels,
             ),
+            &info,
+            None,
         )
         .map_err(|error| bridge_error("cable input preparation failed", &error))?;
         // From here every early return drops what exists; sessions and
         // controllers remove their own mapping files.
-        let capture_session = match NativeBridgeSession::create_primed(
+        let capture_session = match NativeBridgeSession::create_for_driver(
             &capture_path,
             hello(
                 &shape.capture_bus,
                 AudioBridgeDirection::CaptureSink,
                 shape.capture_channels,
             ),
-            &vec![0.0; capture_block_samples],
+            &info,
+            Some(&vec![0.0; capture_block_samples]),
         ) {
             Ok(session) => session,
             Err(error) => {

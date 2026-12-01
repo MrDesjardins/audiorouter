@@ -36,7 +36,13 @@ extern "C" NTKERNELAPI NTSTATUS IoGetRequestorSessionId(_In_ PIRP Irp, _Out_ PUL
 
 
 #define AR_BRIDGE_PROTOCOL_MAJOR 1
-#define AR_BRIDGE_PROTOCOL_MINOR 1
+// The minor this build speaks and the oldest client minor it still accepts
+// (W0 A3). A client built for a lower minor keeps that minor's shared-header
+// layout; a client built for a higher minor is refused with a revision
+// mismatch instead of mis-parsing a layout it does not know. New behaviour is
+// advertised through QUERY capability bits, never by a silent layout change.
+#define AR_BRIDGE_PROTOCOL_MINOR 2
+#define AR_BRIDGE_PROTOCOL_MINOR_MIN 1
 #define AR_BRIDGE_MAX_CABLES 16
 #define AR_BRIDGE_LEASE_SLOTS (AR_BRIDGE_MAX_CABLES * 2)
 #define AR_BRIDGE_MAX_BUS_ID_BYTES 128
@@ -47,8 +53,21 @@ extern "C" NTKERNELAPI NTSTATUS IoGetRequestorSessionId(_In_ PIRP Irp, _Out_ PUL
 #define AR_BRIDGE_DIRECTION_CAPTURE_SINK 2
 // Shared section layout (17 §5.2): seqlock state, block header, driver-owned
 // stream counters, negotiated sample size, render-consumer acknowledgement,
-// reserved bytes, then the payload at offset 128.
-#define AR_BRIDGE_HEADER_BYTES 128
+// packet counters, then the payload. Protocol 1.1 put the payload at 128 with
+// 24 free header bytes; protocol 1.2 grows the header to 256 (W0 A4) so a
+// signed driver keeps room for counters added later without another signature.
+// A lease opened at minor 1 keeps the 1.1 layout, so every helper below takes
+// the payload offset of the lease it works on rather than a global constant.
+#define AR_BRIDGE_HEADER_BYTES_V1 128
+#define AR_BRIDGE_PAYLOAD_OFFSET_V1 128
+#define AR_BRIDGE_HEADER_BYTES_V2 256
+#define AR_BRIDGE_PAYLOAD_OFFSET_V2 256
+// The current (newest) layout: what a client that requests the driver's own
+// minor must map, and what this build writes when it opens such a lease.
+#define AR_BRIDGE_HEADER_BYTES AR_BRIDGE_HEADER_BYTES_V2
+#define AR_BRIDGE_PAYLOAD_OFFSET AR_BRIDGE_PAYLOAD_OFFSET_V2
+// Driver-owned room added by 1.2, zeroed at OPEN, unread by any current client.
+#define AR_BRIDGE_FUTURE_COUNTERS_OFFSET AR_BRIDGE_PAYLOAD_OFFSET_V1
 #define AR_BRIDGE_STATE_OFFSET 0
 #define AR_BRIDGE_HEADER_OFFSET 8
 #define AR_BRIDGE_COUNTERS_OFFSET 32
@@ -57,7 +76,12 @@ extern "C" NTKERNELAPI NTSTATUS IoGetRequestorSessionId(_In_ PIRP Irp, _Out_ PUL
 // Driver-written render packet outcomes, in formerly reserved driver-owned
 // bytes; valid only when QUERY reports AR_BRIDGE_CAP_PACKET_COUNTERS.
 #define AR_BRIDGE_PACKET_COUNTERS_OFFSET 104
-#define AR_BRIDGE_PAYLOAD_OFFSET 128
+
+// Payload offset for the minor a client requested at OPEN.
+__forceinline ULONG AudioRouterPayloadOffsetForMinor(_In_ USHORT Minor)
+{
+    return Minor >= 2 ? AR_BRIDGE_PAYLOAD_OFFSET_V2 : AR_BRIDGE_PAYLOAD_OFFSET_V1;
+}
 #define AR_BRIDGE_SAMPLE_BYTES_FLOAT64 8
 #define AR_BRIDGE_MAX_PAYLOAD_BYTES \
     (AR_BRIDGE_MAX_CHANNELS * AR_BRIDGE_MAX_FRAMES * sizeof(DOUBLE))
@@ -78,6 +102,10 @@ extern "C" NTKERNELAPI NTSTATUS IoGetRequestorSessionId(_In_ PIRP Irp, _Out_ PUL
 #define AR_BRIDGE_CAP_SAMPLE_FLOAT64 0x00000020UL
 // The render-source lease header carries SetWritePacket outcome counters.
 #define AR_BRIDGE_CAP_PACKET_COUNTERS 0x00000040UL
+// Protocol 1.2: the shared header is 256 bytes and the payload starts there.
+// A client that needs the extra room checks this bit instead of guessing from
+// the minor, and a 1.1 mapping is still accepted for a minor-1 lease.
+#define AR_BRIDGE_CAP_HEADER_256 0x00000080UL
 // LOW_LATENCY_PERIODS means the driver advertises packet-size constraints
 // for the configured minimum period; whether Windows grants that period is
 // measured in the VM (IAudioClient3::GetSharedModeEnginePeriod).
@@ -87,7 +115,7 @@ extern "C" NTKERNELAPI NTSTATUS IoGetRequestorSessionId(_In_ PIRP Irp, _Out_ PUL
     (AR_BRIDGE_CAP_MULTICHANNEL | AR_BRIDGE_CAP_RATES_44_48_96 | \
      AR_BRIDGE_CAP_LOW_LATENCY_PERIODS | AR_BRIDGE_CAP_STREAM_COUNTERS | \
      AR_BRIDGE_CAP_CONFIG_FROM_REGISTRY | AR_BRIDGE_CAP_SAMPLE_FLOAT64 | \
-     AR_BRIDGE_CAP_PACKET_COUNTERS)
+     AR_BRIDGE_CAP_PACKET_COUNTERS | AR_BRIDGE_CAP_HEADER_256)
 #define AR_BRIDGE_RATE_44100 0x00000001UL
 #define AR_BRIDGE_RATE_48000 0x00000002UL
 #define AR_BRIDGE_RATE_96000 0x00000004UL
@@ -240,6 +268,10 @@ typedef struct _AR_BRIDGE_SHARED_HEADER {
     ULONGLONG PacketsAccepted;  // SetWritePacket STATUS_SUCCESS
     ULONGLONG PacketsLate;      // STATUS_DATA_LATE_ERROR
     ULONGLONG PacketsOverrun;   // STATUS_DATA_OVERRUN
+    // Protocol 1.2 header room (W0 A4). Zeroed by the driver at OPEN; no
+    // current client reads it, so a future counter or capability can land
+    // here without another signed build.
+    ULONGLONG Future[16];
 } AR_BRIDGE_SHARED_HEADER, *PAR_BRIDGE_SHARED_HEADER;
 
 typedef struct _AR_BRIDGE_DRIVER_INFO {
@@ -330,7 +362,11 @@ C_ASSERT(AR_BRIDGE_CAP_PACKET_COUNTERS == 0x40 && AR_BRIDGE_PACKET_COUNTERS_OFFS
 C_ASSERT(FIELD_OFFSET(AR_BRIDGE_SHARED_HEADER, PacketsAccepted) == AR_BRIDGE_PACKET_COUNTERS_OFFSET);
 C_ASSERT(FIELD_OFFSET(AR_BRIDGE_SHARED_HEADER, PacketsLate) == 112);
 C_ASSERT(FIELD_OFFSET(AR_BRIDGE_SHARED_HEADER, PacketsOverrun) == 120);
+// 1.2 adds the future room at the old payload offset and moves the payload.
+C_ASSERT(FIELD_OFFSET(AR_BRIDGE_SHARED_HEADER, Future) == AR_BRIDGE_FUTURE_COUNTERS_OFFSET);
 C_ASSERT(sizeof(AR_BRIDGE_SHARED_HEADER) == AR_BRIDGE_PAYLOAD_OFFSET);
+C_ASSERT(AR_BRIDGE_PAYLOAD_OFFSET_V1 == AR_BRIDGE_HEADER_BYTES_V1);
+C_ASSERT(AR_BRIDGE_CAP_HEADER_256 == 0x80);
 C_ASSERT(FIELD_OFFSET(AR_BRIDGE_DRIVER_INFO, DriverVersion) == 4);
 C_ASSERT(FIELD_OFFSET(AR_BRIDGE_DRIVER_INFO, CableCount) == 12);
 C_ASSERT(FIELD_OFFSET(AR_BRIDGE_DRIVER_INFO, Capabilities) == 24);
@@ -492,7 +528,8 @@ __forceinline ULONGLONG AudioRouterSequenceGap(
 // The request shape must already have passed the bounded OPEN validator.
 __forceinline NTSTATUS AudioRouterValidateMappingBytes(const AR_BRIDGE_OPEN_REQUEST* Request)
 {
-    SIZE_T required = AR_BRIDGE_HEADER_BYTES + static_cast<SIZE_T>(Request->Channels) *
+    SIZE_T required = AudioRouterPayloadOffsetForMinor(Request->ProtocolMinor) +
+        static_cast<SIZE_T>(Request->Channels) *
         Request->FramesPerQuantum * sizeof(DOUBLE);
     return Request->MappingBytes == required ? STATUS_SUCCESS : STATUS_BUFFER_TOO_SMALL;
 }
@@ -575,11 +612,14 @@ AudioRouterValidateBridgeBlock(
     _In_ const AR_BRIDGE_BLOCK_HEADER* Header,
     _In_ ULONGLONG ExpectedGeneration,
     _In_ ULONGLONG MinimumSequence,
+    _In_ ULONG PayloadOffset,
     _In_ SIZE_T ViewBytes
 )
 {
     if (Header == NULL ||
         ExpectedGeneration == 0 ||
+        (PayloadOffset != AR_BRIDGE_PAYLOAD_OFFSET_V1 &&
+         PayloadOffset != AR_BRIDGE_PAYLOAD_OFFSET_V2) ||
         Header->Generation != ExpectedGeneration ||
         Header->Sequence <= MinimumSequence ||
         Header->Frames == 0 ||
@@ -592,7 +632,7 @@ AudioRouterValidateBridgeBlock(
         static_cast<SIZE_T>(Header->Channels) * sizeof(DOUBLE);
     if (payloadBytes > AR_BRIDGE_MAX_PAYLOAD_BYTES ||
         Header->PayloadBytes != payloadBytes ||
-        ViewBytes < AR_BRIDGE_PAYLOAD_OFFSET + payloadBytes) {
+        ViewBytes < static_cast<SIZE_T>(PayloadOffset) + payloadBytes) {
         return STATUS_BUFFER_TOO_SMALL;
     }
     return STATUS_SUCCESS;
@@ -609,6 +649,7 @@ AudioRouterCopyBridgeBlock(
     _In_ SIZE_T ViewBytes,
     _In_ ULONGLONG ExpectedGeneration,
     _In_ ULONGLONG MinimumSequence,
+    _In_ ULONG PayloadOffset,
     _Out_writes_(DestinationCapacitySamples) DOUBLE* Destination,
     _In_ SIZE_T DestinationCapacitySamples,
     _Out_ AR_BRIDGE_BLOCK_HEADER* Header,
@@ -616,7 +657,7 @@ AudioRouterCopyBridgeBlock(
 )
 {
     if (View == NULL || Header == NULL || Destination == NULL ||
-        NonFiniteSamples == NULL || ViewBytes < AR_BRIDGE_PAYLOAD_OFFSET) {
+        NonFiniteSamples == NULL || ViewBytes < AR_BRIDGE_PAYLOAD_OFFSET_V1) {
         return STATUS_INVALID_PARAMETER;
     }
     *NonFiniteSamples = 0;
@@ -634,7 +675,7 @@ AudioRouterCopyBridgeBlock(
     AudioRouterTestAfterHeaderSnapshot(View);
 #endif
     NTSTATUS status = AudioRouterValidateBridgeBlock(
-        &snapshot, ExpectedGeneration, MinimumSequence, ViewBytes);
+        &snapshot, ExpectedGeneration, MinimumSequence, PayloadOffset, ViewBytes);
     if (!NT_SUCCESS(status)) {
         return status;
     }
@@ -651,7 +692,7 @@ AudioRouterCopyBridgeBlock(
     ULONG nonFinite = 0;
     for (SIZE_T index = 0; index < sampleCount; ++index) {
         DOUBLE sample = *reinterpret_cast<const volatile DOUBLE*>(
-            View + AR_BRIDGE_PAYLOAD_OFFSET + index * sizeof(DOUBLE));
+            View + PayloadOffset + index * sizeof(DOUBLE));
         // NaN is unequal to itself; the finite bounds reject both infinities
         // without depending on CRT floating-point helpers in kernel mode.
         if (sample != sample || sample > 1.7976931348623157e+308 ||
@@ -683,8 +724,11 @@ AudioRouterValidateBridgeOpenRequest(
     }
     // The float64 payload changes the mapping interpretation, so a 1.0
     // client cannot safely use this layout despite sharing the major number.
+    // A3: accept any minor this build knows, from the oldest supported one up
+    // to the driver's own; a newer or older minor is refused.
     if (Request->ProtocolMajor != AR_BRIDGE_PROTOCOL_MAJOR ||
-        Request->ProtocolMinor != AR_BRIDGE_PROTOCOL_MINOR) {
+        Request->ProtocolMinor < AR_BRIDGE_PROTOCOL_MINOR_MIN ||
+        Request->ProtocolMinor > AR_BRIDGE_PROTOCOL_MINOR) {
         return STATUS_REVISION_MISMATCH;
     }
     if (Request->BusIdBytes == 0 ||
@@ -703,7 +747,8 @@ AudioRouterValidateBridgeOpenRequest(
         Request->Generation == 0 ||
         Request->Reserved2 != 0 ||
         ((Request->SectionHandle == 0) != (Request->MappingBytes == 0)) ||
-        (Request->SectionHandle != 0 && Request->MappingBytes < AR_BRIDGE_HEADER_BYTES)) {
+        (Request->SectionHandle != 0 &&
+         Request->MappingBytes < AudioRouterPayloadOffsetForMinor(Request->ProtocolMinor))) {
         return STATUS_INVALID_PARAMETER;
     }
     USHORT busIdCharacters = Request->BusIdBytes / sizeof(WCHAR);

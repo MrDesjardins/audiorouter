@@ -373,30 +373,35 @@ fn run(options: &Options) -> Result<(), (i32, String)> {
         fill_tone_block(&mut tone, options.channels, 0, options.rate);
     }
     let mut prepared_capture = Prepared(Some(
-        NativeBridgeSession::create_primed(
+        NativeBridgeSession::create_for_driver(
             &capture_path,
             hello(
                 &options.capture_bus,
                 audiorouter_protocol::AudioBridgeDirection::CaptureSink,
             ),
-            &tone,
+            &info,
+            Some(&tone),
         )
         .map_err(fail)?,
     ));
     let mut prepared_render = Prepared(Some(
-        NativeBridgeSession::create(
+        NativeBridgeSession::create_for_driver(
             &render_path,
             hello(
                 &options.render_bus,
                 audiorouter_protocol::AudioBridgeDirection::RenderSource,
             ),
+            &info,
+            None,
         )
         .map_err(fail)?,
     ));
     let capture_view =
-        NativeBridgeRegion::open(&capture_path, options.channels, options.frames).map_err(fail)?;
+        NativeBridgeRegion::open_for_driver(&capture_path, options.channels, options.frames, &info)
+            .map_err(fail)?;
     let render_view =
-        NativeBridgeRegion::open(&render_path, options.channels, options.frames).map_err(fail)?;
+        NativeBridgeRegion::open_for_driver(&render_path, options.channels, options.frames, &info)
+            .map_err(fail)?;
     let mut wav = if options.discard {
         None
     } else {

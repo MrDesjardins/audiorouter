@@ -224,7 +224,7 @@ device in `Source/Main/adapter.cpp` and bridge helpers in
   and any keyword-spotter or offload remnants. They must not be reachable
   from a realtime path.
 
-### 5.2 Bridge protocol 1.1 (multi-cable)
+### 5.2 Bridge protocol 1.2 (multi-cable)
 
 - Lease table: `AR_BRIDGE_LEASE_SLOTS` = `AR_MAX_CABLES` × 2 directions =
   16, statically allocated. Index = `busIndex * 2 + (direction - 1)`.
@@ -240,9 +240,9 @@ device in `Source/Main/adapter.cpp` and bridge helpers in
   with `STATUS_INVALID_PARAMETER`; the client chooses a monotonically
   increasing generation for each lease. Restarting the driver resets the
   high-water mark.
-- `AR_BRIDGE_PROTOCOL_MINOR` = 1. The 176-byte open request stays as the
+- `AR_BRIDGE_PROTOCOL_MINOR` = 2. The 176-byte open request stays as the
   fixed prefix; the `C_ASSERT`s stay.
-- **Extensible open request.** Protocol 1.1 accepts either the 176-byte
+- **Extensible open request.** Both supported minors accept either the 176-byte
   request or the 176-byte request followed by `AR_BRIDGE_OPEN_EXTENSION {
   ULONG ExtensionBytes; ULONG Flags; ULONG Reserved[14] }` (64 bytes). The
   driver rejects unknown `Flags` bits and non-zero `Reserved` with
@@ -252,19 +252,21 @@ device in `Source/Main/adapter.cpp` and bridge helpers in
 - **Capabilities.** QUERY (below) returns a `Capabilities` bit mask:
   `MULTICHANNEL` (8 ch), `RATES_44_48_96`, `LOW_LATENCY_PERIODS`,
   `STREAM_COUNTERS`, `CONFIG_FROM_REGISTRY`, `SAMPLE_FLOAT64`,
-  `PACKET_COUNTERS`. AudioRouter uses only what the installed driver reports.
-- **Shared section header 128 bytes** (was 32): state/seqlock (8), block
+  `PACKET_COUNTERS`, `HEADER_256` (`0x80`). AudioRouter uses the 256-byte
+  layout when QUERY reports major 1, minor at least 2, and `HEADER_256`.
+  Otherwise a compatible float64 driver uses the 128-byte layout.
+- **Shared section header.** Both layouts begin with state/seqlock (8), block
   header (24), stream counters (written only by the driver, read by user
   mode, no IOCTL): `UnderrunFrames`, `OverrunFrames`, `SequenceGaps`,
   `NonFiniteSamples`, `FormatMismatches`, `LastDevicePosition`,
-  `LastQpcTime` (all `ULONGLONG`, monotonic), then reserved bytes to 128.
-  Payload offset becomes 128. Max payload: 8 ch × 4096 frames × 8 bytes
+  `LastQpcTime` (all `ULONGLONG`, monotonic), followed by sample size,
+  acknowledgements, and packet counters through byte 127. Minor 1 starts
+  the payload at 128. Minor 2 starts it at 256 and the driver zeros bytes
+  128–255 on OPEN. Max payload: 8 ch × 4096 frames × 8 bytes
   (float64, see the precision extension) = 256 KiB per lease, in the
-  user-mode section (never kernel pool). The
-  header change is allowed in a minor version only because protocol 1.0 was
-  never released; after the first release, layout changes need a new major
-  version. Version rule: user mode sends its major/minor; the driver
-  accepts major 1 with minor ≤ its own; a major mismatch →
+  user-mode section (never kernel pool). Each lease keeps the layout
+  requested at OPEN. The driver accepts major 1 and minor 1 through its
+  own minor inclusive. A major or minor outside that range returns
   `STATUS_REVISION_MISMATCH`, which the Rust client maps to a clear
   "AudioRouter cable driver is too old/new; repair it from Setup" error
   (VDEV-12).
