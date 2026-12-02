@@ -110,3 +110,30 @@ the PnP removal of the same device.
   script now keeps the handle.
 - One planned restart hung on NEM; the runner reset it after 12 minutes,
   as designed.
+
+## Driver Verifier, two 30-minute rounds (SEC-08, VCAB-30)
+
+Bundle r5 (fuzzer from `659029f7d`, protocol 1.2 aware), `d3v.ps1 -Blocks
+verifier -Extra "-FuzzSeconds 1800"`, silence limit 150 min, fresh restore,
+23:51–03:01 PST. Archive
+`results-20261201-2351-verifier\stage-a-round2-20261202-030111.zip`,
+SHA-256 `e5d7d3cc9bc6db86dc77dd8a9f5af735103bfc6ccbe936728247206589853639`.
+
+Every step passed: install, status (protocol 1.2, driver 0.2.9.0),
+identity, Verifier on and active, **IOCTL fuzz 1800 s under Verifier in
+round 1 and round 2 (no crash, no unexpected result, leases exercised)**,
+post-fuzz stall watches (longest in-guest gaps 8.3 s and 7.2 s), a
+controlled restart under Verifier, Verifier off, no bugcheck event or dump,
+removal, and the quieting restore. Host: 526 samples, mean non-VM CPU 0.5 %
+(peak 24 %), least available 6,375 MB. This is the first complete
+two-round Verifier gate on the 1.2 driver. The previous night's attempt was
+reset inside a NEM stall at a 30-minute limit.
+
+During round 1 the guest gave no screen, state or echo signal from 00:14
+to 02:16 PST (about 120 minutes). At 02:12 the VM was executing: about 3
+cores busy, all vCPUs at varying kernel and user addresses
+(`stack-0212-verifier-silence.txt`). It recovered with no reset. VirtualBox
+reported a total catch-up lag of 6,910 s, so the guest clock fell nearly two
+hours behind. The fuzz duration counts guest seconds. This is NEM timing
+behaviour under Verifier load, not a hang. It is why the 150-minute limit
+matters.
