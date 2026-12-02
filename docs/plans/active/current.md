@@ -443,7 +443,7 @@ high-contrast header).
        request.
      - A feed served over https.
 3. (Done 2026-11-30, see "Header and panel layout" above.)
-4. (Done on `release/v0.0.36`.) The site download FAQ (en, fr, zh-Hans) now
+4. (Done in #221, published with 0.0.36.) The site download FAQ (en, fr, zh-Hans) now
    says what the updater does. It no longer says that the app never downloads
    anything.
 5. (Done 2026-12-01.) A local `prepare-artifacts.ps1 -AppOnly -PerUserMsi`
@@ -485,7 +485,8 @@ holder.
 
 The owner asked for every MSI change on `main` and for a release that uses
 the in-app update. 0.0.35 shipped before #219, so 0.0.36 is the first build
-with the updater. It publishes `latest.json` and a version-bound `.sig`. Users
+with the updater. It publishes `latest.json`, which carries the MSI's
+version-bound signature inline; no separate `.sig` asset is uploaded. Users
 install it by hand once, and the first in-app update happens at 0.0.37.
 
 - **Branch `release/v0.0.36`.**
@@ -517,3 +518,43 @@ install it by hand once, and the first in-app update happens at 0.0.37.
 - **Rollback.** Delete `latest.json` from the release. Installed copies then
   fall back to the notice. Unpublish the release if needed. 0.0.35 stays
   available.
+
+**Results (2026-12-01/02).**
+- **PR #221 merged** as `d5c750c94` with every CI check green and no
+  annotations. While it was open, the dependency check found GHSA-37g9-w4hg-h9qr
+  in the Stream Deck plugin's `ws` 8.22.0, which ships with each release. Only
+  that lock entry moved, to 8.23.1, and the plugin's 35 tests pass.
+- **Tag and draft.** `v0.0.36` was tagged on the merge commit, whose tree is
+  identical to the reviewed head `c9b431f91`. The draft was built on the
+  owner's PC with `create-draft-release.ps1 -AppOnly -PerUserMsi`, signing
+  from the key store. `verify-artifacts` passed.
+- **Draft checks.** The draft has 16 assets, and their GitHub digests all match
+  the local files. MSI SHA-256:
+  `ae8dbd72a8ce5d0b6c59524e35f0a7b45a8989c9e4746258ac047b59727da0b2`.
+  `update-feed check` passed against the configured public key. The trusted
+  comment is `file:AudioRouter_0.0.36_x64.msi version:0.0.36`. The packaged
+  shell carries the MSI bundle marker, and its embedded UI includes the
+  "Restart to update" strings.
+- **VirtualBox check: not run.** `AR-MSI-035-Qualification` stopped at
+  "Customizing features for you, 100%" during Windows servicing on two boots
+  from `before-update-ab-20261201` (about 40 minutes in all). The VM was
+  powered off and restored. No standard-user install or Defender result
+  exists for this exact MSI.
+- **Published 2026-12-02 01:37 UTC by the owner**, first as a full release.
+  The owner then marked it a prerelease, like earlier versions. The default
+  update channel counts prereleases. Stable-only users are not offered it.
+- **Public https checks.**
+  - The public MSI download matches the hash above.
+  - The public `latest.json` passes `update-feed check` against the public key
+    on `main`.
+  - The unauthenticated GitHub release list puts v0.0.36 first with its MSI,
+    which 0.0.35 copies will offer as a manual upgrade.
+- **Not yet done:**
+  - an installed 0.0.36 reporting itself current;
+  - the first real in-app update, which comes with 0.0.37.
+
+**Next action.** Before 0.0.37 is published, install 0.0.36 in a VM that boots
+cleanly, as a standard user with Defender on. Then publish 0.0.37 and confirm
+that the installed 0.0.36 downloads it, shows "Restart to update", and reopens
+as 0.0.37 with its routes. This is the first end-to-end check on the real
+GitHub feed.
