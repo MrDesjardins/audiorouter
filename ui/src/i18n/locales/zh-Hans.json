@@ -2975,6 +2975,7 @@
       "blockUnavailable": "不可用",
       "blockFrames": "{{n}} 帧",
       "countDone": "线缆数量已更新。",
+      "restartToFinish": "更改已应用。请重启 Windows 以完成更改。",
       "applyCount": "应用线缆数量",
       "confirmGroup": "确认移除线缆",
       "reducing": "减少数量会从 Windows 中移除 {{n}} 条线缆。使用这些线缆的已保存会话：",

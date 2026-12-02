@@ -96,6 +96,19 @@ A Input and Cable B Output, which matches the `audiodg.exe` case.
 Update was not retested (one driver version); removal and update both use
 the PnP removal of the same device.
 
+App defect found while reading this result (fixed): the desktop shell's
+`run_elevated` treated any non-zero helper exit as a failure. A removal,
+update or count change that asked for a restart (exit 5, `ok: true,
+restartRequired: true`) therefore showed "Cable operation failed." although
+the change was applied. The shell now accepts exit 5 only with the helper's
+own `ok` and `restartRequired` flags (`helper_outcome`), and the Setup panel
+shows "Change applied. Restart Windows to finish it." as a warning.
+Regressions: `restart_required_is_a_success_and_other_failures_keep_their_message`
+(src-tauri) and the panel test "reports a helper restart request as finished
+after a restart, not as a failure". Exercised through unit tests only; the
+elevated helper was not run from the built shell (that needs the driver on
+the host, which is not allowed).
+
 ## Harness repairs during the night
 
 - `fc06d3a2c`: the matrix is split into `cables`, `high` and `routes`

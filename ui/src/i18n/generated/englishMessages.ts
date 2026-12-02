@@ -2984,6 +2984,7 @@ export const ENGLISH_MESSAGES = {
     "blockUnavailable": "unavailable",
     "blockFrames": "{{n}} frames",
     "countDone": "Cable count updated.",
+    "restartToFinish": "Change applied. Restart Windows to finish it.",
     "applyCount": "Apply number of cables",
     "confirmGroup": "Confirm cable removal",
     "reducing": "Reducing the count removes {{n}} cable from Windows. Saved sessions that use those cables:",
