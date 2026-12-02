@@ -118,3 +118,33 @@ harvest snapshot is untouched.
   Host checks: src-tauri cable tests (4), Clippy for src-tauri (all targets
   and features, `-D warnings`), `cargo fmt --check`, UI format, lint (0
   warnings), typecheck, and `npm test` (140 files, 1,247 tests).
+- 09:19 PST: interim pool result recorded (flat at 368 guest minutes).
+- 13:05 PST: **pool passed**: 593 guest minutes at 16 cables, driver tags
+  567 KiB to 567 KiB, 0 MiB/h, 154 live allocations throughout. The runner
+  powered the VM off; the host-load sampler was stopped at 13:08 and the
+  CSV copier ended with d3v. Uninstall hook fix `c4494c2d2`.
+
+## Outcome
+
+Every objective was met on driver 0.2.9.0 (bytes unchanged):
+
+| Item | Result |
+| --- | --- |
+| Product route on protocol 1.2 | PASS after fix `e58e7e79a` (256-byte layout, reserved area zero) |
+| 16 cables on 1.2 | PASS (cables step twice, leases and a route on I and P) |
+| Exit-5 attribution | Only an open WASAPI stream (`audiodg.exe`, event 225) needs a restart |
+| Verifier, 2 × 30 min | PASS |
+| Pool, 16 cables, 593 min | PASS, 0 MiB/h |
+
+App fixes found on the way: the route layout (`e58e7e79a`) and exit 5
+shown as a failure in the Setup panel and the uninstaller (`c1348705f`,
+`c4494c2d2`). All VM evidence is indicative (NEM); nothing here is hardware,
+VCAB-24, or a 24 h pool.
+
+## Next action
+
+Owner: review branch `driver/vm-20261201`, approve or not a PR, and decide
+on decision 4 (recommendation: accept exit 5). Then, on the VM, a live
+update with a WASAPI client (needs a second driver build) and the 24 h
+pool. Deferred: the settle time between count changes, and harvesting the
+`pre-20261130-harvest` snapshot.

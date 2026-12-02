@@ -169,4 +169,17 @@ held one value in every sample: MNWR 541,696 B in 81 allocations, MNTR 0,
 SyAu 38,736 B in 72, AUDR 272 B in 1. Growth 0 MiB/h. Whole non-paged pool
 (context only) moved between 122 and 163 MiB.
 
-POOL-FINAL-PENDING
+**Final: PASS** (13:05 PST, archive
+`results-20261202-0302-pool\stage-a-round2-20261202-130450.zip`, SHA-256
+`531d08cac7c1cb7f40cec51b5ee70e50622c177a561a43df0911159bc8cc5bea`). Every
+step passed: install, status (1.2, 0.2.9.0), identity, enable 16 cables,
+pool tags for 593 min, back to 2 cables, no bugcheck, removal, quieting
+reverted. Driver tags 567 KiB to 567 KiB, growth 0 MiB/h, live allocations
+154 to 154, whole non-paged pool 0.055 MiB/h, 1,175 samples, tone restarted
+0 times. Host: 1,687 samples, mean non-VM CPU 4.1 % (peak 64 %), least
+available 4,593 MB. The guest clock kept pace this time (593 guest minutes
+in about 600 host minutes). Hourly CSV copies are in
+`results-20261201-night\pool-csv`.
+
+This is the longest tagged run at the highest cable count. It does not meet
+VCAB-28's 24 h run or G3's 72 h run, which stay open.

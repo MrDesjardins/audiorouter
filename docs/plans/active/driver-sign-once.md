@@ -671,3 +671,18 @@ indicative, and signing and the hardware gates remain open.
   or with a product route holding only bridge leases, removal finished
   without a restart, and the route reported the lost driver plainly.
   Recommendation: accept exit 5 under decision 4.
+- **Verifier on 1.2: PASS.** Two full 30-minute IOCTL fuzz rounds under
+  Driver Verifier, a restart under Verifier, no bugcheck or dump.
+- **Pool with 16 cables: PASS.** 593 guest minutes, 1,175 samples: driver
+  tags 567 KiB to 567 KiB (0 MiB/h), 154 live allocations throughout, whole
+  non-paged pool 0.055 MiB/h. VCAB-28's 24 h and G3's 72 h runs stay open.
+- **App fix (`c1348705f`, `c4494c2d2`):** the Setup panel and the NSIS
+  uninstaller reported the helper's exit 5 (applied, restart required) as a
+  failure. They now ask for a restart. Unit-tested only; not run from a
+  built shell with the driver installed.
+- Settle time between count changes: deferred; one observation, cause not
+  attributed.
+
+Next action: owner review of branch `driver/vm-20261201` and decision 4
+(accept exit 5). Then, on the VM: a live update (not removal) with a WASAPI
+client, which needs a second driver build; and the 24 h pool (VCAB-28).
