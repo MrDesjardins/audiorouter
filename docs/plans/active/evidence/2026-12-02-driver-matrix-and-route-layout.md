@@ -105,7 +105,13 @@ own `ok` and `restartRequired` flags (`helper_outcome`), and the Setup panel
 shows "Change applied. Restart Windows to finish it." as a warning.
 Regressions: `restart_required_is_a_success_and_other_failures_keep_their_message`
 (src-tauri) and the panel test "reports a helper restart request as finished
-after a restart, not as a failure". Exercised through unit tests only; the
+after a restart, not as a failure", plus a `host.test.ts` case that the
+shell bridge passes `restartRequired` through unchanged. The NSIS uninstall
+hook had the same defect ("could not remove the virtual cables (result
+5)"); it now says the cables were removed and asks for a restart.
+`tools/release/test-installer-hooks.ps1` requires that branch (it fails on
+the old hook), and the hook compiles with the cached `makensis` 3 in a
+stub script. Exercised through unit tests only; the
 elevated helper was not run from the built shell (that needs the driver on
 the host, which is not allowed).
 
