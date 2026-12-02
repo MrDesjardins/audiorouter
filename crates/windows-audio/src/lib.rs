@@ -9523,6 +9523,21 @@ const BRIDGE_PACKET_COUNTERS_OFFSET: usize = 104;
 const BRIDGE_PAYLOAD_OFFSET: usize = 128;
 const BRIDGE_PAYLOAD_OFFSET_V2: usize = 256;
 
+/// Header size of a float64 bridge mapping of `mapping_bytes` for a lease of
+/// `channels` × `frames`: 128 (minor 1) or 256 (minor 2), the two sizes the
+/// driver accepts at OPEN (spec 17 §5.2). `None` for any other size. VM
+/// diagnostics use it to show which layout a running route negotiated.
+pub fn native_bridge_header_bytes(
+    mapping_bytes: usize,
+    channels: u16,
+    frames: u16,
+) -> Option<usize> {
+    let payload = usize::from(channels) * usize::from(frames) * 8;
+    [BRIDGE_PAYLOAD_OFFSET, BRIDGE_PAYLOAD_OFFSET_V2]
+        .into_iter()
+        .find(|header| payload > 0 && mapping_bytes == header + payload)
+}
+
 const BRIDGE_SAMPLE_BYTES_FLOAT64: u32 = 8;
 /// `AR_BRIDGE_MAX_CHANNELS`: the kernel cable bridge carries up to 7.1. This
 /// is separate from the internal 2-channel AudioBridge protocol bound.
@@ -13493,6 +13508,17 @@ mod tests {
     }
 
     #[test]
+    fn native_bridge_header_bytes_names_only_the_two_open_layouts() {
+        // 2 ch × 480 frames × 8 bytes = 7,680 payload bytes.
+        assert_eq!(native_bridge_header_bytes(128 + 7_680, 2, 480), Some(128));
+        assert_eq!(native_bridge_header_bytes(256 + 7_680, 2, 480), Some(256));
+        assert_eq!(native_bridge_header_bytes(256 + 7_680, 8, 4096), None);
+        assert_eq!(native_bridge_header_bytes(7_680, 2, 480), None);
+        assert_eq!(native_bridge_header_bytes(192 + 7_680, 2, 480), None);
+        assert_eq!(native_bridge_header_bytes(128, 0, 480), None);
+    }
+
+    #[test]
     fn native_bridge_realtime_writer_preserves_the_negotiated_layout() {
         let path = std::env::temp_dir().join(format!(
             "audiorouter-negotiated-{}-{}.slot",
@@ -13533,6 +13559,10 @@ mod tests {
             let session =
                 NativeBridgeSession::create_for_driver(&path, hello.clone(), &info, None).unwrap();
             assert_eq!(session.mapping_bytes(), offset + 32);
+            assert_eq!(
+                native_bridge_header_bytes(session.mapping_bytes(), 2, 2),
+                Some(offset)
+            );
             let tap = session.realtime_writer().unwrap();
             let reader = NativeBridgeRegion::open_for_driver(&path, 2, 2, &info).unwrap();
             let mut block = audiorouter_engine::AudioBlock::new(2, 2).unwrap();
