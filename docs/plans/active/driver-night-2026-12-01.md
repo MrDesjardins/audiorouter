@@ -72,6 +72,15 @@ result has a tone fraction above zero; the cables step passes; Verifier
 rounds end with no crash and no unexpected result. Stream counters are
 not gated, because NEM gives non-zero underruns even on 0.2.5.
 
+Pool rule, set at 03:25 PST before any result beyond the first 20 minutes
+was read: with 16 cables enabled, the driver tags (MNWR, MNTR, SyAu, AUDR)
+end where they start after the first sample, with a slope of at most
+0.25 MiB/h (the G3 rule) and the same live allocation counts. The total
+non-paged pool is context only. If the hard stop arrives before the guest
+finishes its 593 guest minutes (the guest clock fell about two hours behind
+under Verifier), the verdict uses `pool-tags.csv`, copied each hour into
+the results folder, and says the round-2 archive is missing.
+
 Rollback: revert `05713b231`. The VM returns to `04-signed-in`; the
 harvest snapshot is untouched.
 
