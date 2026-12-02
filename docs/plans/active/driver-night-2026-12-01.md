@@ -78,6 +78,23 @@ harvest snapshot is untouched.
 ## Progress
 
 - 22:28 PST: orientation; worktree created.
-- 23:05 PST: `05713b231` committed. Host checks passed: windows-audio
+- 22:38 PST: `05713b231` committed; host checks passed: windows-audio
   bridge tests (32), Clippy for windows-audio and control (all targets
   and features, `-D warnings`), `cargo fmt --check`, round-2 host suite.
+  Bundle r4 built (tools import only system DLLs); runner launched.
+- 22:47 PST: **defect found**. The r4 matrix showed the product route
+  writing capture PCM into the reserved header area of 1.2 leases, with two
+  tone glitches per block. Fix `e58e7e79a` (worker views from the sessions,
+  `NativeBridgeSession::open_view`), with two regressions. Bundle r5 =
+  r4 + tools rebuilt from the fix, same driver bytes.
+- 23:08–23:21 PST: two harness stops (ArAdmin start exit 1; Cable I
+  endpoint missing after a `set-cables 16` that needed a restart), repaired
+  in `5cc215846`, `27efed178`, `fc06d3a2c`.
+- 23:25–23:51 PST: r5 matrix passed. The fix holds on the VM: 256-byte
+  layout and reserved zero on both sides in every route. One A→B minute
+  had 0 glitches. Removal attribution: only a WASAPI client
+  (`audiodg.exe`, event 225) forces exit 5; with no client or with a
+  route alone, removal needs no restart. Evidence:
+  [matrix and route layout](evidence/2026-12-02-driver-matrix-and-route-layout.md).
+- 23:51 PST: Verifier block started (`d3v.ps1`, bundle r5, PID 49760).
+  The windows-audio (172) and control (543) suites passed on the host.

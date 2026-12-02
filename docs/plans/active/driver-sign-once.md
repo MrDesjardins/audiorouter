@@ -649,3 +649,25 @@ Rollback is a single A3–A5 revert. Retest the restored 1.1 app and driver pair
 
 The fuzzer now handles minor 2 (`659029f7d`). VM timing remains
 indicative, and signing and the hardware gates remain open.
+
+### 2026-12-01/02: product route on 1.2, 16 cables, removal attribution
+
+[Execution record](driver-night-2026-12-01.md),
+[evidence](evidence/2026-12-02-driver-matrix-and-route-layout.md). Driver
+0.2.9.0 (SYS `F4512762…`), unchanged.
+
+- **Defect fixed (`e58e7e79a`).** On a protocol 1.2 driver, the product
+  cable route reopened its mapping files with the 128-byte layout. It read
+  render audio 128 bytes early and wrote capture PCM into the reserved
+  header area. After the fix, every route keeps the 256-byte layout and the
+  reserved area stays zero; one A→B minute had no glitch on the VM. No user
+  was affected, since no released driver speaks 1.2.
+- **16 cables on 1.2:** the cables step passed. Leases on `cable-i` and
+  `cable-p`, and a product route O→P, used 256 bytes with the reserved area
+  zero. A count change issued within a second of another once needed a
+  restart; give the Setup panel a settle time (app follow-up).
+- **W1 item 3 / decision 4:** removal needs a restart only while a WASAPI
+  stream is open. `audiodg.exe` vetoes it (Kernel-PnP 225). With no client,
+  or with a product route holding only bridge leases, removal finished
+  without a restart, and the route reported the lost driver plainly.
+  Recommendation: accept exit 5 under decision 4.
