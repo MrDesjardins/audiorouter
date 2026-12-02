@@ -56,8 +56,15 @@ function Start-AdminJob([string] $body) {
     $f = Join-Path $d 'admin-job.ps1'
     [IO.File]::WriteAllText($f, $body, (New-Object Text.UTF8Encoding($true)))
     $null = & $vbox guestcontrol $vm copyto --username artest --passwordfile $pw --target-directory 'C:\ar\' $f 2>&1
-    $r = Invoke-Guest @('schtasks', '/run', '/tn', 'ArAdmin')
-    Log "ArAdmin started (exit $($r.Code))"
+    # 2026-12-01: one start returned exit 1 right after a phase and the phase
+    # never ran. Retry, then end a still-running instance before the last tries.
+    for ($i = 1; $i -le 8; $i++) {
+        $r = Invoke-Guest @('schtasks', '/run', '/tn', 'ArAdmin')
+        Log "ArAdmin start try $i exit $($r.Code) $(($r.Text -replace '\s+', ' ').Trim())"
+        if ($r.Code -eq 0) { return }
+        if ($i -eq 4) { $q = Invoke-Guest @('schtasks', '/query', '/tn', 'ArAdmin', '/v', '/fo', 'list'); Log ('ArAdmin state: ' + (($q.Text -split "`n" | Select-String 'Status|Last Result') -join ' | ')); $null = Invoke-Guest @('schtasks', '/end', '/tn', 'ArAdmin') }
+        Start-Sleep 30
+    }
 }
 # 'done', 'stop' or 'dead' (guest silent 45 min: evidence kept, VM reset).
 function Wait-Marker([string] $marker, [int] $minutes) {
