@@ -9759,6 +9759,27 @@ impl NativeBridgeRegion {
         Self::buffer_len(self.channels, self.max_frames, self.payload_offset)
     }
 
+    /// Bytes before the payload: 128 for protocol minor 1, 256 for minor 2.
+    pub fn header_bytes(&self) -> usize {
+        self.payload_offset
+    }
+
+    /// Count of non-zero bytes in the minor-2 reserved header area (bytes
+    /// 128..256, zeroed by the driver at OPEN, spec 17 §5.2). `None` for the
+    /// 128-byte layout, which has no such area. Diagnostic only: it reads
+    /// the header the driver may write concurrently.
+    pub fn nonzero_reserved_header_bytes(&self) -> Option<usize> {
+        if self.payload_offset <= BRIDGE_PAYLOAD_OFFSET {
+            return None;
+        }
+        let mut nonzero = 0;
+        for offset in (BRIDGE_PAYLOAD_OFFSET..self.payload_offset).step_by(8) {
+            let word: [u8; 8] = self.load(offset);
+            nonzero += word.iter().filter(|byte| **byte != 0).count();
+        }
+        Some(nonzero)
+    }
+
     pub fn write(
         &self,
         generation: u64,
@@ -13525,6 +13546,16 @@ mod tests {
             reader.read_into(11, &mut output).unwrap();
             assert_eq!(output, [0.125, 0.25, 0.5, 0.75]);
             assert_eq!(f64::from_le_bytes(reader.load(offset)), 0.125);
+            assert_eq!(reader.header_bytes(), offset);
+            if offset == 256 {
+                // Payload writes stay clear of the minor-2 reserved area.
+                assert_eq!(reader.nonzero_reserved_header_bytes(), Some(0));
+                reader.store(200, [1, 0, 0, 0, 0, 0, 0, 2]);
+                assert_eq!(reader.nonzero_reserved_header_bytes(), Some(2));
+                reader.store(200, [0; 8]);
+            } else {
+                assert_eq!(reader.nonzero_reserved_header_bytes(), None);
+            }
             drop(reader);
             drop(tap);
             session.remove_owned_mapping().unwrap();
