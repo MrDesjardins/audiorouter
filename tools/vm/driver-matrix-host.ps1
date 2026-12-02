@@ -17,7 +17,7 @@ param(
     [string] $Repo = 'C:\code\ar-drv-1201',
     [string] $Skip = '',
     # Guest phases with their wait in minutes, run in order on one restore.
-    [string] $Phases = 'install:30,matrix:40,rm-none:15,reinstall:25,rm-wasapi:15,reinstall:25,rm-route:15',
+    [string] $Phases = 'install:30,cables:20,high:30,routes:20,rm-wasapi:15,reinstall:25,rm-route:15,reinstall:25,rm-none:15',
     [string] $OutName = 'matrix'
 )
 $ErrorActionPreference = 'Continue'

@@ -7,9 +7,10 @@
   Phases
     install    copy the bundle, preflight, install the bundle driver
     reinstall  install again after a removal
-    matrix     16 cables (vm-checks cables), a lease on cable-i and cable-p at
-               16 cables, the product route (m03_cable_session) on A->B and on
-               O->P with its negotiated bridge layout, then back to 2 cables
+    cables     vm-checks cables (2-8-9-16-17 refused-2), then set-cables 16
+    high       a lease on cable-i and cable-p, the product route on O->P with
+               its negotiated bridge layout, then set-cables 2
+    routes     the product route on A->B twice
     rm-none    driver removal with no audio client at all
     rm-wasapi  driver removal while a WASAPI client plays into Cable A Input
     rm-route   driver removal while a product route holds both bridge leases
@@ -24,7 +25,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'matrix', 'rm-none', 'rm-wasapi', 'rm-route')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -129,6 +130,14 @@ function Save-DeviceState([string] $Name) {
     Save-Json "$Name-device-state.json" ([ordered]@{ devices = @($rows); service = $(if ($svc) { [string]$svc.State } else { 'absent' }) })
     Log "$Name devices left $(@($rows).Count); service $(if ($svc) { $svc.State } else { 'absent' })"
 }
+function Invoke-CountChange([int] $Count, [string] $Name) {
+    $since = (Get-Date).AddSeconds(-1)
+    $r = Invoke-Helper @('set-cables', '--count', [string]$Count) $Name
+    Start-Sleep 5
+    $events = Save-PnpEvents $since $Name
+    Log "$Name exit $($r.Code); $events Kernel-PnP events saved"
+    $r.Code
+}
 function Invoke-Removal([string] $Name) {
     Start-Sleep 2
     $since = (Get-Date).AddSeconds(-1)
@@ -154,16 +163,21 @@ try {
             if ($ins.Code -ne 0 -and $ins.Text -notmatch 'exit 5') { throw "install failed ($($ins.Code))" }
             Set-Content $marker $(if ($ins.Text -match 'exit 5') { 'ok restart' } else { 'ok' })
         }
-        'matrix' {
+        # The matrix is three phases so a count change that asks for a restart
+        # (2026-12-01: set-cables 16 within a second of the cables step's last
+        # set-cables 2 returned exit 5) gets one, with its Kernel-PnP events kept.
+        'cables' {
             Assert-Identity
             if ((Run-Check 'status').Code -ne 0) { throw 'status failed' }
-            $results = [ordered]@{}
             $cables = Run-Check 'cables'
-            $results.cablesStep = $cables.Code
-            # Leases and routes on the highest letters at 16 cables.
-            $set = Invoke-Helper @('set-cables', '--count', '16') 'matrix-set-16'
-            $results.set16 = $set.Code
-            Start-Sleep 20
+            if ($cables.Code -ne 0) { throw "cables step failed ($($cables.Code))" }
+            Start-Sleep 30
+            $code = Invoke-CountChange 16 'cables-set-16'
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 16 exit $code" })
+        }
+        'high' {
+            Assert-Identity
+            $results = [ordered]@{}
             # The tone tool needs an app playing into the render cable and one
             # recording the capture cable (its primed block must be consumed).
             $ri = Get-EndpointIndex 'render' 'AudioRouter Cable I Input'
@@ -184,12 +198,18 @@ try {
                 beforeClose = ([regex]::Match($t, '(?m)^reserved nonzero bytes before CLOSE: .*$')).Value.Trim(); cablePCaptureBytes = $capBytes }
             Log "tone cable-i/cable-p exit $($p.ExitCode) layout '$($results.toneIP.layout)'"
             $results.routeOP = Invoke-Route 'o-p' 'cable-o' 'cable-p' 'AudioRouter Cable O Input' 'AudioRouter Cable P Output'
-            $back = Invoke-Helper @('set-cables', '--count', '2') 'matrix-set-2'
-            $results.set2 = $back.Code
-            Start-Sleep 20
+            Start-Sleep 30
+            $code = Invoke-CountChange 2 'high-set-2'
+            $results.set2 = $code
+            Save-Json 'matrix-high.json' $results
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 2 exit $code" })
+        }
+        'routes' {
+            Assert-Identity
+            $results = [ordered]@{}
             $results.routeAB1 = Invoke-Route 'a-b-1' 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output'
             $results.routeAB2 = Invoke-Route 'a-b-2' 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output'
-            Save-Json 'matrix.json' $results
+            Save-Json 'matrix-routes.json' $results
             Set-Content $marker 'ok'
         }
         'rm-none' {
