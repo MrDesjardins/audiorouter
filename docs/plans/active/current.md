@@ -540,9 +540,9 @@ install it by hand once, and the first in-app update happens at 0.0.37.
   from `before-update-ab-20261201` (about 40 minutes in all). The VM was
   powered off and restored. No standard-user install or Defender result
   exists for this exact MSI.
-- **Published 2026-12-02 01:37 UTC by the owner** as a full release, not a
-  prerelease, which differs from earlier versions. The default update channel
-  counts both kinds, so stable-only users are offered it too.
+- **Published 2026-12-02 01:37 UTC by the owner**, first as a full release.
+  The owner then marked it a prerelease, like earlier versions. The default
+  update channel counts prereleases. Stable-only users are not offered it.
 - **Public https checks.**
   - The public MSI download matches the hash above.
   - The public `latest.json` passes `update-feed check` against the public key
