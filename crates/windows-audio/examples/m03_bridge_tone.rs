@@ -585,6 +585,7 @@ fn run(options: &Options) -> Result<(), (i32, String)> {
         let mut capture_controller: Option<NativeBridgeController> = None;
         let mut progress_log = ProgressLog::new(options.seconds, options.stall_ms);
         let mut final_report = None;
+        let mut reserved_before_close = None;
         let operation = (|| -> Result<(), (i32, String)> {
             let start = Instant::now();
             state
@@ -618,6 +619,15 @@ fn run(options: &Options) -> Result<(), (i32, String)> {
                     prepared_capture.0.take().unwrap(),
                 )
                 .map_err(fail)?,
+            );
+            // Protocol 1.2 evidence (spec 17 §5.2): the header size chosen
+            // from QUERY, and the reserved area the driver zeroed at OPEN.
+            println!(
+                "bridge layout: header {} bytes (protocol minor {}); reserved nonzero bytes after OPEN: capture {:?}, render {:?}",
+                capture_view.header_bytes(),
+                if capture_view.header_bytes() > 128 { 2 } else { 1 },
+                capture_view.nonzero_reserved_header_bytes(),
+                render_view.nonzero_reserved_header_bytes()
             );
             let mut heartbeat = start;
             let mut progress = start;
@@ -686,6 +696,10 @@ fn run(options: &Options) -> Result<(), (i32, String)> {
             let capture_counters = capture_view.counters();
             let render_counters = render_view.counters();
             let render_packets = packet_counters.then(|| render_view.packet_counters());
+            reserved_before_close = Some((
+                capture_view.nonzero_reserved_header_bytes(),
+                render_view.nonzero_reserved_header_bytes(),
+            ));
             let close_start = Instant::now();
             // Deactivation clears the driver's mapping header. Tell both
             // workers that a SampleSizeMismatch from this point is the
@@ -787,6 +801,9 @@ fn run(options: &Options) -> Result<(), (i32, String)> {
             }
             println!("maximum control heartbeat: {control_us} us; progress snapshot: {report_us} us; lease close: {close_us} us");
             println!("leases deactivated at {elapsed_ms} ms; maximum control loop gap: {control_gap_us} us");
+        }
+        if let Some((capture, render)) = reserved_before_close {
+            println!("reserved nonzero bytes before CLOSE: capture {capture:?}, render {render:?}");
         }
         println!("interval progress snapshots: {}", progress_path.display());
         if options.passthrough {
@@ -950,7 +967,7 @@ mod tests {
             "--channels 9",
             "--rate 22050",
             "--frames 4097",
-            "--capture-bus cable-i",
+            "--capture-bus cable-q",
             "--render-bus Cable-A",
             "--capture-bus cable-a",
             "--bogus",
