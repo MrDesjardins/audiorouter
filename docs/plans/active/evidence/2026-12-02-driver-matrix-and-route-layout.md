@@ -1,0 +1,112 @@
+# Driver matrix and product-route layout, December 1 / 2
+
+Requirements: VCAB-01, VCAB-05, VCAB-10, VCAB-21, VDEV-09, VDEV-12.
+Execution record: [driver night 2026-12-01](../driver-night-2026-12-01.md).
+VM: AR-DriverTest, fresh `04-signed-in` restore per run, VirtualBox under
+NEM, WSL and Discord on. VM timing is indicative only.
+
+Driver: 0.2.9.0, test-signed, SYS SHA-256
+`F451276250D9F859146E83BBD22E7532F6941B1F28825D93B7C0E97D4A91C979` (built
+from `7ad1078e9`; the driver source is unchanged on `main`). Every phase
+checked that the loaded image matched the bundle SYS.
+
+Results folder: `C:\VMs\ar-share\results-20261201-night` (`host.log`;
+`matrix` = bundle r4, `matrix-r5c` = bundle r5).
+
+## Defect: the product route wrote PCM into the reserved header (fixed)
+
+Bundle `rc-0.2.9-p12-r4` (tools from `05713b231`). The new layout report in
+`m03_cable_session` showed, in all three product routes (O→P at 16 cables,
+A→B twice):
+
+| Moment | Render side | Capture side |
+| --- | --- | --- |
+| After OPEN | 256 bytes, reserved nonzero 0 | 256 bytes, reserved nonzero 0 |
+| Before CLOSE | 256 bytes, reserved nonzero 0 | 256 bytes, reserved nonzero **74, 76, 80** |
+
+The tone check had about 10,200–11,300 glitches and as many silent runs per
+55 s, two per 480-frame block (first glitches at 0.007, 0.009, 0.017,
+0.019 s...). The tone tool's own leases stayed at 0 before CLOSE.
+
+Cause: `crates/control/src/cable_routes.rs` created both sessions with the
+negotiated layout (`create_for_driver`), then gave the route worker views
+reopened with `NativeBridgeRegion::open`, which always assumes the 128-byte
+header. On a 1.2 lease the worker read render audio 128 bytes early (part
+from the zeroed reserved area) and wrote capture PCM into bytes 128..256.
+This came with #217 (protocol 1.2). No released driver speaks 1.2, so no
+user was affected: on the 1.1 driver both layouts are 128 bytes.
+
+Fix `e58e7e79a`: `NativeBridgeSession::open_view` opens a worker view with
+the session's own layout, and the route uses it for both directions.
+Regressions: the windows-audio layout test checks the view, and
+`cable_route_worker_views_come_from_their_sessions` refuses any reopen of a
+bridge mapping by path in `cable_routes.rs` (it would fail on the old code,
+which called `NativeBridgeRegion::open`).
+
+Bundle `rc-0.2.9-p12-r5` (tools from `e58e7e79a`, same driver bytes):
+
+| Route | Layout lines (256, reserved 0) | Glitches | Silent runs | Tone fraction |
+| --- | --- | --- | --- | --- |
+| O→P, 16 cables | 4 of 4 | 168 (first at 5.13 s) | 68 | 0.827 |
+| A→B run 1 | 4 of 4 | **0** | **0** | 0.839 |
+| A→B run 2 | 4 of 4 | 286 | 104 | 0.823 |
+
+O→P final route state: 5,568 render and 5,580 capture blocks, 0 sequence
+gaps, 0 dropped. The remaining glitches in two runs are consistent with NEM
+stalls; one 57-second run was clean. This is the first product-route audio
+on protocol 1.2.
+
+## 16 cables on protocol 1.2
+
+`vm-checks cables` passed 13 checks in both runs: 2 → 8 (16 endpoints) → 9
+→ 16 (32 endpoints, all formats) → 17 refused → 2, with A-H endpoint IDs
+unchanged from 8 to 16 and A/B unchanged from 2 to 16 to 2.
+
+At 16 cables, the tone tool opened leases on `cable-i` and `cable-p`: 256-byte
+header, reserved area 0 after OPEN and before CLOSE on both sides, with WASAPI
+clients on Cable I Input and Cable P Output (21.7 MB recorded from P).
+
+Finding: in one run, `set-cables 16` issued within a second of the cables
+step's final `set-cables 2` returned exit 5 (restart required). Cable I
+Input then stayed missing for 3 minutes. After a 30-second pause, the same
+change returned exit 0 twice. Kernel-PnP events were not yet recorded for
+the failing change. A count change soon after another can therefore need a
+restart. The Setup panel should not offer back-to-back count changes
+without settling; this is an app-side follow-up, not a driver change.
+
+## Removal with and without clients (W1 item 3, owner decision 4)
+
+| Client during `helper remove` | Exit | Restart | Kernel-PnP |
+| --- | --- | --- | --- |
+| None (r4) | 0 | no | 32 endpoint devnodes then `ROOT\MEDIA\0000` deleted |
+| WASAPI client playing into Cable A Input (r5) | **5** | yes | event 225 twice: **`audiodg.exe` stopped the removal of `ROOT\MEDIA\0000`** |
+| Product route, bridge leases only (r5) | 0 | no | 4 endpoint devnodes and `ROOT\MEDIA\0000` deleted |
+
+With a product route alone, the driver dropped both leases. The route
+reported "lost its connection to the cable driver; reconnecting (try 1 of 3).
+The cable output is silent meanwhile", then stopped. No phase logged a
+bugcheck or dump.
+
+Reading: a restart is needed only while Windows' audio engine
+(`audiodg.exe`) has an endpoint stream open, which no driver can avoid.
+This meets decision 4's condition for accepting exit 5. The earlier D3
+"exit 5 under a playing route" runs started the route with `--tone`
+(`Start-CableRoute` in `run-stage-a.ps1`). That opens WASAPI streams on Cable
+A Input and Cable B Output, which matches the `audiodg.exe` case.
+Update was not retested (one driver version); removal and update both use
+the PnP removal of the same device.
+
+## Harness repairs during the night
+
+- `fc06d3a2c`: the matrix is split into `cables`, `high` and `routes`
+  phases, so a count change that asks for a restart gets one, with its
+  Kernel-PnP events saved.
+- `27efed178`: the guest polls up to 3 minutes for an endpoint.
+- `5cc215846`: the host retries the ArAdmin task start. One start returned
+  exit 1 and the r4 `rm-wasapi` phase never ran.
+- PowerShell's `Start-Process` gave no exit code (`exit` is empty in the
+  JSON) because the guest script did not keep the process handle, as
+  `Start-CableRoute` does. The verdicts here use the tool output; the
+  script now keeps the handle.
+- One planned restart hung on NEM; the runner reset it after 12 minutes,
+  as designed.

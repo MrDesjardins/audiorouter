@@ -91,6 +91,7 @@ function Invoke-Route([string] $Tag, [string] $RenderBus, [string] $CaptureBus, 
     $p = Start-Process $session -ArgumentList @('--render-bus', $RenderBus, '--capture-bus', $CaptureBus, '--seconds', [string]$RouteSeconds,
         '--tone', '997', '--render-endpoint', $r, '--capture-endpoint', $c) -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput $o -RedirectStandardError (Join-Path $outDir "route-$Tag-stderr.txt")
+    $null = $p.Handle   # keep the handle so ExitCode is available after exit
     if (-not $p.WaitForExit(($RouteSeconds + 90) * 1000)) { Stop-Process -Id $p.Id -Force; Log "$Tag route timed out" }
     $text = Get-Content -LiteralPath $o -Raw
     $layouts = @([regex]::Matches($text, '(?m)^bridge layout .*$') | ForEach-Object { $_.Value.Trim() })
@@ -189,6 +190,7 @@ try {
             $o = Join-Path $outDir 'tone-i-p.txt'
             $p = Start-Process $tone -ArgumentList @('--seconds', '30', '--render-bus', 'cable-i', '--capture-bus', 'cable-p', '--discard') -PassThru -WindowStyle Hidden `
                 -RedirectStandardOutput $o -RedirectStandardError (Join-Path $outDir 'tone-i-p-stderr.txt')
+            $null = $p.Handle
             if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force }
             foreach ($f in $f1, $f2) { if (-not $f.WaitForExit(60000)) { Stop-Process -Id $f.Id -Force } }
             $capBytes = if (Test-Path $capFile) { (Get-Item $capFile).Length } else { 0 }
@@ -235,6 +237,7 @@ try {
             $o = Join-Path $outDir 'rm-route-session.txt'
             $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
                 -RedirectStandardError (Join-Path $outDir 'rm-route-session-stderr.txt')
+            $null = $p.Handle
             $until = (Get-Date).AddSeconds(60)
             while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
             if ($p.HasExited) { throw "the route ended before the removal (exit $($p.ExitCode))" }
