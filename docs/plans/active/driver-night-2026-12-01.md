@@ -98,3 +98,14 @@ harvest snapshot is untouched.
   [matrix and route layout](evidence/2026-12-02-driver-matrix-and-route-layout.md).
 - 23:51 PST: Verifier block started (`d3v.ps1`, bundle r5, PID 49760).
   The windows-audio (172) and control (543) suites passed on the host.
+- 03:01 PST: **Verifier passed both 30-minute rounds** (archive recorded in
+  the evidence). The guest was silent for about 120 minutes inside round 1
+  and recovered with no reset.
+- 03:02 PST: pool block started with 16 cables (`d3v.ps1`, PID 61720,
+  593 minutes, hard stop 13:50, folder `results-20261202-0302-pool`).
+  "enable 16 cables" passed.
+- 03:20 PST: **app defect fixed** `c1348705f`: the shell reported the
+  helper's exit 5 (applied, restart required) as "Cable operation failed."
+  Host checks: src-tauri cable tests (4), Clippy for src-tauri (all targets
+  and features, `-D warnings`), `cargo fmt --check`, UI format, lint (0
+  warnings), typecheck, and `npm test` (140 files, 1,247 tests).
