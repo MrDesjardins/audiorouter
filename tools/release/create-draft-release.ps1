@@ -101,6 +101,7 @@ $migration
 
 - **Stream Deck:** after installing, open AudioRouter, go to **API**, start the API and choose **Install Stream Deck plugin**. ``com.mrdesjardins.audiorouter.streamDeckPlugin`` is the same plugin, for a Stream Deck on another PC that controls AudioRouter over your network.
 - **Everything else** (``SHA256SUMS.txt``, ``release-manifest.json``, ``sbom.*``, ``THIRD-PARTY-NOTICES.txt``) is for verifying the download and for license review. You do not need it to use AudioRouter.
+- **``latest.json``** is the update feed: AudioRouter reads it to download and check a new version. You do not need to download it.
 
 "@
     $releaseNotes = Join-Path ([IO.Path]::GetTempPath()) "audiorouter-release-notes-$PID.md"

@@ -97,11 +97,34 @@ The intended official release remains maintainer-driven. A maintainer will
 explicitly run a release script or manually dispatch a GitHub Actions
 workflow. It will build and verify assets and create a GitHub **draft** release
 for human review. Publishing the release remains a separate manual action.
-No push-triggered publication or automatic updater is planned. The app does
-show an optional new-version notice from the public GitHub release list
-(UI-18), but that check only opens the release page; it never downloads or
-installs an update. A real updater remains future work in
-[the Tauri auto-update plan](../plans/future/auto-update-tauri.md). Each release
+No push-triggered publication is planned. The app shows an optional
+new-version notice from the public GitHub release list (UI-18). Since the
+owner decision of 2026-11-30, a per-user MSI install also downloads the newer
+MSI in the background (unless the user turns that off) and installs it only
+when the user chooses Restart to update. NSIS installs keep the release-page
+link.
+
+**In-app update feed.** When `plugins.updater.pubkey` in
+`src-tauri/tauri.conf.json` is set, `prepare-artifacts.ps1 -PerUserMsi` signs
+the final, relinked MSI with `tauri signer sign` (`TAURI_SIGNING_PRIVATE_KEY`
+and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, repository secrets in the manual
+release workflow) and writes `latest.json` with `tools/release/update-feed.mjs`.
+The feed lists only `windows-x86_64-msi` and this release's MSI asset URL.
+`verify-artifacts.ps1` checks the signature against the configured key before
+the draft is created. On the owner's PC the key needs no setup per release:
+when those variables are not set, `prepare-artifacts.ps1` reads
+`audiorouter-updater.key` and `updater-key-password.txt` from
+`%USERPROFILE%\.audiorouter-signing` (or `AUDIOROUTER_UPDATER_KEY_DIR`). It
+refuses that store if its `audiorouter-updater.key.pub` is not the trusted
+key. The key was created on 2026-12-01, and the same key and password are
+stored as the repository secrets. The manual release workflow builds the
+per-user MSI by default. Upload `latest.json` with the MSI; the app reads
+`releases/download/<tag>/latest.json`, so withdrawing a bad release means
+deleting its `latest.json` asset. With no key configured, the MSI is built
+without a feed and stays notice-only. Keep the private key and its password
+outside the repository, with an offline backup: losing either stops every
+installed copy from accepting updates until users reinstall by hand. The
+remaining work is in [the Tauri auto-update plan](../plans/future/auto-update-tauri.md). Each release
 candidate should include a setup package, release notes, checksums, a
 provenance manifest, SBOMs, and third-party notices. Drafts and source ZIPs
 are not equivalent to an installed application.
