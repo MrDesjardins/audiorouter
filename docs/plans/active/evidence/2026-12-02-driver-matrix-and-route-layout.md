@@ -156,3 +156,17 @@ reported a total catch-up lag of 6,910 s, so the guest clock fell nearly two
 hours behind. The fuzz duration counts guest seconds. This is NEM timing
 behaviour under Verifier load, not a hang. It is why the 150-minute limit
 matters.
+
+## Tagged pool with 16 cables (VCAB-28, W2 memory)
+
+Bundle r5, `d3v.ps1 -Blocks pool -Extra "-PoolMinutes 593 -PoolCables 16"`,
+hard stop 13:50, silence limit 30 min, fresh restore, started 03:02 PST.
+"enable 16 cables" passed. Rule (set before reading the result): driver
+tags end where they start, slope at most 0.25 MiB/h, same live allocations.
+
+Interim at 367.8 guest minutes (09:19 PST, 730 samples): every driver tag
+held one value in every sample: MNWR 541,696 B in 81 allocations, MNTR 0,
+SyAu 38,736 B in 72, AUDR 272 B in 1. Growth 0 MiB/h. Whole non-paged pool
+(context only) moved between 122 and 163 MiB.
+
+POOL-FINAL-PENDING
