@@ -24,7 +24,7 @@
     "e2e:production-canvas": "cargo build --manifest-path ../Cargo.toml -p audiorouter-control --example e2e_backend --locked && vite build --config vite.canvas-production.config.ts --configLoader runner && playwright test --config=playwright.production.config.ts"
   },
   "overrides": {
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.10"
   },
   "dependencies": {
     "@audiorouter/contracts": "file:../contracts",

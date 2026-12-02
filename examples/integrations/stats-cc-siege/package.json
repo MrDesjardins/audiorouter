@@ -11,5 +11,5 @@
     "setup:stats": "node setup-stats.mjs",
     "test": "node --test"
   },
-  "dependencies": { "ws": "8.21.3" }
+  "dependencies": { "ws": "8.23.1" }
 }
