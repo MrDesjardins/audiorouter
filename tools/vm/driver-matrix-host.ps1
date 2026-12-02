@@ -15,7 +15,10 @@ param(
     [string] $Results = 'C:\VMs\ar-share\results-20261201-night',
     [string] $Tools = 'C:\VMs\ar-share\night-tools',
     [string] $Repo = 'C:\code\ar-drv-1201',
-    [string] $Skip = ''
+    [string] $Skip = '',
+    # Guest phases with their wait in minutes, run in order on one restore.
+    [string] $Phases = 'install:30,matrix:40,rm-none:15,reinstall:25,rm-wasapi:15,reinstall:25,rm-route:15',
+    [string] $OutName = 'matrix'
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -26,7 +29,7 @@ $deadlineAt = [datetime]::ParseExact($Deadline, 'yyyy-MM-dd HH:mm', $null)
 New-Item -ItemType Directory -Force $Results | Out-Null
 $log = Join-Path $Results 'host.log'
 $stopFile = Join-Path $Results 'STOP'
-$outRel = 'results-20261201-night\matrix'
+$outRel = "results-20261201-night\$OutName"
 $outDir = Join-Path 'C:\VMs\ar-share' $outRel
 New-Item -ItemType Directory -Force $outDir | Out-Null
 function Log($m) { $line = (Get-Date -Format 'MM-dd HH:mm:ss') + ' ' + (([string]$m) -replace "`0", ''); for ($i = 0; $i -lt 5; $i++) { try { [IO.File]::AppendAllText($log, $line + "`r`n"); break } catch { Start-Sleep -Milliseconds 300 } } }
@@ -119,7 +122,7 @@ try {
         if (-not (Wait-Guest 15)) { Keep-Evidence 'guest never ready' }
         else {
             Start-Sleep 60
-            foreach ($step in @(@('install', 30), @('matrix', 40), @('rm-none', 15), @('reinstall', 25), @('rm-wasapi', 15), @('reinstall', 25), @('rm-route', 15))) {
+            foreach ($step in @($Phases -split ',' | ForEach-Object { , @(($_ -split ':')[0], [int](($_ -split ':')[1])) })) {
                 if (Stop-Requested) { Log 'stop requested'; break }
                 $r = Invoke-Phase $step[0] $step[1]
                 if ($r -ne 'ok') { Log "matrix stage ends at $($step[0]): $r"; break }

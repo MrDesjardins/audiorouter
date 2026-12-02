@@ -10420,6 +10420,20 @@ impl NativeBridgeSession {
         })
     }
 
+    /// A second view of this session's mapping with the same header layout,
+    /// for a worker thread. Opening the path with [`NativeBridgeRegion::open`]
+    /// instead would assume the 128-byte layout and, on a protocol 1.2 lease,
+    /// read and write PCM 128 bytes early, inside the reserved header area
+    /// (VM night 2026-12-01).
+    pub fn open_view(&self) -> Result<NativeBridgeRegion, NativeBridgeRegionError> {
+        NativeBridgeRegion::open_with_layout(
+            &self.mapping_path,
+            self.hello.channels,
+            self.hello.frames_per_quantum,
+            self.region.payload_offset,
+        )
+    }
+
     /// Driver-written stream counters from this session's mapped header.
     pub fn counters(&self) -> NativeBridgeStreamCounters {
         self.region.counters()
@@ -13586,6 +13600,22 @@ mod tests {
             } else {
                 assert_eq!(reader.nonzero_reserved_header_bytes(), None);
             }
+            // A worker view taken from the session keeps its layout: it reads
+            // the same block, and on 256 it sees the reserved area still zero.
+            // The cable route used to reopen the path as 128 bytes, which on a
+            // 1.2 lease read and wrote PCM inside that area (VM 2026-12-01).
+            let view = session.open_view().unwrap();
+            assert_eq!(view.header_bytes(), offset);
+            let mut through_view = [0.0; 4];
+            view.read_into(11, &mut through_view).unwrap();
+            assert_eq!(through_view, [0.125, 0.25, 0.5, 0.75]);
+            if offset == 256 {
+                assert_eq!(view.nonzero_reserved_header_bytes(), Some(0));
+                let legacy = NativeBridgeRegion::open(&path, 2, 2).unwrap();
+                assert_eq!(legacy.header_bytes(), 128);
+                drop(legacy);
+            }
+            drop(view);
             drop(reader);
             drop(tap);
             session.remove_owned_mapping().unwrap();
