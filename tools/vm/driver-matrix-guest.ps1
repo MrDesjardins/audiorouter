@@ -57,18 +57,20 @@ function Invoke-Helper([string[]] $Arguments, [string] $Name) {
     Log "helper $($Arguments -join ' ') exit $code $(if ($json -and $json.error) { $json.error })"
     [pscustomobject]@{ Code = $code; Json = $json }
 }
-function Get-EndpointId([string] $Flow, [string] $Name) {
-    $text = (& $probe inventory | Out-String)
-    $m = [regex]::Matches($text, "(?m)^$Flow\[\d+\] name=" + [regex]::Escape($Name) + ' \(AudioRouter Virtual Cable\) id=(\S+)')
-    if ($m.Count -ne 1) { throw "expected one $Flow endpoint '$Name', found $($m.Count)" }
-    $m[0].Groups[1].Value
+# Windows adds endpoints some time after set-cables returns (2026-12-01: Cable I
+# Input was still missing 20 s after set-cables 16), so poll for up to 3 minutes.
+function Get-EndpointMatch([string] $Flow, [string] $Name) {
+    $until = (Get-Date).AddMinutes(3)
+    do {
+        $text = (& $probe inventory | Out-String)
+        $m = [regex]::Matches($text, "(?m)^$Flow\[(\d+)\] name=" + [regex]::Escape($Name) + ' \(AudioRouter Virtual Cable\) id=(\S+)')
+        if ($m.Count -eq 1) { return $m[0] }
+        Start-Sleep 5
+    } while ((Get-Date) -lt $until)
+    throw "expected one $Flow endpoint '$Name', found $($m.Count) after 3 minutes"
 }
-function Get-EndpointIndex([string] $Flow, [string] $Name) {
-    $text = (& $probe inventory | Out-String)
-    $m = [regex]::Match($text, "(?m)^$Flow\[(\d+)\] name=" + [regex]::Escape($Name) + '\b')
-    if (-not $m.Success) { throw "no $Flow endpoint $Name" }
-    $m.Groups[1].Value
-}
+function Get-EndpointId([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[2].Value }
+function Get-EndpointIndex([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[1].Value }
 function Assert-Identity {
     $sys = (Get-FileHash "$local\driver\audioroutervirtual.sys").Hash
     $svc = Get-CimInstance Win32_SystemDriver -Filter "Name='audioroutervirtual'" -ErrorAction SilentlyContinue
