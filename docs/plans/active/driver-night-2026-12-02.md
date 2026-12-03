@@ -80,7 +80,7 @@ Revert `6c4329c59`, `22afbe6fd` and `d5d30763d`; the fuzzer without
 
 - 21:38 PST: orientation; worktree created from `e67131559`.
 - 21:40 PST: driver 0.2.10.0 built and test-signed (host only).
-- 22:00–22:50 PST: fuzzer `--cables` and per-cable lease counts (MSVC `/W4
+- 21:40–21:47 PST: fuzzer `--cables` and per-cable lease counts (MSVC `/W4
   /WX` clean); update phases and `fuzz-smoke` in the guest matrix; verifier
   block `-FuzzCables`. Host checks: PowerShell parse of every changed
   script, `round2-support.tests.ps1`, `round2-window.tests.ps1`, fuzzer
