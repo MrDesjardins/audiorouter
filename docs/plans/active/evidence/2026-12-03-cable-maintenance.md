@@ -105,3 +105,26 @@ covered by unit tests, including a refused UAC prompt). The VM tool calls
 the backend through `ControlPlane::dispatch`, not through the window's
 named pipe. Also not exercised: a WASAPI client on a cable during the
 update (decision 4 already covers it).
+
+## 4. Pool with 16 cables, 201 minutes (VCAB-28, indicative)
+
+After the r10 rerun, the same runner started a 201-minute pool. 11:19–14:51
+PST, driver 0.2.9.0 (image F451276250D9), archive
+`results-20261203-1119-pool\stage-a-round2-20261203-145028.zip`, SHA-256
+`e952a17808dad067a4f2d497b7c85ab768ecd39bd3c261e14048dff743ad1a5f`.
+
+**PASS, every step.** 16 cables enabled. The driver tags (MNWR, MNTR,
+SyAu, AUDR) went from 567 KiB to 567 KiB (0 MiB/h); live allocations went
+from 154 to 154. The whole non-paged pool rose about 31 MiB in the first 20
+minutes and then stayed within 1 MiB (the tool reports 0.276 MiB/h). That
+took 400 samples, and the tone restarted 0 times. Then back to 2 cables,
+with no bugcheck or dump, and the removal.
+
+Host side: the runner was a background command of the agent session, and
+that session's 2-hour limit stopped it, the pool watcher and the host-load
+sampler at 13:05. The guest pool was not affected. A detached finisher then
+waited for the archive, copied it and powered the VM off. So from 13:05 to
+14:51 there was no silence watchdog (none was needed: no stall), and the
+host-load figures in the summary (mean non-VM CPU 3.4 %, least available
+6,621 MB) cover 11:19–13:05 only. Long runners are now started detached.
+The 24-hour VCAB-28 run is still open.

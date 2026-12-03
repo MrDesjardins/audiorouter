@@ -722,7 +722,7 @@ on the VM, then end and restart cable routes around the helper in the app
   (low latency at block 128). Remove stopped it. The r10 rerun kept the
   backend servicing and reading status during each command: nothing
   reopened the bridge or reached the driver.
-- Pool, 75 min on 16 cables: PASS (driver tags 567 KiB flat).
+- Pools on 16 cables, 75 min and 201 min: PASS (driver tags 567 KiB flat).
 
 Evidence: [cable maintenance](evidence/2026-12-03-cable-maintenance.md).
 
