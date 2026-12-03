@@ -295,6 +295,7 @@ export const MESSAGE_TONES = {
   "workspaceEvents.bridgeTimedOut": ERROR,
   "workspaceEvents.bridgeTimedOutUnnamed": ERROR,
   "workspaceEvents.deviceChanged": ERROR,
+  "workspaceEvents.deviceChangedNamed": ERROR,
   "workspaceEvents.comparisonRestoreFailed": ERROR,
   "workspaceEvents.recovered": INFO,
   "workspaceEvents.recoveryFailed": ERROR,

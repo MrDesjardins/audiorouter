@@ -3081,6 +3081,29 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
+            #[cfg(windows)]
+            tauri::WindowEvent::ScaleFactorChanged { .. } if window.label() == "main" => {
+                let Some(editor) = window.get_webview_window("main") else {
+                    return;
+                };
+                // Wry refreshes its child bounds on WM_SIZE. Windows can change
+                // the DPI of a maximized window without a subsequent resize.
+                // Post from a worker so the UI thread reads the client size
+                // after it finishes handling the native DPI message.
+                tauri::async_runtime::spawn(async move {
+                    let _ = editor.clone().run_on_main_thread(move || {
+                        let Ok(size) = editor.inner_size() else {
+                            return;
+                        };
+                        if size.width > 0 && size.height > 0 {
+                            let _ = editor.as_ref().set_bounds(tauri::Rect {
+                                position: tauri::PhysicalPosition::new(0, 0).into(),
+                                size: size.into(),
+                            });
+                        }
+                    });
+                });
+            }
             // Closing the editor never tears down the backend or audio; Quit
             // uses an explicit stop/finalize path. A page with unsaved edits
             // is only hidden; otherwise the WebView is released.

@@ -241,3 +241,13 @@ their browser acceptance criteria (raising the browser-verified agent total from
 118/140 to **125/140**, with Clarity still 8/10 pending human I1/I2 review).
 Attended OS-level F1, F3, F4, F6, G-DM, eye review of F7 screenshots and
 independent I3 grading remain open before claiming full native/human sign-off.
+
+## Native follow-up (2026-12-02)
+
+F1, F3 and F6 subsequently passed on the repaired local 0.0.35 candidate
+`e327991d...6a680`: attended unplug/recovery, real sleep/wake with deliberate
+Play, the actual Windows 150/200% theme/language matrix and continuous live
+language changes. See [exact-build evidence and the retained transient resume
+inventory error](evidence/2026-12-02-native-ui-qualification.md). This supersedes
+those three open items above. It does not re-grade all categories, re-run F4,
+or close G-DM, F7 visual review, fluent/first-use studies or independent I3.

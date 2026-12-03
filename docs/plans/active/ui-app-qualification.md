@@ -1,5 +1,59 @@
 # Frontend port, accessibility and app-only qualification
 
+## Resumed native qualification (2026-12-02)
+
+Owner requested evidence reconciliation and completion, and confirmed availability
+for attended unplug/replug and sleep/resume. Scope: F1, F3 and F6; requirements
+UI-02/11/12/17/36, L10N-04/07, CAP-11 and STATE-11. F2 remains skipped.
+Preserve the existing uncommitted DPI handler and release record in current.md.
+
+Prerequisites: the running local 0.0.34 DPI candidate hashes to
+`027257945422e3c253ad9d3c05e900881066851646e9084b80632e096fc7959d`;
+Windows reports S3 sleep support. This is the candidate qualified in the
+release record, not the published 0.0.35 shell. An owner session is playing.
+
+Ordered tasks: audit prior evidence; record current native language playback;
+use isolated state for disruptive checks; exercise 150/200% and narrow layouts
+in three themes and languages; attend exact-device loss/recovery and real
+sleep/resume; inspect logs and reconcile gate entries with exact-build evidence.
+Record owner listening observations separately from UI and backend evidence.
+Rollback: stop only the test route/process, restore starting display scale,
+language/theme and original session; retain logs and never replace owner data.
+No implementation, PR, driver or release change is implied by this test session.
+
+F6 attended listening passed. F1 reproduced a qualification blocker: the simple
+native endpoint worker stopped on PD200X removal but its session runtime and
+header remained running; the generic alert did not name the affected microphone.
+The owner reconnected it and reported no automatic sound return. Automatic
+recovery is implemented only for multi-path routes, so manual recovery is valid
+here; the contradictory state is not. End this attended pass at the defect.
+To complete the requested qualification, first add a real native invalidation
+regression and a field/event UI regression, retire the simple route through the
+backend lifecycle and identify missing bound devices in the alert. Preserve
+multi-path recovery. Compile/typecheck immediately, run focused tests and drift,
+format/lint, then rebuild and repeat F1 before F3/sleep. Rollback: revert only
+these recovery/message changes, preserving the existing DPI handler.
+
+Continuation: backend and UI regressions reproduced both defects and pass with
+the repairs. Rebuilt 0.0.35 candidate hash `e327991d...6a680` passed packaged
+smoke. The repeated physical unplug now shows Audio stopped and names PD200X;
+manual Play succeeded once Windows re-enumerated the original endpoint, and
+the owner confirmed sound returned. Canonical route exports remain identical.
+Owner passed the 150% and 200% normal/half-screen three-theme/three-language
+matrices; actual 200% measured 192 DPI. Windows restored to 100%/96 DPI.
+Evidence: [native continuation](evidence/2026-12-02-native-ui-qualification.md).
+Completed: Windows events confirm actual sleep/wake; the owner observed the
+route stopped after wake and confirmed Play restored sound. Backend generation
+3 and unchanged canonical route corroborate recovery. F1/F3/F6 pass on the
+recorded candidate. The log's transient wake inventory.getDevicePeriod error
+(0x88890008), followed by a successful resume notification, is retained as a
+diagnostic limitation in the evidence. The test app remains open for owner
+inspection in its isolated profile; original app preferences are untouched.
+Next: review/integrate the local recovery and DPI changes, then proceed to the
+remaining independent user/fluent-review gates or the separately authorized
+driver plan. Do not reopen F1/F3/F6 as unrun; later builds require explicitly
+scoped regression qualification. No PR or publication was performed here.
+
 ## Objective and authority
 
 Owner requested priorities 2, 5 and 6 on 2026-11-27: port the unmerged
