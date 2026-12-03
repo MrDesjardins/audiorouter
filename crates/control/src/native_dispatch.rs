@@ -1393,11 +1393,18 @@ impl ControlPlane {
         .into_iter()
         .flatten()
         {
-            if let Some(worker) = self.native_endpoint_worker_for_session_mut(&session_id) {
-                if worker.endpoint_bindings_affected_by(changes) && worker.is_running() {
-                    worker.stop().map_err(audio_control_error)?;
-                    invalidated = true;
-                }
+            let affected = self
+                .native_endpoint_worker_for_session_mut(&session_id)
+                .is_some_and(|worker| {
+                    worker.endpoint_bindings_affected_by(changes) && worker.is_running()
+                });
+            if affected {
+                // These simple routes have no automatic recovery offer. Retire
+                // the session as well as its worker, including recorder
+                // finalization and runtime.stopped, so status/REST/MCP and the
+                // desktop cannot report silent, interrupted audio as running.
+                self.session_stop(&session_id)?;
+                invalidated = true;
             }
         }
         #[cfg(windows)]
