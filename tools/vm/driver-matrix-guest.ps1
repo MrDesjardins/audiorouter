@@ -33,7 +33,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -304,6 +304,49 @@ try {
             if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; Log 'route still running 60 s after the update; stopped' }
             else { Log "route ended by itself, exit $($p.ExitCode)" }
             Set-UpdateMarker $code
+        }
+        # 2026-12-02: up-route asked for a restart (exit 5, no veto event) where
+        # rm-route did not. Is it the route's open bridge handle? up-handle holds
+        # only a bare control-device handle (no lease) during the update;
+        # up-route-stopped starts the route and ends it before the update.
+        'up-handle' {
+            Assert-Identity
+            $fuzzer = Join-Path $local 'tools\m03-bridge-fuzz.exe'
+            $before = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
+            Set-Content -LiteralPath (Join-Path $outDir 'up-handle-endpoint-before.txt') $before
+            $result = Join-Path $outDir 'up-handle-update.json'
+            # No spaces in these paths, so cmd /c needs no quotes.
+            $command = "$helper update --package $(Join-Path $local 'driver-next') --result $result"
+            $since = (Get-Date).AddSeconds(-1)
+            $env:AUDIOROUTER_ALLOW_TEST_DRIVER = '1'
+            try { $text = & $fuzzer --probe-stale-open $command 2>&1 | Out-String; $probeExit = $LASTEXITCODE }
+            finally { Remove-Item Env:\AUDIOROUTER_ALLOW_TEST_DRIVER -ErrorAction SilentlyContinue }
+            Set-Content -LiteralPath (Join-Path $outDir 'up-handle-probe.txt') $text
+            Start-Sleep 5
+            $count = Save-PnpEvents $since 'up-handle'
+            Save-DeviceState 'up-handle'
+            $json = if (Test-Path $result) { try { Get-Content $result -Raw | ConvertFrom-Json } catch { $null } } else { $null }
+            $code = if ($json) { [int]$json.exitCode } else { -1 }
+            $restartLine = ([regex]::Match($text, 'restart command exit (-?\d+)')).Groups[1].Value
+            Log "up-handle: bare bridge handle held during the update; helper exit $code (cmd exit $restartLine), restartRequired $(if ($json) { $json.restartRequired }); probe exit $probeExit; $count Kernel-PnP events"
+            foreach ($l in @($text -split "`r?`n" | Where-Object { $_ -match '^probe-stale' })) { Log $l.Trim() }
+            Set-UpdateMarker $code
+        }
+        'up-route-stopped' {
+            Assert-Identity
+            $o = Join-Path $outDir 'up-route-stopped-session.txt'
+            $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+                -RedirectStandardError (Join-Path $outDir 'up-route-stopped-session-stderr.txt')
+            $null = $p.Handle
+            $until = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
+            if ($p.HasExited) { throw "the route ended before it could be stopped (exit $($p.ExitCode))" }
+            Log "product route pid $($p.Id) running; ending it before the update"
+            Stop-Process -Id $p.Id -Force
+            $null = $p.WaitForExit(15000)
+            Start-Sleep 3
+            if (Get-Process -Name 'm00-probe', 'm03_bridge_tone', 'm03_cable_session' -ErrorAction SilentlyContinue) { throw 'an audio test process is still running' }
+            Set-UpdateMarker (Invoke-Update 'up-route-stopped')
         }
         'after-up' {
             # Runs once per update case; the time tag keeps each run's files.
