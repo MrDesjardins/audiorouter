@@ -20,6 +20,9 @@
     up-route   driver update while a product route holds both bridge leases
     after-up   the driver-next image is loaded and reports its version, the
                product route A->B plays on it, then the driver is removed
+               (a failed route is recorded, the removal always runs)
+    fuzz-smoke set-cables 16, a 2-minute fuzz-plain over all 16 cables
+               (leases per cable logged), then set-cables 2
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -30,7 +33,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -303,19 +306,44 @@ try {
             Set-UpdateMarker $code
         }
         'after-up' {
+            # Runs once per update case; the time tag keeps each run's files.
+            $tag = "after-up-$(Get-Date -Format 'HHmmss')"
             Assert-Identity 'driver-next'
             $next = Get-Content -LiteralPath (Join-Path $local 'driver-next\package.json') -Raw | ConvertFrom-Json
-            $status = Invoke-Helper @('status') 'after-up-status'
+            $status = Invoke-Helper @('status') "$tag-status"
             $found = if ($status.Json) { [string]$status.Json.installedDriverVersion } else { '' }
             Log "status installedDriverVersion '$found', expected '$($next.driverVersion)'"
             if ($found -ne $next.driverVersion) { throw "the updated driver reports '$found', not $($next.driverVersion)" }
             $after = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
-            Add-Content -LiteralPath (Join-Path $outDir 'after-up-endpoints.txt') "Cable A Input id after the update: $after"
-            $route = Invoke-Route 'after-up-a-b' 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output'
-            Save-Json 'after-up.json' ([ordered]@{ driverVersion = $found; cableAInputIdAfter = $after; route = $route })
-            if ($route.layoutsMinor2ReservedZero -lt 4 -or -not ([double]$route.toneFraction -gt 0)) { throw 'the route on the updated driver did not pass' }
-            $code = Invoke-Removal 'after-up'
+            # A route failure is recorded, not thrown: the removal must still run
+            # so the next update case starts from a clean 0.2.9 install.
+            $route = $null
+            try { $route = Invoke-Route "$tag-a-b" 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output' }
+            catch { Log "route on the updated driver failed to run: $($_.Exception.Message)" }
+            $routePass = [bool]($route -and $route.layoutsMinor2ReservedZero -ge 4 -and [double]$route.toneFraction -gt 0)
+            Log "route on the updated driver: $(if ($routePass) { 'PASS' } else { 'FAIL' })"
+            $code = Invoke-Removal $tag
+            # What the removal left in the driver store: a leftover 0.2.10
+            # package would be chosen by the next reinstall (higher DriverVer).
+            $store = (& pnputil.exe /enum-drivers | Out-String) -split '(\r?\n){2,}' | Where-Object { $_ -match 'audioroutervirtual' }
+            Set-Content -LiteralPath (Join-Path $outDir "$tag-driver-store.txt") ($store -join "`r`n`r`n")
+            Log "$(@($store).Count) audioroutervirtual package(s) left in the driver store"
+            Save-Json "$tag.json" ([ordered]@{ driverVersion = $found; cableAInputIdAfter = $after; routePass = $routePass; route = $route; removeExit = $code; storePackagesLeft = @($store).Count })
             Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+        'fuzz-smoke' {
+            # 2026-12-02: the --cables fuzzer had never run; check it leases all
+            # 16 cables (without Verifier) before the long Verifier block uses it.
+            Assert-Identity
+            if ((Invoke-CountChange 16 'fuzz-smoke-set-16') -ne 0) { throw 'set-cables 16 did not finish without a restart' }
+            Start-Sleep 30
+            $fz = Run-Check 'fuzz-plain' @('-FuzzSeconds', '120', '-FuzzCables', '16', '-FuzzWorkers', '8')
+            $lines = @($fz.Text -split "`r?`n" | Where-Object { $_ -match 'leases per cable|cables leased|complete calls' })
+            foreach ($l in $lines) { Log "fuzz-smoke: $($l.Trim())" }
+            Save-Json 'fuzz-smoke.json' ([ordered]@{ exit = $fz.Code; lines = $lines })
+            Start-Sleep 30
+            $code = Invoke-CountChange 2 'fuzz-smoke-set-2'
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 2 exit $code" })
         }
     }
     $bug = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001, 41 } -ErrorAction SilentlyContinue |
