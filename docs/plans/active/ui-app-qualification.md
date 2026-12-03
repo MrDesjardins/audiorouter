@@ -54,6 +54,30 @@ remaining independent user/fluent-review gates or the separately authorized
 driver plan. Do not reopen F1/F3/F6 as unrun; later builds require explicitly
 scoped regression qualification. No PR or publication was performed here.
 
+### PR 226 CI repair (2026-12-03)
+
+Owner reported CI failing. Run 47144944688 on `41977b01b` failed the legacy
+severity-parity test (named loss message not listed as a deliberate error)
+and three theme cases in device-loss-message.pw.ts (old recovery sentence).
+All five check annotations were read; they identify these assertions and
+their job/aggregate exits. No runtime failure was reported by those checks.
+Update the compatibility test's explicit severity decision and the browser
+expectations to the approved same-device/manual-recovery wording; retain
+persistent-error and stable-workspace assertions. Run the full UI unit suite,
+the six compiled Edge cases, lint/format/typecheck and docs validation, then
+commit and push to the existing PR. Rollback: revert this test-only repair.
+
+Local result: all 1,248 UI unit tests passed (140 files), all six compiled
+Windows Edge device-loss cases passed with one worker and retries disabled,
+and typecheck, lint, formatting and documentation validation passed. The
+persistent-error, assertive alert, unchanged workspace and narrow overlap
+assertions remain intact. An initial fixture build from the repository root
+could not resolve its HTML entries; rerunning from its documented ui working
+directory passed. Existing bundle/config-loader advisories remain recorded
+in the qualification evidence. No product code or candidate bytes changed.
+Evidence: `target/pr226-ui-unit.log`, compiled fixture captures under the
+Playwright output directory, and `target/pr226-ui-build.log`.
+
 ## Objective and authority
 
 Owner requested priorities 2, 5 and 6 on 2026-11-27: port the unmerged
