@@ -9523,6 +9523,21 @@ const BRIDGE_PACKET_COUNTERS_OFFSET: usize = 104;
 const BRIDGE_PAYLOAD_OFFSET: usize = 128;
 const BRIDGE_PAYLOAD_OFFSET_V2: usize = 256;
 
+/// Header size of a float64 bridge mapping of `mapping_bytes` for a lease of
+/// `channels` × `frames`: 128 (minor 1) or 256 (minor 2), the two sizes the
+/// driver accepts at OPEN (spec 17 §5.2). `None` for any other size. VM
+/// diagnostics use it to show which layout a running route negotiated.
+pub fn native_bridge_header_bytes(
+    mapping_bytes: usize,
+    channels: u16,
+    frames: u16,
+) -> Option<usize> {
+    let payload = usize::from(channels) * usize::from(frames) * 8;
+    [BRIDGE_PAYLOAD_OFFSET, BRIDGE_PAYLOAD_OFFSET_V2]
+        .into_iter()
+        .find(|header| payload > 0 && mapping_bytes == header + payload)
+}
+
 const BRIDGE_SAMPLE_BYTES_FLOAT64: u32 = 8;
 /// `AR_BRIDGE_MAX_CHANNELS`: the kernel cable bridge carries up to 7.1. This
 /// is separate from the internal 2-channel AudioBridge protocol bound.
@@ -10403,6 +10418,20 @@ impl NativeBridgeSession {
             last_heartbeat: std::time::Instant::now(),
             driver_authoritative: false,
         })
+    }
+
+    /// A second view of this session's mapping with the same header layout,
+    /// for a worker thread. Opening the path with [`NativeBridgeRegion::open`]
+    /// instead would assume the 128-byte layout and, on a protocol 1.2 lease,
+    /// read and write PCM 128 bytes early, inside the reserved header area
+    /// (VM night 2026-12-01).
+    pub fn open_view(&self) -> Result<NativeBridgeRegion, NativeBridgeRegionError> {
+        NativeBridgeRegion::open_with_layout(
+            &self.mapping_path,
+            self.hello.channels,
+            self.hello.frames_per_quantum,
+            self.region.payload_offset,
+        )
     }
 
     /// Driver-written stream counters from this session's mapped header.
@@ -13493,6 +13522,17 @@ mod tests {
     }
 
     #[test]
+    fn native_bridge_header_bytes_names_only_the_two_open_layouts() {
+        // 2 ch × 480 frames × 8 bytes = 7,680 payload bytes.
+        assert_eq!(native_bridge_header_bytes(128 + 7_680, 2, 480), Some(128));
+        assert_eq!(native_bridge_header_bytes(256 + 7_680, 2, 480), Some(256));
+        assert_eq!(native_bridge_header_bytes(256 + 7_680, 8, 4096), None);
+        assert_eq!(native_bridge_header_bytes(7_680, 2, 480), None);
+        assert_eq!(native_bridge_header_bytes(192 + 7_680, 2, 480), None);
+        assert_eq!(native_bridge_header_bytes(128, 0, 480), None);
+    }
+
+    #[test]
     fn native_bridge_realtime_writer_preserves_the_negotiated_layout() {
         let path = std::env::temp_dir().join(format!(
             "audiorouter-negotiated-{}-{}.slot",
@@ -13533,6 +13573,10 @@ mod tests {
             let session =
                 NativeBridgeSession::create_for_driver(&path, hello.clone(), &info, None).unwrap();
             assert_eq!(session.mapping_bytes(), offset + 32);
+            assert_eq!(
+                native_bridge_header_bytes(session.mapping_bytes(), 2, 2),
+                Some(offset)
+            );
             let tap = session.realtime_writer().unwrap();
             let reader = NativeBridgeRegion::open_for_driver(&path, 2, 2, &info).unwrap();
             let mut block = audiorouter_engine::AudioBlock::new(2, 2).unwrap();
@@ -13556,6 +13600,22 @@ mod tests {
             } else {
                 assert_eq!(reader.nonzero_reserved_header_bytes(), None);
             }
+            // A worker view taken from the session keeps its layout: it reads
+            // the same block, and on 256 it sees the reserved area still zero.
+            // The cable route used to reopen the path as 128 bytes, which on a
+            // 1.2 lease read and wrote PCM inside that area (VM 2026-12-01).
+            let view = session.open_view().unwrap();
+            assert_eq!(view.header_bytes(), offset);
+            let mut through_view = [0.0; 4];
+            view.read_into(11, &mut through_view).unwrap();
+            assert_eq!(through_view, [0.125, 0.25, 0.5, 0.75]);
+            if offset == 256 {
+                assert_eq!(view.nonzero_reserved_header_bytes(), Some(0));
+                let legacy = NativeBridgeRegion::open(&path, 2, 2).unwrap();
+                assert_eq!(legacy.header_bytes(), 128);
+                drop(legacy);
+            }
+            drop(view);
             drop(reader);
             drop(tap);
             session.remove_owned_mapping().unwrap();

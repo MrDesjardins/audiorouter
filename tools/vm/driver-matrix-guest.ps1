@@ -1,0 +1,259 @@
+<#
+  Guest side of the protocol 1.2 driver matrix (night 2026-12-01). Runs inside
+  AR-DriverTest, elevated through the ArAdmin task; the host runner
+  (driver-matrix-host.ps1) calls one -Phase at a time and restarts the guest
+  between phases when the marker file asks for it.
+
+  Phases
+    install    copy the bundle, preflight, install the bundle driver
+    reinstall  install again after a removal
+    cables     vm-checks cables (2-8-9-16-17 refused-2), then set-cables 16
+    high       a lease on cable-i and cable-p, the product route on O->P with
+               its negotiated bridge layout, then set-cables 2
+    routes     the product route on A->B twice
+    rm-none    driver removal with no audio client at all
+    rm-wasapi  driver removal while a WASAPI client plays into Cable A Input
+    rm-route   driver removal while a product route holds both bridge leases
+               (no WASAPI endpoint client)
+
+  W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
+  needs a restart. Each rm-* phase saves the Kernel-PnP events written during
+  the removal; event 225 names the process that vetoed the device removal.
+
+  Every result goes to \\VBoxSvr\ar-share\<Out>; the marker done-<phase>.txt
+  holds 'ok', 'ok restart' or 'error: ...'.
+#>
+param(
+    [Parameter(Mandatory)][string] $Bundle,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route')][string] $Phase,
+    [Parameter(Mandatory)][string] $Out,
+    [int] $RouteSeconds = 60
+)
+$ErrorActionPreference = 'Stop'
+$share = '\\VBoxSvr\ar-share'
+$local = "C:\ar\$Bundle"
+$outDir = Join-Path $share $Out
+New-Item -ItemType Directory -Force $outDir | Out-Null
+$log = Join-Path $outDir 'guest.log'
+$probe = Join-Path $local 'tools\m00-probe.exe'
+$helper = Join-Path $local 'tools\audiorouter-driver-helper.exe'
+$session = Join-Path $local 'tools\m03_cable_session.exe'
+$tone = Join-Path $local 'tools\m03_bridge_tone.exe'
+function Log($m) { $line = (Get-Date -Format 'HH:mm:ss') + " [$Phase] $m"; Add-Content -LiteralPath $log -Value $line; Write-Host $line }
+function Save-Json($name, $value) { $value | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $outDir $name) -Encoding UTF8 }
+function Run-Check([string] $Step, [string[]] $Extra = @()) {
+    $o = Join-Path $outDir "vmchecks-$Phase-$Step-$(Get-Date -Format 'HHmmss').txt"
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $local 'vm-checks.ps1') -Step $Step @Extra *> $o
+    $code = $LASTEXITCODE
+    Log "vm-checks $Step exit $code"
+    [pscustomobject]@{ Code = $code; Text = (Get-Content -LiteralPath $o -Raw) }
+}
+function Invoke-Helper([string[]] $Arguments, [string] $Name) {
+    $result = Join-Path $outDir "$Name.json"
+    $env:AUDIOROUTER_ALLOW_TEST_DRIVER = '1'
+    try { $text = & $helper @Arguments --result $result 2>&1 | Out-String; $code = $LASTEXITCODE }
+    finally { Remove-Item Env:\AUDIOROUTER_ALLOW_TEST_DRIVER -ErrorAction SilentlyContinue }
+    Set-Content -LiteralPath (Join-Path $outDir "$Name.txt") $text
+    $json = if (Test-Path $result) { try { Get-Content $result -Raw | ConvertFrom-Json } catch { $null } } else { $null }
+    Log "helper $($Arguments -join ' ') exit $code $(if ($json -and $json.error) { $json.error })"
+    [pscustomobject]@{ Code = $code; Json = $json }
+}
+# Windows adds endpoints some time after set-cables returns (2026-12-01: Cable I
+# Input was still missing 20 s after set-cables 16), so poll for up to 3 minutes.
+function Get-EndpointMatch([string] $Flow, [string] $Name) {
+    $until = (Get-Date).AddMinutes(3)
+    do {
+        $text = (& $probe inventory | Out-String)
+        $m = [regex]::Matches($text, "(?m)^$Flow\[(\d+)\] name=" + [regex]::Escape($Name) + ' \(AudioRouter Virtual Cable\) id=(\S+)')
+        if ($m.Count -eq 1) { return $m[0] }
+        Start-Sleep 5
+    } while ((Get-Date) -lt $until)
+    throw "expected one $Flow endpoint '$Name', found $($m.Count) after 3 minutes"
+}
+function Get-EndpointId([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[2].Value }
+function Get-EndpointIndex([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[1].Value }
+function Assert-Identity {
+    $sys = (Get-FileHash "$local\driver\audioroutervirtual.sys").Hash
+    $svc = Get-CimInstance Win32_SystemDriver -Filter "Name='audioroutervirtual'" -ErrorAction SilentlyContinue
+    $img = if ($svc) { $svc.PathName -replace '^\\\?\?\\', '' -replace '^\\SystemRoot', $env:SystemRoot } else { '' }
+    if ($img -and -not [IO.Path]::IsPathRooted($img)) { $img = Join-Path $env:SystemRoot $img }
+    $loaded = if ($img -and (Test-Path $img)) { (Get-FileHash $img).Hash } else { 'none' }
+    $line = "state=$($svc.State) loaded=$loaded bundle=$sys match=$($loaded -ieq $sys)"
+    Add-Content (Join-Path $outDir 'identity.txt') "$Phase $line"
+    Log "identity $line"
+    if ($loaded -ine $sys -or $svc.State -ne 'Running') { throw 'the loaded driver is not the bundle driver' }
+}
+# One product route through the real control plane, with its tone and layout report.
+function Invoke-Route([string] $Tag, [string] $RenderBus, [string] $CaptureBus, [string] $RenderName, [string] $CaptureName) {
+    $r = Get-EndpointId 'render' $RenderName
+    $c = Get-EndpointId 'capture' $CaptureName
+    $o = Join-Path $outDir "route-$Tag.txt"
+    $p = Start-Process $session -ArgumentList @('--render-bus', $RenderBus, '--capture-bus', $CaptureBus, '--seconds', [string]$RouteSeconds,
+        '--tone', '997', '--render-endpoint', $r, '--capture-endpoint', $c) -PassThru -WindowStyle Hidden `
+        -RedirectStandardOutput $o -RedirectStandardError (Join-Path $outDir "route-$Tag-stderr.txt")
+    $null = $p.Handle   # keep the handle so ExitCode is available after exit
+    if (-not $p.WaitForExit(($RouteSeconds + 90) * 1000)) { Stop-Process -Id $p.Id -Force; Log "$Tag route timed out" }
+    $text = Get-Content -LiteralPath $o -Raw
+    $layouts = @([regex]::Matches($text, '(?m)^bridge layout .*$') | ForEach-Object { $_.Value.Trim() })
+    $result = ([regex]::Match($text, '(?m)^tone result \(Cable [A-P] Output\): (.*)$')).Groups[1].Value
+    if (-not $result) { $result = ([regex]::Match($text, '(?m)^tone result [^:]*: (.*)$')).Groups[1].Value }
+    $minor2 = @($layouts | Where-Object { $_ -match 'header 256 bytes \(minor 2\), reserved nonzero 0$' }).Count
+    $summary = [ordered]@{
+        tag = $Tag; exit = $p.ExitCode; renderBus = $RenderBus; captureBus = $CaptureBus; layouts = $layouts
+        layoutsMinor2ReservedZero = $minor2; toneResult = $result
+        toneFraction = ([regex]::Match($result, '\btone_fraction=(-?[0-9.]+)')).Groups[1].Value
+        finalRoute = ([regex]::Match($text, '(?m)^final cableRoute=(.*)$')).Groups[1].Value
+    }
+    Save-Json "route-$Tag.json" $summary
+    Log "$Tag exit $($p.ExitCode); $minor2 of $($layouts.Count) layout lines minor 2 with reserved zero; tone_fraction $($summary.toneFraction)"
+    $summary
+}
+# Kernel-PnP events since $Since, both channels, for the removal attribution.
+function Save-PnpEvents([datetime] $Since, [string] $Name) {
+    $events = @()
+    foreach ($logName in 'Microsoft-Windows-Kernel-PnP/Configuration', 'System') {
+        $events += @(Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $Since } -ErrorAction SilentlyContinue |
+            Where-Object { $logName -ne 'System' -or $_.ProviderName -like '*Kernel-PnP*' -or $_.ProviderName -like '*UserPnp*' })
+    }
+    $rows = @($events | Sort-Object TimeCreated | ForEach-Object { [ordered]@{ time = $_.TimeCreated.ToString('o'); log = $_.LogName; id = $_.Id; provider = $_.ProviderName; message = $_.Message } })
+    Save-Json "$Name-pnp-events.json" $rows
+    $vetoes = @($events | Where-Object { $_.Id -in 225, 226 })
+    foreach ($v in $vetoes) { Log "veto event $($v.Id): $($v.Message -replace '\s+', ' ')" }
+    $rows.Count
+}
+function Save-DeviceState([string] $Name) {
+    $devices = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -like '*AudioRouter*' -or $_.InstanceId -like '*AUDIOROUTER*' })
+    $rows = foreach ($d in $devices) {
+        $problem = (Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName 'DEVPKEY_Device_ProblemCode' -ErrorAction SilentlyContinue).Data
+        [ordered]@{ instance = $d.InstanceId; name = $d.FriendlyName; status = [string]$d.Status; problem = $problem }
+    }
+    $svc = Get-CimInstance Win32_SystemDriver -Filter "Name='audioroutervirtual'" -ErrorAction SilentlyContinue
+    Save-Json "$Name-device-state.json" ([ordered]@{ devices = @($rows); service = $(if ($svc) { [string]$svc.State } else { 'absent' }) })
+    Log "$Name devices left $(@($rows).Count); service $(if ($svc) { $svc.State } else { 'absent' })"
+}
+function Invoke-CountChange([int] $Count, [string] $Name) {
+    $since = (Get-Date).AddSeconds(-1)
+    $r = Invoke-Helper @('set-cables', '--count', [string]$Count) $Name
+    Start-Sleep 5
+    $events = Save-PnpEvents $since $Name
+    Log "$Name exit $($r.Code); $events Kernel-PnP events saved"
+    $r.Code
+}
+function Invoke-Removal([string] $Name) {
+    Start-Sleep 2
+    $since = (Get-Date).AddSeconds(-1)
+    $r = Invoke-Helper @('remove') "$Name-remove"
+    Start-Sleep 5
+    $count = Save-PnpEvents $since $Name
+    Save-DeviceState $Name
+    Log "$Name removal exit $($r.Code); $count Kernel-PnP events saved"
+    $r.Code
+}
+$marker = Join-Path $outDir "done-$Phase.txt"
+try {
+    Log "start; bundle $Bundle; computer $env:COMPUTERNAME"
+    switch ($Phase) {
+        { $_ -in 'install', 'reinstall' } {
+            if ($Phase -eq 'install') {
+                powercfg /change monitor-timeout-ac 0; powercfg /change standby-timeout-ac 0
+                robocopy "$share\$Bundle" $local /MIR /NFL /NDL /NP /NJH /XF *.zip round2-state.json round2-ab-rows.jsonl pool-tags.csv | Out-Null
+                Log "bundle driver SYS $((Get-FileHash "$local\driver\audioroutervirtual.sys").Hash)"
+                if ((Run-Check 'preflight').Code -ne 0) { throw 'preflight failed' }
+            }
+            $ins = Run-Check 'install'
+            if ($ins.Code -ne 0 -and $ins.Text -notmatch 'exit 5') { throw "install failed ($($ins.Code))" }
+            Set-Content $marker $(if ($ins.Text -match 'exit 5') { 'ok restart' } else { 'ok' })
+        }
+        # The matrix is three phases so a count change that asks for a restart
+        # (2026-12-01: set-cables 16 within a second of the cables step's last
+        # set-cables 2 returned exit 5) gets one, with its Kernel-PnP events kept.
+        'cables' {
+            Assert-Identity
+            if ((Run-Check 'status').Code -ne 0) { throw 'status failed' }
+            $cables = Run-Check 'cables'
+            if ($cables.Code -ne 0) { throw "cables step failed ($($cables.Code))" }
+            Start-Sleep 30
+            $code = Invoke-CountChange 16 'cables-set-16'
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 16 exit $code" })
+        }
+        'high' {
+            Assert-Identity
+            $results = [ordered]@{}
+            # The tone tool needs an app playing into the render cable and one
+            # recording the capture cable (its primed block must be consumed).
+            $ri = Get-EndpointIndex 'render' 'AudioRouter Cable I Input'
+            $ci = Get-EndpointIndex 'capture' 'AudioRouter Cable P Output'
+            $capFile = 'C:\ar\matrix-cableP.raw'
+            $f1 = Start-Process $probe -ArgumentList @('tone', '60000', $ri) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outDir 'tone-i-p-feed-render.txt')
+            $f2 = Start-Process $probe -ArgumentList @('capture-file', $ci, '60000', $capFile) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outDir 'tone-i-p-feed-capture.txt')
+            Start-Sleep 3
+            $o = Join-Path $outDir 'tone-i-p.txt'
+            $p = Start-Process $tone -ArgumentList @('--seconds', '30', '--render-bus', 'cable-i', '--capture-bus', 'cable-p', '--discard') -PassThru -WindowStyle Hidden `
+                -RedirectStandardOutput $o -RedirectStandardError (Join-Path $outDir 'tone-i-p-stderr.txt')
+            $null = $p.Handle
+            if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force }
+            foreach ($f in $f1, $f2) { if (-not $f.WaitForExit(60000)) { Stop-Process -Id $f.Id -Force } }
+            $capBytes = if (Test-Path $capFile) { (Get-Item $capFile).Length } else { 0 }
+            Remove-Item $capFile -ErrorAction SilentlyContinue
+            $t = Get-Content -LiteralPath $o -Raw
+            $results.toneIP = [ordered]@{ exit = $p.ExitCode; layout = ([regex]::Match($t, '(?m)^bridge layout: .*$')).Value.Trim()
+                beforeClose = ([regex]::Match($t, '(?m)^reserved nonzero bytes before CLOSE: .*$')).Value.Trim(); cablePCaptureBytes = $capBytes }
+            Log "tone cable-i/cable-p exit $($p.ExitCode) layout '$($results.toneIP.layout)'"
+            $results.routeOP = Invoke-Route 'o-p' 'cable-o' 'cable-p' 'AudioRouter Cable O Input' 'AudioRouter Cable P Output'
+            Start-Sleep 30
+            $code = Invoke-CountChange 2 'high-set-2'
+            $results.set2 = $code
+            Save-Json 'matrix-high.json' $results
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 2 exit $code" })
+        }
+        'routes' {
+            Assert-Identity
+            $results = [ordered]@{}
+            $results.routeAB1 = Invoke-Route 'a-b-1' 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output'
+            $results.routeAB2 = Invoke-Route 'a-b-2' 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output'
+            Save-Json 'matrix-routes.json' $results
+            Set-Content $marker 'ok'
+        }
+        'rm-none' {
+            Assert-Identity
+            if (Get-Process -Name 'm00-probe', 'm03_bridge_tone', 'm03_cable_session' -ErrorAction SilentlyContinue) { throw 'an audio test process is running' }
+            $code = Invoke-Removal 'rm-none'
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+        'rm-wasapi' {
+            Assert-Identity
+            $ri = Get-EndpointIndex 'render' 'AudioRouter Cable A Input'
+            $f = Start-Process $probe -ArgumentList @('tone', '300000', $ri) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outDir 'rm-wasapi-feeder.txt')
+            Start-Sleep 8
+            if ($f.HasExited) { throw "the WASAPI client ended before the removal (exit $($f.ExitCode))" }
+            Log "WASAPI client pid $($f.Id) plays into Cable A Input"
+            $code = Invoke-Removal 'rm-wasapi'
+            if (-not $f.WaitForExit(30000)) { Stop-Process -Id $f.Id -Force; Log 'WASAPI client still running 30 s after the removal; stopped' }
+            else { Log "WASAPI client ended by itself, exit $($f.ExitCode)" }
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+        'rm-route' {
+            Assert-Identity
+            $o = Join-Path $outDir 'rm-route-session.txt'
+            $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+                -RedirectStandardError (Join-Path $outDir 'rm-route-session-stderr.txt')
+            $null = $p.Handle
+            $until = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
+            if ($p.HasExited) { throw "the route ended before the removal (exit $($p.ExitCode))" }
+            Log "product route pid $($p.Id) running (bridge leases only, no endpoint client)"
+            $code = Invoke-Removal 'rm-route'
+            if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; Log 'route still running 60 s after the removal; stopped' }
+            else { Log "route ended by itself, exit $($p.ExitCode)" }
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+    }
+    $bug = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001, 41 } -ErrorAction SilentlyContinue |
+        Where-Object { $_.ProviderName -like '*BugCheck*' -or $_.ProviderName -like '*Kernel-Power*' -or $_.ProviderName -like '*WER-SystemErrorReporting*' })
+    $dumps = @(Get-ChildItem C:\Windows\Minidump, C:\Windows\MEMORY.DMP -ErrorAction SilentlyContinue)
+    Log "bugcheck/unexpected-power events since install image: $($bug.Count); dumps $($dumps.Count)"
+    Log 'done'
+} catch {
+    Log "ERROR: $($_.Exception.Message)"
+    Set-Content $marker "error: $($_.Exception.Message)"
+}

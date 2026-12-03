@@ -70,6 +70,9 @@ const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
   "updates.restartBusyMessage": "error",
   "updates.restartRefusedMessage": "error",
   "updates.restartUnresponsiveMessage": "error",
+  // New with driver-helper exit 5 (2026-12-02): "applied" reads as success, but
+  // the cables are not usable until Windows restarts, so the user must act.
+  "g3Cable.restartToFinish": "warning",
 };
 
 /**

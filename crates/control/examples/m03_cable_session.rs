@@ -87,6 +87,61 @@ fn call(plane: &mut ControlPlane, method: &str, params: Value) -> Result<Value, 
     }
 }
 
+/// Print the bridge layout the running route negotiated, for the protocol
+/// 1.2 VM pairings: each side's mapping file (named by this process ID, bus
+/// and direction in the temp folder) is `header + channels × blockFrames × 8`
+/// bytes, so its size shows the header (128 = minor 1, 256 = minor 2). On the
+/// 256-byte layout it also counts non-zero bytes in the reserved area
+/// 128..256, which the driver zeros at OPEN and nothing may write. A plain
+/// file read sees the same pages as the mapped view.
+#[cfg(windows)]
+fn report_bridge_layouts(plane: &mut ControlPlane, moment: &str) -> Result<(), String> {
+    let diagnostics = call(plane, "system.diagnostics", json!({}))?;
+    let route = &diagnostics["cableRoute"];
+    let frames = route["blockFrames"].as_u64().unwrap_or(0) as u16;
+    let entries: Vec<_> = std::fs::read_dir(std::env::temp_dir())
+        .map_err(|error| format!("bridge layout: temp folder: {error}"))?
+        .filter_map(Result::ok)
+        .collect();
+    for (side, bus, channels) in [
+        ("render", &route["renderBus"], &route["renderChannels"]),
+        ("capture", &route["captureBus"], &route["captureChannels"]),
+    ] {
+        let bus = bus.as_str().unwrap_or("?");
+        let channels = channels.as_u64().unwrap_or(0) as u16;
+        let prefix = format!("audiorouter-cable-{}-{bus}-", std::process::id());
+        let suffix = format!("-{side}.slot");
+        let Some(entry) = entries.iter().find(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            name.starts_with(&prefix) && name.ends_with(&suffix)
+        }) else {
+            println!("bridge layout {moment} {side} {bus}: no mapping file found");
+            continue;
+        };
+        let bytes = std::fs::read(entry.path())
+            .map_err(|error| format!("bridge layout: {}: {error}", entry.path().display()))?;
+        match audiorouter_windows_audio::native_bridge_header_bytes(bytes.len(), channels, frames) {
+            Some(header) => {
+                let reserved = if header > 128 {
+                    bytes[128..header].iter().filter(|byte| **byte != 0).count().to_string()
+                } else {
+                    "none (128-byte layout)".to_owned()
+                };
+                println!(
+                    "bridge layout {moment} {side} {bus}: mapping {} bytes, header {header} bytes (minor {}), reserved nonzero {reserved}",
+                    bytes.len(),
+                    if header > 128 { 2 } else { 1 }
+                );
+            }
+            None => println!(
+                "bridge layout {moment} {side} {bus}: mapping {} bytes matches no layout for {channels} ch x {frames} frames",
+                bytes.len()
+            ),
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");
@@ -237,6 +292,8 @@ fn run() -> Result<(), String> {
     )?;
     println!("started: {started}");
     println!("cable route running: {render_bus} -> {capture_bus} for {seconds} s");
+    #[cfg(windows)]
+    report_bridge_layouts(&mut plane, "after OPEN")?;
     let start = Instant::now();
     let mut progress = start;
     let mut max_pass_gap = Duration::ZERO;
@@ -306,6 +363,8 @@ fn run() -> Result<(), String> {
     if tolerate_reconnect {
         println!("state timeline: {}", timeline.join(" -> "));
     }
+    #[cfg(windows)]
+    report_bridge_layouts(&mut plane, "before CLOSE")?;
     let diagnostics = call(&mut plane, "system.diagnostics", json!({}))?;
     println!("final cableRoute={}", diagnostics["cableRoute"]);
     if tolerate_reconnect && failed.is_none() && diagnostics["cableRoute"]["state"] != "running" {

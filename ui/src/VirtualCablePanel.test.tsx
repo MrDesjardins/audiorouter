@@ -349,6 +349,38 @@ describe("VirtualCablePanel", () => {
     expect(refresh).toHaveBeenCalledOnce();
     expect((screen.getByRole("textbox", { name: "Discord name" }) as HTMLInputElement).value).toBe("Discord");
   });
+
+  it("reports a helper restart request as finished after a restart, not as a failure", async () => {
+    vi.useFakeTimers();
+    setVirtualCableStatus(status("installed"));
+    // 2026-12-02 VM evidence: a removal while audiodg.exe holds a cable stream
+    // exits 5 with ok and restartRequired; the shell now passes it through.
+    const manage = vi.fn().mockResolvedValue({ command: "set-cables", ok: true, exitCode: 5, restartRequired: true });
+    const refresh = vi.fn().mockResolvedValue(status("installed"));
+    const shown = vi.fn();
+    render(
+      <VirtualCablePanel
+        connected
+        cableRoute={null}
+        manageVirtualCable={manage}
+        refreshVirtualCableStatus={refresh}
+        onActionMessage={shown}
+      />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Cable A name" }), { target: { value: "Discord" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save name" })[0]);
+    await act(async () => vi.advanceTimersByTimeAsync(2100));
+    expect(shown).toHaveBeenCalledOnce();
+    expect(shown.mock.calls[0][0].text).toBe("Change applied. Restart Windows to finish it.");
+    expect(shown.mock.calls[0][0].tone).not.toBe("error");
+
+    manage.mockResolvedValue({ ok: true, exitCode: 0, restartRequired: false });
+    fireEvent.change(screen.getByRole("textbox", { name: "Cable A name" }), { target: { value: "Game" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Save name" })[0]);
+    await act(async () => vi.advanceTimersByTimeAsync(2100));
+    expect(shown).toHaveBeenCalledTimes(2);
+    expect(shown.mock.calls[1][0].text).not.toBe("Change applied. Restart Windows to finish it.");
+  });
 });
 
 describe("CableBinding", () => {

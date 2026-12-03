@@ -44,7 +44,10 @@ foreach ($required in @(
     "Also remove AudioRouter virtual cables?",
     '$INSTDIR\resources\audiorouter-driver-helper.exe',
     'remove'' $ar_remove_exit',
-    "The app will still be uninstalled"
+    "The app will still be uninstalled",
+    # Helper exit 5 means removed, restart required; it is not a failure.
+    '${If} $ar_remove_exit == 5',
+    "Restart Windows to finish removing them."
 )) {
     if (-not $hook.Contains($required)) { throw "NSIS hook is missing required behavior: $required" }
 }

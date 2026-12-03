@@ -2999,6 +2999,7 @@
       "blockUnavailable": "indisponible",
       "blockFrames": "{{n}} trames",
       "countDone": "Nombre de câbles mis à jour.",
+      "restartToFinish": "Modification appliquée. Redémarrez Windows pour la terminer.",
       "applyCount": "Appliquer le nombre de câbles",
       "confirmGroup": "Confirmer la suppression des câbles",
       "reducing": "Réduire le nombre supprime {{n}} câble de Windows. Sessions enregistrées qui utilisent ces câbles :",

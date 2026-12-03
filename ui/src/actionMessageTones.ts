@@ -224,6 +224,7 @@ export const MESSAGE_TONES = {
   "g3Adv.willNotStart": INFO,
   "g3Adv.willStart": INFO,
   "g3Cable.countDone": INFO,
+  "g3Cable.restartToFinish": WARNING,
   "g3Cable.installDone": INFO,
   "g3Cable.lowOffDone": SUCCESS,
   "g3Cable.lowOnDone": INFO,
