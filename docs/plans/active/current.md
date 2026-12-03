@@ -1,5 +1,39 @@
 # Active plan — current priorities (2026-11-24)
 
+## Nightly dependency repair (2026-12-02)
+
+Objective (ENG-02/05): repair scheduled CI run 47025623943 on `d27a2cd72`.
+The retained dependency-job log identifies shell `pin-project-lite 0.2.17`
+as yanked; the other substantive jobs passed. Work is isolated on
+`fix/nightly-yanked-pin-project-lite`, preserving the owner's dirty checkout.
+Update only the affected dependency, rerun the real dependency-policy entry
+point for both workspaces and npm, and check the shell on Windows. Inspect
+the complete diff and document remaining duplicate-version warnings.
+The policy itself supplies the regression gate (old lock fails, new lock
+must pass); no hardware, driver or credentials are needed for this repair.
+Rollback: revert the lockfile/policy cleanup, restoring the known CI failure.
+Next: validate and commit the narrow repair; opening a PR needs owner approval.
+
+Repair: the shell lock now selects `pin-project-lite 0.2.19`; no other
+package changed. Removed five rust-unic exceptions because neither lock
+contains those crates after the previously merged Tauri upgrade.
+Windows x64, pinned Rust 1.96.0 and cargo-deny 0.20.2: the exact CI command
+`node tools/quality/verify.mjs --checks cargo-deny,npm-audit` passes both
+workspaces and all three npm production audits (zero vulnerabilities).
+Shell `cargo check` and strict Clippy with `--locked --all-targets` pass;
+both Rust format checks pass; documentation and 123 policy tests pass.
+Raw logs are in `target/ci-47025623943/` in the repair worktree.
+The remaining cargo-deny duplicate warnings concern base64, getrandom,
+hashbrown, indexmap, miniz_oxide, syn and windows-sys: retained under the
+explicit `multiple-versions = "warn"` policy because their parent dependencies
+use different major versions; changing those parents exceeds this repair.
+Both run annotations were read: each only reports exit code 1 for the
+dependency failure or its aggregate gate. No app launch, audio, installer
+qualification or new hosted run is claimed by these local checks.
+Shell `cargo test --manifest-path src-tauri/Cargo.toml --locked` passed:
+196 passed, 4 explicitly ignored, no failures (129.85 seconds).
+Final next action: request owner approval to open the reviewed repair PR.
+
 ## Where things stand
 
 On 2026-11-24 the owner asked to finish the active plans and archive them. Every

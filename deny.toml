@@ -20,20 +20,8 @@ feature-depth = 1
 # date; yanked crates fail.
 unmaintained = "all"
 yanked = "deny"
-ignore = [
-    # src-tauri only. The rust-unic crates are unmaintained (informational,
-    # no vulnerability). They come from urlpattern 0.3 through tauri-utils
-    # 2.9.3, which matches capability URLs. `cargo update -p tauri-utils`
-    # reaches 2.10.1 (urlpattern 0.6, no unic) but also moves ctor, brotli,
-    # cssparser, html5ever and selectors, so it belongs in a Tauri upgrade
-    # validated on Windows (Dependabot proposes it), not in this lockfile.
-    # Review by 2027-01-07, or remove when tauri-utils >= 2.10 is locked.
-    { id = "RUSTSEC-2025-0075", reason = "unic-char-range unmaintained, via tauri-utils/urlpattern 0.3; review 2027-01-07" },
-    { id = "RUSTSEC-2025-0080", reason = "unic-common unmaintained, via tauri-utils/urlpattern 0.3; review 2027-01-07" },
-    { id = "RUSTSEC-2025-0081", reason = "unic-char-property unmaintained, via tauri-utils/urlpattern 0.3; review 2027-01-07" },
-    { id = "RUSTSEC-2025-0098", reason = "unic-ucd-version unmaintained, via tauri-utils/urlpattern 0.3; review 2027-01-07" },
-    { id = "RUSTSEC-2025-0100", reason = "unic-ucd-ident unmaintained, via tauri-utils/urlpattern 0.3; review 2027-01-07" },
-]
+# The Tauri upgrade removed rust-unic; no advisory exceptions remain.
+ignore = []
 
 [licenses]
 # The set in use on 2026-10-07 (`cargo deny list` for both workspaces, Windows
