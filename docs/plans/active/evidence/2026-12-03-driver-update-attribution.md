@@ -61,8 +61,8 @@ handle. **App consequence:** AudioRouter's own cable routes hold these
 handles, so an update from the Setup panel asks for a restart whenever a
 cable route is playing. Ending the cable routes (releasing the bridge
 handles) before the helper's `update` avoids it. That changes what users
-see (their routes stop, and perhaps restart after), so it is an owner
-decision, not done here. Not tested: whether `set-cables` or `configure`
+see (their routes stop, and restart after), so it went to the owner, who
+accepted it on 2026-12-03 (decision 6). Not tested: whether `set-cables` or `configure`
 (which restart the device) also ask for a restart while a handle is open.
 
 The guest restart after `up-wasapi` did not come back within 12 minutes

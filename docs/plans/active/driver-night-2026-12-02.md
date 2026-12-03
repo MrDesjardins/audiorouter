@@ -132,8 +132,8 @@ VM results are indicative; nothing here is hardware or VCAB-24 evidence.
 
 ## Next action
 
-Owner decision: should the app end its cable routes before a driver update
-(and restart them afterwards), so an update while AudioRouter plays through
-the cables needs no Windows restart? Recommendation: yes, end and restart
-them in the backend around `update`, and check `set-cables` and
-`configure` the same way on the VM first. Then: the 24 h pool (VCAB-28).
+**Owner decision 6 (2026-12-03): accepted.** The app ends its cable
+routes before a driver update and restarts them afterwards, so an update
+while AudioRouter plays through the cables needs no Windows restart. First
+check `set-cables` and `configure` the same way on the VM; then implement
+it in the backend around the helper call. Then: the 24 h pool (VCAB-28).
