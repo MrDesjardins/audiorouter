@@ -143,8 +143,8 @@ VCAB-24, or a 24 h pool.
 
 ## Next action
 
-Owner: review branch `driver/vm-20261201`, approve or not a PR, and decide
-on decision 4 (recommendation: accept exit 5). Then, on the VM, a live
+The owner accepted exit 5 (decision 4) and approved a PR on 2026-12-02.
+Next: review that PR. Then, on the VM, a live
 update with a WASAPI client (needs a second driver build) and the 24 h
 pool. Deferred: the settle time between count changes, and harvesting the
 `pre-20261130-harvest` snapshot.
