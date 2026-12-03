@@ -29,7 +29,10 @@ $deadlineAt = [datetime]::ParseExact($Deadline, 'yyyy-MM-dd HH:mm', $null)
 New-Item -ItemType Directory -Force $Results | Out-Null
 $log = Join-Path $Results 'host.log'
 $stopFile = Join-Path $Results 'STOP'
-$outRel = "results-20261201-night\$OutName"
+# The guest writes under \\VBoxSvr\ar-share, so the results folder must be inside it.
+$shareRoot = 'C:\VMs\ar-share\'
+if (-not $Results.StartsWith($shareRoot, [StringComparison]::OrdinalIgnoreCase)) { throw "Results must be under $shareRoot" }
+$outRel = Join-Path $Results.Substring($shareRoot.Length) $OutName
 $outDir = Join-Path 'C:\VMs\ar-share' $outRel
 New-Item -ItemType Directory -Force $outDir | Out-Null
 function Log($m) { $line = (Get-Date -Format 'MM-dd HH:mm:ss') + ' ' + (([string]$m) -replace "`0", ''); for ($i = 0; $i -lt 5; $i++) { try { [IO.File]::AppendAllText($log, $line + "`r`n"); break } catch { Start-Sleep -Milliseconds 300 } } }

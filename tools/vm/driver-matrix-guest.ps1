@@ -15,6 +15,11 @@
     rm-wasapi  driver removal while a WASAPI client plays into Cable A Input
     rm-route   driver removal while a product route holds both bridge leases
                (no WASAPI endpoint client)
+    up-none    driver update to driver-next with no audio client
+    up-wasapi  driver update while a WASAPI client plays into Cable A Input
+    up-route   driver update while a product route holds both bridge leases
+    after-up   the driver-next image is loaded and reports its version, the
+               product route A->B plays on it, then the driver is removed
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -25,7 +30,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -72,8 +77,8 @@ function Get-EndpointMatch([string] $Flow, [string] $Name) {
 }
 function Get-EndpointId([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[2].Value }
 function Get-EndpointIndex([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[1].Value }
-function Assert-Identity {
-    $sys = (Get-FileHash "$local\driver\audioroutervirtual.sys").Hash
+function Assert-Identity([string] $Package = 'driver') {
+    $sys = (Get-FileHash "$local\$Package\audioroutervirtual.sys").Hash
     $svc = Get-CimInstance Win32_SystemDriver -Filter "Name='audioroutervirtual'" -ErrorAction SilentlyContinue
     $img = if ($svc) { $svc.PathName -replace '^\\\?\?\\', '' -replace '^\\SystemRoot', $env:SystemRoot } else { '' }
     if ($img -and -not [IO.Path]::IsPathRooted($img)) { $img = Join-Path $env:SystemRoot $img }
@@ -148,6 +153,23 @@ function Invoke-Removal([string] $Name) {
     Save-DeviceState $Name
     Log "$Name removal exit $($r.Code); $count Kernel-PnP events saved"
     $r.Code
+}
+# 2026-12-02: the update counterpart of Invoke-Removal (W1 item 3, decision 4:
+# an update while an app plays is still to be retested).
+function Invoke-Update([string] $Name) {
+    Start-Sleep 2
+    $before = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
+    Set-Content -LiteralPath (Join-Path $outDir "$Name-endpoint-before.txt") $before
+    $since = (Get-Date).AddSeconds(-1)
+    $r = Invoke-Helper @('update', '--package', (Join-Path $local 'driver-next')) "$Name-update"
+    Start-Sleep 5
+    $count = Save-PnpEvents $since $Name
+    Save-DeviceState $Name
+    Log "$Name update exit $($r.Code); $count Kernel-PnP events saved; Cable A Input id before $before"
+    $r.Code
+}
+function Set-UpdateMarker([int] $Code) {
+    Set-Content $marker $(if ($Code -eq 5) { 'ok restart' } elseif ($Code -eq 0) { 'ok' } else { "error: update exit $Code" })
 }
 $marker = Join-Path $outDir "done-$Phase.txt"
 try {
@@ -245,6 +267,54 @@ try {
             $code = Invoke-Removal 'rm-route'
             if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; Log 'route still running 60 s after the removal; stopped' }
             else { Log "route ended by itself, exit $($p.ExitCode)" }
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+        'up-none' {
+            Assert-Identity
+            if (Get-Process -Name 'm00-probe', 'm03_bridge_tone', 'm03_cable_session' -ErrorAction SilentlyContinue) { throw 'an audio test process is running' }
+            Set-UpdateMarker (Invoke-Update 'up-none')
+        }
+        'up-wasapi' {
+            Assert-Identity
+            $ri = Get-EndpointIndex 'render' 'AudioRouter Cable A Input'
+            $f = Start-Process $probe -ArgumentList @('tone', '300000', $ri) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outDir 'up-wasapi-feeder.txt')
+            $null = $f.Handle
+            Start-Sleep 8
+            if ($f.HasExited) { throw "the WASAPI client ended before the update (exit $($f.ExitCode))" }
+            Log "WASAPI client pid $($f.Id) plays into Cable A Input"
+            $code = Invoke-Update 'up-wasapi'
+            if (-not $f.WaitForExit(30000)) { Stop-Process -Id $f.Id -Force; Log 'WASAPI client still running 30 s after the update; stopped' }
+            else { Log "WASAPI client ended by itself, exit $($f.ExitCode)" }
+            Set-UpdateMarker $code
+        }
+        'up-route' {
+            Assert-Identity
+            $o = Join-Path $outDir 'up-route-session.txt'
+            $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+                -RedirectStandardError (Join-Path $outDir 'up-route-session-stderr.txt')
+            $null = $p.Handle
+            $until = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
+            if ($p.HasExited) { throw "the route ended before the update (exit $($p.ExitCode))" }
+            Log "product route pid $($p.Id) running (bridge leases only, no endpoint client)"
+            $code = Invoke-Update 'up-route'
+            if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; Log 'route still running 60 s after the update; stopped' }
+            else { Log "route ended by itself, exit $($p.ExitCode)" }
+            Set-UpdateMarker $code
+        }
+        'after-up' {
+            Assert-Identity 'driver-next'
+            $next = Get-Content -LiteralPath (Join-Path $local 'driver-next\package.json') -Raw | ConvertFrom-Json
+            $status = Invoke-Helper @('status') 'after-up-status'
+            $found = if ($status.Json) { [string]$status.Json.installedDriverVersion } else { '' }
+            Log "status installedDriverVersion '$found', expected '$($next.driverVersion)'"
+            if ($found -ne $next.driverVersion) { throw "the updated driver reports '$found', not $($next.driverVersion)" }
+            $after = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
+            Add-Content -LiteralPath (Join-Path $outDir 'after-up-endpoints.txt') "Cable A Input id after the update: $after"
+            $route = Invoke-Route 'after-up-a-b' 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output'
+            Save-Json 'after-up.json' ([ordered]@{ driverVersion = $found; cableAInputIdAfter = $after; route = $route })
+            if ($route.layoutsMinor2ReservedZero -lt 4 -or -not ([double]$route.toneFraction -gt 0)) { throw 'the route on the updated driver did not pass' }
+            $code = Invoke-Removal 'after-up'
             Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
         }
     }

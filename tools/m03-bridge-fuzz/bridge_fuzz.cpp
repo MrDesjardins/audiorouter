@@ -28,6 +28,14 @@ constexpr DWORD layoutBytes(WORD minor) { return headerBytes(minor) + kPayloadBy
 constexpr DWORD kBytes = layoutBytes(1);
 // Minor the loaded driver reports in QUERY (set once in wmain, before workers).
 WORD g_driverMinor = 1;
+// Valid leases go to the first g_cables cables (cable-a ... ); 1 keeps the
+// original Cable A only run. 2026-12-02: the Verifier gate had never leased
+// cables B-P, so --cables 16 spreads the lease paths over every enabled cable.
+unsigned g_cables = 1;
+void setBus(wchar_t (&busId)[64], wchar_t letter) {
+    const wchar_t name[7] = { L'c', L'a', L'b', L'l', L'e', L'-', letter };
+    std::memcpy(busId, name, sizeof(name));
+}
 constexpr DWORD kShortSectionBytes = 64;
 constexpr DWORD kPrefixBytes = 176;
 constexpr DWORD kDriverInfoBytes = 104;
@@ -46,7 +54,7 @@ struct Request {
 static_assert(offsetof(Request, extensionBytes) == kPrefixBytes, "bridge OPEN prefix ABI drift");
 static_assert(sizeof(Request) == 240, "bridge OPEN extension ABI drift");
 
-struct Stats { std::atomic<ULONGLONG> calls{0}, accepted{0}, rejected{0}, unexpected{0}, opened{0}, queried{0}; };
+struct Stats { std::atomic<ULONGLONG> calls{0}, accepted{0}, rejected{0}, unexpected{0}, opened{0}, queried{0}; std::atomic<ULONGLONG> busOpened[16]{}; };
 struct SharedSection {
     DWORD bytes;
     HANDLE handle;
@@ -65,13 +73,13 @@ struct ShortSection {
     HANDLE handle = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, kShortSectionBytes, nullptr);
     ~ShortSection() { if (handle) CloseHandle(handle); }
 };
-Request makeRequest(USHORT direction, HANDLE section, ULONGLONG generation, WORD minor = 1) {
+Request makeRequest(USHORT direction, HANDLE section, ULONGLONG generation, WORD minor = 1, unsigned bus = 0) {
     Request value{};
     value.major = 1; value.minor = minor; value.busBytes = 14;
     value.channels = 2; value.frames = 128; value.direction = direction;
     value.rate = 48000; value.leaseMs = 2000; value.generation = generation;
     value.sectionHandle = reinterpret_cast<ULONG_PTR>(section); value.mappingBytes = layoutBytes(minor);
-    std::memcpy(value.busId, L"cable-a", 14);
+    setBus(value.busId, static_cast<wchar_t>(L'a' + bus));
     value.extensionBytes = 64; value.flags = 1;
     return value;
 }
@@ -93,7 +101,7 @@ bool expectedRejection(DWORD error) {
         return false;
     }
 }
-void invoke(HANDLE device, DWORD code, const void* data, DWORD bytes, Stats& stats) {
+bool invoke(HANDLE device, DWORD code, const void* data, DWORD bytes, Stats& stats) {
     DWORD returned = 0;
     SetLastError(ERROR_SUCCESS);
     const BOOL ok = DeviceIoControl(device, code, const_cast<void*>(data), bytes,
@@ -102,7 +110,7 @@ void invoke(HANDLE device, DWORD code, const void* data, DWORD bytes, Stats& sta
     if (ok) {
         ++stats.accepted;
         if (code == kOpen) ++stats.opened;
-        return;
+        return true;
     }
     const DWORD error = GetLastError();
     if (expectedRejection(error)) ++stats.rejected;
@@ -110,6 +118,7 @@ void invoke(HANDLE device, DWORD code, const void* data, DWORD bytes, Stats& sta
         ++stats.unexpected;
         if (stats.unexpected.load() <= 16) std::fprintf(stderr, "unexpected DeviceIoControl Win32 error %lu (code 0x%08lx)\n", error, code);
     }
+    return false;
 }
 
 void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
@@ -135,13 +144,14 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
     const ULONGLONG end = GetTickCount64() + static_cast<ULONGLONG>(seconds) * 1000;
     const USHORT direction = (index & 1) ? 2 : 1;
     ULONGLONG generation = (seed ^ (static_cast<ULONGLONG>(index + 1) << 32)) | 1;
-    Request current = makeRequest(direction, section.handle, generation, minor);
-    invoke(device, kOpen, &current, sizeof(current), stats);
+    unsigned bus = index % g_cables;
+    Request current = makeRequest(direction, section.handle, generation, minor, bus);
+    if (invoke(device, kOpen, &current, sizeof(current), stats)) ++stats.busOpened[bus];
     ShortSection shortSection;
     if (shortSection.handle) {
         // Valid ABI/shape but a genuinely undersized section object: kernel
         // mapping must fail cleanly before it can publish the lease.
-        Request undersized = makeRequest(direction, shortSection.handle, generation + 1, minor);
+        Request undersized = makeRequest(direction, shortSection.handle, generation + 1, minor, bus);
         undersized.channels = 2; // valid prototype shape, larger than 64-byte section
         undersized.frames = 128;
         undersized.mappingBytes = headerBytes(minor) + undersized.channels * undersized.frames * sizeof(double);
@@ -177,7 +187,8 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
                 break;
             }
             case 12: std::memcpy(malformed.busId, L"cable-z", 14); break;  // unknown cable
-            case 13: std::memcpy(malformed.busId, L"cable-h", 14); break;  // likely not enabled
+            case 13: // the first cable above the enabled count (unknown at 16)
+                setBus(malformed.busId, static_cast<wchar_t>(g_cables < 16 ? L'a' + g_cables : L'q')); break;
             case 14: bytes = kPrefixBytes; break;                          // prefix-only OPEN
             default: malformed.generation = 0; break;
             }
@@ -238,12 +249,13 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
             invoke(device, kHeartbeat, &heartbeat, sizeof(heartbeat), stats);
             racingClose.join();
             generation += 2;
-            current = makeRequest(direction, section.handle, generation, minor);
-            invoke(device, kOpen, &current, sizeof(current), stats);
+            bus = static_cast<unsigned>(random() % g_cables);
+            current = makeRequest(direction, section.handle, generation, minor, bus);
+            if (invoke(device, kOpen, &current, sizeof(current), stats)) ++stats.busOpened[bus];
             break;
         }
         case 6: { // Reusing one section for the other lease must conflict.
-            auto duplicate = makeRequest(direction == 1 ? 2 : 1, section.handle, generation + 1, minor);
+            auto duplicate = makeRequest(direction == 1 ? 2 : 1, section.handle, generation + 1, minor, bus);
             invoke(device, kOpen, &duplicate, sizeof(duplicate), stats);
             break;
         }
@@ -252,8 +264,9 @@ void runWorker(DWORD seconds, ULONGLONG seed, unsigned index, Stats& stats) {
             if (random() & 1) heartbeat.generation ^= 0x1000000000000000ULL;
             invoke(device, kHeartbeat, &heartbeat, sizeof(heartbeat), stats);
             if ((random() & 0x7ff) == 0) {
-                generation += 2; current = makeRequest(direction, section.handle, generation, minor);
-                invoke(device, kOpen, &current, sizeof(current), stats);
+                generation += 2; bus = static_cast<unsigned>(random() % g_cables);
+                current = makeRequest(direction, section.handle, generation, minor, bus);
+                if (invoke(device, kOpen, &current, sizeof(current), stats)) ++stats.busOpened[bus];
             }
             break;
         }
@@ -354,7 +367,8 @@ int wmain(int argc, wchar_t** argv) {
         if (!wcscmp(argv[i - 1], L"--seconds") && value <= 86400) seconds = static_cast<DWORD>(value);
         else if (!wcscmp(argv[i - 1], L"--workers") && value <= 16) workers = static_cast<unsigned>(value);
         else if (!wcscmp(argv[i - 1], L"--seed")) seed = value;
-        else { std::fwprintf(stderr, L"Usage: m03-bridge-fuzz.exe [--seconds 1800] [--seed N] [--workers 4]\n       m03-bridge-fuzz.exe --probe-io\n       m03-bridge-fuzz.exe --probe-stale-open \"<device restart command>\"\n"); return 2; }
+        else if (!wcscmp(argv[i - 1], L"--cables") && value <= 16) g_cables = static_cast<unsigned>(value);
+        else { std::fwprintf(stderr, L"Usage: m03-bridge-fuzz.exe [--seconds 1800] [--seed N] [--workers 4] [--cables 1..16]\n       m03-bridge-fuzz.exe --probe-io\n       m03-bridge-fuzz.exe --probe-stale-open \"<device restart command>\"\n"); return 2; }
     }
     // A 1.2 driver reports minor 2 in QUERY; fuzz both layouts against it.
     if (HANDLE probe = openBridge(); probe != INVALID_HANDLE_VALUE) {
@@ -372,7 +386,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         CloseHandle(probe);
     }
-    std::wprintf(L"Bridge IOCTL fuzz seconds=%lu workers=%u seed=%llu driver protocol 1.%u. Run only in the test VM with Driver Verifier enabled.\n", seconds, workers, seed, g_driverMinor);
+    std::wprintf(L"Bridge IOCTL fuzz seconds=%lu workers=%u seed=%llu cables=%u driver protocol 1.%u. Run only in the test VM with Driver Verifier enabled.\n", seconds, workers, seed, g_cables, g_driverMinor);
     Stats stats;
     std::vector<std::thread> threads;
     for (unsigned i = 0; i < workers; ++i) threads.emplace_back(runWorker, seconds, seed, i, std::ref(stats));
@@ -388,6 +402,20 @@ int wmain(int argc, wchar_t** argv) {
     // not count as a pass for the lease/mapping/teardown code.
     if (stats.opened.load() == 0 || stats.queried.load() == 0) {
         std::fwprintf(stderr, L"no successful OPEN or QUERY: the lease paths were not exercised\n");
+        return 1;
+    }
+    // Per-cable coverage of the valid leases (--cables): every enabled cable
+    // must have been leased at least once, or the run did not cover it.
+    unsigned leasedCables = 0;
+    std::wprintf(L"leases per cable:");
+    for (unsigned bus = 0; bus < g_cables; ++bus) {
+        const ULONGLONG count = stats.busOpened[bus].load();
+        if (count > 0) ++leasedCables;
+        std::wprintf(L" %c=%llu", static_cast<wchar_t>(L'a' + bus), count);
+    }
+    std::wprintf(L"\ncables leased %u of %u\n", leasedCables, g_cables);
+    if (leasedCables != g_cables) {
+        std::fwprintf(stderr, L"only %u of %u cables were leased\n", leasedCables, g_cables);
         return 1;
     }
     return stats.unexpected.load() == 0 ? 0 : 1;
