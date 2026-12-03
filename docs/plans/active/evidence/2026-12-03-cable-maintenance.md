@@ -48,7 +48,11 @@ available 6,524 MB. The 24-hour VCAB-28 run is still open.
 Bundle `rc-0.2.9-p12-r9`: r8 plus `m03_cable_session.exe` (crt-static, only
 Windows system DLLs) and the guest script from `edd19d97c`. 10:22–10:36
 PST, results `C:\VMs\ar-share\results-20261203-mw\matrix`. Each phase
-plays the product route A→B through the real control plane. 20 s in, the
+starts the product route A→B through the real control plane, so the
+backend holds both bridges open. Nothing renders to cable A during these
+phases: the route's block counters stay 0 throughout, so they show the
+bridge being released, kept closed and reopened, not audio crossing the
+window. Audio on the updated driver is `after-up`'s own route check. 20 s in, the
 tool calls `virtualCable.beginMaintenance` through the dispatcher, runs the
 helper with `cmd /c`, then calls `virtualCable.endMaintenance`, and keeps
 the route running until the end of the run (120 s, or 180 s for the
@@ -69,7 +73,32 @@ No bugcheck or dump.
 
 **Result: decision 6 works in the VM.** The same update that asked for a
 restart under a playing route on December 2 (exit 5, both runs) completed
-without one (exit 0), and the route played again on the new driver.
+without one (exit 0); the route reopened its bridges on the new driver
+and stayed `running`, and `after-up` then carried a tone A→B on it.
+
+### Rerun with the stronger tool (r10, `9ff9a7734`)
+
+Bundle `rc-0.2.9-p12-r10`, 11:05–11:18 PST, results
+`C:\VMs\ar-share\results-20261203-mw3\matrix` (a first attempt,
+`results-20261203-mw2`, froze in the guest right after the snapshot restore
+and never started a phase; it was powered off and restarted). The tool now
+runs the helper as a child process and services the backend every 1 ms
+while it runs, reading `virtualCable.status` every 2 s with the status
+cache cleared, so any answer would have come from the driver. It fails if
+the route leaves its pause or a status is answered.
+
+| Phase | Helper exit | Restart | Service passes during the command | Status reads (answered) | Left the pause | Route after |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mw-count` | 0 | no | 444 | 1 (0) | 0 | `running`, block 480 |
+| `mw-lowlat` | 0 | no | 417 | 1 (0) | 0 | `running`, block 480 → 128 |
+| `mw-update` | 0 | no | 1998 | 3 (0) | 0 | `running` to 180 s, block 128 |
+| `after-up` | | | | | | 0.2.10.0, tone A→B PASS, removal exit 0 |
+| `reinstall` | 0 | | | | | |
+| `mw-remove` | 0 | no | 799 | 1 (0) | 0 | `failed`: "The AudioRouter cable driver was removed, so the route stopped." (`stoppedSessionId`) |
+
+No bugcheck or dump. The guards hold while the backend keeps running its
+audio service and answering status requests: nothing reopened the bridge
+or queried the driver while a helper command ran.
 
 Not exercised: the desktop shell itself (its `around_cable_change` is
 covered by unit tests, including a refused UAC prompt). The VM tool calls

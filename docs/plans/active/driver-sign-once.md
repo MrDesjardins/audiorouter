@@ -716,9 +716,12 @@ on the VM, then end and restart cable routes around the helper in the app
 - App: the shell opens a backend cable maintenance window
   (`virtualCable.beginMaintenance` / `endMaintenance`, desktop window
   only) around update, repair, cable count, low latency and remove.
-- VM, with the product route playing: update 0.2.9 → 0.2.10 gave **exit
-  0**, and the route played again on 0.2.10. Count and low latency
-  resumed the route (low latency at block 128). Remove stopped it.
+- VM, with the product route running (no audio fed into it): update
+  0.2.9 → 0.2.10 gave **exit 0**, the route reopened on 0.2.10, and a
+  tone then crossed A→B on it. Count and low latency resumed the route
+  (low latency at block 128). Remove stopped it. The r10 rerun kept the
+  backend servicing and reading status during each command: nothing
+  reopened the bridge or reached the driver.
 - Pool, 75 min on 16 cables: PASS (driver tags 567 KiB flat).
 
 Evidence: [cable maintenance](evidence/2026-12-03-cable-maintenance.md).
