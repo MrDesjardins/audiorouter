@@ -168,10 +168,51 @@ fn run_maintenance(
         "maintenance paused cableRoute={}",
         diagnostics["cableRoute"]
     );
-    let status = std::process::Command::new("cmd")
+    let paused_message = diagnostics["cableRoute"]["failure"].clone();
+    // While the helper works, do what the desktop backend does: service
+    // every millisecond (the paused route's reopen is already due) and
+    // answer the UI's status read every 2 s. Neither may touch the driver.
+    let mut child = std::process::Command::new("cmd")
         .args(["/c", command])
-        .status()
+        .spawn()
         .map_err(|error| format!("maintenance command: {error}"))?;
+    let (mut passes, mut status_reads, mut status_served, mut left_pause) = (0_u64, 0, 0, 0);
+    let mut last_status: Option<Instant> = None;
+    let status = loop {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|error| format!("maintenance command: {error}"))?
+        {
+            break status;
+        }
+        plane.service_running_native_audio(Instant::now());
+        passes += 1;
+        if last_status.is_none_or(|at| at.elapsed() >= Duration::from_secs(2)) {
+            last_status = Some(Instant::now());
+            status_reads += 1;
+            if call(plane, "virtualCable.status", json!({})).is_ok() {
+                status_served += 1;
+            }
+            let route = &call(plane, "system.diagnostics", json!({}))?["cableRoute"];
+            if route["state"] != "reconnecting" || route["failure"] != paused_message {
+                left_pause += 1;
+                println!("maintenance: the route left its pause: {route}");
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    // This tool never read the status before the window, so the backend has
+    // no last result to serve: a status answered here was read from the
+    // driver (bridge QUERY), which must not happen.
+    println!(
+        "maintenance during the command: {passes} service passes, {status_reads} status reads ({status_served} answered from the driver), route left its pause {left_pause} time(s)"
+    );
+    if left_pause > 0 {
+        return Err("the paused route reopened during the maintenance window".into());
+    }
+    if status_served > 0 {
+        return Err("a status read queried the driver during the maintenance window".into());
+    }
     println!(
         "maintenance command exit {} at {} ms",
         status

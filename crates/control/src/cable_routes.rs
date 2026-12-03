@@ -1586,6 +1586,59 @@ mod tests {
         assert!(plane.cable_route.as_ref().unwrap().reconnect.is_none());
     }
 
+    /// The shell's own pipe connection must be able to open and close the
+    /// window: if it were refused, `around_cable_change` would quietly fall
+    /// back to running the helper with the route holding the bridge. Any
+    /// other grant, even an Operator's, is refused.
+    #[test]
+    fn only_the_desktop_window_grant_opens_the_cable_maintenance_window() {
+        let call = |plane: &mut ControlPlane, grant: &ClientGrant, method: &str, params: Value| {
+            plane.dispatch_authorized(
+                audiorouter_protocol::JsonRpcRequest {
+                    jsonrpc: "2.0".into(),
+                    id: Some(json!(1)),
+                    method: method.into(),
+                    params: Some(params),
+                },
+                grant,
+            )
+        };
+        let mut plane = ControlPlane::default();
+        let shell = ClientGrant::for_desktop_shell();
+        let begun = call(
+            &mut plane,
+            &shell,
+            "virtualCable.beginMaintenance",
+            json!({}),
+        );
+        assert!(begun.error.is_none(), "{begun:?}");
+        assert!(plane.cable_maintenance_active());
+        let operator = ClientGrant::for_role(ClientRole::Operator);
+        for (method, params) in [
+            ("virtualCable.beginMaintenance", json!({})),
+            ("virtualCable.endMaintenance", json!({ "resume": true })),
+        ] {
+            let refused = call(&mut plane, &operator, method, params);
+            assert_eq!(
+                refused.error.map(|error| error.code),
+                Some(-32001),
+                "{method}"
+            );
+        }
+        assert!(
+            plane.cable_maintenance_active(),
+            "a refused end changes nothing"
+        );
+        let ended = call(
+            &mut plane,
+            &shell,
+            "virtualCable.endMaintenance",
+            json!({ "resume": true }),
+        );
+        assert_eq!(ended.result.unwrap()["wasActive"], true);
+        assert!(!plane.cable_maintenance_active());
+    }
+
     #[test]
     fn a_cable_maintenance_window_the_shell_never_closes_ends_by_itself() {
         let start = std::time::Instant::now();
