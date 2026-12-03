@@ -70,7 +70,8 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     // would have expired.
     await page.waitForTimeout(1_500);
     await expect(alert).toBeVisible();
-    await expect(alert).toContainText("reconnect it and press Play");
+    await expect(alert).toContainText("Reconnect the same device.");
+    await expect(alert).toContainText("If audio does not return, press Stop, then Play.");
 
     expect(await workspaceBounds(page)).toEqual(before);
     await alert.screenshot({ path: testInfo.outputPath(`${theme}-device-loss-message.png`) });

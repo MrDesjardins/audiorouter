@@ -400,10 +400,21 @@ sleep). Evidence: [2026-11-28 session](evidence/2026-11-28-attended-ui-gates.md)
 
 ### F1. Device unplugged while playing, and sleep
 
-Route mic → headphones, Play, speak, unplug one; then replug, Stop, Play. Then sleep
-and resume the PC on a running route. **Pass:** a lasting red alert names the
-device, nothing moves, sound returns only after Stop + Play.
-**IDs:** UI-04/05/08/17. **Result:** not run 2026-11-28 (session stopped at F3 before live audio; no sleep). [Session](evidence/2026-11-28-attended-ui-gates.md).
+Route mic → headphones, Play, speak, unplug one; then replug the same device.
+Record whether approved exact-device recovery restarts the route within two
+minutes; otherwise use Stop, then Play. Then sleep and resume the PC on a
+running route. **Pass:** a lasting red alert names the lost device, no substitute
+device is selected, the saved route stays unchanged, and recovery uses only the
+same exact devices (RES-3/CAP-11). Stop + Play is the fallback, not a requirement
+to disable approved automatic recovery.
+**IDs:** UI-04/05/08/17, CAP-11, STATE-11. **Result:** passed 2026-12-02 on
+the repaired local 0.0.35 candidate (`e327991d...6a680`): unplug named PD200X
+and showed Audio stopped; same-device Play restored sound after enumeration;
+real sleep/wake left this simple route stopped, then owner-confirmed Play
+restored sound. Saved route unchanged. A transient resume inventory error is
+documented, followed by successful resume and manual recovery. Earlier unrun
+result retained in the [2026-11-28 session](evidence/2026-11-28-attended-ui-gates.md).
+[Retest, exact hash and limitations](evidence/2026-12-02-native-ui-qualification.md).
 
 ### F2. Cancel a device list with real keys
 
@@ -422,7 +433,14 @@ checkpoint timed out without confirmation; no pass. See the
 At 150 %, 200 % and 200 % with the window about half the screen, check the top bar,
 tabs, canvas, Properties, Settings and a playing route in dark, light and high
 contrast, and in English, French and Chinese. **Pass:** nothing clipped, no sideways
-page scroll, no movement when values change. **IDs:** UI-02/12/17/36, L10N-07. **Result:** FAILED 2026-11-28: French "Aucun périphérique" leaves the Properties status pill at 100/150/200% narrow; Chinese fine. [Session](evidence/2026-11-28-attended-ui-gates.md).
+page scroll, no movement when values change. **IDs:** UI-02/12/17/36, L10N-07.
+**Result:** passed 2026-12-02 on local 0.0.35 candidate `e327991d...6a680`:
+owner checked the three-theme/three-language matrix at 150%, 200% normal and
+half-screen, including French Properties; no problems. Actual 200% = 192 DPI;
+live transitions needed no corrective resize. Windows restored to 100%/96 DPI.
+[Retest evidence](evidence/2026-12-02-native-ui-qualification.md).
+The earlier [2026-11-28 failure](evidence/2026-11-28-attended-ui-gates.md)
+is preserved as history, superseded by the repaired-build retest.
 
 ### F4. Narrator
 
@@ -441,7 +459,13 @@ the chosen language, one backend only. **IDs:** L10N-01/02/03/05/07, UI-10. **Re
 ### F6. Language switch during audio
 
 Play a disposable route with real devices and switch languages. **Pass:** the sound and
-route are unchanged; no backend error. **IDs:** L10N-03. **Result:** not run 2026-11-28 (session stopped at F3 before live audio). [Session](evidence/2026-11-28-attended-ui-gates.md).
+route are unchanged; no backend error. **IDs:** L10N-03. **Result:** passed
+2026-12-02 on the rebuilt local 0.0.35 candidate `e327991d...6a680`, with
+the disposable route playing: owner confirmed continuous audio through all
+English/French/Chinese changes; canonical route unchanged. Also passed earlier
+on the local 0.0.34 candidate using the owner's already playing route, a
+recorded procedure deviation. Neither result qualifies the published installer
+bytes. [Session and exact hashes](evidence/2026-12-02-native-ui-qualification.md).
 
 ### F7. MCP page look
 
@@ -588,4 +612,12 @@ and play. **Pass:** loads and plays, no HVCI block. **IDs:** SEC-08. **Result:**
 
 ## Finished
 
-None yet.
+- F1 — Physical unplug/recovery and actual sleep/resume: passed 2026-12-02
+  on the repaired local candidate, with the transient inventory-read limitation
+  recorded in the [native qualification evidence](evidence/2026-12-02-native-ui-qualification.md).
+- F3 — Native 150%/200% theme/language matrix: passed in the same session;
+  Windows restored to 100% afterward.
+- F6 — Language switches during live audio: passed in the same session.
+
+The detailed F1/F3/F6 procedures and results above remain at their stable
+anchors for existing runbook links. These tasks are no longer open.

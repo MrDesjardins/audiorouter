@@ -56,6 +56,9 @@ const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
   // closed itself); their wording alone would have read as information or success.
   "workspaceEvents.recoveryFailed": "error",
   "workspaceEvents.deviceChanged": "error",
+  // The named loss notice also says "stopped": this is a device failure,
+  // not the successful Stop operation inferred by the old wording rules.
+  "workspaceEvents.deviceChangedNamed": "error",
   "workspaceEvents.bridgeTimedOut": "error",
   "workspaceEvents.bridgeTimedOutUnnamed": "error",
   // "restored" reads as success, but a comparison that could not be restored

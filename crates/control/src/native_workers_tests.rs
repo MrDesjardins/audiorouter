@@ -3,6 +3,81 @@
 use super::*;
 use crate::test_support::*;
 
+#[cfg(windows)]
+#[test]
+#[ignore = "requires exact live endpoints and AUDIOROUTER_ALLOW_LIVE_AUDIO=1"]
+fn guarded_endpoint_invalidation_retires_the_session_reported_by_status() {
+    assert_eq!(
+        std::env::var("AUDIOROUTER_ALLOW_LIVE_AUDIO").as_deref(),
+        Ok("1")
+    );
+    let capture_id = std::env::var("AUDIOROUTER_CAPTURE_ENDPOINT_ID").unwrap();
+    let render_id = std::env::var("AUDIOROUTER_RENDER_ENDPOINT_ID").unwrap();
+    let endpoints = audiorouter_windows_audio::enumerate_active_endpoints().unwrap();
+    let capture = endpoints
+        .iter()
+        .find(|endpoint| endpoint.id == capture_id)
+        .unwrap();
+    let render = endpoints
+        .iter()
+        .find(|endpoint| endpoint.id == render_id)
+        .unwrap();
+    let mut plane = ControlPlane::default();
+    let mut owned = session();
+    owned.nodes[0]
+        .parameters
+        .insert("endpointId".into(), json!(capture_id));
+    owned.nodes[1]
+        .parameters
+        .insert("endpointId".into(), json!(render_id));
+    plane.insert_session(owned.clone()).unwrap();
+    plane
+        .prepare_native_endpoint_worker(owned.id.clone(), capture, render, 0, 3, 100)
+        .unwrap();
+    plane.session_start(&owned.id).unwrap();
+    let before = plane.get_session(&owned.id).unwrap().clone();
+    let cursor = plane.events.latest_sequence();
+    // Deliver the same change as a real unplug without removing hardware.
+    plane
+        .invalidate_changed_native_endpoint_worker(&[
+            audiorouter_windows_audio::EndpointChange::Removed(capture.clone()),
+        ])
+        .unwrap();
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "status.get".into(),
+        params: None,
+    });
+    let status = response.result.unwrap();
+    assert_eq!(
+        status["activeSessionIds"],
+        json!([]),
+        "a stopped native worker must not leave its session playing"
+    );
+    assert_eq!(plane.get_session(&owned.id).unwrap(), &before);
+    let events = plane.events.since(cursor, 100).unwrap();
+    assert!(events
+        .iter()
+        .any(|event| event.category == "runtime.stopped"));
+    assert!(events
+        .iter()
+        .any(|event| event.category == "devices.bindingInvalidated"));
+    // A deliberate restart owns a fresh worker; no automatic fallback occurs.
+    let rebind = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(2)),
+        method: "nativeEndpoints.rebind".into(),
+        params: Some(
+            json!({"sessionId": owned.id, "captureEndpointId": capture_id,
+            "renderEndpointId": render_id}),
+        ),
+    });
+    assert!(rebind.error.is_none(), "{rebind:?}");
+    assert_eq!(plane.session_start(&owned.id).unwrap()["state"], "running");
+    plane.session_stop(&owned.id).unwrap();
+}
+
 #[test]
 fn native_worker_lifecycle_cannot_bypass_running_session_boundary() {
     let mut plane = ControlPlane::default();

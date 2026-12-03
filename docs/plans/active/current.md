@@ -1,5 +1,21 @@
 # Active plan — current priorities (2026-11-24)
 
+## Latest native UI qualification (2026-12-02)
+
+**F1, F3 and F6 passed** on the rebuilt local 0.0.35 candidate
+`e327991d...6a680`: physical unplug/manual recovery, actual sleep/wake and
+post-wake Play, native 150%/200% normal/narrow theme/language matrices, and
+continuous audio through language changes. Windows restored to 100%.
+The retest found and repaired the simple endpoint route's stale running state
+and unnamed loss alert. A transient resume inventory error and exact build
+limitations are retained in the [evidence](evidence/2026-12-02-native-ui-qualification.md).
+The owner authorized committing and opening a PR on 2026-12-03, on
+`fix/native-ui-qualification`. Do not treat the
+older F1/F3/F6 "unrun/open" entries below as current. Other hardware, driver,
+signing, participant/fluent-review and independent grading gates stay separate.
+Next: integrate the qualification fixes after review; follow the current
+[driver plan](driver-sign-once.md) for that separate track.
+
 ## Nightly dependency repair (2026-12-02)
 
 Objective (ENG-02/05): repair scheduled CI run 47025623943 on `d27a2cd72`.

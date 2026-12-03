@@ -3949,7 +3949,8 @@ export const ENGLISH_MESSAGES = {
   "workspaceEvents": {
     "recoveryFailed": "AudioRouter could not restart the route: the device it uses did not come back with the same identity. Check the device in Properties, then press Play.",
     "recovered": "The audio device came back, so AudioRouter restarted the route.",
-    "deviceChanged": "An audio device this route uses was disconnected or changed, so audio stopped. AudioRouter restarts the route when the same device is back, for up to two minutes; after that, reconnect it and press Play.",
+    "deviceChanged": "An audio device this route uses was disconnected or changed, so audio stopped. Reconnect the same device. If audio does not return, press Stop, then Play.",
+    "deviceChangedNamed": "Audio stopped because {{devices}} disconnected or changed. Reconnect the same device. If audio does not return, press Stop, then Play.",
     "bridgeTimedOut": "The virtual cable link for {{bus}} timed out, so that audio is silent. Press Stop and Play to restart it.",
     "bridgeTimedOutUnnamed": "The virtual cable link for an affected bus timed out, so that audio is silent. Press Stop and Play to restart it.",
     "bridgeFailed": "The virtual cable link for {{bus}} failed, so that audio is silent. Press Stop and Play to restart it.",

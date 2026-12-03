@@ -145,6 +145,11 @@ it("names the bus in a virtual cable notice, keeps its severity and follows the 
   const backend = {
     ...base,
     connected: true,
+    listDevices: vi
+      .fn()
+      .mockResolvedValue([
+        { id: "pd200x", name: "Microphone (PD200X)", direction: "capture", state: "unplugged", defaultRoles: [] },
+      ]),
     snapshot: vi.fn().mockResolvedValue(snapshot),
     subscribe: vi
       .fn()
@@ -175,7 +180,12 @@ it("names the bus in a virtual cable notice, keeps its severity and follows the 
     useWorkspaceEvents({
       backend,
       hasSnapshot: true,
-      session: demoSession,
+      session: {
+        ...demoSession,
+        nodes: demoSession.nodes.map((node) =>
+          node.id === "mic" ? { ...node, parameters: { endpointId: "pd200x" } } : node,
+        ),
+      },
       snapshotCache: cache,
       eventCursor: { current: { backendEpoch: 1, sequence: 0 } },
       setSnapshotState: vi.fn(),
@@ -217,7 +227,9 @@ it("names the bus in a virtual cable notice, keeps its severity and follows the 
     });
     const device = message.mock.lastCall?.[0] as { text: string; tone: string } | undefined;
     expect(device?.tone).toBe("error");
-    expect(device?.text).toContain("appuyez sur Lecture");
+    expect(device?.text).toContain("Microphone (PD200X)");
+    expect(device?.text).toContain("Arrêter");
+    expect(backend.listDevices).toHaveBeenCalledWith(true);
     expect(device?.text).not.toBe(en.messages.workspaceEvents.deviceChanged);
   } finally {
     await applyLanguage("en");

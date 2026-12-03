@@ -79,6 +79,9 @@ export function useWorkspaceEvents({
   const reconnectRunning = useEffectEvent(() => reconnecting);
   const follow = useEffectEvent((sessionId: string) => followBackendActiveSession(sessionId));
   const showMessage = useEffectEvent((message: UiMessage) => setActionMessage(message));
+  const boundEndpointIds = useEffectEvent(
+    () => new Set(session.nodes.filter((node) => node.enabled).map((node) => node.parameters.endpointId)),
+  );
   const updateSnapshot = useEffectEvent((update: SetStateAction<UiSnapshotState>) => setSnapshotState(update));
   const refreshInventories = useEffectEvent(() => {
     refreshApplications();
@@ -138,7 +141,17 @@ export function useWorkspaceEvents({
         } else if (routeOutcome?.category === "runtime.recovered") {
           showMessage(say("workspaceEvents.recovered"));
         } else if (routeOutcome?.category === "devices.bindingInvalidated") {
-          showMessage(say("workspaceEvents.deviceChanged"));
+          // Include inactive endpoints: the removed microphone is no longer
+          // in the active list. Inventory failure must not hide the warning.
+          const devices = await backend.listDevices(true).catch(() => []);
+          if (!active || reconnectRunning()) return;
+          const boundIds = boundEndpointIds();
+          const missing = devices.filter((device) => boundIds.has(device.id) && device.state !== "active");
+          showMessage(
+            missing.length
+              ? say("workspaceEvents.deviceChangedNamed", { devices: missing.map((device) => device.name).join(", ") })
+              : say("workspaceEvents.deviceChanged"),
+          );
         } else if (bridgeEvent) {
           const bus = bridgeEvent.operationId;
           const expired = bridgeEvent.category === "virtualBridge.expired";
