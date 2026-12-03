@@ -192,14 +192,28 @@ pub fn run_elevated(
     let _ = std::fs::remove_file(&result);
     let value: serde_json::Value = serde_json::from_str(&text?)
         .map_err(|e| format!("The cable helper returned invalid JSON: {e}"))?;
-    if exit_code != 0 || value.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-        return Err(value
+    helper_outcome(exit_code, value)
+}
+
+/// The helper's exit code 5 means "done, restart Windows to finish" (an
+/// update or removal while Windows' audio engine has a cable open, VM night
+/// 2026-12-01). It is a success with `restartRequired: true`, which the UI
+/// shows; reporting it as "Cable operation failed." was wrong.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn helper_outcome(exit_code: u32, value: serde_json::Value) -> Result<serde_json::Value, String> {
+    let ok = value.get("ok").and_then(serde_json::Value::as_bool) == Some(true);
+    let restart = value
+        .get("restartRequired")
+        .and_then(serde_json::Value::as_bool)
+        == Some(true);
+    match (exit_code, ok, restart) {
+        (0, true, _) | (5, true, true) => Ok(value),
+        _ => Err(value
             .get("error")
             .and_then(serde_json::Value::as_str)
             .unwrap_or("Cable operation failed.")
-            .to_owned());
+            .to_owned()),
     }
-    Ok(value)
 }
 
 #[cfg(not(windows))]
@@ -292,6 +306,27 @@ fn quote_windows_argument(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_required_is_a_success_and_other_failures_keep_their_message() {
+        let restart = serde_json::json!({ "command": "remove", "ok": true, "exitCode": 5, "restartRequired": true });
+        assert_eq!(helper_outcome(5, restart.clone()), Ok(restart));
+        let done = serde_json::json!({ "command": "set-cables", "ok": true, "exitCode": 0, "restartRequired": false });
+        assert_eq!(helper_outcome(0, done.clone()), Ok(done));
+        // Exit 5 without the helper's own restart flag is not trusted.
+        let unflagged = serde_json::json!({ "ok": true, "restartRequired": false });
+        assert_eq!(
+            helper_outcome(5, unflagged),
+            Err("Cable operation failed.".to_owned())
+        );
+        let refused = serde_json::json!({ "ok": false, "exitCode": 1, "error": "17 cables is more than this driver supports" });
+        assert_eq!(
+            helper_outcome(1, refused),
+            Err("17 cables is more than this driver supports".to_owned())
+        );
+        let mismatched = serde_json::json!({ "ok": false, "restartRequired": true });
+        assert!(helper_outcome(5, mismatched).is_err());
+    }
 
     #[test]
     fn management_arguments_are_fixed_and_bounded() {

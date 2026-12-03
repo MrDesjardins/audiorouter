@@ -41,14 +41,17 @@ mod support_bundle;
 mod tray_playback;
 mod ui_draft;
 mod ui_language;
-// Inert on purpose: nothing calls the updater core until the open decisions in
-// docs/plans/future/auto-update-tauri.md are made. `expect` warns once it is
-// wired, so this attribute cannot outlive the reason for it.
+// In-app MSI update (owner decision 2026-11-30): the Tauri updater plugin
+// verifies and installs; `app_update` owns the feed, staging and lifecycle.
+mod app_update;
+// Inert and superseded: the shipped updater uses the Tauri plugin's manifest
+// and minisign verification (`app_update`). Kept only until the owner decides
+// whether to delete it; `expect` warns if anything starts calling it.
 #[cfg_attr(
     not(test),
     expect(
         dead_code,
-        reason = "inert updater core; wiring waits on the decisions in docs/plans/future/auto-update-tauri.md"
+        reason = "superseded inert updater core; the shipped updater is app_update"
     )
 )]
 mod update_core;
@@ -557,13 +560,8 @@ fn resolved_saved_language(database_path: &std::path::Path) -> String {
 /// The project release page for one tag (UI-18), opened in the default
 /// browser. Only `vMAJOR.MINOR.PATCH` tags of this repository are accepted.
 fn release_page_url(tag: &str) -> Option<String> {
-    let mut parts = tag.strip_prefix('v')?.split('.');
-    let valid = (0..3).all(|_| {
-        parts.next().is_some_and(|part| {
-            !part.is_empty() && part.len() <= 6 && part.bytes().all(|byte| byte.is_ascii_digit())
-        })
-    }) && parts.next().is_none();
-    valid.then(|| format!("https://github.com/MrDesjardins/audiorouter/releases/tag/{tag}"))
+    app_update::release_tag_version(tag)
+        .map(|_| format!("https://github.com/MrDesjardins/audiorouter/releases/tag/{tag}"))
 }
 
 /// Opens the Windows Sound settings page. The address is fixed, so nothing a
@@ -992,29 +990,63 @@ fn quit_app(
         app.exit(0);
         return Ok(());
     }
+    finalize_for_exit(&state.pipe_name, "window-quit")?;
+    app.exit(0);
+    Ok(())
+}
+
+/// The backend half of Quit: finish recordings and stop every session.
+/// `Ok` means the backend answered "stopped" and the shell may exit; a refusal
+/// or an unanswered request is returned as the window's error text.
+fn finalize_for_exit(pipe_name: &str, origin: &str) -> Result<(), String> {
     // A fresh key per click: a refused quit must not replay on retry.
     let key = format!(
-        "window-quit-{}",
+        "{origin}-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_nanos())
     );
     let request = JsonRpcRequest {
         jsonrpc: "2.0".into(),
-        id: Some(serde_json::json!("window-quit")),
+        id: Some(serde_json::json!(origin)),
         method: "system.quit".into(),
         params: Some(serde_json::json!({ "idempotencyKey": key })),
     };
-    let response = forward_rpc_request(&request, &state.pipe_name);
+    let response = forward_rpc_request(&request, pipe_name);
     log_shell_rpc(&request, &response);
     match quit_outcome(response) {
-        QuitOutcome::Exit => {
-            app.exit(0);
-            Ok(())
-        }
+        QuitOutcome::Exit => Ok(()),
         QuitOutcome::Refused(reason) => Err(reason),
         QuitOutcome::Unresponsive(reason) => Err(format!("{QUIT_UNRESPONSIVE_PREFIX}{reason}")),
     }
+}
+
+/// "Restart to update": the same finalization as Quit, then the staged,
+/// verified MSI installs and the new build starts (`app_update::install`).
+/// A refused or unanswered finalization installs nothing; audio keeps
+/// playing and the window shows the reason.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, state: State<'_, ShellState>) -> Result<(), String> {
+    let pipe_name = state.pipe_name.clone();
+    let request = JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(serde_json::json!("update-restart")),
+        method: "shell.updateInstall".into(),
+        params: None,
+    };
+    let result = app_update::install(&app, move || {
+        finalize_for_exit(&pipe_name, "update-restart")
+    })
+    .await;
+    // Reached only when nothing was installed; a launched installer exits.
+    log_shell_rpc(
+        &request,
+        &Ok(JsonRpcResponse::success(
+            request.id.clone(),
+            serde_json::json!({"state": if result.is_ok() { "launched" } else { "notInstalled" }}),
+        )),
+    );
+    result
 }
 
 /// Prefix of a Quit error the window answers with "Quit anyway": the
@@ -2752,6 +2784,9 @@ fn main() {
     } else {
         None
     };
+    // Shared with the update installer, which exits without the Exit event.
+    let process_run = std::sync::Arc::new(std::sync::Mutex::new(process_run));
+    let app_update = app_update::AppUpdate::new(&state.database_path, process_run.clone());
     let _backend = start_owned_backend(&state.pipe_name).unwrap_or_else(|error| {
         publish_backend_state(backend_state::BackendState::new(
             backend_state::Phase::Stopped,
@@ -2773,6 +2808,10 @@ fn main() {
         // registration. The shell does not consume raw device events.
         .device_event_filter(tauri::DeviceEventFilter::Always)
         .manage(state)
+        // Rust-side only: no updater capability is granted to the page, which
+        // reaches it solely through the narrow `update_*` commands.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(app_update)
         .manage(HttpApiState::default())
         .manage(UiUnsaved::default())
         .manage(mcp_tunnel::McpTunnelService::default())
@@ -2796,6 +2835,10 @@ fn main() {
             http_api_control,
             http_api_addresses,
             open_release_page,
+            app_update::update_status,
+            app_update::update_prepare,
+            app_update::update_cancel,
+            update_install,
             open_donation_page,
             open_sound_settings,
             open_tool_guide,
@@ -2824,6 +2867,7 @@ fn main() {
             set_ui_language
         ])
         .setup(move |app| {
+            app.state::<app_update::AppUpdate>().configure(app.handle());
             let session_script = session_script.clone();
             #[cfg(windows)]
             {
@@ -3124,7 +3168,8 @@ fn main() {
         .expect("error while building AudioRouter shell")
         .run(move |_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
-                if let Some(run) = &process_run {
+                let run = process_run.lock().ok().and_then(|mut run| run.take());
+                if let Some(run) = run {
                     if run.finish().is_err() {
                         let request = JsonRpcRequest { jsonrpc: "2.0".into(), id: None,
                             method: "shell.processMarkerCleanup".into(), params: None };

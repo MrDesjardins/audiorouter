@@ -547,7 +547,7 @@ impl ControlPlane {
         use audiorouter_windows_audio::{
             CableMatrixRoute, CableRouteProcessor, CableRouteStage, CableRouteWorker,
             CableRouteWorkerConfig, NativeBridgeControlClient, NativeBridgeController,
-            NativeBridgeRegion, NativeBridgeSession,
+            NativeBridgeSession,
         };
         let session = audiorouter_engine::prune_inactive_upstream(session).into_owned();
         let shape = cable_route_shape(&session).unwrap_or_else(|| {
@@ -678,12 +678,11 @@ impl ControlPlane {
                 return Err(bridge_error("cable output preparation failed", &error));
             }
         };
-        let views = NativeBridgeRegion::open(&render_path, shape.render_channels, frames).and_then(
-            |render| {
-                NativeBridgeRegion::open(&capture_path, shape.capture_channels, frames)
-                    .map(|capture| (render, capture))
-            },
-        );
+        // The worker's views must use the layout each session negotiated
+        // (256-byte header on protocol 1.2), never a path reopened as 128.
+        let views = render_session
+            .open_view()
+            .and_then(|render| capture_session.open_view().map(|capture| (render, capture)));
         let (render_view, capture_view) = match views {
             Ok(views) => views,
             Err(error) => {
@@ -1026,6 +1025,23 @@ mod tests {
                 channels,
             }],
         }
+    }
+
+    /// VM night 2026-12-01: the route reopened its mapping files with the
+    /// 128-byte layout while the sessions used the negotiated 256-byte one,
+    /// so on a protocol 1.2 driver it read render audio from the reserved
+    /// area and wrote capture PCM into it. The worker views must come from
+    /// the sessions (`open_view`), never from a path reopened by hand.
+    #[test]
+    fn cable_route_worker_views_come_from_their_sessions() {
+        let source = include_str!("cable_routes.rs");
+        let reopen = concat!("NativeBridgeRegion", "::open");
+        assert!(
+            !source.contains(reopen),
+            "cable_routes.rs reopens a bridge mapping by path"
+        );
+        // One view per direction, render and capture.
+        assert_eq!(source.matches(concat!(".open", "_view()")).count(), 2);
     }
 
     fn session(nodes: Vec<Node>) -> Session {

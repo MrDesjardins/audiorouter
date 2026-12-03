@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+## 0.0.36 — 2026-12-01 (unsigned experimental preview)
+
+- **Updates download in the background.** If you installed AudioRouter
+  from the `.msi` package, it downloads a new version in the background
+  and checks its signature. The header then shows "Restart to update".
+  Press it when you're ready: AudioRouter stops audio, finishes
+  recordings, installs the new version without asking for administrator
+  rights, and reopens. Your routes and settings stay. Turn this off in
+  Settings → New versions under "Download new versions in the
+  background"; AudioRouter then only tells you when a new version is out.
+- Downloads run while the AudioRouter window is open, not while it sits
+  in the tray with the window closed.
+- If an AudioRouter command-line tool (for example one an AI app runs) is
+  still using the install folder, the update waits and names the program
+  to close. Audio keeps playing.
+- The update is refused if its signature doesn't match AudioRouter's key
+  or names a different version.
+- **This is the first version that can update itself.** Install 0.0.36 by
+  hand once. 0.0.34 and earlier don't offer an `.msi` in their update
+  check. 0.0.35 tells you about 0.0.36 but opens the release page.
+  0.0.37 and later then arrive through "Restart to update".
+
+## 0.0.35 — 2026-12-01 (unsigned experimental preview)
+
+- **A per-user `.msi` package.** `AudioRouter_0.0.35_x64.msi` installs
+  AudioRouter and its companion tools for your Windows account, without
+  administrator rights. It needs the Microsoft Edge WebView2 Evergreen
+  Runtime. Without it, setup stops and links to Microsoft's download page.
+- **Moving from the `.exe` installer.** Quit AudioRouter and make a
+  validated database backup first. Then uninstall the old app with data
+  retention enabled and open the MSI. Your saved sessions stay.
+- AudioRouter 0.0.34 and earlier only recognize `.exe` installers in their
+  update check, so download the MSI from the release page once. 0.0.35
+  recognizes both.
+
 ## 0.0.34 — 2026-11-29 (unsigned experimental preview)
 
 - **Three new color themes.** Choose Neon Cyber Punk, Hacker, or Golden Olive

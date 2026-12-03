@@ -135,6 +135,19 @@ describe("native host bridge", () => {
     expect(createInitialBackend({ transport, sessionId: "desktop-session" }).manageVirtualCable).toBeUndefined();
   });
 
+  it("passes the helper's restart request from the shell to the Setup panel", async () => {
+    const transport = { send: async (_request: JsonRpcRequest) => response };
+    const helper = { command: "remove", ok: true, exitCode: 5, restartRequired: true };
+    const core = { invoke: vi.fn().mockResolvedValue(helper) };
+    const backend = createInitialBackend(
+      { transport, sessionId: "desktop-session" },
+      core,
+      "desktop-session",
+      "http://tauri.localhost",
+    );
+    await expect(backend.manageVirtualCable?.({ operation: "remove" })).resolves.toEqual(helper);
+  });
+
   it("exposes explicit native startup registration through Tauri", async () => {
     const core = {
       invoke: vi

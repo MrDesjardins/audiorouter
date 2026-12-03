@@ -8008,6 +8008,18 @@ input[type="color"] {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
 }
+/* Notice and restart button share one cell sized to the longer label (UI-17). */
+.update-slot {
+  display: inline-grid;
+  vertical-align: baseline;
+}
+.update-slot-item {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+.update-slot-item[data-shown="false"] {
+  visibility: hidden;
+}
 .update-link {
   display: inline;
   min-height: 0;
@@ -8059,7 +8071,7 @@ input[type="color"] {
   display: grid;
   align-content: start;
   gap: 0.2rem;
-  height: 6rem;
+  height: 8.6rem;
   overflow-y: auto;
   line-height: 1.35;
 }
@@ -8093,13 +8105,31 @@ input[type="color"] {
   color: #ffffff;
 }
 .updates-detail,
-.updates-last-checked {
+.updates-last-checked,
+.updates-install {
   color: var(--text-soft);
   font-family: var(--font-small);
   font-size: var(--text-sm);
 }
-.updates-last-checked {
+.updates-last-checked,
+.updates-install {
   font-variant-numeric: tabular-nums;
+}
+/* Two reserved lines for the in-app update, even while empty. */
+.updates-install {
+  line-height: 1.35;
+  /* Two lines plus room for a fallback glyph that grows a line box
+     (the failure text measured 39.2 px against 37.8 px for two plain lines). */
+  min-height: 3em;
+}
+.updates-install[data-install="ready"] {
+  color: var(--signal-hot, #ffd166);
+}
+.theme-light .updates-install[data-install="ready"] {
+  color: #8a4b00;
+}
+.theme-high-contrast .updates-install[data-install="ready"] {
+  color: #ffff00;
 }
 /* Both actions are always present and stacked, so their area never changes. */
 .updates-actions {

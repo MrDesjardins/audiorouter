@@ -1,6 +1,6 @@
 # Plan: one driver, signed once, built to last
 
-Status: **accepted 2026-11-25**; the owner answered decisions 1, 2 and 5 (section 4). No
+Status: **accepted 2026-11-25**; the owner answered decisions 1, 2, 4 and 5 (section 4). No
 driver source has changed. This plan extends the archived
 [virtual cable plan](../archived/2026-11-24-virtual-cable.md); owner-run tasks stay in
 [human-gated tasks](human-gated-tasks.md) (D1-D6, B1) and are cited by ID.
@@ -46,7 +46,7 @@ and decision 2 below accepts it for now.
 | 1 | Maximum cables | **Decided 2026-11-25: 16** (A-P), default 2. Same one-letter bus ID; final for this driver. |
 | 2 | Real hardware **before** signing | **Decided 2026-11-25: use the VM for now**, so an agent can run the long tests. No test PC is bought. Consequence: timing results before signing are indicative (section 6). Ask again at the January 24 freeze, with the campaign data so far; a test PC stays the only way to get binding timing before signing. |
 | 3 | Frame-clock change (D3) | Decide from a quiet, repeated A/B; on a tie, keep the simpler arithmetic with the better host proof. |
-| 4 | Update or removal while audio plays asks for a restart (exit 5) | Find out why in W1. Accept it if Windows holds the image because an app has an endpoint open, since then no driver can avoid it. |
+| 4 | Update or removal while audio plays asks for a restart (exit 5) | **Decided 2026-12-02: accept exit 5.** The VM showed that only an open WASAPI stream needs the restart: `audiodg.exe` vetoes the removal (Kernel-PnP 225), which no driver can avoid. With no client, or with an AudioRouter route alone, removal needs none ([evidence](evidence/2026-12-02-driver-matrix-and-route-layout.md)). The app and uninstaller show exit 5 as "restart to finish". Live update with a client is still to be retested. |
 | 5 | Freeze date | **Decided 2026-11-25: 2027-01-24.** Features not ready by then are dropped. |
 
 ## 5. Work packages
@@ -627,3 +627,62 @@ pair, verify QUERY, OPEN, bidirectional nonzero audio, HEARTBEAT, and CLOSE.
 On 1.2, verify the reserved header area starts zero and stays clear of PCM.
 Driver install, live audio, Verifier, signing, and soak remain open.
 Rollback is a single A3–A5 revert. Retest the restored 1.1 app and driver pair.
+
+### 2026-12-01: protocol 1.2 on the VM (driver 0.2.9.0)
+
+[Night record](../archived/2026-12-01-driver-night.md). Results:
+
+- **Pairings:** all three pairs passed on compatibility. Each opened its
+  leases, carried a nonzero tone both ways, closed, and re-opened.
+  - New app with the 1.1 driver used the 128-byte layout.
+  - 1.2 app with the 1.2 driver used 256 bytes, and the reserved bytes
+    stayed zero at OPEN and before CLOSE.
+  - The old app ran unchanged on the new driver.
+- **Verifier repro:** 4 × 600 s IOCTL fuzz passed, covering both minors.
+- **Pool:** 628 minutes passed at 0 MiB/h.
+- **Not yet shown:**
+  - zero stream counters (NEM gives about 650k underrun frames even on
+    0.2.5);
+  - two full 30-minute Verifier rounds;
+  - live product-route audio on 1.2;
+  - 16 cables.
+
+The fuzzer now handles minor 2 (`659029f7d`). VM timing remains
+indicative, and signing and the hardware gates remain open.
+
+### 2026-12-01/02: product route on 1.2, 16 cables, removal attribution
+
+[Execution record](driver-night-2026-12-01.md),
+[evidence](evidence/2026-12-02-driver-matrix-and-route-layout.md). Driver
+0.2.9.0 (SYS `F4512762…`), unchanged.
+
+- **Defect fixed (`e58e7e79a`).** On a protocol 1.2 driver, the product
+  cable route reopened its mapping files with the 128-byte layout. It read
+  render audio 128 bytes early and wrote capture PCM into the reserved
+  header area. After the fix, every route keeps the 256-byte layout and the
+  reserved area stays zero; one A→B minute had no glitch on the VM. No user
+  was affected, since no released driver speaks 1.2.
+- **16 cables on 1.2:** the cables step passed. Leases on `cable-i` and
+  `cable-p`, and a product route O→P, used 256 bytes with the reserved area
+  zero. A count change issued within a second of another once needed a
+  restart; give the Setup panel a settle time (app follow-up).
+- **W1 item 3 / decision 4:** removal needs a restart only while a WASAPI
+  stream is open. `audiodg.exe` vetoes it (Kernel-PnP 225). With no client,
+  or with a product route holding only bridge leases, removal finished
+  without a restart, and the route reported the lost driver plainly.
+  The owner accepted exit 5 under decision 4 on 2026-12-02.
+- **Verifier on 1.2: PASS.** Two full 30-minute IOCTL fuzz rounds under
+  Driver Verifier, a restart under Verifier, no bugcheck or dump.
+- **Pool with 16 cables: PASS.** 593 guest minutes, 1,175 samples: driver
+  tags 567 KiB to 567 KiB (0 MiB/h), 154 live allocations throughout, whole
+  non-paged pool 0.055 MiB/h. VCAB-28's 24 h and G3's 72 h runs stay open.
+- **App fix (`c1348705f`, `c4494c2d2`):** the Setup panel and the NSIS
+  uninstaller reported the helper's exit 5 (applied, restart required) as a
+  failure. They now ask for a restart. Unit-tested only; not run from a
+  built shell with the driver installed.
+- Settle time between count changes: deferred; one observation, cause not
+  attributed.
+
+Next action: review the PR for branch `driver/vm-20261201` (decision 4 was
+accepted 2026-12-02). Then, on the VM: a live update (not removal) with a WASAPI
+client, which needs a second driver build; and the 24 h pool (VCAB-28).

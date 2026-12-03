@@ -242,6 +242,14 @@ jobs:
         shell: pwsh
         run: node tools/quality/verify.mjs --checks sdk-provenance
 
+      - name: In-app update feed signing and release checks
+        shell: pwsh
+        run: |
+          node --test tools/release/update-feed.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/release/test-update-feed-artifacts.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Save trusted Rust cache
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

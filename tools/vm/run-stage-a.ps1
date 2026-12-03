@@ -72,6 +72,9 @@ param(
     [ValidateRange(0, 1800)][int] $SettleSeconds = 300,
     [ValidateRange(60, 3600)][int] $FuzzSeconds = 1800,
     [ValidateRange(5, 1440)][int] $PoolMinutes = 120,
+    # round2 pool block: enable this many cables (helper set-cables) before the
+    # samples and restore 2 after; 0 keeps the installed count (W2 memory).
+    [ValidateRange(0, 16)][int] $PoolCables = 0,
     [ValidateRange(1, 60)][int] $EightMinutes = 30,
     # round2 only
     [ValidatePattern('^(ab|pause|live|pool|verifier|control|repro)(,(ab|pause|live|pool|verifier|control|repro))*$')][string] $Blocks = 'ab,pool,verifier,live',
@@ -171,7 +174,7 @@ function Copy-CrashDumps([string] $Label) {
 # The logon task stays registered for the whole run, so any restart resumes.
 function Register-Resume {
     # Every option is repeated: a resumed run must behave like the one that started.
-    $extra = "-SettleSeconds $SettleSeconds -FuzzSeconds $FuzzSeconds -PoolMinutes $PoolMinutes -EightMinutes $EightMinutes -Blocks $Blocks -AbPhases $AbPhases -ReproBoots $ReproBoots"
+    $extra = "-SettleSeconds $SettleSeconds -FuzzSeconds $FuzzSeconds -PoolMinutes $PoolMinutes -EightMinutes $EightMinutes -Blocks $Blocks -AbPhases $AbPhases -ReproBoots $ReproBoots -PoolCables $PoolCables"
     if ($WithHostPause) { $extra += ' -WithHostPause' }
     if ($AbSameStart) { $extra += " -AbSameStart -AbSettleSeconds $AbSettleSeconds" }
     $action = New-ScheduledTaskAction -Execute $powershell `
@@ -1259,6 +1262,15 @@ function Block-Pool {
     Step-Setup 'pool: '
     $label = "pool: driver pool tags for $PoolMinutes min (A8, VCAB-28)"
     Step-DriverIdentity 'pool: '
+    if ($PoolCables -gt 0) {
+        Step "pool: enable $PoolCables cables" {
+            $set = Invoke-DriverHelper @('set-cables', '--count', [string]$PoolCables) "pool-set-cables-$PoolCables"
+            $status = Invoke-DriverHelper @('status') 'pool-status-cables'
+            $count = if ($status.Json) { [int]$status.Json.cableCount } else { -1 }
+            $verdict = if ($set.Code -eq 0 -and $count -eq $PoolCables) { 'PASS' } else { 'FAIL' }
+            Add-Result "pool: enable $PoolCables cables" $verdict "set-cables exit $($set.Code) $($set.Error); status cableCount $count"
+        }
+    }
     Step $label {
         if (-not (Test-DriverGate $label)) { return }
         $script:feeders = Start-Feeders ($PoolMinutes * 60) -RenderOnly
@@ -1300,6 +1312,12 @@ function Block-Pool {
         elseif ($tagGrowth -le 0.25) { Add-Result $label 'PASS' $detail }
         elseif ($tagGrowth -le 2) { Add-Result $label 'REVIEW' $detail }
         else { Add-Result $label 'FAIL' $detail }
+    }
+    if ($PoolCables -gt 0) {
+        Step 'pool: back to 2 cables' {
+            $set = Invoke-DriverHelper @('set-cables', '--count', '2') 'pool-set-cables-2'
+            Add-Result 'pool: back to 2 cables' $(if ($set.Code -eq 0) { 'PASS' } else { 'FAIL' }) "set-cables exit $($set.Code) $($set.Error)"
+        }
     }
     Step-NoBugcheck 'pool: '
     Step-Remove 'pool: '
