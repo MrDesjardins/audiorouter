@@ -124,7 +124,10 @@ Host side: the runner was a background command of the agent session, and
 that session's 2-hour limit stopped it, the pool watcher and the host-load
 sampler at 13:05. The guest pool was not affected. A detached finisher then
 waited for the archive, copied it and powered the VM off. So from 13:05 to
-14:51 there was no silence watchdog (none was needed: no stall), and the
+14:51 there was no silence watchdog. None was needed: the guest's pool
+samples, one every 30 s, never had a gap longer than 1 minute. The
 host-load figures in the summary (mean non-VM CPU 3.4 %, least available
-6,621 MB) cover 11:19–13:05 only. Long runners are now started detached.
+6,621 MB) cover 11:19–13:05 only. Start a runner that lasts over 2 hours
+detached (`Invoke-CimMethod Win32_Process Create`), not as a session
+background command.
 The 24-hour VCAB-28 run is still open.

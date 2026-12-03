@@ -91,6 +91,13 @@ rewrote 120 translated guide pages without their Content-Security-Policy
 and with broken accents. I reverted them, not committed. That is a
 separate defect for the owner.
 
+VM (driver-sign-once.md, evidence section 3 and 4): the r10 rerun passed
+every window phase with the backend serving and reading status throughout
+(0 status reads reached the driver, the route never left its pause); the
+update gave exit 0 and a tone then crossed A→B on 0.2.10; the 75- and
+201-minute 16-cable pools passed with driver tags flat. No audio was fed
+through the route during the window phases.
+
 Not run: the desktop shell itself pressing Update in Setup with a route
 playing (only the VM can carry the test driver). Next: owner review of
 `fix/cable-maintenance-window` and approval before any PR.
