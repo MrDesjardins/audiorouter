@@ -75,6 +75,9 @@ param(
     # round2 pool block: enable this many cables (helper set-cables) before the
     # samples and restore 2 after; 0 keeps the installed count (W2 memory).
     [ValidateRange(0, 16)][int] $PoolCables = 0,
+    # round2 verifier block: enable this many cables, fuzz leases on all of them
+    # (8 workers), and restore 2 after; 0 keeps the Cable A only fuzz.
+    [ValidateRange(0, 16)][int] $FuzzCables = 0,
     [ValidateRange(1, 60)][int] $EightMinutes = 30,
     # round2 only
     [ValidatePattern('^(ab|pause|live|pool|verifier|control|repro)(,(ab|pause|live|pool|verifier|control|repro))*$')][string] $Blocks = 'ab,pool,verifier,live',
@@ -174,7 +177,7 @@ function Copy-CrashDumps([string] $Label) {
 # The logon task stays registered for the whole run, so any restart resumes.
 function Register-Resume {
     # Every option is repeated: a resumed run must behave like the one that started.
-    $extra = "-SettleSeconds $SettleSeconds -FuzzSeconds $FuzzSeconds -PoolMinutes $PoolMinutes -EightMinutes $EightMinutes -Blocks $Blocks -AbPhases $AbPhases -ReproBoots $ReproBoots -PoolCables $PoolCables"
+    $extra = "-SettleSeconds $SettleSeconds -FuzzSeconds $FuzzSeconds -PoolMinutes $PoolMinutes -EightMinutes $EightMinutes -Blocks $Blocks -AbPhases $AbPhases -ReproBoots $ReproBoots -PoolCables $PoolCables -FuzzCables $FuzzCables"
     if ($WithHostPause) { $extra += ' -WithHostPause' }
     if ($AbSameStart) { $extra += " -AbSameStart -AbSettleSeconds $AbSettleSeconds" }
     $action = New-ScheduledTaskAction -Execute $powershell `
@@ -1342,6 +1345,17 @@ function Block-Verifier {
     $P = 'verifier: '
     Step-Setup $P
     Step-DriverIdentity $P
+    $fuzzArgs = @('-FuzzSeconds', [string]$FuzzSeconds)
+    if ($FuzzCables -gt 0) {
+        $fuzzArgs += @('-FuzzCables', [string]$FuzzCables, '-FuzzWorkers', '8')
+        Step "${P}enable $FuzzCables cables" {
+            $set = Invoke-DriverHelper @('set-cables', '--count', [string]$FuzzCables) "verifier-set-cables-$FuzzCables"
+            $status = Invoke-DriverHelper @('status') 'verifier-status-cables'
+            $count = if ($status.Json) { [int]$status.Json.cableCount } else { -1 }
+            $verdict = if ($set.Code -eq 0 -and $count -eq $FuzzCables) { 'PASS' } else { 'FAIL' }
+            Add-Result "${P}enable $FuzzCables cables" $verdict "set-cables exit $($set.Code) $($set.Error); status cableCount $count"
+        }
+    }
     Step "${P}Driver Verifier on" {
         $run = Invoke-VmCheck 'verifier-on'
         if ($run.Code -ne 0) { throw 'verifier-on failed' }
@@ -1356,7 +1370,7 @@ function Block-Verifier {
         }
         Step "${P}IOCTL fuzz $([int]($FuzzSeconds / 60)) min under Verifier (round $round)" {
             if (-not (Test-DriverGate "${P}IOCTL fuzz $([int]($FuzzSeconds / 60)) min under Verifier (round $round)")) { return }
-            $run = Invoke-VmCheck 'fuzz' @('-FuzzSeconds', [string]$FuzzSeconds)
+            $run = Invoke-VmCheck 'fuzz' $fuzzArgs
             Add-Result "${P}IOCTL fuzz $([int]($FuzzSeconds / 60)) min under Verifier (round $round)" $(if ($run.Code -eq 0) { 'PASS' } else { 'FAIL' }) (($run.Checks | ForEach-Object { "$($_.check): $($_.passed)" }) -join '; ')
         }
         Step "${P}guest stall watch after fuzz (round $round)" { Invoke-StallWatch "${P}guest stall watch after fuzz (round $round)" 10 }
@@ -1365,6 +1379,12 @@ function Block-Verifier {
                 Add-Result "${P}controlled restart under Verifier" 'PASS' 'restarting on purpose; the guest must come back and the logon task continue'
                 Complete-AndRestart "${P}controlled restart under Verifier" 'Planned restart between the two fuzz rounds.'
             }
+        }
+    }
+    if ($FuzzCables -gt 0) {
+        Step "${P}back to 2 cables" -AlwaysRun {
+            $set = Invoke-DriverHelper @('set-cables', '--count', '2') 'verifier-set-cables-2'
+            Add-Result "${P}back to 2 cables" $(if ($set.Code -eq 0) { 'PASS' } else { 'FAIL' }) "set-cables exit $($set.Code) $($set.Error)"
         }
     }
     Step "${P}Driver Verifier off" -AlwaysRun {

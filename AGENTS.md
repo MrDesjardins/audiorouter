@@ -148,6 +148,16 @@ Report the result, affected requirement IDs/files, checks performed and limitati
 
 ## Validated lessons
 
+- **2026-12-03 — An open bridge handle turns a driver update into a restart.**
+  Evidence: [update attribution](docs/plans/active/evidence/2026-12-03-driver-update-attribution.md).
+  Scope: virtual cable driver update, removal and anything holding
+  `\\.\AudioRouterVirtualBridge` open (cable routes, tools). Consequence:
+  with no endpoint client, removal under a cable route finished (exit 0),
+  but update asked for a restart (exit 5) with no veto event, even for a
+  bare handle with no lease; ending the route first gave exit 0. Test
+  update and removal separately, with each kind of client, and treat an
+  exit 5 without a Kernel-PnP 225/226 veto as a handle held by us.
+
 - **2026-11-27 — Exercise Tauri hooks through their real Windows command path.**
   Evidence: [frontend/app qualification](docs/plans/active/evidence/2026-11-27-ui-app-qualification.md),
   `tools/test-ui-hooks.mjs`. Scope: Tauri development/build hooks and embedded UI.

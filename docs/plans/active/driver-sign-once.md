@@ -48,6 +48,7 @@ and decision 2 below accepts it for now.
 | 3 | Frame-clock change (D3) | Decide from a quiet, repeated A/B; on a tie, keep the simpler arithmetic with the better host proof. |
 | 4 | Update or removal while audio plays asks for a restart (exit 5) | **Decided 2026-12-02: accept exit 5.** The VM showed that only an open WASAPI stream needs the restart: `audiodg.exe` vetoes the removal (Kernel-PnP 225), which no driver can avoid. With no client, or with an AudioRouter route alone, removal needs none ([evidence](evidence/2026-12-02-driver-matrix-and-route-layout.md)). The app and uninstaller show exit 5 as "restart to finish". Live update with a client is still to be retested. |
 | 5 | Freeze date | **Decided 2026-11-25: 2027-01-24.** Features not ready by then are dropped. |
+| 6 | Driver update while AudioRouter's own cable routes play | **Decided 2026-12-03: the app ends its cable routes before an update and restarts them afterwards.** An open bridge handle makes the update ask for a restart; ending the routes first avoids it ([evidence](evidence/2026-12-03-driver-update-attribution.md)). |
 
 ## 5. Work packages
 
@@ -686,3 +687,24 @@ indicative, and signing and the hardware gates remain open.
 Next action: review the PR for branch `driver/vm-20261201` (decision 4 was
 accepted 2026-12-02). Then, on the VM: a live update (not removal) with a WASAPI
 client, which needs a second driver build; and the 24 h pool (VCAB-28).
+
+### 2026-12-02/03: update attribution, Verifier on 16 cables
+
+[Execution record](driver-night-2026-12-02.md),
+[evidence](evidence/2026-12-03-driver-update-attribution.md). Drivers 0.2.9.0
+updated to 0.2.10.0 (same source, test-signed 2026-12-02).
+
+- **Update while an app plays:** exit 5 with an `audiodg.exe` veto, as for
+  removal; decision 4 covers it. With no client, exit 0.
+- **Update under an AudioRouter cable route:** exit 5 with no veto. Any
+  open handle on the bridge control device causes it (a bare handle: 5;
+  the route ended first: 0); a removal under the same route needs none.
+  Owner decision 6 (2026-12-03): the app ends its cable routes before an
+  update and restarts them afterwards.
+- **Verifier, 2 × 30 min with 16 cables: PASS.** The fuzzer now leases
+  every enabled cable (`--cables`, `6c4329c59`); before, only Cable A.
+- Pool with 16 cables: not run (NEM stall right after the restore).
+
+Next action: check `set-cables` and `configure` with an open bridge handle
+on the VM, then end and restart cable routes around the helper in the app
+(decision 6); then the 24 h pool (VCAB-28).

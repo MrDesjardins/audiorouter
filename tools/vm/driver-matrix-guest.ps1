@@ -15,6 +15,22 @@
     rm-wasapi  driver removal while a WASAPI client plays into Cable A Input
     rm-route   driver removal while a product route holds both bridge leases
                (no WASAPI endpoint client)
+    up-none    driver update to driver-next with no audio client
+    up-wasapi  driver update while a WASAPI client plays into Cable A Input
+    up-route   driver update while a product route holds both bridge leases
+    after-up   the driver-next image is loaded and reports its version, the
+               product route A->B plays on it, then the driver is removed
+               (a failed route is recorded, the removal always runs)
+    fuzz-smoke set-cables 16, a 2-minute fuzz-plain over all 16 cables
+               (leases per cable logged), then set-cables 2
+    cfg-handle-count / cfg-handle-param
+               set-cables 4 / configure MaxLeaseMs=59000 while a bare
+               bridge handle is open (decision 6, 2026-12-03)
+    cfg-route-count / cfg-route-param
+               set-cables 2 / configure MaxLeaseMs=60000 while the product
+               route plays; the route's state 25 s later is logged
+    cfg-stopped    the route started and ended, then set-cables 3
+    cfg-none-param configure MaxLeaseMs=58000 with no client
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -25,7 +41,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -72,8 +88,8 @@ function Get-EndpointMatch([string] $Flow, [string] $Name) {
 }
 function Get-EndpointId([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[2].Value }
 function Get-EndpointIndex([string] $Flow, [string] $Name) { (Get-EndpointMatch $Flow $Name).Groups[1].Value }
-function Assert-Identity {
-    $sys = (Get-FileHash "$local\driver\audioroutervirtual.sys").Hash
+function Assert-Identity([string] $Package = 'driver') {
+    $sys = (Get-FileHash "$local\$Package\audioroutervirtual.sys").Hash
     $svc = Get-CimInstance Win32_SystemDriver -Filter "Name='audioroutervirtual'" -ErrorAction SilentlyContinue
     $img = if ($svc) { $svc.PathName -replace '^\\\?\?\\', '' -replace '^\\SystemRoot', $env:SystemRoot } else { '' }
     if ($img -and -not [IO.Path]::IsPathRooted($img)) { $img = Join-Path $env:SystemRoot $img }
@@ -147,6 +163,74 @@ function Invoke-Removal([string] $Name) {
     $count = Save-PnpEvents $since $Name
     Save-DeviceState $Name
     Log "$Name removal exit $($r.Code); $count Kernel-PnP events saved"
+    $r.Code
+}
+# 2026-12-02: the update counterpart of Invoke-Removal (W1 item 3, decision 4:
+# an update while an app plays is still to be retested).
+function Invoke-Update([string] $Name) {
+    Start-Sleep 2
+    $before = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
+    Set-Content -LiteralPath (Join-Path $outDir "$Name-endpoint-before.txt") $before
+    $since = (Get-Date).AddSeconds(-1)
+    $r = Invoke-Helper @('update', '--package', (Join-Path $local 'driver-next')) "$Name-update"
+    Start-Sleep 5
+    $count = Save-PnpEvents $since $Name
+    Save-DeviceState $Name
+    Log "$Name update exit $($r.Code); $count Kernel-PnP events saved; Cable A Input id before $before"
+    $r.Code
+}
+function Set-UpdateMarker([int] $Code, [string] $What = 'update') {
+    Set-Content $marker $(if ($Code -eq 5) { 'ok restart' } elseif ($Code -eq 0) { 'ok' } else { "error: $What exit $Code" })
+}
+# 2026-12-03 (decision 6): set-cables and configure restart the device too.
+# Run a helper command while a bare bridge handle is open (no lease), as
+# up-handle does for an update. Returns the helper's exit code.
+function Invoke-HelperUnderHandle([string] $Arguments, [string] $Name) {
+    $fuzzer = Join-Path $local 'tools\m03-bridge-fuzz.exe'
+    $result = Join-Path $outDir "$Name.json"
+    # No spaces in these paths or arguments, so cmd /c needs no quotes.
+    $command = "$helper $Arguments --result $result"
+    $since = (Get-Date).AddSeconds(-1)
+    $env:AUDIOROUTER_ALLOW_TEST_DRIVER = '1'
+    try { $text = & $fuzzer --probe-stale-open $command 2>&1 | Out-String; $probeExit = $LASTEXITCODE }
+    finally { Remove-Item Env:\AUDIOROUTER_ALLOW_TEST_DRIVER -ErrorAction SilentlyContinue }
+    Set-Content -LiteralPath (Join-Path $outDir "$Name-probe.txt") $text
+    Start-Sleep 5
+    $count = Save-PnpEvents $since $Name
+    Save-DeviceState $Name
+    $json = if (Test-Path $result) { try { Get-Content $result -Raw | ConvertFrom-Json } catch { $null } } else { $null }
+    $code = if ($json) { [int]$json.exitCode } else { -1 }
+    Log "${Name}: bare bridge handle held during 'helper $Arguments'; helper exit $code, restartRequired $(if ($json) { $json.restartRequired }); probe exit $probeExit; $count Kernel-PnP events"
+    foreach ($l in @($text -split "`r?`n" | Where-Object { $_ -match '^probe-stale' })) { Log $l.Trim() }
+    $code
+}
+# Start the product route A->B and wait until it runs. Returns the process.
+function Start-ProductRoute([string] $Name) {
+    $o = Join-Path $outDir "$Name-session.txt"
+    $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+        -RedirectStandardError (Join-Path $outDir "$Name-session-stderr.txt")
+    $null = $p.Handle
+    $until = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
+    if ($p.HasExited) { throw "the route ended before the helper ran (exit $($p.ExitCode))" }
+    Log "product route pid $($p.Id) running (bridge leases only, no endpoint client)"
+    $p
+}
+# Run a helper command while the product route plays, then record how the
+# route took the device restart (its last progress line) and end it.
+function Invoke-HelperUnderRoute([string[]] $Arguments, [string] $Name) {
+    $p = Start-ProductRoute $Name
+    $since = (Get-Date).AddSeconds(-1)
+    $r = Invoke-Helper $Arguments $Name
+    Start-Sleep 5
+    $count = Save-PnpEvents $since $Name
+    Save-DeviceState $Name
+    Start-Sleep 20
+    $o = Join-Path $outDir "$Name-session.txt"
+    $last = @((Get-Content $o -ErrorAction SilentlyContinue) | Where-Object { $_ -match '^progress' }) | Select-Object -Last 1
+    $state = if ($p.HasExited) { "ended by itself, exit $($p.ExitCode)" } else { 'still running' }
+    Log "${Name}: route $state 25 s after 'helper $($Arguments -join ' ')' (exit $($r.Code), $count Kernel-PnP events); last progress: $last"
+    if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; $null = $p.WaitForExit(15000) }
     $r.Code
 }
 $marker = Join-Path $outDir "done-$Phase.txt"
@@ -246,6 +330,160 @@ try {
             if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; Log 'route still running 60 s after the removal; stopped' }
             else { Log "route ended by itself, exit $($p.ExitCode)" }
             Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+        'up-none' {
+            Assert-Identity
+            if (Get-Process -Name 'm00-probe', 'm03_bridge_tone', 'm03_cable_session' -ErrorAction SilentlyContinue) { throw 'an audio test process is running' }
+            Set-UpdateMarker (Invoke-Update 'up-none')
+        }
+        'up-wasapi' {
+            Assert-Identity
+            $ri = Get-EndpointIndex 'render' 'AudioRouter Cable A Input'
+            $f = Start-Process $probe -ArgumentList @('tone', '300000', $ri) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outDir 'up-wasapi-feeder.txt')
+            $null = $f.Handle
+            Start-Sleep 8
+            if ($f.HasExited) { throw "the WASAPI client ended before the update (exit $($f.ExitCode))" }
+            Log "WASAPI client pid $($f.Id) plays into Cable A Input"
+            $code = Invoke-Update 'up-wasapi'
+            if (-not $f.WaitForExit(30000)) { Stop-Process -Id $f.Id -Force; Log 'WASAPI client still running 30 s after the update; stopped' }
+            else { Log "WASAPI client ended by itself, exit $($f.ExitCode)" }
+            Set-UpdateMarker $code
+        }
+        'up-route' {
+            Assert-Identity
+            $o = Join-Path $outDir 'up-route-session.txt'
+            $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+                -RedirectStandardError (Join-Path $outDir 'up-route-session-stderr.txt')
+            $null = $p.Handle
+            $until = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
+            if ($p.HasExited) { throw "the route ended before the update (exit $($p.ExitCode))" }
+            Log "product route pid $($p.Id) running (bridge leases only, no endpoint client)"
+            $code = Invoke-Update 'up-route'
+            if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; Log 'route still running 60 s after the update; stopped' }
+            else { Log "route ended by itself, exit $($p.ExitCode)" }
+            Set-UpdateMarker $code
+        }
+        # 2026-12-02: up-route asked for a restart (exit 5, no veto event) where
+        # rm-route did not. Is it the route's open bridge handle? up-handle holds
+        # only a bare control-device handle (no lease) during the update;
+        # up-route-stopped starts the route and ends it before the update.
+        'up-handle' {
+            Assert-Identity
+            $fuzzer = Join-Path $local 'tools\m03-bridge-fuzz.exe'
+            $before = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
+            Set-Content -LiteralPath (Join-Path $outDir 'up-handle-endpoint-before.txt') $before
+            $result = Join-Path $outDir 'up-handle-update.json'
+            # No spaces in these paths, so cmd /c needs no quotes.
+            $command = "$helper update --package $(Join-Path $local 'driver-next') --result $result"
+            $since = (Get-Date).AddSeconds(-1)
+            $env:AUDIOROUTER_ALLOW_TEST_DRIVER = '1'
+            try { $text = & $fuzzer --probe-stale-open $command 2>&1 | Out-String; $probeExit = $LASTEXITCODE }
+            finally { Remove-Item Env:\AUDIOROUTER_ALLOW_TEST_DRIVER -ErrorAction SilentlyContinue }
+            Set-Content -LiteralPath (Join-Path $outDir 'up-handle-probe.txt') $text
+            Start-Sleep 5
+            $count = Save-PnpEvents $since 'up-handle'
+            Save-DeviceState 'up-handle'
+            $json = if (Test-Path $result) { try { Get-Content $result -Raw | ConvertFrom-Json } catch { $null } } else { $null }
+            $code = if ($json) { [int]$json.exitCode } else { -1 }
+            $restartLine = ([regex]::Match($text, 'restart command exit (-?\d+)')).Groups[1].Value
+            Log "up-handle: bare bridge handle held during the update; helper exit $code (cmd exit $restartLine), restartRequired $(if ($json) { $json.restartRequired }); probe exit $probeExit; $count Kernel-PnP events"
+            foreach ($l in @($text -split "`r?`n" | Where-Object { $_ -match '^probe-stale' })) { Log $l.Trim() }
+            Set-UpdateMarker $code
+        }
+        'up-route-stopped' {
+            Assert-Identity
+            $o = Join-Path $outDir 'up-route-stopped-session.txt'
+            $p = Start-Process $session -ArgumentList @('--seconds', '300') -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+                -RedirectStandardError (Join-Path $outDir 'up-route-stopped-session-stderr.txt')
+            $null = $p.Handle
+            $until = (Get-Date).AddSeconds(60)
+            while ((Get-Date) -lt $until -and -not $p.HasExited -and -not ((Get-Content $o -Raw -ErrorAction SilentlyContinue) -match 'progress \d+ ms: cableRoute=\{[^\r\n]*"state":"running"')) { Start-Sleep 2 }
+            if ($p.HasExited) { throw "the route ended before it could be stopped (exit $($p.ExitCode))" }
+            Log "product route pid $($p.Id) running; ending it before the update"
+            Stop-Process -Id $p.Id -Force
+            $null = $p.WaitForExit(15000)
+            Start-Sleep 3
+            if (Get-Process -Name 'm00-probe', 'm03_bridge_tone', 'm03_cable_session' -ErrorAction SilentlyContinue) { throw 'an audio test process is still running' }
+            Set-UpdateMarker (Invoke-Update 'up-route-stopped')
+        }
+        # 2026-12-03 (decision 6): do set-cables and configure ask for a restart
+        # while a bridge handle or a product route is open, as update does?
+        # MaxLeaseMs defaults to 60000; these values keep every route valid.
+        'cfg-handle-count' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-HelperUnderHandle 'set-cables --count 4' 'cfg-handle-count') 'set-cables'
+        }
+        'cfg-handle-param' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-HelperUnderHandle 'configure --param MaxLeaseMs=59000' 'cfg-handle-param') 'configure'
+        }
+        'cfg-route-count' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-HelperUnderRoute @('set-cables', '--count', '2') 'cfg-route-count') 'set-cables'
+        }
+        'cfg-route-param' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-HelperUnderRoute @('configure', '--param', 'MaxLeaseMs=60000') 'cfg-route-param') 'configure'
+        }
+        # Controls: the same commands with no client, after a route has ended.
+        'cfg-stopped' {
+            Assert-Identity
+            $p = Start-ProductRoute 'cfg-stopped'
+            Stop-Process -Id $p.Id -Force
+            $null = $p.WaitForExit(15000)
+            Start-Sleep 3
+            if (Get-Process -Name 'm00-probe', 'm03_bridge_tone', 'm03_cable_session' -ErrorAction SilentlyContinue) { throw 'an audio test process is still running' }
+            Set-UpdateMarker (Invoke-CountChange 3 'cfg-stopped-count') 'set-cables'
+        }
+        'cfg-none-param' {
+            Assert-Identity
+            $since = (Get-Date).AddSeconds(-1)
+            $r = Invoke-Helper @('configure', '--param', 'MaxLeaseMs=58000') 'cfg-none-param'
+            Start-Sleep 5
+            $count = Save-PnpEvents $since 'cfg-none-param'
+            Log "cfg-none-param exit $($r.Code); $count Kernel-PnP events saved"
+            Set-UpdateMarker $r.Code 'configure'
+        }
+        'after-up' {
+            # Runs once per update case; the time tag keeps each run's files.
+            $tag = "after-up-$(Get-Date -Format 'HHmmss')"
+            Assert-Identity 'driver-next'
+            $next = Get-Content -LiteralPath (Join-Path $local 'driver-next\package.json') -Raw | ConvertFrom-Json
+            $status = Invoke-Helper @('status') "$tag-status"
+            $found = if ($status.Json) { [string]$status.Json.installedDriverVersion } else { '' }
+            Log "status installedDriverVersion '$found', expected '$($next.driverVersion)'"
+            if ($found -ne $next.driverVersion) { throw "the updated driver reports '$found', not $($next.driverVersion)" }
+            $after = (Get-EndpointMatch 'render' 'AudioRouter Cable A Input').Groups[2].Value
+            # A route failure is recorded, not thrown: the removal must still run
+            # so the next update case starts from a clean 0.2.9 install.
+            $route = $null
+            try { $route = Invoke-Route "$tag-a-b" 'cable-a' 'cable-b' 'AudioRouter Cable A Input' 'AudioRouter Cable B Output' }
+            catch { Log "route on the updated driver failed to run: $($_.Exception.Message)" }
+            $routePass = [bool]($route -and $route.layoutsMinor2ReservedZero -ge 4 -and [double]$route.toneFraction -gt 0)
+            Log "route on the updated driver: $(if ($routePass) { 'PASS' } else { 'FAIL' })"
+            $code = Invoke-Removal $tag
+            # What the removal left in the driver store: a leftover 0.2.10
+            # package would be chosen by the next reinstall (higher DriverVer).
+            $store = (& pnputil.exe /enum-drivers | Out-String) -split '(\r?\n){2,}' | Where-Object { $_ -match 'audioroutervirtual' }
+            Set-Content -LiteralPath (Join-Path $outDir "$tag-driver-store.txt") ($store -join "`r`n`r`n")
+            Log "$(@($store).Count) audioroutervirtual package(s) left in the driver store"
+            Save-Json "$tag.json" ([ordered]@{ driverVersion = $found; cableAInputIdAfter = $after; routePass = $routePass; route = $route; removeExit = $code; storePackagesLeft = @($store).Count })
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: remove exit $code" })
+        }
+        'fuzz-smoke' {
+            # 2026-12-02: the --cables fuzzer had never run; check it leases all
+            # 16 cables (without Verifier) before the long Verifier block uses it.
+            Assert-Identity
+            if ((Invoke-CountChange 16 'fuzz-smoke-set-16') -ne 0) { throw 'set-cables 16 did not finish without a restart' }
+            Start-Sleep 30
+            $fz = Run-Check 'fuzz-plain' @('-FuzzSeconds', '120', '-FuzzCables', '16', '-FuzzWorkers', '8')
+            $lines = @($fz.Text -split "`r?`n" | Where-Object { $_ -match 'leases per cable|cables leased|complete calls' })
+            foreach ($l in $lines) { Log "fuzz-smoke: $($l.Trim())" }
+            Save-Json 'fuzz-smoke.json' ([ordered]@{ exit = $fz.Code; lines = $lines })
+            Start-Sleep 30
+            $code = Invoke-CountChange 2 'fuzz-smoke-set-2'
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 2 exit $code" })
         }
     }
     $bug = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001, 41 } -ErrorAction SilentlyContinue |

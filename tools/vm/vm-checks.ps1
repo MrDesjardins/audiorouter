@@ -45,6 +45,9 @@ param(
         'update', 'update-verify', 'repair', 'verifier-on', 'verifier-ms-on', 'fuzz', 'fuzz-plain', 'verifier-off', 'remove', 'collect')]
     [string] $Step,
     [int] $FuzzSeconds = 1800,
+    # fuzz/fuzz-plain: lease the first N cables (enable them first) with this many workers.
+    [ValidateRange(1, 16)][int] $FuzzCables = 1,
+    [ValidateRange(1, 16)][int] $FuzzWorkers = 4,
     [ValidateRange(1, 3600)][int] $ToneSeconds = 600,
     [switch] $TraceScheduling,
     # Package folder under the bundle for preflight/install (round 2 installs RC3 as 'driver-rc3').
@@ -404,7 +407,7 @@ try {
             $verifier = (& verifier /querysettings) -join "`n"
             $verifier | Set-Content -LiteralPath (Join-Path $evidence 'verifier-settings.txt') -Encoding UTF8
             Check 'Driver Verifier is NOT watching audioroutervirtual.sys' ($verifier -notmatch 'audioroutervirtual.sys')
-            $text = & $fuzzer --seconds $FuzzSeconds 2>&1 | Out-String
+            $text = & $fuzzer --seconds $FuzzSeconds --cables $FuzzCables --workers $FuzzWorkers 2>&1 | Out-String
             $code = $LASTEXITCODE
             $text | Set-Content -LiteralPath (Join-Path $evidence 'fuzz.txt') -Encoding UTF8
             Write-Host ($text -split "`n" | Select-Object -Last 3)
@@ -413,11 +416,11 @@ try {
         'fuzz' {
             $verifier = (& verifier /querysettings) -join "`n"
             Check 'Driver Verifier active for audioroutervirtual.sys' ($verifier -match 'audioroutervirtual\.sys')
-            $text = & $fuzzer --seconds $FuzzSeconds 2>&1 | Out-String
+            $text = & $fuzzer --seconds $FuzzSeconds --cables $FuzzCables --workers $FuzzWorkers 2>&1 | Out-String
             $code = $LASTEXITCODE
             $text | Set-Content -LiteralPath (Join-Path $evidence 'fuzz.txt') -Encoding UTF8
             Write-Host ($text -split "`n" | Select-Object -Last 3)
-            Check "IOCTL fuzz $FuzzSeconds s: no crash, no unexpected result, leases exercised" ($code -eq 0)
+            Check "IOCTL fuzz $FuzzSeconds s on $FuzzCables cable(s): no crash, no unexpected result, every cable leased" ($code -eq 0)
         }
         'verifier-off' {
             & verifier /reset | Set-Content (Join-Path $evidence 'verifier.txt')
