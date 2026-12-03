@@ -18,7 +18,9 @@ param(
     [string] $Skip = '',
     # Guest phases with their wait in minutes, run in order on one restore.
     [string] $Phases = 'install:30,cables:20,high:30,routes:20,rm-wasapi:15,reinstall:25,rm-route:15,reinstall:25,rm-none:15',
-    [string] $OutName = 'matrix'
+    [string] $OutName = 'matrix',
+    # run-stage-a.ps1 arguments for the verifier block (2026-12-02: '-FuzzSeconds 1800 -FuzzCables 16').
+    [string] $VerifierExtra = '-FuzzSeconds 1800'
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -142,7 +144,7 @@ try {
         Log (VB controlvm $vm poweroff); Start-Sleep 8
     }
     if (-not (Stop-Requested) -and $Skip -notmatch 'verifier') {
-        Run-D3v 'verifier' '-FuzzSeconds 1800' $deadlineAt.AddMinutes(-60).ToString('HH:mm') 150 1
+        Run-D3v 'verifier' $VerifierExtra $deadlineAt.AddMinutes(-60).ToString('HH:mm') 150 1
     }
     $left = ($deadlineAt - (Get-Date)).TotalMinutes
     if (-not (Stop-Requested) -and $left -ge 120 -and $Skip -notmatch 'pool') {
