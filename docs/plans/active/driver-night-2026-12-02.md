@@ -85,3 +85,22 @@ Revert `6c4329c59`, `22afbe6fd` and `d5d30763d`; the fuzzer without
   block `-FuzzCables`. Host checks: PowerShell parse of every changed
   script, `round2-support.tests.ps1`, `round2-window.tests.ps1`, fuzzer
   argument bound (`--cables 17` refused). Bundle r6 built.
+- 21:49 PST: runner started (the first launch at 21:47 lost its deadline
+  to argument splitting and was stopped before any guest phase; its log is
+  in `results-20261202-night-aborted-deadline-arg`).
+- 21:55 PST: fuzz smoke passed, 16 of 16 cables leased.
+- 21:56–22:23 PST: update matrix done. WASAPI client: exit 5,
+  `audiodg.exe` veto. No client: exit 0. **Product route: exit 5 with no
+  veto**, unlike the removal (finding, see
+  [update attribution](evidence/2026-12-03-driver-update-attribution.md)).
+  Every updated driver loaded as 0.2.10, carried a route and was removed
+  cleanly.
+- 22:23 PST: Verifier block started (16 cables, d3v PID 29200).
+- 22:25 PST: plan change, recorded before the result: the first runner
+  stops after Verifier (STOP file); `night-tools\chain-1202.ps1` then runs
+  bundle r7 (`bebf1b703`): `up-route` again, `up-handle` (a bare bridge
+  handle during the update), `up-route-stopped` (route ended first), each
+  followed by `after-up`, then the pool for the time left. Pass rule for
+  the attribution: if `up-handle` gives exit 5 and `up-route-stopped`
+  gives exit 0, the open bridge handle is the cause and the app should
+  end its cable routes before an update.
