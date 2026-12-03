@@ -181,3 +181,29 @@ the isolated checks. No further desktop takeover is needed to record the
 owner's final confirmation. Prior F4/F5 passes are retained as dated evidence,
 not claimed to be rerun; F2 stays skipped. Human language/first-use/independent
 reviews and other release gates remain separate.
+
+## PR preparation (2026-12-03)
+
+Owner explicitly requested commit and PR. Created `fix/native-ui-qualification`,
+committed the tested changes, and merged current main `e67131559`; the sole
+conflict was the active index, resolved by retaining both qualification and
+newer dependency/driver/release records. The final diff excludes the earlier
+MSI release notes already present on main. No driver or updater behavior is
+changed by this PR.
+
+After the merge, installed UI/contracts dependencies from their lockfiles.
+Current-main checks passed: 543 control library tests (32 ignored), 119 focused
+UI tests, UI typecheck/lint/format/localization (3,848 messages), control and
+shell strict all-target/all-feature Clippy, both Rust format checks and contract
+drift. Attended and packaged evidence above remains tied to its original
+0.0.35 executable hash; those runs were not relabeled as 0.0.36 qualification.
+The complete shell suite passed 197 tests with four explicitly ignored
+(129.79 seconds), including real HTTP/dispatcher input parity. Default MCP
+method reachability passed again. Documentation validation passed 351 files
+and 2,059 local links; final diff whitespace is clean. Local qualification
+artifacts and unrelated untracked preview/dependency files are not committed.
+
+Pinned Vite 8 now warns that the repository's `runner` config loader is
+deprecated for Vite 9. Retained its current loader configuration because changing
+all development/test/build entry points is a separate tooling migration; the
+current loader completed these tests. This warning is recorded, not suppressed.
