@@ -708,3 +708,20 @@ updated to 0.2.10.0 (same source, test-signed 2026-12-02).
 Next action: check `set-cables` and `configure` with an open bridge handle
 on the VM, then end and restart cable routes around the helper in the app
 (decision 6); then the 24 h pool (VCAB-28).
+
+### 2026-12-03: decision 6 implemented (branch `fix/cable-maintenance-window`)
+
+- `set-cables` and `configure` with an open bridge handle or a playing
+  route: exit 0 (no restart), but a playing route was cut.
+- App: the shell opens a backend cable maintenance window
+  (`virtualCable.beginMaintenance` / `endMaintenance`, desktop window
+  only) around update, repair, cable count, low latency and remove.
+- VM, with the product route playing: update 0.2.9 → 0.2.10 gave **exit
+  0**, and the route played again on 0.2.10. Count and low latency
+  resumed the route (low latency at block 128). Remove stopped it.
+- Pool, 75 min on 16 cables: PASS (driver tags 567 KiB flat).
+
+Evidence: [cable maintenance](evidence/2026-12-03-cable-maintenance.md).
+
+Next action: owner review and PR approval for the branch; then the 24 h
+pool (VCAB-28).

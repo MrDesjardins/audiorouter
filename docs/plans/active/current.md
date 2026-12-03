@@ -63,7 +63,37 @@ Tasks:
 5. VM: `m03_cable_session --maintenance-at-s` around `helper update` under
    a playing route: expect exit 0 and the route running again on 0.2.10.
    Also low latency (block size follows), set-count, and remove (route
-   stops).
+   stops). **Done, 2026-12-03 10:22–10:36 PST, all PASS**:
+   - update: exit 0 with no restart (it was exit 5 on December 2), and the
+     route played again on 0.2.10;
+   - low latency: the route reopened at block 128;
+   - remove: exit 0, and the route stopped.
+
+   See [evidence](evidence/2026-12-03-cable-maintenance.md).
+
+Local checks (Windows x64, pinned Rust 1.96.0, `edd19d97c` plus the
+evidence):
+- `cargo fmt` checks and Clippy `-D warnings` are clean on both
+  workspaces;
+- `cargo test --workspace --locked` passes, including
+  `security_boundaries` through the real MCP pipe and the MCP/HTTP
+  contract suites;
+- shell tests: 199 passed, 4 ignored;
+- `check:drift` passed (159 methods), the contracts typecheck passed, and
+  `tests/acceptance/docs.ps1` passed.
+
+The new tests fail without the fix: with the maintenance guards disabled,
+`cable_maintenance_keeps_the_bridge_closed_until_it_ends` failed.
+
+The site API catalog is unchanged, because both methods are desktop-only
+in `http_access`. Running `node site/generate-catalogs.mjs` locally
+rewrote 120 translated guide pages without their Content-Security-Policy
+and with broken accents. I reverted them, not committed. That is a
+separate defect for the owner.
+
+Not run: the desktop shell itself pressing Update in Setup with a route
+playing (only the VM can carry the test driver). Next: owner review of
+`fix/cable-maintenance-window` and approval before any PR.
 
 Rollback: revert the branch; the shell then calls the helper directly as
 before (update under a route asks for a restart).
