@@ -1324,6 +1324,7 @@ export const MESSAGE_KEYS = [
   "g3Cable.renamed",
   "g3Cable.repair",
   "g3Cable.repairDone",
+  "g3Cable.restartToFinish",
   "g3Cable.routeAria",
   "g3Cable.routeLine",
   "g3Cable.routeTitle",

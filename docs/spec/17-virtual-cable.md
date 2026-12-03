@@ -663,7 +663,10 @@ Rules:
   an arbitrary path.
 - Exit codes: 0 success, 1 invalid request, 2 verification failed, 3 Windows
   refused (HRESULT in JSON), 4 timeout, 5 restart required (success but
-  pending).
+  pending). Every caller (Setup panel, uninstaller) shows exit 5 as applied
+  with a restart to finish, never as a failure. Exit 5 on update or removal
+  is accepted when an app holds a cable endpoint stream open (owner
+  decision 4, 2026-12-02: `audiodg.exe` then vetoes the device removal).
 - Rollback inside `install`: if the device cannot be created after the
   package was added, remove the package again and report both results
   (pattern already used by `drivers/audiorouter-virtual/manage.ps1`).

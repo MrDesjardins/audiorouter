@@ -135,7 +135,14 @@ export function VirtualCablePanel({
     setBusy(true);
     setMessage(tr("g3Cable.working"));
     try {
-      await manageVirtualCable(request);
+      const result = await manageVirtualCable(request);
+      // Driver helper exit 5: the change is applied but Windows must restart
+      // to finish it (for example, a removal while an app plays into a cable).
+      const restartRequired =
+        typeof result === "object" &&
+        result !== null &&
+        (result as { restartRequired?: unknown }).restartRequired === true;
+      const done = restartRequired ? say("g3Cable.restartToFinish") : success;
       // The backend caches device inventory for two seconds. Wait out that
       // window before requesting the post-operation state.
       await new Promise((resolve) => window.setTimeout(resolve, 2100));
@@ -144,8 +151,8 @@ export function VirtualCablePanel({
       setPendingCount(null);
       if (onActionMessage) {
         setMessage(" ");
-        onActionMessage(success);
-      } else setMessage(success.text);
+        onActionMessage(done);
+      } else setMessage(done.text);
     } catch (error) {
       const failure = errorMessage(
         error instanceof Error && error.message
