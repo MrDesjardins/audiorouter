@@ -376,6 +376,8 @@ pub(crate) struct ActiveCableRoute {
     reconnect: Option<CableReconnect>,
     /// When this route reopened after a loss, and the tries that took.
     last_reconnect: Option<(std::time::Instant, u8)>,
+    /// Closed by a cable driver maintenance window; reopens when it ends.
+    maintenance_paused: bool,
 }
 
 #[cfg(windows)]
@@ -394,6 +396,33 @@ impl ActiveCableRoute {
     /// Running, or closed and about to reopen: the session is still playing.
     pub fn is_active(&self) -> bool {
         self.is_running() || self.reconnect.is_some()
+    }
+
+    /// Close every lease and bridge handle but keep the session playing:
+    /// the route waits as reconnecting until the maintenance window ends.
+    pub(crate) fn pause_for_maintenance(&mut self, message: &str) {
+        let _ = self.shutdown();
+        self.maintenance_paused = true;
+        self.reconnect = Some(CableReconnect {
+            tries_used: 0,
+            next_at: std::time::Instant::now(),
+        });
+        self.failure = Some(message.to_owned());
+    }
+
+    pub(crate) fn is_paused_for_maintenance(&self) -> bool {
+        self.maintenance_paused && self.reconnect.is_some()
+    }
+
+    /// Reopen on the next service pass, with the full reconnect tries for a
+    /// device that is still starting.
+    pub(crate) fn resume_after_maintenance(&mut self, now: std::time::Instant) {
+        self.maintenance_paused = false;
+        self.last_reconnect = None;
+        self.reconnect = Some(CableReconnect {
+            tries_used: 0,
+            next_at: now,
+        });
     }
 
     /// Retire and close both leases, then join the worker. Every step runs
@@ -517,6 +546,12 @@ impl ControlPlane {
         session: &Session,
         generation: u64,
     ) -> Result<(), ControlError> {
+        if self.cable_maintenance_active() {
+            self.cable_route_prepared = None;
+            return Err(ControlError::InvalidRequest(
+                crate::cable_maintenance::CABLE_MAINTENANCE_REFUSAL.into(),
+            ));
+        }
         let started = self.open_cable_route(session_id, session, generation);
         match &started {
             // Privacy mute is a latch; a new route starts in its state.
@@ -705,6 +740,7 @@ impl ControlPlane {
             failure: None,
             reconnect: None,
             last_reconnect: None,
+            maintenance_paused: false,
         };
         let worker = CableRouteWorker::start(
             render_view,
@@ -782,6 +818,10 @@ impl ControlPlane {
     /// after a lost connection. Returns whether a route is active.
     #[cfg(windows)]
     pub(crate) fn service_cable_route(&mut self, now: std::time::Instant) -> bool {
+        // Nothing may open the bridge while the cable driver changes.
+        if self.cable_maintenance_active() {
+            return self.cable_route_running();
+        }
         if self
             .cable_route
             .as_ref()
@@ -922,7 +962,7 @@ impl ControlPlane {
     /// Record why the closed route ended and stop its session; Play starts
     /// it again.
     #[cfg(windows)]
-    fn fail_cable_route(&mut self, failure: String) {
+    pub(crate) fn fail_cable_route(&mut self, failure: String) {
         let Some(route) = self.cable_route.as_mut() else {
             return;
         };
@@ -1383,5 +1423,186 @@ mod tests {
             .unwrap();
         plane.session_stop(&route.id).unwrap();
         assert_eq!(plane.native_adapter_kind(), None);
+    }
+
+    fn rpc(plane: &mut ControlPlane, method: &str, params: Value) -> Result<Value, String> {
+        let response = plane.dispatch(audiorouter_protocol::JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(1)),
+            method: method.into(),
+            params: Some(params),
+        });
+        match (response.result, response.error) {
+            (Some(result), None) => Ok(result),
+            (_, Some(error)) => Err(error.message),
+            _ => Err("empty response".into()),
+        }
+    }
+
+    /// A route whose connection is closed and due to reopen now, as after a
+    /// lost lease. Built without the driver: no worker, no lease.
+    #[cfg(windows)]
+    fn reopening_route(session_id: &str, now: std::time::Instant) -> ActiveCableRoute {
+        ActiveCableRoute {
+            session_id: EntityId::new(session_id),
+            generation: 1,
+            shape: stereo_shape(),
+            block_frames: 480,
+            sample_rate_hz: 48_000,
+            worker: None,
+            render: None,
+            capture: None,
+            last_heartbeat: now,
+            counters: Default::default(),
+            failure: Some(cable_reconnecting_message(2)),
+            reconnect: Some(CableReconnect {
+                tries_used: 1,
+                next_at: now,
+            }),
+            last_reconnect: None,
+            maintenance_paused: false,
+        }
+    }
+
+    /// Decision 6 (VM 2026-12-03): any open bridge handle made a driver
+    /// update ask Windows for a restart, and a reconnect or a status read
+    /// during the helper would open one again. While the window is open the
+    /// route stays closed (no reopen even when due), Play and status refuse
+    /// to touch the driver, and the end resumes the same session.
+    #[cfg(windows)]
+    #[test]
+    fn cable_maintenance_keeps_the_bridge_closed_until_it_ends() {
+        let now = std::time::Instant::now();
+        let mut plane = ControlPlane {
+            cable_route: Some(reopening_route("cable", now)),
+            ..Default::default()
+        };
+        let begun = rpc(&mut plane, "virtualCable.beginMaintenance", json!({})).unwrap();
+        assert_eq!(begun["pausedSessionId"], "cable");
+        assert_eq!(begun["expiresInMs"], 15 * 60 * 1000);
+        let route = plane.cable_route.as_ref().unwrap();
+        assert!(route.is_paused_for_maintenance() && route.is_active());
+        assert!(route.worker.is_none() && route.render.is_none() && route.capture.is_none());
+        // Due to reopen, yet nothing tries: a try on this driverless PC
+        // would replace the pause message with a reconnecting one.
+        assert!(plane.service_cable_route(now + std::time::Duration::from_secs(30)));
+        let diagnostics = plane.cable_route_diagnostics();
+        assert_eq!(diagnostics["state"], "reconnecting");
+        assert_eq!(
+            diagnostics["failure"],
+            crate::cable_maintenance::CABLE_MAINTENANCE_MESSAGE
+        );
+        // Play refuses before it opens the driver.
+        let error = plane
+            .start_cable_route(&EntityId::new("cable"), &session(Vec::new()), 2)
+            .unwrap_err();
+        assert!(
+            matches!(&error, ControlError::InvalidRequest(message) if message == crate::cable_maintenance::CABLE_MAINTENANCE_REFUSAL),
+            "{error:?}"
+        );
+        // Status reads the driver (bridge QUERY): refused without a cached
+        // result, the cached one otherwise.
+        let refused = rpc(&mut plane, "virtualCable.status", json!({})).unwrap_err();
+        assert!(refused.contains("changing its cable driver"), "{refused}");
+        plane.virtual_cable_status_cache =
+            Some((std::time::Instant::now(), json!({ "state": "installed" })));
+        assert_eq!(
+            rpc(&mut plane, "virtualCable.status", json!({})).unwrap(),
+            json!({ "state": "installed" })
+        );
+        let ended = rpc(
+            &mut plane,
+            "virtualCable.endMaintenance",
+            json!({ "resume": true }),
+        )
+        .unwrap();
+        assert_eq!(
+            ended,
+            json!({ "wasActive": true, "resumedSessionId": "cable", "stoppedSessionId": null })
+        );
+        let route = plane.cable_route.as_ref().unwrap();
+        assert!(!route.is_paused_for_maintenance());
+        let reconnect = route.reconnect.unwrap();
+        assert_eq!(reconnect.tries_used, 0, "every reconnect try is left");
+        assert!(reconnect.next_at <= std::time::Instant::now());
+        assert!(
+            plane.virtual_cable_status_cache.is_none(),
+            "the driver changed"
+        );
+        // A second end changes nothing.
+        let again = rpc(
+            &mut plane,
+            "virtualCable.endMaintenance",
+            json!({ "resume": false }),
+        )
+        .unwrap();
+        assert_eq!(again["wasActive"], false);
+        assert!(plane.cable_route.as_ref().unwrap().reconnect.is_some());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cable_maintenance_after_a_removal_stops_the_route() {
+        let now = std::time::Instant::now();
+        let mut plane = ControlPlane {
+            cable_route: Some(reopening_route("cable", now)),
+            ..Default::default()
+        };
+        rpc(&mut plane, "virtualCable.beginMaintenance", json!({})).unwrap();
+        let ended = rpc(
+            &mut plane,
+            "virtualCable.endMaintenance",
+            json!({ "resume": false }),
+        )
+        .unwrap();
+        assert_eq!(ended["stoppedSessionId"], "cable");
+        assert_eq!(ended["resumedSessionId"], Value::Null);
+        let diagnostics = plane.cable_route_diagnostics();
+        assert_eq!(diagnostics["state"], "failed");
+        assert!(diagnostics["failure"]
+            .as_str()
+            .unwrap()
+            .contains("cable driver was removed"));
+    }
+
+    /// A stopped route (Stop pressed during the window) is not reopened.
+    #[cfg(windows)]
+    #[test]
+    fn cable_maintenance_does_not_resume_a_route_stopped_meanwhile() {
+        let now = std::time::Instant::now();
+        let mut plane = ControlPlane {
+            cable_route: Some(reopening_route("cable", now)),
+            ..Default::default()
+        };
+        rpc(&mut plane, "virtualCable.beginMaintenance", json!({})).unwrap();
+        assert!(plane.stop_cable_route(&EntityId::new("cable")).is_none());
+        let ended = rpc(
+            &mut plane,
+            "virtualCable.endMaintenance",
+            json!({ "resume": true }),
+        )
+        .unwrap();
+        assert_eq!(ended["resumedSessionId"], Value::Null);
+        assert!(plane.cable_route.as_ref().unwrap().reconnect.is_none());
+    }
+
+    #[test]
+    fn a_cable_maintenance_window_the_shell_never_closes_ends_by_itself() {
+        let start = std::time::Instant::now();
+        let mut plane = ControlPlane::default();
+        let begun = plane.begin_cable_maintenance(start);
+        assert_eq!(begun["pausedSessionId"], Value::Null);
+        let limit = crate::cable_maintenance::CABLE_MAINTENANCE_LIMIT;
+        plane.service_running_native_audio(start + limit - std::time::Duration::from_secs(1));
+        assert!(plane.cable_maintenance_active());
+        plane.service_running_native_audio(start + limit);
+        assert!(!plane.cable_maintenance_active());
+        // Window-only methods take only their own parameters.
+        let error = rpc(
+            &mut plane,
+            "virtualCable.endMaintenance",
+            json!({ "resume": true, "extra": 1 }),
+        );
+        assert!(error.is_err(), "{error:?}");
     }
 }

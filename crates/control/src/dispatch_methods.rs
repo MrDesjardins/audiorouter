@@ -37,6 +37,8 @@ method_table! {
         "system.osTransition" => dispatch_os_transition,
         "system.checkSetup" => dispatch_setup_check,
         "system.quit" => dispatch_system_quit,
+        "virtualCable.beginMaintenance" => dispatch_virtual_cable_begin_maintenance,
+        "virtualCable.endMaintenance" => dispatch_virtual_cable_end_maintenance,
         "clients.authorize" => dispatch_client_authorize,
         "clients.revoke" => dispatch_client_revoke,
         "operations.get" => dispatch_operation_get,

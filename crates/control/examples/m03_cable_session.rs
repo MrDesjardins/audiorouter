@@ -11,6 +11,7 @@
 //! Usage: m03_cable_session [--render-bus cable-a] [--capture-bus cable-b] [--seconds N] [--check]
 //!        [--channels 1-8] [--tone HZ --render-endpoint ID --capture-endpoint ID]
 //!        [--stall-at-s N --stall-ms M] [--tolerate-reconnect]
+//!        [--maintenance-at-s N --maintenance-command CMD [--maintenance-resume false]]
 //!
 //! `--channels` sets both cables' channel count (identity map); other than
 //! 2 it runs the multichannel route (direct mapping, WP-09 slice 5).
@@ -29,6 +30,14 @@
 //! is `reconnecting` (the backend's bounded reopen after a lost lease) and
 //! prints the sampled state timeline; the run fails if the route ends in any
 //! state other than `running`.
+//!
+//! `--maintenance-at-s N --maintenance-command "<cmd>"` (decision 6) calls
+//! `virtualCable.beginMaintenance` N seconds in, runs the command through
+//! `cmd /c` (the elevated helper: update, set-cables, configure, remove),
+//! prints its exit code, then calls `virtualCable.endMaintenance` with
+//! `--maintenance-resume` (default true). It implies `--tolerate-reconnect`.
+//! With resume the route must play again by the end of the run; without it
+//! (after a removal) it must have stopped.
 //!
 //! `--check` runs every request except `session.start` (prepare,
 //! diagnostics, stop), so the request shapes are verified without a driver.
@@ -142,6 +151,46 @@ fn report_bridge_layouts(plane: &mut ControlPlane, moment: &str) -> Result<(), S
     Ok(())
 }
 
+/// Begin the cable maintenance window, run the driver command, end it.
+fn run_maintenance(
+    plane: &mut ControlPlane,
+    command: &str,
+    resume: bool,
+    start: Instant,
+) -> Result<(), String> {
+    let begun = call(plane, "virtualCable.beginMaintenance", json!({}))?;
+    println!(
+        "maintenance begin {} ms: {begun}",
+        start.elapsed().as_millis()
+    );
+    let diagnostics = call(plane, "system.diagnostics", json!({}))?;
+    println!(
+        "maintenance paused cableRoute={}",
+        diagnostics["cableRoute"]
+    );
+    let status = std::process::Command::new("cmd")
+        .args(["/c", command])
+        .status()
+        .map_err(|error| format!("maintenance command: {error}"))?;
+    println!(
+        "maintenance command exit {} at {} ms",
+        status
+            .code()
+            .map_or_else(|| "none".to_owned(), |code| code.to_string()),
+        start.elapsed().as_millis()
+    );
+    let ended = call(
+        plane,
+        "virtualCable.endMaintenance",
+        json!({ "resume": resume }),
+    )?;
+    println!(
+        "maintenance end {} ms: {ended}",
+        start.elapsed().as_millis()
+    );
+    Ok(())
+}
+
 fn main() {
     if let Err(error) = run() {
         eprintln!("{error}");
@@ -161,6 +210,9 @@ fn run() -> Result<(), String> {
     let mut stall_at_s = None;
     let mut stall_ms = 0_u64;
     let mut tolerate_reconnect = false;
+    let mut maintenance_at_s = None;
+    let mut maintenance_command = None;
+    let mut maintenance_resume = true;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
@@ -208,6 +260,21 @@ fn run() -> Result<(), String> {
                     .ok_or("--stall-ms must be 1..60000")?
             }
             "--tolerate-reconnect" => tolerate_reconnect = true,
+            "--maintenance-at-s" => {
+                maintenance_at_s = Some(
+                    value()?
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|seconds| (1..=3_600).contains(seconds))
+                        .ok_or("--maintenance-at-s must be 1..3600")?,
+                )
+            }
+            "--maintenance-command" => maintenance_command = Some(value()?),
+            "--maintenance-resume" => {
+                maintenance_resume = value()?
+                    .parse()
+                    .map_err(|_| "--maintenance-resume must be true or false")?
+            }
             "--render-endpoint" => render_endpoint = Some(value()?),
             "--capture-endpoint" => capture_endpoint = Some(value()?),
             other => return Err(format!("unknown argument {other}")),
@@ -216,6 +283,13 @@ fn run() -> Result<(), String> {
     if render_bus == capture_bus {
         return Err("choose two different cables".into());
     }
+    let maintenance = match (maintenance_at_s, maintenance_command) {
+        (Some(at), Some(command)) => Some((at, command)),
+        (None, None) => None,
+        _ => return Err("--maintenance-at-s and --maintenance-command go together".into()),
+    };
+    // The paused route shows as reconnecting until the window ends.
+    tolerate_reconnect |= maintenance.is_some();
     let mut plane = ControlPlane::new("m03-cable-session");
     let session = Session {
         id: EntityId::new("vm-cable-route"),
@@ -300,6 +374,7 @@ fn run() -> Result<(), String> {
     let mut last = start;
     let mut failed = None;
     let mut stalled = false;
+    let mut maintained = false;
     let mut last_poll = start;
     let mut timeline: Vec<String> = Vec::new();
     while start.elapsed() < Duration::from_secs(seconds) {
@@ -315,6 +390,14 @@ fn run() -> Result<(), String> {
                     "stall: service loop resumed at {} ms",
                     start.elapsed().as_millis()
                 );
+            }
+        }
+        if let Some((at, command)) = &maintenance {
+            if !maintained && start.elapsed() >= Duration::from_secs(*at) {
+                maintained = true;
+                run_maintenance(&mut plane, command, maintenance_resume, start)?;
+                // The command took the service loop's time on purpose.
+                last = Instant::now();
             }
         }
         let now = Instant::now();
@@ -341,6 +424,11 @@ fn run() -> Result<(), String> {
             );
             max_pass_gap = Duration::ZERO;
             let state = &diagnostics["cableRoute"]["state"];
+            // After a removal the maintenance end stops the route on purpose.
+            if maintained && !maintenance_resume && state == "failed" {
+                println!("route stopped after the removal, as expected");
+                break;
+            }
             if state != "running" && !(tolerate_reconnect && state == "reconnecting") {
                 failed = Some(diagnostics["cableRoute"].to_string());
                 break;
@@ -367,7 +455,19 @@ fn run() -> Result<(), String> {
     report_bridge_layouts(&mut plane, "before CLOSE")?;
     let diagnostics = call(&mut plane, "system.diagnostics", json!({}))?;
     println!("final cableRoute={}", diagnostics["cableRoute"]);
-    if tolerate_reconnect && failed.is_none() && diagnostics["cableRoute"]["state"] != "running" {
+    let expected_end = if maintenance.is_some() && !maintenance_resume {
+        "failed"
+    } else {
+        "running"
+    };
+    if maintenance.is_some() && !maintained {
+        failed = Some(format!(
+            "the run ended before the maintenance window: {}",
+            diagnostics["cableRoute"]
+        ));
+    }
+    if tolerate_reconnect && failed.is_none() && diagnostics["cableRoute"]["state"] != expected_end
+    {
         failed = Some(diagnostics["cableRoute"].to_string());
     }
     #[cfg(windows)]

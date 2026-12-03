@@ -124,6 +124,7 @@ impl ControlPlane {
 
     pub fn service_running_native_audio(&mut self, now: std::time::Instant) -> usize {
         self.expire_comparison(now);
+        self.expire_cable_maintenance(now);
         #[cfg(windows)]
         self.service_sleep_route_recovery(now);
         self.service_instrument_midi_connections(now);
