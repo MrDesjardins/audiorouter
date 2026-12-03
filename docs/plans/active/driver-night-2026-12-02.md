@@ -104,3 +104,36 @@ Revert `6c4329c59`, `22afbe6fd` and `d5d30763d`; the fuzzer without
   the attribution: if `up-handle` gives exit 5 and `up-route-stopped`
   gives exit 0, the open bridge handle is the cause and the app should
   end its cable routes before an update.
+- 01:29 PST: **Verifier passed both rounds on 16 cables** (unexpected 0,
+  16 of 16 cables leased in each round). The guest was silent for more
+  than 90 minutes in round 1 while executing, and recovered by itself.
+- 01:30–01:59 PST: attribution on r7: route again exit 5, **bare bridge
+  handle exit 5, route ended first exit 0**. The pass rule set at 22:25 is
+  met: the open bridge handle is the cause.
+- 01:59–02:41 PST: pool not run: the guest stalled right after the restore
+  (2,458 s timer lag); one reset, then the watcher stopped as designed.
+- 07:54 PST: close-out; the VM was off, both host-load samplers were
+  stopped (one from the first runner, one from the second).
+
+## Outcome
+
+| Item | Result |
+| --- | --- |
+| Fuzzer smoke on 16 cables | PASS, 16 of 16 leased |
+| Update with a WASAPI client | exit 5, `audiodg.exe` veto (as removal); covered by decision 4 |
+| Update with no client | exit 0 |
+| Update under a product route | exit 5, **caused by the open bridge handle** (bare handle 5, route ended first 0) |
+| Updated driver | loaded as 0.2.10, route A→B PASS, clean removal, 3 of 3 (and 3 of 3 on r7) |
+| Verifier, 2 × 30 min, 16 cables | PASS, first gate leasing every cable |
+| Pool, 16 cables | not run (NEM stall after restore) |
+
+Evidence: [update attribution and 16-cable Verifier](evidence/2026-12-03-driver-update-attribution.md).
+VM results are indicative; nothing here is hardware or VCAB-24 evidence.
+
+## Next action
+
+Owner decision: should the app end its cable routes before a driver update
+(and restart them afterwards), so an update while AudioRouter plays through
+the cables needs no Windows restart? Recommendation: yes, end and restart
+them in the backend around `update`, and check `set-cables` and
+`configure` the same way on the VM first. Then: the 24 h pool (VCAB-28).

@@ -686,3 +686,22 @@ indicative, and signing and the hardware gates remain open.
 Next action: review the PR for branch `driver/vm-20261201` (decision 4 was
 accepted 2026-12-02). Then, on the VM: a live update (not removal) with a WASAPI
 client, which needs a second driver build; and the 24 h pool (VCAB-28).
+
+### 2026-12-02/03: update attribution, Verifier on 16 cables
+
+[Execution record](driver-night-2026-12-02.md),
+[evidence](evidence/2026-12-03-driver-update-attribution.md). Drivers 0.2.9.0
+updated to 0.2.10.0 (same source, test-signed 2026-12-02).
+
+- **Update while an app plays:** exit 5 with an `audiodg.exe` veto, as for
+  removal; decision 4 covers it. With no client, exit 0.
+- **Update under an AudioRouter cable route:** exit 5 with no veto. Any
+  open handle on the bridge control device causes it (a bare handle: 5;
+  the route ended first: 0); a removal under the same route needs none.
+  App follow-up for the owner: end cable routes before an update.
+- **Verifier, 2 × 30 min with 16 cables: PASS.** The fuzzer now leases
+  every enabled cable (`--cables`, `6c4329c59`); before, only Cable A.
+- Pool with 16 cables: not run (NEM stall right after the restore).
+
+Next action: the owner decides whether the app ends and restarts cable
+routes around a driver update; then the 24 h pool (VCAB-28).
