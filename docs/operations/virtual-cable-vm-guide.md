@@ -552,12 +552,28 @@ such an entry of at least `-StallLagSeconds` (60) has appeared since the guest
 was last alive. Instead it waits up to N minutes of silence and logs the
 stall's start and end. A guest hang leaves a lag of seconds and is still reset
 at `-SilenceMinutes`. `-BootTries` restores and starts again when the guest
-never answers after the restore. Run long pools detached, because the agent
-session's background commands stop after 2 hours:
+never answers after the restore.
+
+`-KickMinutes N` addresses the likely cause of these stalls. In VirtualBox
+bug [#1003](https://github.com/VirtualBox/virtualbox/issues/1003) (NEM on
+Windows, open in 7.2.22; we run 7.2.20), the last vCPU runs every timer of the
+VM. While that vCPU runs guest code that causes no exits, no timer fires and
+the whole guest freezes. Reporters on the same Windows build (26300) recover
+it with a pause and resume, or with a register read on that vCPU.
+
+The 2026-12-04 stall fits that bug. The kept state had vCPU 3 (the last) in
+user mode and the others in the kernel, and the VM process used one core.
+The stall ended at the moment the watcher queried the VM's debugger. With
+`-KickMinutes N` the watcher reads the last vCPU's registers, then pauses and
+resumes the VM, after N silent minutes and again every N minutes of silence.
+It logs each kick and the recovery.
+
+Run long pools detached, because the agent session's background commands stop
+after 2 hours:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\vm\d3v.tests.ps1
-$cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\code\audiorouter\tools\vm\d3v.ps1" -Bundle rc-0.2.9-p12-r10 -Blocks pool -HardStop 22:00 -Extra "-PoolMinutes 1440 -PoolCables 16" -SilenceMinutes 30 -StallMinutes 120 -MaxResets 1 -BootTries 2'
+$cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\code\audiorouter\tools\vm\d3v.ps1" -Bundle rc-0.2.9-p12-r10 -Blocks pool -HardStop 22:00 -Extra "-PoolMinutes 1440 -PoolCables 16" -SilenceMinutes 30 -StallMinutes 120 -KickMinutes 3 -MaxResets 1 -BootTries 2'
 Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd }
 ```
 

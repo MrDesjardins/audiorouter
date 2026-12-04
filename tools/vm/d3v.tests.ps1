@@ -10,7 +10,7 @@ $failures = 0
 function Check([string] $Name, [bool] $Passed) {
     if ($Passed) { Write-Host "PASS $Name" } else { Write-Host "FAIL $Name"; $script:failures++ }
 }
-foreach ($name in 'Get-CatchUp', 'Get-SilenceAction') {
+foreach ($name in 'Get-CatchUp', 'Get-SilenceAction', 'Test-KickDue') {
     $fn = $ast.Find({ param($n)
         $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name
     }, $true)
@@ -51,6 +51,17 @@ Check 'resets once the stall limit is reached' ((Get-SilenceAction 120 1937) -eq
 Check 'resets a guest hang (lag of seconds)' ((Get-SilenceAction 30 5) -eq 'reset')
 Check 'resets with no catch-up entry at all' ((Get-SilenceAction 30 0) -eq 'reset')
 Check 'a stall limit below the silence limit keeps the old rule' (& { $StallMinutes = 20; (Get-SilenceAction 30 1937) -eq 'reset' })
+
+# Kicks (VirtualBox bug #1003): pause and resume after -KickMinutes of silence,
+# then again every -KickMinutes while the guest stays silent.
+$KickMinutes = 0
+Check 'no kick when kicking is off' (-not (Test-KickDue 45 0))
+$KickMinutes = 3
+Check 'no kick before the kick time' (-not (Test-KickDue 2 0))
+Check 'first kick at the kick time' (Test-KickDue 3 0)
+Check 'no second kick right after the first' (-not (Test-KickDue 5 3))
+Check 'second kick one kick time later' (Test-KickDue 6 3)
+Check 'kicks continue past the silence limit' (Test-KickDue 33 30)
 
 if ($failures) { Write-Host "$failures failure(s)"; exit 1 }
 Write-Host 'all passed'

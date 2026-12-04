@@ -80,3 +80,57 @@ longer than one night (the owner's PC busy with nothing else for about
 25 hours), and the NEM stall rate seen here (one in about 8 VM hours
 tonight) makes a 24-hour run in this VM likely to be cut. Bare metal or
 native VT-x (no WSL) would avoid the stall; both are owner decisions.
+
+## Likely cause of the stall: VirtualBox bug #1003
+
+Research after the night (2026-12-04) found an open VirtualBox bug that
+matches: [#1003](https://github.com/VirtualBox/virtualbox/issues/1003), "NEM
+(Windows): guest freezes when the timer vCPU runs guest code without exits".
+The first report was on 7.2.22. Later comments report it on 7.2.16 and 7.2.4,
+on Windows 11 build 26300 (this PC's build), on Intel, with VBS on. We run
+7.2.20, whose timer code the reporters found unchanged.
+
+The reports trace the freeze in VirtualBox's source:
+
+- The last vCPU runs all of the VM's timers.
+- Under NEM, `WHvRunVirtualProcessor` has no timeout.
+- When another vCPU marks a timer as due, the last vCPU's run is not
+  cancelled.
+
+While that vCPU runs guest code that never exits, no timer fires and the
+whole guest freezes. A pause and resume ends it; reporters say a register
+read on that vCPU usually does too.
+
+Our stall matches:
+
+- In `stack-0417.txt`, vCPU 3 (the last of four) was in user mode while the
+  other three were in kernel code.
+- The VM process used about one host core (4 % of 24 threads) throughout.
+- The freeze ended when the watcher queried the VM's debugger: the
+  1,937-second catch-up entry was logged at 04:17, the moment of the
+  evidence capture and reset.
+
+Changes made (`tools/vm/d3v.ps1`, tested by `tools/vm/d3v.tests.ps1`):
+
+- `-KickMinutes`: read the last vCPU's registers, then pause and resume the
+  VM after a few silent minutes, and again every as many minutes.
+- `-StallMinutes`: ride through a stall that VirtualBox marks with a large
+  timer catch-up, instead of resetting.
+- `-BootTries`: restore and start again when the guest never answers.
+
+Not yet run on the VM; the first long pool with `-KickMinutes 3` is the test.
+
+Other findings, not acted on:
+
+- **Power throttling.** Windows can place the headless VirtualBox process on
+  E-cores as a background task. Some users exclude `VBoxHeadless.exe` from
+  power throttling (`powercfg /powerthrottling disable /path ...`, elevated).
+  That is a speed problem, not this freeze.
+- **Fewer vCPUs** does not avoid the bug: the last vCPU always runs the
+  timers. Issue #799 also reports boot hangs with 2 vCPUs.
+- **Hyper-V** runs guests directly on the hypervisor, without NEM, and so
+  avoids this bug. It needs Windows 11 Pro; enabling it on Home with an
+  unsupported DISM script is possible but not supported. The VM guide
+  already has a Hyper-V appendix.
+- **Native VT-x** (hypervisor off) was tried on 2026-10-10. It failed:
+  Windows Hello Enhanced Sign-in Security kept VBS running.

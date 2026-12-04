@@ -17,7 +17,14 @@ param(
     # silence before resetting. 0 keeps the old rule (reset at -SilenceMinutes).
     [int] $StallMinutes = 0, [int] $StallLagSeconds = 60,
     # Restore and start again when the guest never answers after a restore.
-    [ValidateRange(1, 5)][int] $BootTries = 1
+    [ValidateRange(1, 5)][int] $BootTries = 1,
+    # Kick a frozen VM: after this many silent minutes (and again every as many
+    # minutes while it stays silent) read the last vCPU's registers, then pause
+    # and resume the VM. VirtualBox bug #1003 (NEM on Windows): the last vCPU
+    # runs every timer, and while it runs guest code without exits no timer
+    # fires, so the whole guest freezes until something cancels its run. A pause
+    # and resume does. 0 turns kicking off.
+    [int] $KickMinutes = 0
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -64,6 +71,12 @@ function Get-SilenceAction([int] $Silent, [double] $LagSeconds) {
     if ($StallMinutes -gt $SilenceMinutes -and $Silent -lt $StallMinutes -and $LagSeconds -ge $StallLagSeconds) { return 'ride' }
     'reset'
 }
+# True when a kick is due: kicking is on, the guest has been silent at least
+# -KickMinutes, and the previous kick of this silence was -KickMinutes ago.
+function Test-KickDue([int] $Silent, [int] $LastKickAt) {
+    $KickMinutes -gt 0 -and $Silent -ge $KickMinutes -and ($Silent - $LastKickAt) -ge $KickMinutes
+}
+function Get-VmCpuCount { $m = (& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus='); if ($m) { [int](([string]$m) -replace '^cpus=', '') } else { 1 } }
 function Get-VmState { $m = (& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^VMState=') ; if ($m) { ([string]$m) -replace '^VMState="?([^"]*)"?$', '$1' } else { 'unknown' } }
 # Line number of a "VBoxService ended" entry that no reset followed yet, else $null.
 function Get-PendingRestart {
@@ -121,7 +134,7 @@ while ((Get-Date) -lt $u) { Start-Sleep 15; if ((Invoke-Guest @('type', 'C:\ar\r
 Log ('launch: ' + (Invoke-Guest @('type', 'C:\ar\run-launch.txt')).Text)
 
 $lastHash = Get-ShotHash; $lastState = Get-StateHash; $lastAlive = Get-Date; $resets = 0; $hangResets = 0; $n = 0
-$pendLine = $null; $pendSince = $null; $stallSince = $null; $aliveCatchUps = (Get-CatchUp).Count
+$pendLine = $null; $pendSince = $null; $stallSince = $null; $aliveCatchUps = (Get-CatchUp).Count; $lastKickAt = 0; $kicks = 0
 while ((Get-Date) -lt $stopAt) {
     Start-Sleep 60; $n++
     $zip = Get-ChildItem -Path $peerDir -Filter 'stage-a-round2-*.zip' -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt $startedAt
@@ -147,10 +160,19 @@ while ((Get-Date) -lt $stopAt) {
     if ($n % 15 -eq 0) { Log ('heartbeat: shot=' + $(if ($h -eq 'none') { 'failed' } else { 'ok' }) + ' alive-by=' + ($why -join '+') + ' lag: ' + (Get-LagLines)) }
     if ($why.Count -gt 0) {
         if ($stallSince) { Log ("guest alive again after a VM-wide stall of " + [int]((Get-Date) - $stallSince).TotalMinutes + " min; timer lag: $(Get-LagLines)"); $stallSince = $null }
+        if ($lastKickAt -gt 0) { Log "guest alive again after kick $kicks ($lastKickAt silent min)"; $lastKickAt = 0 }
         $lastAlive = Get-Date; $aliveCatchUps = (Get-CatchUp).Count; continue
     }
     $silent = [int]((Get-Date) - $lastAlive).TotalMinutes
     if ($silent -le 5 -or $silent % 10 -eq 0) { Log ("no sign of life for $silent min (screenshot " + $(if ($h -eq 'none') { 'failed' } else { 'same' }) + ', state unchanged, echo failed)') }
+    if (Test-KickDue $silent $lastKickAt) {
+        $lastKickAt = $silent; $kicks++
+        $last = [int]((Get-VmCpuCount) - 1)
+        $rip = (& $vbox debugvm $vm getregisters --cpu=$last rip cs 2>&1 | Out-String) -replace '\s+', ' '
+        Log "kick $kicks after $silent silent min: vCPU $last $($rip.Trim()); timer lag: $(Get-LagLines); pause and resume"
+        $null = VB controlvm $vm pause; Start-Sleep 2; $null = VB controlvm $vm resume
+        continue
+    }
     $lag = if ($silent -ge $SilenceMinutes) { (Get-CatchUp $aliveCatchUps).MaxLagSeconds } else { 0 }
     $action = Get-SilenceAction $silent $lag
     if ($action -eq 'ride') {
@@ -159,7 +181,7 @@ while ((Get-Date) -lt $stopAt) {
     }
     if ($action -eq 'reset') {
         Reset-Vm "no sign of life for $silent min"
-        $resets++; $lastAlive = Get-Date; $stallSince = $null; $aliveCatchUps = (Get-CatchUp).Count
+        $resets++; $lastAlive = Get-Date; $stallSince = $null; $aliveCatchUps = (Get-CatchUp).Count; $lastKickAt = 0
         if ($resets -ge $MaxResets) { Log "reset $resets of $MaxResets; stopping"; break }
     }
 }
