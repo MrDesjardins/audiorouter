@@ -538,6 +538,29 @@ Rollback: shut the VM down and restore `02-test-signing-ready` (untick the
 snapshot-of-current-state box). Nothing here touches the host's drivers or
 settings.
 
+**Unattended watcher (`tools\vm\d3v.ps1`).** It restores `04-signed-in`,
+launches the runner in the guest and watches it from the host. The guest
+counts as alive while its screen, its state file on the share or a
+guest-control echo changes or answers. After `-SilenceMinutes` of silence it
+keeps evidence (screenshot, vCPU state and stacks) and resets the VM.
+
+Under NEM the whole VM sometimes stops running for half an hour or more. On
+2026-12-04 a reset for such a stall ended a 309-minute pool. VirtualBox then
+logs `Giving up catch-up attempt at a … ns lag` in `VBox.log`. With
+`-StallMinutes N` (above `-SilenceMinutes`), the watcher does not reset while
+such an entry of at least `-StallLagSeconds` (60) has appeared since the guest
+was last alive. Instead it waits up to N minutes of silence and logs the
+stall's start and end. A guest hang leaves a lag of seconds and is still reset
+at `-SilenceMinutes`. `-BootTries` restores and starts again when the guest
+never answers after the restore. Run long pools detached, because the agent
+session's background commands stop after 2 hours:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\vm\d3v.tests.ps1
+$cmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\code\audiorouter\tools\vm\d3v.ps1" -Bundle rc-0.2.9-p12-r10 -Blocks pool -HardStop 22:00 -Extra "-PoolMinutes 1440 -PoolCables 16" -SilenceMinutes 30 -StallMinutes 120 -MaxResets 1 -BootTries 2'
+Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd }
+```
+
 ### Copy-and-run commands for each session
 
 For every session below, run `Set-Location C:\ar` first in an Administrator
