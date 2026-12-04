@@ -1,0 +1,30 @@
+{
+  "enabled": "2026-12-04",
+  "ownerDecision": "A10 Tier A approved 2026-12-04; Tier B held",
+  "rule": "whole percent of the minimum over the eight most recent scheduled coverage rows (2026-11-26 through 2026-12-04) minus 1.0 point; a one-way ratchet, lowered only by a reviewed change",
+  "evidence": "docs/plans/active/evidence/2026-12-04-a10-coverage-floor-proposal.md",
+  "modules": {
+    "dsp": 94,
+    "driver-helper": 67,
+    "engine": 93,
+    "domain": 93,
+    "protocol": 96,
+    "recording": 90,
+    "storage": 90,
+    "windows-audio": 70,
+    "plugin-host": 61
+  },
+  "ui": {
+    "lines": 72,
+    "statements": 70,
+    "functions": 68,
+    "branches": 67
+  },
+  "candidates": {
+    "control": 71,
+    "shell": 64,
+    "transport": 92,
+    "cli": 86
+  },
+  "candidateNote": "Tier B: recorded for one more stable era; not enforced until the owner approves them or the rule is extended."
+}

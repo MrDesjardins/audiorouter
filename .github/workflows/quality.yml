@@ -2,7 +2,9 @@ name: AudioRouter quality (nightly)
 
 # Code review P2-8: coverage, an engine soak and a startup timing, nightly and
 # on demand; Q4.3 adds scaled bounded fuzzing; Q5.1 adds the Edge suite's
-# first-pass failures, retries and duration. Coverage is reported, never gated. The soak fails on a memory
+# first-pass failures, retries and duration. Coverage is reported per module
+# and checked against the Tier A floors in the nightly, not a PR gate. The soak
+# fails on a memory
 # leak or a slow quantum (limits in crates/engine/examples/soak.rs and
 # docs/spec/14-quality.md NFR-04/05/06). Each run adds a row to a small trend
 # table kept in the Actions cache; quality-history.yml publishes the durable
@@ -118,6 +120,21 @@ jobs:
             $lines += 'ui_lines={0:F1}' -f (Get-Content ui/coverage/coverage-summary.json -Raw | ConvertFrom-Json).total.lines.pct
           }
           $lines | Set-Content -Encoding ascii (Join-Path $metrics 'coverage.env')
+
+          # A10 Tier A floors (owner-approved 2026-12-04): fail the nightly,
+          # not a PR check, when a module drops below its ratchet.
+          if (Test-Path $workspace) {
+            $floorArgs = @('tools/quality/coverage-floor.mjs', '--floors', 'tools/quality/coverage-floors.json', '--workspace', $workspace)
+            if (Test-Path $shell) { $floorArgs += @('--shell', $shell) }
+            $uiSummary = 'ui/coverage/coverage-summary.json'
+            if (Test-Path $uiSummary) { $floorArgs += @('--ui', $uiSummary) }
+            $floorReport = node @floorArgs
+            $floorExit = $LASTEXITCODE
+            $floorReport | Add-Content $env:GITHUB_STEP_SUMMARY
+            if ($floorExit -ne 0) { throw 'Coverage is below a Tier A floor; add tests or re-baseline in a reviewed change (see the floor table above).' }
+          } else {
+            'Coverage floors: not evaluated because the workspace coverage report is missing.' | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
 
       - name: Upload coverage reports
         if: ${{ !cancelled() }}

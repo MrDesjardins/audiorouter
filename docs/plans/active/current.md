@@ -17,21 +17,14 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
-1. **A10 — coverage-floor proposal prepared; owner decision needed.**
-   Fourteen documented successful scheduled rows over twelve commits meet the
-   sample prerequisite. The proposal uses the eight most recent rows, a
-   whole-percent rule (window minimum − 1.0), Tier A floors for flat modules,
-   and Tier B candidates for modules that changed denominator. No floor is
-   enabled or approved. Requirements: ENG-02/03/04.
-   [Proposal and decision](evidence/2026-12-04-a10-coverage-floor-proposal.md).
-2. **A11 — timing-calibration design prepared; owner decision needed.**
+1. **A11 — timing-calibration design prepared; owner decision needed.**
    The design separates backend first-response time from usable-UI time, shows
    that the current `warmUiReadyMs` stops after post-restart checks (not at the
    canvas), and defines a bounded same-SHA protocol (10 within-runner, 15
    across-runner, 10 reference-PC) with runner/runtime identity. Timings stay
    report-only; NFR-14's 3 s/8 s remains a reference-PC budget. Requirement:
    NFR-14. [Calibration plan](evidence/2026-12-04-a11-timing-calibration-plan.md).
-3. **Real in-app update — waiting for a newer release.**
+2. **Real in-app update — waiting for a newer release.**
    Preserve saved clone `AR-MSI-036-Earlier-20261203`
    (`865e0f81-0a2c-44ca-8f30-dc3ddd4668c4`) with installed 0.0.36.
    When a separately authorized 0.0.37 release exists, verify download,
@@ -39,19 +32,19 @@ execution records. Specifications and evidence stay at their stable paths.
    retention against the real GitHub feed. Do not publish a release merely
    to close this gate. Requirements: UI-18, SEC-11, DIST-02/08.
    [Qualification and next run](evidence/2026-12-03-msi-036-qualification.md#successful-signed-in-qualification).
-4. **Remaining app reliability measurements — need the owner/hardware.**
+3. **Remaining app reliability measurements — need the owner/hardware.**
    CABLE-A continuity passed its recorded isolated signal repeat. The
    CABLE-B eight-channel decision/check (C2) and licensed latency-changing
    plugin run (G8) remain in [code-review fixes](code-review-fixes.md).
    Do not restart the passed C1 campaign or deferred eight-hour soak.
-5. **Human review — needs eyes, ears or participants.**
+4. **Human review — needs eyes, ears or participants.**
    F7 MCP-page visual confirmation, plugin/editor listening checks,
    first-use studies (I1/I2), independent UI grading (I3), and fluent language
    review (I4) remain in [human-gated tasks](human-gated-tasks.md).
    F1/F3/F6 passed on the exact local 0.0.35 candidate; F4/F5 retain their
    dated 0.0.33 passes. F2 remains skipped by owner decision.
    [Native evidence](evidence/2026-12-02-native-ui-qualification.md).
-6. **Driver track — owned by the driver agents.**
+5. **Driver track — owned by the driver agents.**
    Use [driver sign-once](driver-sign-once.md), its
    [inventory](driver-irreversibility-inventory.md), and the current
    [December 2 campaign](driver-night-2026-12-02.md).
@@ -66,6 +59,10 @@ prerequisites; a portable test cannot replace them.
 
 ## Recently completed
 
+- A10 Tier A coverage floors: approved and enabled 2026-12-04 in the nightly
+  `Coverage summary` (nine module floors plus four UI dimensions; Tier B
+  recorded but not enforced). The first scheduled nightly with the checker is
+  the hosted evidence. [Proposal and decision](evidence/2026-12-04-a10-coverage-floor-proposal.md).
 - Native device-loss status/named alert and live DPI repair: #226 merged;
   F1/F3/F6 attended passes remain tied to their candidate hash.
 - Wake inventory investigation: #228 merged. The existing 300 ms retry
@@ -99,10 +96,12 @@ implicitly authorized work.
 
 ## Next action
 
-The next independent app task is the owner's A10/A11 decision. On approval, a
-separate change adds the Tier A coverage floors and the warm-metric split with
-its regression test, then runs the bounded timing calibration. The real updater
-run waits for a separately authorized newer release.
+The next independent app task is A11: the owner's answer to the timing plan.
+On approval, a separate change splits the warm metric (canvas-ready versus
+restart-verified time) with a regression test, then runs the bounded same-SHA
+calibration. A10's Tier A coverage floors are enabled; the first scheduled
+nightly with the checker is their hosted evidence. The real updater run waits
+for a separately authorized newer release.
 
 Documentation maintenance (ENG-04): preserve historical evidence and stable
 specifications, archive completed/superseded app records, repair links and

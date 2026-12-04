@@ -1,5 +1,9 @@
 # Q5.2 nightly coverage baselines before any floor
 
+Superseded for the floor decision on 2026-12-04 by the
+[A10 proposal](2026-12-04-a10-coverage-floor-proposal.md); the historical
+values below are unchanged.
+
 Date: 2026-11-24. Requirements: ENG-02/03/04, NFR-04/05/06/08/11/14. Scope:
 measurement only. No floor, threshold, gate, workflow or product behavior was
 changed.

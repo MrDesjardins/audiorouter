@@ -5,7 +5,14 @@
     "ENG-03",
     "ENG-04"
   ],
-  "status": "proposal only; no coverage floor is enabled, approved or wired into CI",
+  "status": "Tier A approved and enabled 2026-12-04; Tier B recorded but not enforced",
+  "decision": {
+    "date": "2026-12-04",
+    "answer": "Tier A",
+    "enforced": "modules and ui",
+    "held": "candidates",
+    "implementation": "tools/quality/coverage-floors.json + coverage-floor.mjs in the nightly Coverage summary step"
+  },
   "question": "May conservative line-coverage floors for stable modules be added to the nightly report, and at the values below?",
   "rule": {
     "window": "the eight most recent complete scheduled rows (2026-11-26 through 2026-12-04)",
