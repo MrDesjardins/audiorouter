@@ -929,6 +929,39 @@ fn a_delayed_duplicate_sleep_does_not_stop_a_route_started_after_resume() {
     assert!(rig.running(&id));
 }
 
+/// API-07/STATE-11: replay after a lost resume reply must retain the restart
+/// offer without changing the stopped runtime or its generation.
+#[test]
+fn a_retried_resume_preserves_the_restart_offer_without_starting_audio() {
+    let mut rig = Rig::new();
+    let id = rig.add(talk("resume-retry"));
+    rig.start(&id);
+    rig.os("sleep");
+    let generation = rig.generation(&id);
+    let resume = || JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!("resume")),
+        method: "system.osTransition".into(),
+        params: Some(json!({ "transition": "resume", "idempotencyKey": "shell-resume-1" })),
+    };
+    let first = rig.plane.dispatch(resume()).result.unwrap();
+    assert_eq!(first["action"], "revalidateBeforeRestart");
+    assert_eq!(first["sessionIds"], json!([id]));
+    assert_eq!(first["nativeSessionIds"], json!([]));
+
+    // A lost success reply can make the shell retry after the backend has
+    // consumed its suspended-session list. Replay must return the same offer.
+    let replay = rig.plane.dispatch(resume());
+    assert!(replay.error.is_none());
+    assert_eq!(replay.result, Some(first));
+    assert!(
+        !rig.running(&id),
+        "only deliberate Play may restart this route"
+    );
+    assert_eq!(rig.generation(&id), generation);
+    assert!(rig.witnessed().is_empty());
+}
+
 /// Lock keeps routes playing and is not a reason to stop, restart or forget
 /// anything, even between a sleep and its resume.
 #[test]

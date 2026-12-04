@@ -1,5 +1,38 @@
 # Active plan — current priorities (2026-11-24)
 
+## Resume inventory investigation (2026-12-03)
+
+Owner authorized independent work on the wake-time inventory error while away.
+Requirements: STATE-11, CAP-11/12 and API-07. Branch:
+`test/resume-inventory-retry`, based on `origin/main` after #226 merged.
+No audio/device changes or attended sleep are needed for this investigation.
+
+The saved discovery log identifies render endpoint index 3 (not its stable ID)
+returning `0x88890008` from `inventory.getDevicePeriod` at 05:33:17.467Z.
+The existing shell forwarding function retries every failed transition once
+after 300 ms with the same idempotency key; the successful backend call at
+05:33:17.775Z matches that retry. The route stayed stopped until owner Play.
+There is no evidence of an exhausted retry or a permanent format mismatch.
+
+Ordered tasks: pin the observed structured error (`retryable:false`) and
+same-request replay in a regression through the production shell forwarding
+entry point; run shell transition and backend recovery tests, strict shell
+Clippy, both Rust format checks and documentation validation; record results.
+Do not broaden retry budgets, suppress the inventory error, or skip endpoints.
+Rollback: revert the regression/documentation commit; runtime behavior is
+unchanged. Limitation: endpoint identity and the Windows driver's transient
+cause remain unknown; tests do not replace another physical sleep cycle.
+Completed: the shell regression passes with the observed non-retryable
+inventory error; a real-dispatcher regression also preserves the stopped
+restart offer after a lost success reply. Ten shell transition tests and
+33 backend fault-interleaving tests pass, along with both packages' strict
+Clippy, both Rust format checks and documentation validation. Production
+behavior is unchanged. See the [follow-up evidence](evidence/2026-12-02-native-ui-qualification.md#resume-inventory-follow-up-2026-12-03).
+Next: review the local test/documentation branch. A new PR requires owner
+approval. The transient Windows cause remains unidentified; no additional
+attended test or change to the recovery policy is justified by this one
+successfully recovered occurrence.
+
 ## Latest native UI qualification (2026-12-02)
 
 **F1, F3 and F6 passed** on the rebuilt local 0.0.35 candidate
