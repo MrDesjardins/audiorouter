@@ -120,6 +120,10 @@ Changes made (`tools/vm/d3v.ps1`, tested by `tools/vm/d3v.tests.ps1`):
 
 Not yet run on the VM; the first long pool with `-KickMinutes 3` is the test.
 
+Our data was added to the issue with the owner's approval on 2026-12-04
+([comment](https://github.com/VirtualBox/virtualbox/issues/1003#issuecomment-7417954765)).
+No personal details were posted.
+
 Other findings, not acted on:
 
 - **Power throttling.** Windows can place the headless VirtualBox process on
