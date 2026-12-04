@@ -1,0 +1,40 @@
+﻿{
+    "version":  "0.0.36",
+    "exitCode":  0,
+    "files":  [
+                  {
+                      "sha256":  "D97DD29D832ABBDDDCEA3FF882D232B43CFB953C16CFE4229C27EDE31C78AF0E",
+                      "name":  "audiorouter-cli.exe",
+                      "version":  null
+                  },
+                  {
+                      "sha256":  "36D0071ED44BD1D1CA64C8336A4F569356C3B3045F090DE803291B49BA76CEE5",
+                      "name":  "audiorouter-plugin-worker-x86.exe",
+                      "version":  null
+                  },
+                  {
+                      "sha256":  "926D3B4AFA9F929352243105F137ACC3932B2AFAA26CD580DF9B2E8AD2B91D24",
+                      "name":  "audiorouter-plugin-worker.exe",
+                      "version":  null
+                  },
+                  {
+                      "sha256":  "A7F49F7EFF4A0A40EE45BF632B6411A6386D8C8ECADCE07ADE0F55D5EA4E6F46",
+                      "name":  "audiorouter-shell.exe",
+                      "version":  "0.0.36"
+                  },
+                  {
+                      "sha256":  "D2039B76AD2DB2DC06173AE4134A26AF677B3362FD7848A05F4B3B30573D5189",
+                      "name":  "audiorouter-vst3-worker-x86.exe",
+                      "version":  null
+                  },
+                  {
+                      "sha256":  "5E80EB4D00CF201E7C12E650CA66DEC1F42518EE6D9FA0CAFF6F591AFB92FF1B",
+                      "name":  "audiorouter-vst3-worker.exe",
+                      "version":  null
+                  }
+              ],
+    "isAdministrator":  false,
+    "msiSha256":  "ae8dbd72a8ce5d0b6c59524e35f0a7b45a8989c9e4746258ac047b59727da0b2",
+    "user":  "AR-RELEASEQUALI\\arqualfresh",
+    "sourceUrl":  "https://github.com/MrDesjardins/audiorouter/releases/download/v0.0.36/AudioRouter_0.0.36_x64.msi"
+}

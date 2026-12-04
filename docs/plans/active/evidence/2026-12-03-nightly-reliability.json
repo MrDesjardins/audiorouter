@@ -1,0 +1,1503 @@
+{
+  "collectedUtc": "2026-12-03",
+  "runs": [
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-03T02:13:36Z",
+      "databaseId": 47017988713,
+      "event": "schedule",
+      "headSha": "d27a2cd72665b4db0d9b146a0ff17590059dd0ee",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6625,
+          "count": 7548,
+          "percent": 87.772
+        },
+        "control": {
+          "covered": 23601,
+          "count": 32316,
+          "percent": 73.032
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15730,
+          "count": 16642,
+          "percent": 94.52
+        },
+        "plugin-host": {
+          "covered": 7534,
+          "count": 11997,
+          "percent": 62.799
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6824,
+          "count": 7421,
+          "percent": 91.955
+        },
+        "transport": {
+          "covered": 2333,
+          "count": 2507,
+          "percent": 93.059
+        },
+        "windows-audio": {
+          "covered": 9877,
+          "count": 13684,
+          "percent": 72.179
+        },
+        "shell": {
+          "covered": 7926,
+          "count": 12123,
+          "percent": 65.38
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13860,
+          "covered": 10211,
+          "skipped": 0,
+          "pct": 73.67
+        },
+        "statements": {
+          "total": 16292,
+          "covered": 11722,
+          "skipped": 0,
+          "pct": 71.94
+        },
+        "functions": {
+          "total": 4606,
+          "covered": 3215,
+          "skipped": 0,
+          "pct": 69.8
+        },
+        "branches": {
+          "total": 14520,
+          "covered": 10020,
+          "skipped": 0,
+          "pct": 69
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 458,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1338,
+        "warmUiReadyMs": 1997
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "735fe73a18f66fec68be99f83b43e986b52e378d9428a6ea2038793d28f5a066"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "04ace072f47e1da7ee69c70e57700c3372d57c2691ec0623f4a6a491b676d220"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "aa3e108bc7c6d46aaeb93c3f28e374827d405607fe026a2b9329485f6a874cfd"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "a14a322f6eb1cfb865b58521c5351a21e01d9c768cb0dbcb8831a0ab2446c738"
+        },
+        {
+          "name": "result.json",
+          "sha256": "1483d218e00a17a36ae1d4dcc5e2d00163e0605c89d5b7623a908a2731d886a3"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-12-01T21:01:26Z",
+      "databaseId": 46744236291,
+      "event": "schedule",
+      "headSha": "c30c26b3fe9cd1b34825821cbbb7165db786b034",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6630,
+          "count": 7548,
+          "percent": 87.838
+        },
+        "control": {
+          "covered": 23601,
+          "count": 32316,
+          "percent": 73.032
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15733,
+          "count": 16642,
+          "percent": 94.538
+        },
+        "plugin-host": {
+          "covered": 7533,
+          "count": 11997,
+          "percent": 62.791
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6824,
+          "count": 7421,
+          "percent": 91.955
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9854,
+          "count": 13663,
+          "percent": 72.122
+        },
+        "shell": {
+          "covered": 7928,
+          "count": 12123,
+          "percent": 65.396
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13860,
+          "covered": 10211,
+          "skipped": 0,
+          "pct": 73.67
+        },
+        "statements": {
+          "total": 16292,
+          "covered": 11723,
+          "skipped": 0,
+          "pct": 71.95
+        },
+        "functions": {
+          "total": 4606,
+          "covered": 3215,
+          "skipped": 0,
+          "pct": 69.8
+        },
+        "branches": {
+          "total": 14520,
+          "covered": 10021,
+          "skipped": 0,
+          "pct": 69.01
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 452,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1539,
+        "warmUiReadyMs": 1999
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "0cc329b416f4859f27a30887f662b104bf77658debe1e67ad3d115d7606b5e46"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "0c457688c1738001022be726b6841505fb1cc52a9bca4c21dc4b5bc334230def"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "973359122519d95aeffe35f68d492f0c72c9b546e8c394392192fd61f2d64d6c"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "5135ac50379f75ff19a0e314d78b40bd1ff325caf61a08a59b534e16bc25cc9e"
+        },
+        {
+          "name": "result.json",
+          "sha256": "b200523d863c2f1a35a947316f7298d44c124245ba327efd79d0105c652a0563"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-30T13:37:35Z",
+      "databaseId": 46430293701,
+      "event": "schedule",
+      "headSha": "ffd7e2f3200e5f6e976e4a3c972e6f1709dd26ca",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6630,
+          "count": 7548,
+          "percent": 87.838
+        },
+        "control": {
+          "covered": 23601,
+          "count": 32313,
+          "percent": 73.039
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15730,
+          "count": 16642,
+          "percent": 94.52
+        },
+        "plugin-host": {
+          "covered": 7533,
+          "count": 11997,
+          "percent": 62.791
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6824,
+          "count": 7421,
+          "percent": 91.955
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9728,
+          "count": 13535,
+          "percent": 71.873
+        },
+        "shell": {
+          "covered": 7512,
+          "count": 11387,
+          "percent": 65.97
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13730,
+          "covered": 10089,
+          "skipped": 0,
+          "pct": 73.48
+        },
+        "statements": {
+          "total": 16140,
+          "covered": 11584,
+          "skipped": 0,
+          "pct": 71.77
+        },
+        "functions": {
+          "total": 4571,
+          "covered": 3187,
+          "skipped": 0,
+          "pct": 69.72
+        },
+        "branches": {
+          "total": 14351,
+          "covered": 9868,
+          "skipped": 0,
+          "pct": 68.76
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 5427,
+      "packagedMetrics": {
+        "coldUiReadyMs": 979,
+        "warmUiReadyMs": 1579
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "cc2b9822cc44a0ffb55c807735592153a74c6214d806075c9b3582f0a784d446"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "f71d4aeed9b162a7c00f16a46fbe3ed5d9f0bde4dab48e2b6f8e5478f5eccc47"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "2308d0a8b8aa0367506c34419834b4d84b99894949cbc2870844bc63b67aa64b"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "7477d9aa166b8d03b35b83332d4322b2c8b4ae669a0db3b158c55d12b511e2c1"
+        },
+        {
+          "name": "result.json",
+          "sha256": "a75e6f64adca6488dc901ba357de95edb60c17a46fe1e4bb139eabc91d81d5d5"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-29T11:54:41Z",
+      "databaseId": 46259553112,
+      "event": "schedule",
+      "headSha": "08dc5da3cb6c1ba6e78f716aebf9df52f3801673",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6630,
+          "count": 7548,
+          "percent": 87.838
+        },
+        "control": {
+          "covered": 23601,
+          "count": 32313,
+          "percent": 73.039
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15733,
+          "count": 16642,
+          "percent": 94.538
+        },
+        "plugin-host": {
+          "covered": 7541,
+          "count": 11997,
+          "percent": 62.857
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6824,
+          "count": 7421,
+          "percent": 91.955
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9728,
+          "count": 13535,
+          "percent": 71.873
+        },
+        "shell": {
+          "covered": 7502,
+          "count": 11369,
+          "percent": 65.986
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13626,
+          "covered": 10040,
+          "skipped": 0,
+          "pct": 73.68
+        },
+        "statements": {
+          "total": 16025,
+          "covered": 11542,
+          "skipped": 0,
+          "pct": 72.02
+        },
+        "functions": {
+          "total": 4543,
+          "covered": 3184,
+          "skipped": 0,
+          "pct": 70.08
+        },
+        "branches": {
+          "total": 14234,
+          "covered": 9809,
+          "skipped": 0,
+          "pct": 68.91
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 430,
+      "packagedMetrics": {
+        "coldUiReadyMs": 898,
+        "warmUiReadyMs": 1214
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "7bd4945b9ec12eae2d7c6a4fce6dec6a4b0f6e6e47f254e9d864cdd931e19253"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "beba550d65ebd9a19aa55b3ec413ad46aba9ce9c17ef63fba5f2e708eecfe539"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "d3ecb35ea562fe80f0cf4de717023f0ea14b95b614f32dd1f255ec1c9ce18115"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "697f0f48c8c86c75311f58aa17ccd3d06fcd72e0da1d780fd731c2be57c61609"
+        },
+        {
+          "name": "result.json",
+          "sha256": "77f9dd6afdaa7c980100725697fa60f7202a1ca220b8a402ffac9fbf787af004"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-28T11:43:16Z",
+      "databaseId": 46141203497,
+      "event": "schedule",
+      "headSha": "a48e76d28e286ca2e11e8261a3cad4a1499f2fb6",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6630,
+          "count": 7548,
+          "percent": 87.838
+        },
+        "control": {
+          "covered": 23334,
+          "count": 32044,
+          "percent": 72.819
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15689,
+          "count": 16597,
+          "percent": 94.529
+        },
+        "plugin-host": {
+          "covered": 7535,
+          "count": 11997,
+          "percent": 62.807
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6504,
+          "count": 7056,
+          "percent": 92.177
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9728,
+          "count": 13535,
+          "percent": 71.873
+        },
+        "shell": {
+          "covered": 7499,
+          "count": 11369,
+          "percent": 65.96
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13607,
+          "covered": 10027,
+          "skipped": 0,
+          "pct": 73.69
+        },
+        "statements": {
+          "total": 16007,
+          "covered": 11524,
+          "skipped": 0,
+          "pct": 71.99
+        },
+        "functions": {
+          "total": 4538,
+          "covered": 3176,
+          "skipped": 0,
+          "pct": 69.98
+        },
+        "branches": {
+          "total": 14197,
+          "covered": 9786,
+          "skipped": 0,
+          "pct": 68.93
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 438,
+      "packagedMetrics": {
+        "coldUiReadyMs": 811,
+        "warmUiReadyMs": 1210
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "05c14ab14059dd6aaf1a3d577233841993f23ca7b4a36748db5cf0a51d059cbe"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "4a5b31822db1fb41ce17b59781488ffe7615cb5260064fc6b64c957be9382942"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "1404c8eb3b07940e096375f863d983d23334b3aa7b5211712b03a3610d82bbd6"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "c5e650fe012470ae4599fe02c307310655353834057302f31cccb5884d80bc7f"
+        },
+        {
+          "name": "result.json",
+          "sha256": "bc75a5b365c0e652d1c20a7100f6c3dd0f5b619df9d9b1d170f408c595cbf681"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-27T12:16:53Z",
+      "databaseId": 45997319749,
+      "event": "schedule",
+      "headSha": "9931bb42159ad001cf71a5692c55b3e8009274b4",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6512,
+          "count": 7430,
+          "percent": 87.645
+        },
+        "control": {
+          "covered": 23182,
+          "count": 31884,
+          "percent": 72.707
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15686,
+          "count": 16597,
+          "percent": 94.511
+        },
+        "plugin-host": {
+          "covered": 7533,
+          "count": 11997,
+          "percent": 62.791
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6449,
+          "count": 7000,
+          "percent": 92.129
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9581,
+          "count": 13368,
+          "percent": 71.671
+        },
+        "shell": {
+          "covered": 7495,
+          "count": 11364,
+          "percent": 65.954
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13586,
+          "covered": 10007,
+          "skipped": 0,
+          "pct": 73.65
+        },
+        "statements": {
+          "total": 15982,
+          "covered": 11498,
+          "skipped": 0,
+          "pct": 71.94
+        },
+        "functions": {
+          "total": 4534,
+          "covered": 3172,
+          "skipped": 0,
+          "pct": 69.96
+        },
+        "branches": {
+          "total": 14193,
+          "covered": 9750,
+          "skipped": 0,
+          "pct": 68.69
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 410,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1386,
+        "warmUiReadyMs": 1890
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "965c8da7ba2d53a325b15a41b187e3ee9aac44473e9f0d63bba7b29df490273d"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "0569d423c2006174d3fbc717867d29ddc5eaa5f34697870d1b9d4ffb993b74d6"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "a0f4b58044ad71b86b34a1052a143160f78b6d8119d71e76eb2809a80b96413d"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "191a78247084ae17dd3ba0946db52ae0eae1d61ebfd9cde5f916983fc854cc36"
+        },
+        {
+          "name": "result.json",
+          "sha256": "111491c4a6cf6c2891cbf2918cf02f6239785aeb8661c48c265c9e77b284a97a"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-26T12:31:07Z",
+      "databaseId": 45820390010,
+      "event": "schedule",
+      "headSha": "2002d773440465324a56a3c9e4a159748e5b633c",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6512,
+          "count": 7430,
+          "percent": 87.645
+        },
+        "control": {
+          "covered": 23181,
+          "count": 31884,
+          "percent": 72.704
+        },
+        "domain": {
+          "covered": 3993,
+          "count": 4223,
+          "percent": 94.554
+        },
+        "driver-helper": {
+          "covered": 1218,
+          "count": 1789,
+          "percent": 68.083
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15686,
+          "count": 16597,
+          "percent": 94.511
+        },
+        "plugin-host": {
+          "covered": 7533,
+          "count": 11997,
+          "percent": 62.791
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6449,
+          "count": 7000,
+          "percent": 92.129
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9583,
+          "count": 13368,
+          "percent": 71.686
+        },
+        "shell": {
+          "covered": 7498,
+          "count": 11364,
+          "percent": 65.98
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13586,
+          "covered": 10007,
+          "skipped": 0,
+          "pct": 73.65
+        },
+        "statements": {
+          "total": 15982,
+          "covered": 11499,
+          "skipped": 0,
+          "pct": 71.94
+        },
+        "functions": {
+          "total": 4534,
+          "covered": 3172,
+          "skipped": 0,
+          "pct": 69.96
+        },
+        "branches": {
+          "total": 14193,
+          "covered": 9752,
+          "skipped": 0,
+          "pct": 68.7
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 602,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1475,
+        "warmUiReadyMs": 1904
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "457457ae5f0f2f9a80bec2627aa5b1eccc9dd60e6a7560d8813d47a888ee9f4e"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "c4ccc5894eddd87071d215e04852a8d38f4bc009827ce76cd4432e93f4cb300c"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "526a2be49c6392aa68f5e2fe36de6a7526d291da21550911cfcf79016d40be1e"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "732e90b96fc13e07e666e713a25a242c8c495393519dc70a681dacb25d528eff"
+        },
+        {
+          "name": "result.json",
+          "sha256": "0ebc45cd003a9b44d3a4bea87fe77e6886cd6879f1ded90540cdc651163e4ab5"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-25T12:52:39Z",
+      "databaseId": 45617979503,
+      "event": "schedule",
+      "headSha": "4d62a1eac6ed0e078e26f786e516039fc4c95e15",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 6512,
+          "count": 7430,
+          "percent": 87.645
+        },
+        "control": {
+          "covered": 23148,
+          "count": 31850,
+          "percent": 72.678
+        },
+        "domain": {
+          "covered": 3954,
+          "count": 4184,
+          "percent": 94.503
+        },
+        "driver-helper": {
+          "covered": 1179,
+          "count": 1745,
+          "percent": 67.564
+        },
+        "dsp": {
+          "covered": 5898,
+          "count": 6162,
+          "percent": 95.716
+        },
+        "engine": {
+          "covered": 15686,
+          "count": 16597,
+          "percent": 94.511
+        },
+        "plugin-host": {
+          "covered": 7533,
+          "count": 11997,
+          "percent": 62.791
+        },
+        "protocol": {
+          "covered": 1072,
+          "count": 1094,
+          "percent": 97.989
+        },
+        "recording": {
+          "covered": 3388,
+          "count": 3700,
+          "percent": 91.568
+        },
+        "storage": {
+          "covered": 6449,
+          "count": 7000,
+          "percent": 92.129
+        },
+        "transport": {
+          "covered": 2332,
+          "count": 2507,
+          "percent": 93.02
+        },
+        "windows-audio": {
+          "covered": 9588,
+          "count": 13373,
+          "percent": 71.697
+        },
+        "shell": {
+          "covered": 6408,
+          "count": 10260,
+          "percent": 62.456
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13583,
+          "covered": 10004,
+          "skipped": 0,
+          "pct": 73.65
+        },
+        "statements": {
+          "total": 15979,
+          "covered": 11495,
+          "skipped": 0,
+          "pct": 71.93
+        },
+        "functions": {
+          "total": 4533,
+          "covered": 3171,
+          "skipped": 0,
+          "pct": 69.95
+        },
+        "branches": {
+          "total": 14191,
+          "covered": 9748,
+          "skipped": 0,
+          "pct": 68.69
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 449,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1305,
+        "warmUiReadyMs": 1841
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "c4a453d238cbc2a7a020a531d51ea2bb35595d8d28bbe684aa73c4ef50a15e6d"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "c2c64fd20c8cc4ddcfa0127a421504f8003d3e7a6dea15960eaffec05ae3c958"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "a183f260a3a0c78f29908654a39c7cbf6a67f4b5700c9a108d393508c2f74c14"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "3f0b50e889f2f21c8db699bef9f785c1d86175920ca1c7aa8575cd389d1c5c91"
+        },
+        {
+          "name": "result.json",
+          "sha256": "72e99dbd32fa69ea12ec7531155c66ec173af4bbc42c0f9079ea9b1fede716e6"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-24T13:41:30Z",
+      "databaseId": 45406044566,
+      "event": "schedule",
+      "headSha": "0fb41911bbbc850bc14e26dbcfde1ff72edd0b08",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 5774,
+          "count": 6590,
+          "percent": 87.618
+        },
+        "control": {
+          "covered": 21657,
+          "count": 30948,
+          "percent": 69.979
+        },
+        "domain": {
+          "covered": 3797,
+          "count": 4118,
+          "percent": 92.205
+        },
+        "driver-helper": {
+          "covered": 1179,
+          "count": 1745,
+          "percent": 67.564
+        },
+        "dsp": {
+          "covered": 5715,
+          "count": 5978,
+          "percent": 95.601
+        },
+        "engine": {
+          "covered": 15611,
+          "count": 16544,
+          "percent": 94.36
+        },
+        "plugin-host": {
+          "covered": 7401,
+          "count": 11889,
+          "percent": 62.251
+        },
+        "protocol": {
+          "covered": 1051,
+          "count": 1094,
+          "percent": 96.069
+        },
+        "recording": {
+          "covered": 3329,
+          "count": 3665,
+          "percent": 90.832
+        },
+        "storage": {
+          "covered": 6319,
+          "count": 6889,
+          "percent": 91.726
+        },
+        "transport": {
+          "covered": 2159,
+          "count": 2388,
+          "percent": 90.41
+        },
+        "windows-audio": {
+          "covered": 9586,
+          "count": 13373,
+          "percent": 71.682
+        },
+        "shell": {
+          "covered": 5532,
+          "count": 9311,
+          "percent": 59.414
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13549,
+          "covered": 9968,
+          "skipped": 0,
+          "pct": 73.57
+        },
+        "statements": {
+          "total": 15950,
+          "covered": 11461,
+          "skipped": 0,
+          "pct": 71.85
+        },
+        "functions": {
+          "total": 4516,
+          "covered": 3156,
+          "skipped": 0,
+          "pct": 69.88
+        },
+        "branches": {
+          "total": 14147,
+          "covered": 9677,
+          "skipped": 0,
+          "pct": 68.4
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 433,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1563,
+        "warmUiReadyMs": 1917
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "f4f9e0d237cc21078207da50adb370278813cbad4974d5e03a34d657f79222a9"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "abfaf6c369f21a8b78fe2b3f6844644bc4d3c102043eaa29dfdd0e58ba0422eb"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "afdbf604c85a39ffd4e88741e92b1473fecab46cf28c5475f43cbafc47bb2c29"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "461e913c5a9dafe2eb688b4f92a4eb57dc9de6d727407fdc927f830b9c290408"
+        },
+        {
+          "name": "result.json",
+          "sha256": "6a974a02c63ea4a394f6a6f56508d87c17399bd1ecdcbccf1654a885abbfc652"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-21T10:59:23Z",
+      "databaseId": 44896903266,
+      "event": "schedule",
+      "headSha": "a4e92bb05482a16e3eef6ffefaf5ad9083b7e467",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 5411,
+          "count": 6212,
+          "percent": 87.106
+        },
+        "control": {
+          "covered": 21046,
+          "count": 30465,
+          "percent": 69.083
+        },
+        "domain": {
+          "covered": 3761,
+          "count": 4080,
+          "percent": 92.181
+        },
+        "driver-helper": {
+          "covered": 1179,
+          "count": 1745,
+          "percent": 67.564
+        },
+        "dsp": {
+          "covered": 5715,
+          "count": 5978,
+          "percent": 95.601
+        },
+        "engine": {
+          "covered": 15611,
+          "count": 16544,
+          "percent": 94.36
+        },
+        "plugin-host": {
+          "covered": 7403,
+          "count": 11889,
+          "percent": 62.268
+        },
+        "protocol": {
+          "covered": 1029,
+          "count": 1072,
+          "percent": 95.989
+        },
+        "recording": {
+          "covered": 3329,
+          "count": 3665,
+          "percent": 90.832
+        },
+        "storage": {
+          "covered": 6319,
+          "count": 6889,
+          "percent": 91.726
+        },
+        "transport": {
+          "covered": 2060,
+          "count": 2279,
+          "percent": 90.391
+        },
+        "windows-audio": {
+          "covered": 9588,
+          "count": 13373,
+          "percent": 71.697
+        },
+        "shell": {
+          "covered": 5262,
+          "count": 9033,
+          "percent": 58.253
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13465,
+          "covered": 9867,
+          "skipped": 0,
+          "pct": 73.27
+        },
+        "statements": {
+          "total": 15853,
+          "covered": 11346,
+          "skipped": 0,
+          "pct": 71.57
+        },
+        "functions": {
+          "total": 4503,
+          "covered": 3129,
+          "skipped": 0,
+          "pct": 69.48
+        },
+        "branches": {
+          "total": 14038,
+          "covered": 9565,
+          "skipped": 0,
+          "pct": 68.13
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 523,
+      "packagedMetrics": {
+        "coldUiReadyMs": 1551,
+        "warmUiReadyMs": 1939
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "4b67de1673576c7bea8cbb129bf7b727d83b5b23290e2e980782b826750131d0"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "6c9b9d5a2d1d452969699f6fdfd9957a45a78862b97354f97a51f874e8ba4ee1"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "5368876de72743333de315d7e470976d269663ab17ed987b27cd7475c674a3f5"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "99473f39f7f1dabdb2af6d063c534c1d4491125aa8418182d553f6c306396307"
+        },
+        {
+          "name": "result.json",
+          "sha256": "b9b95601ebdcfffdb15067d558679dd6ba1c79e25a6c5a753a40046f6f62a063"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-20T11:37:31Z",
+      "databaseId": 44729124895,
+      "event": "schedule",
+      "headSha": "a4e92bb05482a16e3eef6ffefaf5ad9083b7e467",
+      "complete": true,
+      "modules": {
+        "cli": {
+          "covered": 5411,
+          "count": 6212,
+          "percent": 87.106
+        },
+        "control": {
+          "covered": 21046,
+          "count": 30465,
+          "percent": 69.083
+        },
+        "domain": {
+          "covered": 3761,
+          "count": 4080,
+          "percent": 92.181
+        },
+        "driver-helper": {
+          "covered": 1179,
+          "count": 1745,
+          "percent": 67.564
+        },
+        "dsp": {
+          "covered": 5715,
+          "count": 5978,
+          "percent": 95.601
+        },
+        "engine": {
+          "covered": 15611,
+          "count": 16544,
+          "percent": 94.36
+        },
+        "plugin-host": {
+          "covered": 7402,
+          "count": 11889,
+          "percent": 62.259
+        },
+        "protocol": {
+          "covered": 1029,
+          "count": 1072,
+          "percent": 95.989
+        },
+        "recording": {
+          "covered": 3329,
+          "count": 3665,
+          "percent": 90.832
+        },
+        "storage": {
+          "covered": 6319,
+          "count": 6889,
+          "percent": 91.726
+        },
+        "transport": {
+          "covered": 2060,
+          "count": 2279,
+          "percent": 90.391
+        },
+        "windows-audio": {
+          "covered": 9588,
+          "count": 13373,
+          "percent": 71.697
+        },
+        "shell": {
+          "covered": 5267,
+          "count": 9033,
+          "percent": 58.308
+        }
+      },
+      "ui": {
+        "lines": {
+          "total": 13465,
+          "covered": 9867,
+          "skipped": 0,
+          "pct": 73.27
+        },
+        "statements": {
+          "total": 15853,
+          "covered": 11348,
+          "skipped": 0,
+          "pct": 71.58
+        },
+        "functions": {
+          "total": 4503,
+          "covered": 3129,
+          "skipped": 0,
+          "pct": 69.48
+        },
+        "branches": {
+          "total": 14038,
+          "covered": 9566,
+          "skipped": 0,
+          "pct": 68.14
+        },
+        "branchesTrue": {
+          "total": 0,
+          "covered": 0,
+          "skipped": 0,
+          "pct": 100
+        }
+      },
+      "backendReadyMs": 491,
+      "packagedMetrics": {
+        "coldUiReadyMs": 824,
+        "warmUiReadyMs": 1251
+      },
+      "inputs": [
+        {
+          "name": "rust-workspace.json",
+          "sha256": "b7e8933dac568fcf3b3b71f24822b30c2cbe95d7c8bef248c793979501e218c2"
+        },
+        {
+          "name": "rust-shell.json",
+          "sha256": "15a42cb10a74930bf0f180216c4d4557efb43703b220aa57824d3871384cf2d1"
+        },
+        {
+          "name": "coverage-summary.json",
+          "sha256": "3af8d14540d14a7c734b0d9615c5ef166b2855c540e4ffead97a05c602a7a609"
+        },
+        {
+          "name": "startup.env",
+          "sha256": "db127340a584ec1bf46e62c84be746aed4884fdc0ebbaa3d4848d66055b6429e"
+        },
+        {
+          "name": "result.json",
+          "sha256": "722acd416474c9247fb866379150a8f46cecfa58c1d6c7839fa70b775707e709"
+        }
+      ]
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-19T11:38:08Z",
+      "databaseId": 44516582590,
+      "event": "schedule",
+      "headSha": "33cdf58d4f577258e9d372c58ac5d7d3230f30f4",
+      "complete": false
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-18T11:40:01Z",
+      "databaseId": 44296751803,
+      "event": "schedule",
+      "headSha": "33cdf58d4f577258e9d372c58ac5d7d3230f30f4",
+      "complete": false
+    },
+    {
+      "conclusion": "success",
+      "createdAt": "2026-11-17T11:50:18Z",
+      "databaseId": 44077588397,
+      "event": "schedule",
+      "headSha": "33cdf58d4f577258e9d372c58ac5d7d3230f30f4",
+      "complete": false
+    }
+  ]
+}
