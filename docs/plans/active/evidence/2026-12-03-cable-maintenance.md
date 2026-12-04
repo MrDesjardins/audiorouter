@@ -1,7 +1,7 @@
 # Cable routes around a driver change (decision 6), December 3
 
 Requirements: VDEV-09, spec 17 §7.2, AUTO-18, owner decision 6
-(2026-12-03). Plan: [active plan](../current.md#cable-routes-around-a-driver-change-decision-6-2026-12-03).
+(2026-12-03). Plan: [plan history](../../archived/2026-12-04-active-plan-history.md#cable-routes-around-a-driver-change-decision-6-2026-12-03).
 Before: [update attribution](2026-12-03-driver-update-attribution.md). VM:
 AR-DriverTest, fresh `04-signed-in` restore, VirtualBox under NEM, WSL on.
 VM timing is indicative only; nothing here is hardware evidence.

@@ -1,0 +1,610 @@
+{
+  "collectedUtc": "2026-12-04",
+  "requirements": [
+    "ENG-02",
+    "ENG-03",
+    "ENG-04"
+  ],
+  "status": "Tier A approved and enabled 2026-12-04; Tier B recorded but not enforced",
+  "decision": {
+    "date": "2026-12-04",
+    "answer": "Tier A",
+    "enforced": "modules and ui",
+    "held": "candidates",
+    "implementation": "tools/quality/coverage-floors.json + coverage-floor.mjs in the nightly Coverage summary step"
+  },
+  "question": "May conservative line-coverage floors for stable modules be added to the nightly report, and at the values below?",
+  "rule": {
+    "window": "the eight most recent complete scheduled rows (2026-11-26 through 2026-12-04)",
+    "floor": "whole percent of (minimum percentage in the window minus 1.0 point)",
+    "rationale": "no retained row in the window can fail; 1.0 point absorbs the sub-0.1 same-SHA variation plus new untested lines; the floor is a one-way ratchet",
+    "lowering": "a floor is lowered only by a reviewed change to the checked-in floor table, never automatically",
+    "notA": "line coverage is not negative-path, sequence, concurrency or hardware evidence"
+  },
+  "sources": {
+    "retainedRawArtifactRows": 12,
+    "olderDocumentedRows": 2,
+    "totalDocumentedRows": 14,
+    "distinctCommits": 12,
+    "rawSnapshots": [
+      "2026-12-03-nightly-reliability.json",
+      "2026-12-04-nightly-continuation.json"
+    ],
+    "olderRowSource": "2026-11-24-q5-coverage-baselines.md (commit 33cdf58d; raw artifacts expired, not re-read)"
+  },
+  "windowRows": [
+    {
+      "run": 45820390010,
+      "sha": "2002d773",
+      "date": "2026-11-26T12:31:07Z"
+    },
+    {
+      "run": 45997319749,
+      "sha": "9931bb42",
+      "date": "2026-11-27T12:16:53Z"
+    },
+    {
+      "run": 46141203497,
+      "sha": "a48e76d2",
+      "date": "2026-11-28T11:43:16Z"
+    },
+    {
+      "run": 46259553112,
+      "sha": "08dc5da3",
+      "date": "2026-11-29T11:54:41Z"
+    },
+    {
+      "run": 46430293701,
+      "sha": "ffd7e2f3",
+      "date": "2026-11-30T13:37:35Z"
+    },
+    {
+      "run": 46744236291,
+      "sha": "c30c26b3",
+      "date": "2026-12-01T21:01:26Z"
+    },
+    {
+      "run": 47017988713,
+      "sha": "d27a2cd7",
+      "date": "2026-12-03T02:13:36Z"
+    },
+    {
+      "run": 47265140071,
+      "sha": "09159383",
+      "date": "2026-12-04T04:14:53Z"
+    }
+  ],
+  "modules": {
+    "cli": {
+      "coveredRange": {
+        "min": 5411,
+        "max": 6630,
+        "spread": 1219
+      },
+      "countRange": {
+        "min": 6212,
+        "max": 7548,
+        "spread": 1336
+      },
+      "allRowsPct": {
+        "min": 87.106,
+        "max": 87.838,
+        "spread": 0.732
+      },
+      "windowPct": {
+        "min": 87.645,
+        "max": 87.838,
+        "spread": 0.193
+      },
+      "distinctCounts": [
+        6212,
+        6590,
+        7430,
+        7548
+      ],
+      "proposedFloor": 86,
+      "headroom": 1.645,
+      "tier": "B - record candidate, enable after one more stable era"
+    },
+    "control": {
+      "coveredRange": {
+        "min": 21046,
+        "max": 23608,
+        "spread": 2562
+      },
+      "countRange": {
+        "min": 30465,
+        "max": 32326,
+        "spread": 1861
+      },
+      "allRowsPct": {
+        "min": 69.083,
+        "max": 73.039,
+        "spread": 3.956
+      },
+      "windowPct": {
+        "min": 72.704,
+        "max": 73.039,
+        "spread": 0.335
+      },
+      "distinctCounts": [
+        30465,
+        30948,
+        31850,
+        31884,
+        32044,
+        32313,
+        32316,
+        32326
+      ],
+      "proposedFloor": 71,
+      "headroom": 1.704,
+      "tier": "B - record candidate, enable after one more stable era"
+    },
+    "domain": {
+      "coveredRange": {
+        "min": 3761,
+        "max": 3993,
+        "spread": 232
+      },
+      "countRange": {
+        "min": 4080,
+        "max": 4223,
+        "spread": 143
+      },
+      "allRowsPct": {
+        "min": 92.181,
+        "max": 94.554,
+        "spread": 2.373
+      },
+      "windowPct": {
+        "min": 94.554,
+        "max": 94.554,
+        "spread": 0
+      },
+      "distinctCounts": [
+        4080,
+        4118,
+        4184,
+        4223
+      ],
+      "proposedFloor": 93,
+      "headroom": 1.554,
+      "tier": "A - recommend enabling now"
+    },
+    "driver-helper": {
+      "coveredRange": {
+        "min": 1179,
+        "max": 1218,
+        "spread": 39
+      },
+      "countRange": {
+        "min": 1745,
+        "max": 1789,
+        "spread": 44
+      },
+      "allRowsPct": {
+        "min": 67.564,
+        "max": 68.083,
+        "spread": 0.519
+      },
+      "windowPct": {
+        "min": 68.083,
+        "max": 68.083,
+        "spread": 0
+      },
+      "distinctCounts": [
+        1745,
+        1789
+      ],
+      "proposedFloor": 67,
+      "headroom": 1.083,
+      "tier": "A - recommend enabling now"
+    },
+    "dsp": {
+      "coveredRange": {
+        "min": 5715,
+        "max": 5898,
+        "spread": 183
+      },
+      "countRange": {
+        "min": 5978,
+        "max": 6162,
+        "spread": 184
+      },
+      "allRowsPct": {
+        "min": 95.601,
+        "max": 95.716,
+        "spread": 0.115
+      },
+      "windowPct": {
+        "min": 95.716,
+        "max": 95.716,
+        "spread": 0
+      },
+      "distinctCounts": [
+        5978,
+        6162
+      ],
+      "proposedFloor": 94,
+      "headroom": 1.716,
+      "tier": "A - recommend enabling now"
+    },
+    "engine": {
+      "coveredRange": {
+        "min": 15611,
+        "max": 15733,
+        "spread": 122
+      },
+      "countRange": {
+        "min": 16544,
+        "max": 16642,
+        "spread": 98
+      },
+      "allRowsPct": {
+        "min": 94.36,
+        "max": 94.538,
+        "spread": 0.178
+      },
+      "windowPct": {
+        "min": 94.511,
+        "max": 94.538,
+        "spread": 0.027
+      },
+      "distinctCounts": [
+        16544,
+        16597,
+        16642
+      ],
+      "proposedFloor": 93,
+      "headroom": 1.511,
+      "tier": "A - recommend enabling now"
+    },
+    "plugin-host": {
+      "coveredRange": {
+        "min": 7401,
+        "max": 7541,
+        "spread": 140
+      },
+      "countRange": {
+        "min": 11889,
+        "max": 11997,
+        "spread": 108
+      },
+      "allRowsPct": {
+        "min": 62.251,
+        "max": 62.857,
+        "spread": 0.606
+      },
+      "windowPct": {
+        "min": 62.791,
+        "max": 62.857,
+        "spread": 0.066
+      },
+      "distinctCounts": [
+        11889,
+        11997
+      ],
+      "proposedFloor": 61,
+      "headroom": 1.791,
+      "tier": "A - recommend enabling now"
+    },
+    "protocol": {
+      "coveredRange": {
+        "min": 1029,
+        "max": 1072,
+        "spread": 43
+      },
+      "countRange": {
+        "min": 1072,
+        "max": 1094,
+        "spread": 22
+      },
+      "allRowsPct": {
+        "min": 95.989,
+        "max": 97.989,
+        "spread": 2
+      },
+      "windowPct": {
+        "min": 97.989,
+        "max": 97.989,
+        "spread": 0
+      },
+      "distinctCounts": [
+        1072,
+        1094
+      ],
+      "proposedFloor": 96,
+      "headroom": 1.989,
+      "tier": "A - recommend enabling now"
+    },
+    "recording": {
+      "coveredRange": {
+        "min": 3329,
+        "max": 3388,
+        "spread": 59
+      },
+      "countRange": {
+        "min": 3665,
+        "max": 3700,
+        "spread": 35
+      },
+      "allRowsPct": {
+        "min": 90.832,
+        "max": 91.568,
+        "spread": 0.736
+      },
+      "windowPct": {
+        "min": 91.568,
+        "max": 91.568,
+        "spread": 0
+      },
+      "distinctCounts": [
+        3665,
+        3700
+      ],
+      "proposedFloor": 90,
+      "headroom": 1.568,
+      "tier": "A - recommend enabling now"
+    },
+    "shell": {
+      "coveredRange": {
+        "min": 5262,
+        "max": 7997,
+        "spread": 2735
+      },
+      "countRange": {
+        "min": 9033,
+        "max": 12204,
+        "spread": 3171
+      },
+      "allRowsPct": {
+        "min": 58.253,
+        "max": 65.986,
+        "spread": 7.733
+      },
+      "windowPct": {
+        "min": 65.38,
+        "max": 65.986,
+        "spread": 0.606
+      },
+      "distinctCounts": [
+        9033,
+        9311,
+        10260,
+        11364,
+        11369,
+        11387,
+        12123,
+        12204
+      ],
+      "proposedFloor": 64,
+      "headroom": 1.38,
+      "tier": "B - record candidate, enable after one more stable era"
+    },
+    "storage": {
+      "coveredRange": {
+        "min": 6319,
+        "max": 6824,
+        "spread": 505
+      },
+      "countRange": {
+        "min": 6889,
+        "max": 7421,
+        "spread": 532
+      },
+      "allRowsPct": {
+        "min": 91.726,
+        "max": 92.177,
+        "spread": 0.451
+      },
+      "windowPct": {
+        "min": 91.955,
+        "max": 92.177,
+        "spread": 0.222
+      },
+      "distinctCounts": [
+        6889,
+        7000,
+        7056,
+        7421
+      ],
+      "proposedFloor": 90,
+      "headroom": 1.955,
+      "tier": "A - recommend enabling now"
+    },
+    "transport": {
+      "coveredRange": {
+        "min": 2060,
+        "max": 2333,
+        "spread": 273
+      },
+      "countRange": {
+        "min": 2279,
+        "max": 2507,
+        "spread": 228
+      },
+      "allRowsPct": {
+        "min": 90.391,
+        "max": 93.059,
+        "spread": 2.668
+      },
+      "windowPct": {
+        "min": 93.02,
+        "max": 93.059,
+        "spread": 0.039
+      },
+      "distinctCounts": [
+        2279,
+        2388,
+        2507
+      ],
+      "proposedFloor": 92,
+      "headroom": 1.02,
+      "tier": "B - record candidate, enable after one more stable era"
+    },
+    "windows-audio": {
+      "coveredRange": {
+        "min": 9581,
+        "max": 9918,
+        "spread": 337
+      },
+      "countRange": {
+        "min": 13368,
+        "max": 13725,
+        "spread": 357
+      },
+      "allRowsPct": {
+        "min": 71.671,
+        "max": 72.262,
+        "spread": 0.591
+      },
+      "windowPct": {
+        "min": 71.671,
+        "max": 72.262,
+        "spread": 0.591
+      },
+      "distinctCounts": [
+        13368,
+        13373,
+        13535,
+        13663,
+        13684,
+        13725
+      ],
+      "proposedFloor": 70,
+      "headroom": 1.671,
+      "tier": "A - recommend enabling now"
+    }
+  },
+  "ui": {
+    "lines": {
+      "totalRange": {
+        "min": 13465,
+        "max": 13869,
+        "spread": 404
+      },
+      "allRowsPct": {
+        "min": 73.27,
+        "max": 73.7,
+        "spread": 0.43
+      },
+      "windowPct": {
+        "min": 73.48,
+        "max": 73.7,
+        "spread": 0.22
+      },
+      "proposedFloor": 72,
+      "headroom": 1.48,
+      "tier": "A - recommend enabling now"
+    },
+    "statements": {
+      "totalRange": {
+        "min": 15853,
+        "max": 16306,
+        "spread": 453
+      },
+      "allRowsPct": {
+        "min": 71.57,
+        "max": 72.02,
+        "spread": 0.45
+      },
+      "windowPct": {
+        "min": 71.77,
+        "max": 72.02,
+        "spread": 0.25
+      },
+      "proposedFloor": 70,
+      "headroom": 1.77,
+      "tier": "A - recommend enabling now"
+    },
+    "functions": {
+      "totalRange": {
+        "min": 4503,
+        "max": 4612,
+        "spread": 109
+      },
+      "allRowsPct": {
+        "min": 69.48,
+        "max": 70.08,
+        "spread": 0.6
+      },
+      "windowPct": {
+        "min": 69.72,
+        "max": 70.08,
+        "spread": 0.36
+      },
+      "proposedFloor": 68,
+      "headroom": 1.72,
+      "tier": "A - recommend enabling now"
+    },
+    "branches": {
+      "totalRange": {
+        "min": 14038,
+        "max": 14533,
+        "spread": 495
+      },
+      "allRowsPct": {
+        "min": 68.13,
+        "max": 69.03,
+        "spread": 0.9
+      },
+      "windowPct": {
+        "min": 68.69,
+        "max": 69.03,
+        "spread": 0.34
+      },
+      "proposedFloor": 67,
+      "headroom": 1.69,
+      "tier": "A - recommend enabling now"
+    }
+  },
+  "deferred": [
+    "cli",
+    "control",
+    "shell",
+    "transport"
+  ],
+  "sameCommitReproducibility": {
+    "sha": "a4e92bb05482a16e3eef6ffefaf5ad9083b7e467",
+    "runs": [
+      44729124895,
+      44896903266
+    ],
+    "maxModulePctDelta": 0.055,
+    "maxUiPctDelta": 0.01,
+    "moduleDeltas": {
+      "cli": 0,
+      "control": 0,
+      "domain": 0,
+      "driver-helper": 0,
+      "dsp": 0,
+      "engine": 0,
+      "plugin-host": 0.009,
+      "protocol": 0,
+      "recording": 0,
+      "shell": 0.055,
+      "storage": 0,
+      "transport": 0,
+      "windows-audio": 0
+    },
+    "uiDeltas": {
+      "lines": 0,
+      "statements": 0.01,
+      "functions": 0,
+      "branches": 0.01
+    },
+    "backendReadyMs": [
+      491,
+      523
+    ],
+    "coldUiReadyMs": [
+      824,
+      1551
+    ],
+    "warmUiReadyMs": [
+      1251,
+      1939
+    ]
+  }
+}

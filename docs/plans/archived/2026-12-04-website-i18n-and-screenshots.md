@@ -1,5 +1,10 @@
 # Website refresh: real screenshots, appeal review, French and Simplified Chinese
 
+> Archived 2026-12-04. Implementation merged in #213 and published with 0.0.34. The old PR/release wait is resolved. Human fluent review remains open; archiving is not language sign-off.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 Status: locally complete and verified 2026-11-29 on `feat/site-i18n-screenshots`.
 Waiting for owner PR approval and the 0.0.34 release before merging (AGENTS.md,
 gate G2). Deployment happens only when a reviewed PR merges to `main` (`pages.yml`).

@@ -1,5 +1,10 @@
 # Backend recovery-state consistency
 
+> Archived 2026-12-04. A5-A9 implementation and qualification completed in #199. Later attended recovery evidence is retained separately; broader hardware/endurance gates are not waived.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 ## Objective and authority
 
 2026-11-27: owner requested the next non-driver work after frontend/build
@@ -146,7 +151,7 @@ process restart. See the evidence continuation section. The remaining next
 action is the short attended physical-device gate, not another simulated run.
 
 Implementation and local verification are complete. See the
-[evidence](evidence/2026-11-27-recovery-state-consistency.md) for regression
+[evidence](../active/evidence/2026-11-27-recovery-state-consistency.md) for regression
 proof, command outcomes and physical-hardware limits. Next: short attended
 desktop-candidate integration when requested. One attended PD200X exact-endpoint
 loss/recovery cycle has passed; broader hardware gates and long soaks remain open.

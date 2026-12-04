@@ -1,5 +1,10 @@
 # UI quality Round 32 — grading and plan to 9/10 (2026-11-28)
 
+> Archived 2026-12-04. Browser repairs merged in #211; Round 33 supersedes this review as a software baseline. Independent human grading remains open.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 ## Objective and authority
 
 Owner request (2026-11-28): "Do a full UI/UX grading with all the categories we had in
@@ -10,11 +15,11 @@ out the plan. Everything it needs is here. Authorized: the agent tasks in
 [Ordered tasks](#ordered-tasks-agent). Not authorized: a PR, a merge, a release, a driver
 change, F2 (the owner skipped it on 2026-11-27) or the keyboard connection dialog
 (A16, leave as it is). Scores are this agent's grades. A 10 still needs I3, a reviewer who did
-not build the UI ([human-gated tasks](human-gated-tasks.md#i3-independent-ui-reviewer)).
+not build the UI ([human-gated tasks](../active/human-gated-tasks.md#i3-independent-ui-reviewer)).
 
 Requirements: M05/M08; UI-02/03/04/05/08/09/11/12/17/19/28/36; L10N-04/07; WCAG 2.2 AA
 1.4.3, 1.4.11, 2.4.7, 2.5.8. Rubric, scoring rules and category definitions are unchanged from
-[the UI quality review](../archived/2026-11-24-ui-quality-review.md#scoring-criteria-defined-before-baseline-evaluation):
+[the UI quality review](2026-11-24-ui-quality-review.md#scoring-criteria-defined-before-baseline-evaluation):
 9 = professional, coherent and verified across the matrix (three themes, 1440×1000,
 1280×720, narrow and 200 %). Unknown evidence is pending, never a pass. An average cannot
 hide a category below 9.
@@ -156,7 +161,7 @@ steps are under [Owner gates](#owner-gates).
     Read the code to learn what each field does before naming it.
   - Each new key goes into `ui/src/i18n/locales/{en,fr,zh}.json`, then run
     `npm run i18n:generate` and `npm run i18n:check`. Add the new fr/zh rows to the
-    [fluent-review queue](evidence/2026-11-24-fluent-review-queue.md).
+    [fluent-review queue](../active/evidence/2026-11-24-fluent-review-queue.md).
   - Extend the plain-words test (`plainWords.test.ts` / `settings-plain-words.pw.ts`) to these
     pages so the words cannot return.
 - **R32-06 — Closed select text is cut off (Inputs, Spacing). Agent.**
@@ -273,14 +278,14 @@ then typecheck at once.
 
 Each takes minutes on the locally qualified 0.0.33 candidate, or on a fresh build that
 includes the tasks above. Use a disposable profile; the launch steps are in the
-[attended gates preparation](evidence/2026-11-27-attended-ui-gates-preparation.md).
+[attended gates preparation](../active/evidence/2026-11-27-attended-ui-gates-preparation.md).
 
 | Gate | Needed for | What |
 |------|------------|------|
 | G-DM | Drag/drop 9, Motion 9 (carried forward) | Tools → Enter on Compressor → arrow keys → Escape returns to the tool; then Windows Animation effects off and on with a route playing |
-| F1 | Errors/recovery 9 | Unplug and replug while playing on the current build ([F1](human-gated-tasks.md#f1-device-unplugged-while-playing-and-sleep)) |
-| F3, F4 | Keeping Typography 9 and Navigation 9 on the current build | Windows 150/200 % and narrow 200 %; Narrator on the main screens ([F3](human-gated-tasks.md#f3-windows-scaling-150-200-and-a-narrow-200-window), [F4](human-gated-tasks.md#f4-narrator)) |
-| I1 | Clarity 9 (agent fixes alone make it a provisional 9) | Five first-time users, per [the study script](evidence/2026-11-24-ui-quality-participant-study.md) |
+| F1 | Errors/recovery 9 | Unplug and replug while playing on the current build ([F1](../active/human-gated-tasks.md#f1-device-unplugged-while-playing-and-sleep)) |
+| F3, F4 | Keeping Typography 9 and Navigation 9 on the current build | Windows 150/200 % and narrow 200 %; Narrator on the main screens ([F3](../active/human-gated-tasks.md#f3-windows-scaling-150-200-and-a-narrow-200-window), [F4](../active/human-gated-tasks.md#f4-narrator)) |
+| I1 | Clarity 9 (agent fixes alone make it a provisional 9) | Five first-time users, per [the study script](../active/evidence/2026-11-24-ui-quality-participant-study.md) |
 | I3 | Any 10, and confirming the 9s | Independent reviewer scores this rubric |
 
 F2 is not scheduled, by owner decision. The keyboard connection dialog stays as it is (A16).
@@ -433,4 +438,4 @@ commit.
 The hosted run for `73f5877bd` passed all four Edge shards and the required
 Quality gate. PR #211 merged into `main` at `f13899355`. The saved local plan
 matched the first 346 lines of this file, and the committed copy also includes
-the execution and CI records. Continue with [Round 33](ui-quality-round-33.md).
+the execution and CI records. Continue with [Round 33](2026-12-04-ui-quality-round-33.md).

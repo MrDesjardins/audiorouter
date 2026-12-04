@@ -127,6 +127,17 @@ the data branch is the publication target rather than a direct push. Coverage
 and short soak metrics remain reports with their existing measured scope; they
 do not waive release gates in [M08](../milestones/M08-release.md).
 
+Coverage has one-way per-module floors ("Tier A", owner-approved 2026-12-04):
+[`coverage-floors.json`](../../tools/quality/coverage-floors.json) holds the
+enabled values and the smaller Tier B candidate set. The nightly
+`Coverage summary` fails the quality run, not a required PR check, when an
+enabled module is below its floor or a configured module is missing from the
+report. The rule and the evidence behind each value are in the
+[A10 proposal](../plans/active/evidence/2026-12-04-a10-coverage-floor-proposal.md).
+Raising a floor after added tests is normal; lowering one requires a reviewed
+change with evidence. Floors do not replace the failure-path and sequence
+suites.
+
 Daily collection runs at 03:17 UTC (GitHub may delay scheduled starts). The
 trend job records available coverage, soak and startup metrics even when another
 measurement job fails; missing values remain empty. It carries cumulative

@@ -75,13 +75,13 @@ you do not answer.
 | A2 | Assistant renames a session | **Approved 2026-11-27: yes**, add `sessions.rename` with a default MCP tool | R2-4, AUTO-06/18 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A3 | Virtual bus lists for assistants | **Decided 2026-11-27: reversed.** `list_virtual_devices` and `list_virtual_routes` are default MCP tools (read-only); changing buses still needs device administration | R2-4 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A4 | Multichannel virtual-cable outputs | **Decided 2026-11-27: option (a).** AudioRouter must work with whatever virtual cables a PC has: a stereo route plays into the front left/right of any multichannel output device, other channels silent | ARCH-08, NFR-03 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
-| A5 | Cancelled device recovery | **Approved 2026-11-27:** stop with a reason and finalize recorders safely; never restart the edited/faulted route | RES-3, STATE-10 | [Recovery repairs](recovery-state-consistency.md) |
-| A6 | Start on a lost-device route | **Approved 2026-11-27:** `nodeNotReady` until Stop retires the interrupted runtime; eligible exact-device recovery remains automatic | RES-3, CAP-11 | [Recovery repairs](recovery-state-consistency.md) |
-| A7 | Repeated Sleep | **Approved 2026-11-27:** retain the union of eligible stopped-route offers; portable routes stay stopped | STATE-11 | [Recovery repairs](recovery-state-consistency.md) |
-| A8 | Failed-plugin restart offers | **Approved 2026-11-27:** exclude from crash/resume offers and explain the resume exclusion | RES-3 | [Recovery repairs](recovery-state-consistency.md) |
-| A9 | Armed recorder safety | **Approved 2026-11-27:** one armed-or-recording predicate; no automatic re-arming | CAP-11 | [Recovery repairs](recovery-state-consistency.md) |
-| A10 | Coverage floors per module? | **2026-12-03:** 13 documented scheduled rows over 11 commits; needs one more complete row to reach the required 14. Then propose floors for owner review. [Refreshed evidence](evidence/2026-12-03-nightly-reliability.md) | ENG-02/03/04 | [Application quality](../archived/2026-11-24-application-quality.md) Q5.2 |
-| A11 | Gate CI on start-up and UI-ready timings? | **Report only.** Backend response and UI readiness are separate metrics; retained same-SHA samples vary. Needs repeated-source calibration before proposing a gate. [Evidence](evidence/2026-12-03-nightly-reliability.md#a11-separate-backend-response-from-usable-ui) | NFR-14 | Q5.6 |
+| A5 | Cancelled device recovery | **Approved 2026-11-27:** stop with a reason and finalize recorders safely; never restart the edited/faulted route | RES-3, STATE-10 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
+| A6 | Start on a lost-device route | **Approved 2026-11-27:** `nodeNotReady` until Stop retires the interrupted runtime; eligible exact-device recovery remains automatic | RES-3, CAP-11 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
+| A7 | Repeated Sleep | **Approved 2026-11-27:** retain the union of eligible stopped-route offers; portable routes stay stopped | STATE-11 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
+| A8 | Failed-plugin restart offers | **Approved 2026-11-27:** exclude from crash/resume offers and explain the resume exclusion | RES-3 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
+| A9 | Armed recorder safety | **Approved 2026-11-27:** one armed-or-recording predicate; no automatic re-arming | CAP-11 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
+| A10 | Coverage floors per module? | **Approved 2026-12-04: Tier A enabled.** Nine module floors (`dsp` 94, `driver-helper` 67, `engine` 93, `domain` 93, `protocol` 96, `recording` 90, `storage` 90, `windows-audio` 70, `plugin-host` 61) and four UI floors (lines 72 / statements 70 / functions 68 / branches 67) are checked in the nightly, not PRs. Tier B (`control` 71, `shell` 64, `transport` 92, `cli` 86) is recorded but not enforced. [Proposal and implementation](evidence/2026-12-04-a10-coverage-floor-proposal.md) | ENG-02/03/04 | [Application quality](../archived/2026-11-24-application-quality.md) Q5.2 |
+| A11 | Gate CI on start-up and UI-ready timings? | **Design prepared 2026-12-04; stay report-only.** The design finds the current `warmUiReadyMs` stops after post-restart checks, not at the canvas, and proposes a bounded same-SHA protocol (10 within-runner, 15 across-runner, 10 reference-PC) with runner/runtime identity. No gate proposed; NFR-14 3 s/8 s remains a reference-PC budget. [Plan](evidence/2026-12-04-a11-timing-calibration-plan.md) | NFR-14 | Q5.6 |
 | A12 | Plugin-worker restart policy | **Decided 2026-11-27: keep it** | RES-10 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A13 | Deferred "Record clips", "Hear game and Discord", OBS tracks/toast | **Decided 2026-11-27: not built** | UI-26 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A14 | Site says "Physical input/output" | **Approved 2026-11-27: yes**, update the site and guides to the app's words | UI wording | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
@@ -90,7 +90,7 @@ you do not answer.
 | A17 | Signed updater, UAD inventory | **Decided 2026-11-27: both stay in `future/`** | SEC-11, PLUG | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A18 | Edit journal limit (16,384 per 24 h) | **Decided 2026-11-27: keep** | API-07/11 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 
-**Result:** owner answers recorded 2026-11-27 (A1–A4, A12–A18); A10 and A11 still as above.
+**Result:** owner answers recorded 2026-11-27 (A1–A4, A12–A18); A10 approved as Tier A on 2026-12-04; A11 awaits the owner's yes/no above.
 
 ## B. Purchases and outside companies
 
@@ -334,28 +334,34 @@ Driver RC 0.2.5 (`7c88895c2`). Test-signed drivers never go on this PC. Guide:
 
 ## E. Release and installer checks
 
-The unattended lifecycle, offline recording after reinstall and the missing-WebView2
-online retry passed in the VM on the 0.0.32 bytes. **The missing-WebView2 run as a
-whole is FAILED by design:** offline setup exits 2 for a reason not yet identified.
+Latest bounded evidence: the exact published 0.0.36 MSI passed a signed-in
+standard-user upgrade from 0.0.35, saved-route retention, visible launch and
+current-version check, with Defender scans and no detection events. Exclusions
+were not independently verified; browser/MOTW, second-PC and other gates below
+remain open. [Exact artifact and limits](evidence/2026-12-03-msi-036-qualification.md).
+Older failed 0.0.32 NSIS/runtime-absent attempts remain in their archived
+release evidence; they are not the current MSI's install result.
 
-### E1. Publish 0.0.32, or wait
+### E1. Next release and publication
 
-- **Know first:** the 0.0.32 bytes contain a restart bug: after AudioRouter
-  restarts, a script that repeats an old Play request with the **same key** is told
-  "running" while nothing plays. The window is not affected. The fix is on `main`
-  after the plan-archive PR and ships in the next build. No tag, draft or
-  release exists.
-- **Choose:** publish 0.0.32 with a known-issue note, build 0.0.33 with the fix, or
-  wait for signing (B1). Also decide on an opt-in preview group.
-- **Steps to publish:** approve the tag; **agent can run** the rebuild with
-  `-ReleaseTag v0.0.32` and the draft; you publish; compare the downloaded hash.
-- **IDs:** DIST-05/06/07, Q6.5. Source: [0.0.32](../archived/2026-11-24-release-0.0.32.md). **Result:** open.
+- **Resolved history:** the old 0.0.32 publication choice is superseded by the
+  later releases; its API-07 restart defect was fixed in 0.0.33. The latest
+  published app release is 0.0.36. [Historical candidate](../archived/2026-11-24-release-0.0.32.md).
+- **Remaining decision:** explicitly authorize the next reviewed release and
+  publication when ready. No current task authorizes publishing 0.0.37.
+- **Agent can run after approval:** the pinned artifact pipeline and draft
+  verification, retaining exact hashes, signatures, rollback and known limits.
+- **Update gate:** preserve installed 0.0.36 in the qualified clone for the
+  first real-feed update after a newer release exists.
+- **IDs:** DIST-05/06/07, Q6.5, UI-18, SEC-11. **Result:** old choice resolved;
+  future publication/update needs its own approval and evidence.
 
 ### E2. Downloaded file, trust prompt and first run
 
 - **Needs:** a GUI VirtualBox guest, a standard user, the installer downloaded by
-  the guest's browser (a copied file has no Mark-of-the-Web). The qualification
-  guest accounts' passwords are yours.
+  the guest's browser (a copied file has no Mark-of-the-Web). Use only the
+  disposable guest's recorded credentials; do not reset shared/driver-VM
+  accounts. A console sign-in may require the owner.
 - **Steps:** check the hash; double-click; copy the prompts word for word; check
   shortcuts; first run and the device question; uninstall with the default choices.
 - **Pass:** prompts recorded, no silent elevation, no device change, user data kept.
@@ -398,6 +404,10 @@ next to the selected input tool at 100%, 150% and 200% narrow; Chinese is fine.
 The runbook stopped there, so **F1 and F6 were not run** (no live route, no
 sleep). Evidence: [2026-11-28 session](evidence/2026-11-28-attended-ui-gates.md).
 
+That paragraph is historical: repaired-build F1/F3/F6 passed on 2026-12-02
+as recorded below and in Finished. F4/F5 retain their dated earlier passes.
+The remaining F-series queue is F7 human visual review; F2 is owner-skipped.
+
 ### F1. Device unplugged while playing, and sleep
 
 Route mic → headphones, Play, speak, unplug one; then replug the same device.
@@ -420,7 +430,9 @@ result retained in the [2026-11-28 session](evidence/2026-11-28-attended-ui-gate
 
 Properties → Output device: Alt+Down, ArrowDown, **Escape** keeps the saved value;
 open again, move, **Tab** leaves without applying; Enter then Save works.
-**IDs:** UI-11. **Result:** open.
+**IDs:** UI-11. **Result:** skipped by owner decision (2026-11-27), not passed
+and not queued for another automatic attempt. The earlier observation below
+is preserved; reopening this gate needs a new owner decision.
 
 2026-11-27 follow-up: the real packaged backend was unchanged by Escape/Tab,
 but CDP popup input retained a changed draft value/focus. Physical keys must
@@ -612,6 +624,11 @@ and play. **Pass:** loads and plays, no HVCI block. **IDs:** SEC-08. **Result:**
 
 ## Finished
 
+- C1 — CABLE-A signal continuity repeat: passed 2026-11-28/29 under the
+  recorded per-run preflight and process-overlap deviation; not queued for
+  another campaign. [Evidence](evidence/2026-11-28-c1-cable-a-continuity.md).
+- F4/F5 — Narrator and tray/native localization: retain their 2026-11-28
+  0.0.33 candidate passes; not claimed as rerun on later bytes.
 - F1 — Physical unplug/recovery and actual sleep/resume: passed 2026-12-02
   on the repaired local candidate, with the transient inventory-read limitation
   recorded in the [native qualification evidence](evidence/2026-12-02-native-ui-qualification.md).

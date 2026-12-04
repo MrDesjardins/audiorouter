@@ -1,6 +1,6 @@
 # Documentation map
 
-Status: guarded Windows user-mode evidence, consolidated 2026-11-16. The
+Status: guarded Windows user-mode evidence; task index reconciled 2026-12-04. The
 [active plan](plans/active/current.md#where-things-stand) lists current
 priorities, the open owner and hardware gates, and the execution plans that
 remain active; the earlier chronological history and the completed November

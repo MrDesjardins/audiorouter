@@ -4,7 +4,7 @@
 
 Owner asked to execute the remaining frontend gates F1 and F3-F6 from
 [human-gated tasks](../human-gated-tasks.md#f-screen-keyboard-and-narrator)
-using the [qualification plan](../ui-app-qualification.md) and the
+using the [qualification plan](../../archived/2026-12-04-ui-app-qualification.md) and the
 [2026-11-27 preparation record](2026-11-27-attended-ui-gates-preparation.md).
 The owner granted a quiet window and confirmed no C1 continuity run or other
 AudioRouter instance was active. F2 stays skipped by owner decision. The
@@ -30,7 +30,7 @@ match the recorded candidate artifact.
 | Signature | Not signed (`Get-AuthenticodeSignature` status `NotSigned`) |
 
 This hash is the qualified shell recorded in the
-[app-only candidate plan](../app-candidate-integration.md) (`0f319c48...`). The
+[app-only candidate plan](../../archived/2026-12-04-app-candidate-integration.md) (`0f319c48...`). The
 candidate worktree's HEAD is `a190c8cb6`; the shell was built before that
 documentation-only merge and after the qualified integration. #208
 (`caf2f8b75`, recorder recovery) is not in these bytes; these gates do not use

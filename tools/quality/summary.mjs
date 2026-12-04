@@ -15,35 +15,7 @@
 // The Markdown goes to stdout; the workflow appends it to the step summary.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { HISTORY_COLUMNS } from "./quality-history-chart.mjs";
-
-// Crates that build and test on any OS (no Windows API dependency).
-const PORTABLE = new Set(["domain", "dsp", "engine", "plugin-host", "protocol", "recording", "storage"]);
-
-const percent = (covered, count) => (count === 0 ? "–" : `${((100 * covered) / count).toFixed(1)} %`);
-
-function readJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
-}
-
-/** `crates/<name>/…` → name, `src-tauri/…` → shell, anything else → other. */
-function unitOf(filename) {
-  const path = filename.replaceAll("\\", "/");
-  const crate = /\/crates\/([^/]+)\//.exec(path);
-  if (crate) return crate[1];
-  if (/\/src-tauri\//.test(path)) return "src-tauri";
-  return "other";
-}
-
-function emptyTotals() {
-  return { lines: [0, 0], functions: [0, 0], regions: [0, 0] };
-}
-
-function add(totals, summary) {
-  for (const key of Object.keys(totals)) {
-    totals[key][0] += summary[key].covered;
-    totals[key][1] += summary[key].count;
-  }
-}
+import { PORTABLE, collectRust, percent, readJson } from "./coverage.mjs";
 
 function row(name, totals) {
   const cells = Object.values(totals).map(([covered, count]) => percent(covered, count));
@@ -51,17 +23,7 @@ function row(name, totals) {
 }
 
 function rust(path, title) {
-  const report = readJson(path).data[0];
-  const units = new Map();
-  const portable = emptyTotals();
-  for (const file of report.files) {
-    const unit = unitOf(file.filename);
-    if (!units.has(unit)) units.set(unit, emptyTotals());
-    add(units.get(unit), file.summary);
-    if (PORTABLE.has(unit)) add(portable, file.summary);
-  }
-  const all = emptyTotals();
-  add(all, report.totals);
+  const { units, portable, all } = collectRust(path);
   const lines = [`## ${title}`, "", "| Crate | Lines | Line cov. | Function cov. | Region cov. |", "| --- | ---: | ---: | ---: | ---: |"];
   for (const [unit, totals] of [...units].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(row(PORTABLE.has(unit) ? `${unit} (portable)` : unit, totals));
