@@ -17,20 +17,20 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
-1. **A10 — prepare a coverage-floor proposal for owner review.**
-   Fourteen documented successful scheduled rows now cover twelve commits:
-   twelve retained complete artifact rows plus two older documented rows.
-   The sample-count prerequisite is met; no floor is enabled or approved.
-   Compare module counts and source changes, propose conservative floors for
-   stable modules, and keep critical negative-path/sequence evidence separate
-   from coverage percentages. Requirements: ENG-02/03/04.
-   [Latest row and reconciliation](evidence/2026-12-04-task-document-reconciliation.md#a10-next-measurement).
-2. **A11 — design repeated-source timing calibration.**
-   Backend first-response time and packaged usable-UI time are distinct.
-   Keep timings report-only. Prepare a same-SHA sampling protocol with runner/
-   runtime identity before proposing a gate, and record a bounded sample
-   count for any execution. This can be planned without audio or a VM.
-   Requirement: NFR-14. [Timing evidence](evidence/2026-12-03-nightly-reliability.md#a11-separate-backend-response-from-usable-ui).
+1. **A10 — coverage-floor proposal prepared; owner decision needed.**
+   Fourteen documented successful scheduled rows over twelve commits meet the
+   sample prerequisite. The proposal uses the eight most recent rows, a
+   whole-percent rule (window minimum − 1.0), Tier A floors for flat modules,
+   and Tier B candidates for modules that changed denominator. No floor is
+   enabled or approved. Requirements: ENG-02/03/04.
+   [Proposal and decision](evidence/2026-12-04-a10-coverage-floor-proposal.md).
+2. **A11 — timing-calibration design prepared; owner decision needed.**
+   The design separates backend first-response time from usable-UI time, shows
+   that the current `warmUiReadyMs` stops after post-restart checks (not at the
+   canvas), and defines a bounded same-SHA protocol (10 within-runner, 15
+   across-runner, 10 reference-PC) with runner/runtime identity. Timings stay
+   report-only; NFR-14's 3 s/8 s remains a reference-PC budget. Requirement:
+   NFR-14. [Calibration plan](evidence/2026-12-04-a11-timing-calibration-plan.md).
 3. **Real in-app update — waiting for a newer release.**
    Preserve saved clone `AR-MSI-036-Earlier-20261203`
    (`865e0f81-0a2c-44ca-8f30-dc3ddd4668c4`) with installed 0.0.36.
@@ -99,10 +99,10 @@ implicitly authorized work.
 
 ## Next action
 
-The next independent app task is **A10's module-floor proposal**, using the
-now-sufficient retained baseline and seeking owner agreement before changing
-CI. A11's sampling protocol can also be prepared without a live-audio window.
-The real updater run waits for a separately authorized newer release.
+The next independent app task is the owner's A10/A11 decision. On approval, a
+separate change adds the Tier A coverage floors and the warm-metric split with
+its regression test, then runs the bounded timing calibration. The real updater
+run waits for a separately authorized newer release.
 
 Documentation maintenance (ENG-04): preserve historical evidence and stable
 specifications, archive completed/superseded app records, repair links and

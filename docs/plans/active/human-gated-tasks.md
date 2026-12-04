@@ -80,8 +80,8 @@ you do not answer.
 | A7 | Repeated Sleep | **Approved 2026-11-27:** retain the union of eligible stopped-route offers; portable routes stay stopped | STATE-11 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
 | A8 | Failed-plugin restart offers | **Approved 2026-11-27:** exclude from crash/resume offers and explain the resume exclusion | RES-3 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
 | A9 | Armed recorder safety | **Approved 2026-11-27:** one armed-or-recording predicate; no automatic re-arming | CAP-11 | [Recovery repairs](../archived/2026-12-04-recovery-state-consistency.md) |
-| A10 | Coverage floors per module? | **2026-12-04:** 14 documented scheduled rows over 12 commits; sample prerequisite met. Prepare module-floor proposal for owner review; no floor enabled or approved. [Latest evidence](evidence/2026-12-04-task-document-reconciliation.md#a10-next-measurement) | ENG-02/03/04 | [Application quality](../archived/2026-11-24-application-quality.md) Q5.2 |
-| A11 | Gate CI on start-up and UI-ready timings? | **Report only.** Backend response and UI readiness are separate metrics; retained same-SHA samples vary. Needs repeated-source calibration before proposing a gate. [Evidence](evidence/2026-12-03-nightly-reliability.md#a11-separate-backend-response-from-usable-ui) | NFR-14 | Q5.6 |
+| A10 | Coverage floors per module? | **Proposal prepared 2026-12-04; needs a yes/no.** 14 rows over 12 commits meet the sample prerequisite. Proposal: eight-row window, whole-percent rule (window min − 1.0), enable Tier A now (`dsp` 94, `driver-helper` 67, `engine` 93, `domain` 93, `protocol` 96, `recording` 90, `storage` 90, `windows-audio` 70, `plugin-host` 61, UI lines 72 / statements 70 / functions 68 / branches 67); hold Tier B (`control` 71, `shell` 64, `transport` 92, `cli` 86) one more era. No floor enabled or approved. [Proposal](evidence/2026-12-04-a10-coverage-floor-proposal.md) | ENG-02/03/04 | [Application quality](../archived/2026-11-24-application-quality.md) Q5.2 |
+| A11 | Gate CI on start-up and UI-ready timings? | **Design prepared 2026-12-04; stay report-only.** The design finds the current `warmUiReadyMs` stops after post-restart checks, not at the canvas, and proposes a bounded same-SHA protocol (10 within-runner, 15 across-runner, 10 reference-PC) with runner/runtime identity. No gate proposed; NFR-14 3 s/8 s remains a reference-PC budget. [Plan](evidence/2026-12-04-a11-timing-calibration-plan.md) | NFR-14 | Q5.6 |
 | A12 | Plugin-worker restart policy | **Decided 2026-11-27: keep it** | RES-10 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A13 | Deferred "Record clips", "Hear game and Discord", OBS tracks/toast | **Decided 2026-11-27: not built** | UI-26 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A14 | Site says "Physical input/output" | **Approved 2026-11-27: yes**, update the site and guides to the app's words | UI wording | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
@@ -90,7 +90,7 @@ you do not answer.
 | A17 | Signed updater, UAD inventory | **Decided 2026-11-27: both stay in `future/`** | SEC-11, PLUG | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 | A18 | Edit journal limit (16,384 per 24 h) | **Decided 2026-11-27: keep** | API-07/11 | [Owner decisions 2026-11-27](owner-decisions-2026-11-27.md) |
 
-**Result:** owner answers recorded 2026-11-27 (A1–A4, A12–A18); A10 and A11 still as above.
+**Result:** owner answers recorded 2026-11-27 (A1–A4, A12–A18). A10 and A11 now have prepared proposals and await the owner's yes/no above.
 
 ## B. Purchases and outside companies
 
