@@ -240,6 +240,15 @@ test('nightly measurements never write to main', () => {
   assert.doesNotMatch(workflow, /quality-history-update|publish-readme-coverage/);
 });
 
+test('nightly backend-response timing is not compared to the UI-ready budget', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/quality.yml', import.meta.url), 'utf8');
+  const summary = workflow.match(/@\('## Startup \(NFR-14, backend part\)'[\s\S]*?Add-Content \$env:GITHUB_STEP_SUMMARY/)?.[0];
+  assert.ok(summary, 'backend startup summary is present');
+  assert.doesNotMatch(summary, /UI ready ≤|3 s warm|8 s cold/);
+  assert.match(summary, /Report only; not UI readiness/);
+  assert.match(summary, /Packaged UI readiness is measured separately/);
+});
+
 test('daily quality history is published to the unprotected data branch, never main', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/quality-history.yml', import.meta.url), 'utf8');
   assert.match(workflow, /workflows: \["AudioRouter quality \(nightly\)"\]/);

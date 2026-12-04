@@ -1,5 +1,35 @@
 # Active plan — current priorities (2026-11-24)
 
+## Nightly reliability evidence refresh (2026-12-03)
+
+Owner requested the next task after opening the resume-regression PR (#228).
+Scope: Q5.2/Q5.6, ENG-02/03/04 and NFR-14. Branch:
+`docs/nightly-reliability-audit`, from current main. Inspect scheduled quality
+runs and durable `quality-data` history; collect retained coverage/startup
+artifacts and distinguish successful complete measurements from failed,
+manual, partial or expired ones. Refresh A10/A11 evidence and next actions.
+Keep floors/timing report-only; setting gates still needs the owner decision.
+No audio, VM, driver, credentials, release or rerun is needed.
+Verification: reconcile source SHAs, run conclusions and artifact completeness;
+use the existing coverage summarizer, run quality-tool regressions and docs
+acceptance, then inspect the diff. Rollback: revert this documentation/evidence
+change; hosted history is not modified. The audit also found the backend
+timing summary incorrectly comparing first-response time to the UI-ready
+budget. Correct that report label with a focused workflow-policy regression;
+do not change measurements, limits or gate behavior. Next: retain measurements
+and verify this reporting correction.
+
+Completed: retained eleven complete artifact rows and reconciled two older
+documented rows, giving A10 13 rows over 11 commits (one more scheduled row
+needed). All recent scheduled quality runs passed. Backend response and actual
+packaged UI readiness were audited separately; corrected the misleading backend
+table's UI-budget comparison, with a regression that failed before the repair.
+All 95 relevant quality-tool tests pass. A10 floors and A11 timing remain
+report-only. [Evidence and snapshot](evidence/2026-12-03-nightly-reliability.md).
+Next: collect the next complete scheduled row, then prepare A10's proposal;
+A11 needs repeated-source runner calibration. This audit/reporting branch has
+not been approved for a new PR.
+
 ## Latest native UI qualification (2026-12-02)
 
 **F1, F3 and F6 passed** on the rebuilt local 0.0.35 candidate

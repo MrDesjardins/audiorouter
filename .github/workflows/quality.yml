@@ -330,8 +330,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $ms = ((Get-Content $env:AUDIOROUTER_STARTUP_METRICS) -replace '^backend_ready_ms=', '')
           @('## Startup (NFR-14, backend part)', '',
-            '| Measure | Target (NFR-14) | Measured |', '| --- | --- | --- |',
-            "| Launch to first backend answer (fresh install, hosted runner) | UI ready ≤ 3 s warm / 8 s cold | $ms ms |",
+            '| Measure | Interpretation | Measured |', '| --- | --- | --- |',
+            "| Launch to first backend answer (fresh install, hosted runner) | Report only; not UI readiness | $ms ms |",
             '', 'Packaged UI readiness is measured separately by the following smoke.', '') |
             Add-Content $env:GITHUB_STEP_SUMMARY
 
