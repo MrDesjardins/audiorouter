@@ -741,8 +741,13 @@ pool (VCAB-28).
 
 Evidence: [night pool](evidence/2026-12-04-night-pool.md).
 
-Next action: owner review and PR approval for
-`fix/cable-maintenance-window`. VCAB-28's 24 h run needs an owner decision:
-a window of about 25 hours with the PC otherwise idle, and preferably a
-host without the NEM stall (bare metal or native VT-x, WSL off), since this
-VM stalled once in about 9 hours tonight.
+The stall matches open VirtualBox bug #1003 (NEM on Windows: the timer
+vCPU runs guest code without exits, so no timer fires). The watcher now
+kicks a silent VM with a pause and resume (`-KickMinutes`), rides through
+a stall that VirtualBox marks with a large timer catch-up (`-StallMinutes`),
+and retries a failed boot (`-BootTries`). See the evidence file.
+
+Next action: owner review of branch `vm/ride-through-stalls`, then VCAB-28's
+24 h pool with `-KickMinutes 3 -StallMinutes 120` in a window of about 25
+hours with the PC otherwise idle. Bare metal is not available (owner,
+2026-12-04).
