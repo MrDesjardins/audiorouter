@@ -1,0 +1,33 @@
+﻿{
+    "timeUtc":  "2026-12-04T04:05:01.5530624Z",
+    "logReadable":  true,
+    "detections":  [
+
+                   ],
+    "backendErrors":  [
+
+                      ],
+    "quitResults":  [
+                        {
+                            "method":  "system.quit",
+                            "outcome":  "ok",
+                            "timeUnixMs":  1796356896719
+                        },
+                        {
+                            "method":  "system.quit",
+                            "outcome":  "ok",
+                            "timeUnixMs":  1796357082402
+                        },
+                        {
+                            "method":  "system.quit",
+                            "outcome":  "ok",
+                            "timeUnixMs":  1796356896721
+                        },
+                        {
+                            "method":  "system.quit",
+                            "outcome":  "ok",
+                            "timeUnixMs":  1796357082404
+                        }
+                    ],
+    "runMarkerPresent":  null
+}

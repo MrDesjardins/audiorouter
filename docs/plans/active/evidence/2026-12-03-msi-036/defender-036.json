@@ -1,0 +1,12 @@
+﻿{
+    "scanExitCode":  0,
+    "updateExitCode":  0,
+    "status":  {
+                   "AMServiceEnabled":  true,
+                   "AntivirusEnabled":  true,
+                   "RealTimeProtectionEnabled":  true,
+                   "AntivirusSignatureVersion":  "1.463.593.0",
+                   "AntivirusSignatureLastUpdated":  "\/Date(1796323927000)\/",
+                   "AMEngineVersion":  "1.1.26110.6"
+               }
+}

@@ -1,5 +1,66 @@
 # Active plan — current priorities (2026-11-24)
 
+## Published 0.0.36 MSI guest qualification (2026-12-03)
+
+**Completed the requested standard-user guest checks** after the owner signed
+in. Exact public 0.0.35 -> 0.0.36 MSI upgrade returned 0, the five-node stopped
+route retained its canonical hash, and the installed app visibly reported
+0.0.36 current against GitHub. Both versions quit normally; Defender scans
+and readable detection/remediation events were clean. Evidence and remaining
+boundaries are in the [completed result](evidence/2026-12-03-msi-036-qualification.md#successful-signed-in-qualification).
+The clone's original password is restored, temporary secret inputs removed,
+and only the owned clone was saved; no driver VM or shared credential changed.
+Next: the real 0.0.36 -> 0.0.37 in-app update after 0.0.37 exists. No release
+or new PR is authorized. Earlier progress entries below preserve failed
+attempts and are superseded by this result.
+
+Owner authorized doing this next open task now. Requirements: DIST-01/02/03/08,
+RQ-04, UI-18 and SEC-11. Preserve the host app and audio; use a disposable
+clone of a powered-off qualification VM. Record its initial snapshot/state.
+Download the published 0.0.36 MSI, verify SHA-256 against the published record,
+check Defender health/scan, install as the standard guest account, launch and
+verify version/companions, saved route retention and the current-version
+check. Retain installer/scan/runtime evidence and any failure. A 0.0.37 update
+is outside this test and waits for that release. If Windows servicing blocks
+the guest, preserve diagnostics and try an independently cloned earlier
+qualification state; do not alter host security or the driver VM.
+Rollback: stop only owned guest app/VM processes and retain or restore the
+disposable guest; original guest and host profiles stay untouched. No new PR
+is authorized. Initial next action was to provision the guest and verify boot.
+
+Progress before owner sign-in: the published MSI hash matches `ae8dbd72...727da0b2` on host and
+inside the guest. The first linked clone of the December 1 snapshot reached
+the same Windows servicing screen and was saved, not discarded. A second
+linked clone of the earlier powered-off `AR-PerUser-MSI` state booted to sign-in:
+`AR-MSI-036-Earlier-20261203` (6 GiB RAM). Original VM state was preserved
+under snapshot `before-036-independent-20261203` before cloning.
+Recovered the existing provisioner's admin/standard credential files; they
+were not reset or copied into source control. Standard `arqualfresh` token
+confirmed non-administrator. Windows build 26300, Defender enabled; signature
+update and custom scans of both exact public MSIs returned 0, no threats.
+Current definitions `1.463.593.0`, engine `1.1.26110.6`.
+The initial 0.0.35 baseline install through a guest-control process failed
+1603/1401 while writing the unloaded user registry hive; no interactive user
+is signed in. The retry with VBox's profile flag failed identically (its help
+states this flag is not implemented). Do not label this an installer defect
+or an install pass. No 0.0.36 install was attempted until owner sign-in.
+Raw evidence: `target/msi-036-qualification-20261203/`; narrative:
+[guest progress](evidence/2026-12-03-msi-036-qualification.md).
+The owner then signed into the prepared earlier clone as `arqualfresh`,
+allowing baseline/upgrade, retained-route, first-launch and current-version
+checks in that real user session. Computer Use disallows automating the
+authentication dialog. No host app/audio changed.
+
+Owner explicitly authorized a shorter temporary password for this disposable
+clone's `arqualfresh` account, with a strict constraint not to disrupt agents
+using driver VMs. Target VM UUID verified as
+`865e0f81-0a2c-44ca-8f30-dc3ddd4668c4`; use this UUID for all credential
+operations. Changed only this account's own password using its current
+credential, kept the replacement outside source control, and left original
+VMs and shared `C:/code/ar-release-vm/` credential files unchanged. The owner
+signed in manually, qualification finished, and the original password was
+restored and verified. Temporary credential inputs were removed.
+
 ## Nightly reliability evidence refresh (2026-12-03)
 
 Owner requested the next task after opening the resume-regression PR (#228).
@@ -629,12 +690,14 @@ install it by hand once, and the first in-app update happens at 0.0.37.
     on `main`.
   - The unauthenticated GitHub release list puts v0.0.36 first with its MSI,
     which 0.0.35 copies will offer as a manual upgrade.
-- **Not yet done:**
-  - an installed 0.0.36 reporting itself current;
+- **Status after the December 3 qualification:**
+  - an installed 0.0.36 reporting itself current: passed in the earlier clone;
   - the first real in-app update, which comes with 0.0.37.
 
-**Next action.** Before 0.0.37 is published, install 0.0.36 in a VM that boots
-cleanly, as a standard user with Defender on. Then publish 0.0.37 and confirm
-that the installed 0.0.36 downloads it, shows "Restart to update", and reopens
-as 0.0.37 with its routes. This is the first end-to-end check on the real
-GitHub feed.
+**Next action.** The 0.0.36 signed-in standard-user install/upgrade, retained
+route and current-version checks now passed in the earlier disposable clone;
+see [December 3 evidence](evidence/2026-12-03-msi-036-qualification.md).
+After the separately authorized 0.0.37 release exists, confirm that installed
+0.0.36 downloads it, shows "Restart to update", and reopens as 0.0.37 with its
+routes. That real-feed update is still open. This qualification does not
+authorize publishing 0.0.37.
