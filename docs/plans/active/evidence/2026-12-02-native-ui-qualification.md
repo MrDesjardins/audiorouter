@@ -207,3 +207,60 @@ Pinned Vite 8 now warns that the repository's `runner` config loader is
 deprecated for Vite 9. Retained its current loader configuration because changing
 all development/test/build entry points is a separate tooling migration; the
 current loader completed these tests. This warning is recorded, not suppressed.
+
+## Resume inventory follow-up (2026-12-03)
+
+The owner authorized independent investigation while away. Started
+`test/resume-inventory-retry` from `origin/main` at `c396abd63`, after #226
+merged. Requirements: STATE-11, CAP-11/12 and API-07. No desktop control,
+audio playback/capture, physical unplug, OS sleep or driver change was performed.
+
+The retained `isolated/local/AudioRouter/logs/discovery.jsonl` identifies
+the failing query as **render endpoint index 3**, process 41292, at
+1796275997467 ms. It returned `0x88890008`, `unsupportedFormat`, from
+`inventory.getDevicePeriod`, with `retryable:false`. The inventory does not
+record that endpoint's stable ID; its identity and the Windows driver's
+underlying cause remain unknown. An index from a later inventory cannot
+establish which device failed at wake.
+
+The shell's production `forward_os_transition_with_retry` already retries
+every failed transition once after 300 ms, using the same request and
+idempotency key, regardless of the generic audio error's retryable flag.
+The backend resume failure at 1796275997468 ms and success at 1796275997775 ms
+are 307 ms apart, consistent with that existing retry and inventory work.
+The shell has no terminal transition failure entry. This was a recovered
+inventory read, not evidence of a missing retry or permanent format mismatch.
+The original discovery/backend error remains useful diagnostic evidence and
+was not suppressed or reclassified. Existing manual restart remains intact.
+
+Added two regressions without changing production behavior:
+
+- The shell forwarding entry point receives the observed structured inventory
+  error with `retryable:false`, then accepts the retry's refreshed inventory
+  response. It sends exactly two identical requests and logs no terminal
+  failure. The real 300 ms delay is replaced with zero in this fixture.
+- Through `ControlPlane::dispatch`, a repeated resume with the same key
+  returns the original restart offer even after the suspended list was
+  consumed. The route remains stopped, its generation unchanged, and its
+  running witness empty. This covers a lost success reply, separately from
+  the transient-error fixture. It does not inject a COM failure.
+
+Windows x64, pinned Rust 1.96.0 verification:
+
+- `cargo test --manifest-path src-tauri/Cargo.toml --locked transition -- --nocapture`:
+  10 passed, including the new inventory-response regression.
+- `cargo test -p audiorouter-control --lib fault_interleaving_tests --locked`:
+  33 passed, including the dispatcher replay regression.
+- Strict `cargo clippy` with `--locked --all-targets --all-features -- -D warnings`
+  passed for `-p audiorouter-control` and for `--manifest-path src-tauri/Cargo.toml`.
+- Both `cargo fmt` commands and their `-- --check` modes passed. Documentation
+  acceptance and `git diff --check` passed.
+
+The mandated worktree-cleanup script's dry run found zero eligible worktrees;
+none was removed. Unrelated untracked dependencies, preview folders and UI
+build metadata were preserved. No new executable or hardware qualification
+is claimed. Rollback consists of reverting these tests and documentation;
+there is no runtime policy change to roll back. Investigation complete;
+next action is review of this local test/documentation branch. Opening a new
+PR needs the owner's approval. A recurrent exhausted resume retry would
+warrant a separate reproduction with endpoint identity before changing policy.
