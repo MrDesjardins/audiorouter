@@ -147,6 +147,8 @@ const DESKTOP_ONLY_METHODS: &[&str] = &[
     "sessions.exportFile",
     "recordings.setRoot",
     "devices.setAccess",
+    "virtualCable.beginMaintenance",
+    "virtualCable.endMaintenance",
     "obs.connect",
     "obs.disconnect",
     "obs.preview",
@@ -176,6 +178,12 @@ fn http_access(method: &str) -> HttpAccess {
         "devices.setAccess" => {
             HttpAccess::DesktopOnly("Allow audio device access in the AudioRouter window")
         }
+        "virtualCable.beginMaintenance" => HttpAccess::DesktopOnly(
+            "Update, repair or change the AudioRouter cables in the AudioRouter window",
+        ),
+        "virtualCable.endMaintenance" => HttpAccess::DesktopOnly(
+            "The AudioRouter window resumes the cable route after it changes the cables",
+        ),
         "clients.authorize" => {
             HttpAccess::DesktopOnly("Enroll an assistant or app in the AudioRouter window")
         }

@@ -981,6 +981,20 @@ export interface VirtualCableStatus {
   }[];
 }
 
+/** `virtualCable.beginMaintenance` (desktop window only, decision 6): the cable route is paused and the driver released. */
+export interface VirtualCableMaintenanceBegin {
+  pausedSessionId: EntityId | null;
+  /** The window ends by itself, resuming the route, after this long. */
+  expiresInMs: number;
+}
+
+/** `virtualCable.endMaintenance`: the paused route resumed, or stopped after a removal. */
+export interface VirtualCableMaintenanceEnd {
+  wasActive: boolean;
+  resumedSessionId: EntityId | null;
+  stoppedSessionId: EntityId | null;
+}
+
 export interface StartupStatus {
   enabled: boolean;
   registration: "unavailable";
@@ -1546,6 +1560,8 @@ export type ImplementedMethod =
   | "safety.setPrivacyMute"
   | "startup.get"
   | "virtualCable.status"
+  | "virtualCable.beginMaintenance"
+  | "virtualCable.endMaintenance"
   | "startup.plan"
   | "startup.apply"
   | "devices.list"
@@ -1797,6 +1813,8 @@ export const METHOD_DEADLINES: Readonly<Record<ImplementedMethod, MethodDeadline
   "toolPresets.delete": "long",
   "toolPresets.list": "quick",
   "toolPresets.save": "long",
+  "virtualCable.beginMaintenance": "long",
+  "virtualCable.endMaintenance": "long",
   "virtualCable.status": "quick",
   "virtualDevices.apply": "long",
   "virtualDevices.list": "quick",
@@ -1935,6 +1953,8 @@ export type MethodParams = {
   "safety.setPrivacyMute": { muted: boolean; idempotencyKey?: string };
   "startup.get": undefined;
   "virtualCable.status": undefined;
+  "virtualCable.beginMaintenance": undefined;
+  "virtualCable.endMaintenance": { resume: boolean };
   "startup.plan": { enabled: boolean };
   "startup.apply": { planId: EntityId; idempotencyKey: string };
   "devices.list": { cursor?: string; limit?: number; includeInactive?: boolean } | undefined;
@@ -2171,6 +2191,8 @@ export type MethodResult = {
   "safety.setPrivacyMute": PrivacyMuteResult;
   "startup.get": StartupStatus;
   "virtualCable.status": VirtualCableStatus;
+  "virtualCable.beginMaintenance": VirtualCableMaintenanceBegin;
+  "virtualCable.endMaintenance": VirtualCableMaintenanceEnd;
   "startup.plan": StartupPlanResult;
   "startup.apply": StartupApplyResult;
   "devices.list": DeviceInfo[] | DeviceListPage;

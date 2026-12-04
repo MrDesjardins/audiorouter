@@ -358,6 +358,25 @@ fn method_output_schema_impl(name: &str) -> Value {
             "required": ["safeMode", "recentCrashes", "persistence"],
             "additionalProperties": false
         }),
+        "virtualCable.beginMaintenance" => json!({
+            "type": "object",
+            "properties": {
+                "pausedSessionId": { "type": ["string", "null"], "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "expiresInMs": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["pausedSessionId", "expiresInMs"],
+            "additionalProperties": false
+        }),
+        "virtualCable.endMaintenance" => json!({
+            "type": "object",
+            "properties": {
+                "wasActive": { "type": "boolean" },
+                "resumedSessionId": { "type": ["string", "null"], "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "stoppedSessionId": { "type": ["string", "null"], "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES }
+            },
+            "required": ["wasActive", "resumedSessionId", "stoppedSessionId"],
+            "additionalProperties": false
+        }),
         "virtualCable.status" => json!({
             "type": "object",
             "properties": {

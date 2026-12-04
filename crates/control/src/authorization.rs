@@ -387,6 +387,8 @@ pub(crate) fn validate_method_params(
         }
         "devices.getAccess" => &[],
         "devices.setAccess" => &["allowed", "idempotencyKey"],
+        "virtualCable.beginMaintenance" => &[],
+        "virtualCable.endMaintenance" => &["resume"],
         "recordings.getRoot" => &[],
         "recordings.setRoot" => &["root", "create", "idempotencyKey"],
         "recordings.get" | "recordings.reveal" | "recordings.preview" => &["recordingId"],

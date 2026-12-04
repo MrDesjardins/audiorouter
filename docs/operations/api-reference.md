@@ -122,7 +122,9 @@ committed, recovery state remains unchanged.
 Finalized node-targeted recording rows from `recordings.list` and
 `recordings.get` include the persisted `nodeId`; legacy rows return `null`.
 | `startup.get` | `read` | read-only |
-| `virtualCable.status` | `read` | read-only; cable driver state, version, cable count and the most cables the driver accepts (`maxCables`), configured cable names, preferred block size and endpoints (2 s cache) |
+| `virtualCable.status` | `read` | read-only; cable driver state, version, cable count and the most cables the driver accepts (`maxCables`), configured cable names, preferred block size and endpoints (2 s cache); during a cable maintenance window it returns the last result without querying the driver |
+| `virtualCable.beginMaintenance` | `session.control` | mutating; before the shell's elevated driver helper (update, repair, cable count, low latency, remove): closes the cable route's leases and bridge handles, keeps its session playing (route `reconnecting`), and refuses cable-route Play and reconnects until the window ends; ends by itself after 15 minutes (`expiresInMs`); desktop window grant only (refused for CLI/MCP grants and with 403 by the localhost HTTP adapter) |
+| `virtualCable.endMaintenance` | `session.control` | mutating; `resume: true` reopens the paused route through the ordinary reconnect, `false` (after a removal) stops its session; a second call returns `wasActive: false`; desktop window grant only |
 | `startup.plan` | `startupWrite` | plan-only |
 | `startup.apply` | `startupWrite` | mutating; requires an idempotency key |
 | `devices.list` | `read` | read-only |

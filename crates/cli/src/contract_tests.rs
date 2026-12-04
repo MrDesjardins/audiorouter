@@ -28,8 +28,11 @@ fn plane() -> ControlPlane {
 }
 
 fn refuses(method: &str) -> Option<&'static str> {
-    // Only the desktop window may change device consent.
-    (method == "devices.setAccess").then_some("permissionDenied")
+    // Only the desktop window may change device consent or open the cable
+    // maintenance window.
+    audiorouter_control::WINDOW_ONLY_METHODS
+        .contains(&method)
+        .then_some("permissionDenied")
 }
 
 /// `ControlPlane::dispatch_authorized`, the reference every adapter must match.

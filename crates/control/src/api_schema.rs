@@ -92,6 +92,8 @@ pub(crate) fn method_description(name: &str) -> &'static str {
         }
         "startup.get" => "Report the desired sign-in startup policy and registration capability.",
         "virtualCable.status" => "Report the AudioRouter cable driver state, version and cables (read-only; installation is a shell command).",
+        "virtualCable.beginMaintenance" => "Pause the cable route and release the cable driver before the desktop window changes the driver. Desktop window only.",
+        "virtualCable.endMaintenance" => "End a cable driver change: resume the paused cable route, or stop it after a removal. Desktop window only.",
         "startup.plan" => "Preview a sign-in startup policy change without applying OS registration.",
         "startup.apply" => "Apply a validated sign-in startup policy when native registration is available.",
         "recordings.removeEntry" => "Remove a recording library entry without deleting its file.",
@@ -889,6 +891,10 @@ pub(crate) fn method_input_schema(name: &str) -> Value {
         ),
         "startup.get" => object_schema(json!({}), &[]),
         "virtualCable.status" => object_schema(json!({}), &[]),
+        "virtualCable.beginMaintenance" => object_schema(json!({}), &[]),
+        "virtualCable.endMaintenance" => {
+            object_schema(json!({ "resume": { "type": "boolean" } }), &["resume"])
+        }
         "startup.plan" => object_schema(json!({ "enabled": { "type": "boolean" } }), &["enabled"]),
         "startup.apply" => object_schema(
             json!({

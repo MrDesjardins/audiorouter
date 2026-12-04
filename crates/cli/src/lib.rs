@@ -3927,6 +3927,11 @@ mod tests {
         // Window-only consent, folders and integrations (refused to MCP and
         // HTTP grants; see http_access and devices.setAccess).
         ("devices.setAccess", WINDOW_ONLY),
+        // The window opens and closes these around its own elevated driver
+        // helper; an assistant cannot run the helper, and a begin it never
+        // ends would hold the cable route paused (decision 6).
+        ("virtualCable.beginMaintenance", WINDOW_ONLY),
+        ("virtualCable.endMaintenance", WINDOW_ONLY),
         ("recordings.setRoot", WINDOW_ONLY),
         ("obs.connect", WINDOW_ONLY),
         ("obs.disconnect", WINDOW_ONLY),

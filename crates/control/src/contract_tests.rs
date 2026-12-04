@@ -63,7 +63,8 @@ impl Adapter for Dispatch {
 
     fn refuses_before_validation(&self, method: &str) -> Option<&'static str> {
         // Only the desktop window may change device consent.
-        (self.grant.is_some() && method == "devices.setAccess").then_some("permissionDenied")
+        (self.grant.is_some() && WINDOW_ONLY_METHODS.contains(&method))
+            .then_some("permissionDenied")
     }
 }
 
@@ -215,7 +216,8 @@ fn every_method_is_refused_to_a_role_without_its_permission() {
         let mut adapter = Dispatch::new(Some(grant.clone()));
         for (name, outcome) in authorization_results(&mut adapter, &methods) {
             let spec = API_METHODS.iter().find(|spec| spec.name == name).unwrap();
-            let allowed = grant.allows(spec.permission) && name != "devices.setAccess";
+            let allowed =
+                grant.allows(spec.permission) && !WINDOW_ONLY_METHODS.contains(&name.as_str());
             if allowed {
                 if outcome.category == "permissionDenied" || outcome.rpc_code == -32001 {
                     failures.push(format!("{role}: {name} was refused: {}", outcome.label()));

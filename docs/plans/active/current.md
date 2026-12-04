@@ -9,7 +9,7 @@ Defender scan/event checks. This is not full M08 qualification: the exclusion
 list, browser/MOTW, second-PC and remaining hardware/human gates were not
 closed by that run. [Exact artifact and limits](evidence/2026-12-03-msi-036-qualification.md).
 
-The completed work in #199, #208, #211-213, #225-226 and #228-229 is history,
+The completed work in #199, #208, #211-213, #225-226 and #228-231 is history,
 not a queue to implement again. The former chronological index is preserved
 in [December 4 history](../archived/2026-12-04-active-plan-history.md);
 [the archive index](../archived/README.md) identifies completed and superseded
@@ -44,7 +44,18 @@ execution records. Specifications and evidence stay at their stable paths.
    F1/F3/F6 passed on the exact local 0.0.35 candidate; F4/F5 retain their
    dated 0.0.33 passes. F2 remains skipped by owner decision.
    [Native evidence](evidence/2026-12-02-native-ui-qualification.md).
-5. **Driver track — owned by the driver agents.**
+5. **Small independent repairs left by #230 — no hardware needed.**
+   - `forwards_a_request_through_the_authenticated_control_server` (shell)
+     can lose a race on a loaded host: it connects as soon as its server
+     thread spawns, and the pipe client waits only 100 ms
+     (`PIPE_MISSING_WAIT`) for a missing pipe. Test timing defect.
+   - `node site/generate-catalogs.mjs` rewrote 120 translated guide pages
+     without their Content-Security-Policy and with broken accents (reverted,
+     not committed). Generator defect; reproduce before changing it.
+   - Not run: the desktop shell pressing Update in Setup with a route
+     playing. Only the driver VM can carry the test driver.
+     [Decision 6 record](../archived/2026-12-04-active-plan-history.md#cable-routes-around-a-driver-change-decision-6-2026-12-03).
+6. **Driver track — owned by the driver agents.**
    Use [driver sign-once](driver-sign-once.md), its
    [inventory](driver-irreversibility-inventory.md), and the current
    [December 2 campaign](driver-night-2026-12-02.md).
@@ -63,6 +74,11 @@ prerequisites; a portable test cannot replace them.
   `Coverage summary` (nine module floors plus four UI dimensions; Tier B
   recorded but not enforced). The first scheduled nightly with the checker is
   the hosted evidence. [Proposal and decision](evidence/2026-12-04-a10-coverage-floor-proposal.md).
+- Cable routes pause around driver changes (decision 6, VDEV-09): #230
+  merged. The VM update under a playing route gave exit 0 and the route
+  played again; 75- and 201-minute 16-cable pools passed.
+  [Evidence](evidence/2026-12-03-cable-maintenance.md). The VM pool watcher's
+  NEM-stall recovery (VirtualBox bug 1003) followed in #231.
 - Native device-loss status/named alert and live DPI repair: #226 merged;
   F1/F3/F6 attended passes remain tied to their candidate hash.
 - Wake inventory investigation: #228 merged. The existing 300 ms retry

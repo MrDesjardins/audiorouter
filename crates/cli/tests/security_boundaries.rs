@@ -306,6 +306,10 @@ fn real_mcp_pipe_preserves_roles_and_live_revocation() {
             ),
             ("startup.plan", json!({"enabled":true})),
             ("obs.connect", json!({})),
+            // Window-only even for an Operator (decision 6): a begin an
+            // assistant never ends would keep the cable route paused.
+            ("virtualCable.beginMaintenance", json!({})),
+            ("virtualCable.endMaintenance", json!({"resume":true})),
             (
                 "sessions.approveExport",
                 json!({"path":root.join("bad.audiorouter")}),

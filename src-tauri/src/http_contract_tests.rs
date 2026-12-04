@@ -142,7 +142,11 @@ impl Adapter for Http {
         // is refused by the backend to any caller but the window.
         matches!(http_access(method), HttpAccess::DesktopOnly(_))
             .then_some("permissionDenied")
-            .or_else(|| (method == "devices.setAccess").then_some("permissionDenied"))
+            .or_else(|| {
+                audiorouter_control::WINDOW_ONLY_METHODS
+                    .contains(&method)
+                    .then_some("permissionDenied")
+            })
     }
 
     fn normalize_params(&self, params: Option<Value>) -> Option<Value> {
@@ -176,7 +180,11 @@ fn direct(grant: ClientGrant) -> FnAdapter<'static> {
             };
             Outcome::from_response(&plane.dispatch_authorized(request, &grant))
         }),
-        refuse_fn: Box::new(|method| (method == "devices.setAccess").then_some("permissionDenied")),
+        refuse_fn: Box::new(|method| {
+            audiorouter_control::WINDOW_ONLY_METHODS
+                .contains(&method)
+                .then_some("permissionDenied")
+        }),
     }
 }
 
