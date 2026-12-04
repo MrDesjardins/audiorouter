@@ -234,6 +234,15 @@ update gave exit 0 and a tone then crossed A→B on 0.2.10; the 75- and
 201-minute 16-cable pools passed with driver tags flat. No audio was fed
 through the route during the window phases.
 
+After merging main (2026-12-03 22:15, `1ec9d9c64`): formatting and Clippy
+clean for both workspaces, `audiorouter-control` tests pass (549). The
+shell suite had one failure, `forwards_a_request_through_the_authenticated_control_server`,
+while a VM was booting on the host; it passed when run again alone. The
+test (from main) connects as soon as it spawns its server thread, and the
+pipe client waits only 100 ms (`PIPE_MISSING_WAIT`) for a missing pipe, so
+a loaded host can lose that race. It is a test timing defect, not a
+product one; left for its own change.
+
 Not run: the desktop shell itself pressing Update in Setup with a route
 playing (only the VM can carry the test driver). Next: owner review of
 `fix/cable-maintenance-window` and approval before any PR.

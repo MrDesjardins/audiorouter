@@ -728,3 +728,21 @@ Evidence: [cable maintenance](evidence/2026-12-03-cable-maintenance.md).
 
 Next action: owner review and PR approval for the branch; then the 24 h
 pool (VCAB-28).
+
+### Night of 2026-12-03/04: long 16-cable pools (VCAB-28, indicative)
+
+- Pool 1: 309 minutes with the driver tags flat (567 KiB, 154 live
+  allocations), then a VM-wide NEM stall (timer lag about 32 minutes, host
+  idle) ended it before its teardown steps.
+- Pool 2: 170 minutes, every step PASS, driver tags flat, 0.177 MiB/h for
+  the whole non-paged pool.
+- The 0.2.9.0 image has now held its tagged pool flat for 755 minutes in
+  four runs; none is 24 continuous hours.
+
+Evidence: [night pool](evidence/2026-12-04-night-pool.md).
+
+Next action: owner review and PR approval for
+`fix/cable-maintenance-window`. VCAB-28's 24 h run needs an owner decision:
+a window of about 25 hours with the PC otherwise idle, and preferably a
+host without the NEM stall (bare metal or native VT-x, WSL off), since this
+VM stalled once in about 9 hours tonight.
