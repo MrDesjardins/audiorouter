@@ -700,6 +700,26 @@ notifications that the backend already watches.
   `virtual-cable install|remove` that does the same (shows UAC). MCP and the
   HTTP API expose status only: an AI client or a LAN device can never trigger
   a driver install.
+- **Cable maintenance window (owner decision 6, 2026-12-03).** Any open
+  handle on the bridge control device keeps the old driver image loaded, so
+  an update asked Windows for a restart whenever an AudioRouter cable route
+  played (VM evidence 2026-12-03), and every device restart (update, repair,
+  cable count, low latency) cut a playing route. Before update, repair,
+  set-count, low latency and remove, the shell calls
+  `virtualCable.beginMaintenance`. The backend closes the cable route's
+  leases and handles, keeps its session playing (the route shows as
+  reconnecting), and while the window lasts refuses Play of a cable route,
+  makes no reconnect attempt, and serves `virtualCable.status` from its last
+  result instead of querying the driver. After the helper, on every outcome
+  including a refused UAC prompt, the shell calls
+  `virtualCable.endMaintenance { resume }`. `resume: true` reopens the route
+  through the ordinary reconnect, with all of its tries. `resume: false`,
+  after a successful removal, stops the session. The window ends by itself,
+  resuming, after 15 minutes. Install and cable names do not open it. Both
+  methods are desktop-window only: refused to MCP, HTTP and CLI grants. A
+  WASAPI stream on a cable endpoint (other apps, or AudioRouter's own
+  device paths) can still make Windows ask for a restart; decision 4
+  covers that.
 - The desktop shell also exposes set-count, rename and low-latency
   configuration through fixed Tauri commands that invoke the helper with
   UAC; they are not backend RPC methods. The UI low-latency switch writes

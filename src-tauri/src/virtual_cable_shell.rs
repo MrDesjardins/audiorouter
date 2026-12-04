@@ -243,12 +243,91 @@ pub fn virtual_cable_management_available(app: tauri::AppHandle) -> bool {
 #[tauri::command]
 pub fn manage_virtual_cable(
     app: tauri::AppHandle,
+    state: tauri::State<'_, crate::ShellState>,
     operation: String,
     count: Option<u8>,
     names: Option<Vec<(u8, String)>>,
 ) -> Result<serde_json::Value, String> {
     let action = action_from_request(&operation, count, names)?;
-    run_elevated(&app, action)
+    let pipe_name = state.pipe_name.clone();
+    let mut backend = |method: &str, params: serde_json::Value| {
+        let request = audiorouter_protocol::JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(serde_json::json!(method)),
+            method: method.into(),
+            params: Some(params),
+        };
+        let response = crate::forward_rpc_request(&request, &pipe_name);
+        crate::log_shell_rpc(&request, &response);
+        match response? {
+            audiorouter_protocol::JsonRpcResponse {
+                result: Some(result),
+                error: None,
+                ..
+            } => Ok(result),
+            audiorouter_protocol::JsonRpcResponse {
+                error: Some(error), ..
+            } => Err(error.message),
+            _ => Err(format!("{method}: empty response")),
+        }
+    };
+    around_cable_change(route_handling(&action), &mut backend, || {
+        run_elevated(&app, action)
+    })
+}
+
+/// What happens to AudioRouter's cable route around a helper command (owner
+/// decision 6, 2026-12-03). An open bridge handle makes a driver update ask
+/// Windows for a restart, and every device restart cuts a playing route.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RouteHandling {
+    /// The command restarts nothing the route uses.
+    Untouched,
+    /// Pause the route (release the bridge), then play it again.
+    PauseThenResume,
+    /// Pause the route; stop it if the driver is gone afterwards.
+    PauseThenStop,
+}
+
+fn route_handling(action: &CableAction) -> RouteHandling {
+    match action {
+        // No driver yet, so no route holds it.
+        CableAction::Install => RouteHandling::Untouched,
+        // Names are AudioRouter's labels; the device does not restart.
+        CableAction::Configure(_) => RouteHandling::Untouched,
+        // Repair is a forced update; the count and the period restart the
+        // device (and the period sets the route's block size).
+        CableAction::Update
+        | CableAction::Repair
+        | CableAction::SetCount(_)
+        | CableAction::SetLowLatency(_) => RouteHandling::PauseThenResume,
+        CableAction::Remove => RouteHandling::PauseThenStop,
+    }
+}
+
+/// Run `change` inside the backend's cable maintenance window. The window is
+/// closed on every outcome, including a refused elevation prompt; a removal
+/// that did not happen resumes the route. When the backend cannot open the
+/// window the change still runs (Windows may then ask for a restart, as
+/// before this window existed).
+fn around_cable_change(
+    handling: RouteHandling,
+    backend: &mut dyn FnMut(&str, serde_json::Value) -> Result<serde_json::Value, String>,
+    change: impl FnOnce() -> Result<serde_json::Value, String>,
+) -> Result<serde_json::Value, String> {
+    if handling == RouteHandling::Untouched {
+        return change();
+    }
+    let opened = backend("virtualCable.beginMaintenance", serde_json::json!({})).is_ok();
+    let result = change();
+    if opened {
+        let resume = !(handling == RouteHandling::PauseThenStop && result.is_ok());
+        let _ = backend(
+            "virtualCable.endMaintenance",
+            serde_json::json!({ "resume": resume }),
+        );
+    }
+    result
 }
 
 fn action_from_request(
@@ -306,6 +385,79 @@ fn quote_windows_argument(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Runs `around_cable_change` with a recording backend.
+    fn maintained(
+        handling: RouteHandling,
+        backend_works: bool,
+        change: Result<serde_json::Value, String>,
+    ) -> (Vec<String>, Result<serde_json::Value, String>, bool) {
+        let mut calls = Vec::new();
+        let mut ran = false;
+        let mut backend = |method: &str, params: serde_json::Value| {
+            calls.push(format!("{method} {params}"));
+            if backend_works {
+                Ok(serde_json::json!({}))
+            } else {
+                Err("backend unavailable".to_owned())
+            }
+        };
+        let result = around_cable_change(handling, &mut backend, || {
+            ran = true;
+            change
+        });
+        (calls, result, ran)
+    }
+
+    #[test]
+    fn every_cable_action_has_a_route_handling() {
+        use RouteHandling::*;
+        for (action, expected) in [
+            (CableAction::Install, Untouched),
+            (CableAction::Configure(vec![(1, "Game".into())]), Untouched),
+            (CableAction::Update, PauseThenResume),
+            (CableAction::Repair, PauseThenResume),
+            (CableAction::SetCount(4), PauseThenResume),
+            (CableAction::SetLowLatency(true), PauseThenResume),
+            (CableAction::SetLowLatency(false), PauseThenResume),
+            (CableAction::Remove, PauseThenStop),
+        ] {
+            assert_eq!(route_handling(&action), expected, "{action:?}");
+        }
+    }
+
+    #[test]
+    fn the_maintenance_window_closes_on_every_outcome() {
+        let done = Ok(serde_json::json!({ "ok": true }));
+        let begin = "virtualCable.beginMaintenance {}".to_owned();
+        let resume = r#"virtualCable.endMaintenance {"resume":true}"#.to_owned();
+        let stop = r#"virtualCable.endMaintenance {"resume":false}"#.to_owned();
+        // Update: pause, run, resume.
+        let (calls, result, ran) = maintained(RouteHandling::PauseThenResume, true, done.clone());
+        assert!(ran && result.is_ok());
+        assert_eq!(calls, [begin.clone(), resume.clone()]);
+        // A refused elevation prompt (or any helper failure) still resumes.
+        let cancelled = Err("The operation was canceled by the user.".to_owned());
+        let (calls, result, _) = maintained(RouteHandling::PauseThenResume, true, cancelled);
+        assert_eq!(
+            result,
+            Err("The operation was canceled by the user.".to_owned())
+        );
+        assert_eq!(calls, [begin.clone(), resume.clone()]);
+        // A removal stops the route, unless the removal failed.
+        let (calls, _, _) = maintained(RouteHandling::PauseThenStop, true, done.clone());
+        assert_eq!(calls, [begin.clone(), stop]);
+        let (calls, _, _) = maintained(RouteHandling::PauseThenStop, true, Err("no".into()));
+        assert_eq!(calls, [begin.clone(), resume]);
+        // Names: no window at all.
+        let (calls, _, ran) = maintained(RouteHandling::Untouched, true, done.clone());
+        assert!(ran && calls.is_empty());
+        // A backend that cannot open the window does not block the change,
+        // and nothing is ended that was never begun.
+        let (calls, result, ran) = maintained(RouteHandling::PauseThenResume, false, done);
+        assert!(ran && result.is_ok());
+        assert_eq!(calls, [begin]);
+    }
 
     #[test]
     fn restart_required_is_a_success_and_other_failures_keep_their_message() {

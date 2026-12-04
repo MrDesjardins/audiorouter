@@ -31,6 +31,11 @@
                route plays; the route's state 25 s later is logged
     cfg-stopped    the route started and ended, then set-cables 3
     cfg-none-param configure MaxLeaseMs=58000 with no client
+    mw-count / mw-lowlat / mw-update / mw-remove
+               the app's maintenance window (m03_cable_session
+               --maintenance-*, fix/cable-maintenance-window) around
+               set-cables 4 / configure DefaultPeriodFrames=128 / update to
+               driver-next / remove, while the product route plays
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -41,7 +46,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -202,6 +207,40 @@ function Invoke-HelperUnderHandle([string] $Arguments, [string] $Name) {
     $code = if ($json) { [int]$json.exitCode } else { -1 }
     Log "${Name}: bare bridge handle held during 'helper $Arguments'; helper exit $code, restartRequired $(if ($json) { $json.restartRequired }); probe exit $probeExit; $count Kernel-PnP events"
     foreach ($l in @($text -split "`r?`n" | Where-Object { $_ -match '^probe-stale' })) { Log $l.Trim() }
+    $code
+}
+# Decision 6, app side: the product route plays, and 20 s in the session tool
+# calls virtualCable.beginMaintenance, runs the helper, then
+# virtualCable.endMaintenance (m03_cable_session --maintenance-*). The tool
+# exits 0 only if the route ends where it should: running again after a
+# resume, stopped after a removal. Returns the helper's exit code.
+function Invoke-MaintenanceRoute([string] $Arguments, [string] $Name, [bool] $Resume = $true, [int] $Seconds = 120) {
+    $result = Join-Path $outDir "$Name.json"
+    # No spaces in these paths or arguments, so cmd /c needs no quotes.
+    $command = "$helper $Arguments --result $result"
+    $o = Join-Path $outDir "$Name-session.txt"
+    $toolArgs = @('--seconds', [string]$Seconds, '--maintenance-at-s', '20', '--maintenance-command', "`"$command`"", '--maintenance-resume', $(if ($Resume) { 'true' } else { 'false' }))
+    $since = (Get-Date).AddSeconds(-1)
+    $env:AUDIOROUTER_ALLOW_TEST_DRIVER = '1'
+    try {
+        $p = Start-Process $session -ArgumentList $toolArgs -PassThru -WindowStyle Hidden -RedirectStandardOutput $o `
+            -RedirectStandardError (Join-Path $outDir "$Name-session-stderr.txt")
+        $null = $p.Handle
+        if (-not $p.WaitForExit(($Seconds + 900) * 1000)) { Stop-Process -Id $p.Id -Force; Log "${Name}: session tool did not end; stopped" }
+    } finally { Remove-Item Env:\AUDIOROUTER_ALLOW_TEST_DRIVER -ErrorAction SilentlyContinue }
+    $count = Save-PnpEvents $since $Name
+    Save-DeviceState $Name
+    $text = Get-Content -LiteralPath $o -Raw -ErrorAction SilentlyContinue
+    $json = if (Test-Path $result) { try { Get-Content $result -Raw | ConvertFrom-Json } catch { $null } } else { $null }
+    $code = if ($json) { [int]$json.exitCode } else { -1 }
+    foreach ($pattern in '(?m)^maintenance (begin|end) .*$', '(?m)^maintenance command exit .*$', '(?m)^state timeline: .*$', '(?m)^route stopped after the removal.*$') {
+        foreach ($m in [regex]::Matches([string]$text, $pattern)) { Log "${Name}: $($m.Value.Trim())" }
+    }
+    $final = ([regex]::Match([string]$text, '(?m)^final cableRoute=(.*)$')).Groups[1].Value
+    $blocks = [regex]::Matches([string]$text, '"blockFrames":(\d+)') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+    Log "${Name}: helper exit $code, restartRequired $(if ($json) { $json.restartRequired }); session tool exit $($p.ExitCode); $count Kernel-PnP events; blockFrames seen $($blocks -join ',')"
+    Save-Json "$Name-summary.json" ([ordered]@{ helperExit = $code; restartRequired = $(if ($json) { $json.restartRequired }); toolExit = $p.ExitCode; finalRoute = $final; blockFrames = @($blocks) })
+    if ($p.ExitCode -ne 0) { throw "the route did not end as expected (session tool exit $($p.ExitCode)); helper exit $code" }
     $code
 }
 # Start the product route A->B and wait until it runs. Returns the process.
@@ -444,6 +483,26 @@ try {
             $count = Save-PnpEvents $since 'cfg-none-param'
             Log "cfg-none-param exit $($r.Code); $count Kernel-PnP events saved"
             Set-UpdateMarker $r.Code 'configure'
+        }
+        # Decision 6, app side (see Invoke-MaintenanceRoute). Pass: the helper
+        # returns 0 and the route plays again (stops after mw-remove).
+        'mw-count' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-MaintenanceRoute 'set-cables --count 4' 'mw-count') 'set-cables'
+        }
+        'mw-lowlat' {
+            # The app's low-latency switch; the route must reopen at the new
+            # block size.
+            Assert-Identity
+            Set-UpdateMarker (Invoke-MaintenanceRoute 'configure --param DefaultPeriodFrames=128' 'mw-lowlat') 'configure'
+        }
+        'mw-update' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-MaintenanceRoute "update --package $(Join-Path $local 'driver-next')" 'mw-update' $true 180) 'update'
+        }
+        'mw-remove' {
+            Assert-Identity
+            Set-UpdateMarker (Invoke-MaintenanceRoute 'remove' 'mw-remove' $false) 'remove'
         }
         'after-up' {
             # Runs once per update case; the time tag keeps each run's files.

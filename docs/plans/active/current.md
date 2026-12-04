@@ -152,6 +152,104 @@ signing, participant/fluent-review and independent grading gates stay separate.
 Next: integrate the qualification fixes after review; follow the current
 [driver plan](driver-sign-once.md) for that separate track.
 
+## Cable routes around a driver change (decision 6, 2026-12-03)
+
+Objective (VDEV-09, spec 17 §7.2, AUTO-18): the owner accepted on
+2026-12-03 that AudioRouter ends its cable route before a driver update and
+starts it again afterwards. Night VM evidence (PR #227, merged as `c396abd`,
+`evidence/2026-12-03-driver-update-attribution.md`) showed that any open
+bridge handle turns an update into exit 5 (restart). Ending the route
+first gives exit 0.
+
+VM check first, 2026-12-03 08:32–08:39 PST (bundle `rc-0.2.9-p12-r8`,
+`C:\VMs\ar-share\results-20261203-cfg\matrix`): with a bare bridge handle
+open, `set-cables 4` and `configure MaxLeaseMs=59000` both returned exit 0.
+OPEN on the old handle was then refused with 1167. With the product route
+playing, `set-cables 2` and `configure MaxLeaseMs=60000` returned exit 0,
+but the route lost its connection both times (the VM tool stops at the
+first non-running state, so its reconnect was not observed). Controls with
+no client: exit 0. So only update and repair need the window to avoid a
+restart. Count and period changes still cut the route, and the period sets
+its block size, so they pause and resume through the window too.
+
+Decisions:
+- A backend window, not shell-side stop/start. The backend must also stop
+  its own reconnect and its status query (both open the bridge) during the
+  helper, and only it can.
+- `virtualCable.beginMaintenance` and `virtualCable.endMaintenance {resume}`
+  are desktop-window only (`WINDOW_ONLY_METHODS`) and excluded from MCP. The
+  window ends by itself after 15 minutes.
+- Wrapped actions, by an exhaustive match in `virtual_cable_shell.rs`:
+  - resume afterwards: update, repair, set-count, low latency;
+  - stop afterwards: remove (resume instead if the removal failed);
+  - not wrapped: install and names.
+- Out of scope, and noted for the owner: AudioRouter's own WASAPI device
+  paths on cable endpoints, and advanced `nativeBridges.prepare`
+  bindings. Both can still make Windows ask for a restart (decision 4).
+
+Tasks:
+1. Backend window, route pause and resume, and the status guard. Done.
+2. Shell wrapper with closing on every outcome. Done.
+3. API and contracts: `API_METHODS`, schemas, authorization, contracts,
+   MCP exclusion, the security test through the MCP pipe, and the API
+   reference. Done; the API reference is regenerated after the build.
+4. Tests through `ControlPlane::dispatch`:
+   - pause, no reopen while due, Play and status refused;
+   - resume, a second end, removal, Stop during the window, expiry.
+5. VM: `m03_cable_session --maintenance-at-s` around `helper update` under
+   a playing route: expect exit 0 and the route running again on 0.2.10.
+   Also low latency (block size follows), set-count, and remove (route
+   stops). **Done, 2026-12-03 10:22–10:36 PST, all PASS**:
+   - update: exit 0 with no restart (it was exit 5 on December 2), and the
+     route played again on 0.2.10;
+   - low latency: the route reopened at block 128;
+   - remove: exit 0, and the route stopped.
+
+   See [evidence](evidence/2026-12-03-cable-maintenance.md).
+
+Local checks (Windows x64, pinned Rust 1.96.0, `edd19d97c` plus the
+evidence):
+- `cargo fmt` checks and Clippy `-D warnings` are clean on both
+  workspaces;
+- `cargo test --workspace --locked` passes, including
+  `security_boundaries` through the real MCP pipe and the MCP/HTTP
+  contract suites;
+- shell tests: 199 passed, 4 ignored;
+- `check:drift` passed (159 methods), the contracts typecheck passed, and
+  `tests/acceptance/docs.ps1` passed.
+
+The new tests fail without the fix: with the maintenance guards disabled,
+`cable_maintenance_keeps_the_bridge_closed_until_it_ends` failed.
+
+The site API catalog is unchanged, because both methods are desktop-only
+in `http_access`. Running `node site/generate-catalogs.mjs` locally
+rewrote 120 translated guide pages without their Content-Security-Policy
+and with broken accents. I reverted them, not committed. That is a
+separate defect for the owner.
+
+VM (driver-sign-once.md, evidence section 3 and 4): the r10 rerun passed
+every window phase with the backend serving and reading status throughout
+(0 status reads reached the driver, the route never left its pause); the
+update gave exit 0 and a tone then crossed A→B on 0.2.10; the 75- and
+201-minute 16-cable pools passed with driver tags flat. No audio was fed
+through the route during the window phases.
+
+After merging main (2026-12-03 22:15, `1ec9d9c64`): formatting and Clippy
+clean for both workspaces, `audiorouter-control` tests pass (549). The
+shell suite had one failure, `forwards_a_request_through_the_authenticated_control_server`,
+while a VM was booting on the host; it passed when run again alone. The
+test (from main) connects as soon as it spawns its server thread, and the
+pipe client waits only 100 ms (`PIPE_MISSING_WAIT`) for a missing pipe, so
+a loaded host can lose that race. It is a test timing defect, not a
+product one; left for its own change.
+
+Not run: the desktop shell itself pressing Update in Setup with a route
+playing (only the VM can carry the test driver). Next: owner review of
+`fix/cable-maintenance-window` and approval before any PR.
+
+Rollback: revert the branch; the shell then calls the helper directly as
+before (update under a route asks for a restart).
+
 ## Nightly dependency repair (2026-12-02)
 
 Objective (ENG-02/05): repair scheduled CI run 47025623943 on `d27a2cd72`.

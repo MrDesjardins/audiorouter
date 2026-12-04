@@ -123,6 +123,20 @@ impl ControlPlane {
         // Take the change bit on every call so a notification that arrives
         // while the cache is fresh still forces the next read.
         let endpoint_change = self.take_virtual_cable_endpoint_change();
+        // The read opens the bridge (QUERY), and an open handle during a
+        // driver update makes Windows ask for a restart: serve the last
+        // result while the driver changes.
+        if self.cable_maintenance_active() {
+            return self
+                .virtual_cable_status_cache
+                .as_ref()
+                .map(|(_, value)| value.clone())
+                .ok_or_else(|| {
+                    ControlError::InvalidRequest(
+                        "AudioRouter is changing its cable driver; its status is read again when that finishes.".into(),
+                    )
+                });
+        }
         if let Some((at, value)) = &self.virtual_cable_status_cache {
             if virtual_cable_cache_is_fresh(at.elapsed(), endpoint_change) {
                 return Ok(value.clone());

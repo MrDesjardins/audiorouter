@@ -708,3 +708,41 @@ updated to 0.2.10.0 (same source, test-signed 2026-12-02).
 Next action: check `set-cables` and `configure` with an open bridge handle
 on the VM, then end and restart cable routes around the helper in the app
 (decision 6); then the 24 h pool (VCAB-28).
+
+### 2026-12-03: decision 6 implemented (branch `fix/cable-maintenance-window`)
+
+- `set-cables` and `configure` with an open bridge handle or a playing
+  route: exit 0 (no restart), but a playing route was cut.
+- App: the shell opens a backend cable maintenance window
+  (`virtualCable.beginMaintenance` / `endMaintenance`, desktop window
+  only) around update, repair, cable count, low latency and remove.
+- VM, with the product route running (no audio fed into it): update
+  0.2.9 → 0.2.10 gave **exit 0**, the route reopened on 0.2.10, and a
+  tone then crossed A→B on it. Count and low latency resumed the route
+  (low latency at block 128). Remove stopped it. The r10 rerun kept the
+  backend servicing and reading status during each command: nothing
+  reopened the bridge or reached the driver.
+- Pools on 16 cables, 75 min and 201 min: PASS (driver tags 567 KiB flat).
+
+Evidence: [cable maintenance](evidence/2026-12-03-cable-maintenance.md).
+
+Next action: owner review and PR approval for the branch; then the 24 h
+pool (VCAB-28).
+
+### Night of 2026-12-03/04: long 16-cable pools (VCAB-28, indicative)
+
+- Pool 1: 309 minutes with the driver tags flat (567 KiB, 154 live
+  allocations), then a VM-wide NEM stall (timer lag about 32 minutes, host
+  idle) ended it before its teardown steps.
+- Pool 2: 170 minutes, every step PASS, driver tags flat, 0.177 MiB/h for
+  the whole non-paged pool.
+- The 0.2.9.0 image has now held its tagged pool flat for 755 minutes in
+  four runs; none is 24 continuous hours.
+
+Evidence: [night pool](evidence/2026-12-04-night-pool.md).
+
+Next action: owner review and PR approval for
+`fix/cable-maintenance-window`. VCAB-28's 24 h run needs an owner decision:
+a window of about 25 hours with the PC otherwise idle, and preferably a
+host without the NEM stall (bare metal or native VT-x, WSL off), since this
+VM stalled once in about 9 hours tonight.

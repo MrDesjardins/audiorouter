@@ -62,6 +62,7 @@ mod audio_thread;
 mod authorization;
 #[cfg(test)]
 mod bounded_fuzz_tests;
+mod cable_maintenance;
 mod cable_routes;
 mod catalog;
 #[cfg(test)]
@@ -134,6 +135,15 @@ const MAX_CONTROL_VALUE_DEPTH: usize = 32;
 /// only these are replaced by the next capture of the same node.
 const AUTOMATIC_PLUGIN_STATE_PREFIX: &str = "plugin-autostate-";
 pub const MAX_CONTROL_STRING_BYTES: usize = 4096;
+
+/// Methods only the desktop window may call, whatever scopes a grant holds:
+/// device consent, and the cable maintenance window the shell opens around
+/// its own elevated driver helper (decision 6).
+pub const WINDOW_ONLY_METHODS: &[&str] = &[
+    "devices.setAccess",
+    "virtualCable.beginMaintenance",
+    "virtualCable.endMaintenance",
+];
 const MAX_CONTROL_VALUE_COUNT: usize = 8192;
 const MAX_EVENT_SUBSCRIPTION_ITEMS: usize = 500;
 const MAX_SESSION_LIST_ITEMS: usize = 500;
@@ -687,6 +697,8 @@ pub struct ControlPlane {
     managed_software_devices: audiorouter_windows_audio::ManagedSoftwareDeviceInventory,
     /// Last `virtualCable.status` result and when it was read.
     virtual_cable_status_cache: Option<(Instant, Value)>,
+    /// Open while the shell's elevated helper changes the cable driver.
+    cable_maintenance: Option<cable_maintenance::CableMaintenance>,
     /// Endpoint notifications that invalidate that cache (started lazily).
     #[cfg(windows)]
     virtual_cable_endpoint_watch:
@@ -859,6 +871,7 @@ impl ControlPlane {
             managed_software_devices:
                 audiorouter_windows_audio::ManagedSoftwareDeviceInventory::default(),
             virtual_cable_status_cache: None,
+            cable_maintenance: None,
             #[cfg(windows)]
             virtual_cable_endpoint_watch: None,
         }
@@ -952,9 +965,10 @@ impl ControlPlane {
         let consented = spec.permission == PermissionScope::DeviceAdministration
             && grant.accepts_device_consent()
             && self.device_access_allowed;
-        // Only the desktop window may give or withdraw that consent.
+        // Only the desktop window may give or withdraw that consent, or pause
+        // the cable route around its own elevated driver change.
         let consent_method_refused =
-            spec.name == "devices.setAccess" && !grant.accepts_device_consent();
+            WINDOW_ONLY_METHODS.contains(&spec.name) && !grant.accepts_device_consent();
         if (!grant.allows(spec.permission) && !consented) || consent_method_refused {
             let mut response = JsonRpcResponse::failure(
                 id,

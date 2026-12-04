@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A playing cable-to-cable route no longer makes a cable driver update
+  ask for a restart.** Before Setup updates, repairs or removes the cable
+  driver, or changes the number of cables or low latency, it pauses your
+  cable-to-cable route. The route then plays again on its own when the
+  change is done; after a removal it stops. While paused, the route shows
+  as reconnecting, and Play waits until the change finishes. Windows may
+  still ask for a restart if an app is playing into or recording from a
+  cable at that moment. That includes other AudioRouter routes that use a
+  cable as an input or output device.
+
 ## 0.0.36 — 2026-12-01 (unsigned experimental preview)
 
 - **Updates download in the background.** If you installed AudioRouter
