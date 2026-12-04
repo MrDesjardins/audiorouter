@@ -1,5 +1,10 @@
 # Frontend port, accessibility and app-only qualification
 
+> Archived 2026-12-04. Implementation and bounded app qualification completed. F1/F3/F6 later passed on the recorded local candidate; F4/F5 retain their earlier dated passes. Human, second-PC, signing and full release gates remain separate.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 ## Resumed native qualification (2026-12-02)
 
 Owner requested evidence reconciliation and completion, and confirmed availability
@@ -41,7 +46,7 @@ manual Play succeeded once Windows re-enumerated the original endpoint, and
 the owner confirmed sound returned. Canonical route exports remain identical.
 Owner passed the 150% and 200% normal/half-screen three-theme/three-language
 matrices; actual 200% measured 192 DPI. Windows restored to 100%/96 DPI.
-Evidence: [native continuation](evidence/2026-12-02-native-ui-qualification.md).
+Evidence: [native continuation](../active/evidence/2026-12-02-native-ui-qualification.md).
 Completed: Windows events confirm actual sleep/wake; the owner observed the
 route stopped after wake and confirmed Play restored sound. Backend generation
 3 and unchanged canonical route corroborate recovery. F1/F3/F6 pass on the
@@ -131,7 +136,7 @@ short test window; endurance remains deferred. No driver work.
 - C3: eight hours of the real built app, thresholds from the existing soak runner;
   a short synthetic run cannot pass endurance.
 
-Results: [2026-11-27 qualification record](evidence/2026-11-27-ui-app-qualification.md).
+Results: [2026-11-27 qualification record](../active/evidence/2026-11-27-ui-app-qualification.md).
 The spacing/error port, automated browser checks, native app smoke, app-only
 installer build and signed-in release-VM lifecycle passed. Fixed the Tauri
 hook that printed its program instead of rebuilding the embedded UI; four
@@ -192,7 +197,7 @@ tray inspection or sleep was performed.
 
 The exact 50-70 minute attended runbook, launch block with isolated database and
 WebView profile, per-gate pass criteria, evidence capture and restore steps are
-in the [preparation record](evidence/2026-11-27-attended-ui-gates-preparation.md).
+in the [preparation record](../active/evidence/2026-11-27-attended-ui-gates-preparation.md).
 F4 and F5 passed on 2026-11-28; F3 failed on a French translation overflow; F1 and
 F6 remain open. F2 stays skipped by owner decision. A5-A9 permits bounded
 automatic recovery of the exact saved endpoint, so F1 records that outcome
@@ -235,7 +240,7 @@ Windows was restored to 100% scale, dark, Narrator off, `en-US`.
   the overlap as a deviation. Future windows will have no AudioRouter shell open.
 
 Evidence, screenshots, log counts and the exact reproduction are in the
-[session record](evidence/2026-11-28-attended-ui-gates.md). Next: make the status
+[session record](../active/evidence/2026-11-28-attended-ui-gates.md). Next: make the status
 pill fit the longest shipped translation without moving the title row, add a
 regression at 100/150/200% narrow, rebuild, re-run the failing F3 case, then
 finish F1/F6 with sleep last in a new owner window.

@@ -14,6 +14,33 @@ Keep an index below with date, milestone/task, outcome, and path. Do not move st
 
 ## Index
 
+- **2026-12-04 — Task-document reconciliation:** replaced the growing active
+  chronology with current actions and prerequisite gates. The full prior page,
+  including failures and exact-build limits, is [preserved as history](2026-12-04-active-plan-history.md).
+  No driver plan, VM or release policy changed.
+- **2026-12-04 — Recorder/comparison:** #208 implementation and post-merge
+  qualification complete; schema-v5 rollback notes retained.
+  [Record](2026-12-04-recorder-comparison-review.md).
+- **2026-12-04 — Recovery consistency:** A5-A9 repairs complete; broader
+  hardware/endurance gates stay separate. [Record](2026-12-04-recovery-state-consistency.md).
+- **2026-12-04 — App-only 0.0.33 candidate:** superseded by subsequent
+  releases, not a new release-ready claim. [Record](2026-12-04-app-candidate-integration.md).
+- **2026-12-04 — 0.0.34 local preview:** superseded by the published release
+  and native retest. [Record](2026-12-04-release-0.0.34-preview.md).
+- **2026-12-04 — 0.0.34 release/investigations:** published release history,
+  including Defender failures and MSI prototype outcomes; newer exact-build
+  evidence owns the current package. [Record](2026-12-04-release-0.0.34.md).
+- **2026-12-04 — Website refresh:** #213 implementation merged; human fluent
+  review remains open. [Record](2026-12-04-website-i18n-and-screenshots.md).
+- **2026-12-04 — UI Round 32:** #211 repairs merged; superseded by Round 33.
+  [Record](2026-12-04-ui-quality-round-32.md).
+- **2026-12-04 — UI Round 33:** browser repairs merged; F1/F3/F6 later passed
+  on their exact candidate. Human visual/first-use/fluent/independent reviews
+  remain open. [Record](2026-12-04-ui-quality-round-33.md).
+- **2026-12-04 — Frontend/app qualification:** implementation and bounded
+  qualification complete; remaining human/release gates stay in the active
+  gate list. [Record](2026-12-04-ui-app-qualification.md).
+
 - **2026-12-01 — Protocol 1.2 driver night (0.2.9):** 1.1↔1.2 pairings
   passed on compatibility. The Verifier repro (4 × 600 s fuzz) passed. The
   628-minute tagged pool passed at 0 MiB/h. The 30-minute Verifier rounds

@@ -1,5 +1,10 @@
 # Recorder and comparison review fixes
 
+> Archived 2026-12-04. Completed in #208; the later post-#208 packaged qualification supersedes the pending-pipe note below. Schema-v5 rollback still requires its pre-migration backup.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 Scope: REC-08 and REC-09 recorder ownership, failure reporting and recovery,
 ARCH-04 callback retirement, STATE-07 database migration, and API-07 comparison
 retry behavior. The PR is based on main and excludes the separate driver work.
@@ -29,4 +34,4 @@ runs and contract drift. The pair changed schema to v5, so rolling back to a
 v4-only build requires the automatic pre-migration backup, not the v5
 database. Packaged desktop qualification of the new bytes is pending a free
 control pipe. See
-[post-#208 evidence](evidence/2026-11-28-app-candidate-208.md).
+[post-#208 evidence](../active/evidence/2026-11-28-app-candidate-208.md).

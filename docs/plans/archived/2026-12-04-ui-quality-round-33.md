@@ -1,18 +1,23 @@
 # UI quality Round 33
 
+> Archived 2026-12-04. Browser repairs merged in #212; later exact-build F1/F3/F6 passes supersede those open entries below. F7 visual review and independent/fluent/first-use reviews remain open; scores are not silently re-graded.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 ## Objective and scope
 
-Re-grade all fourteen categories from [Round 32](ui-quality-round-32.md#scores)
+Re-grade all fourteen categories from [Round 32](2026-12-04-ui-quality-round-32.md#scores)
 on AudioRouter 0.0.34, `main` at `f13899355`, and identify the work needed to
 reach 9 in each category. Use the existing
-[scoring criteria](../archived/2026-11-24-ui-quality-review.md#scoring-criteria-defined-before-baseline-evaluation).
+[scoring criteria](2026-11-24-ui-quality-review.md#scoring-criteria-defined-before-baseline-evaluation).
 This round records findings and acceptance checks. The running desktop app and
 its routes are outside the browser fixture. The review changes only documentation.
 
 Requirements: M05, UI-02/03/04/05/08/09/11/12/17/19/28/36, L10N-04/07.
 Windows Edge exercises browser interactions with isolated route fixtures.
 Windows DPI, Narrator, live recovery and a first-use study require the respective
-[attended checks](human-gated-tasks.md).
+[attended checks](../active/human-gated-tasks.md).
 
 ## Reproduced findings
 
@@ -20,7 +25,7 @@ Windows DPI, Narrator, live recovery and a first-use study require the respectiv
   with a missing device and open Properties in French. In dark, light and
   high contrast at 1440×1000 and 720×500, “Aucun périphérique” measured 141.9
   CSS px inside a 120 px badge and ran 30.9 px past the right border.
-  This reproduces the earlier [attended F3 failure](evidence/2026-11-28-attended-ui-gates.md#f3-windows-scaling---fail)
+  This reproduces the earlier [attended F3 failure](../active/evidence/2026-11-28-attended-ui-gates.md#f3-windows-scaling---fail)
   in a browser fixture. Keep the badge slot stable and verify every status
   label fits in English, French and Simplified Chinese, at normal and narrow
   sizes. Repeat F3 in the rebuilt native shell (UI-12, UI-17, L10N-07).
@@ -160,11 +165,11 @@ before calling the all-9 target met.
    R33-05). Exercise the shared toggle in all themes and refresh affected
    Properties-only guide clips and their manifest following the repository
    rule. Extend the rendered Recording select check to other options. Review
-   the existing [fluent queue](evidence/2026-11-24-fluent-review-queue.md) and use the
-   [first-use study](evidence/2026-11-24-ui-quality-participant-study.md)
+   the existing [fluent queue](../active/evidence/2026-11-24-fluent-review-queue.md) and use the
+   [first-use study](../active/evidence/2026-11-24-ui-quality-participant-study.md)
    before signing off Clarity.
 5. On a disposable profile of the repaired build, repeat F1, F3 and F4
-   and the G-DM route actions from [Round 32](ui-quality-round-32.md#owner-gates).
+   and the G-DM route actions from [Round 32](2026-12-04-ui-quality-round-32.md#owner-gates).
    Preserve the owner decision on F2. Record each result against the exact
    build, then use I3 to independently confirm the grades.
 
@@ -248,6 +253,6 @@ F1, F3 and F6 subsequently passed on the repaired local 0.0.35 candidate
 `e327991d...6a680`: attended unplug/recovery, real sleep/wake with deliberate
 Play, the actual Windows 150/200% theme/language matrix and continuous live
 language changes. See [exact-build evidence and the retained transient resume
-inventory error](evidence/2026-12-02-native-ui-qualification.md). This supersedes
+inventory error](../active/evidence/2026-12-02-native-ui-qualification.md). This supersedes
 those three open items above. It does not re-grade all categories, re-run F4,
 or close G-DM, F7 visual review, fluent/first-use studies or independent I3.

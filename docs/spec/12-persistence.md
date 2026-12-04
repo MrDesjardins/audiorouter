@@ -35,7 +35,7 @@ excluded from restart offers, including faults after suspension. Armed
 recorders receive the same recovery protection as recording recorders.
 Existing bounded automatic recovery of exact saved endpoints remains approved;
 no device substitution or automatic recording restart is permitted. See the
-[execution plan](../plans/active/recovery-state-consistency.md).
+[execution plan](../plans/archived/2026-12-04-recovery-state-consistency.md).
 - **STATE-12 — Backups and retention.** Keep at least the ten most recent daily configuration backups and pre-migration backup, subject to a documented 100 MiB default configuration backup budget; large referenced plugin assets are deduplicated and counted. Imported audio (Audio File and Soundboard sounds, at most 512 MiB) is stored in the same database, so a backup may hold up to 612 MiB: the configuration budget plus the audio library limit (decision 2026-11-01, below). Never prune recordings as part of configuration retention. Provide explicit export and restore preview via API.
 
 ## Storage settings (2026-10-07)

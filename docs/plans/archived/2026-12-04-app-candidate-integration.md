@@ -1,5 +1,10 @@
 # Next app-only candidate integration (2026-11-27)
 
+> Archived 2026-12-04. Superseded 0.0.33 candidate execution record. Published 0.0.34-0.0.36 and their exact-build evidence replace its release next actions; full M08 gates remain separate.
+> See [current priorities](../active/current.md) and
+> [remaining human gates](../active/human-gated-tasks.md). The original record
+> below is historical; its old next actions do not authorize new work.
+
 ## Objective and authority
 
 Owner asked for the next non-driver app-only candidate: audit and integrate the
@@ -105,7 +110,7 @@ errors and exited both owned shells with code 0. The installer was not installed
 its VM lifecycle, attended audio/device checks and every human gate above remain
 open.
 
-Evidence: [2026-11-27 app-only candidate integration](evidence/2026-11-27-app-candidate-integration.md).
+Evidence: [2026-11-27 app-only candidate integration](../active/evidence/2026-11-27-app-candidate-integration.md).
 
 ## Risks and rollback
 
@@ -143,7 +148,7 @@ contract tests, UI build/typecheck, focused Recorder/Canvas/event tests and UI
 format/lint are green. #208's recovery, schema v4→v5, comparison-retry and
 failed-save restoration regressions passed through the dispatcher and SQLite
 fixtures. See the
-[post-#208 evidence](evidence/2026-11-28-app-candidate-208.md).
+[post-#208 evidence](../active/evidence/2026-11-28-app-candidate-208.md).
 
 `fresh_install_shell` passed on the new shell with a disposable database and
 WebView profile, a default pipe and no developer variables (backend answered
