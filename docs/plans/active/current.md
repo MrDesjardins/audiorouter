@@ -1,5 +1,141 @@
 # Active plan — current priorities (2026-11-24)
 
+## Published 0.0.36 MSI guest qualification (2026-12-03)
+
+**Completed the requested standard-user guest checks** after the owner signed
+in. Exact public 0.0.35 -> 0.0.36 MSI upgrade returned 0, the five-node stopped
+route retained its canonical hash, and the installed app visibly reported
+0.0.36 current against GitHub. Both versions quit normally; Defender scans
+and readable detection/remediation events were clean. Evidence and remaining
+boundaries are in the [completed result](evidence/2026-12-03-msi-036-qualification.md#successful-signed-in-qualification).
+The clone's original password is restored, temporary secret inputs removed,
+and only the owned clone was saved; no driver VM or shared credential changed.
+Next: the real 0.0.36 -> 0.0.37 in-app update after 0.0.37 exists. The owner
+approved PR #229 for this evidence; no release is authorized. Earlier progress
+entries below preserve failed attempts and are superseded by this result.
+
+Owner authorized doing this next open task now. Requirements: DIST-01/02/03/08,
+RQ-04, UI-18 and SEC-11. Preserve the host app and audio; use a disposable
+clone of a powered-off qualification VM. Record its initial snapshot/state.
+Download the published 0.0.36 MSI, verify SHA-256 against the published record,
+check Defender health/scan, install as the standard guest account, launch and
+verify version/companions, saved route retention and the current-version
+check. Retain installer/scan/runtime evidence and any failure. A 0.0.37 update
+is outside this test and waits for that release. If Windows servicing blocks
+the guest, preserve diagnostics and try an independently cloned earlier
+qualification state; do not alter host security or the driver VM.
+Rollback: stop only owned guest app/VM processes and retain or restore the
+disposable guest; original guest and host profiles stay untouched. No new PR
+is authorized. Initial next action was to provision the guest and verify boot.
+
+Progress before owner sign-in: the published MSI hash matches `ae8dbd72...727da0b2` on host and
+inside the guest. The first linked clone of the December 1 snapshot reached
+the same Windows servicing screen and was saved, not discarded. A second
+linked clone of the earlier powered-off `AR-PerUser-MSI` state booted to sign-in:
+`AR-MSI-036-Earlier-20261203` (6 GiB RAM). Original VM state was preserved
+under snapshot `before-036-independent-20261203` before cloning.
+Recovered the existing provisioner's admin/standard credential files; they
+were not reset or copied into source control. Standard `arqualfresh` token
+confirmed non-administrator. Windows build 26300, Defender enabled; signature
+update and custom scans of both exact public MSIs returned 0, no threats.
+Current definitions `1.463.593.0`, engine `1.1.26110.6`.
+The initial 0.0.35 baseline install through a guest-control process failed
+1603/1401 while writing the unloaded user registry hive; no interactive user
+is signed in. The retry with VBox's profile flag failed identically (its help
+states this flag is not implemented). Do not label this an installer defect
+or an install pass. No 0.0.36 install was attempted until owner sign-in.
+Raw evidence: `target/msi-036-qualification-20261203/`; narrative:
+[guest progress](evidence/2026-12-03-msi-036-qualification.md).
+The owner then signed into the prepared earlier clone as `arqualfresh`,
+allowing baseline/upgrade, retained-route, first-launch and current-version
+checks in that real user session. Computer Use disallows automating the
+authentication dialog. No host app/audio changed.
+
+Owner explicitly authorized a shorter temporary password for this disposable
+clone's `arqualfresh` account, with a strict constraint not to disrupt agents
+using driver VMs. Target VM UUID verified as
+`865e0f81-0a2c-44ca-8f30-dc3ddd4668c4`; use this UUID for all credential
+operations. Changed only this account's own password using its current
+credential, kept the replacement outside source control, and left original
+VMs and shared `C:/code/ar-release-vm/` credential files unchanged. The owner
+signed in manually, qualification finished, and the original password was
+restored and verified. Temporary credential inputs were removed.
+
+## Nightly reliability evidence refresh (2026-12-03)
+
+Owner requested the next task after opening the resume-regression PR (#228).
+Scope: Q5.2/Q5.6, ENG-02/03/04 and NFR-14. Branch:
+`docs/nightly-reliability-audit`, from current main. Inspect scheduled quality
+runs and durable `quality-data` history; collect retained coverage/startup
+artifacts and distinguish successful complete measurements from failed,
+manual, partial or expired ones. Refresh A10/A11 evidence and next actions.
+Keep floors/timing report-only; setting gates still needs the owner decision.
+No audio, VM, driver, credentials, release or rerun is needed.
+Verification: reconcile source SHAs, run conclusions and artifact completeness;
+use the existing coverage summarizer, run quality-tool regressions and docs
+acceptance, then inspect the diff. Rollback: revert this documentation/evidence
+change; hosted history is not modified. The audit also found the backend
+timing summary incorrectly comparing first-response time to the UI-ready
+budget. Correct that report label with a focused workflow-policy regression;
+do not change measurements, limits or gate behavior. Next: retain measurements
+and verify this reporting correction.
+
+Completed: retained eleven complete artifact rows and reconciled two older
+documented rows, giving A10 13 rows over 11 commits (one more scheduled row
+needed). All recent scheduled quality runs passed. Backend response and actual
+packaged UI readiness were audited separately; corrected the misleading backend
+table's UI-budget comparison, with a regression that failed before the repair.
+All 95 relevant quality-tool tests pass. A10 floors and A11 timing remain
+report-only. [Evidence and snapshot](evidence/2026-12-03-nightly-reliability.md).
+Next: collect the next complete scheduled row, then prepare A10's proposal;
+A11 needs repeated-source runner calibration. The owner approved including
+this audit/reporting work in PR #229 with the MSI qualification evidence.
+
+PR #229 integration: merged current main `09159383e` after #228 merged.
+The sole conflict was this index's independently added sections; preserved
+both sets of evidence. No runtime behavior changed during resolution.
+Verification: rerun the quality-tool, shell-transition and backend recovery
+regressions, both Rust format checks, docs acceptance and diff whitespace.
+Rollback: revert only this merge resolution; preserve both evidence records.
+Result on Windows: 95 quality-tool, 10 shell-transition and 33 backend recovery
+tests passed. Strict all-target/all-feature Clippy passed for control and
+shell; both Rust format checks, docs acceptance (355 files/2081 links) and
+diff whitespace passed. No VM or artifact qualification was repeated for
+this documentation-only conflict resolution.
+
+## Resume inventory investigation (2026-12-03)
+
+Owner authorized independent work on the wake-time inventory error while away.
+Requirements: STATE-11, CAP-11/12 and API-07. Branch:
+`test/resume-inventory-retry`, based on `origin/main` after #226 merged.
+No audio/device changes or attended sleep are needed for this investigation.
+
+The saved discovery log identifies render endpoint index 3 (not its stable ID)
+returning `0x88890008` from `inventory.getDevicePeriod` at 05:33:17.467Z.
+The existing shell forwarding function retries every failed transition once
+after 300 ms with the same idempotency key; the successful backend call at
+05:33:17.775Z matches that retry. The route stayed stopped until owner Play.
+There is no evidence of an exhausted retry or a permanent format mismatch.
+
+Ordered tasks: pin the observed structured error (`retryable:false`) and
+same-request replay in a regression through the production shell forwarding
+entry point; run shell transition and backend recovery tests, strict shell
+Clippy, both Rust format checks and documentation validation; record results.
+Do not broaden retry budgets, suppress the inventory error, or skip endpoints.
+Rollback: revert the regression/documentation commit; runtime behavior is
+unchanged. Limitation: endpoint identity and the Windows driver's transient
+cause remain unknown; tests do not replace another physical sleep cycle.
+Completed: the shell regression passes with the observed non-retryable
+inventory error; a real-dispatcher regression also preserves the stopped
+restart offer after a lost success reply. Ten shell transition tests and
+33 backend fault-interleaving tests pass, along with both packages' strict
+Clippy, both Rust format checks and documentation validation. Production
+behavior is unchanged. See the [follow-up evidence](evidence/2026-12-02-native-ui-qualification.md#resume-inventory-follow-up-2026-12-03).
+PR #228 merged as `09159383e`; these regressions are now on main.
+The transient Windows cause remains unidentified; no additional
+attended test or change to the recovery policy is justified by this one
+successfully recovered occurrence.
+
 ## Latest native UI qualification (2026-12-02)
 
 **F1, F3 and F6 passed** on the rebuilt local 0.0.35 candidate
@@ -688,12 +824,14 @@ install it by hand once, and the first in-app update happens at 0.0.37.
     on `main`.
   - The unauthenticated GitHub release list puts v0.0.36 first with its MSI,
     which 0.0.35 copies will offer as a manual upgrade.
-- **Not yet done:**
-  - an installed 0.0.36 reporting itself current;
+- **Status after the December 3 qualification:**
+  - an installed 0.0.36 reporting itself current: passed in the earlier clone;
   - the first real in-app update, which comes with 0.0.37.
 
-**Next action.** Before 0.0.37 is published, install 0.0.36 in a VM that boots
-cleanly, as a standard user with Defender on. Then publish 0.0.37 and confirm
-that the installed 0.0.36 downloads it, shows "Restart to update", and reopens
-as 0.0.37 with its routes. This is the first end-to-end check on the real
-GitHub feed.
+**Next action.** The 0.0.36 signed-in standard-user install/upgrade, retained
+route and current-version checks now passed in the earlier disposable clone;
+see [December 3 evidence](evidence/2026-12-03-msi-036-qualification.md).
+After the separately authorized 0.0.37 release exists, confirm that installed
+0.0.36 downloads it, shows "Restart to update", and reopens as 0.0.37 with its
+routes. That real-feed update is still open. This qualification does not
+authorize publishing 0.0.37.
