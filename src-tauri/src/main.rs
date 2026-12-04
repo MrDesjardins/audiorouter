@@ -3391,6 +3391,60 @@ mod tests {
         assert_eq!(logged, 0, "a recovered transition is not a failure");
     }
 
+    /// The attended 2026-12-03 wake returned this inventory error before the
+    /// existing 300 ms retry succeeded. Its generic audio classification must
+    /// not prevent replaying the OS transition with the original identity.
+    #[test]
+    fn os_transition_resume_retries_inventory_error_even_when_audio_error_is_not_retryable() {
+        let mut request = os_transition_request();
+        request.params.as_mut().unwrap()["transition"] = serde_json::json!("resume");
+        let mut attempts = Vec::new();
+        let mut logged = 0;
+        let accepted = forward_os_transition_with_retry(
+            &request,
+            std::time::Duration::ZERO,
+            |forwarded| {
+                attempts.push(serde_json::to_value(forwarded).unwrap());
+                if attempts.len() == 1 {
+                    Ok(JsonRpcResponse {
+                        jsonrpc: "2.0".into(),
+                        id: forwarded.id.clone(),
+                        result: None,
+                        error: Some(audiorouter_protocol::JsonRpcError {
+                            code: -32000,
+                            message: "Windows audio operation failed".into(),
+                            data: Some(serde_json::json!({
+                                "code": "unsupportedFormat",
+                                "operation": "inventory.getDevicePeriod",
+                                "hresult": 2290679816_u32,
+                                "retryable": false
+                            })),
+                        }),
+                    })
+                } else {
+                    Ok(JsonRpcResponse::success(
+                        forwarded.id.clone(),
+                        serde_json::json!({
+                            "transition": "resume",
+                            "action": "revalidateBeforeRestart",
+                            "endpointInventory": "refreshed",
+                            "nativeSessionIds": ["desktop-session"],
+                            "sessionIds": []
+                        }),
+                    ))
+                }
+            },
+            |_, _| logged += 1,
+        );
+        assert!(accepted);
+        assert_eq!(attempts, vec![serde_json::to_value(&request).unwrap(); 2]);
+        assert_eq!(
+            logged, 0,
+            "the recovered transition has no terminal failure"
+        );
+        assert_eq!(OS_TRANSITION_RETRY_PAUSE.as_millis(), 300);
+    }
+
     #[test]
     fn os_transition_success_sends_once_and_logs_nothing() {
         let mut attempts = 0;
