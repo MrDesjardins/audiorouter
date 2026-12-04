@@ -56,3 +56,4 @@ date,commit,rust_lines,shell_lines,ui_lines,soak_p99_us,soak_p999_us,soak_heap_g
 2026-11-30,ffd7e2f3,80.7,66.0,73.5,172,233,0.0,0.0,5427,1053,0,0,0,0,21,937.1,https://github.com/MrDesjardins/audiorouter/actions/runs/46430293701
 2026-12-01,c30c26b3,80.8,65.4,73.7,173,234,0.0,-0.1,452,1063,0,0,0,0,21,905.8,https://github.com/MrDesjardins/audiorouter/actions/runs/46744236291
 2026-12-03,d27a2cd7,80.8,65.4,73.7,160,232,0.0,-0.1,458,1063,0,0,0,0,21,959.0,https://github.com/MrDesjardins/audiorouter/actions/runs/47017988713
+2026-12-04,09159383,80.8,65.5,73.7,157,220,0.0,0.0,468,1063,0,0,0,0,21,768.2,https://github.com/MrDesjardins/audiorouter/actions/runs/47265140071
