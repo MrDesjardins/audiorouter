@@ -95,6 +95,15 @@ fixtures remain explicitly opt-in; a skip is not a product pass.
 
 ## Separate packaged gate
 
+Packaged startup timings are report-only, measured from process spawn.
+`coldUiReadyMs` stops at fresh-profile canvas readiness; it is not an OS-cold
+measurement. `warmCanvasReadyMs` stops immediately when the restarted canvas
+is ready, before opening-view and saved-state checks. `restartVerifiedMs`
+includes those later checks, native RPC responses, browser-key checks and the
+uncaught-error check. The old `warmUiReadyMs` included that later work and is
+removed; do not pool its historical values with `warmCanvasReadyMs`.
+Hosted runner results do not qualify NFR-14's reference-PC 3 s/8 s budgets.
+
 For device-free accessibility diagnostics on the real shell, append
 `--accessibility true` to the smoke command. It checks the real output picker,
 explicit route Save, native language preference persistence, translated reloads
