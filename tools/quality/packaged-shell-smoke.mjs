@@ -982,6 +982,7 @@ async function main() {
       timeout: options.timeout,
     });
     await waitForCanvas(page, options.timeout, abort.signal, "restarted");
+    metrics.warmCanvasReadyMs = Date.now() - relaunchedAt;
     metrics.restartedOpeningView = await verifyOpeningView(
       page,
       options.timeout,
@@ -1042,7 +1043,7 @@ async function main() {
       throw new Error(
         `Uncaught UI errors after restart: ${errors.join(" | ")}`,
       );
-    metrics.warmUiReadyMs = Date.now() - relaunchedAt;
+    metrics.restartVerifiedMs = Date.now() - relaunchedAt;
     if (metrics.accessibility?.failures.length)
       throw new Error(metrics.accessibility.failures.join("\n"));
     failure = undefined;

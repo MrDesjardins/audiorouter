@@ -382,7 +382,8 @@ jobs:
           $result = Get-Content (Join-Path $out 'result.json') -Raw | ConvertFrom-Json
           @('## Packaged UI smoke', '',
             "Fresh-profile usable canvas: $($result.metrics.coldUiReadyMs) ms.",
-            "Usable canvas after restart: $($result.metrics.warmUiReadyMs) ms.",
+            "Usable canvas after restart: $($result.metrics.warmCanvasReadyMs) ms.",
+            "Restart verification complete: $($result.metrics.restartVerifiedMs) ms.",
             'Native bridge, stopped/no-grant state and session save/reload passed.',
             "Shell SHA-256: $($result.shellSha256)", '',
             'Timings are informational pending Q5 runner calibration; fresh-profile launch is not an OS-cold measurement.', '') |

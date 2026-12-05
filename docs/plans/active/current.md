@@ -17,9 +17,9 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
-1. **A11 — timing-calibration design prepared; owner decision needed.**
+1. **A11 — metric split implemented and current-shell smoke passed.**
    The design separates backend first-response time from usable-UI time, shows
-   that the current `warmUiReadyMs` stops after post-restart checks (not at the
+   that the former `warmUiReadyMs` stopped after post-restart checks (not at the
    canvas), and defines a bounded same-SHA protocol (10 within-runner, 15
    across-runner, 10 reference-PC) with runner/runtime identity. Timings stay
    report-only; NFR-14's 3 s/8 s remains a reference-PC budget. Requirement:
@@ -112,10 +112,39 @@ implicitly authorized work.
 
 ## Next action
 
-The next independent app task is A11: the owner's answer to the timing plan.
-On approval, a separate change splits the warm metric (canvas-ready versus
-restart-verified time) with a regression test, then runs the bounded same-SHA
-calibration. A10's Tier A coverage floors are enabled; the first scheduled
+### A11 execution — 2026-12-04
+
+Owner continuation authorizes the metric split; unattended work may proceed
+while the owner is away. Scope: NFR-14 measurement correctness only. First add
+`warmCanvasReadyMs` immediately after restarted canvas readiness and retain the
+later verification duration as `restartVerifiedMs`; remove the misleading
+`warmUiReadyMs`. Update the nightly report and metric documentation together.
+Add a regression that pins both stop points around the actual harness steps,
+run Node syntax/unit checks and documentation acceptance, and inspect the diff.
+No audio, driver, VM, release, threshold or calibration dispatch is included.
+Native packaged execution requires a current built shell and standard-user
+session; record separately if unavailable. Rollback: revert these harness,
+report and documentation edits. The bounded same-SHA campaign follows landing
+the split and pre-registration; reference-PC sampling needs a quiet owner window.
+
+The A11 split now records `warmCanvasReadyMs` at restarted canvas readiness
+and `restartVerifiedMs` after restart checks. Its three source-wiring regressions
+pass and run in the shared policy profile. Windows local validation:
+`node --check tools/quality/packaged-shell-smoke.mjs` passed;
+`node --test tools/quality/*.test.mjs` passed all 140 tests;
+documentation acceptance passed (362 files, 2163 local links). The new test
+was formatted after its first formatter check reported a difference.
+The shared policy profile passed all 136 tests; final Prettier and diff checks
+passed. A real standard-user packaged smoke also passed against the available
+November 30 shell: fresh-profile 748 ms, restarted canvas 649 ms, restart
+verification 1228 ms. This exercises the changed harness but is not a
+current-source calibration sample. [Exact binary and local evidence](evidence/2026-12-04-a11-metric-split.md).
+The current-source release build and packaged smoke then passed as well:
+fresh-profile 1123 ms, restarted canvas 632 ms, restart verification 1217 ms.
+The executable is newer than the rebuilt embedded UI. No calibration was run.
+Next: review/land `fix/a11-startup-metrics`, then
+pre-registering the bounded same-SHA calibration. No PR is authorized.
+A10's Tier A coverage floors are enabled; the first scheduled
 nightly with the checker is their hosted evidence. The real updater run waits
 for a separately authorized newer release.
 

@@ -6,6 +6,13 @@ Status: **design only, report-only.** No timing gate is proposed, enabled or
 wired into CI. This record does not authorize a workflow change, a budget change
 or a release.
 
+Execution update: the owner requested continuation on December 4 and authorized
+unattended work while away. The active plan records the resulting local metric
+split and validation. This document preserves the original calibration design;
+no sampling campaign or timing gate has started. The implementation uses
+`warmCanvasReadyMs` and `restartVerifiedMs`, removing `warmUiReadyMs` so older
+verification durations cannot silently enter the canvas-ready series.
+
 ## The decision requested
 
 1. Approve the metric definitions and the split of the current "warm" number
