@@ -751,3 +751,20 @@ Next action: owner review of branch `vm/ride-through-stalls`, then VCAB-28's
 24 h pool with `-KickMinutes 3 -StallMinutes 120` in a window of about 25
 hours with the PC otherwise idle. Bare metal is not available (owner,
 2026-12-04).
+
+### Night of 2026-12-04/05: 600-minute pool, first run with the kick
+
+- `vm/ride-through-stalls` merged (#231). Before the run, the kick's
+  resume gained a state check and retries (`52c89cfa5`); the kick commands
+  were checked by hand on AR-DriverTest.
+- Pool, 600 minutes on 16 cables: **PASS, every step**, driver tags 567 KiB
+  flat, 154 live allocations, whole pool −0.015 MiB/h. The 0.2.9.0 image
+  now has 1,355 flat minutes in five runs, none 24 hours.
+- The VM never went silent and VBox.log has no timer catch-up, so the kick
+  did not fire; it still has to meet a real stall.
+
+Evidence: [600-minute pool](evidence/2026-12-05-night-pool.md),
+[night record](driver-night-2026-12-04.md).
+
+Next action: VCAB-28's 24 h pool with `-KickMinutes 3 -StallMinutes 120`
+in an owner-chosen window of about 25 hours with the PC otherwise idle.

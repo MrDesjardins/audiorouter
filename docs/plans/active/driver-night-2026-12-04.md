@@ -70,8 +70,22 @@ returns to `04-signed-in`; no snapshot is created or deleted.
 
 - 22:15 PST: orientation; kick checked by hand; fix `52c89cfa5`.
 - 22:23 PST: sampler (PID 50132) and watcher (PID 62468) started.
+- 22:32 PST: setup steps passed, 16 cables enabled, pool started.
+- 08:34 PST: archive written, VM powered off by the watcher; sampler
+  stopped by hand.
+
+## Outcome
+
+| Item | Result |
+| --- | --- |
+| Pool, 600 min, 16 cables | **PASS, every step**; driver tags 567 KiB flat, 154 live allocations, whole pool −0.015 MiB/h |
+| Kick | not exercised: no silence and no timer catch-up all night |
+
+Evidence: [600-minute pool](evidence/2026-12-05-night-pool.md).
 
 ## Next action
 
-Watch the run; at the end, harvest the result archive, grade it against
-the rules above and write the evidence.
+VCAB-28's 24 h pool, with the same watcher settings, in a window of about
+25 hours with the PC otherwise idle (owner to choose the window). The
+kick still has to meet a real stall; a 24-hour run is likely to give it
+one.
