@@ -86,9 +86,8 @@ CLI argv are done. Status: done.
 
 ### Batch 5 — Validation and portability (BE-006, BE-007, BE-012, BE-014)
 
-Export limit enforcement remains todo; durable plugin recheck (BE-007),
-explicit-null JSON-RPC IDs (BE-012) and unique edge IDs (BE-014) are done.
-Status: partial.
+Batch 5 is done: export limits (BE-006), durable plugin recheck (BE-007),
+explicit-null JSON-RPC IDs (BE-012) and unique edge IDs (BE-014).
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
@@ -156,6 +155,17 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-006: `PreparedBundleExport::write` now serializes the
+  manifest once, enforces entry count, per-entry limits (media vs other
+  assets), the expanded-size limit with checked sums, and a bounded
+  plugin-state metadata read before creating the destination. It also checks
+  the finished archive's compressed length and funnels every failure into the
+  existing remove-on-error path. New
+  `bundle_export_rejects_an_archive_its_importer_cannot_read` covers an
+  oversized asset and too many entries and asserts no file remains. Storage
+  suite passed 120 / 1 ignored; storage Clippy clean. AUTO-18: no method or
+  schema shape changed.
 
 - 2026-12-05 BE-014: domain `validate_session` now rejects a second edge that
   reuses an ID with `ValidationError::DuplicateId` at `edges[i].id`. Storage's

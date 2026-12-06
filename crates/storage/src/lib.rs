@@ -781,6 +781,16 @@ pub struct PreparedBundleExport {
     required_node_types: Vec<RequiredNodeType>,
 }
 
+fn bundle_entry_limit(name: &str) -> u64 {
+    if name == "manifest.json" || name == "session.json" {
+        MAX_SESSION_DOCUMENT_BYTES as u64
+    } else if name.starts_with("media/") {
+        MAX_AUDIO_MEDIA_BYTES as u64
+    } else {
+        MAX_BUNDLE_ASSET_BYTES
+    }
+}
+
 impl PreparedBundleExport {
     /// Write the `.audiorouter` ZIP to a new file. The destination rules are
     /// those of [`Storage::export_bundle`]; a failed write removes the file.
@@ -795,16 +805,47 @@ impl PreparedBundleExport {
         } = self;
         let mut files: Vec<(String, Vec<u8>)> = Vec::with_capacity(pending.len());
         let mut plugin_states = Vec::new();
+        let mut expanded = document.len() as u64;
         for file in pending {
             match file {
-                PendingBundleFile::Bytes(path, bytes) => files.push((path, bytes)),
-                PendingBundleFile::PluginState { source, entry } => {
-                    if let Ok(bytes) = std::fs::read(&source) {
-                        files.push((entry.path.clone(), bytes));
-                        plugin_states.push(entry);
+                PendingBundleFile::Bytes(path, bytes) => {
+                    let limit = bundle_entry_limit(&path);
+                    if bytes.len() as u64 > limit {
+                        return Err(StorageError::DocumentTooLarge {
+                            bytes: bytes.len(),
+                            maximum: limit as usize,
+                        });
                     }
+                    expanded = expanded.checked_add(bytes.len() as u64).ok_or_else(|| {
+                        StorageError::InvalidBundle("bundle expanded size overflow".into())
+                    })?;
+                    files.push((path, bytes));
+                }
+                PendingBundleFile::PluginState { source, entry } => {
+                    let Ok(metadata) = std::fs::metadata(&source) else {
+                        continue;
+                    };
+                    if metadata.len() > MAX_BUNDLE_ASSET_BYTES {
+                        return Err(StorageError::DocumentTooLarge {
+                            bytes: metadata.len() as usize,
+                            maximum: MAX_BUNDLE_ASSET_BYTES as usize,
+                        });
+                    }
+                    let Ok(bytes) = std::fs::read(&source) else {
+                        continue;
+                    };
+                    expanded = expanded.checked_add(bytes.len() as u64).ok_or_else(|| {
+                        StorageError::InvalidBundle("bundle expanded size overflow".into())
+                    })?;
+                    files.push((entry.path.clone(), bytes));
+                    plugin_states.push(entry);
                 }
             }
+        }
+        if files.len().saturating_add(2) > MAX_BUNDLE_ENTRIES {
+            return Err(StorageError::InvalidBundle(
+                "too many bundle entries".into(),
+            ));
         }
         let assets = files
             .iter()
@@ -814,11 +855,6 @@ impl PreparedBundleExport {
                 size: bytes.len() as u64,
             })
             .collect();
-        let file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(destination)?;
-        let mut archive = zip::ZipWriter::new(file);
         let manifest = ExportBundleManifest {
             format: "audiorouter.session",
             schema_version: 1,
@@ -829,11 +865,32 @@ impl PreparedBundleExport {
             plugin_states,
             required_node_types,
         };
+        let manifest_bytes = serde_json::to_vec(&manifest)?;
+        if manifest_bytes.len() > MAX_SESSION_DOCUMENT_BYTES {
+            return Err(StorageError::DocumentTooLarge {
+                bytes: manifest_bytes.len(),
+                maximum: MAX_SESSION_DOCUMENT_BYTES,
+            });
+        }
+        expanded = expanded
+            .checked_add(manifest_bytes.len() as u64)
+            .ok_or_else(|| StorageError::InvalidBundle("bundle expanded size overflow".into()))?;
+        if expanded > MAX_BUNDLE_EXPANDED_BYTES {
+            return Err(StorageError::DocumentTooLarge {
+                bytes: expanded as usize,
+                maximum: MAX_BUNDLE_EXPANDED_BYTES as usize,
+            });
+        }
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(destination)?;
+        let mut archive = zip::ZipWriter::new(file);
         let result = (|| -> Result<(), StorageError> {
             archive
                 .start_file("manifest.json", zip::write::SimpleFileOptions::default())
                 .map_err(|error| StorageError::InvalidBundle(error.to_string()))?;
-            archive.write_all(&serde_json::to_vec(&manifest)?)?;
+            archive.write_all(&manifest_bytes)?;
             archive
                 .start_file("session.json", zip::write::SimpleFileOptions::default())
                 .map_err(|error| StorageError::InvalidBundle(error.to_string()))?;
@@ -844,9 +901,16 @@ impl PreparedBundleExport {
                     .map_err(|error| StorageError::InvalidBundle(error.to_string()))?;
                 archive.write_all(bytes)?;
             }
-            archive
+            let file = archive
                 .finish()
                 .map_err(|error| StorageError::InvalidBundle(error.to_string()))?;
+            let compressed = file.metadata()?.len();
+            if compressed > MAX_BUNDLE_COMPRESSED_BYTES {
+                return Err(StorageError::DocumentTooLarge {
+                    bytes: compressed as usize,
+                    maximum: MAX_BUNDLE_COMPRESSED_BYTES as usize,
+                });
+            }
             Ok(())
         })();
         if result.is_err() {
@@ -9084,5 +9148,44 @@ mod tests {
         assert_eq!(loaded.edges[1].destination_node, EntityId::new("out2"));
         assert_eq!(loaded.edges[1].matrix, vec![1.0]);
         assert_eq!(loaded.revision, legacy.revision);
+    }
+
+    #[test]
+    fn bundle_export_rejects_an_archive_its_importer_cannot_read() {
+        let destination = std::env::temp_dir().join(format!(
+            "audiorouter-export-limit-{}.audiorouter",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&destination);
+        let document = serde_json::to_string(&session()).unwrap();
+
+        let oversized = PreparedBundleExport {
+            document: document.clone(),
+            files: vec![PendingBundleFile::Bytes(
+                "assets/oversized.bin".into(),
+                vec![0; MAX_BUNDLE_ASSET_BYTES as usize + 1],
+            )],
+            media: Vec::new(),
+            required_node_types: Vec::new(),
+        };
+        assert!(matches!(
+            oversized.write(&destination),
+            Err(StorageError::DocumentTooLarge { .. })
+        ));
+        assert!(!destination.exists(), "a rejected export leaves no file");
+
+        let too_many = PreparedBundleExport {
+            document,
+            files: (0..MAX_BUNDLE_ENTRIES - 1)
+                .map(|index| PendingBundleFile::Bytes(format!("assets/{index}.bin"), Vec::new()))
+                .collect(),
+            media: Vec::new(),
+            required_node_types: Vec::new(),
+        };
+        assert!(matches!(
+            too_many.write(&destination),
+            Err(StorageError::InvalidBundle(message)) if message.contains("too many")
+        ));
+        assert!(!destination.exists());
     }
 }
