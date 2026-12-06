@@ -2,7 +2,7 @@
 
 Everything needed to rebuild or extend the built-in sound library
 (`resources/sound-library/`). Rules and background: the
-[sound library plan](../../docs/plans/future/soundboard-sound-library.md) and the
+[sound library plan](../../docs/plans/archived/2026-12-05-soundboard-sound-library.md) and the
 [sourcing record](../../docs/plans/active/evidence/2026-10-29-soundboard-sourcing.md).
 
 ## What is where

@@ -362,6 +362,74 @@ fn real_mcp_pipe_preserves_roles_and_live_revocation() {
             );
         }
     }
+    // Exercise positive edits with the exact default surface too. The earlier
+    // create-and-open check deliberately refuses Editors; that alone did not
+    // prove an Editor could complete an ordinary task through the real pipe.
+    enroll(database, &operator, "operator", "restore-default-operator");
+    for (identity, may_edit) in [(&observer, false), (&editor, true), (&operator, true)] {
+        let mcp_log = root.join(format!("mcp-default-{identity}.stderr"));
+        let logs = Logs {
+            mcp: &mcp_log,
+            backend: &backend_log,
+        };
+        let mut mcp = spawn_logged(
+            Command::new(env!("CARGO_BIN_EXE_audiorouter-cli"))
+                .args([
+                    "mcp",
+                    "serve",
+                    "--database",
+                    database,
+                    "--client-id",
+                    identity,
+                    "--pipe",
+                    &pipe,
+                ])
+                .env("LOCALAPPDATA", &root)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped()),
+            &mcp_log,
+        );
+        let mut input = mcp.0.stdin.take().unwrap();
+        let mut output = BufReader::new(mcp.0.stdout.take().unwrap());
+        call(
+            &mut input,
+            &mut output,
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}),
+            &logs,
+        );
+        let read = call(
+            &mut input,
+            &mut output,
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_sessions","arguments":{}}}),
+            &logs,
+        );
+        assert_eq!(read["result"]["isError"], false, "{read}");
+        let rename = call(
+            &mut input,
+            &mut output,
+            json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"rename_session","arguments":{"name":"Default role edit"}}}),
+            &logs,
+        );
+        assert_eq!(rename["result"]["isError"], !may_edit, "{rename}");
+        if identity == &operator {
+            cli_api_call(
+                database,
+                "clients.revoke",
+                json!({"clientId":identity,"idempotencyKey":"revoke-default-operator"}),
+                "revoke-default-operator",
+            );
+            let revoked = call(
+                &mut input,
+                &mut output,
+                json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_sessions","arguments":{}}}),
+                &logs,
+            );
+            assert_eq!(
+                revoked["result"]["structuredContent"]["error"]["data"]["code"], "permissionDenied",
+                "default live client must lose read access too: {revoked}"
+            );
+        }
+    }
 }
 
 /// Runs one API method on the database through `audiorouter-cli api call`,

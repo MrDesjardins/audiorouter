@@ -406,7 +406,8 @@ sleep). Evidence: [2026-11-28 session](evidence/2026-11-28-attended-ui-gates.md)
 
 That paragraph is historical: repaired-build F1/F3/F6 passed on 2026-12-02
 as recorded below and in Finished. F4/F5 retain their dated earlier passes.
-The remaining F-series queue is F7 human visual review; F2 is owner-skipped.
+F7 human visual review passed on the representative native screenshots on
+2026-12-05, as recorded below. F2 remains owner-skipped.
 
 ### F1. Device unplugged while playing, and sleep
 
@@ -483,7 +484,12 @@ bytes. [Session and exact hashes](evidence/2026-12-02-native-ui-qualification.md
 
 Settings → AI assistants (MCP): three paths, exact client ID, role, not-authorized and
 revoked states, in three themes. **Pass:** correct text, no movement while switching.
-**IDs:** AUTO-06/13, UI-17/19. **Result:** open (2026-11-29 Edge check on `4b8424c0e` passed 27/27 path × state × theme text and 0.0 px geometry checks; human visual confirmation remains open).
+**IDs:** AUTO-06/13, UI-17/19. **Result:** passed for the reviewed scope,
+2026-12-05: owner confirmed the representative native dark/light/high-contrast
+views are readable and correct. Current-source disposable native run captured
+24 path/state/theme views with no page errors; earlier 2026-11-29 Edge check
+on `4b8424c0e` passed 27/27 path × state × theme text and 0.0 px geometry
+checks. [Local MCP evidence](evidence/2026-12-05-local-mcp.md).
 
 ## G. Listening, plugins and MIDI
 
@@ -578,7 +584,15 @@ gap in the recording. **IDs:** GRAPH-08/09. **Result:** open.
 | H6 | Your real profile: Settings → AI assistants (MCP); change no grant; one read call from your assistant | Client ID and role are correct; the read works | AUTO-06/13, SEC-14 |
 | H7 | Disposable profile: enroll each role, one default tool each, revoke a live client | Refusals match the role; the revoked client loses access | AUTO-06/18 |
 
-**Result:** none recorded. Sources: [OBS and Discord](../archived/2026-11-24-obs-discord.md),
+**Result:** H6 local read passed 2026-12-05 through the existing enrolled
+`audiorouter-chatgpt` Observer, local stdio and the owner's running backend;
+no grant or route changed. The ChatGPT tunnel remains separately unverified.
+Other H rows are not closed by this read.
+H7's local role/revocation scenario also passed through the real default-only
+stdio/Windows pipe entry points: all roles read; Observer cannot rename;
+Editor/Operator can; live revocation removes read access. Recording opt-in
+and live removal passed separately. [Evidence](evidence/2026-12-05-local-mcp.md).
+Sources: [OBS and Discord](../archived/2026-11-24-obs-discord.md),
 [MCP setup](../archived/2026-11-24-mcp-setup-ux.md).
 
 ## I. Other people

@@ -153,14 +153,22 @@ mod tests {
             .enroll_client(CLIENT_ID, audiorouter_control::ClientRole::Observer)
             .unwrap();
         drop(plane);
+        // The CLI preflight authenticates as the exported client. The server
+        // must read that same enrollment and token hash, as the app does;
+        // an unrelated in-memory plane cannot recognize its credential.
         let pipe = format!(r"\\.\pipe\audiorouter-cowork-export-{}", std::process::id());
         let backend = std::thread::spawn({
             let pipe = pipe.clone();
+            let database = database.clone();
             move || {
+                let backend_plane = audiorouter_control::ControlPlane::with_storage(
+                    "cowork-export-backend",
+                    audiorouter_storage::Storage::open(&database).unwrap(),
+                );
                 audiorouter_transport::serve_control_connections_as_role(
                     &pipe,
                     1,
-                    audiorouter_control::ControlPlane::new("cowork-export-backend"),
+                    backend_plane,
                     audiorouter_control::ClientRole::Observer,
                 )
                 .unwrap()

@@ -1,7 +1,11 @@
 # OBS and Discord setup help
 
+Archived 2026-12-05: delivered/promoted proposal, retained as design history.
+Current execution and unresolved human/hardware gates are owned by the
+[active plan](../active/current.md); this move closes no acceptance gate.
+
 Status: stages D1, O1, D2 and O2 authorized by the owner on 2026-10-23 (UX and
-work order in the [active plan](../archived/2026-11-24-obs-discord.md)); X1 is not.
+work order in the [active plan](2026-11-24-obs-discord.md)); X1 is not.
 Investigation on
 2026-10-23 at the owner's request ("Investigate OBS. We can do exception for
 few very popular applications like OBS, Discord"). This exception is recorded
@@ -161,7 +165,7 @@ recorded previous values.
 
 Owner decision 2026-10-24: after 0.0.22, not before it. Started
 2026-10-24 on `feature/apps-inventory-thread`; see
-[the active plan](../archived/2026-11-01-maintenance-0.0.13-to-0.0.26.md#application-inventory-thread-2026-10-24-owner-request).
+[the active plan](2026-11-01-maintenance-0.0.13-to-0.0.26.md#application-inventory-thread-2026-10-24-owner-request).
 
 `apps.list` enumerates processes and their audio sessions synchronously on
 the backend's control thread (`dispatch_apps_list` in

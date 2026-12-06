@@ -1,5 +1,9 @@
 # Code review follow-ups after 0.0.21 — 2026-10-23
 
+Archived 2026-12-05: delivered/promoted proposal, retained as design history.
+Current execution and unresolved human/hardware gates are owned by the
+[active plan](../active/current.md); this move closes no acceptance gate.
+
 A quick review of every change from `v0.0.20` to the 0.0.21 release branch
 (plugin windows, Output Switch, Sound Check, app sources and groups, hidden
 devices, the dedicated audio thread, canvas layout) found nine issues. Five

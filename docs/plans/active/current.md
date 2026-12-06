@@ -38,7 +38,7 @@ execution records. Specifications and evidence stay at their stable paths.
    plugin run (G8) remain in [code-review fixes](code-review-fixes.md).
    Do not restart the passed C1 campaign or deferred eight-hour soak.
 4. **Human review — needs eyes, ears or participants.**
-   F7 MCP-page visual confirmation, plugin/editor listening checks,
+   Plugin/editor listening checks,
    first-use studies (I1/I2), independent UI grading (I3), and fluent language
    review (I4) remain in [human-gated tasks](human-gated-tasks.md).
    F1/F3/F6 passed on the exact local 0.0.35 candidate; F4/F5 retain their
@@ -102,6 +102,9 @@ implicitly authorized work.
 
 ## Active plan index
 
+- [Local MCP completion record](../archived/2026-12-05-local-mcp-completion.md)
+  — local verification complete; remote stays deferred and conditional on no cost.
+
 - [Human-gated tasks](human-gated-tasks.md)
 - [Code-review measurement remainder](code-review-fixes.md)
 - [Owner decisions](owner-decisions-2026-11-27.md)
@@ -113,6 +116,26 @@ implicitly authorized work.
 - [Completed/superseded execution records](../archived/README.md)
 
 ## Next action
+
+### Future cleanup and MCP focus — 2026-12-05
+
+Owner requested removal of delivered future work, followed by MCP focus.
+Seven delivered/promoted proposals moved to the archive with Markdown links
+updated. Deferred extensions remain in the future index; open human/hardware
+gates are preserved. ENG-04 documentation verification and diff review are
+required. Rollback: revert this documentation cleanup. The owner clarified:
+[complete local MCP tools first](../archived/2026-12-05-local-mcp-completion.md). Remote MCP stays
+deferred and may be considered only afterward with no cost for us.
+Local verification found and repaired the missing `list_sessions` cursor
+schema; real-process pagination, CLI/security tests, explicit VST2 fixture,
+contract drift, formatting and both Clippy runs pass. The full Rust workspace,
+200 shell tests, 1248 UI tests and 3 Cowork Edge tests passed. F7 owner visual
+confirmation and H6 local owner-profile read passed in the continuation;
+H7's local role/revocation scenario is exercised through real stdio/pipe.
+The connected cloud plugin's tunnel remains separately offline and unverified.
+[Evidence](evidence/2026-12-05-local-mcp.md). No PR is authorized.
+Next for this task: review/land the local branch; remote evaluation remains
+deferred, conditional on no cost for us, and is not started automatically.
 
 ### A11 execution — 2026-12-04
 

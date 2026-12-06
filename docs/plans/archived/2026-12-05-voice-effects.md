@@ -1,8 +1,12 @@
 # Fun Voice Changer tool
 
+Archived 2026-12-05: delivered/promoted proposal, retained as design history.
+Current execution and unresolved human/hardware gates are owned by the
+[active plan](../active/current.md); this move closes no acceptance gate.
+
 **Status:** promoted 2026-10-18 ("lets build it now"); implemented, owner listening pending. Progress and deviations: [active plan](../active/current.md). Original note: implementation starts when the
 owner says so. At that point, promote this plan by the procedure in
-[README](README.md#promoting-a-future-plan): spec DSP-20 and an
+[README](../future/README.md#promoting-a-future-plan): spec DSP-20 and an
 active-plan entry.
 
 **Owner decisions (2026-10-18):**

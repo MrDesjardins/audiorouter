@@ -248,6 +248,10 @@ The adapter supports modern stateless MCP (`2026-07-28`, including
 initialize-handshake clients (`2025-11-25`, `2025-06-18`, and `2025-03-26`).
 All versions use the same enrolled-client grants and backend authorization.
 
+`list_sessions` returns a page of saved setups. Pass its `nextCursor` as
+`cursor` on the next call (with the same `limit`, up to 100) until
+`nextCursor` is null. A full last page may require one final empty read.
+
 By default `tools/list` shows the task-level tools (sessions, adding and connecting tools, settings, play, mute, levels, devices, recordings). Add `--advanced-tools` to also list and allow the internal ones: native pumps and bridges, virtual-device plans and provisioning, low-level recorder steps, OS transitions, raw graph plans and `call_api`. The adapter exposes read tools/resources and forwards API calls through enrolled permissions. It does not accept remote HTTP connections or stream raw audio to tools.
 
 The resource catalog includes capabilities, node schemas, bounded session
