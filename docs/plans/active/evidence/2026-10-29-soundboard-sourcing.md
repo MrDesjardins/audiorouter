@@ -1,7 +1,7 @@
 # Soundboard sound sourcing, first pass (2026-10-29)
 
 Plan: [Soundboard plan](../../archived/2026-11-01-soundboard.md), library rules in
-[the sound library plan](../../future/soundboard-sound-library.md). Audio files are
+[the sound library plan](../../archived/2026-12-05-soundboard-sound-library.md). Audio files are
 kept outside the repository (`target/sourcing`, git-ignored) until the owner has
 chosen what joins the library.
 

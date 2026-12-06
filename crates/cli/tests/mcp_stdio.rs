@@ -83,6 +83,13 @@ fn assert_stdio_client(client_id: &str) {
     plane
         .enroll_client(client_id, ClientRole::Observer)
         .unwrap();
+    for id in ["page-a", "page-b"] {
+        let mut session: audiorouter_domain::Session =
+            serde_json::from_str(include_str!("../../../tests/fixtures/valid-session.json"))
+                .unwrap();
+        session.id = audiorouter_domain::EntityId::new(id);
+        plane.insert_session(session).unwrap();
+    }
     drop(plane);
 
     let mut child = Command::new(cli_path())
@@ -137,6 +144,81 @@ fn assert_stdio_client(client_id: &str) {
         }),
     );
     assert_advanced_tool_catalog(&modern_tools["result"]["tools"]);
+    for name in ["add_plugin_sidechain_port", "remove_plugin_sidechain_port"] {
+        let tool = modern_tools["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap();
+        let description = tool["description"].as_str().unwrap();
+        assert!(description.contains("Operator"), "{name}: {description}");
+        assert!(
+            !description.contains("list_plugin_buses"),
+            "{name}: {description}"
+        );
+    }
+    let recipes = send(
+        &mut input,
+        &mut output,
+        json!({
+            "jsonrpc": "2.0", "id": "recipe-permissions", "method": "tools/call",
+            "params": { "name": "get_recipes", "arguments": {}, "_meta": modern_meta }
+        }),
+    );
+    let text = recipes["result"]["content"][0]["text"].as_str().unwrap();
+    let sidechain = text.lines().find(|line| line.starts_with("13. ")).unwrap();
+    assert!(sidechain.contains("Operator"), "{sidechain}");
+    let recovery = text.lines().find(|line| line.starts_with("16. ")).unwrap();
+    assert!(recovery.contains("AudioRouter window"), "{recovery}");
+    assert!(
+        !recovery.contains("Use prepare_plugin_update"),
+        "a normal MCP client cannot gain plugin-scan permission by asking for a scan: {recovery}"
+    );
+    let session_tool = modern_tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "list_sessions")
+        .unwrap();
+    assert!(
+        session_tool["inputSchema"]["properties"]["cursor"].is_object(),
+        "assistants must be able to request the next session page: {session_tool}"
+    );
+    for (cursor, expected) in [(None, "page-a"), (Some("page-a"), "page-b")] {
+        let mut arguments = json!({ "limit": 1 });
+        if let Some(cursor) = cursor {
+            arguments["cursor"] = json!(cursor);
+        }
+        let page = send(
+            &mut input,
+            &mut output,
+            json!({
+                "jsonrpc": "2.0", "id": format!("sessions-{expected}"),
+                "method": "tools/call",
+                "params": { "name": "list_sessions", "arguments": arguments,
+                    "_meta": modern_meta }
+            }),
+        );
+        assert_eq!(page["result"]["isError"], false, "{page}");
+        let payload = &page["result"]["structuredContent"]["result"];
+        assert_eq!(payload["items"].as_array().unwrap().len(), 1, "{page}");
+        assert_eq!(payload["items"][0]["id"], expected, "{page}");
+        assert_eq!(payload["nextCursor"], expected, "{page}");
+    }
+    let end = send(
+        &mut input,
+        &mut output,
+        json!({
+            "jsonrpc": "2.0", "id": "sessions-end", "method": "tools/call",
+            "params": { "name": "list_sessions",
+                "arguments": { "limit": 1, "cursor": "page-b" }, "_meta": modern_meta }
+        }),
+    );
+    assert_eq!(end["result"]["isError"], false, "{end}");
+    let end = &end["result"]["structuredContent"]["result"];
+    assert_eq!(end["items"], json!([]));
+    assert_eq!(end["nextCursor"], Value::Null);
     assert_eq!(modern_tools["result"]["resultType"], "complete");
     assert_eq!(modern_tools["result"]["cacheScope"], "public");
 

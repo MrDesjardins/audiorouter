@@ -522,7 +522,7 @@ open.
 Known issues: an Output Switch side cannot yet feed a Mixer shared with
 other sources (Play reports the route as unsupported), and a Meter after the
 unselected side still shows its audio. See
-[review follow-ups](../plans/future/review-fixes-0.0.21.md).
+[review follow-ups](../plans/archived/2026-12-05-review-fixes-0.0.21.md).
 
 Windows 11 x64; app and installer unsigned. Experimental prerelease, not a
 fully M08-qualified consumer release. No database migration, driver
