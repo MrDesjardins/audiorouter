@@ -13,8 +13,18 @@ const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]
 export function isNetworkAddress(value: string): boolean {
   if (value.length === 0 || value.length > 64 || value.trim() !== value) return false;
   if (IPV4.test(value)) return true;
-  // IPv6: hex groups with at most one "::"; the backend performs the exact check.
-  return value.includes(":") && /^[0-9a-fA-F:.]+$/.test(value) && (value.match(/::/g) ?? []).length <= 1;
+  if (!value.includes(":") || !/^[0-9a-fA-F:.]+$/.test(value)) return false;
+  if ((value.match(/::/g) ?? []).length > 1) return false;
+  // Let the browser parse the bracketed literal so an incomplete or malformed
+  // IPv6 literal (for example `abcd:`) never reaches the draft. The strict
+  // character filter above keeps hostnames and scoped IDs out, and no DNS is
+  // consulted. The backend remains the final validator.
+  try {
+    new URL(`http://[${value}]/`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Pairing keys the backend accepts: blank (not paired) or 16-128
@@ -191,6 +201,8 @@ export function NetworkNodeEditor({
           ? tr("g2.nwSendPaired")
           : tr("g2.nwRecvPaired")));
   const status = networkTelemetryText(telemetry, tr);
+  const rejectedFrom =
+    !sending && telemetry?.rejectedFrom && telemetry.rejectedFrom !== address ? telemetry.rejectedFrom : null;
   const thisPc = sending ? telemetry?.localAddress : telemetry?.thisAddress;
   const addressLabel = sending ? tr("g2.nwAddrSend") : tr("g2.nwAddrRecv");
   const portPhrase = portValid ? tr("g2.nwPortPhrase", { n: portNumber }) : tr("g2.nwSamePortPhrase");
@@ -342,30 +354,38 @@ export function NetworkNodeEditor({
           />
         </label>
       )}
-      {status && (
-        <p className="network-node-status" role="status">
-          {status}
-        </p>
-      )}
-      {!sending && telemetry?.rejectedFrom && telemetry.rejectedFrom !== address && (
-        <div className="network-node-fix" role="alert">
-          <span>{boldMarkup(tr("g2.nwArrivingFrom", { from: telemetry.rejectedFrom }))}</span>
+      {/* Reserved message and sender-action slots (UI-17): live telemetry replaces
+        their contents without moving the footer. */}
+      <p className="network-node-status" role="status">
+        {status ?? (sending ? "" : tr("g2.nwWaiting"))}
+      </p>
+      {!sending && (
+        <div
+          className={`network-node-fix${rejectedFrom ? "" : " is-waiting"}`}
+          role={rejectedFrom ? "alert" : undefined}
+        >
+          <span>{rejectedFrom ? boldMarkup(tr("g2.nwArrivingFrom", { from: rejectedFrom })) : tr("g2.nwWaiting")}</span>
           <button
             type="button"
             className="secondary"
-            disabled={disabled}
+            disabled={disabled || !rejectedFrom}
+            aria-hidden={!rejectedFrom}
+            tabIndex={rejectedFrom ? undefined : -1}
             onClick={() => {
-              setAddress(telemetry.rejectedFrom!);
-              onChange("sender", telemetry.rejectedFrom!);
+              if (!rejectedFrom) return;
+              setAddress(rejectedFrom);
+              onChange("sender", rejectedFrom);
             }}
           >
-            {tr("g2.nwUseAddr", { from: telemetry.rejectedFrom })}
+            {rejectedFrom
+              ? tr("g2.nwUseAddr", { from: rejectedFrom })
+              : tr("g2.nwUseAddr", { from: tr("g2.nwSenderIp") })}
           </button>
         </div>
       )}
       {/* While playing, name this computer's real address: with several network
         adapters, the one ipconfig lists first is often not the one used. */}
-      <small>
+      <small className="network-node-footer">
         {boldMarkup(
           sending
             ? tr("g2.nwFooterSend", { addr: thisAddress })

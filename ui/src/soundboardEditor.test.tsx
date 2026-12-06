@@ -110,11 +110,13 @@ function recordingBackend(overrides: Partial<UiBackend> = {}) {
 }
 
 /** Card and Properties of one board, with the draft held as App holds it (latest-draft ref). */
-function renderBoard(initial: Node["parameters"], backend: UiBackend) {
+function renderBoard(initial: Node["parameters"], backend: UiBackend, switchTo?: () => Session) {
   const announced: string[] = [];
   const drafts: Session[] = [];
+  const initialSession: Session = { ...demoSession, nodes: [boardNode(initial)] };
+  const switchRef = { current: () => {} };
   function Harness() {
-    const [draft, setDraft] = useState<Session>({ ...demoSession, nodes: [boardNode(initial)] });
+    const [draft, setDraft] = useState<Session>(initialSession);
     const draftRef = useRef(draft);
     draftRef.current = draft;
     const record = (next: Session) => {
@@ -122,14 +124,20 @@ function renderBoard(initial: Node["parameters"], backend: UiBackend) {
       drafts.push(next);
       setDraft(next);
     };
+    switchRef.current = () => {
+      if (switchTo) record(switchTo());
+    };
     const controller = useSoundboardController({
       backend,
       session: draft,
       sessionRunning: false,
       startSession: async () => true,
       report: () => {},
-      assign: (nodeId, slot, sound, keepCaption) =>
-        record(assignSoundboardSlotDraft(draftRef.current, nodeId, slot, sound, keepCaption)),
+      assign: (targetSessionId, nodeId, slot, sound, keepCaption) => {
+        if (targetSessionId !== draftRef.current.id) return false;
+        record(assignSoundboardSlotDraft(draftRef.current, nodeId, slot, sound, keepCaption));
+        return true;
+      },
       announce: (message) => announced.push(message.text),
     });
     const node = draft.nodes[0];
@@ -141,6 +149,7 @@ function renderBoard(initial: Node["parameters"], backend: UiBackend) {
         <section aria-label="properties">
           <SoundboardNodeEditor
             node={node}
+            sessionId={draft.id}
             backend={backend}
             disabled={false}
             onChange={(name, value) => record(setNodeDraftParameter(draftRef.current, node.id, name, value))}
@@ -152,7 +161,7 @@ function renderBoard(initial: Node["parameters"], backend: UiBackend) {
   }
   const view = render(<Harness />);
   const parameters = () => drafts.at(-1)?.nodes[0].parameters ?? initial;
-  return { view, announced, parameters };
+  return { view, announced, parameters, switchSession: () => switchRef.current() };
 }
 
 const properties = () => within(screen.getByRole("region", { name: "properties" }));
@@ -374,6 +383,144 @@ describe("the sound picker (SND-12)", () => {
     expect(calls).toEqual(["soundLibraryList", "soundLibraryRead"]);
     fireEvent.change(within(dialog).getByRole("searchbox", { name: "Search sounds" }), { target: { value: "zzz" } });
     expect(within(dialog).getByRole("status").textContent).toBe("No sound matches.");
+  });
+
+  it("closing the picker retires pending audio reads", async () => {
+    const createBufferSource = vi.fn();
+    class FakeContext {
+      destination = {};
+      decodeAudioData = vi.fn(async () => ({}));
+      createBufferSource() {
+        createBufferSource();
+        return { buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+      }
+      close = vi.fn(async () => {});
+    }
+    vi.stubGlobal("AudioContext", FakeContext);
+    let resolveRead: (() => void) | undefined;
+    const { backend } = recordingBackend({
+      soundLibraryRead: (id: string) =>
+        new Promise((resolve) => {
+          resolveRead = () => resolve({ id, format: "flac", dataBase64: "AAAA" });
+        }),
+    });
+    renderBoard({ slot1MediaId: "lib:burp-01", slot1FileName: "Burp 01" }, backend);
+    fireEvent.click(properties().getByRole("button", { name: "Add sound" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a sound" });
+    const list = within(dialog).getByRole("list", { name: "Built-in sounds" });
+    await within(list).findByText("Air horn 01");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Preview Air horn 01" }));
+    await waitFor(() => expect(resolveRead).toBeTypeOf("function"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await act(async () => {
+      resolveRead?.();
+      await Promise.resolve();
+    });
+    expect(createBufferSource).not.toHaveBeenCalled();
+  });
+
+  it("the latest requested preview wins", async () => {
+    const starts: string[] = [];
+    class FakeContext {
+      destination = {};
+      decodeAudioData = vi.fn(async () => ({}));
+      createBufferSource() {
+        const id = String(starts.length);
+        return {
+          buffer: null,
+          connect: vi.fn(),
+          start: vi.fn(() => starts.push(id)),
+          stop: vi.fn(),
+        };
+      }
+      close = vi.fn(async () => {});
+    }
+    vi.stubGlobal("AudioContext", FakeContext);
+    const pending = new Map<string, () => void>();
+    const { backend } = recordingBackend({
+      soundLibraryRead: (id: string) =>
+        new Promise((resolve) => {
+          pending.set(id, () => resolve({ id, format: "flac", dataBase64: "AAAA" }));
+        }),
+    });
+    renderBoard({ slot1MediaId: "lib:burp-01", slot1FileName: "Burp 01" }, backend);
+    fireEvent.click(properties().getByRole("button", { name: "Add sound" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a sound" });
+    const list = within(dialog).getByRole("list", { name: "Built-in sounds" });
+    await within(list).findByText("Air horn 01");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Preview Air horn 01" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Preview Fart 02" }));
+    await waitFor(() => expect(pending.size).toBe(2));
+    await act(async () => {
+      pending.get("lib:fart-02")?.();
+      await Promise.resolve();
+      pending.get("lib:air-horn-01")?.();
+      await Promise.resolve();
+    });
+    expect(starts).toHaveLength(1);
+  });
+
+  it("contains keyboard focus and restores its opener", async () => {
+    const { backend } = recordingBackend();
+    renderBoard({ slot1MediaId: "lib:burp-01", slot1FileName: "Burp 01" }, backend);
+    const opener = properties().getByRole("button", { name: "Add sound" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Add a sound" });
+    const search = within(dialog).getByRole("searchbox", { name: "Search sounds" });
+    await waitFor(() => expect(document.activeElement).toBe(search));
+    const close = within(dialog).getByRole("button", { name: "Close" });
+
+    fireEvent.keyDown(search, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: "Tab" });
+    expect(document.activeElement).toBe(search);
+
+    fireEvent.keyDown(search, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("an upload completing after a session switch leaves the duplicate untouched", async () => {
+    let finishUpload: (() => void) | undefined;
+    const { backend } = recordingBackend({
+      finishAudioUpload: () =>
+        new Promise((resolve) => {
+          finishUpload = () =>
+            resolve({
+              mediaId: "media-late",
+              fileName: "late.wav",
+              format: "wav",
+              durationMs: 2_000,
+              channels: 2,
+              sampleRateHz: 48_000,
+            });
+        }),
+    });
+    const routeB: Session = {
+      ...demoSession,
+      id: "route-b",
+      name: "Route B",
+      nodes: [boardNode({ slot1MediaId: "lib:burp-01", slot1FileName: "Burp 01" })],
+    };
+    const { parameters, switchSession } = renderBoard(
+      { slot1MediaId: "lib:air-horn-01", slot1FileName: "Air horn 01" },
+      backend,
+      () => routeB,
+    );
+    fireEvent.click(properties().getByRole("button", { name: "Add sound" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a sound" });
+    fireEvent.change(within(dialog).getByLabelText(/Or use your own file/), {
+      target: { files: [wav()] },
+    });
+    await waitFor(() => expect(finishUpload).toBeTypeOf("function"));
+    switchSession();
+    await act(async () => {
+      finishUpload?.();
+      for (let index = 0; index < 8; index += 1) await Promise.resolve();
+    });
+    expect(parameters()).toEqual({ slot1MediaId: "lib:burp-01", slot1FileName: "Burp 01" });
+    expect(properties().getByRole("alert").textContent).not.toMatch(/is on button/);
   });
 
   it("imports the owner's own file through the same checks as a drop", async () => {

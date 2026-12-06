@@ -1,6 +1,6 @@
 // Soundboard sound picker: search and category filter over the bundled library, a
 // preview in the browser (never sent to a route), and a way to use the owner's own file.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { MethodResult } from "@audiorouter/contracts";
 import { formatUiError, type UiBackend } from "./backend";
 import { audioUploadProblem } from "./audioUpload";
@@ -39,23 +39,38 @@ function seconds(durationMs: number): string {
   return `${(durationMs / 1000).toFixed(1)} s`;
 }
 
-/** Decodes and plays library bytes through the page's own audio output. */
+const FOCUSABLE =
+  "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]";
+
+/**
+ * Decodes and plays library bytes through the page's own audio output. The
+ * token makes every await a retirement point: closing the picker (or choosing
+ * another preview) must not create or start audio after that point.
+ */
 async function playPreview(
   backend: UiBackend,
   id: string,
+  request: number,
+  token: { current: number },
   context: { current: AudioContext | null },
   source: { current: AudioBufferSourceNode | null },
 ): Promise<void> {
   const Context = globalThis.AudioContext;
   if (!Context || !backend.soundLibraryRead) throw new Error(tx("h1.pickPreviewNA"));
   const read = await backend.soundLibraryRead(id);
+  if (token.current !== request) return;
   const binary = atob(read.dataBase64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   context.current ??= new Context();
   const audio = context.current;
   const buffer = await audio.decodeAudioData(bytes.buffer);
-  source.current?.stop();
+  if (token.current !== request) return;
+  try {
+    source.current?.stop();
+  } catch {
+    // The previous preview may already have ended; a second stop is harmless.
+  }
   const next = audio.createBufferSource();
   next.buffer = buffer;
   next.connect(audio.destination);
@@ -79,6 +94,7 @@ export function SoundLibraryPicker({
   onClose: () => void;
 }) {
   const tr = useMessages();
+  const headingId = useId();
   const [library, setLibrary] = useState<Library | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -86,8 +102,16 @@ export function SoundLibraryPicker({
   const [previewing, setPreviewing] = useState<string | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
   const previewSource = useRef<AudioBufferSourceNode | null>(null);
+  const previewToken = useRef(0);
+  const panel = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  useEffect(() => search.current?.focus(), []);
+  useEffect(() => {
+    const previous = document.activeElement;
+    search.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     if (!backend.soundLibraryList) {
@@ -108,35 +132,67 @@ export function SoundLibraryPicker({
   }, [backend]);
   useEffect(
     () => () => {
-      previewSource.current?.stop();
-      void audioContext.current?.close();
+      previewToken.current += 1;
+      const source = previewSource.current;
+      previewSource.current = null;
+      try {
+        source?.stop();
+      } catch {
+        // Already stopped or never started; cleanup must not throw.
+      }
+      const context = audioContext.current;
+      audioContext.current = null;
+      if (context) void context.close().catch(() => undefined);
     },
-    [],
+    [backend],
   );
   const shown = useMemo(() => pickerSounds(library, query, category), [library, query, category]);
   const categoryTitle = (id: string) => library?.categories.find((item) => item.id === id)?.title ?? id;
   const preview = (sound: LibrarySound) => {
+    const request = ++previewToken.current;
     setPreviewing(sound.id);
-    playPreview(backend, sound.id, audioContext, previewSource)
-      .then(() => setProblem(null))
-      .catch((error) => setProblem(formatUiError(error, tx("h1.pickPreviewFail"))))
-      .finally(() => setPreviewing(null));
+    void playPreview(backend, sound.id, request, previewToken, audioContext, previewSource)
+      .then(() => {
+        if (request === previewToken.current) setProblem(null);
+      })
+      .catch((error) => {
+        if (request === previewToken.current) setProblem(formatUiError(error, tx("h1.pickPreviewFail")));
+      })
+      .finally(() => {
+        if (request === previewToken.current) setPreviewing(null);
+      });
   };
   return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
-    >
+    <div className="dialog-backdrop" role="presentation">
       <section
+        ref={panel}
         className="connection-dialog sound-picker"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="sound-picker-heading"
+        aria-labelledby={headingId}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+            return;
+          }
+          if (event.key !== "Tab") return;
+          // A live query, because filtering adds and removes row buttons.
+          const items = [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (!first || !last) return;
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
       >
-        <h2 id="sound-picker-heading">{title}</h2>
+        <h2 id={headingId}>{title}</h2>
         <label>
           {tr("h1.pickSearch")}
           <input

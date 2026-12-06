@@ -495,6 +495,8 @@ export interface UiBackend {
     sessionId: string,
     nodeId: string,
     idempotencyKey: string,
+    /** Only stop when this exact temporary take still owns the node. */
+    expectedRecorderId?: string,
   ): Promise<MethodResult["recorders.stopRecording"]>;
   /** The approved recording folder (null until chosen) and a suggestion. */
   getRecordingRoot?(): Promise<MethodResult["recordings.getRoot"]>;
@@ -504,35 +506,37 @@ export interface UiBackend {
   setDeviceAccess?(allowed: boolean, idempotencyKey: string): Promise<MethodResult["devices.setAccess"]>;
   /** Approve a local recording folder, creating it when asked. */
   setRecordingRoot?(root: string, create: boolean, idempotencyKey: string): Promise<MethodResult["recordings.setRoot"]>;
-  armRecorder(sessionId: string, idempotencyKey?: string, nodeId?: string): Promise<RecorderLifecycleResult>;
+  // The backend requires a key for every lifecycle call; the adapter must never
+  // rely on an optional parameter to omit it.
+  armRecorder(sessionId: string, idempotencyKey: string, nodeId?: string): Promise<RecorderLifecycleResult>;
   startRecorder(
     sessionId: string,
     frame: number,
-    idempotencyKey?: string,
+    idempotencyKey: string,
     nodeId?: string,
   ): Promise<RecorderLifecycleResult>;
   pauseRecorder(
     sessionId: string,
     frame: number,
-    idempotencyKey?: string,
+    idempotencyKey: string,
     nodeId?: string,
   ): Promise<RecorderLifecycleResult>;
   resumeRecorder(
     sessionId: string,
     frame: number,
-    idempotencyKey?: string,
+    idempotencyKey: string,
     nodeId?: string,
   ): Promise<RecorderLifecycleResult>;
   splitRecorder(
     sessionId: string,
     frame: number,
-    idempotencyKey?: string,
+    idempotencyKey: string,
     nodeId?: string,
   ): Promise<RecorderLifecycleResult>;
   stopRecorder(
     sessionId: string,
     frame: number,
-    idempotencyKey?: string,
+    idempotencyKey: string,
     nodeId?: string,
   ): Promise<RecorderLifecycleResult>;
   createSession(session: Session, idempotencyKey?: string): Promise<SessionCreateResult>;
@@ -1316,8 +1320,14 @@ export function createLiveBackend(
     async startNodeRecording(recorderSessionId, nodeId, idempotencyKey) {
       return client.request("recorders.startRecording", { sessionId: recorderSessionId, nodeId, idempotencyKey });
     },
-    async stopNodeRecording(recorderSessionId, nodeId, idempotencyKey) {
-      return client.request("recorders.stopRecording", { sessionId: recorderSessionId, nodeId, idempotencyKey });
+    async stopNodeRecording(recorderSessionId, nodeId, idempotencyKey, expectedRecorderId) {
+      const params: MethodParams["recorders.stopRecording"] = {
+        sessionId: recorderSessionId,
+        nodeId,
+        idempotencyKey,
+        ...(expectedRecorderId === undefined ? {} : { expectedRecorderId }),
+      };
+      return client.request("recorders.stopRecording", params);
     },
     async getDeviceAccess() {
       return client.request("devices.getAccess", {});
@@ -1335,7 +1345,7 @@ export function createLiveBackend(
       return client.request("recorders.arm", {
         sessionId: recorderSessionId,
         ...(nodeId === undefined ? {} : { nodeId }),
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        idempotencyKey,
       });
     },
     async startRecorder(recorderSessionId, frame, idempotencyKey, nodeId) {
@@ -1343,7 +1353,7 @@ export function createLiveBackend(
         sessionId: recorderSessionId,
         frame,
         ...(nodeId === undefined ? {} : { nodeId }),
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        idempotencyKey,
       });
     },
     async pauseRecorder(recorderSessionId, frame, idempotencyKey, nodeId) {
@@ -1351,7 +1361,7 @@ export function createLiveBackend(
         sessionId: recorderSessionId,
         frame,
         ...(nodeId === undefined ? {} : { nodeId }),
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        idempotencyKey,
       });
     },
     async resumeRecorder(recorderSessionId, frame, idempotencyKey, nodeId) {
@@ -1359,7 +1369,7 @@ export function createLiveBackend(
         sessionId: recorderSessionId,
         frame,
         ...(nodeId === undefined ? {} : { nodeId }),
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        idempotencyKey,
       });
     },
     async splitRecorder(recorderSessionId, frame, idempotencyKey, nodeId) {
@@ -1367,7 +1377,7 @@ export function createLiveBackend(
         sessionId: recorderSessionId,
         frame,
         ...(nodeId === undefined ? {} : { nodeId }),
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        idempotencyKey,
       });
     },
     async stopRecorder(recorderSessionId, frame, idempotencyKey, nodeId) {
@@ -1375,7 +1385,7 @@ export function createLiveBackend(
         sessionId: recorderSessionId,
         frame,
         ...(nodeId === undefined ? {} : { nodeId }),
-        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+        idempotencyKey,
       });
     },
     async listSessionGoals() {

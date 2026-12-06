@@ -1,6 +1,6 @@
 // Backend state-event subscription of the workspace (moved from App.tsx).
 import { useEffect, useEffectEvent, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { RecordingRow, Session, StateEventCategory } from "@audiorouter/contracts";
+import type { Session, StateEventCategory } from "@audiorouter/contracts";
 import {
   formatUiError,
   type RecorderStatus,
@@ -50,8 +50,7 @@ export function useWorkspaceEvents({
   refreshApplications,
   refreshDevices,
   refreshSessions,
-  setRecordings,
-  setRecordingsError,
+  refreshRecordings,
   setRecorderStatuses,
   setRecorderStatusAvailable,
   reconnecting = false,
@@ -68,8 +67,8 @@ export function useWorkspaceEvents({
   refreshApplications: () => void;
   refreshDevices: (options?: { announce?: boolean }) => void;
   refreshSessions: () => Promise<unknown>;
-  setRecordings: Dispatch<SetStateAction<RecordingRow[]>>;
-  setRecordingsError: Dispatch<SetStateAction<string | null>>;
+  /** Read the current route's recording library through its one owner. */
+  refreshRecordings: () => void;
   setRecorderStatuses: Dispatch<SetStateAction<RecorderStatus[]>>;
   setRecorderStatusAvailable: Dispatch<SetStateAction<boolean>>;
   /** A user reconnect is running; the poll must not supersede its snapshot request. */
@@ -88,11 +87,7 @@ export function useWorkspaceEvents({
     refreshDevices({ announce: false });
     void refreshSessions();
   });
-  const showRecordings = useEffectEvent((items: RecordingRow[]) => {
-    setRecordings(items);
-    setRecordingsError(null);
-  });
-  const showRecordingsError = useEffectEvent((message: string) => setRecordingsError(message));
+  const loadRecordings = useEffectEvent(() => refreshRecordings());
   const showRecorders = useEffectEvent((items: RecorderStatus[] | null) => {
     if (items) setRecorderStatuses(items);
     setRecorderStatusAvailable(items !== null);
@@ -169,14 +164,7 @@ export function useWorkspaceEvents({
           if (active && !reconnectRunning()) {
             updateSnapshot(nextState);
             refreshInventories();
-            void backend
-              .listRecordings(session.id)
-              .then((items) => {
-                if (active) showRecordings(items);
-              })
-              .catch((error) => {
-                if (active) showRecordingsError(formatUiError(error, "Recording library unavailable"));
-              });
+            loadRecordings();
             void backend
               .listRecorders()
               .then((items) => {

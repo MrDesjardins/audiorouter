@@ -205,6 +205,7 @@ export class TauriRpcTransport implements RpcTransport {
 }
 
 function isJsonRpcResponse(value: object): value is JsonRpcResponse {
+  if ((value as { jsonrpc?: unknown }).jsonrpc !== "2.0") return false;
   const hasResult = "result" in value;
   const error = (value as { error?: unknown }).error;
   const hasError = error !== undefined;

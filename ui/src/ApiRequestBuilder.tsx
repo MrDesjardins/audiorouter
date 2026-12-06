@@ -42,7 +42,10 @@ export function RequestBuilder({
   const tr = useMessages();
   const [follow, setFollow] = useState(true);
   const [pinnedId, setPinnedId] = useState(activeSessionId);
-  const session = sessions.find((item) => item.id === (follow ? activeSessionId : pinnedId)) ?? sessions[0] ?? null;
+  // A pinned route is resolved exactly; if it disappears the action is disabled
+  // rather than silently previewing another route's node.
+  const selectedId = follow ? activeSessionId : pinnedId;
+  const session = sessions.find((item) => item.id === selectedId) ?? null;
   const nodes = useMemo(() => (session ? builderNodes(session) : []), [session]);
   const [nodeId, setNodeId] = useState("");
   const node = session?.nodes.find((item) => item.id === nodeId) ?? null;
@@ -110,11 +113,17 @@ export function RequestBuilder({
     }
   };
   const send = async () => {
-    if (!request || !onSend || sending) return;
+    if (!request || !session || !onSend || sending) return;
     setSending(true);
     setStatus(null);
     try {
-      const result = await onSend(request.body as MethodParams["nodes.set"]);
+      // The generated Follow text stays dynamic, but the immediate action targets
+      // the route this panel is showing, even if another client made another
+      // route active in the backend meanwhile.
+      const result = await onSend({
+        ...(request.body as MethodParams["nodes.set"]),
+        sessionId: session.id,
+      });
       setStatus(tr("g6.apiBuilderSent", { revision: result.revision ?? "—" }));
       setKey(exampleIdempotencyKey());
     } catch (error) {
@@ -124,7 +133,7 @@ export function RequestBuilder({
     }
   };
 
-  if (!session)
+  if (sessions.length === 0)
     return (
       <section className="request-builder" aria-label={tr("g6.apiBuilderTitle")}>
         <h3>{tr("g6.apiBuilderBuild")}</h3>
@@ -150,9 +159,14 @@ export function RequestBuilder({
             {tr("g6.apiBuilderPinned")}
             <select
               aria-label={tr("g6.apiBuilderPinned")}
-              value={session.id}
+              value={session?.id ?? ""}
               onChange={(event) => setPinnedId(event.target.value)}
             >
+              {!session && (
+                <option value="" disabled>
+                  —
+                </option>
+              )}
               {sessions.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -167,6 +181,7 @@ export function RequestBuilder({
         <select
           aria-label={tr("g6.apiBuilderToolAria")}
           value={nodeId}
+          disabled={!session}
           onChange={(event) => setNodeId(event.target.value)}
         >
           {nodes.map((item) => (
@@ -181,6 +196,7 @@ export function RequestBuilder({
         <select
           aria-label={tr("g6.apiBuilderSettingAria")}
           value={targetKey}
+          disabled={!session}
           onChange={(event) => setTargetKey(event.target.value)}
         >
           {targets.map((item) => (
@@ -238,7 +254,7 @@ export function RequestBuilder({
           {parsed.message ? tr(parsed.message.key, parsed.message.vars) : parsed.error}
         </p>
       )}
-      {request && (
+      {session && request && (
         <>
           <label>
             {tr("g6.apiBuilderRequest")}
@@ -268,6 +284,9 @@ export function RequestBuilder({
             />
           </label>
           <small className="muted">{tr("g6.apiBuilderKeyHelp")}</small>
+          <small className="muted request-builder-send-target">
+            {tr("g6.apiBuilderSession")}: {session.name}
+          </small>
           <div className="actions">
             <button type="button" className="secondary" onClick={() => void copy()}>
               {tr("g6.apiBuilderCopy")}
