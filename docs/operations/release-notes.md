@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.0.37 — 2026-12-05 (unsigned experimental preview)
+
+- **The first version delivered by the in-app updater.** If you installed
+  0.0.36 from the `.msi` package, AudioRouter downloads 0.0.37 in the
+  background and shows "Restart to update". Otherwise, install the `.msi`
+  by hand once.
+- **An unplugged microphone no longer looks like it is still playing.**
+  When a device in a route disappears, the route stops, and the alert
+  names the missing device and explains how to get it back (in English,
+  French and Simplified Chinese).
+- **No more blurry or misplaced window after a display scaling change.**
+  The window adjusts when Windows changes DPI, without a manual resize.
+- **Recording is safer.** Stopping a take stops only that take, never a
+  newer one that replaced it. Sound Check imports only the take it
+  recorded. 24-bit WAV files with an odd length are written correctly,
+  including after recovery.
+- **Route editing fixes.** Switching sessions finishes cleaning up the old
+  one first. Soundboard uploads and Audio File choices stay in the route
+  you made them in, and an Audio File change undoes in one step. The
+  offer to restore older edits belongs to its own route. Routes with
+  duplicate connection IDs are repaired when they open.
+- **Input Switch** plays its live side in every layout, including
+  connected Mixers.
+- **Steadier panels.** Network status and sender slots no longer change
+  height, and the sound picker keeps keyboard focus inside it.
+- **Quitting from the tray** saves the current state first.
+- **Session bundles** that AudioRouter exports now always pass its own
+  import limits.
+- **Security updates** for dependencies flagged by GitHub.
 - **A playing cable-to-cable route no longer makes a cable driver update
   ask for a restart.** Before Setup updates, repairs or removes the cable
   driver, or changes the number of cables or low latency, it pauses your
