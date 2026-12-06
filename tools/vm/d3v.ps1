@@ -78,6 +78,20 @@ function Test-KickDue([int] $Silent, [int] $LastKickAt) {
 }
 function Get-VmCpuCount { $m = (& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus='); if ($m) { [int](([string]$m) -replace '^cpus=', '') } else { 1 } }
 function Get-VmState { $m = (& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^VMState=') ; if ($m) { ([string]$m) -replace '^VMState="?([^"]*)"?$', '$1' } else { 'unknown' } }
+# Resume the VM until VirtualBox reports it running. A kick pauses the VM; a
+# resume that does not take would leave it paused, which the loop would read as
+# a stopped VM and end the run. Returns the try that worked, or -1.
+$ResumeRetrySeconds = 3
+function Resume-Vm([int] $Tries = 5) {
+    for ($i = 1; $i -le $Tries; $i++) {
+        $null = VB controlvm $vm resume
+        $st = Get-VmState
+        if ($st -eq 'running') { return $i }
+        Log "resume try $i of $Tries left the VM '$st'"
+        Start-Sleep -Seconds $ResumeRetrySeconds
+    }
+    -1
+}
 # Line number of a "VBoxService ended" entry that no reset followed yet, else $null.
 function Get-PendingRestart {
     if (-not (Test-Path $vboxLog)) { return $null }
@@ -140,6 +154,11 @@ while ((Get-Date) -lt $stopAt) {
     $zip = Get-ChildItem -Path $peerDir -Filter 'stage-a-round2-*.zip' -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt $startedAt
     if ($zip) { Log ('finished: ' + $zip[0].Name); Start-Sleep 30; Copy-Item $zip[0].FullName $out; break }
     $vmState = Get-VmState
+    # Only the kick pauses this VM; resume it rather than end the run.
+    if ($vmState -eq 'paused' -and $KickMinutes -gt 0) {
+        Log 'VM found paused; resuming'
+        if ((Resume-Vm) -gt 0) { $vmState = 'running' }
+    }
     if ($vmState -ne 'running') { Log "VM state is '$vmState', not running; stopping"; break }
     $pend = Get-PendingRestart
     if ($pend) {
@@ -170,7 +189,8 @@ while ((Get-Date) -lt $stopAt) {
         $last = [int]((Get-VmCpuCount) - 1)
         $rip = (& $vbox debugvm $vm getregisters --cpu=$last rip cs 2>&1 | Out-String) -replace '\s+', ' '
         Log "kick $kicks after $silent silent min: vCPU $last $($rip.Trim()); timer lag: $(Get-LagLines); pause and resume"
-        $null = VB controlvm $vm pause; Start-Sleep 2; $null = VB controlvm $vm resume
+        $null = VB controlvm $vm pause; Start-Sleep 2
+        if ((Resume-Vm) -lt 0) { Log "kick $kicks : the VM did not resume" }
         continue
     }
     $lag = if ($silent -ge $SilenceMinutes) { (Get-CatchUp $aliveCatchUps).MaxLagSeconds } else { 0 }

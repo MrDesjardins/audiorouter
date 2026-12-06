@@ -63,5 +63,23 @@ Check 'no second kick right after the first' (-not (Test-KickDue 5 3))
 Check 'second kick one kick time later' (Test-KickDue 6 3)
 Check 'kicks continue past the silence limit' (Test-KickDue 33 30)
 
+# A kick's resume must leave the VM running: a VM left paused reads as a
+# stopped VM and ends the run (2026-12-04, found before the first kick run).
+$fn = $ast.Find({ param($n)
+    $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resume-Vm'
+}, $true)
+. ([scriptblock]::Create($fn.Extent.Text))
+$ResumeRetrySeconds = 0; $vm = 'test'
+$script:logged = @()
+function Log($m) { $script:logged += $m }
+function VB { $script:calls += , ($args -join ' ') }
+$script:states = @('running'); $script:calls = @()
+function Get-VmState { $s = $script:states[0]; if ($script:states.Count -gt 1) { $script:states = $script:states[1..($script:states.Count - 1)] }; $s }
+Check 'resume that takes returns try 1' ((Resume-Vm) -eq 1 -and $script:calls.Count -eq 1 -and $script:calls[0] -eq 'controlvm test resume')
+$script:states = @('paused', 'paused', 'running'); $script:calls = @()
+Check 'resume is retried until the VM runs' ((Resume-Vm) -eq 3 -and $script:calls.Count -eq 3)
+$script:states = @('paused'); $script:calls = @()
+Check 'a VM that never resumes is reported, after a bounded number of tries' ((Resume-Vm 4) -eq -1 -and $script:calls.Count -eq 4)
+
 if ($failures) { Write-Host "$failures failure(s)"; exit 1 }
 Write-Host 'all passed'

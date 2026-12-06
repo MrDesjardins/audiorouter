@@ -58,7 +58,8 @@ execution records. Specifications and evidence stay at their stable paths.
 6. **Driver track — owned by the driver agents.**
    Use [driver sign-once](driver-sign-once.md), its
    [inventory](driver-irreversibility-inventory.md), and the current
-   [December 2 campaign](driver-night-2026-12-02.md).
+   [December 2 campaign](driver-night-2026-12-02.md); the latest run is the
+   [December 4 night](driver-night-2026-12-04.md) (600-minute pool PASS).
    Those records own the live update/route/configuration, 24-hour pool and
    other driver gates. This documentation cleanup neither reorders their
    work nor authorizes starting, stopping, cloning or resetting their VMs.
@@ -108,6 +109,7 @@ implicitly authorized work.
 - [Driver inventory](driver-irreversibility-inventory.md)
 - [December 1 driver campaign](driver-night-2026-12-01.md)
 - [December 2 driver campaign](driver-night-2026-12-02.md)
+- [December 4 driver night](driver-night-2026-12-04.md)
 - [Completed/superseded execution records](../archived/README.md)
 
 ## Next action
