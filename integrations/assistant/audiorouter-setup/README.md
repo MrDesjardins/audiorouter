@@ -85,14 +85,15 @@ Per-client guide sections:
 - [Claude Code](https://audiorouter.org/mcp.html#claude-code)
 - [Desktop Chat (optional, unverified)](https://audiorouter.org/mcp.html#desktop-chat)
 - [Local Cowork](https://audiorouter.org/mcp.html#cowork)
-- [ChatGPT (desktop or web)](https://audiorouter.org/mcp.html#chatgpt)
+- [ChatGPT desktop with a local Codex host](https://audiorouter.org/mcp.html#chatgpt-desktop)
+- [ChatGPT web through a tunnel](https://audiorouter.org/mcp.html#chatgpt)
 - [Another stdio host](https://audiorouter.org/mcp.html#other-host)
 - [First request](https://audiorouter.org/mcp.html#first-request)
 
-Local hosts must run on the same PC as AudioRouter. Cloud tasks and ChatGPT
-cannot launch the local command; ChatGPT uses the optional OpenAI Secure MCP
-Tunnel instead. AudioRouter does not expose a public HTTP listener or remote
-MCP endpoint.
+Local hosts must run on the same PC as AudioRouter. ChatGPT desktop can use
+stdio when its local Codex host supports it. ChatGPT web cannot directly launch
+the local command; it uses the optional OpenAI Secure MCP Tunnel instead.
+AudioRouter does not expose a public HTTP listener or remote MCP endpoint.
 
 ### Roles and limits
 

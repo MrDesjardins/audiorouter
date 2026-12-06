@@ -81,6 +81,13 @@ args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--databa
 <p>The Claude Code command above does not configure Desktop Chat. If this host cannot start a local command, use Codex, Claude Code or local Cowork.</p>
 <a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">MCP local server guide ↗</a>
 </article>
+<article class="client-card" id="chatgpt-desktop">
+<div class="eyebrow">ChatGPT desktop</div>
+<h3>Connect on this PC through the local Codex host.</h3>
+<p>If your desktop app has <b>Settings → MCP servers</b>, select <b>Add server</b>, choose <b>STDIO</b>, and use the executable and arguments from AudioRouter’s local setup. Save and select <b>Restart</b>. In the composer, use <code>/mcp</code> to check the connection. If Codex already has the AudioRouter entry on the same host, reuse it.</p>
+<p>This option depends on the local host and what your workspace allows. For an ordinary ChatGPT web conversation, use the <a href="#chatgpt">tunnel setup below</a>.</p>
+<a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli#connect-an-existing-mcp-server">OpenAI’s local MCP setup ↗</a>
+</article>
 </div>
 </div></section>
 

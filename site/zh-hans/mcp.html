@@ -81,6 +81,13 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <p>上面的 Claude Code 命令不会配置 Desktop Chat。如果这个主机无法启动本地命令，请改用 Codex、Claude Code 或本地 Cowork。</p>
 <a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">MCP 本地服务器指南（英文） ↗</a>
 </article>
+<article class="client-card" id="chatgpt-desktop">
+<div class="eyebrow">ChatGPT 桌面版</div>
+<h3>通过本地 Codex 主机连接这台电脑。</h3>
+<p>如果桌面应用有<b>设置 → MCP 服务器</b>选项，请添加一个 <b>STDIO</b> 服务器，并输入 AudioRouter 提供的可执行文件和参数。保存并重启，然后在输入框中使用 <code>/mcp</code> 检查连接。如果同一台主机上的 Codex 已配置 AudioRouter，可直接复用该条目。</p>
+<p>此选项取决于本地主机和工作区策略。普通的 ChatGPT 网页对话请使用<a href="#chatgpt">下方的隧道设置</a>。</p>
+<a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli#connect-an-existing-mcp-server">OpenAI 本地 MCP 设置 ↗</a>
+</article>
 </div>
 </div></section>
 

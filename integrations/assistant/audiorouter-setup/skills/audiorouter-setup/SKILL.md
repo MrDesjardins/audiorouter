@@ -8,7 +8,7 @@ description: Use when someone asks to set up, configure, troubleshoot, or use Au
 AudioRouter is a Windows app that routes and processes the user's audio on their
 own PC. Its MCP server is part of the installed app and talks over a local
 named pipe; the user can connect Codex, Claude Code, another stdio host, local
-Cowork, or ChatGPT (through an optional OpenAI Secure MCP Tunnel). Installing
+Cowork, or ChatGPT (a supported local Codex host or an optional OpenAI Secure MCP Tunnel). Installing
 the app does not connect any assistant. The host must load this skill or the
 user must follow the public guide.
 
@@ -47,7 +47,8 @@ matching public guide section:
 - Another stdio host: <https://audiorouter.org/mcp.html#other-host>
 - Claude Desktop Chat (optional, unverified host): <https://audiorouter.org/mcp.html#desktop-chat>
 - Local Cowork: <https://audiorouter.org/mcp.html#cowork>
-- ChatGPT (desktop or web): <https://audiorouter.org/mcp.html#chatgpt>
+- ChatGPT desktop with a local Codex host: <https://audiorouter.org/mcp.html#chatgpt-desktop>
+- ChatGPT web through a tunnel: <https://audiorouter.org/mcp.html#chatgpt>
 
 For Codex, Claude Code, or another compatible local stdio host, the user must:
 
@@ -78,7 +79,7 @@ distinctly from a missing connection. If a cloud host or an unverified host
 cannot launch a local command, say so plainly and offer to guide the same
 setup in the AudioRouter window; do not claim you changed anything there.
 
-ChatGPT is a separate, optional user-managed OpenAI Secure MCP Tunnel flow.
+ChatGPT web uses a separate, optional user-managed OpenAI Secure MCP Tunnel flow.
 Eligible ChatGPT workspaces may upload a standalone skill, but that upload is
 not a local stdio connection and does not prove AudioRouter is reachable.
 Cloud Cowork cannot start this local server.
