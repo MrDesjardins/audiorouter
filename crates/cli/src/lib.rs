@@ -932,7 +932,7 @@ fn api_subcommand(args: &[&str]) -> Result<Value, CliError> {
                 )
             })?;
             let params = match args.get(3).copied() {
-                None => None,
+                None | Some("--database") => None,
                 Some("-") => {
                     let document = read_bounded_text(
                         std::io::stdin(),
@@ -945,12 +945,31 @@ fn api_subcommand(args: &[&str]) -> Result<Value, CliError> {
                     let path = std::path::Path::new(path);
                     if !path.is_absolute() {
                         return Err(CliError::InvalidArguments(
-                            "params file path must be absolute".into(),
+                            "params file path must be absolute (or use --database <path>)".into(),
                         ));
                     }
                     let document =
                         read_bounded_file(path, MAX_CLI_API_DOCUMENT_BYTES, "API params")?;
                     Some(parse_api_params(&document)?)
+                }
+            };
+            // Only the optional params token and the optional --database pair
+            // may follow the method. Reject stray arguments before any read.
+            let trailing = if args.get(3).copied() == Some("--database") {
+                &args[3..]
+            } else if args.get(3).is_some() {
+                &args[4..]
+            } else {
+                &args[3..]
+            };
+            let database_requested = match trailing {
+                [] => false,
+                ["--database", _] => true,
+                _ => {
+                    return Err(CliError::InvalidArguments(
+                        "usage: api call <method> [<params-json-file|->] [--database <path>]"
+                            .into(),
+                    ))
                 }
             };
             let request = audiorouter_protocol::JsonRpcRequest {
@@ -959,7 +978,7 @@ fn api_subcommand(args: &[&str]) -> Result<Value, CliError> {
                 method: method.into(),
                 params,
             };
-            let response = if args.contains(&"--database") {
+            let response = if database_requested {
                 let storage = database(args)?;
                 ControlPlane::with_storage("cli", storage).dispatch(request)
             } else {
@@ -6006,6 +6025,73 @@ mod tests {
         .unwrap();
         assert_eq!(response["result"]["compatible"], true);
         let _ = std::fs::remove_file(path);
+
+        // The documented argv puts --database after a method with no params
+        // file; it must load that database instead of treating the flag as a
+        // params filename.
+        let suffix = format!("audiorouter-cli-api-db-{}", std::process::id());
+        let database = std::env::temp_dir().join(format!("{suffix}.sqlite"));
+        let document = std::env::temp_dir().join(format!("{suffix}.json"));
+        let _ = std::fs::remove_file(&database);
+        std::fs::write(
+            &document,
+            include_str!("../../../tests/fixtures/valid-session.json"),
+        )
+        .unwrap();
+        let database_arg = database.to_string_lossy().into_owned();
+        let document_arg = document.to_string_lossy().into_owned();
+        run([
+            "session",
+            "create",
+            &document_arg,
+            "--database",
+            &database_arg,
+            "--idempotency-key",
+            "cli-api-db-1",
+            "--json",
+        ])
+        .unwrap();
+        let response: Value = serde_json::from_str(
+            &run([
+                "api",
+                "call",
+                "sessions.list",
+                "--database",
+                &database_arg,
+                "--json",
+            ])
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(response["result"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|session| session["id"] == "session-fixture"));
+
+        assert!(matches!(
+            run(["api", "call", "status.get", "--database", "--json"]),
+            Err(CliError::InvalidArguments(_))
+        ));
+        let params = std::env::temp_dir().join(format!("{suffix}-params.json"));
+        std::fs::write(&params, "{}").unwrap();
+        let params_arg = params.to_string_lossy().into_owned();
+        assert!(matches!(
+            run([
+                "api",
+                "call",
+                "status.get",
+                &params_arg,
+                "--database",
+                &database_arg,
+                "unexpected",
+                "--json",
+            ]),
+            Err(CliError::InvalidArguments(_))
+        ));
+        let _ = std::fs::remove_file(database);
+        let _ = std::fs::remove_file(document);
+        let _ = std::fs::remove_file(params);
     }
 
     #[test]
