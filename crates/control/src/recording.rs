@@ -1105,16 +1105,33 @@ impl ControlPlane {
                     .to_owned(),
             ),
         };
-        let request_hash = Self::request_hash(&json!({
+        let unguarded_identity = json!({
             "method": method,
             "sessionId": session_id,
             "nodeId": node_id,
-            "expectedRecorderId": expected_recorder_id,
-        }));
+        });
         let scoped_key = self.scoped_idempotency_key(method, &idempotency);
-        if let Some(result) =
-            self.replay_runtime_outcome(&scoped_key, &request_hash, method, &params)?
+        let hash_with_guard = || {
+            let mut identity = unguarded_identity.clone();
+            identity["expectedRecorderId"] = json!(expected_recorder_id);
+            Self::request_hash(&identity)
+        };
+        let request_hash = if expected_recorder_id.is_some() {
+            hash_with_guard()
+        } else {
+            Self::request_hash(&unguarded_identity)
+        };
+        let replay = match self.replay_runtime_outcome(&scoped_key, &request_hash, method, &params)
         {
+            // #236 briefly journaled unguarded requests with an explicit null.
+            // Recognize that encoding too, but only for an unguarded retry.
+            Err(ControlError::IdempotencyConflict) if expected_recorder_id.is_none() => self
+                .replay_runtime_outcome(&scoped_key, &hash_with_guard(), method, &params)?
+                .ok_or(ControlError::IdempotencyConflict)
+                .map(Some)?,
+            other => other?,
+        };
+        if let Some(result) = replay {
             return Ok(result);
         }
         self.get_session(&session_id)?;

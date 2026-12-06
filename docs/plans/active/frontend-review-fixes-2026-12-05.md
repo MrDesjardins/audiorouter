@@ -1,5 +1,38 @@
 # Frontend review fixes — 2026-12-05
 
+## PR #238 post-merge regression follow-up
+
+- **GRAPH-01 / STATE-03:** Load a legacy saved route with duplicate 128-byte
+  UTF-8 edge IDs. Make the repair fit the byte budget and preserve IDs already
+  in the document, including ones that occur later.
+- **API-07:** Seed the durable journal with pre-guard Start and Stop hashes;
+  dispatch unchanged retries after reopening storage. Preserve the hash when
+  the guard is absent and include the guard when it is supplied.
+- **HTTP-08:** Remove the pinned route with another route still available.
+  Keep the selection controls visible without generating or sending to an
+  implicit fallback. Verify explicit repinning in the component and browser.
+- Run focused Rust and UI checks on Windows, the request-builder browser tests
+  in all three themes, contract drift, and documentation acceptance. No audio
+  device, driver or credential is needed. Rollback: revert the follow-up commit.
+
+Windows results: storage tests (125 passed, one OneDrive test ignored), the
+12 `recorder_play_tests`, and the default MCP reachability test passed. The
+durable replay regression distinguishes an expired runtime Start from a hash
+conflict and checks both historical Stop encodings. The final UTF-8 repair
+regression also passed after replacing the first truncation implementation
+with one compatible with Rust 1.85. Both Rust format checks and all-target,
+all-feature Clippy passed for the workspace and shell. Contract drift passed.
+UI lint, typecheck, format, production build and 16 focused tests passed.
+The request-builder Playwright suite passed all 10 cases after the test
+triggered an inventory refresh following the external deletion (the current
+route's event subscription does not receive other routes' delete events).
+The suite captures the missing-pin state in dark, light and high-contrast;
+screenshots were not manually inspected. The Vite runner deprecation, bundle
+size, React compiler runtime directive and React Flow attribution diagnostics
+are from unchanged tooling or app-wide settings; no changes to those here.
+Next: review PR #238's CI results. Live audio and the packaged shell were not
+run for these storage, API and browser changes.
+
 ## Objective
 
 Implement the frontend findings from
@@ -210,4 +243,3 @@ Batch E first, then A; record results here after each batch.
   `refreshRecordings`, the recording effect/event routing, the
   `changeAudioFileMediaOn` integration in `PropertiesPanel`, and the Soundboard
   assign signature.
-

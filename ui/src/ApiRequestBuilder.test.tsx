@@ -101,4 +101,33 @@ describe("RequestBuilder through a backend refresh", () => {
     fireEvent.change(screen.getByLabelText("Request tool"), { target: { value: "mic" } });
     expect(screen.queryByRole("status")).toBeNull();
   });
+
+  it("allows explicit repinning after the pinned session disappears", async () => {
+    const replacement = { ...demoSession, id: "replacement", name: "Replacement" };
+    const onSend = vi.fn().mockResolvedValue({ revision: 8 });
+    const props = {
+      activeSessionId: demoSession.id,
+      nodeTypes,
+      baseUrl: "http://127.0.0.1:17891",
+      connected: true,
+      onSend,
+    };
+    const view = render(<RequestBuilder {...props} sessions={[demoSession, replacement]} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Always this session" }));
+    view.rerender(<RequestBuilder {...props} activeSessionId={replacement.id} sessions={[replacement]} />);
+
+    expect(screen.queryByLabelText("Generated request")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    const picker = screen.getByRole<HTMLSelectElement>("combobox", { name: "Pinned session" });
+    expect(picker.value).toBe("");
+    fireEvent.change(picker, { target: { value: replacement.id } });
+    fireEvent.change(screen.getByLabelText("Request tool"), { target: { value: "voice" } });
+    fireEvent.change(screen.getByLabelText("Request setting"), { target: { value: "gainDb" } });
+    expect(JSON.parse(screen.getByLabelText<HTMLTextAreaElement>("Generated request").value).sessionId).toBe(
+      replacement.id,
+    );
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Send now" })));
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sessionId: replacement.id }));
+  });
 });

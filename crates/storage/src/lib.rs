@@ -2510,10 +2510,17 @@ impl Storage {
     /// collision checks, before validation; the first edge keeps its ID and
     /// every endpoint, matrix and flag is preserved.
     fn repair_duplicate_edge_ids(session: &mut Session) {
-        let mut used = HashSet::<EntityId>::new();
+        // Reserve every original ID up front so a repair cannot rename a
+        // different edge that happens to occur later in the document.
+        let mut used = session
+            .edges
+            .iter()
+            .map(|edge| edge.id.clone())
+            .collect::<HashSet<_>>();
+        let mut seen = HashSet::new();
         let mut suffix = 1_usize;
         for edge in &mut session.edges {
-            if used.insert(edge.id.clone()) {
+            if seen.insert(edge.id.clone()) {
                 continue;
             }
             loop {
@@ -2522,11 +2529,12 @@ impl Storage {
                 if suffix_text.len() >= MAX_ENTITY_ID_BYTES {
                     break;
                 }
-                let keep = MAX_ENTITY_ID_BYTES - suffix_text.len();
-                let mut base = edge.id.as_str().chars().take(keep).collect::<String>();
-                if base.is_empty() {
-                    base.push('e');
+                let original = edge.id.as_str();
+                let mut keep = (MAX_ENTITY_ID_BYTES - suffix_text.len()).min(original.len());
+                while !original.is_char_boundary(keep) {
+                    keep -= 1;
                 }
+                let base = &original[..keep];
                 let candidate = EntityId::new(format!("{base}{suffix_text}"));
                 if used.insert(candidate.clone()) {
                     edge.id = candidate;
@@ -9122,6 +9130,9 @@ mod tests {
     fn legacy_duplicate_edge_ids_are_repaired_deterministically_on_read() {
         let storage = Storage::open_memory().unwrap();
         let mut legacy = session();
+        let original_id = "é".repeat(MAX_ENTITY_ID_BYTES / 2);
+        let reserved_id = EntityId::new(format!("{}~1", &original_id[..MAX_ENTITY_ID_BYTES - 2]));
+        legacy.edges[0].id = EntityId::new(original_id.clone());
         let mut out2 = legacy.nodes[1].clone();
         out2.id = EntityId::new("out2");
         out2.name = "Output 2".into();
@@ -9129,6 +9140,14 @@ mod tests {
         let mut second = legacy.edges[0].clone();
         second.destination_node = EntityId::new("out2");
         legacy.edges.push(second);
+        let mut out3 = legacy.nodes[1].clone();
+        out3.id = EntityId::new("out3");
+        out3.name = "Output 3".into();
+        legacy.nodes.push(out3);
+        let mut third = legacy.edges[0].clone();
+        third.id = reserved_id.clone();
+        third.destination_node = EntityId::new("out3");
+        legacy.edges.push(third);
         let document = serde_json::to_string(&legacy).unwrap();
         storage
             .connection
@@ -9142,9 +9161,13 @@ mod tests {
             .load_session(&legacy.id)
             .unwrap()
             .expect("the legacy row loads");
-        assert_eq!(loaded.edges.len(), 2);
-        assert_eq!(loaded.edges[0].id, EntityId::new("edge"));
-        assert_ne!(loaded.edges[1].id, loaded.edges[0].id);
+        assert_eq!(loaded.edges.len(), 3);
+        assert_eq!(loaded.edges[0].id, EntityId::new(original_id.clone()));
+        assert_eq!(
+            loaded.edges[1].id,
+            EntityId::new(format!("{}~2", &original_id[..MAX_ENTITY_ID_BYTES - 2]))
+        );
+        assert_eq!(loaded.edges[2].id, reserved_id);
         assert_eq!(loaded.edges[1].destination_node, EntityId::new("out2"));
         assert_eq!(loaded.edges[1].matrix, vec![1.0]);
         assert_eq!(loaded.revision, legacy.revision);

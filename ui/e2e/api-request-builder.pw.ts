@@ -4,6 +4,38 @@ import { test, expect } from "./real-backend";
 // API tab request builder against the real backend catalog: choose a tool and
 // a setting, check the generated request, and Send it once.
 for (const theme of ["dark", "light", "high-contrast"]) {
+  test(`request builder can repin a deleted session in ${theme}`, async ({ page, backend }, testInfo) => {
+    const original = await backend.call("sessions.get", { sessionId: "e2e-session" });
+    await backend.call("sessions.create", {
+      session: { ...original, id: "pinned-for-deletion", name: "Pinned for deletion", revision: 0 },
+      idempotencyKey: "create-pinned-route",
+    });
+    await page.goto("/backend-harness.html");
+    await expect(page.getByRole("heading", { name: "Offline qualification", exact: true })).toBeVisible();
+    await setColorTheme(page, theme);
+    await openSettings(page, "API");
+    const builder = page.getByRole("region", { name: "Request builder" });
+    await builder.getByRole("radio", { name: "Always this session" }).check();
+    const picker = builder.getByLabel("Pinned session");
+    await picker.selectOption("pinned-for-deletion");
+    await backend.call("sessions.delete", { sessionId: "pinned-for-deletion", idempotencyKey: "delete-pinned-route" });
+    // Another session's deletion is filtered out by this route's event
+    // subscription. Commit on the displayed route to refresh the inventory.
+    await backend.call("nodes.set", {
+      sessionId: "e2e-session",
+      node: "voice",
+      parameters: { gainDb: 1 },
+      idempotencyKey: "refresh-after-pin-deletion",
+    });
+    await expect(picker).toHaveValue("");
+    await expect(builder.getByRole("button", { name: "Send now" })).toHaveCount(0);
+    await builder.screenshot({ path: testInfo.outputPath(`request-builder-missing-pin-${theme}.png`) });
+    await picker.selectOption("e2e-session");
+    await builder.getByLabel("Request tool").selectOption({ label: "Voice gain" });
+    await builder.getByLabel("Request setting").selectOption({ label: "gainDb (dB)" });
+    await expect(builder.getByLabel("Generated request")).toHaveValue(/"sessionId": "e2e-session"/);
+  });
+
   test(`request builder generates and sends nodes.set in ${theme}`, async ({ page, backend }, testInfo) => {
     await page.goto("/backend-harness.html");
     await expect(page.getByRole("heading", { name: "Offline qualification", exact: true })).toBeVisible();

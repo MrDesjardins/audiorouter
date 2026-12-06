@@ -133,7 +133,7 @@ export function RequestBuilder({
     }
   };
 
-  if (!session)
+  if (sessions.length === 0)
     return (
       <section className="request-builder" aria-label={tr("g6.apiBuilderTitle")}>
         <h3>{tr("g6.apiBuilderBuild")}</h3>
@@ -159,9 +159,14 @@ export function RequestBuilder({
             {tr("g6.apiBuilderPinned")}
             <select
               aria-label={tr("g6.apiBuilderPinned")}
-              value={session.id}
+              value={session?.id ?? ""}
               onChange={(event) => setPinnedId(event.target.value)}
             >
+              {!session && (
+                <option value="" disabled>
+                  —
+                </option>
+              )}
               {sessions.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -176,6 +181,7 @@ export function RequestBuilder({
         <select
           aria-label={tr("g6.apiBuilderToolAria")}
           value={nodeId}
+          disabled={!session}
           onChange={(event) => setNodeId(event.target.value)}
         >
           {nodes.map((item) => (
@@ -190,6 +196,7 @@ export function RequestBuilder({
         <select
           aria-label={tr("g6.apiBuilderSettingAria")}
           value={targetKey}
+          disabled={!session}
           onChange={(event) => setTargetKey(event.target.value)}
         >
           {targets.map((item) => (
@@ -247,7 +254,7 @@ export function RequestBuilder({
           {parsed.message ? tr(parsed.message.key, parsed.message.vars) : parsed.error}
         </p>
       )}
-      {request && (
+      {session && request && (
         <>
           <label>
             {tr("g6.apiBuilderRequest")}

@@ -403,6 +403,79 @@ fn a_replayed_stop_from_an_earlier_lifetime_replays_while_nothing_plays() {
 }
 
 #[test]
+fn one_click_recording_retries_use_the_pre_guard_journal() {
+    let path = database("legacy-one-click-retry");
+    let mut original = open(&path);
+    let session = tone_recorder_session();
+    original.insert_session(session.clone()).unwrap();
+    let stopped = json!({ "sessionId": session.id, "nodeId": "recorder", "state": "idle" });
+    let mut started = stopped.clone();
+    started["state"] = json!("recording");
+    for (method, key, outcome) in [
+        ("recorders.startRecording", "legacy-start", &started),
+        ("recorders.stopRecording", "legacy-stop", &stopped),
+    ] {
+        let hash = ControlPlane::request_hash(&json!({
+            "method": method, "sessionId": session.id, "nodeId": "recorder",
+        }));
+        original
+            .journal_idempotent_result(key, method, &hash, outcome)
+            .unwrap();
+    }
+    let merged_hash = ControlPlane::request_hash(&json!({
+        "method": "recorders.stopRecording", "sessionId": session.id, "nodeId": "recorder",
+        "expectedRecorderId": null,
+    }));
+    original
+        .journal_idempotent_result(
+            "merged-stop",
+            "recorders.stopRecording",
+            &merged_hash,
+            &stopped,
+        )
+        .unwrap();
+    drop(original);
+    let mut restarted = open(&path);
+    let params =
+        |key| json!({ "sessionId": session.id, "nodeId": "recorder", "idempotencyKey": key });
+    let error = dispatch(
+        &mut restarted,
+        "recorders.startRecording",
+        params("legacy-start"),
+    )
+    .error
+    .unwrap();
+    assert!(
+        format!("{error:?}").contains("the recording is no longer running"),
+        "{error:?}"
+    );
+    assert_eq!(
+        ok(
+            &mut restarted,
+            "recorders.stopRecording",
+            params("legacy-stop")
+        ),
+        stopped
+    );
+    assert_eq!(
+        ok(
+            &mut restarted,
+            "recorders.stopRecording",
+            params("merged-stop")
+        ),
+        stopped
+    );
+    let mut guarded = params("legacy-stop");
+    guarded["expectedRecorderId"] = json!("take-a");
+    assert_eq!(
+        error_code(&mut restarted, "recorders.stopRecording", guarded),
+        "idempotencyConflict"
+    );
+    drop(restarted);
+    remove_database(&path);
+}
+
+#[test]
 fn stop_recording_preserves_replacement_take() {
     let run_id = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
