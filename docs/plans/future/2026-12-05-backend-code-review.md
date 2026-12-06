@@ -33,7 +33,7 @@ the listed conditions.
 - Prior records checked against this base include the October 7 and November 1
   reviews, November 15 repairs and the active review-fixes record. The December
   5 archive name exists in Git history at `e9b141e43`. On the reviewed base,
-  the same follow-ups are in [the earlier location](review-fixes-0.0.21.md).
+  the same follow-ups are in [the earlier location](../archived/2026-12-05-review-fixes-0.0.21.md).
 - Local Windows, pinned Rust 1.96.0: `cargo test --offline --locked -j 1 -p audiorouter-recording pcm24_writes_three_bytes_per_sample_and_sanitizes_nonfinite`
   passed one test. Its existing assertion confirms the 53-byte output in
   BE-010. A scratch executable linked to that recording crate reproduced
