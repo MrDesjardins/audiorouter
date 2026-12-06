@@ -68,7 +68,7 @@ pub(crate) fn method_description(name: &str) -> &'static str {
         "recorders.resume" => "Resume a recorder at an explicit engine frame boundary.",
         "recorders.split" => "Split a recorder at an explicit engine frame boundary.",
         "recorders.startRecording" => "Start recording a Recorder node now with its own settings (format, automatic split). Works while the route plays; returns the new file path.",
-        "recorders.stopRecording" => "Stop a Recorder node's recording and finalize its file. Does nothing when it is not recording.",
+        "recorders.stopRecording" => "Stop a Recorder node's recording and finalize its file. An optional expectedRecorderId refuses to stop a different take that replaced it. Does nothing when it is not recording.",
         "recorders.stop" => "Stop a recorder at an explicit engine frame boundary.",
         "devices.getAccess" => "Whether the user allowed the desktop app to open audio devices when Play is pressed.",
         "devices.setAccess" => "Allow or withdraw the desktop app's permission to open audio devices on Play. Desktop window only.",
@@ -528,10 +528,19 @@ pub(crate) fn method_input_schema(name: &str) -> Value {
             }),
             &["root", "idempotencyKey"],
         ),
-        "recorders.startRecording" | "recorders.stopRecording" => object_schema(
+        "recorders.startRecording" => object_schema(
             json!({
                 "sessionId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                 "nodeId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_IDEMPOTENCY_KEY_BYTES }
+            }),
+            &["nodeId", "idempotencyKey"],
+        ),
+        "recorders.stopRecording" => object_schema(
+            json!({
+                "sessionId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "nodeId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "expectedRecorderId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                 "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_IDEMPOTENCY_KEY_BYTES }
             }),
             &["nodeId", "idempotencyKey"],

@@ -401,3 +401,135 @@ fn a_replayed_stop_from_an_earlier_lifetime_replays_while_nothing_plays() {
     drop(restarted);
     remove_database(&path);
 }
+
+#[test]
+fn stop_recording_preserves_replacement_take() {
+    let run_id = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock after epoch")
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!(
+        "audiorouter-take-guard-{}-{run_id}",
+        std::process::id()
+    ));
+    let mut plane = ControlPlane::default();
+    plane
+        .insert_session(tone_recorder_session())
+        .expect("fixture saved");
+    ok(
+        &mut plane,
+        "recordings.setRoot",
+        json!({
+            "root": root.to_string_lossy(),
+            "create": true,
+            "idempotencyKey": "take-guard-root"
+        }),
+    );
+    play(&mut plane, "take-guard-play");
+    let created = ok(
+        &mut plane,
+        "recorders.create",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "recorderId": "take-old",
+            "format": "wavPcm16",
+            "sequence": 1,
+            "channels": 2,
+            "sampleRate": 48000,
+            "dither": false,
+            "queueCapacity": 8,
+            "maximumChunksPerPass": 1,
+            "idempotencyKey": "take-guard-create"
+        }),
+    );
+    assert_eq!(created["recorderId"], "take-old");
+    ok(
+        &mut plane,
+        "recorders.arm",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "idempotencyKey": "take-guard-arm"
+        }),
+    );
+    ok(
+        &mut plane,
+        "recorders.start",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "frame": 0,
+            "idempotencyKey": "take-guard-start"
+        }),
+    );
+    let stopped_old = ok(
+        &mut plane,
+        "recorders.stopRecording",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "expectedRecorderId": "take-old",
+            "idempotencyKey": "take-guard-stop-old"
+        }),
+    );
+    assert!(
+        matches!(stopped_old["state"].as_str(), Some("completed" | "failed")),
+        "{stopped_old}"
+    );
+
+    let replacement = ok(
+        &mut plane,
+        "recorders.startRecording",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "idempotencyKey": "take-guard-start-replacement"
+        }),
+    );
+    assert_eq!(replacement["state"], "recording", "{replacement}");
+
+    // A retry of the original stop reveals its recorded result and must not
+    // cut the replacement take.
+    let replay = ok(
+        &mut plane,
+        "recorders.stopRecording",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "expectedRecorderId": "take-old",
+            "idempotencyKey": "take-guard-stop-old"
+        }),
+    );
+    assert_eq!(replay, stopped_old);
+
+    // A fresh deadline stop that still names the old take is refused without
+    // touching the replacement worker.
+    let guarded = ok(
+        &mut plane,
+        "recorders.stopRecording",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "expectedRecorderId": "take-old",
+            "idempotencyKey": "take-guard-stop-old-again"
+        }),
+    );
+    assert_eq!(guarded["state"], "mismatch", "{guarded}");
+    assert_eq!(guarded["expectedRecorderId"], "take-old");
+    assert!(guarded["recorderId"]
+        .as_str()
+        .is_some_and(|id| id != "take-old"));
+
+    let stopped_replacement = ok(
+        &mut plane,
+        "recorders.stopRecording",
+        json!({
+            "sessionId": "qualification-recorder",
+            "nodeId": "recorder",
+            "idempotencyKey": "take-guard-stop-replacement"
+        }),
+    );
+    assert_ne!(stopped_replacement["state"], "mismatch");
+    let _ = std::fs::remove_dir_all(&root);
+}

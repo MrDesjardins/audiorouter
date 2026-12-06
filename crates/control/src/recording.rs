@@ -252,6 +252,7 @@ impl ControlPlane {
             self.recorder_node_states.remove(&key);
             self.recorder_node_failures.remove(&key);
             self.recording_splits.remove(&key);
+            self.recorder_node_take_ids.remove(&key);
             self.sync_recorder_inlet(&key);
         }
     }
@@ -399,6 +400,7 @@ impl ControlPlane {
             self.recorder_node_failures.remove(&key);
             self.recorder_node_workers.remove(&key);
             self.recorder_node_states.remove(&key);
+            self.recorder_node_take_ids.remove(&key);
             self.recording_sequence += 1;
             let stamp = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -495,7 +497,31 @@ impl ControlPlane {
         session_id: &EntityId,
         node_id: &EntityId,
     ) -> Result<Value, ControlError> {
+        self.stop_node_recording_if(session_id, node_id, None)
+    }
+
+    /// Stop only the take the caller intended. When `expected` is present and
+    /// the node now owns a different take, return a definitive mismatch and
+    /// leave the replacement worker, split state and file alone.
+    pub(crate) fn stop_node_recording_if(
+        &mut self,
+        session_id: &EntityId,
+        node_id: &EntityId,
+        expected: Option<&str>,
+    ) -> Result<Value, ControlError> {
         let key = RecorderNodeKey::new(session_id, node_id);
+        if let Some(expected) = expected {
+            let actual = self.recorder_node_take_ids.get(&key).map(String::as_str);
+            if actual != Some(expected) {
+                return Ok(json!({
+                    "sessionId": session_id,
+                    "nodeId": node_id,
+                    "state": "mismatch",
+                    "expectedRecorderId": expected,
+                    "recorderId": actual,
+                }));
+            }
+        }
         self.recording_splits.remove(&key);
         let state = self
             .recorder_node_states
@@ -519,6 +545,7 @@ impl ControlPlane {
                 self.recorder_node_workers.remove(&key);
                 self.sync_recorder_inlet(&key);
                 self.recorder_node_states.remove(&key);
+                self.recorder_node_take_ids.remove(&key);
                 Ok(json!({ "sessionId": session_id, "nodeId": node_id, "state": "idle" }))
             }
         }
@@ -746,6 +773,7 @@ impl ControlPlane {
             self.recorder_node_workers.remove(key);
             self.sync_recorder_inlet(key);
             self.recorder_node_states.remove(key);
+            self.recorder_node_take_ids.remove(key);
         }
         Ok(result)
     }
@@ -884,10 +912,13 @@ impl ControlPlane {
             create_file_recorder_with_config(policy, config)
                 .map_err(ControlError::InvalidRequest)?
         };
+        let key = RecorderNodeKey::new(&session_id, &node_id);
         if let Err(error) = self.attach_recorder_worker_to_node(&session_id, node_id, worker) {
             let _ = std::fs::remove_file(&path);
             return Err(error);
         }
+        self.recorder_node_take_ids
+            .insert(key, config.recorder_id.to_owned());
         Ok(path)
     }
 
@@ -1060,9 +1091,26 @@ impl ControlPlane {
             .id
             .clone();
         let idempotency = field("idempotencyKey")?;
-        let request_hash = Self::request_hash(
-            &json!({ "method": method, "sessionId": session_id, "nodeId": node_id }),
-        );
+        let expected_recorder_id = match params.get("expectedRecorderId") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(
+                value
+                    .as_str()
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(|| {
+                        ControlError::InvalidRequest(
+                            "expectedRecorderId must be a non-empty string".into(),
+                        )
+                    })?
+                    .to_owned(),
+            ),
+        };
+        let request_hash = Self::request_hash(&json!({
+            "method": method,
+            "sessionId": session_id,
+            "nodeId": node_id,
+            "expectedRecorderId": expected_recorder_id,
+        }));
         let scoped_key = self.scoped_idempotency_key(method, &idempotency);
         if let Some(result) =
             self.replay_runtime_outcome(&scoped_key, &request_hash, method, &params)?
@@ -1075,7 +1123,7 @@ impl ControlPlane {
         } else {
             // Recorder ownership is scoped to this session, so a node ID that
             // another session also uses cannot be confused across sessions.
-            self.stop_node_recording(&session_id, &node_id)?
+            self.stop_node_recording_if(&session_id, &node_id, expected_recorder_id.as_deref())?
         };
         self.journal_idempotent_result(&scoped_key, method, &request_hash, &result)?;
         Ok(result)

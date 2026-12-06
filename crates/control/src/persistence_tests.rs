@@ -980,6 +980,63 @@ fn durable_uncommitted_plan_survives_control_restart() {
 }
 
 #[test]
+fn durable_graph_commit_rechecks_current_plugin_scan() {
+    let path = std::env::temp_dir().join(format!(
+        "audiorouter-plugin-recheck-{}.sqlite",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&path);
+    let mut original = session();
+    original.nodes.truncate(1);
+    original.edges.clear();
+    original.nodes[0].kind = NodeKind::Plugin;
+    original.nodes[0].parameters = serde_json::from_value(json!({
+        "path": "C:\\VST3\\x.vst3",
+        "format": "vst3",
+        "classId": "41347FD6FED64094AFBB12B7DBA1D441",
+        "fingerprint": "a".repeat(64),
+    }))
+    .unwrap();
+
+    let mut first = ControlPlane::with_storage("first", Storage::open(&path).unwrap());
+    first.plugin_inventories.insert(
+        "C:\\VST3".into(),
+        json!({ "entries": [{
+            "path": "C:\\VST3\\x.vst3",
+            "identity": { "format": "vst3", "sha256": "a".repeat(64) },
+        }] }),
+    );
+    first.insert_session(original.clone()).unwrap();
+    let mut candidate = original.clone();
+    candidate.name = "durable-plugin-change".into();
+    let plan = first.plan_graph(&original.id, 0, candidate).unwrap();
+    drop(first);
+
+    // Reopening loses the in-memory scan inventory, so the durable commit
+    // path must re-run the same current-scan validation as an in-memory plan.
+    let mut second = ControlPlane::with_storage("second", Storage::open(&path).unwrap());
+    let response = second.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "graph.commit".into(),
+        params: Some(json!({
+            "planId": plan,
+            "baseRevision": 0,
+            "idempotencyKey": "durable-plugin-recheck",
+        })),
+    });
+    let error = response.error.expect("the stale plugin plan is refused");
+    assert!(
+        error.message.contains("current explicit scan result"),
+        "{}",
+        error.message
+    );
+    assert_eq!(second.get_session(&original.id).unwrap().revision, 0);
+    assert_eq!(second.get_session(&original.id).unwrap().name, "test");
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
 fn restart_does_not_reuse_a_durable_graph_plan_id() {
     let path = std::env::temp_dir().join(format!(
         "audiorouter-plan-id-restart-{}.sqlite",

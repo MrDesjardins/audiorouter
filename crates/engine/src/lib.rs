@@ -3421,18 +3421,12 @@ impl TimeShiftState {
         self.transport.post(command);
     }
 
-    /// Latest published transport status (control thread).
+    /// Latest published transport status (control thread). Reads only the
+    /// atomics the audio callback publishes, so it cannot silence a quantum or
+    /// hide a paused/delayed state while the DSP owner is busy.
     pub fn status(&self) -> audiorouter_dsp::timeshift::TimeShiftStatus {
-        let mut status = audiorouter_dsp::timeshift::TimeShiftStatus {
-            paused: false,
-            delay_seconds: 0.0,
-            buffered_seconds: 0.0,
-            capacity_seconds: self.capacity_seconds as f32,
-        };
-        if let Some(read) = self.shift.try_with(|shift| shift.status(&self.transport)) {
-            status = read;
-        }
-        status
+        self.transport
+            .status(INTERNAL_SAMPLE_RATE_HZ, self.capacity_seconds)
     }
 }
 
@@ -3458,6 +3452,7 @@ fn time_shift_state_for(
     channels: usize,
     seconds: u32,
 ) -> Arc<TimeShiftState> {
+    let seconds = seconds.clamp(1, audiorouter_dsp::timeshift::MAX_TIME_SHIFT_SECONDS);
     let key = (owning_session_id(session_id).to_owned(), node_id.to_owned());
     let mut registry = time_shift_registry()
         .lock()
@@ -7889,9 +7884,7 @@ fn compile_mixer_entry<'s>(
         .iter()
         .filter(|edge| edge.enabled && edge.source_node == mixer.id)
         .collect::<Vec<_>>();
-    if incoming.is_empty()
-        || incoming.len() > MAX_MIXER_INPUTS
-        || (is_switch && incoming.len() != 2)
+    if incoming.is_empty() || incoming.len() > MAX_MIXER_INPUTS || (is_switch && incoming.len() > 2)
     {
         return Err(GraphCompileError::UnsupportedTopology);
     }
@@ -15135,6 +15128,34 @@ mod tests {
             time_shift_state("time-shift-session", "dvr").is_none(),
             "freed with its graphs"
         );
+    }
+
+    #[test]
+    fn time_shift_status_reads_published_state_while_dsp_is_busy() {
+        let state = time_shift_state_for("status-session", "status-node", 1, 10);
+        let input = vec![0.0_f32; 128];
+        state
+            .shift
+            .try_with(|shift| {
+                shift.begin_block(&state.transport, [Some(input.as_slice()), None]);
+                shift.end_block(&state.transport);
+            })
+            .expect("first block records audio");
+        state.post(audiorouter_dsp::timeshift::TimeShiftCommand::Pause);
+        state
+            .shift
+            .try_with(|shift| {
+                shift.begin_block(&state.transport, [Some(input.as_slice()), None]);
+                shift.end_block(&state.transport);
+            })
+            .expect("pause applies and publishes");
+        let status = state
+            .shift
+            .try_with(|_| state.status())
+            .expect("the status read does not need the DSP gate");
+        assert!(status.paused);
+        assert!(status.buffered_seconds > 0.0);
+        assert_eq!(status.capacity_seconds, 10.0);
     }
 
     #[test]

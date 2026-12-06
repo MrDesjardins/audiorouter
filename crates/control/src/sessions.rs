@@ -876,6 +876,7 @@ impl ControlPlane {
                     // Drop encoder ownership, not its recoverable file or
                     // failed checkpoint. Repeated Stop must remain usable.
                     self.recorder_node_workers.remove(&key);
+                    self.recorder_node_take_ids.remove(&key);
                     self.sync_recorder_inlet(&key);
                     if let Some(state) = self.recorder_node_states.get_mut(&key) {
                         state.fail();

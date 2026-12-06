@@ -468,6 +468,10 @@ pub struct ControlPlane {
     recorder_inlets:
         std::sync::Mutex<HashMap<RecorderNodeKey, Arc<audiorouter_engine::SwitchableAudioTap>>>,
     recorder_node_states: HashMap<RecorderNodeKey, RecorderController>,
+    /// The recorder identity attached to each node take. A Stop may carry the
+    /// identity it intended to stop, so a stale deadline cannot cut a newer
+    /// take on the same node.
+    recorder_node_take_ids: HashMap<RecorderNodeKey, String>,
     /// One-click recordings: per Recorder node, the automatic split interval
     /// and the frame the current file began.
     recording_splits: HashMap<RecorderNodeKey, RecordingSplit>,
@@ -734,6 +738,7 @@ impl ControlPlane {
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
+            recorder_node_take_ids: HashMap::new(),
             recording_splits: HashMap::new(),
             recording_sequence: 0,
             recording_maintained_at: None,
@@ -1523,6 +1528,37 @@ mod tests {
         let response: JsonRpcResponse = audiorouter_protocol::decode_frame(&responses[0]).unwrap();
         assert_eq!(response.id, Some(json!(9)));
         assert!(response.result.unwrap()["methods"].is_array());
+    }
+
+    #[test]
+    fn null_id_receives_a_response() {
+        let mut plane = ControlPlane::default();
+        let request = JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(Value::Null),
+            method: "status.get".into(),
+            params: None,
+        };
+        let frame = audiorouter_protocol::encode_frame(&request).unwrap();
+        let responses = plane.dispatch_frame(&frame).unwrap();
+        assert_eq!(
+            responses.len(),
+            1,
+            "a present null id is not a notification"
+        );
+        let response: JsonRpcResponse = audiorouter_protocol::decode_frame(&responses[0]).unwrap();
+        assert_eq!(response.id, Some(Value::Null));
+        assert!(response.result.is_some());
+
+        let notification = JsonRpcRequest {
+            id: None,
+            ..request
+        };
+        let frame = audiorouter_protocol::encode_frame(&notification).unwrap();
+        assert!(
+            plane.dispatch_frame(&frame).unwrap().is_empty(),
+            "an omitted id still follows the read-only notification path"
+        );
     }
 
     #[test]

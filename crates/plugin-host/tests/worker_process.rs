@@ -4073,3 +4073,136 @@ fn supervised_vst2_worker_survives_its_editor_window_being_built() {
     // gone before the parent is destroyed.
     unsafe { assert_ne!(DestroyWindow(parent), 0) };
 }
+
+#[cfg(feature = "test-fixtures")]
+#[test]
+fn sidechain_parameter_events_are_sent_once_per_change_and_after_restart() {
+    let hash = "f".repeat(64);
+    let worker_layout = WorkerAudioBusLayout::new(&[2, 1], &[2]).unwrap();
+    let identity = PluginIdentity {
+        path: PathBuf::from("effect.vst3"),
+        binary_path: PathBuf::from("effect.vst3"),
+        format: PluginFormat::Vst3,
+        architecture: PeArchitecture::X64,
+        file_bytes: 1,
+        sha256: hash,
+        metadata: Default::default(),
+    };
+    let scheduler = Arc::new(
+        audiorouter_engine::RuntimeBusScheduler::new(
+            1,
+            audiorouter_engine::RuntimeBusLayout::new(vec![2, 1], vec![2]).unwrap(),
+            audiorouter_engine::RuntimeBusLayout::new(vec![2, 1], vec![2]).unwrap(),
+            4,
+        )
+        .unwrap(),
+    );
+    let worker = SupervisedWorkerProcess::spawn_multi_bus_fixture_mode(
+        fixture_worker_path(),
+        &identity,
+        &worker_layout,
+        Some("echo-parameters"),
+        Instant::now(),
+    )
+    .expect("spawn parameter-echo multi-bus worker");
+    let first_template = vec![ParameterEvent::new(0, 0.25, 0).unwrap()];
+    let loop_owner = SupervisedBusWorkerLoop::spawn_with_parameters(
+        worker,
+        Arc::clone(&scheduler),
+        first_template,
+        48_000,
+        0,
+    )
+    .unwrap();
+    let generation = audiorouter_engine::RuntimeGeneration::new(16);
+    let main = audiorouter_engine::AudioBlock::new(2, 4).unwrap();
+    let sidechain = audiorouter_engine::AudioBlock::new(1, 4).unwrap();
+    let run = |sequence: u64| -> f32 {
+        let quantum = audiorouter_engine::RuntimeBusQuantumIdentity::new(
+            sequence,
+            worker_clock_tick().saturating_add(10_000),
+            4,
+        )
+        .unwrap();
+        scheduler
+            .try_submit_inputs(generation, quantum, &[&main, &sidechain])
+            .expect("submit quantum");
+        for _ in 0..500 {
+            if scheduler.output_ready() != 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!loop_owner.has_failed());
+        let mut output = audiorouter_engine::AudioBlock::new(2, 4).unwrap();
+        let mut destinations = [&mut output];
+        assert_eq!(
+            scheduler
+                .try_publish_output(generation, quantum, &mut destinations)
+                .unwrap(),
+            audiorouter_engine::RuntimeBusProcessOutcome::Processed
+        );
+        output.channel(0).unwrap()[0]
+    };
+
+    assert_eq!(run(1), 1.0, "the first quantum sends the saved template");
+    assert_eq!(
+        run(2),
+        0.0,
+        "an unchanged quantum sends no parameter events"
+    );
+    loop_owner
+        .set_parameters(vec![ParameterEvent::new(0, 0.75, 0).unwrap()])
+        .unwrap();
+    assert_eq!(run(3), 1.0, "a changed template is sent once");
+    assert_eq!(run(4), 0.0, "the changed template is not repeated");
+    assert!(loop_owner.stop());
+}
+
+#[cfg(feature = "test-fixtures")]
+#[test]
+fn multi_bus_result_requires_matching_quantum_identity() {
+    let layout = WorkerAudioBusLayout::new(&[2, 1], &[2]).unwrap();
+    let identity = PluginIdentity {
+        path: PathBuf::from("effect.vst3"),
+        binary_path: PathBuf::from("effect.vst3"),
+        format: PluginFormat::Vst3,
+        architecture: PeArchitecture::X64,
+        file_bytes: 1,
+        sha256: "9".repeat(64),
+        metadata: Default::default(),
+    };
+    let spawn = |mode: Option<&str>| {
+        SupervisedWorkerProcess::spawn_multi_bus_fixture_mode(
+            fixture_worker_path(),
+            &identity,
+            &layout,
+            mode,
+            Instant::now(),
+        )
+        .expect("spawn multi-bus fixture")
+    };
+    let deadline = worker_clock_tick().saturating_add(10_000);
+    let main = WorkerFrame::new(21, deadline, 2, vec![0.1; 8]).unwrap();
+    let sidechain = WorkerFrame::new(21, deadline, 1, vec![0.2; 4]).unwrap();
+    let frames = layout.input_frames(vec![main, sidechain]).unwrap();
+
+    let mut stale = spawn(Some("stale-identity"));
+    let error = stale
+        .process_buses(frames.clone(), Vec::new(), Instant::now())
+        .expect_err("a stale result identity must be refused");
+    assert!(
+        matches!(error, WorkerProcessError::Protocol(_)),
+        "{error:?}"
+    );
+    let _ = stale.shutdown();
+
+    let mut good = spawn(None);
+    let processed = good
+        .process_buses(frames, Vec::new(), Instant::now())
+        .expect("a well-formed asymmetric result still publishes");
+    assert_eq!(processed.sequence(), 21);
+    assert_eq!(processed.deadline_tick(), deadline);
+    assert_eq!(processed.frames().len(), 1);
+    assert!(good.shutdown().unwrap().success());
+}
