@@ -156,6 +156,16 @@ Status: todo.
 
 ## Progress
 
+- 2026-12-05 FE-002/FE-015 contract handoff: applied the two shared
+  `contracts/src/index.ts` changes in this branch so the frontend can base its
+  PR on this backend commit: `expectedRecorderId?: EntityId` on
+  `recorders.stopRecording`, the `mismatch` state plus
+  `expectedRecorderId`/`recorderId` on `NodeRecordingResult`, and required
+  `idempotencyKey: string` on `recorders.arm/start/pause/resume/split/stop`.
+  `npm --prefix contracts run check:drift` passed. The contracts TypeScript
+  typecheck could not run because this worktree has no `contracts/node_modules`;
+  the frontend thread owns the typed-mock/UI verification.
+
 - 2026-12-05 BE-006: `PreparedBundleExport::write` now serializes the
   manifest once, enforces entry count, per-entry limits (media vs other
   assets), the expanded-size limit with checked sums, and a bounded

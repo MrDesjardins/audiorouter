@@ -265,13 +265,24 @@ export interface SessionSummary {
 export interface NodeRecordingResult {
   sessionId?: EntityId | null;
   nodeId: EntityId;
-  state: "idle" | "armed" | "recording" | "paused" | "stopping" | "completed" | "failed";
+  state:
+    | "idle"
+    | "armed"
+    | "recording"
+    | "paused"
+    | "stopping"
+    | "completed"
+    | "failed"
+    | "mismatch";
   format?: "wavPcm16" | "wavPcm24" | "wavFloat32" | "flac16" | "flac24" | "mp3";
   path?: string | null;
   splitMinutes?: number;
   alreadyRecording?: boolean;
   /** Set when a take stopped early: why, in plain words (the file is kept). */
   reason?: string;
+  /** The take a guarded Stop named, and the take that currently owns the node. */
+  expectedRecorderId?: EntityId;
+  recorderId?: EntityId | null;
   /** Files kept for this take. */
   paths?: string[];
   parts?: Array<{ index: number; startFrame: number; endFrame: number | null }>;
@@ -1909,12 +1920,12 @@ export type MethodParams = {
     maximumChunksPerPass: number;
     idempotencyKey: string;
   };
-  "recorders.arm": { sessionId: EntityId; nodeId?: EntityId; idempotencyKey?: string };
-  "recorders.start": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.pause": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.resume": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.split": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.stop": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
+  "recorders.arm": { sessionId: EntityId; nodeId?: EntityId; idempotencyKey: string };
+  "recorders.start": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.pause": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.resume": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.split": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.stop": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
   "recorders.startRecording": { sessionId?: EntityId; nodeId: EntityId; idempotencyKey: string };
   // Task-shaped methods: sessionId defaults to the active session; node, from
   // and to accept an ID or an exact (case-insensitive) name.
@@ -1930,7 +1941,7 @@ export type MethodParams = {
   "connections.add": { sessionId?: EntityId; from: string; to: string; fromOutput?: string; toInput?: string; idempotencyKey: string };
   "connections.remove": { sessionId?: EntityId; from: string; to: string; fromOutput?: string; toInput?: string; idempotencyKey: string };
   "meters.levels": { sessionId?: EntityId };
-  "recorders.stopRecording": { sessionId?: EntityId; nodeId: EntityId; idempotencyKey: string };
+  "recorders.stopRecording": { sessionId?: EntityId; nodeId: EntityId; expectedRecorderId?: EntityId; idempotencyKey: string };
   "devices.getAccess": Record<string, never> | undefined;
   "devices.setAccess": { allowed: boolean; idempotencyKey: string };
   "recordings.getRoot": Record<string, never> | undefined;
