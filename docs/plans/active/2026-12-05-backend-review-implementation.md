@@ -87,8 +87,8 @@ CLI argv are done. Status: done.
 ### Batch 5 — Validation and portability (BE-006, BE-007, BE-012, BE-014)
 
 Export limit enforcement, durable plugin recheck, explicit-null JSON-RPC IDs,
-unique edge IDs with legacy repair. BE-012 is done; the rest remain todo.
-Status: partial.
+unique edge IDs with legacy repair. BE-007 and BE-012 are done; BE-006 and
+BE-014 remain todo. Status: partial.
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
@@ -155,6 +155,14 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-007: the durable `PlanNotFound` fallback in
+  `commit_graph_scoped` now calls `validate_plugin_placeholders` on the loaded
+  candidate after the TTL check and before `restore_plan_with_ttl`. New
+  `durable_graph_commit_rechecks_current_plugin_scan` plans a plugin route
+  with a seeded inventory, reopens the same database (losing the in-memory
+  scan), and asserts the same capability refusal and unchanged session.
+  Passed offline locked; control Clippy is clean.
 
 - 2026-12-05 BE-005: `install` now shares `install_fresh_device(command,
   verified_package, old_state, ...)`. A repair with no device calls it

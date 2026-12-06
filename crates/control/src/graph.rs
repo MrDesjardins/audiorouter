@@ -586,6 +586,9 @@ impl ControlPlane {
                         audiorouter_domain::StoreError::PlanExpired,
                     ));
                 };
+                // The durable candidate must pass the same current-scan check
+                // as a plan still held in memory.
+                self.validate_plugin_placeholders(&durable.candidate)?;
                 let durable_session_id = EntityId::new(durable.session_id.clone());
                 self.ensure_session_loaded(&durable_session_id)?;
                 self.store
