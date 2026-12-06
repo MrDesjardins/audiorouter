@@ -1,12 +1,165 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCP setup — AudioRouter</title><meta name="description" content="Connect ChatGPT, Claude or another AI assistant to AudioRouter through its local MCP server to build and control audio routes."><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/site.css"><script defer src="assets/site.js"></script><!-- social --><link rel="canonical" href="https://audiorouter.org/mcp.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/mcp.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/mcp.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/mcp.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/mcp.html"><meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="MCP setup — AudioRouter"><meta property="og:description" content="Connect ChatGPT, Claude or another AI assistant to AudioRouter through its local MCP server to build and control audio routes."><meta property="og:url" content="https://audiorouter.org/mcp.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
-<body><div data-header></div><main>
-<section class="page-hero wrap"><div class="eyebrow">Model Context Protocol</div><h1>Connect an MCP client<br><em>to AudioRouter.</em></h1><p>Connect an MCP client to AudioRouter's local tools. Discover the setup, explain the signal path, and make targeted changes within the permissions you grant.</p><img class="hero-graphic short" src="assets/mcp-visual.svg" alt="Assistant proposes a route and AudioRouter previews the change"></section>
-<section class="section wrap"><div class="heading"><div><div class="eyebrow">What MCP can do</div><h2>What an MCP client can do.</h2></div><p>MCP is an interface to AudioRouter's backend. It does not receive raw microphone audio.</p></div><div class="cards three"><article><h3>Understand a route</h3><p>List sessions, inspect connected sources and destinations, check devices, and read the current status.</p></article><article><h3>Plan a change</h3><p>Ask for an effect, mixer input, or connection. Inspect the intended change before applying it.</p></article><article><h3>Control a session</h3><p>Play or stop, change a node, rename a session, manage recording, mute privacy, or inspect operation status.</p></article></div></section>
-<section class="section muted"><div class="wrap"><div class="eyebrow">Connect the local server</div><h2>Choose an MCP client.</h2><p class="section-intro">AudioRouter runs its MCP server as a local stdio process through its installed CLI. It uses the same backend as the app and does not add another audio engine or cloud service.</p><div class="client-grid">
-<article class="client-card"><div class="eyebrow">ChatGPT</div><h3>Work mode + Secure MCP Tunnel</h3><ol><li>Keep AudioRouter on the Windows PC that owns the devices.</li><li>In ChatGPT Plugins, choose <b>Add custom MCP server</b>.</li><li>Choose <b>Secure MCP Tunnel</b> and follow ChatGPT's prompts to connect the local AudioRouter MCP process.</li><li>Enable the plugin in a Work chat and select AudioRouter tools for the task.</li><li>In AudioRouter's Settings, under AI assistants (MCP), authorize the client and begin with observer permissions.</li></ol><p>ChatGPT's standard remote connector form expects a remote URL. Secure MCP Tunnel is the local-server path. Write-capable MCP access depends on your ChatGPT plan and workspace settings.</p><a href="https://developers.openai.com/plugins/deploy/connect-chatgpt">OpenAI connection and tunnel guide ↗</a></article>
-<article class="client-card"><div class="eyebrow">Anthropic Cowork</div><h3>Local desktop plugin</h3><ol><li>Use a supported local Cowork deployment on the same PC as AudioRouter.</li><li>In AudioRouter's Settings, under AI assistants (MCP), click <b>Export Cowork plugin</b>.</li><li>In Cowork, open <b>Customize → Plugins</b> and upload the ZIP saved in Downloads.</li><li>Keep AudioRouter running and ask Cowork to list your sessions.</li><li>For session and graph edits, choose Editor for <code>audiorouter-cowork-local</code> in AudioRouter's Client permissions.</li></ol><p>Export starts with read-only access and preserves existing grants. Cloud Cowork tasks cannot launch this local MCP server, even from the desktop app; organization policy may also disable local plugins. The ZIP contains configuration for this PC, not keys or audio.</p><a href="https://support.claude.com/en/articles/13837440-use-plugins-in-claude">Anthropic plugin guide ↗</a></article>
-</div><div class="mcp-prereq"><b>Prepare AudioRouter</b><span>Open AudioRouter's Settings, then AI assistants (MCP). Create a unique client ID, authorize it, and use the generated per-install command/config. MCP client enrollment and the HTTP API token are separate credentials.</span></div></div></section>
-<section class="section wrap"><div class="split"><div><div class="eyebrow">Permission first</div><h2>An assistant gets the access you grant.</h2><p>The backend enforces the same permission scopes for MCP, CLI, and API clients. Reads, graph edits, device administration, plugin scanning, and recording use distinct scopes. An assistant can start and stop recordings only if you tick <b>Also allow recordings</b> for that client in Settings. It is off by default, you can take it back at any time, and an assistant cannot choose the recording folder.</p><p>Ambiguous device names need a choice. An inspection request does not arm a recorder. AudioRouter shares configuration and summarized telemetry with tools; it does not stream raw microphone audio to the model.</p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/headless-runbook.md">Read the headless runbook ↗</a></div><div class="permission-art"><div class="ring">YOU<span>Read</span><span>Edit</span><span>Record</span></div><p>Each scope is granted independently.</p></div></div></section>
-<section class="bottom-cta wrap"><div><h2>Connect a client.</h2><p>Open Settings, then AI assistants (MCP), for current setup details.</p></div><a class="button primary" href="download.html">Get AudioRouter ↗</a></section>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCP setup for Codex, Claude Code and ChatGPT — AudioRouter</title><meta name="description" content="Set up AudioRouter's bundled local MCP server on Windows for Codex, Claude Code, local Cowork or ChatGPT. Enroll a client, grant read-only access, and check the first request."><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="assets/site.css"><script defer src="assets/site.js"></script><!-- social --><link rel="canonical" href="https://audiorouter.org/mcp.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/mcp.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/mcp.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/mcp.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/mcp.html"><meta property="og:type" content="website"><meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="MCP setup for Codex, Claude Code and ChatGPT — AudioRouter"><meta property="og:description" content="Set up AudioRouter's bundled local MCP server on Windows for Codex, Claude Code, local Cowork or ChatGPT. Enroll a client, grant read-only access, and check the first request."><meta property="og:url" content="https://audiorouter.org/mcp.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+<body><div data-header></div><main class="mcp-guide">
+<section class="page-hero wrap">
+<div class="eyebrow">Model Context Protocol</div>
+<h1>Connect Codex, Claude or ChatGPT<br><em>to AudioRouter.</em></h1>
+<p>AudioRouter includes a local MCP server on Windows. Use it from Codex, Claude Code, local Cowork or ChatGPT, with the access you choose. Start read-only, confirm a request, then grant only what the task needs.</p>
+<div class="actions"><a class="button primary" href="download.html">Download AudioRouter</a><a class="button" href="#local">Set up a client</a><a class="button" href="#troubleshooting">Troubleshooting</a></div>
+<img class="hero-graphic short" src="assets/mcp-visual.svg" alt="An assistant proposes a route and AudioRouter previews the change">
+</section>
+
+<section class="section wrap" id="install">
+<div class="heading"><div><div class="eyebrow">1 / Install and open</div><h2>Start with AudioRouter on the right PC.</h2></div><p>The server is part of AudioRouter, not a separate download.</p></div>
+<div class="split">
+<div>
+<p>Install AudioRouter on the Windows PC that owns your microphone and speakers. Use the same Windows account that will run the assistant, and keep AudioRouter open while a client is connected. The MCP server uses the app's backend and its local named pipe.</p>
+<p>The server ships with the installed command-line program. Direct local connections need neither an HTTP API listener nor an OpenAI tunnel.</p>
+<p>Open <b>Settings → AI assistants (MCP)</b> in AudioRouter and choose where your assistant runs. Installing AudioRouter makes the server available on this PC; you still need to set it up in your assistant.</p>
+</div>
+<div class="principles">
+<div><b>Same PC</b><small>The assistant must run on this Windows PC, next to AudioRouter and the audio devices. Cloud tasks cannot launch this local command.</small></div>
+<div><b>Distinct connection</b><small>Give each assistant its own name and an Observer grant first. The name identifies permissions inside AudioRouter, not your assistant account.</small></div>
+<div><b>No token in the command</b><small>The generated command and config contain paths and the client ID. Do not paste an API token, and do not expose the local pipe to the network.</small></div>
+</div>
+</div>
+</section>
+
+<section class="section muted" id="local"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">2 / Local clients</div><h2>Connect a local assistant.</h2></div><p>Codex, Claude Code and other stdio hosts launch the server themselves.</p></div>
+<p>Under <b>Where does your assistant run?</b> choose <b>On this PC</b>, enter a connection name, and authorize that exact name as <b>Observer</b> under <b>Client permissions</b>. The exact values come from Settings; the snippets below only show the format. Jump to <a href="#codex">Codex</a>, <a href="#claude-code">Claude Code</a>, <a href="#other-host">another stdio app</a>, <a href="#desktop-chat">Claude Desktop Chat</a>, <a href="#cowork">local Cowork</a> or <a href="#chatgpt">ChatGPT</a>.</p>
+<div class="cards two">
+<article class="client-card" id="codex">
+<div class="eyebrow">Codex</div>
+<h3>Use the shared Codex config.</h3>
+<ol>
+<li>In AudioRouter, choose <b>Codex</b> and look under <b>Check local access</b> to confirm that the command, backend and grant are ready.</li>
+<li>Click <b>Copy Codex config</b>. In Codex, open your user config at <code>%USERPROFILE%\.codex\config.toml</code> (the default Codex home, or your configured one). Merge the copied <code>[mcp_servers.audiorouter]</code> block; do not replace unrelated settings.</li>
+<li>Reload Codex's MCP connections or restart Codex. Then ask it to list your AudioRouter sessions.</li>
+</ol>
+<div class="code-card"><div class="code-title">config.toml shape<i></i></div><pre>[mcp_servers.audiorouter]
+command = "&lt;installed executable from Settings&gt;"
+args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--database", "&lt;database path&gt;", "--pipe", "&lt;named pipe&gt;"]</pre></div>
+<p>Codex CLI, the IDE and the desktop app share this local config only when they use the same Codex host. Web and cloud Codex jobs do not read or run the PC's config.</p>
+<a href="https://developers.openai.com/codex/extend/mcp">Codex MCP documentation ↗</a>
+</article>
+<article class="client-card" id="claude-code">
+<div class="eyebrow">Claude Code</div>
+<h3>Add a user-scoped local server.</h3>
+<ol>
+<li>In AudioRouter, choose <b>Claude Code</b> and check the status under <b>Check local access</b>.</li>
+<li>Click <b>Copy Claude command</b>, open <b>Windows PowerShell</b>, and run it once. It adds a user-scope server named <code>audiorouter</code> with this installation's executable, client ID, database and pipe.</li>
+<li>Restart Claude Code or reconnect its MCP server. Check discovery with <code>claude mcp list</code> or the <code>/mcp</code> command.</li>
+</ol>
+<div class="code-card"><div class="code-title">PowerShell command shape<i></i></div><pre>claude mcp add --scope user audiorouter -- '&lt;installed executable&gt;' mcp serve --client-id '&lt;connection name&gt;' --database '&lt;database&gt;' --pipe '&lt;named pipe&gt;'</pre></div>
+<p>This command configures Claude Code. It does not configure Claude Desktop Chat.</p>
+<a href="https://code.claude.com/docs/en/mcp">Claude Code MCP documentation ↗</a>
+</article>
+<article class="client-card" id="other-host">
+<div class="eyebrow">Another MCP app</div>
+<h3>Use a standard command transport.</h3>
+<ol>
+<li>Choose <b>Another MCP app</b> and check the status under <b>Check local access</b>.</li>
+<li>In the app's MCP settings, choose a local command or standard stdio transport. Enter the <b>Executable</b> and <b>Arguments</b> as separate fields, using the exact values shown in Settings; the arguments are a JSON array.</li>
+<li>Do not paste the command into a remote URL field. Keep AudioRouter open, then restart or reconnect that MCP connection.</li>
+</ol>
+<p>If the app asks only for a server URL, it expects a remote MCP endpoint; AudioRouter does not expose one. Use a stdio-capable host, or the ChatGPT tunnel below.</p>
+</article>
+<article class="client-card" id="desktop-chat">
+<div class="eyebrow">Claude Desktop Chat</div>
+<h3>Optional, unverified host.</h3>
+<p>AudioRouter has not verified this host. If your Claude Desktop supports local MCP, choose <b>Another MCP app</b> in AudioRouter. In Claude Desktop, open <b>Settings → Developer → Edit Config</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>). Merge the entry below into <code>mcpServers</code>, keeping other entries. Use the exact executable and argument values from AudioRouter; escape Windows backslashes as <code>\\</code> in JSON. Quit and restart Claude Desktop.</p>
+<div class="code-card"><div class="code-title">claude_desktop_config.json shape<i></i></div><pre>{
+  "mcpServers": {
+    "audiorouter": {
+      "command": "&lt;installed executable from Settings&gt;",
+      "args": ["mcp", "serve", "--client-id", "&lt;connection name&gt;", "--database", "&lt;database path&gt;", "--pipe", "&lt;named pipe&gt;"]
+    }
+  }
+}</pre></div>
+<p>The Claude Code command above does not configure Desktop Chat. If this host cannot start a local command, use Codex, Claude Code or local Cowork.</p>
+<a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">MCP local server guide ↗</a>
+</article>
+</div>
+</div></section>
+
+<section class="section wrap" id="cowork">
+<div class="heading"><div><div class="eyebrow">3 / Local Cowork</div><h2>Export a local plugin.</h2></div><p>A config-only ZIP for a supported local Cowork task on this PC.</p></div>
+<div class="split">
+<div>
+<ol class="setup-steps">
+<li>Use a supported <b>local</b> Cowork deployment on this Windows PC. Cloud Cowork tasks cannot launch a local MCP command, even from the desktop app, and workspace policy may disable local plugins.</li>
+<li>In Settings → AI assistants (MCP), choose <b>Local Cowork</b>. The page shows the exact <code>audiorouter-cowork-local</code> client and its role. Click <b>Export Cowork plugin</b>.</li>
+<li>AudioRouter saves a uniquely named <code>AudioRouter-Cowork-….zip</code> in Downloads and shows the full path. The export enables read-only access and preserves existing grants.</li>
+<li>In Cowork, open <b>Customize → Plugins</b>, upload the ZIP, and enable AudioRouter in a <b>local</b> task.</li>
+<li>Ask read-only first. For edits, choose <b>Editor</b> for <code>audiorouter-cowork-local</code>; <b>Operator</b> also controls audio that is already playing.</li>
+</ol>
+</div>
+<div class="principles">
+<div><b>Config only</b><small>The ZIP contains a manifest and README with this PC's paths. It contains no executable, key, audio or database contents. Do not publish it.</small></div>
+<div><b>Same identity</b><small>Export uses <code>audiorouter-cowork-local</code>. Grant and revoke that exact client, not a display name from Cowork.</small></div>
+<div><b>Remove access</b><small>Revoke <code>audiorouter-cowork-local</code> in Client permissions and uninstall the plugin in Cowork. Deleting the ZIP alone does not revoke access.</small></div>
+</div>
+</div>
+<p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/cowork-mcp.md">Read the Cowork setup runbook ↗</a> &nbsp; <a href="https://support.claude.com/en/articles/13837440-use-plugins-in-claude">Anthropic plugin guide ↗</a></p>
+</section>
+
+<section class="section muted" id="chatgpt"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">4 / ChatGPT web</div><h2>Connect through an OpenAI tunnel.</h2></div><p>A separate path from local Codex, Claude Code and Cowork configuration.</p></div>
+<p class="section-intro">ChatGPT on the web cannot launch a command on your PC. AudioRouter supports the optional OpenAI Secure MCP Tunnel for this case. You need an existing OpenAI Platform tunnel and a restricted runtime key with <b>Tunnels Read + Use</b>; never paste an admin key. OpenAI decides current account and workspace eligibility, so check its documentation for the plan you have.</p>
+<ol class="setup-steps">
+<li>In <a href="https://platform.openai.com/settings/organization/tunnels">OpenAI Platform → Tunnels</a>, create or choose a tunnel, then create a restricted runtime key with Tunnels Read + Use under <a href="https://platform.openai.com/settings/organization/api-keys">API keys</a>.</li>
+<li>In AudioRouter's Settings → AI assistants (MCP), choose <b>ChatGPT</b>. Enter the tunnel ID and runtime key, then choose <b>Save securely and connect</b>. The key is protected for your Windows account and is not saved in ChatGPT.</li>
+<li>Wait for <b>Tunnel ready</b>. This shows that the local runtime is connected; it does not yet prove ChatGPT can use it.</li>
+<li>In ChatGPT, open <b>Plugins → Add → Add custom MCP server</b>. Name it AudioRouter, choose <b>Tunnel</b>, and select the same tunnel. Choose <b>No authentication</b> for the MCP server itself: the tunnel still uses the restricted key in AudioRouter. Review the warning and choose <b>Create as a plugin</b>.</li>
+<li>Install the plugin, then select AudioRouter in a new conversation with <b>@</b> or from the add-tools menu. Ask it to list your sessions, then check <b>Recent MCP activity</b> in AudioRouter.</li>
+</ol>
+<p>The first connection enrolls <code>audiorouter-chatgpt</code> as <b>Observer</b>. Grant <b>Editor</b> to create or edit sessions; grant <b>Operator</b> to also control audio that is already playing. Play stays in AudioRouter. Disconnect stops the local runtime and leaves the OpenAI tunnel and key in place; revoke or rotate them on OpenAI Platform. <b>Forget saved details</b> only removes the local protected copy.</p>
+<p><a href="https://github.com/openai/tunnel-client/blob/master/docs/end-user-guide.md">OpenAI tunnel end-user guide ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/chatgpt-mcp-example.md">Illustrated AudioRouter ChatGPT example ↗</a> &nbsp; <a href="https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt">ChatGPT MCP help ↗</a></p>
+<p class="callout">There is no localhost workaround or public listener. The standard remote connector form expects a remote URL, and AudioRouter does not expose its local pipe as a web endpoint.</p>
+</div></section>
+
+<section class="section wrap" id="first-request">
+<div class="heading"><div><div class="eyebrow">5 / First request</div><h2>Ask for a read-only result.</h2></div><p>Confirm the path before you grant write access.</p></div>
+<div class="split">
+<div>
+<p>For any connection, start with a request that cannot change anything:</p>
+<div class="code-card"><div class="code-title">Read-only first prompt<i></i></div><pre>Use AudioRouter to list my sessions. Do not change anything.</pre></div>
+</div>
+<div>
+<p>Then open <b>Recent MCP activity</b> in Settings → AI assistants (MCP). Find the matching client and confirm the tool name and outcome. For a direct local client, <b>Check local access</b> also confirms the installed command, running backend and current grant before you ask the assistant.</p>
+<p>The activity view shows tool names and outcomes without audio or argument values. The local check alone does not tell you whether your assistant has enabled the connection. A matching successful call after your prompt confirms it reached AudioRouter.</p>
+</div>
+</div>
+</section>
+
+<section class="section muted" id="permissions"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">Permissions and privacy</div><h2>An assistant gets only the access you grant.</h2></div><p>Roles are enforced by the backend, not by a prompt.</p></div>
+<div class="cards three">
+<article><h3>Observer</h3><p>Read sessions, devices, status, schemas and stored metadata. A safe default for setup checks and questions.</p></article>
+<article><h3>Editor</h3><p>Create and change sessions: add, connect and configure tools, fill Soundboard slots, undo, duplicate or delete sessions.</p></article>
+<article><h3>Operator</h3><p>Also control audio that is already playing: press or stop Soundboard sounds, play or pause an Audio file, move a Time Shift, reset a Meter, mute the microphone or stop a session.</p></article>
+</div>
+<p>Play is different. Opening audio devices needs device administration, which MCP clients never receive. Press <b>Play</b> in AudioRouter yourself. Recording control is a separate per-client choice: tick <b>Also allow recordings</b> in Connected clients for that client. It is off by default, and revoking the grant clears it.</p>
+<p>MCP carries configuration and summarized telemetry, not raw microphone audio. The local transport only says where the tool process runs; your assistant provider may still receive the tool results it requests, such as session names and settings, under its own terms.</p>
+<p>To remove access, revoke the client in <b>Client permissions</b>. That applies even to a running connection. You can also remove the server from the assistant's configuration and restart it, but that alone does not revoke its AudioRouter grant. For ChatGPT, disconnect the tunnel in AudioRouter and revoke the runtime key on OpenAI Platform if you no longer need it.</p>
+</div></section>
+
+<section class="section wrap" id="troubleshooting">
+<div class="heading"><div><div class="eyebrow">Troubleshooting</div><h2>When the connection does not work.</h2></div><p>Start with the exact values and the activity view.</p></div>
+<div class="faq">
+<details><summary>Check local access says the command is missing.</summary><p>The app could not find its installed MCP command. Update or repair AudioRouter, then reopen Settings. A stale command from an older installation can also fail the protocol check.</p></details>
+<details><summary>The client starts but AudioRouter is unreachable.</summary><p>Keep AudioRouter open on the same Windows PC and account. Recopy the setup from AudioRouter so the command includes its named pipe, then check the local status again.</p></details>
+<details><summary>The client uses the wrong identity or paths.</summary><p>Re-copy the installed executable, client ID, database and named pipe from Settings. After a reinstall or move, old paths and pipes are stale. Authorize the exact connection name shown in Settings; do not reuse another client's ID.</p></details>
+<details><summary>The client has no AudioRouter tools.</summary><p>Reload its MCP connections or restart the client. In Claude Code, run <code>claude mcp list</code> or <code>/mcp</code>. In Cowork, enable the plugin in a local task. In ChatGPT, create and install the plugin, then enable AudioRouter from the conversation's add-tools menu.</p></details>
+<details><summary>Writes or audio controls are denied.</summary><p>Observer can only read. Grant Editor to create or change sessions, or Operator to control audio that is already playing. Prompts cannot override backend permissions. Recording needs its own Also allow recordings opt-in.</p></details>
+<details><summary>A cloud task cannot see the tools.</summary><p>Cloud tasks and ChatGPT on the web cannot launch a local process on your PC. Use local Cowork, Codex or Claude Code locally, or the ChatGPT OpenAI tunnel. Generic remote MCP is not available yet.</p></details>
+<details><summary>The tunnel says ready but ChatGPT has no tools.</summary><p>Tunnel ready only covers AudioRouter to OpenAI. Add and select the same tunnel in ChatGPT Plugins, create the plugin, and enable it in that conversation. Review OpenAI's current account and workspace requirements.</p></details>
+<details><summary>Claude Desktop Chat does not see the server.</summary><p>AudioRouter has not verified Desktop Chat. Confirm your Desktop build supports local MCP servers, validate the JSON file, and restart Desktop. The Claude Code command does not configure Desktop Chat.</p></details>
+<details><summary>Where can I see what happened?</summary><p>Open Recent MCP activity in Settings → AI assistants (MCP). It shows tool names and outcomes for each client; raw arguments and audio are excluded. The headless runbook documents the underlying stdio command for administrators.</p></details>
+</div>
+<p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/headless-runbook.md">Headless runbook ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/cowork-mcp.md">Cowork setup ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/chatgpt-mcp-example.md">ChatGPT example ↗</a></p>
+</section>
+
+<section class="bottom-cta wrap"><div><h2>Connect a client.</h2><p>Open Settings, then AI assistants (MCP), and start with a read-only connection.</p></div><a class="button primary" href="download.html">Get AudioRouter ↗</a></section>
 </main><div data-footer></div></body></html>
