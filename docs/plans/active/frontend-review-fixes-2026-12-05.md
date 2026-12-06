@@ -181,22 +181,17 @@ Batch E first, then A; record results here after each batch.
 
 ## Remaining gates and handoffs
 
-- **FE-002 contract/backend:** change the `MethodParams` line in
-  `contracts/src/index.ts` to
-  `"recorders.stopRecording": { sessionId?: EntityId; nodeId: EntityId; idempotencyKey: string; expectedRecorderId?: EntityId }`
-  and add the optional field to the Rust `recorders.startRecording |
-  recorders.stopRecording` schema object. Compare it with the currently
-  attached take in the same dispatch; bind it into authorization/idempotency;
-  add the dispatcher regression. The UI sends the field through a local
-  intersection until the shared contract lands.
-- **FE-015 contract:** make `idempotencyKey` required (not optional) on these
-  `MethodParams` lines in `contracts/src/index.ts`:
-  - `"recorders.arm": { sessionId: EntityId; nodeId?: EntityId; idempotencyKey: string }`
-  - `"recorders.start" | "pause" | "resume" | "split" | "stop"`:
-    `{ sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string }`
-  Then add `expectTypeOf` assertions to `ui/src/backend.test.ts` that each
-  `MethodParams[...]["idempotencyKey"]` is `string` (not `string | undefined`).
-  This branch already requires keys at `UiBackend`.
+- **FE-002/FE-015 contract integration: done.** Backend PR #236
+  (`review/backend-code-review-2026-12-05`, head `80fef8a2a`, base
+  `main`) supplies FE-002: optional `expectedRecorderId`, the
+  `mismatch` result state/IDs, and the Rust guarded Stop. This branch is
+  rebased onto that head, the local FE-002 intersection is removed, and
+  `AudioFileNodeEditor` treats `mismatch` as definitive. FE-015's required
+  `idempotencyKey` change is carried by this frontend PR in
+  `contracts/src/index.ts` because it would break the backend-only build
+  before the UI adapter change; `backend.test.ts` asserts the required
+  keys and the optional guard. `contracts` typecheck and `check:drift`
+  pass on this side.
 - **Browser gates not run here:** FE-012 plugin drop with a denied storage
   getter (`e2e/drag-place.pw.ts`, added); FE-013 network footer geometry in
   three themes (`e2e/network-receive-hint.pw.ts`, added); FE-001 dirty-A /

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   createDisconnectedBackend,
   createLiveBackend,
@@ -14,7 +14,7 @@ import {
   plainErrors,
   plainSentence,
 } from "./backend";
-import { AudioRouterRpcError } from "@audiorouter/contracts";
+import { AudioRouterRpcError, type MethodParams } from "@audiorouter/contracts";
 import { demoSession } from "./fixtures";
 import { isDeviceAccessDenied } from "./DeviceAccess";
 import { applyGraphDraft, describeDraftChanges, setNodeDraftFlag, setNodeDraftParameter } from "./draft";
@@ -1502,6 +1502,15 @@ describe("live event cursor", () => {
     ]);
   });
 
+  it("requires a key on every recorder lifecycle method and guards Stop", () => {
+    expectTypeOf<MethodParams["recorders.arm"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.start"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.pause"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.resume"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.split"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.stop"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.stopRecording"]>().toHaveProperty("expectedRecorderId");
+  });
   it("forwards frame-accurate recorder actions with retry keys", async () => {
     const received: unknown[] = [];
     const client = {

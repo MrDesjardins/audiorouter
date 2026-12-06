@@ -185,7 +185,7 @@ describe("Audio File Sound Check", () => {
     vi.useFakeTimers();
     vi.spyOn(Date, "now").mockReturnValue(1_000_000);
     const { audioNode, recorder, backend, stopRecorder } = soundCheckFixture();
-    stopRecorder.mockResolvedValueOnce({ state: "failed", reason: "another take owns this recorder" });
+    stopRecorder.mockResolvedValueOnce({ state: "mismatch" });
     (backend.listRecordings as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { id: "replacement-row", recorderId: "another-take", state: "completed" },
     ]);

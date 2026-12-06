@@ -76,7 +76,8 @@ function AudioFileNodeEditorContent({
       if (!take.stopped) {
         const result = await backend.stopNodeRecording(sessionId, take.nodeId, take.stopKey, take.recorderId);
         take.stopped = true;
-        if (result.state === "failed") refusal = result.reason ?? tr("g2.afImportFailedTake");
+        if (result.state === "failed" || result.state === "mismatch")
+          refusal = result.reason ?? tr("g2.afImportFailedTake");
       }
       const recordings = await backend.listRecordings(sessionId);
       const recording = [...recordings]

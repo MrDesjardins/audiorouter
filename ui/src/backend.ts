@@ -1321,10 +1321,7 @@ export function createLiveBackend(
       return client.request("recorders.startRecording", { sessionId: recorderSessionId, nodeId, idempotencyKey });
     },
     async stopNodeRecording(recorderSessionId, nodeId, idempotencyKey, expectedRecorderId) {
-      // `expectedRecorderId` is being added to the shared contract by the backend
-      // thread. Keep the intersection here until that lands, so the UI can send
-      // the guard without claiming the contract already has it.
-      const params: MethodParams["recorders.stopRecording"] & { expectedRecorderId?: string } = {
+      const params: MethodParams["recorders.stopRecording"] = {
         sessionId: recorderSessionId,
         nodeId,
         idempotencyKey,
