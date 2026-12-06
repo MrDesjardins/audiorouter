@@ -42,6 +42,10 @@ configuration file, so a mistake in the app cannot touch other servers.
 
 ## Read-only first
 
+On a fresh install, first allow AudioRouter itself to use devices in
+**Settings → Device access**. This is required for the window to manage client
+enrollment; it does not give the assistant device access.
+
 A new connection starts as **Observer** in Client permissions. Authorize the
 exact name there; the guide preselects the same name. Existing roles and the
 recording opt-in are preserved: matching an existing client preselects its
