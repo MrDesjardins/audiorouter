@@ -92,8 +92,9 @@ BE-014 remain todo. Status: partial.
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
-Status snapshot without the DSP gate, sidechain template once per change,
-one-live-input Input Switch, multi-bus result identity. Status: todo.
+Status snapshot without the DSP gate (BE-002) is done; sidechain template
+once per change, one-live-input Input Switch and multi-bus result identity
+remain todo. Status: partial.
 
 ### Batch 7 — Live worker publication and native bindings
 (BE-003, BE-004, BE-017, BE-020, BE-022, BE-025)
@@ -155,6 +156,16 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-002: `TimeShiftTransport::status` reads the published
+  paused/delay/buffered atomics with immutable sample-rate and capacity
+  inputs; `TimeShift::status` and engine `TimeShiftState::status` both use it,
+  so the control read no longer touches the `RealtimeDsp` gate that the audio
+  callback needs. The state's capacity seconds are clamped at creation. New
+  `time_shift_status_reads_published_state_while_dsp_is_busy` holds the gate
+  and asserts the published pause/buffer/capacity values. Passed dsp
+  `timeshift` tests, the engine regression, and both
+  `source_combinations`/`tool_combinations` suites; dsp/engine Clippy clean.
 
 - 2026-12-05 BE-007: the durable `PlanNotFound` fallback in
   `commit_graph_scoped` now calls `validate_plugin_placeholders` on the loaded

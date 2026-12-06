@@ -53,6 +53,19 @@ impl TimeShiftTransport {
     pub fn post(&self, command: TimeShiftCommand) {
         self.command.store(command as u8, Ordering::Release);
     }
+
+    /// Snapshot the published transport without touching the DSP owner. The
+    /// audio callback publishes these atomics at the end of a block, so a
+    /// control-thread read must never wait for or disturb it.
+    pub fn status(&self, sample_rate: u32, capacity_seconds: u32) -> TimeShiftStatus {
+        let rate = sample_rate.max(1) as f32;
+        TimeShiftStatus {
+            paused: self.paused.load(Ordering::Relaxed) != 0,
+            delay_seconds: self.delay_frames.load(Ordering::Relaxed) as f32 / rate,
+            buffered_seconds: self.buffered_frames.load(Ordering::Relaxed) as f32 / rate,
+            capacity_seconds: capacity_seconds as f32,
+        }
+    }
 }
 
 /// Multi-channel time-shift buffer.
@@ -193,13 +206,7 @@ impl TimeShift {
     }
 
     pub fn status(&self, transport: &TimeShiftTransport) -> TimeShiftStatus {
-        let rate = self.sample_rate as f32;
-        TimeShiftStatus {
-            paused: transport.paused.load(Ordering::Relaxed) != 0,
-            delay_seconds: transport.delay_frames.load(Ordering::Relaxed) as f32 / rate,
-            buffered_seconds: transport.buffered_frames.load(Ordering::Relaxed) as f32 / rate,
-            capacity_seconds: self.capacity as f32 / rate,
-        }
+        transport.status(self.sample_rate, self.capacity_seconds())
     }
 }
 
