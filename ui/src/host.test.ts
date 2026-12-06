@@ -25,6 +25,28 @@ describe("native host bridge", () => {
     );
   });
 
+  it("refuses matching IDs without JSON-RPC 2.0", async () => {
+    for (const reply of [
+      { id: 1, result: {} },
+      { jsonrpc: "1.0", id: 1, result: {} },
+      { id: 1, error: { code: -1, message: "failed" } },
+      { jsonrpc: "1.0", id: 1, error: { code: -1, message: "failed" } },
+    ]) {
+      const transport = new TauriRpcTransport({ invoke: vi.fn().mockResolvedValue(reply) });
+      await expect(transport.send({ jsonrpc: "2.0", id: 1, method: "session.snapshot" })).rejects.toThrow(
+        "invalid response",
+      );
+    }
+    const valid = new TauriRpcTransport({
+      invoke: vi.fn().mockResolvedValue({ jsonrpc: "2.0", id: 1, result: { ok: true } }),
+    });
+    await expect(valid.send({ jsonrpc: "2.0", id: 1, method: "session.snapshot" })).resolves.toEqual({
+      jsonrpc: "2.0",
+      id: 1,
+      result: { ok: true },
+    });
+  });
+
   it("rejects a response that arrives after disposal", async () => {
     let resolveInvocation: ((value: unknown) => void) | undefined;
     const core = {

@@ -55,8 +55,18 @@ export type SoundboardController = {
   ) => Promise<{ ok: boolean; message: UiMessage }>;
   /** Shows a message to the owner in the app's status line. */
   announce: (message: UiMessage) => void;
-  /** Puts a sound on a slot of the draft as one change, clearing the slot's random set. */
-  assign: (nodeId: string, slot: number, sound: { mediaId: string; fileName: string }, keepCaption: boolean) => void;
+  /**
+   * Puts a sound on a slot of the draft as one change, clearing the slot's random
+   * set. Returns false when the captured route or node is no longer the one the
+   * draft shows.
+   */
+  assign: (
+    sessionId: string,
+    nodeId: string,
+    slot: number,
+    sound: { mediaId: string; fileName: string },
+    keepCaption: boolean,
+  ) => boolean;
 };
 
 const idleStore = createSoundboardStore();
@@ -68,7 +78,7 @@ const idleController: SoundboardController = {
   importing: false,
   importFile: async () => ({ ok: false, message: say("h1.importUnavailable") }),
   announce: () => {},
-  assign: () => {},
+  assign: () => false,
 };
 export const SoundboardContext = createContext<SoundboardController>(idleController);
 
@@ -95,7 +105,7 @@ export function useSoundboardController({
   sessionRunning,
   startSession,
   report,
-  assign = () => {},
+  assign = () => false,
   announce = () => {},
 }: {
   backend: UiBackend;
@@ -103,17 +113,19 @@ export function useSoundboardController({
   sessionRunning: boolean;
   startSession: () => Promise<boolean>;
   report: (message: string) => void;
-  /** Puts an imported sound on a slot of the draft as one change. */
+  /** Puts an imported sound on a slot of the draft as one change; false when its route changed. */
   assign?: (
+    sessionId: string,
     nodeId: string,
     slot: number,
     sound: Pick<ImportedSound, "mediaId" | "fileName">,
     keepCaption: boolean,
-  ) => void;
+  ) => boolean;
   announce?: (message: UiMessage) => void;
 }): SoundboardController {
   const [store] = useState(createSoundboardStore);
   const [importing, setImporting] = useState(false);
+  const sessionId = session.id;
   const pendingPresses = useRef(new Map<string, { released: boolean }>());
   const controlActivity = useRef({ version: 0, pending: 0 });
   // The ref closes the gap between a second drop and the re-render that disables it.
@@ -124,7 +136,8 @@ export function useSoundboardController({
     setImporting(true);
     try {
       const sound = await importSoundFile(backend, file);
-      assign(nodeId, slot, sound, keepCaption);
+      if (!assign(sessionId, nodeId, slot, sound, keepCaption))
+        return { ok: false, message: say("g1.appChangeRejected", { error: tm("h1.importFailed") }) };
       return {
         ok: true,
         message: say("h1.importDone", {
@@ -144,7 +157,6 @@ export function useSoundboardController({
     .filter((node) => node.kind === "soundboard" && node.enabled)
     .map((node) => node.id)
     .join("|");
-  const sessionId = session.id;
   const reportFailure = useEffectEvent((message: string) => report(message));
   useEffect(() => {
     const ids = nodeIds === "" ? [] : nodeIds.split("|");

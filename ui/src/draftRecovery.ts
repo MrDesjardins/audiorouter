@@ -1,6 +1,7 @@
-import type { Session } from "@audiorouter/contracts";
+import type { Edge, Node, Port, Session } from "@audiorouter/contracts";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { sameSessionDraft } from "./sessionInventory";
+import { isNodeKind } from "./toolGroups";
 
 /**
  * Unsaved route edits survive quitting. Tray Quit and the window's Quit both
@@ -22,6 +23,71 @@ export interface StoredDraft {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isParameterValue = (value: unknown): value is boolean | number | string =>
+  typeof value === "boolean" || typeof value === "string" || isNumber(value);
+const isPort = (value: unknown): value is Port =>
+  isRecord(value) &&
+  typeof value.name === "string" &&
+  (value.direction === "input" || value.direction === "output") &&
+  (value.channels === 1 || value.channels === 2);
+const isNode = (value: unknown): value is Node => {
+  if (!isRecord(value)) return false;
+  const { id, kind, typeVersion, name, enabled, bypass, parameters, ports } = value;
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    typeof kind === "string" &&
+    isNodeKind(kind) &&
+    typeVersion === 1 &&
+    typeof name === "string" &&
+    typeof enabled === "boolean" &&
+    typeof bypass === "boolean" &&
+    isRecord(parameters) &&
+    Object.values(parameters).every(isParameterValue) &&
+    Array.isArray(ports) &&
+    ports.every(isPort)
+  );
+};
+const isEdge = (value: unknown): value is Edge => {
+  if (!isRecord(value)) return false;
+  const { id, sourceNode, sourcePort, destinationNode, destinationPort, matrix, enabled } = value;
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    typeof sourceNode === "string" &&
+    sourceNode.length > 0 &&
+    typeof sourcePort === "string" &&
+    sourcePort.length > 0 &&
+    typeof destinationNode === "string" &&
+    destinationNode.length > 0 &&
+    typeof destinationPort === "string" &&
+    destinationPort.length > 0 &&
+    Array.isArray(matrix) &&
+    matrix.every(isNumber) &&
+    typeof enabled === "boolean"
+  );
+};
+
+const canonicalNode = (node: Node): Node => ({
+  id: node.id,
+  kind: node.kind,
+  typeVersion: 1,
+  name: node.name,
+  enabled: node.enabled,
+  bypass: node.bypass,
+  parameters: Object.fromEntries(Object.entries(node.parameters)),
+  ports: node.ports.map((port) => ({ name: port.name, direction: port.direction, channels: port.channels })),
+});
+const canonicalEdge = (edge: Edge): Edge => ({
+  id: edge.id,
+  sourceNode: edge.sourceNode,
+  sourcePort: edge.sourcePort,
+  destinationNode: edge.destinationNode,
+  destinationPort: edge.destinationPort,
+  matrix: [...edge.matrix],
+  enabled: edge.enabled,
+});
 
 /** Read a stored value back as a route, keeping only the fields a route has. */
 export function decodeStoredDraft(value: unknown): StoredDraft | null {
@@ -31,16 +97,9 @@ export function decodeStoredDraft(value: unknown): StoredDraft | null {
   if (typeof baseRevision !== "number" || !Number.isSafeInteger(baseRevision) || baseRevision < 0) return null;
   if (!isRecord(draft) || draft.id !== sessionId || draft.schemaVersion !== 1) return null;
   if (typeof draft.name !== "string" || !Array.isArray(draft.nodes) || !Array.isArray(draft.edges)) return null;
-  const nodesLookValid = draft.nodes.every(
-    (node) =>
-      isRecord(node) &&
-      typeof node.id === "string" &&
-      typeof node.kind === "string" &&
-      typeof node.name === "string" &&
-      Array.isArray(node.ports) &&
-      isRecord(node.parameters),
-  );
-  if (!nodesLookValid || !draft.edges.every(isRecord)) return null;
+  // Structural fields the renderer dereferences must be typed here. Topology and
+  // capabilities stay editable and are left to the backend's final validation.
+  if (!draft.nodes.every(isNode) || !draft.edges.every(isEdge)) return null;
   return {
     version: 1,
     sessionId,
@@ -50,8 +109,8 @@ export function decodeStoredDraft(value: unknown): StoredDraft | null {
       name: draft.name,
       schemaVersion: 1,
       revision: baseRevision,
-      nodes: draft.nodes as unknown as Session["nodes"],
-      edges: draft.edges as unknown as Session["edges"],
+      nodes: draft.nodes.map(canonicalNode),
+      edges: draft.edges.map(canonicalEdge),
     },
   };
 }
@@ -116,11 +175,16 @@ export function useDraftRecovery({
   const writeLatest = useCallback(async () => {
     const current = latest.current;
     if (!current.unsaved) return;
+    // The saved revision advances when another client saves while this page keeps
+    // its older edits. The envelope must describe the edit's own base, not the
+    // newer saved revision, or a restart misreads a conflict as an ordinary
+    // restore and lets the next Save replace the other client's work.
+    if (current.draft.id !== current.session.id) return;
     wroteCopy.current = true;
     await write({
       version: 1,
-      sessionId: current.session.id,
-      baseRevision: current.session.revision,
+      sessionId: current.draft.id,
+      baseRevision: current.draft.revision,
       draft: current.draft,
     });
   }, [write]);

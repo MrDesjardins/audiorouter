@@ -62,6 +62,38 @@ describe("RequestBuilder through a backend refresh", () => {
     expect(value().value).toBe("6");
   });
 
+  it("Send now targets the route shown while generated Follow text stays dynamic", async () => {
+    const routeA = structuredClone(demoSession);
+    routeA.name = "Route A";
+    const routeB = structuredClone(demoSession);
+    routeB.id = "route-b";
+    routeB.name = "Route B";
+    const onSend = vi.fn().mockResolvedValue({ revision: 8 });
+    render(
+      <RequestBuilder
+        sessions={[routeA, routeB]}
+        activeSessionId={routeA.id}
+        nodeTypes={nodeTypes}
+        baseUrl="http://127.0.0.1:17891"
+        connected
+        onSend={onSend}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Request tool"), { target: { value: "voice" } });
+    fireEvent.change(screen.getByLabelText("Request setting"), { target: { value: "gainDb" } });
+    fireEvent.change(screen.getByLabelText("Request value"), { target: { value: "3" } });
+
+    const generated = JSON.parse(screen.getByLabelText<HTMLTextAreaElement>("Generated request").value) as Record<
+      string,
+      unknown
+    >;
+    expect(generated.sessionId).toBeUndefined();
+    expect(screen.getByText("Session: Route A")).toBeTruthy();
+
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Send now" })));
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sessionId: routeA.id, node: "voice" }));
+  });
+
   it("clears the message and loads the saved value when another setting is chosen", async () => {
     const { value } = setup(vi.fn().mockResolvedValue({ revision: 7 }));
     fireEvent.change(value(), { target: { value: "3" } });

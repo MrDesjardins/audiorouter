@@ -27,6 +27,24 @@ describe("network node addresses", () => {
     expect(isNetworkAddress(" 192.168.1.20")).toBe(false);
     expect(isNetworkAddress("")).toBe(false);
   });
+
+  it.each([
+    ["abcd:", false],
+    ["abcd::1", true],
+    ["::", true],
+    ["::1", true],
+    ["2001:db8::1", true],
+    ["::ffff:192.168.1.1", true],
+    ["::ffff:192.168.001.1", false],
+    ["2001:db8::1::2", false],
+    ["1:2:3:4:5:6:7", false],
+    ["1:2:3:4:5:6:7:8", true],
+    ["1:2:3:4:5:6:7:8:9", false],
+    ["fe80::1%eth0", false],
+    ["::g", false],
+  ])("classifies IPv6 %s as %s", (value, expected) => {
+    expect(isNetworkAddress(value)).toBe(expected);
+  });
 });
 
 describe("network node status", () => {
@@ -102,6 +120,19 @@ describe("NetworkNodeEditor", () => {
     fireEvent.change(screen.getByLabelText("Port"), { target: { value: "48000" } });
     expect(onChange).toHaveBeenLastCalledWith("port", 48000);
     expect(screen.queryByLabelText("Buffer (ms)")).toBeNull();
+  });
+
+  it("only complete IPv6 literals reach the draft", () => {
+    const node = appendLibraryNode(demoSession, "networkSend").nodes.at(-1)!;
+    const onChange = vi.fn();
+    render(<NetworkNodeEditor node={node} disabled={false} telemetry={null} onChange={onChange} />);
+    const address = screen.getByLabelText("Receiving computer's IP address");
+    fireEvent.change(address, { target: { value: "abcd:" } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("numeric IP address");
+    fireEvent.change(address, { target: { value: "abcd::1" } });
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenCalledWith("host", "abcd::1");
   });
 
   it("offers the sender address and jitter buffer on a receive node", () => {

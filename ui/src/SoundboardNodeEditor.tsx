@@ -217,12 +217,14 @@ function SoundboardSlotRow({
 
 export function SoundboardNodeEditor({
   node,
+  sessionId,
   backend,
   disabled,
   onChange,
   onRemove,
 }: {
   node: Node;
+  sessionId: string;
   backend: UiBackend;
   disabled: boolean;
   onChange: (name: string, value: boolean | number | string) => void;
@@ -241,7 +243,11 @@ export function SoundboardNodeEditor({
   const chooseLibrarySound = (sound: { id: string; title: string }) => {
     const slot = targetSlot();
     if (slot === null) return;
-    controller.assign(node.id, slot, { mediaId: sound.id, fileName: sound.title }, picking !== "new");
+    if (!controller.assign(sessionId, node.id, slot, { mediaId: sound.id, fileName: sound.title }, picking !== "new")) {
+      setMessage(say("g1.appChangeRejected", { error: tr("h1.importFailed") }));
+      setPicking(null);
+      return;
+    }
     setMessage(say("g2.sbOnButton", { title: sound.title, slot }));
     setPicking(null);
   };

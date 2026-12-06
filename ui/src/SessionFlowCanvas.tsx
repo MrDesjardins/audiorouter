@@ -3489,7 +3489,7 @@ export function SessionFlowCanvas({
                 const next = { ...positionsRef.current, [nodeId]: position };
                 positionsRef.current = next;
                 setPositions(next);
-                writeLayout(typeof window === "undefined" ? null : window.localStorage, layoutKey, next);
+                writeLayout(optionalLocalStorage(), layoutKey, next);
               }
             } else if (isLibraryNodeKind(kind)) {
               if (onAddLibraryNode) addLibraryNode(kind, position);

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   createDisconnectedBackend,
   createLiveBackend,
@@ -14,7 +14,7 @@ import {
   plainErrors,
   plainSentence,
 } from "./backend";
-import { AudioRouterRpcError } from "@audiorouter/contracts";
+import { AudioRouterRpcError, type MethodParams } from "@audiorouter/contracts";
 import { demoSession } from "./fixtures";
 import { isDeviceAccessDenied } from "./DeviceAccess";
 import { applyGraphDraft, describeDraftChanges, setNodeDraftFlag, setNodeDraftParameter } from "./draft";
@@ -1502,6 +1502,15 @@ describe("live event cursor", () => {
     ]);
   });
 
+  it("requires a key on every recorder lifecycle method and guards Stop", () => {
+    expectTypeOf<MethodParams["recorders.arm"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.start"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.pause"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.resume"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.split"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.stop"]["idempotencyKey"]>().toEqualTypeOf<string>();
+    expectTypeOf<MethodParams["recorders.stopRecording"]>().toHaveProperty("expectedRecorderId");
+  });
   it("forwards frame-accurate recorder actions with retry keys", async () => {
     const received: unknown[] = [];
     const client = {
@@ -1522,6 +1531,48 @@ describe("live event cursor", () => {
     expect(received).toEqual([
       { method: "recorders.arm", params: { sessionId: demoSession.id, idempotencyKey: "arm-key" } },
       { method: "recorders.start", params: { sessionId: demoSession.id, frame: 12, idempotencyKey: "start-key" } },
+    ]);
+  });
+
+  it("always sends a key with every recorder lifecycle action", async () => {
+    const received: Array<{ method: string; params: Record<string, unknown> }> = [];
+    const client = {
+      request: async (method: string, params: Record<string, unknown>) => {
+        received.push({ method, params });
+        return { sessionId: demoSession.id, state: "recording", parts: [], pauses: [] };
+      },
+    } as never;
+    const backend = createLiveBackend(client, demoSession.id);
+    await backend.armRecorder(demoSession.id, "arm-key");
+    await backend.startRecorder(demoSession.id, 1, "start-key");
+    await backend.pauseRecorder(demoSession.id, 2, "pause-key");
+    await backend.resumeRecorder(demoSession.id, 3, "resume-key");
+    await backend.splitRecorder(demoSession.id, 4, "split-key");
+    await backend.stopRecorder(demoSession.id, 5, "stop-key");
+    expect(received).toHaveLength(6);
+    for (const { params } of received) expect(params.idempotencyKey).toMatch(/-key$/);
+  });
+
+  it("passes the expected temporary take to stopRecording", async () => {
+    const received: unknown[] = [];
+    const client = {
+      request: async (method: string, params: unknown) => {
+        received.push({ method, params });
+        return { sessionId: demoSession.id, nodeId: "voice-recorder", state: "completed", parts: [], pauses: [] };
+      },
+    } as never;
+    const backend = createLiveBackend(client, demoSession.id);
+    await backend.stopNodeRecording(demoSession.id, "voice-recorder", "stop-key", "take-7");
+    expect(received).toEqual([
+      {
+        method: "recorders.stopRecording",
+        params: {
+          sessionId: demoSession.id,
+          nodeId: "voice-recorder",
+          idempotencyKey: "stop-key",
+          expectedRecorderId: "take-7",
+        },
+      },
     ]);
   });
 

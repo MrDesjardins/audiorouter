@@ -1920,12 +1920,12 @@ export type MethodParams = {
     maximumChunksPerPass: number;
     idempotencyKey: string;
   };
-  "recorders.arm": { sessionId: EntityId; nodeId?: EntityId; idempotencyKey?: string };
-  "recorders.start": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.pause": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.resume": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.split": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
-  "recorders.stop": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey?: string };
+  "recorders.arm": { sessionId: EntityId; nodeId?: EntityId; idempotencyKey: string };
+  "recorders.start": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.pause": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.resume": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.split": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
+  "recorders.stop": { sessionId: EntityId; nodeId?: EntityId; frame: number; idempotencyKey: string };
   "recorders.startRecording": { sessionId?: EntityId; nodeId: EntityId; idempotencyKey: string };
   // Task-shaped methods: sessionId defaults to the active session; node, from
   // and to accept an ID or an exact (case-insensitive) name.
