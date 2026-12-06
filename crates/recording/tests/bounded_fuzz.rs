@@ -230,7 +230,11 @@ fn a_truncated_wav_is_repaired_to_a_consistent_file_or_refused() {
                         )
                     });
                     assert_eq!(info.frames, frames, "kind {kind}, cut at {length}");
-                    assert_eq!(info.file_bytes, 44 + info.data_bytes);
+                    assert_eq!(
+                        info.file_bytes,
+                        44 + info.data_bytes + u64::from(info.data_bytes % 2 != 0),
+                        "kind {kind}, cut at {length}"
+                    );
                 }
                 Err(_) => assert!(length < 44, "kind {kind}: a {length}-byte file was refused"),
             }
