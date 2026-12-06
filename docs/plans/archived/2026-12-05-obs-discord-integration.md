@@ -1,5 +1,9 @@
 # OBS and Discord setup help
 
+Status (2026-12-05 reconciliation): D1/O1/D2/O2 implementation complete;
+attended OBS/Discord acceptance remains active. X1 Discord RPC is deferred
+and is not marked complete.
+
 Archived 2026-12-05: delivered/promoted proposal, retained as design history.
 Current execution and unresolved human/hardware gates are owned by the
 [active plan](../active/current.md); this move closes no acceptance gate.

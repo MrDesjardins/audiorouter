@@ -1,5 +1,8 @@
 # Code review follow-ups after 0.0.21 — 2026-10-23
 
+Status (2026-12-05 reconciliation): completed/resolved; per-finding outcomes
+are recorded below. This is historical work, not a future implementation task.
+
 Archived 2026-12-05: delivered/promoted proposal, retained as design history.
 Current execution and unresolved human/hardware gates are owned by the
 [active plan](../active/current.md); this move closes no acceptance gate.

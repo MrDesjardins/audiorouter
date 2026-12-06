@@ -79,8 +79,9 @@ Initial documentation acceptance passed: 365 files, 2176 local links.
 Local CLI tests, explicit VST2 fixture, contract drift, both formatting and
 both Clippy runs passed. [Evidence and limits](../active/evidence/2026-12-05-local-mcp.md).
 The continuation below closes F7/H6 for their recorded local scope; no remote
-work has started. No PR has been made. Next: land the verified local changes
-after explicit human PR approval if a PR is desired.
+work has started. Owner explicitly approved opening the PR on 2026-12-05.
+Next: review the local changes in that PR. This does not authorize a release
+or remote implementation.
 Final documentation acceptance: 366 Markdown files, 2188 local links passed;
 final `git diff --check` passed.
 

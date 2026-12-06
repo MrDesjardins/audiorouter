@@ -4,7 +4,9 @@ Archived 2026-12-05: delivered/promoted proposal, retained as design history.
 Current execution and unresolved human/hardware gates are owned by the
 [active plan](../active/current.md); this move closes no acceptance gate.
 
-Status: promoted to active work on 2026-10-29 (owner: "I want you to start").
+Status (2026-12-05 reconciliation): implementation delivered in 0.0.25/0.0.26.
+Attended gates remain separate in the active plan. Original promotion:
+2026-10-29 (owner: "I want you to start").
 Execution and decisions are tracked in the [Soundboard plan](2026-11-01-soundboard.md) (archived 2026-11-01, delivered);
 this document stays the detailed specification. Key bindings step 2 (global
 shortcuts) and a ready-made Stream Deck profile are not authorized.

@@ -1,5 +1,8 @@
 # Soundboard sound library
 
+Status (2026-12-05 reconciliation): library implementation delivered with
+Soundboard; the original design and sourcing rules below are retained.
+
 Archived 2026-12-05: delivered/promoted proposal, retained as design history.
 Current execution and unresolved human/hardware gates are owned by the
 [active plan](../active/current.md); this move closes no acceptance gate.

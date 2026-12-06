@@ -133,7 +133,9 @@ contract drift, formatting and both Clippy runs pass. The full Rust workspace,
 confirmation and H6 local owner-profile read passed in the continuation;
 H7's local role/revocation scenario is exercised through real stdio/pipe.
 The connected cloud plugin's tunnel remains separately offline and unverified.
-[Evidence](evidence/2026-12-05-local-mcp.md). No PR is authorized.
+[Evidence](evidence/2026-12-05-local-mcp.md). Owner explicitly approved opening
+the local MCP/plan-cleanup PR on 2026-12-05. Unrelated inherited driver commits
+were excluded by rebasing this task's commit onto `origin/main`.
 Next for this task: review/land the local branch; remote evaluation remains
 deferred, conditional on no cost for us, and is not started automatically.
 

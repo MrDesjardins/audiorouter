@@ -54,6 +54,25 @@ coverage, reliability trends and release/rollback qualification. Implementation 
 
 ## Delivered features and their remaining scope
 
+Status reconciled 2026-12-05: [local MCP implementation and verification](../archived/2026-12-05-local-mcp-completion.md)
+are complete for the documented local scope. The following former future
+plans have also left the implementation backlog:
+
+- [Soundboard](../archived/2026-12-05-soundboard-tool.md) and its
+  [sound library](../archived/2026-12-05-soundboard-sound-library.md): delivered.
+- [Fun Voice Changer](../archived/2026-12-05-voice-effects.md): implemented;
+  owner listening remains a separate gate.
+- [0.0.21 review fixes](../archived/2026-12-05-review-fixes-0.0.21.md): resolved.
+- [Properties guide recordings](../archived/2026-12-05-tool-guide-property-videos.md):
+  delivered; exhaustive property coverage and automation qualification remain.
+- [Bounded UX improvements](../archived/2026-12-05-ux-improvement-2026-11-02.md):
+  implementation complete; remaining human/performance gates stay active.
+- [OBS/Discord D1/O1/D2/O2](../archived/2026-12-05-obs-discord-integration.md):
+  implementation complete; attended external-app checks stay active and X1
+  Discord RPC remains deferred.
+
+These completion labels do not mark the remaining candidates below complete.
+
 These are implemented; only the specific follow-ups in the table below remain
 future work:
 

@@ -4,7 +4,10 @@ Archived 2026-12-05: delivered/promoted proposal, retained as design history.
 Current execution and unresolved human/hardware gates are owned by the
 [active plan](../active/current.md); this move closes no acceptance gate.
 
-Status: implementation authorized by the owner on 2026-10-29; execution is
+Status (2026-12-05 reconciliation): recordings delivered (38 tools, 65 clips
+with recorded Firefox playback/size checks). Exhaustive property coverage and
+continuous automation qualification remain open; this is not full acceptance.
+Original implementation was authorized on 2026-10-29; execution is
 tracked in the [active plan](2026-11-01-maintenance-0.0.13-to-0.0.26.md#owner-revision-after-gate-review-2026-10-29).
 Keep the stable plan here as the feature contract.
 
