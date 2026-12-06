@@ -69,7 +69,7 @@ args = ["mcp", "serve", "--client-id", "&lt;votre nom de connexion&gt;", "--data
 <article class="client-card" id="desktop-chat">
 <div class="eyebrow">Claude Desktop Chat</div>
 <h3>Hôte facultatif et non vérifié.</h3>
-<p>AudioRouter n'a pas vérifié ce client. Si votre version de Claude Desktop accepte les serveurs MCP locaux, choisissez <b>Une autre application MCP</b> dans AudioRouter. Dans Claude Desktop, ouvrez <b>Settings → Developer → Edit Config</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>). Ajoutez l'entrée ci-dessous à <code>mcpServers</code> sans remplacer les autres. Utilisez les valeurs exactes d'AudioRouter et doublez les barres obliques inverses Windows (<code>\\</code>) dans le JSON. Quittez puis relancez Claude Desktop.</p>
+<p>Si votre version de Claude Desktop accepte les serveurs MCP locaux, choisissez <b>Claude Desktop (Chat)</b> dans AudioRouter, puis cliquez sur <b>Copier la configuration Claude Desktop</b>. Dans Claude Desktop, ouvrez <b>Settings → Developer → Edit Config</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>). Ajoutez l’entrée copiée à <code>mcpServers</code> en conservant les autres entrées. Quittez puis relancez Claude Desktop. La configuration a été testée avec un processus MCP local, mais pas dans une conversation Claude Desktop.</p>
 <div class="code-card"><div class="code-title">forme de claude_desktop_config.json<i></i></div><pre>{
   "mcpServers": {
     "audiorouter": {
@@ -131,7 +131,7 @@ args = ["mcp", "serve", "--client-id", "&lt;votre nom de connexion&gt;", "--data
 <div class="heading"><div><div class="eyebrow">5 / Première requête</div><h2>Demandez un résultat en lecture seule.</h2></div><p>Confirmez le chemin avant d'accorder l'écriture.</p></div>
 <div class="split">
 <div>
-<p>Pour toute connexion, commencez par une demande qui ne peut rien modifier :</p>
+<p>Après avoir ajouté AudioRouter à un client local, cliquez sur <b>Vérifier la connexion de l'assistant</b>. Envoyez cette demande en lecture seule dans la fenêtre de l’assistant dans les deux minutes. Vous pouvez aussi l’utiliser pour vérifier Cowork ou le tunnel ChatGPT :</p>
 <div class="code-card"><div class="code-title">Première demande en lecture seule<i></i></div><pre>Liste mes sessions avec AudioRouter. Ne change rien.</pre></div>
 </div>
 <div>

@@ -69,7 +69,7 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <article class="client-card" id="desktop-chat">
 <div class="eyebrow">Claude Desktop Chat</div>
 <h3>可选且尚未验证的主机。</h3>
-<p>AudioRouter 尚未验证此客户端。如果你的 Claude Desktop 支持本地 MCP，请先在 AudioRouter 中选择<b>其他 MCP 应用</b>。在 Claude Desktop 中打开 <b>Settings → Developer → Edit Config</b>（<code>%APPDATA%\Claude\claude_desktop_config.json</code>）。将下方条目加入 <code>mcpServers</code>，保留其他条目。使用 AudioRouter 中显示的实际值，并在 JSON 中将 Windows 路径的反斜杠写成 <code>\\</code>。退出并重启 Claude Desktop。</p>
+<p>如果你的 Claude Desktop 支持本地 MCP，请在 AudioRouter 中选择 <b>Claude Desktop（聊天）</b>，然后点击<b>复制 Claude Desktop 配置</b>。在 Claude Desktop 中打开 <b>Settings → Developer → Edit Config</b>（<code>%APPDATA%\Claude\claude_desktop_config.json</code>）。将复制的条目加入 <code>mcpServers</code>，保留其他条目。退出并重启 Claude Desktop。生成的配置已通过本地 MCP 进程测试，但尚未在实际的 Claude Desktop 对话中验证。</p>
 <div class="code-card"><div class="code-title">claude_desktop_config.json 的结构<i></i></div><pre>{
   "mcpServers": {
     "audiorouter": {
@@ -131,7 +131,7 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <div class="heading"><div><div class="eyebrow">5 / 第一次请求</div><h2>请求一个只读结果。</h2></div><p>在授予写权限之前先确认连接。</p></div>
 <div class="split">
 <div>
-<p>对于任何连接，都先发出一个不会更改任何内容的请求：</p>
+<p>将 AudioRouter 添加到本地助手后，点击<b>验证助手连接</b>，然后在两分钟内从助手自己的窗口发送这条只读请求。你也可以用这条请求检查 Cowork 或 ChatGPT 隧道：</p>
 <div class="code-card"><div class="code-title">首次只读请求<i></i></div><pre>请用 AudioRouter 列出我的会话，不要做任何更改。</pre></div>
 </div>
 <div>

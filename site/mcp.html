@@ -69,7 +69,7 @@ args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--databa
 <article class="client-card" id="desktop-chat">
 <div class="eyebrow">Claude Desktop Chat</div>
 <h3>Optional, unverified host.</h3>
-<p>AudioRouter has not verified this host. If your Claude Desktop supports local MCP, choose <b>Another MCP app</b> in AudioRouter. In Claude Desktop, open <b>Settings → Developer → Edit Config</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>). Merge the entry below into <code>mcpServers</code>, keeping other entries. Use the exact executable and argument values from AudioRouter; escape Windows backslashes as <code>\\</code> in JSON. Quit and restart Claude Desktop.</p>
+<p>If your Claude Desktop supports local MCP, choose <b>Claude Desktop (Chat)</b> in AudioRouter and click <b>Copy Claude Desktop config</b>. In Claude Desktop, open <b>Settings → Developer → Edit Config</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>). Merge the copied entry into <code>mcpServers</code>, keeping other entries. Quit and restart Claude Desktop. AudioRouter has tested the generated configuration with a local MCP process, but has not verified a live Claude Desktop conversation.</p>
 <div class="code-card"><div class="code-title">claude_desktop_config.json shape<i></i></div><pre>{
   "mcpServers": {
     "audiorouter": {
@@ -131,7 +131,7 @@ args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--databa
 <div class="heading"><div><div class="eyebrow">5 / First request</div><h2>Ask for a read-only result.</h2></div><p>Confirm the path before you grant write access.</p></div>
 <div class="split">
 <div>
-<p>For any connection, start with a request that cannot change anything:</p>
+<p>For a direct local client, click <b>Verify assistant connection</b> after adding AudioRouter to your assistant. Then send this read-only prompt in the assistant’s own window within two minutes. You can also use this prompt to check Cowork or the ChatGPT tunnel:</p>
 <div class="code-card"><div class="code-title">Read-only first prompt<i></i></div><pre>Use AudioRouter to list my sessions. Do not change anything.</pre></div>
 </div>
 <div>
