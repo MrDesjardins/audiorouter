@@ -16,6 +16,7 @@
 <p>Install AudioRouter on the Windows PC that owns your microphone and speakers. Use the same Windows account that will run the assistant, and keep AudioRouter open while a client is connected. The MCP server uses the app's backend and its local named pipe.</p>
 <p>The server ships with the installed command-line program. Direct local connections need neither an HTTP API listener nor an OpenAI tunnel.</p>
 <p>Open <b>Settings → AI assistants (MCP)</b> in AudioRouter and choose where your assistant runs. Installing AudioRouter makes the server available on this PC; you still need to set it up in your assistant.</p>
+<p>Want your assistant to recognize AudioRouter setup questions? Install the optional <a href="https://github.com/MrDesjardins/audiorouter/tree/main/integrations/assistant/audiorouter-setup">AudioRouter setup skill</a> in a supported host. It can check whether the tools are already available and point you to the right setup steps. The MCP connection and its permissions are set up separately.</p>
 </div>
 <div class="principles">
 <div><b>Same PC</b><small>The assistant must run on this Windows PC, next to AudioRouter and the audio devices. Cloud tasks cannot launch this local command.</small></div>

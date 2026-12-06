@@ -15,7 +15,8 @@ requests made by the chosen assistant. Generic remote MCP remains deferred.
 ## Integration and verification
 
 1. Integrate the three local commits on `feature/mcp-discovery-and-setup`.
-   The [website slice](mcp-discovery-website-2026-12-06.md) is integrated.
+   The [website](mcp-discovery-website-2026-12-06.md) and
+   [assistant skill](mcp-discovery-skill-2026-12-06.md) are integrated.
 2. Check that the skill, desktop labels, supported client paths and public
    guide agree. Review the combined diff for functional and authorization bugs.
 3. Run applicable UI, shell, contract, packaging and documentation checks.
@@ -29,4 +30,5 @@ acceptance (371 Markdown files, 2,214 local links) on Windows.
 Rollback: revert the feature commits together. Users can revoke the specific
 client grant and remove the client-specific setup without touching other grants.
 
-Next: integrate the skill and desktop commits after their workstreams qualify.
+Next: integrate the desktop commit after its workstream qualifies, then review
+all three together.
