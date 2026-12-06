@@ -13,7 +13,16 @@ import { usePanelMemory } from "./usePanelMemory";
 import type { Session } from "@audiorouter/contracts";
 import type { ClientRow } from "./backend";
 import { formatUiError } from "./backend";
-import { lazy, startTransition, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  claudeCodeCommand,
+  claudeDesktopConfig,
+  clientIdProblem,
+  codexConfig,
+  genericStdio,
+  MCP_CLIENT_ID_MAX_BYTES,
+  type LocalAssistantId,
+} from "./mcpLocalSetup";
+import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { i18n } from "./i18n";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 import { useMessages } from "./i18n/useMessages";
@@ -240,6 +249,83 @@ const TUNNEL_STATUS_KEYS: Record<McpTunnelStatus["status"], MessageKey> = {
   notConfigured: "g6.wbTunnelStatusNotConfigured",
 };
 
+const LOCAL_ASSISTANT_OPTIONS: [LocalAssistantId, MessageKey][] = [
+  ["codex", "g6.wbAssistantCodex"],
+  ["claude-code", "g6.wbAssistantClaudeCode"],
+  ["claude-desktop", "g6.wbAssistantClaudeDesktop"],
+  ["chatgpt-desktop", "g6.wbAssistantChatgptDesktop"],
+  ["other", "g6.wbAssistantOther"],
+];
+
+/** A local preflight result, scoped to the exact connection name it ran for. */
+type LocalCheckState =
+  | "idle"
+  | "pending"
+  | "checking"
+  | "ok"
+  | "missingCli"
+  | "offline"
+  | "invalid"
+  | "nativeQuote"
+  | "busy"
+  | "incompatible"
+  | "backend"
+  | "timeout"
+  | "unavailable"
+  | "unauthorized"
+  | "revoked";
+
+const LOCAL_CHECK_KEYS: Record<LocalCheckState, MessageKey> = {
+  idle: "g6.wbCheckIdle",
+  pending: "g6.wbCheckPending",
+  checking: "g6.wbCheckRunning",
+  ok: "g6.wbCheckOk",
+  missingCli: "g6.wbCheckMissing",
+  offline: "g6.wbCheckOffline",
+  invalid: "g6.wbNameInvalid",
+  nativeQuote: "g6.wbNameNativeQuote",
+  busy: "g6.wbCheckBusy",
+  incompatible: "g6.wbCheckIncompatible",
+  backend: "g6.wbCheckBackend",
+  timeout: "g6.wbCheckTimeout",
+  unavailable: "g6.wbCheckUnavailable",
+  unauthorized: "g6.wbCheckUnauthorized",
+  revoked: "g6.wbCheckRevoked",
+};
+
+type VerifyOutcome = "idle" | "armed" | "verified" | "timeout" | "revoked" | "unauthorized" | "offline";
+const VERIFY_WINDOW_MS = 120_000;
+
+const VERIFY_KEYS: Record<VerifyOutcome, MessageKey> = {
+  idle: "g6.wbVerifyIdle",
+  armed: "g6.wbVerifyArmed",
+  verified: "g6.wbVerifyOk",
+  timeout: "g6.wbVerifyTimeout",
+  revoked: "g6.wbVerifyRevoked",
+  unauthorized: "g6.wbVerifyUnauthorized",
+  offline: "g6.wbVerifyOffline",
+};
+
+/** Connection names are rejected with a stable code; map it to one UI state. */
+function localCheckFromError(error: unknown): LocalCheckState {
+  const message = error instanceof Error ? error.message : String(error);
+  switch (message) {
+    case "missingCli":
+    case "busy":
+    case "incompatible":
+    case "backend":
+    case "timeout":
+    case "unauthorized":
+    case "revoked":
+    case "offline":
+      return message;
+    case "invalidClient":
+      return "invalid";
+    default:
+      return "unavailable";
+  }
+}
+
 function clientRoleGuidance(role: ClientRow["role"] | null): MessageKey {
   switch (role) {
     case "observer":
@@ -250,27 +336,6 @@ function clientRoleGuidance(role: ClientRow["role"] | null): MessageKey {
       return "g6.wbRoleOperator";
     default:
       return "g6.wbRoleNone";
-  }
-}
-
-function mcpFailureGuidance(errorKind: string | null | undefined): MessageKey {
-  switch (errorKind) {
-    case "permissionDenied":
-      return "g6.wbFailPermission";
-    case "unavailable":
-      return "g6.wbFailUnavailable";
-    case "revisionConflict":
-      return "g6.wbFailRevision";
-    case "invalidParams":
-      return "g6.wbFailInvalid";
-    case "notFound":
-      return "g6.wbFailNotFound";
-    case "rateLimited":
-      return "g6.wbFailRate";
-    case "unsupported":
-      return "g6.wbFailUnsupported";
-    default:
-      return "g6.wbFailDefault";
   }
 }
 
@@ -431,9 +496,14 @@ export function Workbench({
       workspace.style.removeProperty("--workbench-tabs-height");
     };
   }, [inSettings]);
-  const [localAssistant, setLocalAssistant] = useState("codex");
+  const [localAssistant, setLocalAssistant] = useState<LocalAssistantId>("codex");
   const [mcpConnectionPath, setMcpConnectionPath] = useState<"local" | "cowork" | "chatgpt">("local");
-  const [mcpClientId, setMcpClientId] = useState("audiorouter-local");
+  const [mcpClientName, setMcpClientName] = useState("audiorouter-local");
+  const mcpClientId = mcpClientName.trim();
+  const [localCheck, setLocalCheck] = useState<LocalCheckState>("idle");
+  const localCheckRequest = useRef(0);
+  const [verifyArm, setVerifyArm] = useState<{ clientId: string; at: number } | null>(null);
+  const [verifyOutcome, setVerifyOutcome] = useState<VerifyOutcome>("idle");
   const [copyMessage, setCopyMessage] = useState("");
   const [coworkBusy, setCoworkBusy] = useState(false);
   const [coworkMessage, setCoworkMessage] = useState("");
@@ -449,15 +519,16 @@ export function Workbench({
   const [tunnelMessage, setTunnelMessage] = useState("");
   const [showTunnelSetup, setShowTunnelSetup] = useState(false);
   const [renaming, setRenaming] = useState(false);
-  const cli = mcpSetupInfo?.cliPath ?? "PATH_TO_AUDIOROUTER_CLI";
-  const db = mcpSetupInfo?.databasePath ?? "PATH_TO_AUDIOROUTER_DATABASE";
+  const cli = mcpSetupInfo?.cliPath ?? "";
+  const db = mcpSetupInfo?.databasePath ?? "";
   const pipe = mcpSetupInfo?.pipeName ?? "\\\\.\\pipe\\audiorouter-control";
-  const quoted = (value: string) => JSON.stringify(value);
-  const psQuoted = (value: string) => `'${value.replaceAll("'", "''")}'`;
-  const codexConfig = `[mcp_servers.audiorouter]\ncommand = ${quoted(cli)}\nargs = ["mcp", "serve", "--client-id", ${quoted(mcpClientId)}, "--database", ${quoted(db)}, "--pipe", ${quoted(pipe)}]`;
-  const claudeCommand = `claude mcp add --scope user audiorouter -- ${psQuoted(cli)} mcp serve --client-id ${psQuoted(mcpClientId)} --database ${psQuoted(db)} --pipe ${psQuoted(pipe)}`;
+  const nameProblem = clientIdProblem(mcpClientId, localAssistant);
+  const nameHelp = nameProblem === "nativeQuote" ? "g6.wbNameNativeQuote" : "g6.wbNameInvalid";
+  const codex = codexConfig(cli, mcpClientId, db, pipe);
+  const claudeCode = claudeCodeCommand(cli, mcpClientId, db, pipe);
+  const claudeDesktop = claudeDesktopConfig(cli, mcpClientId, db, pipe);
+  const generic = genericStdio(cli, mcpClientId, db, pipe);
   const localClient = mcpClients.find((client) => client.clientId === mcpClientId);
-  const localClientActivity = mcpActivity.find((entry) => entry.clientId === mcpClientId);
   const localClientRole = localClient && !localClient.revoked ? localClient.role : null;
   const selectedMcpClientId =
     mcpConnectionPath === "chatgpt"
@@ -467,21 +538,111 @@ export function Workbench({
         : mcpClientId;
   const selectedMcpClient = mcpClients.find((client) => client.clientId === selectedMcpClientId);
   const selectedMcpClientRole = selectedMcpClient && !selectedMcpClient.revoked ? selectedMcpClient.role : null;
-  const localCheckText = !mcpSetupInfo
-    ? tr("g6.wbCheckPending")
-    : !mcpSetupInfo.cliAvailable
-      ? tr("g6.wbCheckMissing")
-      : !connected
-        ? tr("g6.wbCheckOffline")
-        : !localClientRole
-          ? localClient?.revoked
-            ? tr("g6.wbCheckRevoked")
-            : tr("g6.wbCheckUnauthorized")
-          : localClientActivity?.outcome === "error"
-            ? tr(mcpFailureGuidance(localClientActivity.errorKind))
-            : localClientActivity?.outcome === "ok"
-              ? tr("g6.wbCheckOk")
-              : tr("g6.wbCheckReady");
+  const activeLocalCheck: LocalCheckState = nameProblem
+    ? nameProblem === "nativeQuote"
+      ? "nativeQuote"
+      : "invalid"
+    : !mcpSetupInfo
+      ? "pending"
+      : !mcpSetupInfo.cliAvailable
+        ? "missingCli"
+        : !connected
+          ? "offline"
+          : !localClientRole
+            ? localClient?.revoked
+              ? "revoked"
+              : "unauthorized"
+            : localCheck;
+  const verifyForCurrent = verifyArm?.clientId === mcpClientId ? verifyArm : null;
+  const verifyState: VerifyOutcome = verifyForCurrent ? verifyOutcome : "idle";
+  const selectionKey = `${mcpConnectionPath}:${localAssistant}:${mcpClientId}`;
+  const previousSelection = useRef(selectionKey);
+  useEffect(() => {
+    if (previousSelection.current === selectionKey) return;
+    previousSelection.current = selectionKey;
+    localCheckRequest.current += 1;
+    setVerifyArm(null);
+    setVerifyOutcome("idle");
+    setLocalCheck("idle");
+    setCopyMessage("");
+  }, [selectionKey]);
+  useEffect(() => {
+    if (connected && localClientRole) return;
+    localCheckRequest.current += 1;
+    setLocalCheck("idle");
+  }, [connected, localClientRole]);
+  useEffect(() => {
+    if (!verifyArm || (verifyOutcome !== "armed" && verifyOutcome !== "verified")) return;
+    if (!connected) {
+      setVerifyOutcome("offline");
+      return;
+    }
+    const client = mcpClients.find((entry) => entry.clientId === verifyArm.clientId);
+    if (!client || client.revoked) {
+      setVerifyOutcome(client ? "revoked" : "unauthorized");
+      return;
+    }
+    if (verifyOutcome !== "armed") return;
+    const seen = mcpActivity.some(
+      (entry) =>
+        entry.clientId === verifyArm.clientId &&
+        entry.tool === "list_sessions" &&
+        entry.outcome === "ok" &&
+        entry.timeUnixMs > verifyArm.at &&
+        entry.timeUnixMs <= verifyArm.at + VERIFY_WINDOW_MS,
+    );
+    if (seen) setVerifyOutcome("verified");
+  }, [verifyArm, verifyOutcome, connected, mcpClients, mcpActivity]);
+  useEffect(() => {
+    if (!verifyArm || verifyOutcome !== "armed") return;
+    const timer = window.setTimeout(
+      () => {
+        setVerifyOutcome((current) => (current === "armed" ? "timeout" : current));
+      },
+      Math.max(0, verifyArm.at + VERIFY_WINDOW_MS - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [verifyArm, verifyOutcome]);
+  const checkLocalAccess = () => {
+    if (nameProblem || !mcpSetupInfo?.cliAvailable || !connected || !localClientRole) return;
+    const invoke = window.__TAURI_INTERNALS__?.invoke;
+    if (!invoke) {
+      setLocalCheck("unavailable");
+      return;
+    }
+    const request = ++localCheckRequest.current;
+    setLocalCheck("checking");
+    const finish = (state: LocalCheckState) => {
+      if (localCheckRequest.current === request) setLocalCheck(state);
+    };
+    void invoke("mcp_check_local_access", { clientId: mcpClientId }).then(
+      () => finish("ok"),
+      (error: unknown) => finish(localCheckFromError(error)),
+    );
+  };
+  const startVerify = () => {
+    if (!connected) {
+      setVerifyArm(null);
+      setVerifyOutcome("offline");
+      return;
+    }
+    if (!localClientRole) {
+      setVerifyArm(null);
+      setVerifyOutcome(localClient?.revoked ? "revoked" : "unauthorized");
+      return;
+    }
+    setVerifyArm({ clientId: mcpClientId, at: Date.now() });
+    setVerifyOutcome("armed");
+  };
+  const openClientPermissions = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const panel = event.currentTarget
+      .closest(".workbench-page")
+      ?.querySelector<HTMLDetailsElement>("[data-client-permissions]");
+    if (!panel) return;
+    panel.open = true;
+    panel.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+    panel.querySelector("summary")?.focus();
+  };
   const copy = (value: string) => {
     if (!navigator.clipboard) {
       setCopyMessage(tr("g6.wbClipboardUnavailable"));
@@ -940,22 +1101,11 @@ export function Workbench({
                 </strong>
                 <p>{tr(clientRoleGuidance(selectedMcpClientRole))}</p>
                 <p className="muted">{tr("g6.wbNoAdmin")}</p>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={(event) => {
-                    const panel = event.currentTarget
-                      .closest(".workbench-page")
-                      ?.querySelector<HTMLDetailsElement>("[data-client-permissions]");
-                    if (panel) {
-                      panel.open = true;
-                      panel.scrollIntoView({ block: "start", behavior: scrollBehavior() });
-                      panel.querySelector("summary")?.focus();
-                    }
-                  }}
-                >
-                  {tr("g6.wbSetPermissions")}
-                </button>
+                {mcpConnectionPath !== "local" && (
+                  <button type="button" className="secondary" onClick={openClientPermissions}>
+                    {tr("g6.wbSetPermissions")}
+                  </button>
+                )}
               </div>
             </section>
 
@@ -979,6 +1129,7 @@ export function Workbench({
                   <code>audiorouter-chatgpt</code>
                   {tr("g6.wbChatgptInfoAfter")}
                 </p>
+                <p className="muted">{tr("g6.wbGrantDisclosure")}</p>
                 {mcpTunnelStatus && !mcpTunnelStatus.runtimeAvailable && (
                   <p className="mcp-tunnel-error" role="status">
                     {tr("g6.wbRuntimeMissing")}
@@ -1166,6 +1317,7 @@ export function Workbench({
                   <span className="mcp-status">{tr("g6.wbLocalPlugin")}</span>
                 </div>
                 <p className="muted">{tr("g6.wbCoworkHelp")}</p>
+                <p className="muted">{tr("g6.wbGrantDisclosure")}</p>
                 <div className="mcp-cowork-action">
                   {mcpSetupInfo?.cliAvailable && mcpSetupInfo.coworkPluginAvailable && onExportCoworkPlugin ? (
                     <button
@@ -1206,11 +1358,13 @@ export function Workbench({
                       <select
                         aria-label={tr("g6.wbAssistantAria")}
                         value={localAssistant}
-                        onChange={(event) => setLocalAssistant(event.target.value)}
+                        onChange={(event) => setLocalAssistant(event.target.value as LocalAssistantId)}
                       >
-                        <option value="codex">Codex</option>
-                        <option value="claude">Claude Code</option>
-                        <option value="other">{tr("g6.wbAssistantOther")}</option>
+                        {LOCAL_ASSISTANT_OPTIONS.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {tr(label)}
+                          </option>
+                        ))}
                       </select>
                     </label>
                   </li>
@@ -1221,77 +1375,124 @@ export function Workbench({
                       {tr("g6.wbConnectionName")}
                       <input
                         aria-label={tr("g6.wbClientIdAria")}
-                        value={mcpClientId}
-                        maxLength={128}
-                        onChange={(event) => setMcpClientId(event.target.value.trim())}
+                        value={mcpClientName}
+                        maxLength={MCP_CLIENT_ID_MAX_BYTES}
+                        aria-invalid={nameProblem ? true : undefined}
+                        onChange={(event) => setMcpClientName(event.target.value)}
                       />
                     </label>
-                    <p className="muted">{tr("g6.wbUseExactName")}</p>
+                    <p className="muted">{tr(nameProblem ? nameHelp : "g6.wbUseExactName")}</p>
+                  </li>
+                  <li>
+                    <h3>{tr("g6.wbGrantAccess")}</h3>
+                    <p className="mcp-local-check" role="status" aria-live="polite">
+                      {localClientRole
+                        ? tr("g6.wbClientRole", { id: mcpClientId, role: localClientRole })
+                        : localClient?.revoked
+                          ? tr("g6.wbClientRevoked", { id: mcpClientId })
+                          : tr("g6.wbClientNotAuthorized", { id: mcpClientId })}
+                    </p>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={Boolean(nameProblem)}
+                      onClick={openClientPermissions}
+                    >
+                      {tr("g6.wbSetPermissions")}
+                    </button>
                   </li>
                   <li>
                     <h3>{tr("g6.wbCheckAccess")}</h3>
                     <p className="mcp-local-check" role="status" aria-live="polite">
-                      {localCheckText}
+                      {tr(LOCAL_CHECK_KEYS[activeLocalCheck])}
                     </p>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={
+                        activeLocalCheck === "checking" ||
+                        !mcpSetupInfo?.cliAvailable ||
+                        !connected ||
+                        !localClientRole ||
+                        Boolean(nameProblem)
+                      }
+                      onClick={checkLocalAccess}
+                    >
+                      {activeLocalCheck === "checking" ? tr("g6.wbChecking") : tr("g6.wbCheckButton")}
+                    </button>
+                    <p className="muted">{tr("g6.wbCheckScope")}</p>
                   </li>
                   <li>
                     <h3>
                       {localAssistant === "codex"
                         ? tr("g6.wbAddCodex")
-                        : localAssistant === "claude"
+                        : localAssistant === "claude-code"
                           ? tr("g6.wbRunPowershell")
-                          : tr("g6.wbAddCommand")}
+                          : localAssistant === "claude-desktop"
+                            ? tr("g6.wbAddClaudeDesktop")
+                            : localAssistant === "chatgpt-desktop"
+                              ? tr("g6.wbAddChatgptDesktop")
+                              : tr("g6.wbAddCommand")}
                     </h3>
-                    {mcpSetupInfo?.cliAvailable ? (
+                    {mcpSetupInfo?.cliAvailable && !nameProblem ? (
                       <>
-                        {localAssistant === "codex" ? (
+                        {localAssistant === "codex" && (
                           <>
                             <p>{tr("g6.wbPasteCodex")}</p>
-                            <pre className="mcp-command">{codexConfig}</pre>
-                            <button
-                              type="button"
-                              className="secondary"
-                              disabled={!mcpClientId}
-                              onClick={() => copy(codexConfig)}
-                            >
+                            <pre className="mcp-command">{codex}</pre>
+                            <button type="button" className="secondary" onClick={() => copy(codex)}>
                               {tr("g6.wbCopyCodex")}
                             </button>
+                            <p className="muted">{tr("g6.wbCodexMergeHelp")}</p>
                           </>
-                        ) : localAssistant === "claude" ? (
+                        )}
+                        {localAssistant === "claude-code" && (
                           <>
                             <p>{tr("g6.wbRunOnce")}</p>
-                            <pre className="mcp-command">{claudeCommand}</pre>
-                            <button
-                              type="button"
-                              className="secondary"
-                              disabled={!mcpClientId}
-                              onClick={() => copy(claudeCommand)}
-                            >
+                            <pre className="mcp-command">{claudeCode}</pre>
+                            <button type="button" className="secondary" onClick={() => copy(claudeCode)}>
                               {tr("g6.wbCopyClaude")}
                             </button>
                           </>
-                        ) : (
+                        )}
+                        {localAssistant === "claude-desktop" && (
+                          <>
+                            <p>{tr("g6.wbClaudeDesktopHelp")}</p>
+                            <pre className="mcp-command">{claudeDesktop}</pre>
+                            <button type="button" className="secondary" onClick={() => copy(claudeDesktop)}>
+                              {tr("g6.wbCopyClaudeDesktop")}
+                            </button>
+                          </>
+                        )}
+                        {localAssistant === "chatgpt-desktop" && (
+                          <>
+                            <p>{tr("g6.wbChatgptDesktopHelp")}</p>
+                            <p>{tr("g6.wbPasteCodex")}</p>
+                            <pre className="mcp-command">{codex}</pre>
+                            <button type="button" className="secondary" onClick={() => copy(codex)}>
+                              {tr("g6.wbCopyCodex")}
+                            </button>
+                            <p className="muted">{tr("g6.wbCodexMergeHelp")}</p>
+                            <label>
+                              {tr("g6.wbExecutable")}
+                              <input readOnly value={generic.executable} />
+                            </label>
+                            <label>
+                              {tr("g6.wbArguments")}
+                              <textarea readOnly value={generic.arguments} />
+                            </label>
+                          </>
+                        )}
+                        {localAssistant === "other" && (
                           <>
                             <p>{tr("g6.wbStdioHelp")}</p>
                             <label>
                               {tr("g6.wbExecutable")}
-                              <input readOnly value={cli} />
+                              <input readOnly value={generic.executable} />
                             </label>
                             <label>
                               {tr("g6.wbArguments")}
-                              <textarea
-                                readOnly
-                                value={JSON.stringify([
-                                  "mcp",
-                                  "serve",
-                                  "--client-id",
-                                  mcpClientId,
-                                  "--database",
-                                  db,
-                                  "--pipe",
-                                  pipe,
-                                ])}
-                              />
+                              <textarea readOnly value={generic.arguments} />
                             </label>
                             <p className="muted">{tr("g6.wbNotWebAddress")}</p>
                           </>
@@ -1299,13 +1500,27 @@ export function Workbench({
                       </>
                     ) : (
                       <p className="mcp-tunnel-message" role="status">
-                        {mcpSetupInfo ? tr("g6.wbCliMissing") : tr("g6.wbCliChecking")}
+                        {nameProblem ? tr(nameHelp) : mcpSetupInfo ? tr("g6.wbCliMissing") : tr("g6.wbCliChecking")}
                       </p>
                     )}
                   </li>
                   <li>
-                    <h3>{tr("g6.wbConfirm")}</h3>
-                    <p>{tr("g6.wbConfirmHelp")}</p>
+                    <h3>{tr("g6.wbVerifyTitle")}</h3>
+                    <p>{tr("g6.wbVerifyHelp")}</p>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={verifyState === "armed" || !localClientRole || !connected || Boolean(nameProblem)}
+                      onClick={startVerify}
+                    >
+                      {verifyState === "armed" ? tr("g6.wbChecking") : tr("g6.wbVerifyButton")}
+                    </button>
+                    <div className="mcp-verify-status" role="status" aria-live="polite">
+                      {verifyState === "armed" && verifyForCurrent
+                        ? tr("g6.wbVerifyArmed", { id: verifyForCurrent.clientId })
+                        : tr(VERIFY_KEYS[verifyState])}
+                    </div>
+                    <p className="muted">{tr("g6.wbVerifyScope")}</p>
                   </li>
                 </ol>
                 <p className="mcp-copy-message" role="status">

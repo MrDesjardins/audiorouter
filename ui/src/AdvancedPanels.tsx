@@ -303,9 +303,31 @@ export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend;
   // off unless ticked for this authorization.
   const [newClientRecords, setNewClientRecords] = useState(false);
   const refreshGeneration = useRef(0);
+  // The MCP guide passes its exact connection name. Follow that name, but never
+  // downgrade an existing role: preselect the saved role (and recording choice)
+  // when the name already exists, otherwise start a new identity at Observer.
+  const presetFor = useRef<{ id: string | null; clientsReady: boolean }>({
+    id: null,
+    clientsReady: false,
+  });
   useEffect(() => {
-    if (initialClientId) setNewClientId(initialClientId);
-  }, [initialClientId]);
+    const id = initialClientId?.trim();
+    if (!id) {
+      presetFor.current = { id: null, clientsReady: false };
+      return;
+    }
+    const idChanged = presetFor.current.id !== id;
+    if (idChanged) {
+      presetFor.current = { id, clientsReady: false };
+      setNewClientId(id);
+    }
+    if (idChanged || !presetFor.current.clientsReady) {
+      const existing = clients.find((client) => client.clientId === id && !client.revoked);
+      setNewClientRole(existing ? (existing.role as (typeof CLIENT_ROLES)[number]) : "observer");
+      setNewClientRecords(existing?.allowRecording === true);
+      presetFor.current.clientsReady = clients.length > 0;
+    }
+  }, [initialClientId, clients]);
   const refresh = () => {
     const generation = ++refreshGeneration.current;
     void backend
@@ -407,7 +429,7 @@ export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend;
             type="text"
             aria-label={tr("g3Adv.newClientId")}
             value={newClientId}
-            maxLength={120}
+            maxLength={128}
             disabled={!backend.connected || busy}
             onChange={(event) => setNewClientId(event.target.value)}
           />

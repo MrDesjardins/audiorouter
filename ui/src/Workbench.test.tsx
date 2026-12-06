@@ -166,13 +166,15 @@ it("guides the selected local MCP client and explains its current role", async (
   );
 
   expect(screen.getByRole("heading", { name: "MCP connections" })).toBeTruthy();
-  expect(screen.getByText("audiorouter-local: editor")).toBeTruthy();
+  expect(screen.getAllByText("audiorouter-local: editor").length).toBeGreaterThan(0);
   expect(screen.getByText(/create and change saved sessions/)).toBeTruthy();
   expect(screen.getByText(/cannot receive device administration or press Play/)).toBeTruthy();
-  expect(screen.getByText(/Ready for a read-only test/)).toBeTruthy();
+  expect(screen.getByText(/Not checked yet/)).toBeTruthy();
+  expect(screen.getByRole("option", { name: "Claude Desktop (Chat)" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "ChatGPT desktop (local host)" })).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "ChatGPT" }));
-  expect(screen.queryByText("Connect a local assistant")).toBeNull();
+  expect(screen.queryByText("Connect your AI assistant")).toBeNull();
   expect(screen.getByRole("heading", { name: "ChatGPT · OpenAI tunnel" })).toBeTruthy();
   expect(screen.getByText("audiorouter-chatgpt: operator")).toBeTruthy();
 
@@ -192,11 +194,40 @@ it("guides the selected local MCP client and explains its current role", async (
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "On this PC" }));
-  expect(screen.getByText("audiorouter-local: revoked")).toBeTruthy();
-  expect(screen.getByText(/Review Client permissions/)).toBeTruthy();
+  expect(screen.getAllByText("audiorouter-local: revoked").length).toBeGreaterThan(0);
+  expect(screen.getByText(/Review Client permissions before reconnecting/)).toBeTruthy();
 });
 
-it("gives a next step for a redacted permission denial", () => {
+it("runs the native preflight for the exact connection name", async () => {
+  const invoke = vi.fn(() => Promise.resolve());
+  window.__TAURI_INTERNALS__ = { invoke } as unknown as typeof window.__TAURI_INTERNALS__;
+  try {
+    render(
+      <Workbench
+        {...props}
+        tab="mcp"
+        connected
+        mcpSetupInfo={{
+          cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
+          cliAvailable: true,
+          databasePath: "C:\\AudioRouter\\main.sqlite",
+          pipeName: "\\\\.\\pipe\\audiorouter-control",
+          transport: "local named pipe",
+        }}
+        mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: false, allowRecording: false }]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Check local access" }));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith("mcp_check_local_access", { clientId: "audiorouter-local" }),
+    );
+    await waitFor(() => expect(screen.getByText(/A local MCP request succeeded/)).toBeTruthy());
+  } finally {
+    delete window.__TAURI_INTERNALS__;
+  }
+});
+
+it("never turns stale or unrelated activity into a local preflight success", () => {
   render(
     <Workbench
       {...props}
@@ -219,9 +250,108 @@ it("gives a next step for a redacted permission denial", () => {
           outcome: "error",
           errorKind: "permissionDenied",
         },
+        {
+          timeUnixMs: Date.now(),
+          clientId: "audiorouter-local",
+          tool: "describe_capabilities",
+          argumentFields: [],
+          outcome: "ok",
+          errorKind: null,
+        },
       ]}
     />,
   );
-  expect(screen.getByText(/lacks permission for that action/)).toBeTruthy();
-  expect(screen.getByText(/Audio and argument values are excluded/)).toBeTruthy();
+  expect(screen.getByText(/Not checked yet/)).toBeTruthy();
+  expect(screen.queryByText(/A local MCP request succeeded/)).toBeNull();
+  expect(screen.getAllByText(/permissionDenied/).length).toBeGreaterThan(0);
+});
+
+it("arms a fresh exact-client list_sessions check before showing verified", async () => {
+  const base = {
+    ...props,
+    tab: "mcp" as const,
+    connected: true,
+    mcpSetupInfo: {
+      cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
+      cliAvailable: true,
+      databasePath: "C:\\AudioRouter\\main.sqlite",
+      pipeName: "\\\\.\\pipe\\audiorouter-control",
+      transport: "local named pipe",
+    },
+    mcpClients: [{ clientId: "audiorouter-local", role: "observer" as const, revoked: false, allowRecording: false }],
+  };
+  const stale = {
+    timeUnixMs: Date.now(),
+    clientId: "audiorouter-local",
+    tool: "list_sessions",
+    argumentFields: [],
+    outcome: "ok",
+    errorKind: null,
+  };
+  const view = render(<Workbench {...base} mcpActivity={[stale]} />);
+  expect(screen.queryByText(/fresh list_sessions request/)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Verify assistant connection" }));
+  expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
+
+  view.rerender(
+    <Workbench
+      {...base}
+      mcpActivity={[
+        { ...stale, timeUnixMs: Date.now() - 60_000 },
+        { ...stale, timeUnixMs: Date.now() + 1, tool: "describe_capabilities" },
+        { ...stale, timeUnixMs: Date.now() + 2, clientId: "audiorouter-other" },
+        { ...stale, timeUnixMs: Date.now() + 3, outcome: "error" },
+      ]}
+    />,
+  );
+  expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
+
+  view.rerender(<Workbench {...base} mcpActivity={[stale, { ...stale, timeUnixMs: Date.now() + 10 }]} />);
+  await waitFor(() => expect(screen.getByText(/fresh list_sessions request/)).toBeTruthy());
+
+  view.rerender(
+    <Workbench
+      {...base}
+      mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: true, allowRecording: false }]}
+      mcpActivity={[stale, { ...stale, timeUnixMs: Date.now() + 10 }]}
+    />,
+  );
+  await waitFor(() => expect(screen.getByText(/Authorize it again under Client permissions/)).toBeTruthy());
+});
+
+it("does not verify a revoked client and resets the check when the name changes", async () => {
+  const base = {
+    ...props,
+    tab: "mcp" as const,
+    connected: true,
+    mcpSetupInfo: {
+      cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
+      cliAvailable: true,
+      databasePath: "C:\\AudioRouter\\main.sqlite",
+      pipeName: "\\\\.\\pipe\\audiorouter-control",
+      transport: "local named pipe",
+    },
+    mcpActivity: [],
+  };
+  const view = render(
+    <Workbench
+      {...base}
+      mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: false, allowRecording: false }]}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Verify assistant connection" }));
+  expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
+
+  view.rerender(
+    <Workbench
+      {...base}
+      mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: true, allowRecording: false }]}
+    />,
+  );
+  await waitFor(() => expect(screen.getByText(/Authorize it again under Client permissions/)).toBeTruthy());
+
+  const name = screen.getByRole("textbox", { name: "Assistant client ID" });
+  fireEvent.change(name, { target: { value: "my-agent" } });
+  expect(screen.getByText(/Not verifying/)).toBeTruthy();
 });
