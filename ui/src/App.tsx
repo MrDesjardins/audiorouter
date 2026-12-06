@@ -4647,6 +4647,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   }
                   tools={visibleLibraryEntries}
                   connected={backendReady}
+                  backendEpoch={snapshot?.status?.eventCursor?.backendEpoch}
                   onAdd={(kind, options) => {
                     const id = addLibraryNode(kind);
                     // Added with the keyboard: focus the new card so the arrow
@@ -4752,8 +4753,12 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                       ? invoke("mcp_tunnel_forget").then(() => undefined)
                       : Promise.reject(new Error(tm("g1.appTunnelOnlyApp")));
                   }}
-                  clientsPanel={(initialClientId) => (
-                    <ClientsPanel backend={backend} initialClientId={initialClientId} />
+                  clientsPanel={(initialClientId, onClientEnrollmentChanging) => (
+                    <ClientsPanel
+                      backend={backend}
+                      initialClientId={initialClientId}
+                      onClientEnrollmentChanging={onClientEnrollmentChanging}
+                    />
                   )}
                   statusContent={statusWithTroubleshooting}
                   statusHasProblem={

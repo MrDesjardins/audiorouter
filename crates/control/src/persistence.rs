@@ -288,6 +288,7 @@ impl ControlPlane {
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
+            mcp_verification: None,
             recording_clients: std::collections::HashSet::new(),
             events: EventLog::new(backend_epoch),
             mutation_limiter: MutationRateLimiter::default(),

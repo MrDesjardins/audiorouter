@@ -687,6 +687,173 @@ fn mcp_pipe_proxy_interoperates_with_authenticated_backend() {
 
 #[cfg(windows)]
 #[test]
+fn assistant_verification_requires_a_fresh_receipt_and_live_grant_on_this_pipe() {
+    use audiorouter_control::McpVerificationStatus::{Armed, Reset, Revoked, Verified};
+    use audiorouter_transport::{
+        desktop_mcp_verification, round_trip, serve_control_connections_as_role,
+    };
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+    // Both sides use this disposable profile for credentials and logs. A child
+    // test process isolates the environment from parallel tests in this binary.
+    const PROFILE: &str = "AUDIOROUTER_MCP_VERIFICATION_FIXTURE";
+    let Some(root) = std::env::var_os(PROFILE).map(std::path::PathBuf::from) else {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("audiorouter-mcp-verification-{stamp}"));
+        std::fs::create_dir(&root).unwrap();
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "assistant_verification_requires_a_fresh_receipt_and_live_grant_on_this_pipe",
+                "--nocapture",
+            ])
+            .env(PROFILE, &root)
+            .env("LOCALAPPDATA", &root)
+            .env_remove("AUDIOROUTER_CONTROL_PIPE")
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    };
+    assert_eq!(
+        std::env::var_os("LOCALAPPDATA").as_deref(),
+        Some(root.as_os_str())
+    );
+    let client = "fixture-assistant";
+    let start_backend = |label: &str, connections: usize| {
+        let database = root.join(format!("{label}.sqlite"));
+        let seed = Storage::open(&database).unwrap();
+        seed.save_client_enrollment(client, "observer").unwrap();
+        drop(seed);
+        let pipe = format!(
+            r"\\.\pipe\audiorouter-mcp-verification-{}-{label}",
+            std::process::id()
+        );
+        let backend = std::thread::spawn({
+            let database = database.clone();
+            let pipe = pipe.clone();
+            move || {
+                let plane = ControlPlane::with_storage(
+                    "verification-test",
+                    Storage::open(database).unwrap(),
+                );
+                serve_control_connections_as_role(&pipe, connections, plane, ClientRole::Observer)
+                    .unwrap();
+            }
+        });
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let describe =
+            encode_frame(&json!({"jsonrpc":"2.0","id":1,"method":"system.describe"})).unwrap();
+        while round_trip(&pipe, &describe).is_err() {
+            assert!(Instant::now() < deadline, "backend didn't start: {pipe}");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        (database, pipe, backend)
+    };
+    let (db, pipe, backend) = start_backend("desktop", 17);
+    let (other_db, other_pipe, other_backend) = start_backend("other", 2);
+    let tool = |database: &std::path::Path, pipe: &str, name: &str, arguments: Value| {
+        let mut command = Command::new(cli_path());
+        command.args([
+            "mcp",
+            "serve",
+            "--client-id",
+            client,
+            "--database",
+            database.to_str().unwrap(),
+            "--pipe",
+            pipe,
+        ]);
+        if name == "call_api" {
+            command.arg("--advanced-tools");
+        }
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        send(
+            &mut input,
+            &mut output,
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}),
+        );
+        let reply = send(
+            &mut input,
+            &mut output,
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":name,"arguments":arguments}}),
+        );
+        if reply["result"]["isError"] == true {
+            eprintln!("{name}: {reply}");
+        }
+        drop(input);
+        assert!(child.wait().unwrap().success());
+        reply["result"]["isError"].as_bool().unwrap()
+    };
+
+    // A real success before arming isn't eligible. Nor is the same client's
+    // fresh diagnostic row for a successful read on a different pipe/database.
+    assert!(!tool(&db, &pipe, "list_sessions", json!({})));
+    let arm = desktop_mcp_verification(&pipe, client, None).unwrap();
+    assert_eq!(arm.status, Armed);
+    let attempt = arm.attempt.unwrap();
+    let status = |attempt: &str| {
+        desktop_mcp_verification(&pipe, client, Some(attempt))
+            .unwrap()
+            .status
+    };
+    assert!(!tool(&other_db, &other_pipe, "list_sessions", json!({})));
+    assert_eq!(status(&attempt), Armed);
+    assert!(!tool(&db, &pipe, "describe_capabilities", json!({})));
+    assert!(!tool(
+        &db,
+        &pipe,
+        "call_api",
+        json!({"method":"sessions.list"})
+    ));
+    assert!(tool(&db, &pipe, "list_sessions", json!({"cursor": false})));
+    assert_eq!(status(&attempt), Armed);
+
+    // Superseding an attempt invalidates its ticket. Revoke after a valid
+    // receipt but before the matching poll; the live grant beats the receipt.
+    let current = desktop_mcp_verification(&pipe, client, None)
+        .unwrap()
+        .attempt
+        .unwrap();
+    assert_eq!(status(&attempt), Reset);
+    assert!(!tool(&db, &pipe, "list_sessions", json!({})));
+    let store = Storage::open(&db).unwrap();
+    assert!(store.revoke_client_enrollment(client).unwrap());
+    assert_eq!(status(&current), Revoked);
+    store.save_client_enrollment(client, "observer").unwrap();
+    assert_eq!(status(&current), Reset);
+
+    let current = desktop_mcp_verification(&pipe, client, None)
+        .unwrap()
+        .attempt
+        .unwrap();
+    assert!(!tool(&db, &pipe, "list_sessions", json!({})));
+    assert_eq!(status(&current), Verified);
+    assert!(store.revoke_client_enrollment(client).unwrap());
+    store.save_client_enrollment(client, "observer").unwrap();
+    // A separate database connection can revoke and renew between polls.
+    assert_eq!(status(&current), Reset);
+    other_backend.join().unwrap();
+    backend.join().unwrap();
+}
+
+#[cfg(windows)]
+#[test]
 fn local_cowork_stdio_reaches_the_authenticated_pipe_backend() {
     assert_pipe_proxy("audiorouter-cowork-local");
 }

@@ -639,6 +639,7 @@ impl ControlPlane {
                 .save_client_enrollment(&client_id, role_name(role))
                 .map_err(storage_error)?;
         }
+        self.invalidate_mcp_verification(&client_id);
         self.enrollments.insert(client_id, (role, false));
         Ok(())
     }
@@ -661,6 +662,7 @@ impl ControlPlane {
                 })
                 .unwrap_or(false)
         };
+        self.invalidate_mcp_verification(client_id);
         if let Some(entry) = self.enrollments.get_mut(client_id) {
             entry.1 = true;
         }
@@ -671,15 +673,7 @@ impl ControlPlane {
     }
 
     pub fn grant_for_client(&self, client_id: &str) -> Result<Option<ClientGrant>, ControlError> {
-        let enrollment = self.enrollments.get(client_id).copied();
-        let enrollment = match &self.storage {
-            Some(storage) => storage
-                .load_client_enrollment(client_id)
-                .map_err(storage_error)?
-                .and_then(|(role, revoked)| role_from_name(&role).map(|role| (role, revoked))),
-            None => enrollment,
-        };
-        let Some((role, _)) = enrollment.filter(|(_, revoked)| !revoked) else {
+        let Some((role, false)) = self.client_enrollment(client_id)? else {
             return Ok(None);
         };
         let mut grant = ClientGrant::for_role(role);
@@ -687,6 +681,20 @@ impl ControlPlane {
             grant.scopes.insert(PermissionScope::Record);
         }
         Ok(Some(grant))
+    }
+
+    pub(crate) fn client_enrollment(
+        &self,
+        client_id: &str,
+    ) -> Result<Option<(ClientRole, bool)>, ControlError> {
+        let enrollment = self.enrollments.get(client_id).copied();
+        Ok(match &self.storage {
+            Some(storage) => storage
+                .load_client_enrollment(client_id)
+                .map_err(storage_error)?
+                .and_then(|(role, revoked)| role_from_name(&role).map(|role| (role, revoked))),
+            None => enrollment,
+        })
     }
 
     /// The window's opt-in for one enrolled client to control recordings

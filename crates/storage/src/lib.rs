@@ -1742,6 +1742,22 @@ impl Storage {
                  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                  revoked_at TEXT
              );
+             CREATE TABLE IF NOT EXISTS client_enrollment_generations (
+                 client_id TEXT PRIMARY KEY REFERENCES client_enrollments(client_id) ON DELETE CASCADE,
+                 generation TEXT NOT NULL
+             );
+             CREATE TRIGGER IF NOT EXISTS client_enrollment_generation_on_insert
+             AFTER INSERT ON client_enrollments BEGIN
+                 INSERT INTO client_enrollment_generations(client_id, generation)
+                 VALUES (NEW.client_id, lower(hex(randomblob(16))))
+                 ON CONFLICT(client_id) DO UPDATE SET generation=excluded.generation;
+             END;
+             CREATE TRIGGER IF NOT EXISTS client_enrollment_generation_on_update
+             AFTER UPDATE ON client_enrollments BEGIN
+                 INSERT INTO client_enrollment_generations(client_id, generation)
+                 VALUES (NEW.client_id, lower(hex(randomblob(16))))
+                 ON CONFLICT(client_id) DO UPDATE SET generation=excluded.generation;
+             END;
              CREATE TABLE IF NOT EXISTS recordings (
                  id TEXT PRIMARY KEY,
                  session_id TEXT NOT NULL,
@@ -4313,9 +4329,38 @@ impl Storage {
                 |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? != 0)),
             )
             .optional()?;
-        if let Some((role, revoked)) = enrollment {
+        if let Some((role, _)) = &enrollment {
+            validate_client_role(role)?;
+        }
+        Ok(enrollment)
+    }
+
+    /// Read the grant and its generation in one SQLite snapshot. The database
+    /// changes the generation even when a different process renews the same role.
+    pub fn load_versioned_client_enrollment(
+        &self,
+        client_id: &str,
+    ) -> Result<Option<(String, bool, Option<String>)>, StorageError> {
+        validate_client_id(client_id)?;
+        let enrollment = self
+            .connection
+            .query_row(
+                "SELECT role, revoked, generation FROM client_enrollments
+                 LEFT JOIN client_enrollment_generations USING (client_id)
+                 WHERE client_id = ?1",
+                params![client_id],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, i64>(1)? != 0,
+                        row.get(2)?,
+                    ))
+                },
+            )
+            .optional()?;
+        if let Some((role, revoked, generation)) = enrollment {
             validate_client_role(&role)?;
-            Ok(Some((role, revoked)))
+            Ok(Some((role, revoked, generation)))
         } else {
             Ok(None)
         }

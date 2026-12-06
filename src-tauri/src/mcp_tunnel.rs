@@ -445,6 +445,7 @@ fn resume_initial_thread(process_id: u32) -> Result<(), String> {
 
 const MCP_PROBE_INCOMPATIBLE: &str = "AudioRouter's MCP executable is outdated or incompatible. Update the CLI packaged beside the app, then Connect again.";
 const MCP_PROBE_BACKEND: &str = "The MCP server cannot reach AudioRouter's backend with its current client permission. Reconnect the app and check Client permissions, then Connect again.";
+const MCP_PROBE_TIMEOUT: &str = "The local MCP server did not answer within five seconds. Update the app or reconnect its backend, then try again.";
 
 fn verify_local_mcp(cli: &Path, database: &Path, pipe: &str) -> Result<(), String> {
     verify_local_mcp_for_client(cli, database, pipe, "audiorouter-chatgpt")
@@ -499,12 +500,42 @@ pub(crate) fn verify_local_mcp_for_client(
     let result = if sent.is_err() || input.flush().is_err() {
         Err(MCP_PROBE_INCOMPATIBLE)
     } else {
-        receiver.recv_timeout(Duration::from_secs(5)).unwrap_or(Err("The local MCP server did not answer within five seconds. Update the app or reconnect its backend, then try again."))
+        receiver
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap_or(Err(MCP_PROBE_TIMEOUT))
     };
     drop(input);
     drop(child); // kills stalled probes and closes stdout before joining its reader
     let _ = reader.join();
     result.map_err(str::to_owned)
+}
+
+/// Stable, non-echoing categories for the desktop "Check local access"
+/// command. Anything unexpected collapses to `unavailable` so no vendor text,
+/// path or credential can reach the UI.
+pub(crate) fn classify_probe_error(error: &str) -> &'static str {
+    if error == MCP_PROBE_INCOMPATIBLE {
+        "incompatible"
+    } else if error == MCP_PROBE_BACKEND {
+        "backend"
+    } else if error == MCP_PROBE_TIMEOUT {
+        "timeout"
+    } else {
+        "unavailable"
+    }
+}
+
+/// Run the existing bounded read-only probe for one exact client and report a
+/// stable category. The probe reads `describe_capabilities`; it cannot enroll
+/// a client or mutate the graph.
+pub(crate) fn check_local_access_for_client(
+    cli: &Path,
+    database: &Path,
+    pipe: &str,
+    client_id: &str,
+) -> Result<(), &'static str> {
+    verify_local_mcp_for_client(cli, database, pipe, client_id)
+        .map_err(|error| classify_probe_error(&error))
 }
 
 fn validate_probe_response(index: usize, response: &serde_json::Value) -> Result<(), &'static str> {
@@ -601,6 +632,15 @@ mod tests {
             Err(MCP_PROBE_BACKEND)
         );
         assert!(!MCP_PROBE_BACKEND.contains("sentinel"));
+    }
+
+    #[test]
+    fn local_access_categories_never_echo_the_probe_error() {
+        assert_eq!(classify_probe_error(MCP_PROBE_INCOMPATIBLE), "incompatible");
+        assert_eq!(classify_probe_error(MCP_PROBE_BACKEND), "backend");
+        assert_eq!(classify_probe_error(MCP_PROBE_TIMEOUT), "timeout");
+        assert_eq!(classify_probe_error("private path sentinel"), "unavailable");
+        assert!(!classify_probe_error("private path sentinel").contains("sentinel"));
     }
 
     #[test]

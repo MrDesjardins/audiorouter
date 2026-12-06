@@ -62,3 +62,11 @@ body{overflow-wrap:break-word}.button,.cards article,.cards>a,.tool-card,.steps 
 .shots-choices{display:flex;flex-wrap:wrap;gap:8px}.shots-choice{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 15px;border:1px solid #3d485a;border-radius:9px;background:#151b25;color:#d6deea;font:700 13px/1.2 var(--sans);cursor:pointer;text-align:center}
 .shots-choice:hover{border-color:var(--mint);color:#fff}.shots-choice[aria-pressed="true"]{background:#203a38;border-color:var(--mint);color:#fff}.shots-choice:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
 @media(max-width:620px){.shots-choice{flex:1 1 calc(50% - 8px);padding:7px 8px}}
+
+/* Setup snippets may contain long commands or Windows paths. Keep their scroll inside the card. */
+.mcp-guide .split>div{min-width:0}
+.mcp-guide .client-card:hover{transform:none}
+.mcp-guide .client-card li{color:var(--muted);font-size:14px}
+.mcp-guide .client-card li+li{margin-top:8px}
+.mcp-guide .code-card pre{margin:0}
+.mcp-guide #permissions .cards{margin-bottom:24px}

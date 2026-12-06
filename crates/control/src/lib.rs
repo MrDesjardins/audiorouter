@@ -73,6 +73,7 @@ mod dispatch_methods;
 #[cfg(test)]
 mod edit_soak_tests;
 mod graph;
+mod mcp_verification;
 mod midi;
 mod native_application;
 mod native_bindings;
@@ -109,6 +110,7 @@ pub use authorization::*;
 use cable_routes::*;
 use catalog::*;
 use graph::*;
+pub use mcp_verification::{McpVerificationReply, McpVerificationStatus};
 pub use native_application::*;
 pub use native_paths::*;
 use network::*;
@@ -507,6 +509,7 @@ pub struct ControlPlane {
         HashMap<(EntityId, EntityId), std::sync::Arc<audiorouter_engine::SoundboardSource>>,
 
     enrollments: HashMap<String, (ClientRole, bool)>,
+    mcp_verification: Option<mcp_verification::McpVerification>,
     /// In-memory copy of the per-client recording opt-in (A1); storage holds
     /// the durable value when present.
     recording_clients: std::collections::HashSet<String>,
@@ -755,6 +758,7 @@ impl ControlPlane {
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
+            mcp_verification: None,
             recording_clients: std::collections::HashSet::new(),
             events: EventLog::new(1),
             mutation_limiter: MutationRateLimiter::default(),
