@@ -1,6 +1,6 @@
 //! Portable JSON-RPC framing and message contracts for the local API.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 pub mod diagnostics;
 pub mod network_audio;
@@ -226,10 +226,25 @@ pub fn decode_rpc_frame(frame: &[u8]) -> Result<RpcMessage, FrameError> {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct JsonRpcRequest {
     pub jsonrpc: String,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_id",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub id: Option<serde_json::Value>,
     pub method: String,
     #[serde(default)]
     pub params: Option<serde_json::Value>,
+}
+
+/// An omitted `id` is a notification; a present `id: null` is a request whose
+/// response must carry a null id. Deserializing the field as a `Value` keeps
+/// those two states distinct.
+fn deserialize_present_id<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    serde_json::Value::deserialize(deserializer).map(Some)
 }
 
 impl JsonRpcRequest {
@@ -302,6 +317,7 @@ pub fn parse_rpc_message(payload: &[u8]) -> Result<RpcMessage, MessageError> {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct JsonRpcResponse {
     pub jsonrpc: String,
+    #[serde(default, deserialize_with = "deserialize_present_id")]
     pub id: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub result: Option<serde_json::Value>,
@@ -481,6 +497,49 @@ mod tests {
                 String::from_utf8_lossy(payload)
             );
         }
+    }
+
+    #[test]
+    fn explicit_null_id_is_distinct_from_notification() {
+        let single = parse_rpc_message(br#"{"jsonrpc":"2.0","id":null,"method":"status.get"}"#)
+            .expect("a present null id is a valid request");
+        let RpcMessage::Single(request) = single else {
+            panic!("expected a single request");
+        };
+        assert!(!request.is_notification());
+        assert_eq!(request.id, Some(Value::Null));
+
+        let notification =
+            parse_rpc_message(br#"{"jsonrpc":"2.0","method":"status.get"}"#).unwrap();
+        assert!(matches!(
+            notification,
+            RpcMessage::Single(request) if request.is_notification()
+        ));
+
+        let batch = parse_rpc_message(
+            br#"[{"jsonrpc":"2.0","id":null,"method":"status.get"},{"jsonrpc":"2.0","method":"status.get"}]"#,
+        )
+        .unwrap();
+        let RpcMessage::Batch(requests) = batch else {
+            panic!("expected a batch");
+        };
+        assert_eq!(requests.len(), 2);
+        assert!(!requests[0].is_notification());
+        assert_eq!(requests[0].id, Some(Value::Null));
+        assert!(requests[1].is_notification());
+
+        let omitted = JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: None,
+            method: "status.get".into(),
+            params: None,
+        };
+        assert!(serde_json::to_value(&omitted).unwrap().get("id").is_none());
+        let null = JsonRpcRequest {
+            id: Some(Value::Null),
+            ..omitted
+        };
+        assert_eq!(serde_json::to_value(null).unwrap()["id"], Value::Null);
     }
 
     #[test]

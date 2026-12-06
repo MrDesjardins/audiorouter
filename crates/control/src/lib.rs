@@ -1526,6 +1526,37 @@ mod tests {
     }
 
     #[test]
+    fn null_id_receives_a_response() {
+        let mut plane = ControlPlane::default();
+        let request = JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(Value::Null),
+            method: "status.get".into(),
+            params: None,
+        };
+        let frame = audiorouter_protocol::encode_frame(&request).unwrap();
+        let responses = plane.dispatch_frame(&frame).unwrap();
+        assert_eq!(
+            responses.len(),
+            1,
+            "a present null id is not a notification"
+        );
+        let response: JsonRpcResponse = audiorouter_protocol::decode_frame(&responses[0]).unwrap();
+        assert_eq!(response.id, Some(Value::Null));
+        assert!(response.result.is_some());
+
+        let notification = JsonRpcRequest {
+            id: None,
+            ..request
+        };
+        let frame = audiorouter_protocol::encode_frame(&notification).unwrap();
+        assert!(
+            plane.dispatch_frame(&frame).unwrap().is_empty(),
+            "an omitted id still follows the read-only notification path"
+        );
+    }
+
+    #[test]
     fn endpoint_audio_errors_name_the_endpoint_being_opened() {
         let plain = audio_control_error(audiorouter_windows_audio::AudioError::InvalidUtf16);
         let named = endpoint_audio_control_error(

@@ -81,13 +81,14 @@ Do not persist the press unmute. Status: todo.
 
 ### Batch 4 — Isolated file and CLI correctness (BE-005, BE-010, BE-011)
 
-Fake driver repair state, PCM24 pad byte, and documented CLI argv. Status:
-todo.
+BE-010 PCM24 final pad and BE-011 documented CLI argv are done; BE-005 fake
+driver repair state remains todo. Status: partial.
 
 ### Batch 5 — Validation and portability (BE-006, BE-007, BE-012, BE-014)
 
 Export limit enforcement, durable plugin recheck, explicit-null JSON-RPC IDs,
-unique edge IDs with legacy repair. Status: todo.
+unique edge IDs with legacy repair. BE-012 is done; the rest remain todo.
+Status: partial.
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
@@ -157,6 +158,31 @@ Status: todo.
 
 - 2026-12-05: review document committed at `af1d78e65`; this execution plan
   created.
+- 2026-12-05 BE-010: `WavWriter::finish_with_metadata` now pads any odd data
+  chunk, and `recover_wav_file` truncates to whole frames, writes one zero pad
+  and sizes RIFF as `36 + data + pad`. `default_wav_segment_frames` reserves
+  37 container bytes. `pcm24_writes_three_bytes_per_sample_and_sanitizes_nonfinite`
+  now asserts 54 bytes, RIFF 46 and a zero final byte; new
+  `recovered_mono_pcm24_pads_odd_data` covers three frames plus a partial tail
+  and repeated recovery. Passed: `cargo test -p audiorouter-recording pcm24`,
+  `recovered_mono_pcm24_pads_odd_data`,
+  `wav_metadata_survives_an_odd_sized_data_chunk`,
+  `default_wav_segment_frames` (offline locked, -j 1).
+- 2026-12-05 BE-011: `api_subcommand` now treats `--database` after the method
+  as the optional database pair, reads params only from `-` or an absolute
+  path, and rejects trailing arguments before any read.
+  `generic_api_call_uses_the_shared_dispatcher` now creates a temporary
+  database with the fixture session and calls the documented
+  `api call sessions.list --database <path> --json`; it also covers a missing
+  database value and a trailing extra argument. Passed offline locked.
+- 2026-12-05 BE-012: protocol request IDs use a present/missing-aware
+  deserializer; an omitted ID is a notification and `id:null` is a request.
+  `JsonRpcResponse.id` uses the same decoder so a null response ID survives a
+  frame round trip. `explicit_null_id_is_distinct_from_notification` covers
+  singles, mixed batches and serialization; `null_id_receives_a_response`
+  covers framed `status.get` and the omitted-ID path. Both passed offline
+  locked. No `API_METHODS` or contract shape changed; AUTO-18 reachability and
+  drift checks remain for the batch gate.
 - 2026-12-05 BE-001: tray Quit now calls `finalize_for_exit`, which formats a
   fresh `tray-quit-<nanos>` key per click through the testable
   `finalize_for_exit_with`; the old literal `tray-quit` key is gone. New
