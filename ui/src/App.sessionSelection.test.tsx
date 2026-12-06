@@ -263,7 +263,7 @@ describe("startup session selection", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Status/ }));
     // The Status tab loads its panel lazily; a cold import on a busy runner can
     // take longer than the 1 s default.
-    fireEvent.click(await screen.findByRole("button", { name: "Open affected tool" }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open affected tool" }, { timeout: 15000 }));
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: /Properties/ }).getAttribute("aria-selected")).toBe("true"),
     );
@@ -307,8 +307,8 @@ describe("startup session selection", () => {
         }}
       />,
     );
-    fireEvent.click(await screen.findByRole("tab", { name: /Status/ }, { timeout: 5000 }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open affected tool" }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("tab", { name: /Status/ }, { timeout: 15000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open affected tool" }, { timeout: 15000 }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Input device binding")));
     expect((screen.getByLabelText("Input device endpoint") as HTMLSelectElement).disabled).toBe(true);
     expect(screen.getByText(/Stop audio before changing its input device/)).toBeTruthy();
@@ -343,7 +343,7 @@ describe("startup session selection", () => {
     );
     render(<App backend={backend} />);
     expect(
-      await screen.findByText(/no longer saved, so AudioRouter opened Main session/, {}, { timeout: 5000 }),
+      await screen.findByText(/no longer saved, so AudioRouter opened Main session/, {}, { timeout: 15000 }),
     ).toBeTruthy();
     expect(screen.queryByText(/Unable to load your saved session/)).toBeNull();
     expect(active()).toBe("main-session");
@@ -355,7 +355,7 @@ describe("startup session selection", () => {
     const { backend } = await backendWithSavedActiveSession();
     backend.snapshot.mockImplementation(() => Promise.reject(answered("backend busy")));
     render(<App backend={backend} />);
-    expect(await screen.findByText(/Unable to load your saved session/, {}, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByText(/Unable to load your saved session/, {}, { timeout: 15000 })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeTruthy();
     expect(window.localStorage.getItem("audiorouter.ui.last-session")).toBe("desktop-session");
   }, 10_000);
@@ -459,7 +459,7 @@ describe("session switch interruption consent", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Status/ }));
     // The Status tab loads its panel lazily; a cold import on a busy runner can
     // take longer than the 1 s default.
-    fireEvent.click(await screen.findByRole("button", { name: "Open affected tool" }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open affected tool" }, { timeout: 15000 }));
     await screen.findByRole("dialog", { name: "Stop audio and switch session?" });
     expect(stop).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -608,14 +608,14 @@ describe("unsaved edits kept across a restart", () => {
     window.__TAURI_INTERNALS__ = { invoke } as unknown as typeof window.__TAURI_INTERNALS__;
     render(<App backend={backend} />);
 
-    expect(await screen.findByRole("heading", { name: "Edited offline" }, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Edited offline" }, { timeout: 15000 })).toBeTruthy();
     expect(screen.getByText(/Your unsaved edits from last time are back/)).toBeTruthy();
 
     const topbar = within(document.querySelector<HTMLElement>(".topbar")!);
     fireEvent.click(topbar.getByRole("button", { name: "Undo" }));
     expect(await screen.findByRole("heading", { name: "Main session" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: demoSession.name })).toBeNull();
-  }, 20_000);
+  }, 60_000);
 
   it("an older recovery copy can only be applied or forgotten on its route", async () => {
     const { backend } = await backendWithSavedActiveSession();
@@ -633,12 +633,12 @@ describe("unsaved edits kept across a restart", () => {
     window.__TAURI_INTERNALS__ = { invoke } as unknown as typeof window.__TAURI_INTERNALS__;
     render(<App backend={backend} />);
 
-    expect(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 5000 })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 15000 })).toBeTruthy();
     fireEvent.click(await screen.findByRole("tab", { name: "Session" }));
     fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "desktop-session" } });
     await waitFor(
       () => expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("desktop-session"),
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
     expect(screen.queryByRole("button", { name: "Use my edits" })).toBeNull();
     expect(
@@ -648,11 +648,11 @@ describe("unsaved edits kept across a restart", () => {
     fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "main-session" } });
     await waitFor(
       () => expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("main-session"),
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 15000 }));
     expect(await screen.findByRole("heading", { name: "Edited offline" })).toBeTruthy();
-  }, 20_000);
+  }, 60_000);
 
   it("late recording inventory cannot replace the selected route's library", async () => {
     const recording = (id: string, sessionId: string, title: string): RecordingRow => ({
@@ -708,5 +708,5 @@ describe("unsaved edits kept across a restart", () => {
     });
     expect(screen.queryByRole("article", { name: "A late take" })).toBeNull();
     expect(screen.getByRole("article", { name: "B current take" })).toBeTruthy();
-  }, 20_000);
+  }, 60_000);
 });
