@@ -291,7 +291,15 @@ const ROLE_LABELS = {
   operator: "g3Adv.roleOperator",
 } as const satisfies Record<(typeof CLIENT_ROLES)[number], MessageKey>;
 
-export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend; initialClientId?: string }) {
+export function ClientsPanel({
+  backend,
+  initialClientId,
+  onClientEnrollmentChanging,
+}: {
+  backend: UiBackend;
+  initialClientId?: string;
+  onClientEnrollmentChanging?: (clientId: string) => void;
+}) {
   const tr = useMessages();
   const roleLabel = (role: string) => (role in ROLE_LABELS ? tr(ROLE_LABELS[role as keyof typeof ROLE_LABELS]) : role);
   const [clients, setClients] = useState<ClientRow[]>([]);
@@ -343,6 +351,7 @@ export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend;
     if (!clientId || busy || !backend.connected || loadedFrom !== backend) return;
     setBusy(true);
     try {
+      onClientEnrollmentChanging?.(clientId);
       await backend.authorizeClient(
         clientId,
         newClientRole,
@@ -368,6 +377,7 @@ export function ClientsPanel({ backend, initialClientId }: { backend: UiBackend;
     if (busy || !backend.connected) return;
     setBusy(true);
     try {
+      onClientEnrollmentChanging?.(clientId);
       await backend.revokeClient(clientId, uiIdempotencyKey(`client-revoke-${clientId}`));
       setMessage(say("g3Adv.revoked", { id: clientId }));
       refresh();

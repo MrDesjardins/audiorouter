@@ -2408,7 +2408,12 @@ pub fn run_mcp_stdio(args: &[String]) -> Result<(), CliError> {
                 // One correlation ID per tool call: every backend request the
                 // tool makes carries it, and the activity record names it.
                 let request_id = audiorouter_protocol::diagnostics::new_correlation_id();
-                MCP_CORRELATION_ID.with(|current| *current.borrow_mut() = Some(request_id.clone()));
+                MCP_TOOL_CONTEXT.with(|current| {
+                    *current.borrow_mut() = Some((
+                        request_id.clone(),
+                        message["params"]["name"] == "list_sessions",
+                    ));
+                });
                 let response = mcp_tool_call(
                     &mut plane,
                     &client_id,
@@ -2416,7 +2421,7 @@ pub fn run_mcp_stdio(args: &[String]) -> Result<(), CliError> {
                     pipe_name.as_deref(),
                     &message,
                 );
-                MCP_CORRELATION_ID.with(|current| *current.borrow_mut() = None);
+                MCP_TOOL_CONTEXT.with(|current| *current.borrow_mut() = None);
                 log_mcp_tool_activity(&client_id, &message, &response, &request_id);
                 Some(response)
             }
@@ -2655,7 +2660,7 @@ fn mcp_listed_tools(advanced: bool) -> Value {
 thread_local! {
     /// Correlation ID of the MCP tool call this thread is serving, carried as
     /// `requestId` on each backend request it makes (P2-3).
-    static MCP_CORRELATION_ID: std::cell::RefCell<Option<String>> =
+    static MCP_TOOL_CONTEXT: std::cell::RefCell<Option<(String, bool)>> =
         const { std::cell::RefCell::new(None) };
 }
 
@@ -3649,16 +3654,20 @@ fn mcp_api_value(
         params,
     };
     if let Some(pipe_name) = pipe_name {
-        let request_id = MCP_CORRELATION_ID.with(|current| current.borrow().clone());
+        let context = MCP_TOOL_CONTEXT.with(|current| current.borrow().clone());
         let frame = audiorouter_protocol::encode_frame(
             &audiorouter_protocol::diagnostics::CorrelatedRequest::new(
                 &request,
-                request_id.as_deref(),
+                context.as_ref().map(|(request_id, _)| request_id.as_str()),
             ),
         )
         .map_err(|error| format!("cannot encode backend request: {error}"))?;
-        let frame = audiorouter_transport::enrolled_client_frame(client_id, &frame)
-            .map_err(|_| "cannot authenticate backend client".to_owned())?;
+        let frame = if method == "sessions.list" && context.is_some_and(|(_, list)| list) {
+            audiorouter_transport::mcp_list_sessions_frame(client_id, &frame)
+        } else {
+            audiorouter_transport::enrolled_client_frame(client_id, &frame)
+        }
+        .map_err(|_| "cannot authenticate backend client".to_owned())?;
         let response = audiorouter_transport::round_trip(pipe_name, &frame)
             .map_err(|error| format!("backend pipe request failed: {error}"))?;
         return audiorouter_protocol::decode_frame::<Value>(&response)

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useState, type ComponentProps } from "react";
 import { Workbench, type WorkbenchTab } from "./Workbench";
@@ -266,92 +266,101 @@ it("never turns stale or unrelated activity into a local preflight success", () 
   expect(screen.getAllByText(/permissionDenied/).length).toBeGreaterThan(0);
 });
 
-it("arms a fresh exact-client list_sessions check before showing verified", async () => {
-  const base = {
-    ...props,
-    tab: "mcp" as const,
-    connected: true,
-    mcpSetupInfo: {
-      cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
-      cliAvailable: true,
-      databasePath: "C:\\AudioRouter\\main.sqlite",
-      pipeName: "\\\\.\\pipe\\audiorouter-control",
-      transport: "local named pipe",
-    },
-    mcpClients: [{ clientId: "audiorouter-local", role: "observer" as const, revoked: false, allowRecording: false }],
-  };
-  const stale = {
-    timeUnixMs: Date.now(),
-    clientId: "audiorouter-local",
-    tool: "list_sessions",
-    argumentFields: [],
-    outcome: "ok",
-    errorKind: null,
-  };
-  const view = render(<Workbench {...base} mcpActivity={[stale]} />);
-  expect(screen.queryByText(/fresh list_sessions request/)).toBeNull();
+const verificationProps = {
+  ...props,
+  tab: "mcp" as const,
+  connected: true,
+  mcpSetupInfo: {
+    cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
+    cliAvailable: true,
+    databasePath: "C:\\AudioRouter\\main.sqlite",
+    pipeName: "\\\\.\\pipe\\audiorouter-control",
+    transport: "local named pipe",
+  },
+  mcpClients: [{ clientId: "audiorouter-local", role: "observer" as const, revoked: false, allowRecording: false }],
+};
 
-  fireEvent.click(screen.getByRole("button", { name: "Verify assistant connection" }));
-  expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
-
-  view.rerender(
-    <Workbench
-      {...base}
-      mcpActivity={[
-        { ...stale, timeUnixMs: Date.now() - 60_000 },
-        { ...stale, timeUnixMs: Date.now() + 1, tool: "describe_capabilities" },
-        { ...stale, timeUnixMs: Date.now() + 2, clientId: "audiorouter-other" },
-        { ...stale, timeUnixMs: Date.now() + 3, outcome: "error" },
-      ]}
-    />,
-  );
-  expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
-
-  view.rerender(<Workbench {...base} mcpActivity={[stale, { ...stale, timeUnixMs: Date.now() + 10 }]} />);
-  await waitFor(() => expect(screen.getByText(/fresh list_sessions request/)).toBeTruthy());
-
-  view.rerender(
-    <Workbench
-      {...base}
-      mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: true, allowRecording: false }]}
-      mcpActivity={[stale, { ...stale, timeUnixMs: Date.now() + 10 }]}
-    />,
-  );
-  await waitFor(() => expect(screen.getByText(/Authorize it again under Client permissions/)).toBeTruthy());
+it("ignores a fresh same-client log entry and gives the backend's live grant precedence over stale inventory", async () => {
+  vi.useFakeTimers();
+  const invoke = vi
+    .fn()
+    .mockResolvedValueOnce({ status: "armed", attempt: "fixture" })
+    .mockResolvedValueOnce({ status: "armed" })
+    .mockResolvedValueOnce({ status: "revoked" });
+  window.__TAURI_INTERNALS__ = { invoke };
+  try {
+    const view = render(<Workbench {...verificationProps} />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Verify assistant connection" })));
+    expect(invoke).toHaveBeenCalledWith("mcp_local_verification", { clientId: "audiorouter-local" });
+    expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
+    view.rerender(
+      <Workbench
+        {...verificationProps}
+        mcpActivity={[
+          {
+            timeUnixMs: Date.now() + 1,
+            clientId: "audiorouter-local",
+            tool: "list_sessions",
+            argumentFields: [],
+            outcome: "ok",
+            errorKind: null,
+          },
+        ]}
+      />,
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(invoke).toHaveBeenLastCalledWith("mcp_local_verification", {
+      clientId: "audiorouter-local",
+      attempt: "fixture",
+    });
+    expect(screen.queryByText(/fresh list_sessions request/)).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText(/Authorize it again under Client permissions/)).toBeTruthy();
+    expect(screen.queryByText(/fresh list_sessions request/)).toBeNull();
+  } finally {
+    delete window.__TAURI_INTERNALS__;
+    vi.useRealTimers();
+  }
 });
 
-it("does not verify a revoked client and resets the check when the name changes", async () => {
-  const base = {
-    ...props,
-    tab: "mcp" as const,
-    connected: true,
-    mcpSetupInfo: {
-      cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
-      cliAvailable: true,
-      databasePath: "C:\\AudioRouter\\main.sqlite",
-      pipeName: "\\\\.\\pipe\\audiorouter-control",
-      transport: "local named pipe",
-    },
-    mcpActivity: [],
-  };
-  const view = render(
-    <Workbench
-      {...base}
-      mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: false, allowRecording: false }]}
-    />,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Verify assistant connection" }));
-  expect(screen.getByText(/Waiting for audiorouter-local/)).toBeTruthy();
-
-  view.rerender(
-    <Workbench
-      {...base}
-      mcpClients={[{ clientId: "audiorouter-local", role: "observer", revoked: true, allowRecording: false }]}
-    />,
-  );
-  await waitFor(() => expect(screen.getByText(/Authorize it again under Client permissions/)).toBeTruthy());
-
-  const name = screen.getByRole("textbox", { name: "Assistant client ID" });
-  fireEvent.change(name, { target: { value: "my-agent" } });
-  expect(screen.getByText(/Not verifying/)).toBeTruthy();
-});
+it.each(["name", "epoch", "enrollment"] as const)(
+  "discards a delayed verified reply after changing the %s",
+  async (change) => {
+    vi.useFakeTimers();
+    let resolvePoll!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      resolvePoll = resolve;
+    });
+    const invoke = vi.fn().mockResolvedValueOnce({ status: "armed", attempt: "fixture" }).mockReturnValueOnce(pending);
+    window.__TAURI_INTERNALS__ = { invoke };
+    try {
+      const view = render(
+        <Workbench
+          {...verificationProps}
+          backendEpoch={1}
+          clientsPanel={(_, invalidate) => (
+            <button onClick={() => invalidate?.("audiorouter-local")}>Revoke fixture</button>
+          )}
+        />,
+      );
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Verify assistant connection" })));
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(invoke).toHaveBeenCalledTimes(2);
+      if (change === "name") {
+        fireEvent.change(screen.getByRole("textbox", { name: "Assistant client ID" }), {
+          target: { value: "my-agent" },
+        });
+      } else if (change === "epoch") {
+        view.rerender(<Workbench {...verificationProps} backendEpoch={2} />);
+      } else {
+        fireEvent.click(screen.getByText("Revoke fixture"));
+      }
+      await act(async () => resolvePoll({ status: "verified" }));
+      expect(screen.getByText(/Not verifying/)).toBeTruthy();
+      expect(screen.queryByText(/fresh list_sessions request/)).toBeNull();
+    } finally {
+      delete window.__TAURI_INTERNALS__;
+      vi.useRealTimers();
+    }
+  },
+);

@@ -15,8 +15,9 @@ requests made by the chosen assistant. Generic remote MCP remains deferred.
 ## Integration and verification
 
 1. Integrate the three local commits on `feature/mcp-discovery-and-setup`.
-   The [website](mcp-discovery-website-2026-12-06.md) and
-   [assistant skill](mcp-discovery-skill-2026-12-06.md) are integrated.
+   The [website](mcp-discovery-website-2026-12-06.md),
+   [assistant skill](mcp-discovery-skill-2026-12-06.md), and
+   [desktop flow](mcp-discovery-desktop-2026-12-06.md) are integrated.
 2. Check that the skill, desktop labels, supported client paths and public
    guide agree. Review the combined diff for functional and authorization bugs.
 3. Run applicable UI, shell, contract, packaging and documentation checks.
@@ -27,8 +28,48 @@ requests made by the chosen assistant. Generic remote MCP remains deferred.
 The website slice independently passed all 25 site unit tests and documentation
 acceptance (371 Markdown files, 2,214 local links) on Windows.
 
+Independent GPT reviews also found stale role/recording defaults when switching
+or revoking an identity, unlaunchable leading-hyphen and PowerShell names, and
+missing first-run device-consent and released-version instructions. The form
+now reloads before allowing submission, resets drafts when identities change
+or grants are revoked, and the guide explains the existing window-only device
+consent prerequisite and 0.0.37 fallback. Scoped UI regressions passed.
+
+The HTTP invalid-input parity test passes on both the website-only baseline
+and the integration branch with a 220-second command budget (130 seconds each).
+The existing Vite runner notice is pinned to the current build configuration;
+loader migration needs separate build qualification. The Claude validator's
+icon warning only applies to directory submissions; this is a local plugin.
+Three-theme Edge captures and geometry checks passed; the model could not
+inspect the screenshot images directly.
+
+### Review findings 2–3: backend-owned verification (AUTO-13, SEC-04, UI-17)
+
+The profile-wide MCP log can contain successful reads from a different pipe or
+database. A separate permissions poll can also lag revocation. Arm one bounded
+attempt on the desktop's current authenticated pipe and count only successful
+`list_sessions` dispatch there. Read its receipt and live grant together on the
+backend; keep diagnostics independent and ignore superseded UI responses. No
+public API changes or migration. Verify on disposable Windows pipes/databases
+with the real stdio CLI and exercise the Workbench action and status states.
+Rollback: revert the desktop verification changes with their matching sidecar.
+
+Windows checks passed: six real CLI stdio/pipe tests and three security tests
+with disposable AppData; the new two-backend regression covered a fresh read
+on the wrong pipe, a superseded ticket, and revocation before polling a valid
+receipt. The Workbench regressions discard delayed replies across client,
+backend-epoch, and enrollment changes. Edge passed stable status height and
+three-theme capture (`target/mcp-verification-edge/`). The current custom-protocol
+shell also passed the real Verify click, separate default stdio `list_sessions`,
+and receipt invalidation after backend revocation in isolated storage and WebView2
+(`target/mcp-native-verify-92ZlLa/`; backend log had no errors). No vendor
+conversation was exercised. Workspace and shell Clippy, format checks, focused
+UI tests, lint, typecheck, locale validation, and contract drift passed.
+Parent rerun from the integration checkout: six CLI stdio and three security
+tests, 202 shell tests (5 ignored), 1,304 UI tests, both Clippy and Rust format
+checks, UI lint/format/typecheck, contract drift and docs acceptance passed.
+
 Rollback: revert the feature commits together. Users can revoke the specific
 client grant and remove the client-specific setup without touching other grants.
 
-Next: integrate the desktop commit after its workstream qualifies, then review
-all three together.
+Next: final integration review, then the single approved PR.

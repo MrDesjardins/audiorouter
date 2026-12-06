@@ -64,7 +64,10 @@ action grants Observer only and does not change an existing higher role.
   only a successful `list_sessions` from that exact client after the arm time,
   while the client is still authorized. A `describe_capabilities` preflight,
   stale activity, another client, another tool, a failed request or a revoked
-  grant never shows verified. Verification proves receipt of a fresh read; it
+  grant never shows verified. Only a fresh read received by this window's
+  backend counts; Recent MCP activity is a separate diagnostic. Use the CLI
+  from the same AudioRouter installation so it can report the read correctly.
+  Verification proves receipt of a fresh read; it
   does not attest the vendor identity, conversation state or ongoing
   connectivity.
 

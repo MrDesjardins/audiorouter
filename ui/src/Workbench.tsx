@@ -293,11 +293,11 @@ const LOCAL_CHECK_KEYS: Record<LocalCheckState, MessageKey> = {
   revoked: "g6.wbCheckRevoked",
 };
 
-type VerifyOutcome = "idle" | "armed" | "verified" | "timeout" | "revoked" | "unauthorized" | "offline";
-const VERIFY_WINDOW_MS = 120_000;
+type VerifyOutcome = "idle" | "arming" | "armed" | "verified" | "timeout" | "revoked" | "unauthorized" | "offline";
 
 const VERIFY_KEYS: Record<VerifyOutcome, MessageKey> = {
   idle: "g6.wbVerifyIdle",
+  arming: "g6.wbChecking",
   armed: "g6.wbVerifyArmed",
   verified: "g6.wbVerifyOk",
   timeout: "g6.wbVerifyTimeout",
@@ -305,6 +305,107 @@ const VERIFY_KEYS: Record<VerifyOutcome, MessageKey> = {
   unauthorized: "g6.wbVerifyUnauthorized",
   offline: "g6.wbVerifyOffline",
 };
+
+function verificationReply(value: unknown): { status?: unknown; attempt?: unknown } | null {
+  return value !== null && typeof value === "object" ? value : null;
+}
+
+/** Remounted when the assistant, client or backend identity changes. Receipt
+ * and grant come from one backend read; the activity and role panels only
+ * provide diagnostics and setup guidance. */
+function McpConnectionVerification({ clientId, canStart }: { clientId: string; canStart: boolean }) {
+  const tr = useMessages();
+  const [outcome, setOutcome] = useState<VerifyOutcome>("idle");
+  const [attempt, setAttempt] = useState<string | null>(null);
+  const request = useRef(0);
+
+  useEffect(() => {
+    if (!attempt) return;
+    let active = true;
+    const generation = request.current;
+    const isCurrent = () => active && generation === request.current;
+    let timer: number;
+    const poll = async () => {
+      try {
+        const reply = verificationReply(
+          await window.__TAURI_INTERNALS__?.invoke?.("mcp_local_verification", { clientId, attempt }),
+        );
+        if (!isCurrent()) return;
+        switch (reply?.status) {
+          case "armed":
+          case "verified":
+            setOutcome(reply.status);
+            timer = window.setTimeout(() => void poll(), 1000);
+            return;
+          case "timeout":
+          case "revoked":
+          case "unauthorized":
+            setOutcome(reply.status);
+            break;
+          case "reset":
+            setOutcome("idle");
+            break;
+          default:
+            setOutcome("offline");
+        }
+      } catch {
+        if (!isCurrent()) return;
+        setOutcome("offline");
+      }
+      setAttempt(null);
+    };
+    timer = window.setTimeout(() => void poll(), 1000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [attempt, clientId]);
+
+  useLayoutEffect(() => {
+    return () => {
+      request.current += 1;
+    };
+  }, []);
+  const start = () => {
+    const invoke = window.__TAURI_INTERNALS__?.invoke;
+    if (!invoke) {
+      setOutcome("offline");
+      return;
+    }
+    const generation = ++request.current;
+    setAttempt(null);
+    setOutcome("arming");
+    void invoke("mcp_local_verification", { clientId }).then(
+      (value) => {
+        if (generation !== request.current) return;
+        const reply = verificationReply(value);
+        if (reply?.status === "armed" && typeof reply.attempt === "string") {
+          setAttempt(reply.attempt);
+          setOutcome("armed");
+        } else {
+          setOutcome(reply?.status === "revoked" || reply?.status === "unauthorized" ? reply.status : "offline");
+        }
+      },
+      () => {
+        if (generation === request.current) setOutcome("offline");
+      },
+    );
+  };
+  const running = outcome === "arming" || outcome === "armed";
+  return (
+    <li>
+      <h3>{tr("g6.wbVerifyTitle")}</h3>
+      <p>{tr("g6.wbVerifyHelp")}</p>
+      <button type="button" className="secondary" disabled={running || !canStart} onClick={start}>
+        {running ? tr("g6.wbChecking") : tr("g6.wbVerifyButton")}
+      </button>
+      <div className="mcp-verify-status" role="status" aria-live="polite">
+        {outcome === "armed" ? tr("g6.wbVerifyArmed", { id: clientId }) : tr(VERIFY_KEYS[outcome])}
+      </div>
+      <p className="muted">{tr("g6.wbVerifyScope")}</p>
+    </li>
+  );
+}
 
 /** Connection names are rejected with a stable code; map it to one UI state. */
 function localCheckFromError(error: unknown): LocalCheckState {
@@ -345,6 +446,7 @@ export function Workbench({
   onTab,
   tools,
   connected,
+  backendEpoch,
   onAdd,
   onAddCable,
   onApplicationPicker,
@@ -392,6 +494,7 @@ export function Workbench({
   onTab: (tab: WorkbenchTab) => void;
   tools: LibraryEntry[];
   connected: boolean;
+  backendEpoch?: number;
   onAdd: (kind: NonNullable<LibraryEntry["kind"]>, options?: { focus?: boolean }) => void;
   /** Adds a cable source or destination on its default cable. */
   onAddCable?: (direction: "renderSource" | "captureSink") => void;
@@ -429,7 +532,7 @@ export function Workbench({
   onMcpTunnelDisconnect: () => Promise<void>;
   onMcpTunnelForget: () => Promise<void>;
   onExportCoworkPlugin?: () => Promise<string>;
-  clientsPanel: (initialClientId?: string) => ReactNode;
+  clientsPanel: (initialClientId?: string, onClientEnrollmentChanging?: (clientId: string) => void) => ReactNode;
   statusContent: ReactNode;
   statusHasProblem?: boolean;
   virtualCablesContent: ReactNode;
@@ -502,8 +605,7 @@ export function Workbench({
   const mcpClientId = mcpClientName.trim();
   const [localCheck, setLocalCheck] = useState<LocalCheckState>("idle");
   const localCheckRequest = useRef(0);
-  const [verifyArm, setVerifyArm] = useState<{ clientId: string; at: number } | null>(null);
-  const [verifyOutcome, setVerifyOutcome] = useState<VerifyOutcome>("idle");
+  const [verificationGeneration, setVerificationGeneration] = useState(0);
   const [copyMessage, setCopyMessage] = useState("");
   const [coworkBusy, setCoworkBusy] = useState(false);
   const [coworkMessage, setCoworkMessage] = useState("");
@@ -553,16 +655,12 @@ export function Workbench({
               ? "revoked"
               : "unauthorized"
             : localCheck;
-  const verifyForCurrent = verifyArm?.clientId === mcpClientId ? verifyArm : null;
-  const verifyState: VerifyOutcome = verifyForCurrent ? verifyOutcome : "idle";
   const selectionKey = `${mcpConnectionPath}:${localAssistant}:${mcpClientId}`;
   const previousSelection = useRef(selectionKey);
   useEffect(() => {
     if (previousSelection.current === selectionKey) return;
     previousSelection.current = selectionKey;
     localCheckRequest.current += 1;
-    setVerifyArm(null);
-    setVerifyOutcome("idle");
     setLocalCheck("idle");
     setCopyMessage("");
   }, [selectionKey]);
@@ -571,38 +669,6 @@ export function Workbench({
     localCheckRequest.current += 1;
     setLocalCheck("idle");
   }, [connected, localClientRole]);
-  useEffect(() => {
-    if (!verifyArm || (verifyOutcome !== "armed" && verifyOutcome !== "verified")) return;
-    if (!connected) {
-      setVerifyOutcome("offline");
-      return;
-    }
-    const client = mcpClients.find((entry) => entry.clientId === verifyArm.clientId);
-    if (!client || client.revoked) {
-      setVerifyOutcome(client ? "revoked" : "unauthorized");
-      return;
-    }
-    if (verifyOutcome !== "armed") return;
-    const seen = mcpActivity.some(
-      (entry) =>
-        entry.clientId === verifyArm.clientId &&
-        entry.tool === "list_sessions" &&
-        entry.outcome === "ok" &&
-        entry.timeUnixMs > verifyArm.at &&
-        entry.timeUnixMs <= verifyArm.at + VERIFY_WINDOW_MS,
-    );
-    if (seen) setVerifyOutcome("verified");
-  }, [verifyArm, verifyOutcome, connected, mcpClients, mcpActivity]);
-  useEffect(() => {
-    if (!verifyArm || verifyOutcome !== "armed") return;
-    const timer = window.setTimeout(
-      () => {
-        setVerifyOutcome((current) => (current === "armed" ? "timeout" : current));
-      },
-      Math.max(0, verifyArm.at + VERIFY_WINDOW_MS - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [verifyArm, verifyOutcome]);
   const checkLocalAccess = () => {
     if (nameProblem || !mcpSetupInfo?.cliAvailable || !connected || !localClientRole) return;
     const invoke = window.__TAURI_INTERNALS__?.invoke;
@@ -619,20 +685,6 @@ export function Workbench({
       () => finish("ok"),
       (error: unknown) => finish(localCheckFromError(error)),
     );
-  };
-  const startVerify = () => {
-    if (!connected) {
-      setVerifyArm(null);
-      setVerifyOutcome("offline");
-      return;
-    }
-    if (!localClientRole) {
-      setVerifyArm(null);
-      setVerifyOutcome(localClient?.revoked ? "revoked" : "unauthorized");
-      return;
-    }
-    setVerifyArm({ clientId: mcpClientId, at: Date.now() });
-    setVerifyOutcome("armed");
   };
   const openClientPermissions = (event: React.MouseEvent<HTMLButtonElement>) => {
     const panel = event.currentTarget
@@ -1505,24 +1557,20 @@ export function Workbench({
                       </p>
                     )}
                   </li>
-                  <li>
-                    <h3>{tr("g6.wbVerifyTitle")}</h3>
-                    <p>{tr("g6.wbVerifyHelp")}</p>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={verifyState === "armed" || !localClientRole || !connected || Boolean(nameProblem)}
-                      onClick={startVerify}
-                    >
-                      {verifyState === "armed" ? tr("g6.wbChecking") : tr("g6.wbVerifyButton")}
-                    </button>
-                    <div className="mcp-verify-status" role="status" aria-live="polite">
-                      {verifyState === "armed" && verifyForCurrent
-                        ? tr("g6.wbVerifyArmed", { id: verifyForCurrent.clientId })
-                        : tr(VERIFY_KEYS[verifyState])}
-                    </div>
-                    <p className="muted">{tr("g6.wbVerifyScope")}</p>
-                  </li>
+                  <McpConnectionVerification
+                    key={JSON.stringify([
+                      localAssistant,
+                      mcpClientId,
+                      connected,
+                      backendEpoch,
+                      cli,
+                      db,
+                      pipe,
+                      verificationGeneration,
+                    ])}
+                    clientId={mcpClientId}
+                    canStart={Boolean(localClientRole && connected && mcpSetupInfo?.cliAvailable && !nameProblem)}
+                  />
                 </ol>
                 <p className="mcp-copy-message" role="status">
                   {copyMessage || tr("g6.wbCopyPrompt")}
@@ -1537,7 +1585,9 @@ export function Workbench({
             >
               <summary>{tr("g6.wbPermissions")}</summary>
               <p className="muted">{tr("g6.wbPermissionsHelp")}</p>
-              {clientsPanel(selectedMcpClientId)}
+              {clientsPanel(selectedMcpClientId, (clientId) => {
+                if (clientId === mcpClientId) setVerificationGeneration((generation) => generation + 1);
+              })}
             </details>
 
             <details className="mcp-secondary-section">

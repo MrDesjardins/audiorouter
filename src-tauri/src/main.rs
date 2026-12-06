@@ -1971,6 +1971,24 @@ fn run_local_mcp_access_check(
     mcp_tunnel::check_local_access_for_client(cli, database, pipe, client_id)
 }
 
+/// Arms or reads the exact attempt on this window's backend. There is no
+/// executable, address or database argument from the WebView.
+#[cfg(windows)]
+#[tauri::command]
+async fn mcp_local_verification(
+    state: State<'_, ShellState>,
+    client_id: String,
+    attempt: Option<String>,
+) -> Result<audiorouter_control::McpVerificationReply, String> {
+    let pipe = state.pipe_name.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        audiorouter_transport::desktop_mcp_verification(&pipe, &client_id, attempt.as_deref())
+    })
+    .await
+    .map_err(|_| "offline")?
+    .map_err(|_| "offline".into())
+}
+
 #[cfg(all(test, windows))]
 #[test]
 #[ignore = "Uses the explicitly supplied built CLI and an isolated Windows pipe/database"]
@@ -3098,6 +3116,7 @@ fn main() {
             install_streamdeck_plugin,
             mcp_setup_info,
             mcp_check_local_access,
+            mcp_local_verification,
             mcp_export_cowork_plugin,
             mcp_tunnel_status,
             mcp_tunnel_configure,
