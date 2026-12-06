@@ -4158,3 +4158,51 @@ fn sidechain_parameter_events_are_sent_once_per_change_and_after_restart() {
     assert_eq!(run(4), 0.0, "the changed template is not repeated");
     assert!(loop_owner.stop());
 }
+
+#[cfg(feature = "test-fixtures")]
+#[test]
+fn multi_bus_result_requires_matching_quantum_identity() {
+    let layout = WorkerAudioBusLayout::new(&[2, 1], &[2]).unwrap();
+    let identity = PluginIdentity {
+        path: PathBuf::from("effect.vst3"),
+        binary_path: PathBuf::from("effect.vst3"),
+        format: PluginFormat::Vst3,
+        architecture: PeArchitecture::X64,
+        file_bytes: 1,
+        sha256: "9".repeat(64),
+        metadata: Default::default(),
+    };
+    let spawn = |mode: Option<&str>| {
+        SupervisedWorkerProcess::spawn_multi_bus_fixture_mode(
+            fixture_worker_path(),
+            &identity,
+            &layout,
+            mode,
+            Instant::now(),
+        )
+        .expect("spawn multi-bus fixture")
+    };
+    let deadline = worker_clock_tick().saturating_add(10_000);
+    let main = WorkerFrame::new(21, deadline, 2, vec![0.1; 8]).unwrap();
+    let sidechain = WorkerFrame::new(21, deadline, 1, vec![0.2; 4]).unwrap();
+    let frames = layout.input_frames(vec![main, sidechain]).unwrap();
+
+    let mut stale = spawn(Some("stale-identity"));
+    let error = stale
+        .process_buses(frames.clone(), Vec::new(), Instant::now())
+        .expect_err("a stale result identity must be refused");
+    assert!(
+        matches!(error, WorkerProcessError::Protocol(_)),
+        "{error:?}"
+    );
+    let _ = stale.shutdown();
+
+    let mut good = spawn(None);
+    let processed = good
+        .process_buses(frames, Vec::new(), Instant::now())
+        .expect("a well-formed asymmetric result still publishes");
+    assert_eq!(processed.sequence(), 21);
+    assert_eq!(processed.deadline_tick(), deadline);
+    assert_eq!(processed.frames().len(), 1);
+    assert!(good.shutdown().unwrap().success());
+}

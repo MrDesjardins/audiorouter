@@ -93,8 +93,8 @@ BE-014 remain todo. Status: partial.
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
 Status snapshot without the DSP gate (BE-002), the one-live-input Input
-Switch (BE-019) and sidechain template suppression (BE-018) are done; the
-multi-bus result identity (BE-026) remains todo. Status: partial.
+Switch (BE-019), sidechain template suppression (BE-018) and multi-bus result
+identity (BE-026) are done. Status: done.
 
 ### Batch 7 — Live worker publication and native bindings
 (BE-003, BE-004, BE-017, BE-020, BE-022, BE-025)
@@ -156,6 +156,15 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-026: `WorkerProcess::process_buses` captures the submitted
+  sequence, deadline tick and frame count, then rejects a `ProcessedBuses`
+  reply whose identity differs even when the layout and per-frame shapes are
+  internally consistent. A test-only `stale-identity` multi-bus fixture bumps
+  the sequence; `multi_bus_result_requires_matching_quantum_identity` asserts
+  the protocol refusal and that a well-formed asymmetric result still
+  publishes. Existing `typed_multi_bus_worker_preserves_main_output_for_asymmetric_layout`
+  and the BE-018 test pass; plugin-host Clippy clean.
 
 - 2026-12-05 BE-018: `run_supervised_bus_worker` now remembers the last
   parameter template it sent to the current worker generation, sends the

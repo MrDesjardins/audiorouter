@@ -7023,7 +7023,7 @@ impl WorkerProcess {
         mode: Option<&str>,
     ) -> Result<Self, WorkerProcessError> {
         if let Some(mode) = mode {
-            if !matches!(mode, "hang" | "echo-parameters") {
+            if !matches!(mode, "hang" | "echo-parameters" | "stale-identity") {
                 return Err(WorkerProcessError::Protocol(
                     "invalid multi-bus worker fixture mode".into(),
                 ));
@@ -7783,6 +7783,8 @@ impl WorkerProcess {
             WorkerProcessError::Protocol("multi-bus transport was not configured".into())
         })?;
         let deadline_tick = frames.deadline_tick();
+        let submitted_sequence = frames.sequence();
+        let submitted_frames = frames.frame_count();
         let inputs = layout
             .input_frames(frames.frames().to_vec())
             .map_err(|error| {
@@ -7801,9 +7803,20 @@ impl WorkerProcess {
             WorkerMessage::ProcessedBuses {
                 layout: actual_layout,
                 frames,
-            } if actual_layout == layout => layout.output_frames(frames).map_err(|error| {
-                WorkerProcessError::Protocol(format!("output buses rejected: {error:?}"))
-            }),
+            } if actual_layout == layout => {
+                let result = layout.output_frames(frames).map_err(|error| {
+                    WorkerProcessError::Protocol(format!("output buses rejected: {error:?}"))
+                })?;
+                if result.sequence() != submitted_sequence
+                    || result.deadline_tick() != deadline_tick
+                    || result.frame_count() != submitted_frames
+                {
+                    return Err(WorkerProcessError::Protocol(
+                        "multi-bus result identity did not match the submitted quantum".into(),
+                    ));
+                }
+                Ok(result)
+            }
             WorkerMessage::Failure { code } => Err(WorkerProcessError::Protocol(code)),
             _ => Err(WorkerProcessError::Protocol(
                 "unexpected multi-bus process response".into(),

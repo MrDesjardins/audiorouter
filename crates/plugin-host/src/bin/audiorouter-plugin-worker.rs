@@ -955,6 +955,12 @@ fn run_multi_bus(
                         }
                     }
                 }
+                #[cfg(feature = "test-fixtures")]
+                if _fixture_mode == Some("stale-identity") {
+                    if let Some(frame) = output_frames.first_mut() {
+                        frame.sequence = frame.sequence.saturating_add(1);
+                    }
+                }
                 let output_frames = layout
                     .output_frames(output_frames)
                     .map_err(|error| format!("multi-bus output rejected: {error:?}"))?;
@@ -1060,6 +1066,7 @@ fn parse_arguments() -> Result<WorkerArguments, String> {
                             | "latency"
                             | "latency-steps"
                             | "echo-parameters"
+                            | "stale-identity"
                             | "slow-load"
                             | "state-refused"
                     ) {
