@@ -626,3 +626,147 @@ fn every_generator_meters_its_own_sound_before_the_next_tool() {
         );
     }
 }
+
+fn input_switch(id: &str, selected: &str) -> Node {
+    let mut node = plain(
+        id,
+        NodeKind::InputSwitch,
+        vec![
+            port("a", PortDirection::Input),
+            port("b", PortDirection::Input),
+            port("out", PortDirection::Output),
+        ],
+    );
+    node.parameters = serde_json::from_value(json!({ "selected": selected })).unwrap();
+    node
+}
+
+fn edge_to(source: &str, destination: &str, destination_port: &str, enabled: bool) -> Edge {
+    Edge {
+        id: EntityId::new(format!("{source}->{destination}:{destination_port}")),
+        source_node: EntityId::new(source),
+        source_port: "out".into(),
+        destination_node: EntityId::new(destination),
+        destination_port: destination_port.into(),
+        matrix: vec![1.0, 0.0, 0.0, 1.0],
+        enabled,
+    }
+}
+
+fn route_peak(session: &Session, label: &str) -> f32 {
+    let set = compile(session).unwrap_or_else(|error| panic!("{label}: {error}"));
+    start_generators(&set, session, label);
+    let mut peak = 0.0_f32;
+    for quantum in 0..4 {
+        for path in set.paths() {
+            let outputs = process_quantum(path, &format!("{label}: quantum {quantum}"));
+            peak = peak.max(output_peak(&outputs));
+        }
+    }
+    peak
+}
+
+fn output_peak(outputs: &[AudioBlock]) -> f32 {
+    outputs
+        .iter()
+        .flat_map(|block| block.channel(0).unwrap().iter())
+        .fold(0.0, |peak, sample| peak.max(sample.abs()))
+}
+
+#[test]
+fn input_switch_accepts_one_live_side_in_direct_and_connected_layouts() {
+    // One wired side, selected: the remaining side must play.
+    for (selected, wired) in [("a", "a"), ("b", "b")] {
+        let label = format!("direct one {wired} -> {selected}");
+        let peak = route_peak(
+            &session(
+                &label,
+                vec![
+                    source_node("a", NodeKind::TestSignal),
+                    source_node("b", NodeKind::TestSignal),
+                    input_switch("switch", selected),
+                    output("out-1"),
+                ],
+                vec![
+                    edge_to(wired, "switch", wired, true),
+                    edge("switch", "out-1"),
+                ],
+            ),
+            &label,
+        );
+        assert!(
+            peak > 0.01,
+            "{label}: the available side is silent ({peak})"
+        );
+    }
+
+    // Both wired but one disabled, selected to the live side.
+    let label = "direct both wired, b disabled, selected a";
+    let peak = route_peak(
+        &session(
+            label,
+            vec![
+                source_node("a", NodeKind::TestSignal),
+                source_node("b", NodeKind::TestSignal),
+                input_switch("switch", "a"),
+                output("out-1"),
+            ],
+            vec![
+                edge_to("a", "switch", "a", true),
+                edge_to("b", "switch", "b", false),
+                edge("switch", "out-1"),
+            ],
+        ),
+        label,
+    );
+    assert!(peak > 0.01, "{label}: the live side is silent ({peak})");
+
+    // Selecting the missing side is silent rather than a refusal.
+    let label = "direct one a, selected b";
+    let peak = route_peak(
+        &session(
+            label,
+            vec![
+                source_node("a", NodeKind::TestSignal),
+                input_switch("switch", "b"),
+                output("out-1"),
+            ],
+            vec![edge_to("a", "switch", "a", true), edge("switch", "out-1")],
+        ),
+        label,
+    );
+    assert!(
+        peak < 1e-6,
+        "{label}: the missing side leaked audio ({peak})"
+    );
+
+    // The same one-side switch feeds a connected Mixer next to an unrelated
+    // source; the other source still reaches the output when the switch side
+    // is missing.
+    for (selected, minimum) in [("a", 0.01_f32), ("b", 0.01_f32)] {
+        let label = format!("connected mixer, one a, selected {selected}");
+        let peak = route_peak(
+            &session(
+                &label,
+                vec![
+                    source_node("a", NodeKind::TestSignal),
+                    source_node("other", NodeKind::TestSignal),
+                    input_switch("switch", selected),
+                    mixer("mix-1"),
+                    output("out-1"),
+                ],
+                vec![
+                    edge_to("a", "switch", "a", true),
+                    edge("switch", "mix-1"),
+                    edge("other", "mix-1"),
+                    edge("mix-1", "out-1"),
+                ],
+            ),
+            &label,
+        );
+        assert!(
+            peak > minimum,
+            "{label}: the unrelated input vanished ({peak})"
+        );
+    }
+}

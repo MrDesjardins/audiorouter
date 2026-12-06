@@ -7884,9 +7884,7 @@ fn compile_mixer_entry<'s>(
         .iter()
         .filter(|edge| edge.enabled && edge.source_node == mixer.id)
         .collect::<Vec<_>>();
-    if incoming.is_empty()
-        || incoming.len() > MAX_MIXER_INPUTS
-        || (is_switch && incoming.len() != 2)
+    if incoming.is_empty() || incoming.len() > MAX_MIXER_INPUTS || (is_switch && incoming.len() > 2)
     {
         return Err(GraphCompileError::UnsupportedTopology);
     }

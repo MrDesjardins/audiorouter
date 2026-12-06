@@ -286,9 +286,20 @@ pub(super) fn compile(
             }
             let is_switch = node.kind == NodeKind::InputSwitch;
             if is_switch
-                && (feeds.len() != 2
-                    || !feeds.iter().any(|edge| edge.destination_port == "a")
-                    || !feeds.iter().any(|edge| edge.destination_port == "b"))
+                && (feeds.len() > 2
+                    || !feeds
+                        .iter()
+                        .all(|edge| matches!(edge.destination_port.as_str(), "a" | "b"))
+                    || feeds
+                        .iter()
+                        .filter(|edge| edge.destination_port == "a")
+                        .count()
+                        > 1
+                    || feeds
+                        .iter()
+                        .filter(|edge| edge.destination_port == "b")
+                        .count()
+                        > 1)
             {
                 return Err(unsupported());
             }

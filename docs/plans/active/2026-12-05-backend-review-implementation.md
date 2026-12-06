@@ -92,9 +92,9 @@ BE-014 remain todo. Status: partial.
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
-Status snapshot without the DSP gate (BE-002) is done; sidechain template
-once per change, one-live-input Input Switch and multi-bus result identity
-remain todo. Status: partial.
+Status snapshot without the DSP gate (BE-002) and the one-live-input Input
+Switch (BE-019) are done; sidechain template once per change and multi-bus
+result identity remain todo. Status: partial.
 
 ### Batch 7 — Live worker publication and native bindings
 (BE-003, BE-004, BE-017, BE-020, BE-022, BE-025)
@@ -156,6 +156,17 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-019: both the direct mixer compiler and connected-mixer
+  compiler accept one or two Input Switch feeds, requiring only a/b port names
+  and at most one edge per side; `InputSwitchState` already maps each incoming
+  index by its own side bit, so a lone b stays b and a selected missing side is
+  silent. New
+  `input_switch_accepts_one_live_side_in_direct_and_connected_layouts` covers
+  one a, one b, both wired with one disabled, selecting the missing side, and
+  a downstream connected Mixer with an unrelated source. Full
+  `source_combinations` (7) and `tool_combinations` (6) passed; engine Clippy
+  clean.
 
 - 2026-12-05 BE-002: `TimeShiftTransport::status` reads the published
   paused/delay/buffered atomics with immutable sample-rate and capacity
