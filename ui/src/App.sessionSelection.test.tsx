@@ -594,6 +594,7 @@ describe("unsaved edits kept across a restart", () => {
 
   it("restores them on the real route, and Undo returns to the saved route", async () => {
     const { backend } = await backendWithSavedActiveSession();
+    backend.subscribe = vi.fn(async () => ({ backendEpoch: 1, events: [], nextSequence: 0 }));
     const saved = await backend.snapshot("main-session");
     const invoke = vi.fn(async (command: string) =>
       command === "get_ui_draft"
@@ -619,6 +620,7 @@ describe("unsaved edits kept across a restart", () => {
 
   it("an older recovery copy can only be applied or forgotten on its route", async () => {
     const { backend } = await backendWithSavedActiveSession();
+    backend.subscribe = vi.fn(async () => ({ backendEpoch: 1, events: [], nextSequence: 0 }));
     const saved = await backend.snapshot("main-session");
     const invoke = vi.fn(async (command: string, _args?: { draft: unknown }) =>
       command === "get_ui_draft"
@@ -693,6 +695,8 @@ describe("unsaved edits kept across a restart", () => {
     await waitFor(() =>
       expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("desktop-session"),
     );
+    await waitFor(() => expect(pending.get("main-session")?.length ?? 0).toBeGreaterThan(0));
+    await waitFor(() => expect(pending.get("desktop-session")?.length ?? 0).toBeGreaterThan(0));
     await act(async () => {
       for (const resolve of pending.get("desktop-session") ?? [])
         resolve([recording("b-row", "desktop-session", "B current take")]);

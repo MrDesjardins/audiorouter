@@ -166,7 +166,7 @@ Batch E first, then A; record results here after each batch.
 - `npm --prefix ui run typecheck` and `typecheck:all` — pass.
 - `npm --prefix ui run format:check` — pass.
 - `npm --prefix ui run lint` — pass, zero warnings.
-- `npm --prefix ui test` — 141 files, 1,286 tests pass.
+- `npm --prefix ui test` — 141 files, 1,287 tests pass.
 - Focused `host`, `draftRecovery`, `AudioFileNodeEditor`, `NetworkNodeEditor`,
   `ApiRequestBuilder`, `soundboardEditor`, `soundboardControls`,
   `useWorkspaceEvents`, `useNativeCounters`, `backend`,
