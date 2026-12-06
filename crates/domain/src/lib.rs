@@ -2730,11 +2730,18 @@ pub fn validate_session(session: &Session) -> Result<(), Vec<ValidationError>> {
         }
     }
     let mut edge_keys = HashSet::new();
+    let mut edge_ids = HashSet::new();
     let mut input_counts = HashMap::<(EntityId, String), usize>::new();
     let mut adjacency = HashMap::<EntityId, Vec<EntityId>>::new();
     for (index, edge) in session.edges.iter().enumerate() {
         let path = format!("edges[{index}]");
         validate_entity_id(&edge.id, format!("{path}.id"), &mut errors);
+        if !edge_ids.insert(edge.id.clone()) {
+            errors.push(ValidationError::DuplicateId {
+                path: format!("{path}.id"),
+                id: edge.id.as_str().into(),
+            });
+        }
         validate_entity_id(&edge.source_node, format!("{path}.sourceNode"), &mut errors);
         validate_entity_id(
             &edge.destination_node,
@@ -4020,6 +4027,25 @@ mod tests {
             nodes,
             edges,
         }
+    }
+
+    #[test]
+    fn duplicate_edge_ids_are_rejected_for_distinct_connections() {
+        let nodes = vec![
+            node("a", NodeKind::PhysicalInput, PortDirection::Output),
+            node("b", NodeKind::PhysicalOutput, PortDirection::Input),
+            node("c", NodeKind::PhysicalOutput, PortDirection::Input),
+        ];
+        let edges = vec![edge("same", "a", "b"), edge("same", "a", "c")];
+        let errors = validate_session(&session(nodes, edges)).expect_err("duplicate edge ID");
+        assert!(
+            errors.iter().any(|error| matches!(
+                error,
+                ValidationError::DuplicateId { path, id }
+                    if path == "edges[1].id" && id == "same"
+            )),
+            "{errors:?}"
+        );
     }
 
     #[test]

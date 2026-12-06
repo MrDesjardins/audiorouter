@@ -328,12 +328,20 @@ fn move_mixer_volume(session: &mut Session, target: &EntityId, old: &EntityId, n
     }
 }
 
-fn insert_on_edge(
+pub(crate) fn insert_on_edge(
     session: &mut Session,
     original: &Edge,
     inserted: &EntityId,
 ) -> Result<(), ControlError> {
-    session.edges.retain(|edge| edge.id != original.id);
+    // Legacy graphs may contain duplicate edge IDs. Remove only the exact
+    // connection being split, never another fan-out edge that shares the ID.
+    session.edges.retain(|edge| {
+        !(edge.id == original.id
+            && edge.source_node == original.source_node
+            && edge.source_port == original.source_port
+            && edge.destination_node == original.destination_node
+            && edge.destination_port == original.destination_port)
+    });
     let before = connect_ports(
         session,
         &original.source_node,

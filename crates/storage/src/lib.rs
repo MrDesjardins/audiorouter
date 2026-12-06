@@ -2,8 +2,8 @@
 
 use audiorouter_domain::{
     format_validation_errors, node_registry, validate_session, EntityId, Session,
-    VirtualBusRegistry, VirtualBusRouteRegistry, VirtualBusSnapshot, RECOVERY_CRASH_WINDOW_SECONDS,
-    RECOVERY_SAFE_MODE_CRASHES,
+    VirtualBusRegistry, VirtualBusRouteRegistry, VirtualBusSnapshot, MAX_ENTITY_ID_BYTES,
+    RECOVERY_CRASH_WINDOW_SECONDS, RECOVERY_SAFE_MODE_CRASHES,
 };
 use audiorouter_recording::RecorderCheckpoint;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
@@ -2441,6 +2441,37 @@ impl Storage {
         Ok(document)
     }
 
+    /// Older saved sessions may contain two different connections that share
+    /// an edge ID. Repair only the duplicate IDs, deterministically and with
+    /// collision checks, before validation; the first edge keeps its ID and
+    /// every endpoint, matrix and flag is preserved.
+    fn repair_duplicate_edge_ids(session: &mut Session) {
+        let mut used = HashSet::<EntityId>::new();
+        let mut suffix = 1_usize;
+        for edge in &mut session.edges {
+            if used.insert(edge.id.clone()) {
+                continue;
+            }
+            loop {
+                let suffix_text = format!("~{suffix}");
+                suffix += 1;
+                if suffix_text.len() >= MAX_ENTITY_ID_BYTES {
+                    break;
+                }
+                let keep = MAX_ENTITY_ID_BYTES - suffix_text.len();
+                let mut base = edge.id.as_str().chars().take(keep).collect::<String>();
+                if base.is_empty() {
+                    base.push('e');
+                }
+                let candidate = EntityId::new(format!("{base}{suffix_text}"));
+                if used.insert(candidate.clone()) {
+                    edge.id = candidate;
+                    break;
+                }
+            }
+        }
+    }
+
     fn deserialize_validated_session(document: &str) -> Result<Session, StorageError> {
         if document.len() > MAX_SESSION_DOCUMENT_BYTES {
             return Err(StorageError::DocumentTooLarge {
@@ -2448,7 +2479,8 @@ impl Storage {
                 maximum: MAX_SESSION_DOCUMENT_BYTES,
             });
         }
-        let session: Session = serde_json::from_str(document)?;
+        let mut session: Session = serde_json::from_str(document)?;
+        Self::repair_duplicate_edge_ids(&mut session);
         validate_session(&session)
             .map_err(|errors| StorageError::InvalidSession(format_validation_errors(&errors)))?;
         Ok(session)
@@ -9020,5 +9052,37 @@ mod tests {
             .save_session_with_journal(&saved, "commit-1", "graph.commit", "{}", None)
             .unwrap();
         assert_eq!(expiry("journal-take"), None);
+    }
+
+    #[test]
+    fn legacy_duplicate_edge_ids_are_repaired_deterministically_on_read() {
+        let storage = Storage::open_memory().unwrap();
+        let mut legacy = session();
+        let mut out2 = legacy.nodes[1].clone();
+        out2.id = EntityId::new("out2");
+        out2.name = "Output 2".into();
+        legacy.nodes.push(out2);
+        let mut second = legacy.edges[0].clone();
+        second.destination_node = EntityId::new("out2");
+        legacy.edges.push(second);
+        let document = serde_json::to_string(&legacy).unwrap();
+        storage
+            .connection
+            .execute(
+                "INSERT INTO sessions(id, revision, document) VALUES (?1, ?2, ?3)",
+                params![legacy.id.as_str(), legacy.revision as i64, document],
+            )
+            .unwrap();
+
+        let loaded = storage
+            .load_session(&legacy.id)
+            .unwrap()
+            .expect("the legacy row loads");
+        assert_eq!(loaded.edges.len(), 2);
+        assert_eq!(loaded.edges[0].id, EntityId::new("edge"));
+        assert_ne!(loaded.edges[1].id, loaded.edges[0].id);
+        assert_eq!(loaded.edges[1].destination_node, EntityId::new("out2"));
+        assert_eq!(loaded.edges[1].matrix, vec![1.0]);
+        assert_eq!(loaded.revision, legacy.revision);
     }
 }

@@ -86,9 +86,9 @@ CLI argv are done. Status: done.
 
 ### Batch 5 — Validation and portability (BE-006, BE-007, BE-012, BE-014)
 
-Export limit enforcement, durable plugin recheck, explicit-null JSON-RPC IDs,
-unique edge IDs with legacy repair. BE-007 and BE-012 are done; BE-006 and
-BE-014 remain todo. Status: partial.
+Export limit enforcement remains todo; durable plugin recheck (BE-007),
+explicit-null JSON-RPC IDs (BE-012) and unique edge IDs (BE-014) are done.
+Status: partial.
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
@@ -156,6 +156,19 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-014: domain `validate_session` now rejects a second edge that
+  reuses an ID with `ValidationError::DuplicateId` at `edges[i].id`. Storage's
+  legacy read path repairs only duplicate IDs deterministically (first ID
+  kept, collision-checked suffix, endpoints/matrix/flags/revision preserved)
+  before validation. `insert_on_edge` removes only the exact split connection
+  rather than every edge sharing its ID. Tests:
+  `duplicate_edge_ids_are_rejected_for_distinct_connections`,
+  `legacy_duplicate_edge_ids_are_repaired_deterministically_on_read`, and
+  `inserting_a_tool_keeps_the_other_fanout_connection`. Domain (87), storage
+  (119 pass / 1 ignored), and control (553 pass / 32 ignored) suites passed;
+  domain/storage/control Clippy clean. AUTO-18: no method/schema shape change;
+  drift and default MCP reachability remain for the batch gate.
 
 - 2026-12-05 BE-026: `WorkerProcess::process_buses` captures the submitted
   sequence, deadline tick and frame count, then rejects a `ProcessedBuses`

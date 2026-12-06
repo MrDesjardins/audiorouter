@@ -379,6 +379,49 @@ fn add_inserts_tools_between_or_after_nodes_and_remove_bridges_them() {
 }
 
 #[test]
+fn inserting_a_tool_keeps_the_other_fanout_connection() {
+    let mut session = session(&plane());
+    let original = session
+        .edges
+        .iter()
+        .find(|edge| edge.id.as_str() == "e1")
+        .expect("fixture edge")
+        .clone();
+    let mut duplicate = original.clone();
+    duplicate.destination_node = EntityId::new("speakers");
+    session.edges.push(duplicate);
+    session.nodes.push(node(
+        "meter-1",
+        NodeKind::Meter,
+        "Meter",
+        &["in"],
+        true,
+        json!({}),
+    ));
+
+    crate::simple::insert_on_edge(&mut session, &original, &EntityId::new("meter-1"))
+        .expect("insert the tool");
+
+    assert!(
+        session
+            .edges
+            .iter()
+            .any(|edge| edge.id.as_str() == "e1" && edge.destination_node.as_str() == "speakers"),
+        "the unrelated fan-out edge with the same ID must remain"
+    );
+    assert!(session
+        .edges
+        .iter()
+        .any(|edge| edge.source_node.as_str() == "mic"
+            && edge.destination_node.as_str() == "meter-1"));
+    assert!(session
+        .edges
+        .iter()
+        .any(|edge| edge.source_node.as_str() == "meter-1"
+            && edge.destination_node.as_str() == "voice"));
+}
+
+#[test]
 fn removing_a_tool_composes_both_rectangular_edge_matrices() {
     let mut original = session(&plane());
     original
