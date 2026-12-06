@@ -1,0 +1,8 @@
+{
+  "name": "audiorouter-setup",
+  "version": "0.1.0",
+  "description": "Guides an assistant through connecting to AudioRouter over MCP and using an existing connection safely.",
+  "author": {
+    "name": "AudioRouter"
+  }
+}
