@@ -2325,6 +2325,10 @@ fn run_supervised_bus_worker(
     let mut unchanged_watch = UnchangedAudioWatch::new(scheduler.frames(), sample_rate_hz);
     let latency_poll_frames = plugin_latency_poll_frames(sample_rate_hz);
     let mut frames_since_latency = 0_usize;
+    // The last parameter template this worker generation accepted. Re-sending
+    // the saved template every quantum reasserts host-controlled values and
+    // fights an open editor. A replacement worker starts with no history.
+    let mut sent_parameters: Option<Vec<ParameterEvent>> = None;
     macro_rules! recover {
         ($reason:expr) => {{
             note_failure($reason);
@@ -2337,6 +2341,7 @@ fn run_supervised_bus_worker(
             ) {
                 Some(replacement) => {
                     worker = replacement;
+                    sent_parameters = None;
                     continue;
                 }
                 None => break,
@@ -2462,9 +2467,21 @@ fn run_supervised_bus_worker(
             worker.record_failure(Instant::now());
             recover!("the plugin worker input buses did not match its layout".into());
         };
-        let processed = match worker.process_buses(input_frames, parameters.clone(), Instant::now())
-        {
-            Ok(processed) => processed,
+        // Send the initial or changed parameter template once, then an empty
+        // list while it is unchanged so a loaded editor's knob edits survive.
+        let send_parameters = sent_parameters.as_ref() != Some(&parameters);
+        let next_parameters = if send_parameters {
+            parameters.clone()
+        } else {
+            Vec::new()
+        };
+        let processed = match worker.process_buses(input_frames, next_parameters, Instant::now()) {
+            Ok(processed) => {
+                if send_parameters {
+                    sent_parameters = Some(parameters.clone());
+                }
+                processed
+            }
             Err(error) => {
                 recover!(format!(
                     "processing audio through the plugin failed: {error:?}"
@@ -7006,7 +7023,7 @@ impl WorkerProcess {
         mode: Option<&str>,
     ) -> Result<Self, WorkerProcessError> {
         if let Some(mode) = mode {
-            if mode != "hang" {
+            if !matches!(mode, "hang" | "echo-parameters") {
                 return Err(WorkerProcessError::Protocol(
                     "invalid multi-bus worker fixture mode".into(),
                 ));

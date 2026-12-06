@@ -92,9 +92,9 @@ BE-014 remain todo. Status: partial.
 
 ### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
 
-Status snapshot without the DSP gate (BE-002) and the one-live-input Input
-Switch (BE-019) are done; sidechain template once per change and multi-bus
-result identity remain todo. Status: partial.
+Status snapshot without the DSP gate (BE-002), the one-live-input Input
+Switch (BE-019) and sidechain template suppression (BE-018) are done; the
+multi-bus result identity (BE-026) remains todo. Status: partial.
 
 ### Batch 7 — Live worker publication and native bindings
 (BE-003, BE-004, BE-017, BE-020, BE-022, BE-025)
@@ -156,6 +156,17 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-018: `run_supervised_bus_worker` now remembers the last
+  parameter template it sent to the current worker generation, sends the
+  saved/changed template once, sends an empty event list while unchanged, and
+  clears the history when recovery installs a replacement worker. A test-only
+  `echo-parameters` multi-bus fixture encodes the received event count in the
+  first output sample; new
+  `sidechain_parameter_events_are_sent_once_per_change_and_after_restart`
+  asserts 1, 0, 1, 0 across first, unchanged, changed and unchanged quanta.
+  Passed with `--features test-fixtures`; the ordinary slider suppression
+  regression still passes; plugin-host Clippy clean.
 
 - 2026-12-05 BE-019: both the direct mixer compiler and connected-mixer
   compiler accept one or two Input Switch feeds, requiring only a/b port names
