@@ -1385,6 +1385,7 @@ export function Workbench({
                   </li>
                   <li>
                     <h3>{tr("g6.wbGrantAccess")}</h3>
+                    <p className="muted">{tr("g6.wbGrantDeviceAccess")}</p>
                     <p className="mcp-local-check" role="status" aria-live="polite">
                       {localClientRole
                         ? tr("g6.wbClientRole", { id: mcpClientId, role: localClientRole })

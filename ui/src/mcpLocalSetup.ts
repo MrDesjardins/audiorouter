@@ -42,10 +42,10 @@ export function clientIdProblem(value: string, assistant?: LocalAssistantId): Cl
   const trimmed = value.trim();
   if (!trimmed) return "empty";
   if (clientIdBytes(trimmed) > MCP_CLIENT_ID_MAX_BYTES) return "tooLong";
-  if (hasControlCharacter(trimmed)) return "control";
-  // Windows PowerShell 5.1 strips literal double quotes when calling the
-  // native Claude CLI. Other formats can still use these existing IDs.
-  if (assistant === "claude-code" && trimmed.includes('"')) return "nativeQuote";
+  if (trimmed.startsWith("-") || hasControlCharacter(trimmed)) return "control";
+  // Windows PowerShell 5.1 strips literal double quotes, and a trailing
+  // backslash can escape an argument boundary when the name contains spaces.
+  if (assistant === "claude-code" && (trimmed.includes('"') || trimmed.endsWith("\\"))) return "nativeQuote";
   return null;
 }
 

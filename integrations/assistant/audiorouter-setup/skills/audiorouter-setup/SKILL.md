@@ -60,7 +60,9 @@ For Codex, Claude Code, or another compatible local stdio host, the user must:
    that AudioRouter generates for this installation. Do not retype paths or
    invent a name.
 4. Deliberately enroll that exact connection name as Observer under Client
-   permissions before asking for data.
+   permissions before asking for data. On a fresh install, AudioRouter's own
+   Device access setting must be allowed first; this does not give the
+   assistant device access.
 5. Add the server through the host's own setup controls, then reload or
    restart that MCP connection.
 

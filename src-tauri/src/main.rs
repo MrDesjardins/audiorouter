@@ -1905,6 +1905,7 @@ async fn mcp_check_local_access(
 ) -> Result<(), String> {
     let client_id = client_id.trim().to_owned();
     if client_id.is_empty()
+        || client_id.starts_with('-')
         || client_id.len() > audiorouter_domain::MAX_ENTITY_ID_BYTES
         || client_id.chars().any(char::is_control)
     {

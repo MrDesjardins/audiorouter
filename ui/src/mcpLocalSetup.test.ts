@@ -106,6 +106,7 @@ describe("connection name validation", () => {
     expect(clientIdProblem("  ")).toBe("empty");
     expect(clientIdProblem("x".repeat(MCP_CLIENT_ID_MAX_BYTES + 1))).toBe("tooLong");
     expect(clientIdProblem("bad\nname")).toBe("control");
+    expect(clientIdProblem(" -studio ")).toBe("control");
     expect(clientIdProblem("audiorouter-local")).toBeNull();
   });
 
@@ -113,5 +114,7 @@ describe("connection name validation", () => {
     expect(clientIdProblem("Renée's Codex")).toBeNull();
     expect(clientIdProblem('Test "Quote"', "claude-code")).toBe("nativeQuote");
     expect(clientIdProblem('Test "Quote"', "claude-desktop")).toBeNull();
+    expect(clientIdProblem("Studio name\\", "claude-code")).toBe("nativeQuote");
+    expect(clientIdProblem("Studio name\\", "claude-desktop")).toBeNull();
   });
 });

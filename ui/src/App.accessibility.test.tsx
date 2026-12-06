@@ -1445,6 +1445,7 @@ describe("committed history and client authorization", () => {
     expect(await screen.findByText(/Authorized mcp-2 as editor\.$/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("New client ID"), { target: { value: "mcp-3" } });
+    fireEvent.change(screen.getByLabelText("New client role"), { target: { value: "editor" } });
     fireEvent.click(recordBox);
     fireEvent.click(screen.getByRole("button", { name: "Authorize client" }));
     await waitFor(() => expect(authorizeClient).toHaveBeenCalledWith("mcp-3", "editor", expect.any(String), true));
@@ -1455,7 +1456,7 @@ describe("committed history and client authorization", () => {
   });
 
   it("revokes a known client", async () => {
-    let clients = [{ clientId: "cli-1", role: "operator", revoked: false, allowRecording: false }];
+    let clients = [{ clientId: "cli-1", role: "operator", revoked: false, allowRecording: true }];
     const listClients = vi.fn(async () => clients);
     const revokeClient = vi.fn(async (clientId: string) => {
       clients = clients.map((client) => (client.clientId === clientId ? { ...client, revoked: true } : client));
@@ -1463,10 +1464,23 @@ describe("committed history and client authorization", () => {
     });
     await renderReady(<App backend={{ ...connectedPreviewBackend(), listClients, revokeClient }} />);
     await openSettingsPage("Connected clients");
+    await screen.findByText("cli-1");
+    const id = screen.getByLabelText("New client ID") as HTMLInputElement;
+    const role = screen.getByLabelText("New client role") as HTMLSelectElement;
+    const record = screen.getByRole("checkbox", { name: "Also allow recordings" }) as HTMLInputElement;
+    fireEvent.change(id, { target: { value: "cli-1" } });
+    expect(role.value).toBe("operator");
+    expect(record.checked).toBe(true);
+    fireEvent.change(id, { target: { value: "a-new-client" } });
+    expect(role.value).toBe("observer");
+    expect(record.checked).toBe(false);
+    fireEvent.change(id, { target: { value: "cli-1" } });
     fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(revokeClient).toHaveBeenCalledWith("cli-1", expect.any(String)));
     expect(await screen.findByText(/Revoked cli-1/)).toBeTruthy();
     expect(await screen.findByText(/revoked/)).toBeTruthy();
+    await waitFor(() => expect(role.value).toBe("observer"));
+    expect(record.checked).toBe(false);
   });
 });
 

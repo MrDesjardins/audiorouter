@@ -2546,6 +2546,7 @@ export const MESSAGE_KEYS = [
   "g6.wbForgetFailed",
   "g6.wbForgetRemoved",
   "g6.wbGrantAccess",
+  "g6.wbGrantDeviceAccess",
   "g6.wbGrantDisclosure",
   "g6.wbGuideConnecting",
   "g6.wbGuideDefault",
