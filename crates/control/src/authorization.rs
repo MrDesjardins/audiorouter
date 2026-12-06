@@ -382,9 +382,13 @@ pub(crate) fn validate_method_params(
         "recorders.arm" => &["sessionId", "nodeId", "idempotencyKey"],
         "recorders.start" | "recorders.pause" | "recorders.resume" | "recorders.split"
         | "recorders.stop" => &["sessionId", "nodeId", "frame", "idempotencyKey"],
-        "recorders.startRecording" | "recorders.stopRecording" => {
-            &["sessionId", "nodeId", "idempotencyKey"]
-        }
+        "recorders.startRecording" => &["sessionId", "nodeId", "idempotencyKey"],
+        "recorders.stopRecording" => &[
+            "sessionId",
+            "nodeId",
+            "expectedRecorderId",
+            "idempotencyKey",
+        ],
         "devices.getAccess" => &[],
         "devices.setAccess" => &["allowed", "idempotencyKey"],
         "virtualCable.beginMaintenance" => &[],

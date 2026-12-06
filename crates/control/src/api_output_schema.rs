@@ -114,7 +114,7 @@ fn method_output_schema_impl(name: &str) -> Value {
             "required": ["root", "created"],
             "additionalProperties": false
         }),
-        "recorders.startRecording" | "recorders.stopRecording" => json!({
+        "recorders.startRecording" => json!({
             "type": "object",
             "properties": {
                 "sessionId": { "type": ["string", "null"], "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
@@ -129,6 +129,27 @@ fn method_output_schema_impl(name: &str) -> Value {
                 "parts": { "type": "array", "maxItems": audiorouter_recording::MAX_CHECKPOINT_PARTS },
                 "pauses": { "type": "array", "maxItems": audiorouter_recording::MAX_CHECKPOINT_PAUSES },
                 "lastFrame": { "type": ["integer", "null"] }
+            },
+            "required": ["nodeId", "state"],
+            "additionalProperties": false
+        }),
+        "recorders.stopRecording" => json!({
+            "type": "object",
+            "properties": {
+                "sessionId": { "type": ["string", "null"], "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "nodeId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "state": { "enum": ["idle", "armed", "recording", "paused", "stopping", "completed", "failed", "mismatch"] },
+                "format": { "enum": ["wavPcm16", "wavPcm24", "wavFloat32", "flac16", "flac24", "mp3"] },
+                "path": { "type": ["string", "null"] },
+                "splitMinutes": { "type": "integer", "minimum": 0, "maximum": 240 },
+                "alreadyRecording": { "type": "boolean" },
+                "reason": { "type": "string" },
+                "paths": { "type": "array", "items": { "type": "string" } },
+                "parts": { "type": "array", "maxItems": audiorouter_recording::MAX_CHECKPOINT_PARTS },
+                "pauses": { "type": "array", "maxItems": audiorouter_recording::MAX_CHECKPOINT_PAUSES },
+                "lastFrame": { "type": ["integer", "null"] },
+                "expectedRecorderId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
+                "recorderId": { "type": ["string", "null"], "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES }
             },
             "required": ["nodeId", "state"],
             "additionalProperties": false

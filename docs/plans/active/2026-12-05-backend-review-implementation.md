@@ -59,7 +59,7 @@ Status key: **todo**, **in-progress**, **done**, **blocked**.
 
 | Item | Scope | Status |
 | --- | --- | --- |
-| FE-002 | Optional `expectedRecorderId` on recording Stop: Rust handler, dispatcher regression, `API_METHODS`/schema, authorization parameter, generated API reference; leave `contracts/src/index.ts` entry coordination to FE-015 unless the contract file is already owned here. | todo |
+| FE-002 | Optional `expectedRecorderId` on recording Stop: Rust handler, dispatcher regression, `API_METHODS`/schema, authorization parameter, generated API reference; leave `contracts/src/index.ts` entry coordination to FE-015 unless the contract file is already owned here. | done (Rust) |
 
 ### Batch 1 — Quit finalization (BE-001)
 
@@ -156,6 +156,29 @@ Status: todo.
 
 ## Progress
 
+- 2026-12-05 FE-002: `recorders.stopRecording` accepts optional
+  `expectedRecorderId` in `dispatch_one_click_recording`; the value joins the
+  idempotency request hash and is checked against the take identity recorded
+  when a node recorder is attached. A mismatch returns
+  `{state:"mismatch", expectedRecorderId, recorderId}` without touching the
+  worker, split state or file. Stop without the parameter is unchanged.
+  `stop_recording_preserves_replacement_take` drives the real dispatcher:
+  create/arm/start an explicit take, stop it, start a replacement, replay the
+  old key (old result, replacement untouched), retry with a new key and the
+  old identity (mismatch), then stop the replacement normally. Passed with
+  `cargo test -p audiorouter-control stop_recording_preserves_replacement_take
+  --offline --locked -j 1`; the full control lib suite passed 551 / 32
+  ignored. `cargo test -p audiorouter-cli
+  every_api_method_is_reached_by_a_default_mcp_tool_or_excluded` and
+  `npm --prefix contracts run check:drift` passed (159 methods).
+- 2026-12-05 FE-002 contract handoff (FE-015 owns the file): add
+  `expectedRecorderId?: EntityId` to the `recorders.stopRecording` entry of
+  `MethodParams` at `contracts/src/index.ts:1933`; extend
+  `NodeRecordingResult` (`:265`) with `state: ... | "mismatch"`,
+  `expectedRecorderId?: EntityId`, and `recorderId?: EntityId | null`. The
+  frontend should treat `state === "mismatch"` as a definitive refusal (stop
+  retrying that take and import the original completed row if present), not as
+  a transport failure.
 - 2026-12-05: review document committed at `af1d78e65`; this execution plan
   created.
 - 2026-12-05 BE-010: `WavWriter::finish_with_metadata` now pads any odd data

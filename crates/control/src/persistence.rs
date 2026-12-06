@@ -271,6 +271,7 @@ impl ControlPlane {
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
+            recorder_node_take_ids: HashMap::new(),
             recording_splits: HashMap::new(),
             recording_sequence: 0,
             recording_maintained_at: None,

@@ -468,6 +468,10 @@ pub struct ControlPlane {
     recorder_inlets:
         std::sync::Mutex<HashMap<RecorderNodeKey, Arc<audiorouter_engine::SwitchableAudioTap>>>,
     recorder_node_states: HashMap<RecorderNodeKey, RecorderController>,
+    /// The recorder identity attached to each node take. A Stop may carry the
+    /// identity it intended to stop, so a stale deadline cannot cut a newer
+    /// take on the same node.
+    recorder_node_take_ids: HashMap<RecorderNodeKey, String>,
     /// One-click recordings: per Recorder node, the automatic split interval
     /// and the frame the current file began.
     recording_splits: HashMap<RecorderNodeKey, RecordingSplit>,
@@ -734,6 +738,7 @@ impl ControlPlane {
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
+            recorder_node_take_ids: HashMap::new(),
             recording_splits: HashMap::new(),
             recording_sequence: 0,
             recording_maintained_at: None,
