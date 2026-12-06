@@ -160,7 +160,7 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <details><summary>检查本地访问提示命令缺失。</summary><p>应用找不到已安装的 MCP 命令。请更新或修复 AudioRouter，然后重新打开设置。旧安装留下的过期命令也可能无法通过协议检查。</p></details>
 <details><summary>客户端已启动，但无法连接 AudioRouter。</summary><p>请在同一台 Windows 电脑上使用同一个账户，并保持 AudioRouter 打开。重新复制 AudioRouter 中的配置，确认命令包含命名管道，然后再次查看本地访问状态。</p></details>
 <details><summary>客户端使用了错误的身份或路径。</summary><p>请从设置中重新复制已安装的可执行文件、客户端 ID、数据库和命名管道。重新安装或移动后，旧路径和管道会失效。请授权设置中显示的确切连接名称，不要重复使用其他客户端的 ID。</p></details>
-<details><summary>客户端没有 AudioRouter 工具。</summary><p>重新加载其 MCP 连接或重启客户端。在 Claude Code 中运行 <code>claude mcp list</code> 或 <code>/mcp</code>。在 Cowork 中，在本地任务里启用插件。在 ChatGPT 中，创建并安装插件，然后从对话的“添加工具”菜单启用 AudioRouter。</p></details>
+<details><summary>客户端没有 AudioRouter 工具。</summary><p>重新加载 MCP 连接或重启客户端。在 Claude Code 中运行 <code>claude mcp list</code> 或 <code>/mcp</code>。在 Cowork 中，请在本地任务里启用插件。在兼容的 ChatGPT 本地主机上，检查<b>设置 → MCP 服务器</b>并重启。在 ChatGPT 网页版中，安装通过隧道连接的插件，并在对话中启用。</p></details>
 <details><summary>写入或音频控制被拒绝。</summary><p>观察者只能读取。授予编辑者以创建或修改会话，或授予操作员以控制正在播放的音频。提示无法绕过 后端 权限。录音需要单独的“同时允许录音”选项。</p></details>
 <details><summary>云端任务看不到工具。</summary><p>云端任务和 ChatGPT 网页版无法在你的电脑上启动本地进程。请在本地使用 Cowork、Codex 或 Claude Code，或使用 ChatGPT 的 OpenAI 隧道。通用远程 MCP 尚不可用。</p></details>
 <details><summary>隧道显示就绪，但 ChatGPT 没有工具。</summary><p>隧道就绪只覆盖 AudioRouter 到 OpenAI 的连接。请在 ChatGPT 的 Plugins 中添加并选择同一个隧道，创建插件，并在该对话中启用它。请查看 OpenAI 关于当前账户和工作区要求的说明。</p></details>
