@@ -81,8 +81,8 @@ Do not persist the press unmute. Status: todo.
 
 ### Batch 4 — Isolated file and CLI correctness (BE-005, BE-010, BE-011)
 
-BE-010 PCM24 final pad and BE-011 documented CLI argv are done; BE-005 fake
-driver repair state remains todo. Status: partial.
+BE-005 fake driver repair state, BE-010 PCM24 final pad and BE-011 documented
+CLI argv are done. Status: done.
 
 ### Batch 5 — Validation and portability (BE-006, BE-007, BE-012, BE-014)
 
@@ -155,6 +155,18 @@ Status: todo.
 - No batch rewrites shared history or unrelated files.
 
 ## Progress
+
+- 2026-12-05 BE-005: `install` now shares `install_fresh_device(command,
+  verified_package, old_state, ...)`. A repair with no device calls it
+  directly instead of deleting the old state and re-running install, so the
+  first atomic save of the replacement already carries the old cable labels;
+  a failed create or save leaves the old durable state intact, and an endpoint
+  timeout leaves the new state with labels. New
+  `failed_repair_of_deleted_device_preserves_cable_names` covers failed
+  recreate and endpoint timeout. Both it and
+  `repair_recreates_a_deleted_device_and_keeps_names` passed offline locked;
+  driver-helper Clippy is clean. Real SetupAPI qualification remains a
+  Windows-hardware gate.
 
 - 2026-12-05 FE-002: `recorders.stopRecording` accepts optional
   `expectedRecorderId` in `dispatch_one_click_recording`; the value joins the

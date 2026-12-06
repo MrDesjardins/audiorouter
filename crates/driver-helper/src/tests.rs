@@ -973,6 +973,78 @@ fn repair_recreates_a_deleted_device_and_keeps_names() {
 }
 
 #[test]
+fn failed_repair_of_deleted_device_preserves_cable_names() {
+    let env = Env::new(false);
+    let mut fake = Fake::new();
+    run(
+        &Request::Install {
+            package: env.package(),
+        },
+        &mut fake,
+        &env.context,
+    );
+    run(
+        &Request::Configure {
+            names: BTreeMap::from([(1_u8, "Discord".to_owned())]),
+            params: BTreeMap::new(),
+        },
+        &mut fake,
+        &env.context,
+    );
+    // The user deletes the device in Device Manager.
+    fake.device = None;
+    fake.device_version = None;
+    fake.descriptions.clear();
+
+    // A failed recreation must not delete the old durable state or labels.
+    fake.fail_create = true;
+    let outcome = run(
+        &Request::Repair {
+            package: env.package(),
+        },
+        &mut fake,
+        &env.context,
+    );
+    assert_eq!(outcome.kind, ExitKind::WindowsRefused, "{}", outcome.json);
+    let state = env
+        .context
+        .state
+        .load()
+        .unwrap()
+        .expect("old state remains");
+    assert_eq!(
+        state.cable_names.get(&1).map(String::as_str),
+        Some("Discord")
+    );
+    assert_eq!(state.oem_inf, "oem41.inf");
+
+    // Once recreation succeeds, endpoint arrival may time out, but the new
+    // state must already carry the old labels for the next repair/remove.
+    fake.fail_create = false;
+    fake.endpoints_never_appear = true;
+    let outcome = run(
+        &Request::Repair {
+            package: env.package(),
+        },
+        &mut fake,
+        &env.context,
+    );
+    assert_eq!(outcome.kind, ExitKind::Timeout, "{}", outcome.json);
+    assert!(fake.device.is_some());
+    let state = env
+        .context
+        .state
+        .load()
+        .unwrap()
+        .expect("new state remains");
+    assert_eq!(
+        state.cable_names.get(&1).map(String::as_str),
+        Some("Discord")
+    );
+    assert_eq!(state.oem_inf, "oem42.inf");
+}
+
+#[test]
 fn set_cables_changes_the_count_and_waits_for_exactly_n() {
     let env = Env::new(false);
     let mut fake = Fake::new();

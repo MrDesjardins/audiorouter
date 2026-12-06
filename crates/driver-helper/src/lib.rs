@@ -1256,6 +1256,21 @@ pub fn install(
             context,
         );
     }
+    install_fresh_device("install", package, existing_state, platform, context)
+}
+
+/// Fresh-device install path shared by `install` and a repair after the device
+/// was deleted. The caller passes any old state so its cable labels are carried
+/// into the first atomic save of the replacement; failures before that save
+/// leave the old state untouched, and an endpoint timeout leaves the new state
+/// (with labels) recorded for repair/remove.
+fn install_fresh_device(
+    command: &str,
+    package: PackageInfo,
+    existing_state: Option<State>,
+    platform: &mut dyn Platform,
+    context: &Context,
+) -> Result<Outcome, Failure> {
     let defaults_before = platform.default_endpoints();
     let oem = platform.stage_package(&package.inf)?;
     let (device, reboot) = match platform.create_device(&package.inf) {
@@ -1302,7 +1317,7 @@ pub fn install(
     }
     if reboot {
         return Ok(success(
-            "install",
+            command,
             true,
             serde_json::json!({
                 "packageVersion": package.version.to_string(), "oemInf": oem, "deviceInstanceId": device,
@@ -1313,7 +1328,7 @@ pub fn install(
     let endpoints = wait_for_cables(platform, count)?;
     let defaults_after = platform.default_endpoints();
     Ok(success(
-        "install",
+        command,
         false,
         serde_json::json!({
             "packageVersion": package.version.to_string(),
@@ -1427,21 +1442,10 @@ pub fn repair(
         }
         None => {
             // The device was deleted (for example in Device Manager): create
-            // it again from the same package, keeping configured names.
-            let names = state
-                .as_ref()
-                .map(|s| s.cable_names.clone())
-                .unwrap_or_default();
-            if state.is_some() {
-                context.state.delete()?;
-            }
-            let outcome = install(requested, platform, context)?;
-            if !names.is_empty() {
-                if let Some(mut saved) = context.state.load()? {
-                    saved.cable_names = names;
-                    context.state.save(&saved)?;
-                }
-            }
+            // it again from the same package. Any old labels go into the first
+            // atomic save of the replacement, so a failure before that save
+            // leaves the old durable state intact.
+            let outcome = install_fresh_device("repair", package, state, platform, context)?;
             let mut json = outcome.json;
             json["command"] = "repair".into();
             Ok(Outcome {
