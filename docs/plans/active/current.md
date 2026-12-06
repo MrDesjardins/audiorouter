@@ -2,8 +2,11 @@
 
 ## Where things stand
 
-The latest published app-only release is **0.0.36**, unsigned and experimental.
-Its exact public MSI passed the signed-in standard-user 0.0.35 -> 0.0.36
+The latest published app-only release is **0.0.37** (prerelease, 2026-12-06,
+unsigned and experimental), published at the owner's request.
+[Publication record](evidence/2026-12-06-release-0.0.37.md).
+The previous release, 0.0.36, is the installed baseline for the in-app update
+test. Its exact public MSI passed the signed-in standard-user 0.0.35 -> 0.0.36
 upgrade, saved-route retention, visible launch/current-version check and
 Defender scan/event checks. This is not full M08 qualification: the exclusion
 list, browser/MOTW, second-PC and remaining hardware/human gates were not
@@ -27,7 +30,7 @@ execution records. Specifications and evidence stay at their stable paths.
 2. **Real in-app update — waiting for a newer release.**
    Preserve saved clone `AR-MSI-036-Earlier-20261203`
    (`865e0f81-0a2c-44ca-8f30-dc3ddd4668c4`) with installed 0.0.36.
-   When a separately authorized 0.0.37 release exists, verify download,
+   0.0.37 is now published, so this gate can run: verify download,
    signature acceptance, deliberate Restart to update, reopen and route
    retention against the real GitHub feed. Do not publish a release merely
    to close this gate. Requirements: UI-18, SEC-11, DIST-02/08.
