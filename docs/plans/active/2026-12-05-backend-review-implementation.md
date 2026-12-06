@@ -167,15 +167,17 @@ Status: todo.
   BE-003/004/017/020/022/025, BE-008/021, BE-009/013/023/024) are follow-up
   PRs; BE-016's owner decision is recorded here.
 
-- 2026-12-05 FE-002/FE-015 contract handoff: applied the two shared
-  `contracts/src/index.ts` changes in this branch so the frontend can base its
-  PR on this backend commit: `expectedRecorderId?: EntityId` on
-  `recorders.stopRecording`, the `mismatch` state plus
-  `expectedRecorderId`/`recorderId` on `NodeRecordingResult`, and required
-  `idempotencyKey: string` on `recorders.arm/start/pause/resume/split/stop`.
-  `npm --prefix contracts run check:drift` passed. The contracts TypeScript
-  typecheck could not run because this worktree has no `contracts/node_modules`;
-  the frontend thread owns the typed-mock/UI verification.
+- 2026-12-05 FE-002/FE-015 contract handoff: this backend PR carries the FE-002
+  contract changes so the frontend can base on it: `expectedRecorderId?:
+  EntityId` on `recorders.stopRecording`, and the `mismatch` state plus
+  `expectedRecorderId`/`recorderId` on `NodeRecordingResult`. FE-015's
+  required `idempotencyKey` change is intentionally deferred to the frontend
+  PR: applying it backend-only leaves `ui/src/backend.ts:1335-1374` sending
+  optional keys and makes both CI build checks red; the frontend branch
+  already has the required-key adapter changes. `npm --prefix contracts run
+  check:drift` passed. The contracts TypeScript typecheck could not run because
+  this worktree has no `contracts/node_modules`; the frontend thread owns the
+  typed-mock/UI verification.
 
 - 2026-12-05 BE-006: `PreparedBundleExport::write` now serializes the
   manifest once, enforces entry count, per-entry limits (media vs other
