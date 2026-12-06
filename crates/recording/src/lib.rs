@@ -764,7 +764,9 @@ pub fn default_wav_segment_frames(
 ) -> Result<u64, RecordingError> {
     validate_format(format, channels, sample_rate)?;
     let bytes_per_frame = format.bytes_per_sample() * u64::from(channels);
-    let by_size = (DEFAULT_WAV_SEGMENT_BYTES - 36) / bytes_per_frame;
+    // The RIFF header plus a possible final pad byte must fit inside the
+    // configured segment budget, so leave 37 bytes of container allowance.
+    let by_size = (DEFAULT_WAV_SEGMENT_BYTES - 37) / bytes_per_frame;
     let by_duration = u64::from(sample_rate) * DEFAULT_WAV_SEGMENT_SECONDS;
     Ok(by_size.min(by_duration).max(1))
 }
@@ -2228,9 +2230,9 @@ impl<W: Write + Seek> WavWriter<W> {
         let info_chunk = encode_info_chunk(metadata)?;
         let data_size =
             u32::try_from(self.data_bytes).map_err(|_| RecordingError::TooManyFrames)?;
-        // RIFF chunks start on even offsets: an odd-sized data chunk gets one
-        // zero pad byte before the LIST chunk, counted in the RIFF size.
-        let pad = u64::from(!info_chunk.is_empty() && data_size % 2 != 0);
+        // Each RIFF chunk is padded to an even boundary, so the final pad byte
+        // belongs to the file even when no LIST chunk follows.
+        let pad = u64::from(data_size % 2 != 0);
         let riff_size = 36u64
             .checked_add(u64::from(data_size))
             .and_then(|size| size.checked_add(pad))
@@ -2386,20 +2388,26 @@ pub fn recover_wav_file(
         .ok_or(RecordingError::InvalidSampleCount)?;
     let bytes_per_frame = u64::from(channels) * u64::from(format.bits() / 8);
     let complete_data_bytes = data_bytes - (data_bytes % bytes_per_frame);
+    let pad = u64::from(complete_data_bytes % 2 != 0);
     let total_length = 44u64
         .checked_add(complete_data_bytes)
+        .and_then(|length| length.checked_add(pad))
         .ok_or(RecordingError::TooManyFrames)?;
-    if complete_data_bytes > u64::from(u32::MAX - 36) {
+    if complete_data_bytes > u64::from(u32::MAX - 37) {
         return Err(RecordingError::TooManyFrames);
     }
     file.set_len(total_length)?;
+    if pad != 0 {
+        file.seek(SeekFrom::End(-1))?;
+        file.write_all(&[0])?;
+    }
     file.seek(SeekFrom::Start(0))?;
     write_header(
         file,
         format,
         channels,
         sample_rate,
-        36 + complete_data_bytes as u32,
+        36 + complete_data_bytes as u32 + pad as u32,
         complete_data_bytes as u32,
     )?;
     file.seek(SeekFrom::End(0))?;
@@ -3498,7 +3506,9 @@ mod tests {
         assert_eq!(writer.data_bytes(), 9);
         let output = writer.finish().unwrap().into_inner();
         assert_eq!(u32::from_le_bytes(output[40..44].try_into().unwrap()), 9);
-        assert_eq!(output.len(), 53);
+        assert_eq!(u32::from_le_bytes(output[4..8].try_into().unwrap()), 46);
+        assert_eq!(output.len(), 54);
+        assert_eq!(output[53], 0, "odd data ends with one RIFF pad byte");
     }
 
     #[test]
@@ -3832,14 +3842,14 @@ mod tests {
     #[test]
     fn default_wav_segment_frames_use_the_earlier_size_or_duration_limit() {
         let pcm16_mono = default_wav_segment_frames(WavFormat::Pcm16, 1, 48_000).unwrap();
-        assert_eq!(pcm16_mono, (DEFAULT_WAV_SEGMENT_BYTES - 36) / 2);
+        assert_eq!(pcm16_mono, (DEFAULT_WAV_SEGMENT_BYTES - 37) / 2);
 
         let pcm24_stereo = default_wav_segment_frames(WavFormat::Pcm24, 2, 48_000).unwrap();
-        assert_eq!(pcm24_stereo, (DEFAULT_WAV_SEGMENT_BYTES - 36) / 6);
+        assert_eq!(pcm24_stereo, (DEFAULT_WAV_SEGMENT_BYTES - 37) / 6);
 
         assert_eq!(
             default_wav_segment_frames(WavFormat::Pcm16, 1, 44_100).unwrap(),
-            (DEFAULT_WAV_SEGMENT_BYTES - 36) / 2
+            (DEFAULT_WAV_SEGMENT_BYTES - 37) / 2
         );
         assert!(matches!(
             default_wav_segment_frames(WavFormat::Pcm16, 0, 48_000),
@@ -4259,6 +4269,44 @@ mod tests {
         assert_eq!(bytes.len(), 52);
         assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), 44);
         assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 8);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn recovered_mono_pcm24_pads_odd_data() {
+        let path = std::env::temp_dir().join(format!(
+            "audiorouter-recovery-pcm24-{}.wav",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        write_header(&mut file, WavFormat::Pcm24, 1, 48_000, 0, 0).unwrap();
+        // Three complete 24-bit mono frames plus one byte of an incomplete
+        // fourth frame; recovery must keep all three and add one pad byte.
+        file.write_all(&[0; 10]).unwrap();
+        file.flush().unwrap();
+        assert_eq!(
+            recover_wav_file(&mut file, WavFormat::Pcm24, 1, 48_000).unwrap(),
+            3
+        );
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(bytes.len(), 54);
+        assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), 46);
+        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 9);
+        assert_eq!(bytes[53], 0, "the recovered odd chunk has a pad byte");
+        file.seek(SeekFrom::Start(0)).unwrap();
+        assert_eq!(
+            recover_wav_file(&mut file, WavFormat::Pcm24, 1, 48_000).unwrap(),
+            3,
+            "repeated recovery keeps the same pad"
+        );
+        assert_eq!(std::fs::read(&path).unwrap().len(), 54);
         let _ = std::fs::remove_file(path);
     }
 
