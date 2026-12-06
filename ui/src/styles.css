@@ -5890,6 +5890,8 @@ input[aria-invalid="true"]:focus-visible {
 .network-node-editor .network-node-fix {
   display: grid;
   gap: 0.5rem;
+  /* UI-17: longest waiting/rejected message keeps the same footprint. */
+  min-height: 8rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid color-mix(in srgb, var(--warning, #e5a43b) 70%, transparent);
   border-radius: var(--radius-md);
