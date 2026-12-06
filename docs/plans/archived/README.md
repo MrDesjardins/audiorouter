@@ -14,6 +14,24 @@ Keep an index below with date, milestone/task, outcome, and path. Do not move st
 
 ## Index
 
+- **2026-12-05 — Local MCP completion:** session pagination and role/recipe
+  guidance repaired, Cowork preflight fixture corrected, real default-role
+  edit/revocation coverage strengthened. Workspace/shell/UI suites, native
+  generated-command checks, owner-profile read and owner visual confirmation
+  passed. Remote and hardware/release gates are separate.
+  [Record](2026-12-05-local-mcp-completion.md).
+
+- **2026-12-05 — Future-folder cleanup:** moved delivered/promoted proposals
+  out of the deferred queue: [Soundboard](2026-12-05-soundboard-tool.md),
+  [sound library](2026-12-05-soundboard-sound-library.md),
+  [Fun Voice Changer](2026-12-05-voice-effects.md),
+  [0.0.21 review fixes](2026-12-05-review-fixes-0.0.21.md),
+  [tool guides](2026-12-05-tool-guide-property-videos.md),
+  [UX assessment](2026-12-05-ux-improvement-2026-11-02.md), and
+  [OBS/Discord proposal](2026-12-05-obs-discord-integration.md).
+  Original design history is preserved; remaining acceptance gates stay in
+  the active plan. Discord RPC remains deferred.
+
 - **2026-12-04 — Task-document reconciliation:** replaced the growing active
   chronology with current actions and prerequisite gates. The full prior page,
   including failures and exact-build limits, is [preserved as history](2026-12-04-active-plan-history.md).

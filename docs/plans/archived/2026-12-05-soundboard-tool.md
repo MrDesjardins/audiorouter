@@ -1,7 +1,13 @@
 # Soundboard tool
 
-Status: promoted to active work on 2026-10-29 (owner: "I want you to start").
-Execution and decisions are tracked in the [Soundboard plan](../archived/2026-11-01-soundboard.md) (archived 2026-11-01, delivered);
+Archived 2026-12-05: delivered/promoted proposal, retained as design history.
+Current execution and unresolved human/hardware gates are owned by the
+[active plan](../active/current.md); this move closes no acceptance gate.
+
+Status (2026-12-05 reconciliation): implementation delivered in 0.0.25/0.0.26.
+Attended gates remain separate in the active plan. Original promotion:
+2026-10-29 (owner: "I want you to start").
+Execution and decisions are tracked in the [Soundboard plan](2026-11-01-soundboard.md) (archived 2026-11-01, delivered);
 this document stays the detailed specification. Key bindings step 2 (global
 shortcuts) and a ready-made Stream Deck profile are not authorized.
 
@@ -16,7 +22,7 @@ fire one specific sound, and configuring that key must be easy.
 The tool ships with a **library of about a hundred free short sounds** (under 5
 seconds each) that the user can search and sort by category, and also takes the
 user's own sounds, which may be longer. The library has its own plan:
-[Soundboard sound library](soundboard-sound-library.md).
+[Soundboard sound library](2026-12-05-soundboard-sound-library.md).
 
 Nine is a hard limit that keeps the tool a sensible height. A person who needs
 more adds another Soundboard.
@@ -152,7 +158,7 @@ For each assigned slot, one row, with the caption above a full-width field:
   identification the owner asked for. It is read-only; the sound is changed with
   **Choose sound**, which opens the library picker (search, categories, preview,
   and "Add my own file") described in
-  [the sound library plan](soundboard-sound-library.md). The caption default is
+  [the sound library plan](2026-12-05-soundboard-sound-library.md). The caption default is
   the library title or the file name.
 - **Caption:** text field. Placeholder shows the file name; empty means use it.
 - **Play**, **Stop**, **Choose sound** and **Remove** buttons. Stop matters for
@@ -233,7 +239,7 @@ New action **Soundboard**, in the same pattern as `step` and `play`:
   - Document the setup on `site/stream-deck.html` with a short real screenshot.
 - Shipping a ready-made nine-key profile is the biggest ease-of-use win, but the
   backlog already lists profiles as separate work in
-  [Stream Deck extensions](stream-deck-extensions.md). Treat it as a follow-up
+  [Stream Deck extensions](../future/stream-deck-extensions.md). Treat it as a follow-up
   that the owner can choose to include.
 
 ## Key bindings (keyboard shortcuts)
@@ -282,7 +288,7 @@ used the Stream Deck path.
    sampling, jsdom and Edge tests.
 6. Stream Deck action, with unit tests and an attended test on the owner's deck.
 7. Sound library: sourcing and preparation, manifest and checks, then the
-   picker (see [the sound library plan](soundboard-sound-library.md)). The tool
+   picker (see [the sound library plan](2026-12-05-soundboard-sound-library.md)). The tool
    can ship first with user sounds only if the library is not ready.
 8. Website: tool guide page and the Stream Deck page.
 9. Optional: global shortcuts, then a ready-made profile.

@@ -1,7 +1,14 @@
 # Tool guides built from the real property window
 
-Status: implementation authorized by the owner on 2026-10-29; execution is
-tracked in the [active plan](../archived/2026-11-01-maintenance-0.0.13-to-0.0.26.md#owner-revision-after-gate-review-2026-10-29).
+Archived 2026-12-05: delivered/promoted proposal, retained as design history.
+Current execution and unresolved human/hardware gates are owned by the
+[active plan](../active/current.md); this move closes no acceptance gate.
+
+Status (2026-12-05 reconciliation): recordings delivered (38 tools, 65 clips
+with recorded Firefox playback/size checks). Exhaustive property coverage and
+continuous automation qualification remain open; this is not full acceptance.
+Original implementation was authorized on 2026-10-29; execution is
+tracked in the [active plan](2026-11-01-maintenance-0.0.13-to-0.0.26.md#owner-revision-after-gate-review-2026-10-29).
 Keep the stable plan here as the feature contract.
 
 ## Outcome
@@ -33,8 +40,8 @@ lands.
 ## What exists today
 
 - The current guides are conceptual diagrams with a synthetic Web Audio preview
-  ([all-tool guide audio](../archived/2026-10-15-all-tool-guide-audio.md),
-  [synchronized playback](../archived/2026-10-15-synchronized-tool-guide-playback.md)).
+  ([all-tool guide audio](2026-10-15-all-tool-guide-audio.md),
+  [synchronized playback](2026-10-15-synchronized-tool-guide-playback.md)).
   They are interactive and the owner wants to keep them. What they lack is
   the look of the real application, which the new clips supply. The diagrams stay
   as they are.

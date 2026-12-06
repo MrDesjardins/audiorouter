@@ -9,7 +9,7 @@ sure it is smartly positioned inside the UI. Think of a nice UX/UI plan and
 let's do this goal of making OBS and Discord a premium experience."
 
 - Authorized: stages D1, O1, D2 and O2 of
-  [OBS and Discord setup help](../future/obs-discord-integration.md), under
+  [OBS and Discord setup help](2026-12-05-obs-discord-integration.md), under
   DEC-22.
 - Not authorized: X1, Discord RPC. It needs an application approval from
   Discord, which only the owner can request.

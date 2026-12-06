@@ -104,6 +104,14 @@ claiming a connected Cowork session merely because a plugin was exported.
 
 ## Next action
 
+Owner priority (2026-12-05): finish and exercise the
+[local MCP tools](../archived/2026-12-05-local-mcp-completion.md) first. That
+local verification is complete with its recorded limits. Remote work is
+deferred until local completion, and may be considered only if it involves
+no cost for us. The managed-relay recommendation above is historical design
+analysis, not an approved service or spending decision. This direction
+supersedes the sequencing in the following earlier note.
+
 The user has directed AudioRouter to favor a generic MCP solution over
 depending on OpenAI's proprietary tunnel. The local Streamable HTTP adapter and
 security contract can proceed as a staged implementation milestone. The

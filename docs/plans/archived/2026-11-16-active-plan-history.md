@@ -1449,7 +1449,7 @@ Their attended, native, participant and release gates remain open as stated abov
 Owner authorized implementing the UX plan using parallel T3 Code workstreams,
 while continuing to play and test the running AudioRouter. This supersedes
 the assessment's planning-only status. Scope: UX-01 through UX-06 in the
-[UX plan](../future/ux-improvement-2026-11-02.md), M05/M08 and its mapped IDs.
+[UX plan](2026-12-05-ux-improvement-2026-11-02.md), M05/M08 and its mapped IDs.
 
 Historical gaming-time boundary for the isolated implementation workstreams
 (superseded for parent qualification by the final request above): no contact
@@ -1519,7 +1519,7 @@ behavior. Final source integration commit records these adjustments.
 
 The initial owner request was analysis and a plan. The subsequent parallel
 implementation authorization above promoted its bounded slices. The
-[UX improvement plan](../future/ux-improvement-2026-11-02.md) records source
+[UX improvement plan](2026-12-05-ux-improvement-2026-11-02.md) records source
 evidence, prioritized M05/M08 tasks, requirement IDs, prerequisites, acceptance,
 risks and rollback. Highest priorities: session navigation stopping active
 audio, actionable setup findings, and saved/draft/playing/export clarity.
@@ -2901,7 +2901,7 @@ release with it. Same app-only unsigned prerelease profile as 0.0.21
 Tasks: (1) release prep PR `release/0.0.22`: version bump by package name
 (21 files, only `audiorouter-*` lock entries), 0.0.22 notes, the Apps page
 version note, the background-inventory follow-up in
-[OBS and Discord future work](../future/obs-discord-integration.md#follow-up-build-the-application-inventory-off-the-control-thread);
+[OBS and Discord future work](2026-12-05-obs-discord-integration.md#follow-up-build-the-application-inventory-off-the-control-thread);
 owner approves and merges. (2) Annotated tag `v0.0.22` on main; build in a
 clean worktree with `create-draft-release.ps1 -Tag v0.0.22 -AppOnly`
 (owner asked first: heavy build). (3) `fresh_install_shell` on the exact
@@ -2916,7 +2916,7 @@ a prerelease, record evidence in `evidence/2026-10-24-release-0.0.22.md`.
   (`2694cbad`).
 - Next: the owner installs 0.0.22 and checks the Apps tab with Discord and
   OBS; then the background application inventory
-  ([future work](../future/obs-discord-integration.md#follow-up-build-the-application-inventory-off-the-control-thread)).
+  ([future work](2026-12-05-obs-discord-integration.md#follow-up-build-the-application-inventory-off-the-control-thread)).
   Watch the next coverage nightly for the drift-test change.
 
 ## Quality Q3.2 - packaged WebView2 smoke - 2026-10-24
@@ -3213,7 +3213,7 @@ process-tree supervisor.
 
 Objective: `apps.list` no longer enumerates on the backend's control thread
 (30-100 ms during which every request waited), per the
-[design](../future/obs-discord-integration.md#follow-up-build-the-application-inventory-off-the-control-thread).
+[design](2026-12-05-obs-discord-integration.md#follow-up-build-the-application-inventory-off-the-control-thread).
 Requirements: UI-17 (no layout shift: the last list stays), the
 `apps.list`/`applications.list` contract in `docs/spec/10-api.md`
 (unchanged: still the array of application entries).
@@ -3281,7 +3281,7 @@ Two flakes fixed on the release branch (owner reports, 2026-10-24):
 ## OBS and Discord premium experience — 2026-10-23, owner request
 
 The owner authorized stages D1, O1, D2 and O2 of [OBS and Discord setup
-help](../future/obs-discord-integration.md) (DEC-22) and asked for a UX plan
+help](2026-12-05-obs-discord-integration.md) (DEC-22) and asked for a UX plan
 first. Tracked in its own plan: [OBS and Discord](2026-11-24-obs-discord.md). X1
 (Discord RPC) needs Discord's approval and is not authorized.
 
@@ -3320,7 +3320,7 @@ new issues, then review again and fix what that finds. Branch
 `fix/review-followups-0.0.21` from main `534d243e`. A PR needs the owner's
 approval (AGENTS.md); this request did not include one.
 
-- Outcomes per item: [review follow-ups](../future/review-fixes-0.0.21.md)
+- Outcomes per item: [review follow-ups](2026-12-05-review-fixes-0.0.21.md)
   (R1/R2 per-side switch gates, R3 not a defect plus a regression, R4 dead
   code removed, R5 one dialog helper, R6 wording, R7 one product bug and
   three test races fixed, CI retries once).
@@ -3399,7 +3399,7 @@ explicit PR, merge and release approval (AGENTS.md "Pull request approval").
   sliders resent every quantum (editor knobs reset), Output Switch side into
   a shared Mixer (leak or wrong mute; now refused), Output Switch routes on
   the single-endpoint worker, latency query ending the worker, two misplaced
-  doc comments. Open: [review follow-ups](../future/review-fixes-0.0.21.md)
+  doc comments. Open: [review follow-ups](2026-12-05-review-fixes-0.0.21.md)
   R1–R6.
 - Checks on 50aeaed9: fmt and Clippy (workspace, shell) clean; plugin-host,
   engine and control tests pass (plugin-host lib 78, engine lib 161, control
@@ -4816,7 +4816,7 @@ published assets or move the tag. Next: owner installs 0.0.19.
 
 ## Fun Voice Changer tool — 2026-10-18, owner requested ("lets build it now") (in progress)
 
-Promoted from [future/voice-effects.md](../future/voice-effects.md), which
+Promoted from [future/voice-effects.md](2026-12-05-voice-effects.md), which
 holds the full design (signal chain, 36 parameters, 14 presets, runtime
 state registry, test list T1–T8, risks). New requirement DSP-20; one new
 `NodeKind::FunVoiceChanger`, existing tools unchanged. Owner decisions:

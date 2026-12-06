@@ -25,8 +25,8 @@ Owner request, 2026-10-29: build a Soundboard tool (nine sounds, canvas buttons,
 Stream Deck trigger through the API) with a library of about a hundred free short
 sounds, a searchable picker, and the user's own sounds. "I want you to start."
 
-- Specification and behavior: [Soundboard tool](../future/soundboard-tool.md)
-  and [Soundboard sound library](../future/soundboard-sound-library.md). Those
+- Specification and behavior: [Soundboard tool](2026-12-05-soundboard-tool.md)
+  and [Soundboard sound library](2026-12-05-soundboard-sound-library.md). Those
   documents stay the detailed source; this plan tracks execution.
 - Authorized: the tool, its API, UI, Stream Deck action, the bundled sound
   library and picker, and website guide pages for the tool.
