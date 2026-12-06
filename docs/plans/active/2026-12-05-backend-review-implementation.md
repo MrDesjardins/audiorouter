@@ -1,0 +1,175 @@
+# Backend review implementation — 2026-12-05
+
+## Objective
+
+Implement the actionable findings in the
+[December 5 backend code review](../future/2026-12-05-backend-code-review.md),
+plus the owner-selected cross-cutting FE-002 change, one focused reviewable
+batch at a time. Every batch carries a regression that fails before its fix,
+is exercised through the production entry point, and records command,
+platform, result and evidence. This plan is the resumable state for that work.
+
+## Authority and constraints
+
+- Owner request, 2026-12-05: implement the review findings with DeepSeek;
+  start with BE-001 and isolated fixes, then advance through every actionable
+  BE finding.
+- No subagents, pushes, pull requests, live audio devices, driver changes or
+  VM runs. Do not run heavy workspace or release builds while the app may be
+  live; prefer focused `-p`/`--test` builds with `--offline --locked -j 1`.
+- Do not guess owner-only decisions. BE-016 has an owner decision (below).
+- Coordinate API/contract edits before crossing UI-owned scope. FE-002's Rust
+  handler, dispatcher regression, declarations and generated outputs are in
+  this plan; FE-015 owns `contracts/src/index.ts`; the frontend may build
+  against a typed mock until the handoff.
+- Security-relevant work is defensive: fixes and ordinary regression checks
+  only, no exploit or bypass tooling.
+- "Done" follows AGENTS.md: code, regression and focused verification in one
+  commit; full fmt/clippy/suite gates recorded, not claimed when unrun.
+
+## Requirement IDs
+
+STATE-09 and REC-04 (BE-001); ARCH-04, GRAPH-08/09 and STATE-03 (live
+publication); CAP-02/06/08/13 (capture lifecycle); SEC-01/02/03/06/07/11;
+AUTO-01/03/05/18; REC-02/04/06/08/09; GRAPH-01/05/07/09; DSP-14; API-01/05;
+UI-10/18; plus FE-002's recording Stop contract.
+
+## Owner decisions
+
+- **BE-016 (2026-12-05):** one backend-owned active hold; fail closed within
+  500 ms of the last valid refresh. Manual mute remains durable and
+  independent.
+- **FE-002 (2026-12-05):** add an optional `expectedRecorderId` to the existing
+  recording Stop operation rather than a new method. The backend validates the
+  recorder identity, preserves existing Stop behavior when the parameter is
+  absent, and reports a stable mismatch error when present and different.
+
+## Baseline
+
+- Branch `review/backend-code-review-2026-12-05`, review document committed
+  at `af1d78e65`.
+- Review counts at the reviewed base: P0 2, P1 18, P2 6, P3 0.
+- Prior review records checked by the review; do not re-report fixed items.
+
+## Batches
+
+Status key: **todo**, **in-progress**, **done**, **blocked**.
+
+### Batch 0 — FE-002 recording Stop identity (owner-selected cross-cutting)
+
+| Item | Scope | Status |
+| --- | --- | --- |
+| FE-002 | Optional `expectedRecorderId` on recording Stop: Rust handler, dispatcher regression, `API_METHODS`/schema, authorization parameter, generated API reference; leave `contracts/src/index.ts` entry coordination to FE-015 unless the contract file is already owned here. | todo |
+
+### Batch 1 — Quit finalization (BE-001)
+
+| Item | Scope | Status |
+| --- | --- | --- |
+| BE-001 | Tray Quit uses the shared `finalize_for_exit` path with a fresh operation key; exit only on successful backend finalization. Shell regression covers reopen/replay and distinct keys. | done |
+
+### Batch 2 — Recorder splitting (BE-015)
+
+Strong-model batch. Keep tap admission open, serialize the split in the
+encoder worker, cap writes at the actual boundary, rotate once. Regression in
+recording and control. Status: todo.
+
+### Batch 3 — Push-to-talk (BE-016)
+
+Owner decision recorded above. Backend-owned expiring PTT permit, bounded
+refresh, fail-closed expiry at 500 ms, clear on shutdown/sleep/lock/recovery.
+Do not persist the press unmute. Status: todo.
+
+### Batch 4 — Isolated file and CLI correctness (BE-005, BE-010, BE-011)
+
+Fake driver repair state, PCM24 pad byte, and documented CLI argv. Status:
+todo.
+
+### Batch 5 — Validation and portability (BE-006, BE-007, BE-012, BE-014)
+
+Export limit enforcement, durable plugin recheck, explicit-null JSON-RPC IDs,
+unique edge IDs with legacy repair. Status: todo.
+
+### Batch 6 — Engine routing and plugin messages (BE-002, BE-018, BE-019, BE-026)
+
+Status snapshot without the DSP gate, sidechain template once per change,
+one-live-input Input Switch, multi-bus result identity. Status: todo.
+
+### Batch 7 — Live worker publication and native bindings
+(BE-003, BE-004, BE-017, BE-020, BE-022, BE-025)
+
+Strong-model batch. Retire outside the slot, atomic network publication,
+binding preservation, transport revision, stale packet discard, loopback
+multi-path binding. Status: todo.
+
+### Batch 8 — Shell lifecycle (BE-008, BE-021)
+
+HTTP auto-start readiness retry and install claim ownership. Status: todo.
+
+### Batch 9 — Native lifetime and transport
+(BE-009, BE-013, BE-023, BE-024)
+
+Strong-model batch. Overlapped I/O deadlines, process-loopback storage,
+VST2 editor retirement, credential verification off the service pass.
+Status: todo.
+
+## Per-batch done checklist
+
+- [ ] Regression test written first and observed failing for the stated reason.
+- [ ] Fix exercised through the production entry point named by the finding.
+- [ ] `cargo fmt --all -- --check` and
+      `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` pass.
+- [ ] Focused Clippy for touched crates/targets is clean; full workspace and
+      shell Clippy recorded separately when run.
+- [ ] Per-finding `Verify with` commands run and recorded.
+- [ ] Async/messaging/audio-thread changes use a real asynchronous or audio
+      entry point, not only a pure helper.
+- [ ] AUTO-18 applies for API-flagged findings (`API_METHODS`, schemas,
+      authorization, MCP reachability/exclusion, `node_parameter_schema`,
+      recipes, generated reference, `npm --prefix contracts run check:drift`).
+- [ ] Full diff inspected; unrelated workspace edits preserved; rollback is
+      the batch commit revert.
+
+## Validation matrix
+
+| Check | When |
+| --- | --- |
+| `cargo test --offline --locked -j 1 -p <crate> <filter>` | every Rust batch |
+| `cargo test --manifest-path src-tauri/Cargo.toml <filter>` | shell batches |
+| `cargo test -p audiorouter-engine --test source_combinations` and `tool_combinations` | graph/routing/source/processor changes |
+| `cargo fmt {--all,--manifest-path src-tauri/Cargo.toml} -- --check` | every Rust commit |
+| `cargo clippy -p <crate> --all-targets --all-features -- -D warnings` | every touched crate; full workspace recorded separately |
+| `npm --prefix contracts run check:drift` and `cargo test -p audiorouter-cli every_api_method_is_reached_by_a_default_mcp_tool_or_excluded` | API/contract changes |
+| `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\acceptance\docs.ps1` | every docs change |
+| Isolated sine-continuity / physical device / VM evidence | separately authorized only; record as not run |
+
+## Risks and rollback
+
+- Recorder, network publication, lock-free and unsafe batches can change audio
+  behavior; they get focused tests plus a strong-model review note. Roll back
+  by reverting the batch commit; no schema migration is introduced unless a
+  batch explicitly says so.
+- BE-016 changes privacy behavior; implement only the owner-decided 500 ms
+  single-hold policy and fail closed.
+- FE-002 must not change Stop semantics when `expectedRecorderId` is absent.
+- No batch rewrites shared history or unrelated files.
+
+## Progress
+
+- 2026-12-05: review document committed at `af1d78e65`; this execution plan
+  created.
+- 2026-12-05 BE-001: tray Quit now calls `finalize_for_exit`, which formats a
+  fresh `tray-quit-<nanos>` key per click through the testable
+  `finalize_for_exit_with`; the old literal `tray-quit` key is gone. New
+  `tray_quit_finalizes_again_after_reopening_same_database` opens a temporary
+  database, quits, drops and reopens the same database, starts a second
+  session, and runs the shared shell entry point again. It asserts two
+  distinct keys and that the second backend result names the new session
+  instead of replaying the first. Windows local, pinned Rust 1.96.0:
+  `cargo test --manifest-path src-tauri/Cargo.toml
+  tray_quit_finalizes_again_after_reopening_same_database --offline --locked
+  -j 1` passed (1 test); `cargo test -p audiorouter-control system_quit
+  --offline --locked -j 1` passed (3 tests). Both fmt checks passed. Shell
+  all-targets/all-features Clippy was attempted and blocked before the crate
+  by the generated `frontendDist` path (`ui/dist` missing in this worktree),
+  not by this change; the focused test target compiled and ran. Full
+  workspace Clippy and attended tray qualification remain unrun.

@@ -999,6 +999,16 @@ fn quit_app(
 /// `Ok` means the backend answered "stopped" and the shell may exit; a refusal
 /// or an unanswered request is returned as the window's error text.
 fn finalize_for_exit(pipe_name: &str, origin: &str) -> Result<(), String> {
+    finalize_for_exit_with(origin, |request| forward_rpc_request(request, pipe_name))
+}
+
+/// The testable half of Quit: format one fresh operation and pass it to the
+/// caller's forwarding function. Every deliberate click gets its own key, so a
+/// previous session's durable quit result cannot be replayed for a new one.
+fn finalize_for_exit_with(
+    origin: &str,
+    forward: impl FnOnce(&JsonRpcRequest) -> Result<JsonRpcResponse, String>,
+) -> Result<(), String> {
     // A fresh key per click: a refused quit must not replay on retry.
     let key = format!(
         "{origin}-{}",
@@ -1012,7 +1022,7 @@ fn finalize_for_exit(pipe_name: &str, origin: &str) -> Result<(), String> {
         method: "system.quit".into(),
         params: Some(serde_json::json!({ "idempotencyKey": key })),
     };
-    let response = forward_rpc_request(&request, pipe_name);
+    let response = forward(&request);
     log_shell_rpc(&request, &response);
     match quit_outcome(response) {
         QuitOutcome::Exit => Ok(()),
@@ -1104,6 +1114,104 @@ fn quit_offers_quit_anyway_only_when_the_backend_did_not_answer() {
     assert_eq!(
         quit_outcome(Err("control pipe request failed: timed out".into())),
         QuitOutcome::Unresponsive("control pipe request failed: timed out".into())
+    );
+}
+
+/// A second tray Quit after reopening the same database must finalize the new
+/// state, not replay the durable result of the previous session's quit.
+#[test]
+fn tray_quit_finalizes_again_after_reopening_same_database() {
+    use std::cell::RefCell;
+
+    let database = std::env::temp_dir().join(format!(
+        "audiorouter-tray-quit-{}-{}.sqlite",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos())
+    ));
+    let grant = ClientGrant::for_role(ClientRole::Operator);
+    let keys = RefCell::new(Vec::new());
+    let results = RefCell::new(Vec::new());
+
+    let mut first_session = default_desktop_session();
+    first_session.id = EntityId::new("tray-quit-first");
+    let mut first = ControlPlane::with_storage(
+        "tray-quit-test",
+        Storage::open(&database).expect("temporary database opens"),
+    );
+    first.insert_session(first_session.clone()).unwrap();
+    first.session_start(&first_session.id).unwrap();
+    {
+        let mut forward = |request: &JsonRpcRequest| {
+            let key = request
+                .params
+                .as_ref()
+                .and_then(|params| params.get("idempotencyKey"))
+                .and_then(serde_json::Value::as_str)
+                .expect("quit carries an idempotency key")
+                .to_owned();
+            keys.borrow_mut().push(key);
+            let response = first.dispatch_authorized_for_client(request.clone(), "shell", &grant);
+            results
+                .borrow_mut()
+                .push(response.result.clone().unwrap_or_default());
+            Ok(response)
+        };
+        finalize_for_exit_with("tray-quit", &mut forward).expect("first quit finalizes");
+    }
+    drop(first);
+
+    let mut second_session = default_desktop_session();
+    second_session.id = EntityId::new("tray-quit-second");
+    let mut second = ControlPlane::with_storage(
+        "tray-quit-test",
+        Storage::open(&database).expect("the same database reopens"),
+    );
+    second.insert_session(second_session.clone()).unwrap();
+    second.session_start(&second_session.id).unwrap();
+    {
+        let mut forward = |request: &JsonRpcRequest| {
+            let key = request
+                .params
+                .as_ref()
+                .and_then(|params| params.get("idempotencyKey"))
+                .and_then(serde_json::Value::as_str)
+                .expect("quit carries an idempotency key")
+                .to_owned();
+            keys.borrow_mut().push(key);
+            let response = second.dispatch_authorized_for_client(request.clone(), "shell", &grant);
+            results
+                .borrow_mut()
+                .push(response.result.clone().unwrap_or_default());
+            Ok(response)
+        };
+        finalize_for_exit_with("tray-quit", &mut forward).expect("second quit finalizes");
+    }
+    drop(second);
+    let _ = std::fs::remove_file(&database);
+
+    let keys = keys.borrow();
+    assert_eq!(keys.len(), 2);
+    assert_ne!(
+        keys[0], keys[1],
+        "each deliberate tray quit needs its own operation key"
+    );
+    let results = results.borrow();
+    let first_sessions = results[0]["sessions"]
+        .as_array()
+        .expect("first result sessions");
+    assert!(first_sessions
+        .iter()
+        .any(|session| session["sessionId"] == "tray-quit-first"));
+    let second_sessions = results[1]["sessions"]
+        .as_array()
+        .expect("second result sessions");
+    assert!(
+        second_sessions
+            .iter()
+            .any(|session| session["sessionId"] == "tray-quit-second"),
+        "the reopened database's active session was finalized instead of replaying"
     );
 }
 
@@ -3017,20 +3125,13 @@ fn main() {
                             }
                         }
                         "quit" => {
-                            let request = JsonRpcRequest {
-                                jsonrpc: "2.0".into(),
-                                id: Some(serde_json::json!("tray-quit")),
-                                method: "system.quit".into(),
-                                params: Some(serde_json::json!({
-                                    "idempotencyKey": "tray-quit"
-                                })),
-                            };
-                            match forward_rpc_request(&request, &pipe_name) {
-                                Ok(response)
-                                    if response.result.as_ref().and_then(|result| result.get("state"))
-                                        .and_then(serde_json::Value::as_str)
-                                        == Some("stopped") => app.exit(0),
-                                _ => {
+                            // Route the tray through the same finalization as
+                            // the window so every click gets a fresh operation
+                            // key; a replayed old answer must not exit while a
+                            // new recording is active.
+                            match finalize_for_exit(&pipe_name, "tray-quit") {
+                                Ok(()) => app.exit(0),
+                                Err(_) => {
                                     let language = tray_language();
                                     let _ = items_for_handler
                                         .status
