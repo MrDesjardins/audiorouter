@@ -105,6 +105,7 @@ implicitly authorized work.
 - [Local MCP completion record](../archived/2026-12-05-local-mcp-completion.md)
   — local verification complete; remote stays deferred and conditional on no cost.
 
+- [Frontend review fixes 2026-12-05](frontend-review-fixes-2026-12-05.md)
 - [Human-gated tasks](human-gated-tasks.md)
 - [Code-review measurement remainder](code-review-fixes.md)
 - [Owner decisions](owner-decisions-2026-11-27.md)

@@ -19,6 +19,7 @@ export function RecordingWorkbench({
   recorderFormat,
   setRecorderFormat,
   recordings,
+  recordingsLoading,
   recordingMutationBusyState,
   renameRecording,
   revealRecording,
@@ -51,6 +52,7 @@ export function RecordingWorkbench({
   recorderFormat: RecorderFileFormat;
   setRecorderFormat: Dispatch<SetStateAction<RecorderFileFormat>>;
   recordings: RecordingRow[];
+  recordingsLoading: boolean;
   recordingMutationBusyState: boolean;
   renameRecording: (recordingId: string, newPath: string) => Promise<void>;
   revealRecording: (recordingId: string) => Promise<void>;
@@ -123,14 +125,23 @@ export function RecordingWorkbench({
               placeholder={tr("workflowUi.searchPlaceholder")}
             />
           </label>
-          {recordingsError ? (
-            <p className="muted">{tr("workflowUi.libraryError", { reason: recordingsError })}</p>
+          {recordingsError && (
+            <p className="muted" role="status">
+              {tr("workflowUi.libraryError", { reason: recordingsError })}
+            </p>
+          )}
+          {recordingsLoading && recordings.length === 0 ? (
+            <p className="muted" role="status">
+              {tr("common.loading")}
+            </p>
           ) : recordings.length === 0 ? (
-            <div className="recording-empty">
-              <span aria-hidden="true">◉</span>
-              <h3>{tr("workflowUi.noRecordings")}</h3>
-              <p>{tr("workflowUi.noRecordingsHelp")}</p>
-            </div>
+            recordingsError ? null : (
+              <div className="recording-empty">
+                <span aria-hidden="true">◉</span>
+                <h3>{tr("workflowUi.noRecordings")}</h3>
+                <p>{tr("workflowUi.noRecordingsHelp")}</p>
+              </div>
+            )
           ) : visibleRecordings.length === 0 ? (
             <p className="muted">{tr("workflowUi.noMatch")}</p>
           ) : (

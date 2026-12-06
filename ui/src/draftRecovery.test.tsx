@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import type { Session } from "@audiorouter/contracts";
+import type { Edge, Session } from "@audiorouter/contracts";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeStoredDraft, storedDraftAction, useDraftRecovery, type StoredDraft } from "./draftRecovery";
@@ -7,6 +7,15 @@ import { demoSession } from "./fixtures";
 
 const saved: Session = { ...demoSession, id: "route-a", revision: 4 };
 const edited: Session = { ...saved, name: "Edited" };
+const validEdge: Edge = {
+  id: "edge-1",
+  sourceNode: "mic",
+  sourcePort: "out",
+  destinationNode: "headphones",
+  destinationPort: "in",
+  matrix: [1],
+  enabled: true,
+};
 const stored = (overrides: Partial<StoredDraft> = {}): StoredDraft => ({
   version: 1,
   sessionId: saved.id,
@@ -38,8 +47,29 @@ describe("decodeStoredDraft", () => {
     ["no nodes", { ...stored(), draft: { ...edited, nodes: "none" } }],
     ["a malformed node", { ...stored(), draft: { ...edited, nodes: [{ id: "x" }] } }],
     ["a malformed connection", { ...stored(), draft: { ...edited, edges: [1] } }],
+    ["a null port", { ...stored(), draft: { ...edited, nodes: [{ ...edited.nodes[0], ports: [null] }] } }],
+    [
+      "a port without a direction",
+      { ...stored(), draft: { ...edited, nodes: [{ ...edited.nodes[0], ports: [{ name: "out", channels: 1 }] }] } },
+    ],
+    ["an unknown node kind", { ...stored(), draft: { ...edited, nodes: [{ ...edited.nodes[0], kind: "mystery" }] } }],
+    ["a non-array matrix", { ...stored(), draft: { ...edited, edges: [{ ...validEdge, matrix: "none" }] } }],
+    ["an edge without IDs", { ...stored(), draft: { ...edited, edges: [{ ...validEdge, id: "" }] } }],
   ])("refuses %s", (_label, value) => {
     expect(decodeStoredDraft(value)).toBeNull();
+  });
+
+  it("keeps a structurally valid edge and drops fields a route does not have", () => {
+    const decoded = decodeStoredDraft({
+      ...stored(),
+      draft: {
+        ...edited,
+        nodes: [{ ...edited.nodes[0], extra: "dropped" }],
+        edges: [{ ...validEdge, extra: "dropped" }],
+      },
+    });
+    expect(decoded?.draft.edges).toEqual([validEdge]);
+    expect(decoded?.draft.nodes[0]).not.toHaveProperty("extra");
   });
 });
 
@@ -144,6 +174,22 @@ describe("useDraftRecovery", () => {
     view.rerender(props({ draft: edited, unsaved: true }));
     await act(async () => view.result.current.flush());
     expect(file).toMatchObject({ draft: { name: "Edited" } });
+  });
+
+  it("keeps the old base revision when Quit flushes a conflicted draft", async () => {
+    const savedLater = { ...saved, revision: 5, name: "Saved by another client" };
+    const flushing = props({ draft: edited, session: savedLater, unsaved: true });
+    const first = renderHook((current) => useDraftRecovery(current), { initialProps: flushing });
+    await settle();
+    await act(async () => first.result.current.flush());
+    expect(file).toMatchObject({ sessionId: saved.id, baseRevision: saved.revision });
+    expect(decodeStoredDraft(file)?.draft).toMatchObject({ name: "Edited", revision: saved.revision });
+
+    const restart = props({ draft: savedLater, session: savedLater, unsaved: false });
+    renderHook((current) => useDraftRecovery(current), { initialProps: restart });
+    await settle();
+    expect(restart.onOlder).toHaveBeenCalledTimes(1);
+    expect(restart.onRestore).not.toHaveBeenCalled();
   });
 
   it("flushes nothing when there is nothing unsaved", async () => {

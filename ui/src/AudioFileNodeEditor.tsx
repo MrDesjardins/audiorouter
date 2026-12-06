@@ -4,6 +4,7 @@ import type { Node } from "@audiorouter/contracts";
 import { say, type UiMessage } from "./actionMessage";
 import { uiError, type RecorderStatus, type UiBackend } from "./backend";
 import { audioUploadProblem, uploadAudioMedia } from "./audioUpload";
+import { audioFileMediaProblem } from "./audioFileMedia";
 import { uiIdempotencyKey } from "./idempotency";
 import { PanelMessage } from "./PanelMessage";
 import { BooleanField } from "./BooleanField";
@@ -25,6 +26,7 @@ function AudioFileNodeEditorContent({
   recorderNodes,
   recorderStatuses,
   onChange,
+  onSetMedia,
   onTransport,
 }: {
   node: Node;
@@ -38,6 +40,8 @@ function AudioFileNodeEditorContent({
   recorderNodes: Node[];
   recorderStatuses: RecorderStatus[];
   onChange: (name: string, value: boolean | number | string) => void;
+  /** Replaces the media ID and display name as one undoable binding. */
+  onSetMedia: (mediaId: string, fileName: string) => boolean;
   onTransport: (nodeId: string, action: "play" | "pause" | "stop") => void;
 }) {
   const tr = useMessages();
@@ -48,6 +52,10 @@ function AudioFileNodeEditorContent({
   const activeTake = useRef<{ recorderId: string; nodeId: string; stopped: boolean; stopKey: string } | null>(null);
   const takeBusy = useRef(false);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const assignMedia = (mediaId: string, fileName: string) => {
+    if (audioFileMediaProblem(mediaId, fileName) || !onSetMedia(mediaId, fileName))
+      throw new Error(tr("g1.appInvalidAudioSource"));
+  };
   const status = recorderStatuses.find((item) => item.sessionId === sessionId && item.nodeId === selectedRecorder);
   const recorderNode = recorderNodes.find((item) => item.id === selectedRecorder);
   useEffect(() => {
@@ -61,23 +69,32 @@ function AudioFileNodeEditorContent({
     stopTimer.current = null;
     setBusy(true);
     setTakeState("importing");
+    let refusal: string | null = null;
     try {
-      // Stop at the backend's current frame. No inventory read may delay the deadline.
+      // Stop at the backend's current frame, but only when this exact take still
+      // owns the node. No inventory read may delay the deadline.
       if (!take.stopped) {
-        const result = await backend.stopNodeRecording(sessionId, take.nodeId, take.stopKey);
-        if (result.state === "failed") throw new Error(result.reason ?? tr("g2.afImportFailedTake"));
+        const result = await backend.stopNodeRecording(sessionId, take.nodeId, take.stopKey, take.recorderId);
         take.stopped = true;
+        if (result.state === "failed") refusal = result.reason ?? tr("g2.afImportFailedTake");
       }
       const recordings = await backend.listRecordings(sessionId);
       const recording = [...recordings]
         .reverse()
         .find((item) => item.recorderId === take.recorderId && item.state === "completed");
-      if (!recording) throw new Error(tr("g2.afTakeNotFinal"));
-      const media = await backend.importTemporaryRecording(recording.id);
-      if (currentSessionIdRef.current === sessionId) {
-        onChange("mediaId", media.mediaId);
-        onChange("fileName", media.fileName);
+      if (!recording) {
+        if (refusal) {
+          // A definitive refusal is not retried: another take now owns the node.
+          // The original take never finished, so there is nothing to import.
+          setMessage(uiError(new Error(refusal), tr("g2.afImportFailedTake")));
+          activeTake.current = null;
+          setTakeState("idle");
+          return;
+        }
+        throw new Error(tr("g2.afTakeNotFinal"));
       }
+      const media = await backend.importTemporaryRecording(recording.id);
+      if (currentSessionIdRef.current === sessionId) assignMedia(media.mediaId, media.fileName);
       setMessage(say("g2.afSoundCheckReady", { sec: Math.round(media.durationMs / 1000) }));
       activeTake.current = null;
       setTakeState("idle");
@@ -149,8 +166,7 @@ function AudioFileNodeEditorContent({
     try {
       const media = await uploadAudioMedia(backend, file);
       if (currentSessionIdRef.current !== sessionId) return;
-      onChange("mediaId", media.mediaId);
-      onChange("fileName", media.fileName);
+      assignMedia(media.mediaId, media.fileName);
       setMessage(
         say("g2.afImported", {
           name: media.fileName,

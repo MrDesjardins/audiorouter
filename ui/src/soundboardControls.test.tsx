@@ -215,6 +215,7 @@ describe("Soundboard Play entry points", () => {
               <section aria-label="properties">
                 <SoundboardNodeEditor
                   node={node}
+                  sessionId={demoSession.id}
                   backend={backend}
                   disabled={false}
                   onChange={() => {}}

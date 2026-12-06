@@ -77,6 +77,7 @@ export function PropertiesPanel({
   draft,
   setActionMessage,
   changeNodeParameterOn,
+  changeAudioFileMediaOn,
   devices,
   refreshDevices,
   setCaptureEndpointId,
@@ -124,6 +125,7 @@ export function PropertiesPanel({
   draft: Session;
   setActionMessage: Dispatch<SetStateAction<UiMessage | null>>;
   changeNodeParameterOn: (nodeId: string, name: string, value: boolean | number | string) => void;
+  changeAudioFileMediaOn: (sessionId: string, nodeId: string, mediaId: string, fileName: string) => boolean;
   devices: DeviceListItem[];
   refreshDevices: ({ announce }?: { announce?: boolean }) => void;
   setCaptureEndpointId: Dispatch<SetStateAction<string>>;
@@ -616,12 +618,14 @@ export function PropertiesPanel({
             )}
             recorderStatuses={recorderStatuses}
             onChange={(name, value) => changeNodeParameterOn(selectedNode.id, name, value)}
+            onSetMedia={(mediaId, fileName) => changeAudioFileMediaOn(session.id, selectedNode.id, mediaId, fileName)}
             onTransport={(nodeId, action) => void transportAudioSource(nodeId, action)}
           />
         )}
         {selectedNode.kind === "soundboard" && (
           <SoundboardNodeEditor
             node={selectedNode}
+            sessionId={session.id}
             backend={backend}
             disabled={!backend.connected}
             onChange={(name, value) => changeNodeParameterOn(selectedNode.id, name, value)}

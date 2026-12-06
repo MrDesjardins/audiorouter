@@ -42,7 +42,10 @@ export function RequestBuilder({
   const tr = useMessages();
   const [follow, setFollow] = useState(true);
   const [pinnedId, setPinnedId] = useState(activeSessionId);
-  const session = sessions.find((item) => item.id === (follow ? activeSessionId : pinnedId)) ?? sessions[0] ?? null;
+  // A pinned route is resolved exactly; if it disappears the action is disabled
+  // rather than silently previewing another route's node.
+  const selectedId = follow ? activeSessionId : pinnedId;
+  const session = sessions.find((item) => item.id === selectedId) ?? null;
   const nodes = useMemo(() => (session ? builderNodes(session) : []), [session]);
   const [nodeId, setNodeId] = useState("");
   const node = session?.nodes.find((item) => item.id === nodeId) ?? null;
@@ -110,11 +113,17 @@ export function RequestBuilder({
     }
   };
   const send = async () => {
-    if (!request || !onSend || sending) return;
+    if (!request || !session || !onSend || sending) return;
     setSending(true);
     setStatus(null);
     try {
-      const result = await onSend(request.body as MethodParams["nodes.set"]);
+      // The generated Follow text stays dynamic, but the immediate action targets
+      // the route this panel is showing, even if another client made another
+      // route active in the backend meanwhile.
+      const result = await onSend({
+        ...(request.body as MethodParams["nodes.set"]),
+        sessionId: session.id,
+      });
       setStatus(tr("g6.apiBuilderSent", { revision: result.revision ?? "—" }));
       setKey(exampleIdempotencyKey());
     } catch (error) {
@@ -268,6 +277,9 @@ export function RequestBuilder({
             />
           </label>
           <small className="muted">{tr("g6.apiBuilderKeyHelp")}</small>
+          <small className="muted request-builder-send-target">
+            {tr("g6.apiBuilderSession")}: {session.name}
+          </small>
           <div className="actions">
             <button type="button" className="secondary" onClick={() => void copy()}>
               {tr("g6.apiBuilderCopy")}

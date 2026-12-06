@@ -284,6 +284,7 @@ for (const failure of ["inventory", "stop", "import", "unmount", "automatic-stop
         recorderNodes={[recorder]}
         recorderStatuses={[]}
         onChange={() => {}}
+        onSetMedia={() => true}
         onTransport={() => {}}
       />,
     );
@@ -294,7 +295,7 @@ for (const failure of ["inventory", "stop", "import", "unmount", "automatic-stop
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000);
     });
-    expect(stop).toHaveBeenCalledWith("s", "r", expect.any(String));
+    expect(stop).toHaveBeenCalledWith("s", "r", expect.any(String), expect.any(String));
     expect(backend.listRecorders).not.toHaveBeenCalled();
     if (failure === "automatic-stop") {
       await act(async () => {

@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   AudioRouterRpcError,
   type EventsSubscribeResult,
+  type RecordingRow,
   type Session,
   type SetupCheckResult,
   type StateEvent,
@@ -549,6 +550,41 @@ describe("session switch interruption consent", () => {
     expect(stop).not.toHaveBeenCalled();
     expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("main-session");
   });
+
+  it("keeps one switch exclusive through stopped-adapter cleanup", async () => {
+    const { backend } = await backendWithSavedActiveSession();
+    let releaseCleanup: (() => void) | undefined;
+    const originalDiagnostics = backend.refreshDiagnostics.bind(backend);
+    backend.refreshDiagnostics = vi.fn(
+      () =>
+        new Promise<Awaited<ReturnType<typeof originalDiagnostics>>>((resolve) => {
+          releaseCleanup = () => resolve(originalDiagnostics());
+        }),
+    );
+    const start = vi.spyOn(backend, "startSession");
+    render(<App backend={backend} />);
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Session" }));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("main-session"),
+    );
+    fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "desktop-session" } });
+    await waitFor(() => expect(backend.refreshDiagnostics).toHaveBeenCalled());
+
+    const topbar = within(document.querySelector<HTMLElement>(".topbar")!);
+    expect((topbar.getByRole("button", { name: "Play" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "desktop-session" } });
+    expect(screen.getByText(/Wait for the current audio action to finish/)).toBeTruthy();
+
+    await act(async () => {
+      releaseCleanup?.();
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("desktop-session"),
+    );
+    expect(start).not.toHaveBeenCalled();
+  });
 });
 
 describe("unsaved edits kept across a restart", () => {
@@ -579,5 +615,98 @@ describe("unsaved edits kept across a restart", () => {
     fireEvent.click(topbar.getByRole("button", { name: "Undo" }));
     expect(await screen.findByRole("heading", { name: "Main session" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: demoSession.name })).toBeNull();
+  }, 20_000);
+
+  it("an older recovery copy can only be applied or forgotten on its route", async () => {
+    const { backend } = await backendWithSavedActiveSession();
+    const saved = await backend.snapshot("main-session");
+    const invoke = vi.fn(async (command: string, _args?: { draft: unknown }) =>
+      command === "get_ui_draft"
+        ? {
+            version: 1,
+            sessionId: "main-session",
+            baseRevision: saved.session.revision - 1,
+            draft: { ...saved.session, name: "Edited offline", revision: saved.session.revision - 1 },
+          }
+        : null,
+    );
+    window.__TAURI_INTERNALS__ = { invoke } as unknown as typeof window.__TAURI_INTERNALS__;
+    render(<App backend={backend} />);
+
+    expect(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 5000 })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("tab", { name: "Session" }));
+    fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "desktop-session" } });
+    await waitFor(
+      () => expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("desktop-session"),
+      { timeout: 5000 },
+    );
+    expect(screen.queryByRole("button", { name: "Use my edits" })).toBeNull();
+    expect(
+      invoke.mock.calls.filter(([command, args]) => command === "set_ui_draft" && args?.draft === null),
+    ).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "main-session" } });
+    await waitFor(
+      () => expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("main-session"),
+      { timeout: 5000 },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 5000 }));
+    expect(await screen.findByRole("heading", { name: "Edited offline" })).toBeTruthy();
+  }, 20_000);
+
+  it("late recording inventory cannot replace the selected route's library", async () => {
+    const recording = (id: string, sessionId: string, title: string): RecordingRow => ({
+      id,
+      sessionId,
+      recorderId: "recorder",
+      path: `C:/${id}.wav`,
+      format: "wav",
+      channels: 2,
+      sampleRate: 48000,
+      frames: 48000,
+      fileBytes: 1000,
+      startTime: "2026-12-05T00:00:00Z",
+      state: "completed",
+      missing: false,
+      title,
+      artist: null,
+      comment: null,
+      dither: false,
+      conversion: "none",
+    });
+    const { backend } = await backendWithSavedActiveSession();
+    const pending = new Map<string, Array<(rows: RecordingRow[]) => void>>();
+    backend.listRecordings = vi.fn(
+      (sessionId: string) =>
+        new Promise<RecordingRow[]>((resolve) => {
+          const list = pending.get(sessionId) ?? [];
+          list.push(resolve);
+          pending.set(sessionId, list);
+        }),
+    );
+    render(<App backend={backend} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Session" }));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("main-session"),
+    );
+    fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "desktop-session" } });
+    await waitFor(() =>
+      expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("desktop-session"),
+    );
+    await act(async () => {
+      for (const resolve of pending.get("desktop-session") ?? [])
+        resolve([recording("b-row", "desktop-session", "B current take")]);
+      await Promise.resolve();
+    });
+    fireEvent.click(await screen.findByRole("tab", { name: "Recording" }));
+    expect(await screen.findByRole("article", { name: "B current take" })).toBeTruthy();
+
+    await act(async () => {
+      for (const resolve of pending.get("main-session") ?? [])
+        resolve([recording("a-row", "main-session", "A late take")]);
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("article", { name: "A late take" })).toBeNull();
+    expect(screen.getByRole("article", { name: "B current take" })).toBeTruthy();
   }, 20_000);
 });

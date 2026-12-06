@@ -1,5 +1,5 @@
 // Native route counters, read once a second while routes play (moved from App.tsx).
-import { useEffect, useEffectEvent, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useEffectEvent, useMemo, type Dispatch, type SetStateAction } from "react";
 import type {
   NativeDuplexPumpResult,
   NativeEndpointPumpResult,
@@ -69,23 +69,30 @@ export function useNativeCounters({
   // Callbacks from the caller: always the latest, never a reason to restart the loop.
   const reportFailure = useEffectEvent((message: string) => recordUiDiagnostic(message));
   const showStats = useEffectEvent((stats: NativePumpStats | null) => setNativePumpStats(stats));
+  // A fresh snapshot often carries an equal array in a new object; the content
+  // key keeps an identical running set from restarting the poll.
+  const activeSessionIdsKey = useMemo(
+    () => JSON.stringify([...(snapshot?.status.activeSessionIds ?? [])].sort()),
+    [snapshot?.status.activeSessionIds],
+  );
   useEffect(() => {
     const pumpNativeEndpoint = backend.pumpNativeEndpoint;
     const pumpNativeDuplex = backend.pumpNativeDuplex;
     const pumpNativeRenderSource = backend.pumpNativeRenderSource;
     const pumpNativeMultiInputs = backend.pumpNativeMultiInputs;
-    const activeRoutes = Object.entries(nativeGenerations).filter(([sessionId]) =>
-      snapshot?.status.activeSessionIds.includes(sessionId),
-    );
+    const activeIds = new Set<string>(activeSessionIdsKey ? (JSON.parse(activeSessionIdsKey) as string[]) : []);
+    const activeRoutes = Object.entries(nativeGenerations).filter(([sessionId]) => activeIds.has(sessionId));
     if (!backend.connected || activeRoutes.length === 0 || !pumpNativeEndpoint) return;
     let active = true;
     let pumping = false;
     let failing = false;
+    let failedSessionId: string | null = null;
     // The backend services native audio itself; this loop only reads each
     // route's counters (the pump call returns them) once a second.
     const pump = async () => {
       if (!active || pumping) return;
       pumping = true;
+      failedSessionId = null;
       try {
         for (const [sessionId, route] of activeRoutes) {
           if (!active) return;
@@ -100,19 +107,31 @@ export function useNativeCounters({
             Boolean(pumpNativeMultiInputs),
           );
           if (!pumpKind) continue;
-          const result =
-            pumpKind === "multiInput"
-              ? await pumpNativeMultiInputs!(sessionId, route.generation, 64)
-              : pumpKind === "duplex"
-                ? await pumpNativeDuplex!(sessionId, route.generation, 64, 64)
-                : pumpKind === "renderSource"
-                  ? await pumpNativeRenderSource!(sessionId, route.generation, 64)
-                  : await pumpNativeEndpoint!(sessionId, route.generation, 64);
+          let result: NativePumpStats;
+          try {
+            result =
+              pumpKind === "multiInput"
+                ? await pumpNativeMultiInputs!(sessionId, route.generation, 64)
+                : pumpKind === "duplex"
+                  ? await pumpNativeDuplex!(sessionId, route.generation, 64, 64)
+                  : pumpKind === "renderSource"
+                    ? await pumpNativeRenderSource!(sessionId, route.generation, 64)
+                    : await pumpNativeEndpoint!(sessionId, route.generation, 64);
+          } catch (error) {
+            failedSessionId = sessionId;
+            throw error;
+          }
+          // The effect may have retired while this read was in flight; only the
+          // current route's owner may publish.
+          if (!active) return;
           if (sessionId === session.id) showStats(result);
         }
         failing = false;
       } catch (error) {
-        showStats(null);
+        if (!active) return;
+        // A failure of another running route must not clear the selected
+        // route's last good counters.
+        if (failedSessionId === session.id) showStats(null);
         // Diagnostics remain backend-owned; do not retry or substitute
         // endpoints here. Record the first failure of a run, not every tick.
         if (!failing) reportFailure(`Native route counters unavailable (${safeErrorName(error)})`);
@@ -127,5 +146,5 @@ export function useNativeCounters({
       active = false;
       window.clearInterval(timer);
     };
-  }, [backend, nativeGenerations, session.id, snapshot?.status.activeSessionIds]);
+  }, [backend, nativeGenerations, session.id, activeSessionIdsKey]);
 }

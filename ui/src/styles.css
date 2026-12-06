@@ -5885,6 +5885,7 @@ input[aria-invalid="true"]:focus-visible {
   margin: 0;
   font-weight: 600;
   color: var(--text-strong, #edf4ff);
+  min-height: calc(2 * 1.4em);
 }
 .network-node-editor .network-node-fix {
   display: grid;
@@ -5892,6 +5893,13 @@ input[aria-invalid="true"]:focus-visible {
   padding: 0.5rem 0.75rem;
   border: 1px solid color-mix(in srgb, var(--warning, #e5a43b) 70%, transparent);
   border-radius: var(--radius-md);
+}
+.network-node-editor .network-node-fix.is-waiting button {
+  visibility: hidden;
+}
+.network-node-editor .network-node-footer {
+  display: block;
+  min-height: calc(2 * 1.4em);
 }
 .theme-high-contrast .network-node-editor .network-node-fix {
   border-color: #ffd400;
@@ -7948,6 +7956,7 @@ input[type="color"] {
   line-height: 1.5;
   margin-top: 0.5rem;
   font-family: var(--font-small);
+  min-height: calc(2 * 1.5em);
 }
 /* Window Quit: the confirm step is unmistakable but keeps the button shape. */
 .topbar .quit-button.is-armed,

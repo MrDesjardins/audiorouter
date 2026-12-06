@@ -30,7 +30,7 @@ import {
 } from "react";
 import type { CanvasRect, LayoutAction } from "./canvasGeometry";
 import { emptyEditOrder, nextEditKind, recordEdit, recordRestore } from "./editOrder";
-import type { Node, PluginParametersResult } from "@audiorouter/contracts";
+import type { Node, PluginParametersResult, Session } from "@audiorouter/contracts";
 import { LIBRARY_DROP_SOURCE, SessionFlowCanvas, type CanvasLayoutHistoryControls } from "./SessionFlowCanvas";
 import {
   SETTINGS_PAGE_ICONS,
@@ -179,6 +179,7 @@ import { setupChecklist } from "./setup";
 import { uiIdempotencyKey } from "./idempotency";
 import { pluginNodeParameterError, processorParameterError, type ProcessorDescriptor } from "./processorCatalog";
 import { mergeSessionInventory, reconcileSessionDraft, sameSessionDraft } from "./sessionInventory";
+import { audioFileMediaProblem } from "./audioFileMedia";
 import { unsavedNodeIds } from "./nodeSaveState";
 import { PRIVACY_MUTED_KINDS } from "./nodeAttention";
 import type { Connection } from "@xyflow/react";
@@ -411,6 +412,8 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   const devicesRefreshingRef = useRef(false);
   const [applicationsError, setApplicationsError] = useState<string | null>(null);
   const [recordingsError, setRecordingsError] = useState<string | null>(null);
+  const [recordingsSessionId, setRecordingsSessionId] = useState("");
+  const [recordingsLoading, setRecordingsLoading] = useState(false);
   const [metadataTitles, setMetadataTitles] = useState<Record<string, string>>({});
   const [metadataArtists, setMetadataArtists] = useState<Record<string, string>>({});
   const [metadataComments, setMetadataComments] = useState<Record<string, string>>({});
@@ -673,7 +676,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   useEffect(() => () => window.clearTimeout(applicationFollowUp.current), []);
   const deviceRefreshGeneration = useRef(0);
   const sessionRefreshGeneration = useRef(0);
+  const sessionSwitchGeneration = useRef(0);
   const recordingRefreshGeneration = useRef(0);
+  const recordingTargetSession = useRef<string | null>(null);
   const recorderRefreshGeneration = useRef(0);
   // Startup decides which route opens; a route list arriving first must not pick one.
   const startupSettled = useRef(false);
@@ -799,19 +804,39 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         setSessionInventoryError(formatUiError(error, "Session inventory unavailable"));
       });
   };
-  const refreshRecordings = (sessionId: string) => {
+  /**
+   * The one owner of the recording library. A read belongs to the route whose
+   * ID it captured: a late A reply can never publish while B is selected, and a
+   * retired callback cannot invalidate B's own read.
+   */
+  const refreshRecordings = (sessionId: string = currentSessionIdRef.current) => {
+    if (!backend.connected || sessionId !== currentSessionIdRef.current) return;
     const generation = ++recordingRefreshGeneration.current;
+    const changedRoute = recordingTargetSession.current !== sessionId;
+    recordingTargetSession.current = sessionId;
+    if (changedRoute) {
+      setRecordings([]);
+      setRecordingsError(null);
+      setRecordingsSessionId(sessionId);
+    }
+    setRecordingsLoading(true);
     void backend
       .listRecordings(sessionId)
       .then((items) => {
         if (generation !== recordingRefreshGeneration.current) return;
+        if (currentSessionIdRef.current !== sessionId) return;
         setRecordings(items);
+        setRecordingsSessionId(sessionId);
         setRecordingsError(null);
+        setRecordingsLoading(false);
       })
       .catch((error) => {
         if (generation !== recordingRefreshGeneration.current) return;
-        setRecordings([]);
+        if (currentSessionIdRef.current !== sessionId) return;
+        // A transient same-route failure keeps the last good rows visible.
         setRecordingsError(formatUiError(error, "Recording library unavailable"));
+        setRecordingsSessionId(sessionId);
+        setRecordingsLoading(false);
       });
   };
   // One-click Record / Stop for a Recorder node (canvas button and Properties).
@@ -1305,7 +1330,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     setConnectionDestination("");
   }, [session, recordUiDiagnostic]);
   // After the adoption above, so a restored copy is not replaced by the saved route.
-  const [olderEdits, setOlderEdits] = useState<typeof session | null>(null);
+  // The offer carries its route: a recovered copy of A must never be applied, or
+  // forgotten, while another route is selected.
+  const [olderEdits, setOlderEdits] = useState<{ sessionId: string; edits: Session } | null>(null);
+  const olderEditsSessionRef = useRef<string | null>(null);
+  const currentOlderEdits = olderEdits?.sessionId === session.id ? olderEdits.edits : null;
   const draftRecovery = useDraftRecovery({
     ready: backend.connected && snapshot !== null && sessionIsAvailable && selectedSessionId === session.id,
     draft,
@@ -1320,7 +1349,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       setActionMessage(say("g1.appEditsRestored"));
     },
     onOlder: (edits) => {
-      setOlderEdits(edits);
+      setOlderEdits({ sessionId: session.id, edits });
       setActionMessage(say("g1.appOlderEdits"));
     },
     onOtherRoute: (sessionId) => {
@@ -1329,6 +1358,15 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     },
     onFailure: recordUiDiagnostic,
   });
+  // The A offer becomes dormant on B and returns with A. Switching is the only
+  // moment this effect acts; dismissing a message on the same route is honoured.
+  useEffect(() => {
+    if (olderEditsSessionRef.current === session.id) return;
+    olderEditsSessionRef.current = session.id;
+    if (!olderEdits) return;
+    if (olderEdits.sessionId === session.id) setActionMessage(say("g1.appOlderEdits"));
+    else if (offersAction(actionMessage, "olderEdits")) setActionMessage(null);
+  }, [olderEdits, session.id, actionMessage]);
   const notificationsRef = useNotificationsClearTabs(`${actionMessage?.text ?? null}|${routeWarningKey}`);
   const discardRouteEdits = () => {
     setDraft(session);
@@ -1445,25 +1483,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       active = false;
     };
   }, [backend]);
+  const loadRecordingsForSession = useEffectEvent((sessionId: string) => refreshRecordings(sessionId));
   useEffect(() => {
-    let active = true;
-    void backend
-      .listRecordings(session.id)
-      .then((items) => {
-        if (active) {
-          setRecordings(items);
-          setRecordingsError(null);
-        }
-      })
-      .catch((error) => {
-        if (active) {
-          setRecordings([]);
-          setRecordingsError(formatUiError(error, "Recording library unavailable"));
-        }
-      });
-    return () => {
-      active = false;
-    };
+    loadRecordingsForSession(session.id);
   }, [backend, session.id]);
   useEffect(() => {
     let active = true;
@@ -1540,8 +1562,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     refreshApplications,
     refreshDevices,
     refreshSessions,
-    setRecordings,
-    setRecordingsError,
+    refreshRecordings,
     setRecorderStatuses,
     setRecorderStatusAvailable,
     reconnecting,
@@ -1570,7 +1591,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     const separator = value.indexOf("::");
     return separator < 0 ? null : { nodeId: value.slice(0, separator), portName: value.slice(separator + 2) };
   };
-  const visibleRecordings = recordings.filter((recording) => {
+  const currentRecordings = recordingsSessionId === session.id ? recordings : [];
+  const currentRecordingsLoading = backend.connected && (recordingsSessionId !== session.id || recordingsLoading);
+  const visibleRecordings = currentRecordings.filter((recording) => {
     const query = recordingSearch.trim().toLocaleLowerCase();
     if (!query) return true;
     return [recording.id, recording.title, recording.artist, recording.comment, recording.path]
@@ -1774,6 +1797,31 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     // No notification per edit: a slider drag would announce and redraw one on every step, and
     // the enabled Save button and the node's "Save required" mark already say it needs saving.
     setActionMessage(null);
+  };
+  /**
+   * An imported Audio File replaces `mediaId` and `fileName` as one draft change,
+   * so one Undo restores a complete, playable binding and one Redo visits no
+   * half-applied pair.
+   */
+  const changeAudioFileMediaOn = (
+    targetSessionId: string,
+    nodeId: string,
+    mediaId: string,
+    fileName: string,
+  ): boolean => {
+    if (staleSnapshot) return false;
+    const current = draftRef.current;
+    if (targetSessionId !== current.id || targetSessionId !== currentSessionIdRef.current) return false;
+    if (!current.nodes.some((node) => node.id === nodeId && node.kind === "audioFile")) return false;
+    if (audioFileMediaProblem(mediaId, fileName)) {
+      setActionMessage(say("g1.appChangeRejected", { error: tm("g1.appInvalidAudioSource") }));
+      return false;
+    }
+    recordDraftChange(
+      setNodeDraftParameter(setNodeDraftParameter(current, nodeId, "mediaId", mediaId), nodeId, "fileName", fileName),
+    );
+    setActionMessage(null);
+    return true;
   };
   const changeNodeParameter = (name: string, value: boolean | number | string) => {
     if (selectedNode) changeNodeParameterOn(selectedNode.id, name, value);
@@ -2169,7 +2217,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       (offersAction(actionMessage, "openStatus") && workbenchTab !== "status") ||
       (offersAction(actionMessage, "openSession") && workbenchTab !== "session") ||
       (offersAction(actionMessage, "discardEdits") && routeChanged) ||
-      (offersAction(actionMessage, "olderEdits") && !!olderEdits));
+      (offersAction(actionMessage, "olderEdits") && !!currentOlderEdits));
   const [actionMessageHeld, setActionMessageHeld] = useState(false);
   const actionMessageLifetime = actionMessageLifetimeMs(actionMessage, actionMessageHasButton);
   // The text, not the object, restarts the timer: showing the same message again keeps its clock.
@@ -2581,15 +2629,21 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     startSession,
     report: recordUiDiagnostic,
     // One draft change from the latest draft, so an import that finishes after other
-    // edits never undoes them.
-    assign: (nodeId, slot, sound, keepCaption) => {
+    // edits never undoes them. The captured route must still be the shown one: a
+    // deferred import started on A must never fill a same-ID node in B.
+    assign: (targetSessionId, nodeId, slot, sound, keepCaption) => {
+      const current = draftRef.current;
+      if (targetSessionId !== current.id || targetSessionId !== currentSessionIdRef.current) return false;
+      if (!current.nodes.some((node) => node.id === nodeId && node.kind === "soundboard")) return false;
       try {
         recordDraftChange(
-          assignSoundboardSlotDraft(draftRef.current, nodeId, slot, sound, keepCaption),
+          assignSoundboardSlotDraft(current, nodeId, slot, sound, keepCaption),
           `${nodeId}:slot${slot}`,
         );
+        return true;
       } catch (error) {
         setActionMessage(uiError(error, tm("g1.appSoundButtonFail")));
+        return false;
       }
     },
     announce: setActionMessage,
@@ -2634,10 +2688,19 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       setActionMessage(say("g1.appSwitchWait"));
       return { switched: false, stopped: false };
     }
+    const sourceSessionId = session.id;
+    const sourceDraft = draftRef.current;
+    const switchGeneration = ++sessionSwitchGeneration.current;
+    const sessionStillSelected = () => currentSessionIdRef.current === sourceSessionId;
+    const draftStillAccepted = () => deletedCurrentSession || sameSessionDraft(draftRef.current, sourceDraft);
     let running: string[] = [];
     const stoppedNames: string[] = [];
     const sessionName = (sessionId: string) =>
       availableSessions.find((item) => item.id === sessionId)?.name ?? sessionId;
+    const stopSummary = () =>
+      stoppedNames.length ? tm("g1.appSwitchStoppedList", { names: stoppedNames.join(", ") }) : "";
+    // One exclusive transaction: from the first check through adapter release
+    // and the accepted selection. A second switch or Play waits in sessionBusy.
     sessionBusy.current = true;
     setSessionActionBusy(true);
     try {
@@ -2645,6 +2708,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         // Running sessions are backend-wide. Read them through the target:
         // after a deletion the current session no longer exists.
         running = (await backend.snapshot(id)).status.activeSessionIds;
+        if (!sessionStillSelected()) return { switched: false, stopped: false };
+        if (!draftStillAccepted()) {
+          setActionMessage(errorMessage(`${stopSummary()}${tm("g1.appSwitchSaveFirst")}`));
+          return { switched: false, stopped: stoppedNames.length > 0 };
+        }
         while (running.length > 0) {
           const confirmed = await new Promise<boolean>((resolve) =>
             setSessionSwitchPrompt({
@@ -2657,6 +2725,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
           );
           if (!confirmed) return { switched: false, stopped: false };
           const fresh = (await backend.snapshot(id)).status.activeSessionIds;
+          if (!sessionStillSelected()) return { switched: false, stopped: stoppedNames.length > 0 };
+          if (!draftStillAccepted()) {
+            setActionMessage(errorMessage(`${stopSummary()}${tm("g1.appSwitchSaveFirst")}`));
+            return { switched: false, stopped: stoppedNames.length > 0 };
+          }
           if (fresh.length === running.length && fresh.every((value) => running.includes(value))) break;
           running = fresh;
           setActionMessage(say("g1.appSwitchChanged"));
@@ -2667,10 +2740,39 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
           stoppedNames.push(sessionName(runningId));
         }
       }
+      if (!sessionStillSelected()) return { switched: false, stopped: stoppedNames.length > 0 };
+      if (!draftStillAccepted()) {
+        setActionMessage(errorMessage(`${stopSummary()}${tm("g1.appSwitchSaveFirst")}`));
+        return { switched: false, stopped: stoppedNames.length > 0 };
+      }
+      if (backend.connected) {
+        try {
+          await releaseOtherSessionAudio(await backend.refreshDiagnostics(), id);
+        } catch {
+          // Play releases it again before preparing the new session.
+          recordUiDiagnostic("Releasing the previous session's audio adapter failed; Play will retry");
+        }
+      }
+      // Publish only the accepted target. A newer switch or a selection made
+      // elsewhere while cleanup ran must not be overwritten by this continuation.
+      if (switchGeneration !== sessionSwitchGeneration.current || !sessionStillSelected() || !draftStillAccepted())
+        return { switched: false, stopped: stoppedNames.length > 0 };
+      setNativeGenerations({});
+      setNativePumpStats(null);
+      setAudioSourceStates({});
+      setSelectedSessionId(id);
+      if (backend.connected)
+        void snapshotCache.refresh(backend, id).then((state) => {
+          // A later switch owns the snapshot now; this continuation is stale.
+          if (sessionSwitchGeneration.current === switchGeneration) setSnapshotState(state);
+        });
+      const name = availableSessions.find((item) => item.id === id)?.name ?? "the selected session";
+      if (running.length > 0) setActionMessage(say("g1.appSwitchStopped", { names: stoppedNames.join(", "), name }));
+      return { switched: true, stopped: running.length > 0 };
     } catch (error) {
       setActionMessage(
         errorMessage(
-          `${stoppedNames.length ? tm("g1.appSwitchStoppedList", { names: stoppedNames.join(", ") }) : ""}${tm("g1.appSwitchNotSwitched", { error: formatUiError(error, tm("g1.appSwitchVerifyFail")) })}`,
+          `${stopSummary()}${tm("g1.appSwitchNotSwitched", { error: formatUiError(error, tm("g1.appSwitchVerifyFail")) })}`,
         ),
       );
       return { switched: false, stopped: stoppedNames.length > 0 };
@@ -2678,22 +2780,6 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       sessionBusy.current = false;
       setSessionActionBusy(false);
     }
-    if (backend.connected) {
-      try {
-        await releaseOtherSessionAudio(await backend.refreshDiagnostics(), id);
-      } catch {
-        // Play releases it again before preparing the new session.
-        recordUiDiagnostic("Releasing the previous session's audio adapter failed; Play will retry");
-      }
-    }
-    setNativeGenerations({});
-    setNativePumpStats(null);
-    setAudioSourceStates({});
-    setSelectedSessionId(id);
-    if (backend.connected) void snapshotCache.refresh(backend, id).then(setSnapshotState);
-    const name = availableSessions.find((item) => item.id === id)?.name ?? "the selected session";
-    if (running.length > 0) setActionMessage(say("g1.appSwitchStopped", { names: stoppedNames.join(", "), name }));
-    return { switched: true, stopped: running.length > 0 };
   };
   const addLibraryNode = (kind: LibraryNodeKind, _position?: { x: number; y: number }) => {
     if (!backend.connected) {
@@ -3735,7 +3821,8 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       setSelectedNodeIds={setSelectedNodeIds}
       recorderFormat={recorderFormat}
       setRecorderFormat={setRecorderFormat}
-      recordings={recordings}
+      recordings={currentRecordings}
+      recordingsLoading={currentRecordingsLoading}
       recordingMutationBusyState={recordingMutationBusyState}
       renameRecording={renameRecording}
       revealRecording={revealRecording}
@@ -4259,34 +4346,45 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                         {tm("g1.appDiscardEdits")}
                       </button>
                     )}
-                    {backend.connected && offersAction(actionMessage, "olderEdits") && olderEdits && (
-                      <>
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => {
-                            recordDraftChange({ ...olderEdits, revision: session.revision });
-                            setOlderEdits(null);
-                            setActionMessage(say("g1.appOlderBack"));
-                          }}
-                        >
-                          {tm("g1.appUseMyEdits")}
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => {
-                            setOlderEdits(null);
-                            setActionMessage(null);
-                            void draftRecovery
-                              .forget()
-                              .catch(() => recordUiDiagnostic("Removing older unsaved edits failed"));
-                          }}
-                        >
-                          {tm("g1.appKeepSaved")}
-                        </button>
-                      </>
-                    )}
+                    {backend.connected &&
+                      offersAction(actionMessage, "olderEdits") &&
+                      currentOlderEdits &&
+                      olderEdits && (
+                        <>
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => {
+                              const offer = olderEdits;
+                              if (
+                                offer.sessionId !== session.id ||
+                                offer.sessionId !== draftRef.current.id ||
+                                offer.sessionId !== currentSessionIdRef.current
+                              )
+                                return;
+                              recordDraftChange({ ...offer.edits, revision: session.revision });
+                              setOlderEdits(null);
+                              setActionMessage(say("g1.appOlderBack"));
+                            }}
+                          >
+                            {tm("g1.appUseMyEdits")}
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary"
+                            onClick={() => {
+                              if (!olderEdits || olderEdits.sessionId !== session.id) return;
+                              setOlderEdits(null);
+                              setActionMessage(null);
+                              void draftRecovery
+                                .forget()
+                                .catch(() => recordUiDiagnostic("Removing older unsaved edits failed"));
+                            }}
+                          >
+                            {tm("g1.appKeepSaved")}
+                          </button>
+                        </>
+                      )}
                   </div>
                   {backend.connected && actionMessage && (
                     <button
@@ -4466,6 +4564,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                       draft={draft}
                       setActionMessage={setActionMessage}
                       changeNodeParameterOn={changeNodeParameterOn}
+                      changeAudioFileMediaOn={changeAudioFileMediaOn}
                       devices={devices}
                       refreshDevices={refreshDevices}
                       setCaptureEndpointId={setCaptureEndpointId}

@@ -57,6 +57,70 @@ const telemetry = [
 ];
 
 for (const theme of ["dark", "light", "high-contrast"]) {
+  test(`packet and sender updates keep the network footer fixed in ${theme}`, async ({ page }) => {
+    await page.addInitScript(
+      ({ session, theme }) => {
+        localStorage.setItem("audiorouter.ui.theme", theme);
+        Object.assign(window, {
+          __routeFixtureSession: session,
+          __routeFixtureRunning: true,
+          __routeFixtureTelemetry: [],
+        });
+      },
+      { session, theme },
+    );
+    await page.goto("/route-harness.html");
+    await page.getByTestId("rf__node-net-receive").locator(".flow-node-title").click();
+    const editor = page.getByLabel("Network receive settings");
+    await expect(editor.getByRole("status")).toContainText("Waiting for audio");
+    const footerOffset = () =>
+      editor.evaluate((root) => {
+        const footer = root.querySelector(".network-node-footer")!;
+        return footer.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      });
+    const initial = await footerOffset();
+
+    await page.evaluate((next) => {
+      (window as unknown as { __routeFixtureTelemetry: unknown[] }).__routeFixtureTelemetry = next;
+    }, telemetry);
+    await expect(editor.getByRole("alert")).toContainText("arriving from 192.168.1.51");
+    await expect
+      .poll(async () => Math.abs((await footerOffset()) - initial), { intervals: [100] })
+      .toBeLessThanOrEqual(1);
+
+    await page.evaluate(
+      (next) => {
+        (window as unknown as { __routeFixtureTelemetry: unknown[] }).__routeFixtureTelemetry = next;
+      },
+      [
+        {
+          nodeId: "net-receive",
+          meter: null,
+          network: {
+            direction: "receive",
+            receivedPackets: 900,
+            rejectedDatagrams: 0,
+            rejectedFrom: null,
+            bufferedMs: 38.6,
+            thisAddress: "192.168.1.30",
+          },
+        },
+      ],
+    );
+    await expect(editor.getByRole("status")).toContainText("Receiving");
+    await expect
+      .poll(async () => Math.abs((await footerOffset()) - initial), { intervals: [100] })
+      .toBeLessThanOrEqual(1);
+
+    await page.evaluate(() => {
+      (window as unknown as { __routeFixtureTelemetry: unknown[] }).__routeFixtureTelemetry = [];
+    });
+    await expect(editor.getByRole("status")).toContainText("Waiting for audio");
+    await expect
+      .poll(async () => Math.abs((await footerOffset()) - initial), { intervals: [100] })
+      .toBeLessThanOrEqual(1);
+  });
+
   test(`network receive names the real sender and fixes it in one click in ${theme}`, async ({ page }, testInfo) => {
     await page.addInitScript(
       ({ session, telemetry, theme }) => {

@@ -1525,6 +1525,48 @@ describe("live event cursor", () => {
     ]);
   });
 
+  it("always sends a key with every recorder lifecycle action", async () => {
+    const received: Array<{ method: string; params: Record<string, unknown> }> = [];
+    const client = {
+      request: async (method: string, params: Record<string, unknown>) => {
+        received.push({ method, params });
+        return { sessionId: demoSession.id, state: "recording", parts: [], pauses: [] };
+      },
+    } as never;
+    const backend = createLiveBackend(client, demoSession.id);
+    await backend.armRecorder(demoSession.id, "arm-key");
+    await backend.startRecorder(demoSession.id, 1, "start-key");
+    await backend.pauseRecorder(demoSession.id, 2, "pause-key");
+    await backend.resumeRecorder(demoSession.id, 3, "resume-key");
+    await backend.splitRecorder(demoSession.id, 4, "split-key");
+    await backend.stopRecorder(demoSession.id, 5, "stop-key");
+    expect(received).toHaveLength(6);
+    for (const { params } of received) expect(params.idempotencyKey).toMatch(/-key$/);
+  });
+
+  it("passes the expected temporary take to stopRecording", async () => {
+    const received: unknown[] = [];
+    const client = {
+      request: async (method: string, params: unknown) => {
+        received.push({ method, params });
+        return { sessionId: demoSession.id, nodeId: "voice-recorder", state: "completed", parts: [], pauses: [] };
+      },
+    } as never;
+    const backend = createLiveBackend(client, demoSession.id);
+    await backend.stopNodeRecording(demoSession.id, "voice-recorder", "stop-key", "take-7");
+    expect(received).toEqual([
+      {
+        method: "recorders.stopRecording",
+        params: {
+          sessionId: demoSession.id,
+          nodeId: "voice-recorder",
+          idempotencyKey: "stop-key",
+          expectedRecorderId: "take-7",
+        },
+      },
+    ]);
+  });
+
   it("routes graph-recorder commands by node and imports temporary takes through the backend", async () => {
     const received: unknown[] = [];
     const client = {

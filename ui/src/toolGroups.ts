@@ -51,6 +51,12 @@ export const TOOL_GROUP_OF: Record<NodeKind, ToolGroupId> = {
 };
 
 const KIND_ORDER = new Map((Object.keys(TOOL_GROUP_OF) as NodeKind[]).map((kind, index) => [kind, index]));
+const NODE_KIND_NAMES = new Set<string>(Object.keys(TOOL_GROUP_OF));
+
+/** A runtime spelling is a NodeKind only when the compile-checked registry has it. */
+export function isNodeKind(value: string): value is NodeKind {
+  return NODE_KIND_NAMES.has(value);
+}
 
 export const SHELF_GROUPS: readonly { id: ShelfGroupId; label: string }[] = [
   { id: "input", label: "Inputs" },
