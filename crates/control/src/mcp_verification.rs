@@ -1,7 +1,7 @@
 //! Ephemeral desktop setup evidence. It belongs to the plane that dispatched
 //! the read, never to the profile-wide diagnostic log or a database row.
 
-use super::{ClientRole, ControlError, ControlPlane};
+use super::{role_from_name, storage_error, ClientRole, ControlError, ControlPlane};
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
@@ -31,6 +31,7 @@ pub(crate) struct McpVerification {
     attempt: String,
     deadline: Instant,
     role: ClientRole,
+    enrollment_generation: Option<String>,
     received: bool,
 }
 
@@ -47,8 +48,19 @@ impl ControlPlane {
             status,
             attempt: None,
         };
-        let role = match self.client_enrollment(client_id)? {
-            Some((role, false)) => role,
+        let enrollment = match &self.storage {
+            Some(storage) => storage
+                .load_versioned_client_enrollment(client_id)
+                .map_err(storage_error)?
+                .and_then(|(role, revoked, generation)| {
+                    role_from_name(&role).map(|role| (role, revoked, generation))
+                }),
+            None => self
+                .client_enrollment(client_id)?
+                .map(|(role, revoked)| (role, revoked, None)),
+        };
+        let (role, enrollment_generation) = match enrollment {
+            Some((role, false, generation)) => (role, generation),
             enrollment => {
                 self.invalidate_mcp_verification(client_id);
                 return Ok(status(if enrollment.is_some() {
@@ -64,6 +76,7 @@ impl ControlPlane {
                 attempt: attempt.to_owned(),
                 deadline: Instant::now() + VERIFY_WINDOW,
                 role,
+                enrollment_generation,
                 received: false,
             });
             return Ok(McpVerificationReply {
@@ -76,16 +89,20 @@ impl ControlPlane {
         }) else {
             return Ok(status(McpVerificationStatus::Reset));
         };
-        Ok(status(if verification.role != role {
-            self.mcp_verification = None;
-            McpVerificationStatus::Reset
-        } else if verification.received {
-            McpVerificationStatus::Verified
-        } else if Instant::now() >= verification.deadline {
-            McpVerificationStatus::Timeout
-        } else {
-            McpVerificationStatus::Armed
-        }))
+        Ok(status(
+            if verification.role != role
+                || verification.enrollment_generation != enrollment_generation
+            {
+                self.mcp_verification = None;
+                McpVerificationStatus::Reset
+            } else if verification.received {
+                McpVerificationStatus::Verified
+            } else if Instant::now() >= verification.deadline {
+                McpVerificationStatus::Timeout
+            } else {
+                McpVerificationStatus::Armed
+            },
+        ))
     }
 
     pub(crate) fn invalidate_mcp_verification(&mut self, client_id: &str) {

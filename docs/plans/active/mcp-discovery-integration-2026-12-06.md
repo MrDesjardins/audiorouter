@@ -69,6 +69,14 @@ Parent rerun from the integration checkout: six CLI stdio and three security
 tests, 202 shell tests (5 ignored), 1,304 UI tests, both Clippy and Rust format
 checks, UI lint/format/typecheck, contract drift and docs acceptance passed.
 
+Re-review reproduced one remaining case: a second SQLite connection can
+revoke and renew the same role before the desktop polls. The real pipe test
+failed with an old `Verified` result. Store a per-enrollment generation in an
+additive table with insert/update triggers and compare it in the same read as
+the grant. Existing rows need no backfill; older writers also fire the triggers.
+The real pipe regression now passes, along with the CLI, control, transport
+and storage suites, both Clippy checks, and the explicit native preflight test.
+
 Rollback: revert the feature commits together. Users can revoke the specific
 client grant and remove the client-specific setup without touching other grants.
 

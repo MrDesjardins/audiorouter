@@ -759,7 +759,7 @@ fn assistant_verification_requires_a_fresh_receipt_and_live_grant_on_this_pipe()
         }
         (database, pipe, backend)
     };
-    let (db, pipe, backend) = start_backend("desktop", 16);
+    let (db, pipe, backend) = start_backend("desktop", 17);
     let (other_db, other_pipe, other_backend) = start_backend("other", 2);
     let tool = |database: &std::path::Path, pipe: &str, name: &str, arguments: Value| {
         let mut command = Command::new(cli_path());
@@ -844,6 +844,10 @@ fn assistant_verification_requires_a_fresh_receipt_and_live_grant_on_this_pipe()
         .unwrap();
     assert!(!tool(&db, &pipe, "list_sessions", json!({})));
     assert_eq!(status(&current), Verified);
+    assert!(store.revoke_client_enrollment(client).unwrap());
+    store.save_client_enrollment(client, "observer").unwrap();
+    // A separate database connection can revoke and renew between polls.
+    assert_eq!(status(&current), Reset);
     other_backend.join().unwrap();
     backend.join().unwrap();
 }
