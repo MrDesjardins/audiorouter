@@ -156,6 +156,17 @@ Status: todo.
 
 ## Progress
 
+- 2026-12-05 validation and PR handoff: the completed fixes cover FE-002 and
+  BE-001, BE-002, BE-005, BE-006, BE-007, BE-010, BE-011, BE-012, BE-014,
+  BE-018, BE-019 and BE-026. `cargo test --workspace --offline --locked -j 1`
+  passed every non-ignored suite (including deterministic audio, the source
+  and tool combination suites, and storage/transport); workspace all-target
+  all-feature Clippy with `-D warnings` passed. The earlier apparent "hang"
+  was the owner's release shell holding a pipe, not cargo: no cargo process
+  remained and the suite completed. Remaining batches (BE-015, BE-016,
+  BE-003/004/017/020/022/025, BE-008/021, BE-009/013/023/024) are follow-up
+  PRs; BE-016's owner decision is recorded here.
+
 - 2026-12-05 FE-002/FE-015 contract handoff: applied the two shared
   `contracts/src/index.ts` changes in this branch so the frontend can base its
   PR on this backend commit: `expectedRecorderId?: EntityId` on
