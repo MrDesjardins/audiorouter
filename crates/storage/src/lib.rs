@@ -48,6 +48,9 @@ pub const MAX_OPERATION_JOURNAL_ENTRIES: usize = 32_768;
 // saturated the journal. Only a revocation that removes live access can spend
 // this reserve; no-op requests and replays cannot exhaust it.
 const REVOKE_JOURNAL_RESERVE: usize = MAX_CLIENT_ENROLLMENTS;
+/// Upper bound including the capacity reserved for safety-reducing revocations.
+pub const TOTAL_OPERATION_JOURNAL_CAPACITY: usize =
+    MAX_OPERATION_JOURNAL_ENTRIES + REVOKE_JOURNAL_RESERVE;
 
 #[cfg(test)]
 thread_local! {

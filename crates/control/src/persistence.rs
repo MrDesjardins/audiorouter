@@ -609,7 +609,7 @@ impl ControlPlane {
             .insert(idempotency_key.to_owned(), result);
         if self.lifetime_operations.insert(idempotency_key.to_owned()) {
             if self.lifetime_operation_order.len()
-                >= audiorouter_storage::MAX_OPERATION_JOURNAL_ENTRIES
+                >= audiorouter_storage::TOTAL_OPERATION_JOURNAL_CAPACITY
             {
                 if let Some(oldest) = self.lifetime_operation_order.pop_front() {
                     self.lifetime_operations.remove(&oldest);

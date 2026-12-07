@@ -150,4 +150,9 @@ Final integrated Windows verification: 555 control, 124 storage, 5 storage
 fuzz, 133 CLI/transport, 202 shell, the opt-in real shell/CLI preflight, 1,322
 UI unit and 20 affected Edge tests passed. Rust format checks and workspace and
 shell Clippy, contract drift, UI format/lint/typecheck, and docs/site passed.
+The second review found that entering the journal reserve could evict a
+still-retained current-lifetime key (API-07). The control plane now includes
+the reserve in its lifetime-key budget; the regression fills that budget and
+checks retention and eviction on both sides of the limit. Windows control,
+storage and storage-fuzz suites passed again (555, 124 and 5).
 Next: push to PR #242 and verify its hosted Quality gate.
