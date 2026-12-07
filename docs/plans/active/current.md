@@ -106,7 +106,7 @@ implicitly authorized work.
 ## Active plan index
 
 - [MCP discovery and guided setup](mcp-discovery-integration-2026-12-06.md)
-
+- [VST role discovery repair (#241)](vst-role-discovery-241.md)
 - [Local MCP completion record](../archived/2026-12-05-local-mcp-completion.md)
   — local verification complete; remote stays deferred and conditional on no cost.
 

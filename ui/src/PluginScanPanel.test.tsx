@@ -90,6 +90,7 @@ it("offers one plugin guide for the whole list, not a misleading copy per plugin
       sha256: name,
       format: "vst3",
       compatibility: "supportedVst3X64",
+      role: "effect",
     },
   });
   const pluginInventory = vi.fn(async () => ({

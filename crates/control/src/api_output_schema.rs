@@ -1369,7 +1369,7 @@ fn method_output_schema_impl(name: &str) -> Value {
                         "version": { "type": ["string", "null"], "maxLength": 128 },
                         "classIds": { "type": "array", "maxItems": 256, "items": { "type": "string", "maxLength": 32 } },
                         "compatibility": { "enum": ["supportedVst3X64", "supportedVst2X64Gated", "supportedVst3X86", "supportedVst2X86", "unsupportedFormat"] },
-                        "instrument": { "type": "boolean", "description": "True when the plugin is a synth or sampler (play it with the Instrument tool); a VST2 file only shows as one after a load attempt." }
+                        "instrument": { "type": "boolean", "description": "Passive metadata hint only; run an explicit scan to verify which role to use." }
                     },
                     "required": ["path", "binaryPath", "format", "architecture", "fileBytes", "sha256", "vendor", "version", "classIds", "compatibility", "instrument"],
                     "additionalProperties": false
@@ -2657,14 +2657,32 @@ fn plugin_scan_output_schema() -> Value {
                                 "vendor": { "type": ["string", "null"], "maxLength": 128 },
                                 "version": { "type": ["string", "null"], "maxLength": 128 },
                                 "classIds": { "type": "array", "maxItems": 256, "items": { "type": "string", "maxLength": 32 } },
+                                "role": { "enum": ["effect", "instrument", "mixed", "vst2Shell", "unknown"], "description": "Isolated discovery verdict; unknown has no verified role. Older remembered scans omit this field." },
+                                "classes": { "type": "array", "maxItems": audiorouter_plugin_host::MAX_VST3_AUDIO_CLASSES, "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": { "type": "string", "pattern": "^[0-9A-Fa-f]{32}$" },
+                                        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+                                        "role": { "enum": ["effect", "instrument"] }
+                                    },
+                                    "required": ["id", "name", "role"], "additionalProperties": false
+                                } },
+                                "shellEffects": { "type": "array", "maxItems": 64, "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": { "type": "string", "pattern": "^[0-9A-Fa-f]{8}$" },
+                                        "name": { "type": "string", "minLength": 1, "maxLength": 128 }
+                                    },
+                                    "required": ["id", "name"], "additionalProperties": false
+                                } },
                                 "compatibility": { "enum": ["supportedVst3X64", "supportedVst2X64Gated", "supportedVst3X86", "supportedVst2X86", "unsupportedFormat"] },
-                                "instrument": { "type": "boolean", "description": "True when the plugin is a synth or sampler (play it with the Instrument tool); a VST2 file only shows as one after a load attempt." }
+                                "instrument": { "type": "boolean", "description": "Legacy flag; for a new scan it is true only when the binary has instruments and no effects. Use role and classes when present." }
                             },
                             "required": ["path", "binaryPath", "format", "architecture", "fileBytes", "sha256", "vendor", "version", "classIds", "compatibility", "instrument"],
                             "additionalProperties": false
                         },
                         "error": { "type": ["string", "null"] },
-                        "errorCode": { "enum": ["outsideConfiguredRoot", "unsupportedExtension", "missing", "tooLarge", "notPe", "unsupportedArchitecture", "cancelled", "deadlineExceeded", "io", null] }
+                        "errorCode": { "enum": ["outsideConfiguredRoot", "unsupportedExtension", "missing", "tooLarge", "notPe", "unsupportedArchitecture", "cancelled", "deadlineExceeded", "io", "roleDiscoveryFailed", "roleDiscoveryQuarantined", null] }
                     },
                     "required": ["path", "identity", "error", "errorCode"],
                     "additionalProperties": false

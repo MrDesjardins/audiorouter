@@ -113,6 +113,10 @@ export interface PluginScanEntry {
     vendor: string | null;
     version: string | null;
     classIds: string[];
+    /** Present after an isolated discovery scan; unknown means discovery did not verify a role. */
+    role?: "effect" | "instrument" | "mixed" | "vst2Shell" | "unknown";
+    /** Exact audio classes of a scanned VST3 module, including both roles for a mixed module. */
+    classes?: { id: string; name: string; role: "effect" | "instrument" }[];
     shellEffects?: { id: string; name: string }[];
     compatibility:
       | "supportedVst3X64"
@@ -120,7 +124,7 @@ export interface PluginScanEntry {
       | "supportedVst3X86"
       | "supportedVst2X86"
       | "unsupportedFormat";
-    /** A synth or sampler: add it with the Instrument tool. A VST2 file only shows as one after a load attempt. */
+    /** Legacy binary-wide flag; use role and classes when present. Inspect alone reports only a passive hint. */
     instrument: boolean;
   } | null;
   error: string | null;
@@ -133,6 +137,8 @@ export interface PluginScanEntry {
     | "unsupportedArchitecture"
     | "cancelled"
     | "deadlineExceeded"
+    | "roleDiscoveryFailed"
+    | "roleDiscoveryQuarantined"
     | "io"
     | null;
 }

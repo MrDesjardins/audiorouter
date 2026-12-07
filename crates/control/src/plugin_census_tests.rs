@@ -479,25 +479,70 @@ fn census_markdown(report: &serde_json::Value) -> String {
     text
 }
 
-/// Regression (2026-11-13): an instrument whose scan metadata says nothing
-/// (Surge XT, PatchWork Synth) was listed as a supported effect. After the
-/// first load attempt, the worker's refusal must change the next scan.
+/// Role discovery must not depend on sidecars (including stale/fabricated
+/// CIDs), PE strings, past load attempts, or a binary-wide instrument flag.
 #[test]
-#[ignore = "requires AUDIOROUTER_TEST_INSTRUMENT (an instrument plugin) and the packaged workers"]
-fn an_instrument_refused_at_load_is_listed_as_an_instrument_afterwards() {
-    let path = PathBuf::from(std::env::var_os("AUDIOROUTER_TEST_INSTRUMENT").unwrap());
-    let root = path.parent().unwrap().to_path_buf();
+#[ignore = "requires the rebuilt workers, SDK AGain/mda and the repository VST2 instrument"]
+fn first_scan_discovers_exact_vst_roles_in_the_real_workers() {
+    let root = std::env::temp_dir().join(format!(
+        "audiorouter-role-{}-{}",
+        std::process::id(),
+        unix_epoch_seconds()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let copy_fixture = |env: &str, name: &str, instrument_hint: Option<bool>| {
+        let source = PathBuf::from(std::env::var_os(env).expect(env));
+        let destination = root.join(name);
+        let binary = if let Some(instrument) = instrument_hint {
+            let identity = inspect_binary(&source, &[source.parent().unwrap().to_owned()]).unwrap();
+            let architecture =
+                if identity.architecture == audiorouter_plugin_host::PeArchitecture::X86 {
+                    "x86-win"
+                } else {
+                    "x86_64-win"
+                };
+            let contents = destination.join("Contents");
+            std::fs::create_dir_all(contents.join(architecture)).unwrap();
+            std::fs::create_dir_all(contents.join("Resources")).unwrap();
+            std::fs::write(contents.join("Resources/moduleinfo.json"), json!({
+                "Factory Info": { "Vendor": "Sidecar Test" },
+                "Compatibility": [{"New":"00000000000000000000000000000000"}],
+                "Classes": [{"Category":"Audio Module Class","CID":"00000000000000000000000000000000",
+                    "Sub Categories":[if instrument { "Instrument" } else { "Fx" }]}]
+            }).to_string()).unwrap();
+            let binary = contents.join(architecture).join(name);
+            std::fs::copy(identity.binary_path, &binary).unwrap();
+            binary
+        } else {
+            std::fs::copy(source, &destination).unwrap();
+            destination.clone()
+        };
+        (destination, binary)
+    };
+    let (again, _) = copy_fixture("AUDIOROUTER_VST3_FIXTURE", "again.vst3", Some(true));
+    let (mda, _) = copy_fixture("AUDIOROUTER_TEST_VST3_INSTRUMENT", "mda.vst3", Some(false));
+    let (synth, _) = copy_fixture("AUDIOROUTER_TEST_VST2_INSTRUMENT", "synth.dll", None);
     let mut plane = ControlPlane::default();
     let mut call = |method: &str, params: serde_json::Value| {
-        plane.dispatch(JsonRpcRequest {
+        let reply = plane.dispatch(JsonRpcRequest {
             jsonrpc: "2.0".into(),
             id: Some(json!(1)),
             method: method.into(),
             params: Some(params),
-        })
+        });
+        assert!(reply.error.is_none(), "{method}: {:?}", reply.error);
+        reply.result.unwrap()
     };
-    let compatibility = |response: &JsonRpcResponse| {
-        response.result.as_ref().unwrap()["entries"]
+    let passive = call("plugins.inspect", json!({ "path": again }));
+    assert_eq!(passive["identity"]["instrument"], true);
+    assert!(passive["identity"].get("role").is_none());
+    assert_eq!(
+        call("plugins.list", json!({"directory":root}))["entries"],
+        json!([])
+    );
+    let scan = call("plugins.scan", json!({ "directory": root }));
+    let identity = |path: &Path| {
+        let entry = scan["entries"]
             .as_array()
             .unwrap()
             .iter()
@@ -506,41 +551,108 @@ fn an_instrument_refused_at_load_is_listed_as_an_instrument_afterwards() {
                     .as_str()
                     .is_some_and(|text| Path::new(text) == path)
             })
-            .map(|entry| {
-                entry["identity"]["compatibility"]
-                    .as_str()
-                    .unwrap()
-                    .to_owned()
-            })
-            .unwrap()
+            .unwrap();
+        assert!(entry["error"].is_null(), "{entry}");
+        &entry["identity"]
     };
-    let first = call("plugins.scan", json!({ "directory": root }));
-    assert!(
-        compatibility(&first).starts_with("supported"),
-        "precondition: the scan cannot see an instrument: {}",
-        compatibility(&first)
-    );
-    let refused = call("plugins.parameters", json!({ "path": path }));
-    let message = refused
-        .error
-        .expect("the worker refuses an instrument")
-        .message;
-    assert!(message.contains("instrument"), "{message}");
-    let second = call("plugins.scan", json!({ "directory": root }));
-    // The instrument stays hostable; the scan now says what kind it is.
-    assert!(compatibility(&second).starts_with("supported"));
-    let entry = second.result.as_ref().unwrap()["entries"]
+    let again_info = identity(&again);
+    assert_eq!(again_info["role"], "effect");
+    assert!(!again_info["classIds"]
         .as_array()
         .unwrap()
+        .contains(&json!("0".repeat(32))));
+    assert_eq!(identity(&synth)["role"], "instrument");
+    let mda_info = identity(&mda);
+    assert_eq!(mda_info["role"], "mixed");
+    let classes = mda_info["classes"].as_array().unwrap();
+    let jx10 = classes
         .iter()
-        .find(|entry| {
-            entry["path"]
+        .find(|class| {
+            class["name"]
                 .as_str()
-                .is_some_and(|text| Path::new(text) == path)
+                .is_some_and(|name| name.to_ascii_lowercase().contains("jx10"))
         })
-        .unwrap()
-        .clone();
-    assert_eq!(entry["identity"]["instrument"], json!(true), "{entry}");
+        .unwrap();
+    let effect = classes
+        .iter()
+        .find(|class| class["role"] == "effect")
+        .unwrap();
+    assert_eq!(jx10["role"], "instrument");
+    call(
+        "plugins.parameters",
+        json!({ "path": mda, "classId": jx10["id"], "instrument": true }),
+    );
+    call(
+        "plugins.parameters",
+        json!({ "path": mda, "classId": effect["id"] }),
+    );
+    assert_eq!(call("plugins.list", json!({"directory":root})), scan);
+    assert_eq!(
+        call("plugins.inventory", json!({}))["inventories"],
+        json!([scan])
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[ignore = "requires the rebuilt VST2 worker and the discovery-hang instrument fixture"]
+fn scan_contains_a_vst2_load_timeout_without_guessing_its_role() {
+    let root = std::env::temp_dir().join(format!(
+        "audiorouter-role-timeout-{}-{}",
+        std::process::id(),
+        unix_epoch_seconds()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let hanging = root.join("a-hangs.dll");
+    let synth = root.join("b-synth.dll");
+    std::fs::copy(
+        std::env::var_os("AUDIOROUTER_TEST_VST2_DISCOVERY_HANG").unwrap(),
+        &hanging,
+    )
+    .unwrap();
+    std::fs::copy(
+        std::env::var_os("AUDIOROUTER_TEST_VST2_INSTRUMENT").unwrap(),
+        &synth,
+    )
+    .unwrap();
+    let mut plane = ControlPlane::default();
+    let mut call = |method: &str, params: Value| {
+        let reply = plane.dispatch(JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(1)),
+            method: method.into(),
+            params: Some(params),
+        });
+        assert!(reply.error.is_none(), "{method}: {:?}", reply.error);
+        reply.result.unwrap()
+    };
+    let started = Instant::now();
+    let scan = call("plugins.scan", json!({"directory":root}));
+    assert!(
+        started.elapsed() < Duration::from_secs(20),
+        "per-candidate bound elapsed: {:?}",
+        started.elapsed()
+    );
+    assert_eq!(scan["entries"][0]["identity"]["role"], "unknown");
+    assert_eq!(scan["entries"][0]["errorCode"], "roleDiscoveryQuarantined");
+    assert_eq!(scan["entries"][1]["identity"]["role"], "instrument");
+    let started = Instant::now();
+    assert_eq!(call("plugins.list", json!({"directory":root})), scan);
+    let rescanned = call("plugins.scan", json!({"directory":root}));
+    assert_eq!(
+        rescanned["entries"][0]["errorCode"],
+        "roleDiscoveryQuarantined"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(8),
+        "passive list or quarantine reloaded the hanging DLL"
+    );
+    // A different binary at the same path needs no retry; the quarantine is
+    // tied to the fingerprint. Copying also checks the hung DLL was released.
+    std::fs::copy(&synth, &hanging).unwrap();
+    let rescanned = call("plugins.scan", json!({"directory":root}));
+    assert_eq!(rescanned["entries"][0]["identity"]["role"], "instrument");
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// A window on a message-pumping thread, like the desktop shell's editor host.

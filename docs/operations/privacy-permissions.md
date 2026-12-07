@@ -21,9 +21,11 @@ provisioning remains unavailable.
 - Recording roots, plugin state, bundle staging, and backup destinations are
   bounded, absolute, canonicalized, and protected against traversal and
   reparse-point escapes where the current operation requires them.
-- Plugin discovery reads bounded binary metadata without loading or executing
-  plugin code. The worker protocol has process/heartbeat/failure boundaries,
-  but it is not a complete OS filesystem/network sandbox.
+- Explicit plugin scans read bounded binary metadata and can run plugin code
+  in a disposable worker to identify effects and instruments. Loading saved
+  scan results or inspecting a file's metadata does not execute plugin code.
+  The worker contains process failures; it is not a complete OS filesystem or
+  network sandbox.
 
 ## Permission scopes
 
@@ -40,7 +42,8 @@ The important scopes are deliberately separate:
 - `audio.capture` — authorize capture-related operations and privacy mute.
 - `recording.write` / `recording.manage` — create or manage recording output
   and library entries.
-- `pluginScan` — inspect explicitly selected plugin files.
+- `pluginScan` — inspect explicitly selected plugin files and run isolated
+  discovery when scanning a selected folder.
 - `deviceAdministration` — plan/apply managed virtual-device desired state.
 - `integrationWrite` — connect to OBS Studio and change its audio sources
   after a preview (DEC-22). Only the desktop shell holds it; MCP, CLI and

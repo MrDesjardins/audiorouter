@@ -1,6 +1,23 @@
 //! Plug-ins: worker location, bridges, chains, inventory, scanning, state and editors.
 
 use super::*;
+use audiorouter_plugin_host::{PluginCompatibility, PluginFormat, PluginRole, PluginRoleDiscovery};
+
+/// Factory discovery emits the Windows GUID spelling. Older inventories and
+/// saved nodes may use raw byte order, which the native runtime also accepts.
+fn vst3_class_ids_match(stored: &str, requested: &str) -> bool {
+    if stored.eq_ignore_ascii_case(requested) {
+        return true;
+    }
+    if stored.len() != 32 || !stored.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return false;
+    }
+    let mut bytes = stored.as_bytes().chunks_exact(2).collect::<Vec<_>>();
+    bytes[..4].reverse();
+    bytes[4..6].reverse();
+    bytes[6..8].reverse();
+    bytes.concat().eq_ignore_ascii_case(requested.as_bytes())
+}
 
 /// The two isolated worker executables: VST2 effects run in the Rust
 /// `audiorouter-plugin-worker`, VST3 effects in the native
@@ -122,6 +139,53 @@ pub(crate) fn require_plugin_worker(
             kind,
         ))
     })
+}
+
+type ScanRoleResult = Result<PluginRoleDiscovery, (&'static str, String)>;
+
+fn discover_scan_role(
+    identity: &audiorouter_plugin_host::PluginIdentity,
+    root: &std::path::Path,
+    enumerate_shell: bool,
+    budget: &audiorouter_plugin_host::ScanControl,
+    library_deadline: Instant,
+) -> ScanRoleResult {
+    #[cfg(not(windows))]
+    {
+        let _ = (identity, root, enumerate_shell, budget, library_deadline);
+        Err((
+            "roleDiscoveryFailed",
+            "Plugin role discovery requires Windows.".into(),
+        ))
+    }
+    #[cfg(windows)]
+    {
+        use audiorouter_plugin_host::{discover_plugin_role, WorkerProcessError};
+        let kind = PluginWorkerKind::for_identity(identity.format, identity.architecture);
+        let executable = plugin_worker_path(kind).ok_or_else(|| {
+            (
+                "roleDiscoveryFailed",
+                plugin_worker_unavailable_message(std::env::current_exe().ok().as_deref(), kind),
+            )
+        })?;
+        discover_plugin_role(&executable, identity, root, enumerate_shell, budget).map_err(|error| {
+            match error {
+                WorkerProcessError::Timeout if Instant::now() >= library_deadline => (
+                    "deadlineExceeded",
+                    "The folder scan ran out of time before checking this plugin's role. Scan its folder separately.".into(),
+                ),
+                WorkerProcessError::Exited | WorkerProcessError::Timeout => (
+                    "roleDiscoveryQuarantined",
+                    "The plugin worker crashed or timed out while checking its role. Check the plugin installation or licence, then choose Retry scan.".into(),
+                ),
+                WorkerProcessError::Message(audiorouter_plugin_host::WorkerMessageError::Io(reason)) => (
+                    "roleDiscoveryFailed",
+                    format!("Could not determine the plugin's role: {}", reason.chars().filter(|c| !c.is_control()).take(512).collect::<String>()),
+                ),
+                _ => ("roleDiscoveryFailed", format!("Could not determine the plugin's role: {error}")),
+            }
+        })
+    }
 }
 
 /// Issuer of native-editor parent capabilities. The key never leaves this
@@ -883,9 +947,6 @@ pub(crate) fn start_plugin_bridges(
         }
         .map_err(|error| {
             let message = format!("Plugin worker launch failed: {error}");
-            if members.len() == 1 {
-                audiorouter_plugin_host::note_instrument_refusal(&members[0].0.sha256, &message);
-            }
             not_ready(message)
         })?;
         for (index, (_, _, _, state, _)) in members.iter().enumerate() {
@@ -1599,12 +1660,7 @@ mod plugin_chain_group_tests {
 /// both are accepted without the verbatim prefix and without case. The binary
 /// fingerprint is still checked by the caller.
 pub(crate) fn scan_entry_matches_path(entry: &Value, path: &str) -> bool {
-    fn normalized(path: &str) -> String {
-        path.strip_prefix(r"\\?\")
-            .unwrap_or(path)
-            .to_ascii_lowercase()
-    }
-    let wanted = normalized(path);
+    let wanted = normalized_scan_path(path);
     [
         entry.get("path").and_then(Value::as_str),
         entry
@@ -1614,12 +1670,109 @@ pub(crate) fn scan_entry_matches_path(entry: &Value, path: &str) -> bool {
     ]
     .into_iter()
     .flatten()
-    .any(|candidate| normalized(candidate) == wanted)
+    .any(|candidate| normalized_scan_path(candidate) == wanted)
+}
+
+fn normalized_scan_path(path: &str) -> String {
+    path.strip_prefix(r"\\?\")
+        .unwrap_or(path)
+        .to_ascii_lowercase()
 }
 
 #[cfg(test)]
 mod plugin_inventory_tests {
     use super::*;
+
+    #[test]
+    fn creating_a_session_requires_the_exact_verified_vst3_class_and_role() {
+        let mut plane = ControlPlane::default();
+        let root = r"C:\Plugins";
+        let path = r"C:\Plugins\mixed.vst3";
+        let sha = "a".repeat(64);
+        let effect = "1".repeat(32);
+        let synth = "2".repeat(32);
+        plane.insert_plugin_inventory(
+            root.into(),
+            json!({"entries":[{
+                "path":path,"identity":{"format":"vst3","sha256":sha,"role":"mixed","classes":[
+                    {"id":effect,"role":"effect"},{"id":synth,"role":"instrument"}
+                ]}
+            }]}),
+        );
+        for (index, class_id, expected_error) in [
+            (0, "default", Some("exact audio class")),
+            (1, effect.as_str(), Some("is an effect")),
+            (2, synth.as_str(), None),
+        ] {
+            let response = plane.dispatch(JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(index)),
+                method: "sessions.create".into(),
+                params: Some(json!({"idempotencyKey":format!("create-{index}"),"session":{
+                    "id":format!("new-{index}"), "name":"New", "schemaVersion":1, "revision":0,
+                    "nodes":[{"id":"synth", "name":"Synth", "kind":"instrument", "typeVersion":1,
+                        "enabled":false, "bypass":false, "parameters":{"path":path,"format":"vst3","fingerprint":sha,"classId":class_id},
+                        "ports":[{"name":"out","direction":"output","channels":2}]}], "edges":[]
+                }})),
+            });
+            match expected_error {
+                Some(expected) => assert!(response.error.unwrap().message.contains(expected)),
+                None => assert!(response.result.is_some(), "{:?}", response.error),
+            }
+        }
+    }
+
+    #[test]
+    fn a_partial_scan_keeps_saved_plugin_provenance_but_refuses_new_adds() {
+        let mut plane = ControlPlane::default();
+        let root = r"C:\Plugins";
+        let path = r"C:\Plugins\vendor\synth.dll";
+        let sha = "a".repeat(64);
+        let identity = json!({"path":path, "binaryPath":path, "sha256":sha, "format":"vst2"});
+        let store = |plane: &mut ControlPlane, root: &str, entry: Value| {
+            plane.insert_plugin_inventory(
+                root.to_owned(),
+                json!({"directory":root,"entries":[entry]}),
+            );
+        };
+        store(&mut plane, root, json!({"path":path,"identity":identity}));
+        let candidate: Session = serde_json::from_value(json!({
+            "id":"saved", "name":"Saved", "schemaVersion":1, "revision":0,
+            "nodes":[{"id":"synth", "name":"Synth", "kind":"instrument", "typeVersion":1,
+                "enabled":true, "bypass":false, "parameters":{"path":path,"format":"vst2","fingerprint":sha,"classId":"default"},
+                "ports":[{"name":"out","direction":"output","channels":2}]}], "edges":[]
+        })).unwrap();
+        assert!(plane
+            .validate_plugin_placeholders(&candidate)
+            .unwrap_err()
+            .to_string()
+            .contains("scan"));
+        plane.insert_session(candidate.clone()).unwrap();
+        let incomplete = audiorouter_plugin_host::ScanEntry {
+            path: path.into(),
+            identity: None,
+            error: Some(audiorouter_plugin_host::InspectionError::DeadlineExceeded),
+        };
+        // An overlapping identity-less failure must hide the legacy success
+        // for new adds, while the saved route still has exact evidence.
+        store(
+            &mut plane,
+            r"C:\Plugins\vendor",
+            scan_entry_result(incomplete.clone(), None, &HashMap::new(), false, None),
+        );
+        assert!(plane.latest_plugin_inventory(path).unwrap().0["identity"].is_null());
+        assert!(plane.validate_plugin_placeholders(&candidate).is_ok());
+        // A partial scan of the original root may replace its entire saved
+        // inventory. Preserve exact identity but do not publish a role.
+        let retained = scan_entry_result(incomplete, None, &HashMap::new(), false, Some(&identity));
+        assert_eq!(retained["identity"]["role"], "unknown");
+        store(&mut plane, root, retained);
+        assert_eq!(plane.matching_plugin_inventory(path, &sha).unwrap().1, root);
+        assert!(plane.validate_plugin_placeholders(&candidate).is_ok());
+        let mut new = candidate;
+        new.nodes[0].id = EntityId::new("new-selection");
+        assert!(plane.validate_plugin_placeholders(&new).is_err());
+    }
 
     #[test]
     fn remembered_plugin_scans_survive_a_backend_restart() {
@@ -1716,23 +1869,50 @@ mod scan_entry_path_tests {
 }
 
 impl ControlPlane {
-    pub(crate) fn remember_plugin_inventory(&mut self, directory: String, result: Value) {
-        self.insert_plugin_inventory(directory, result);
-        // Best effort: a failed save only means the next restart rescans.
-        if let Some(storage) = &self.storage {
-            let inventories = self
-                .plugin_inventory_order
-                .iter()
-                .filter_map(|directory| self.plugin_inventories.get(directory).cloned())
-                .collect::<Vec<_>>();
-            let _ = storage.save_plugin_inventories(&Value::Array(inventories));
+    pub(crate) fn remember_plugin_inventory(
+        &mut self,
+        directory: String,
+        result: Value,
+    ) -> Result<(), ControlError> {
+        // Check the whole snapshot before replacing an attestation a saved
+        // route may still need. Leave space for the JSON-RPC envelope and
+        // `plugins.inventory`'s outer object under the pipe's frame limit.
+        const LIMIT: usize = if audiorouter_storage::MAX_PLUGIN_INVENTORY_BYTES
+            < audiorouter_protocol::MAX_FRAME_BYTES - 4096
+        {
+            audiorouter_storage::MAX_PLUGIN_INVENTORY_BYTES
+        } else {
+            audiorouter_protocol::MAX_FRAME_BYTES - 4096
+        };
+        let mut inventories = self
+            .plugin_inventory_order
+            .iter()
+            .filter(|root| **root != directory)
+            .filter_map(|root| self.plugin_inventories.get(root))
+            .collect::<Vec<_>>();
+        if inventories.len() == MAX_PLUGIN_INVENTORY_ROOTS {
+            inventories.remove(0);
         }
+        inventories.push(&result);
+        let serialized = serde_json::to_vec(&inventories)
+            .map_err(|error| ControlError::Storage(error.to_string()))?;
+        if serialized.len() > LIMIT {
+            return Err(ControlError::InvalidRequest(
+                "Plugin inventory exceeds the size limit. Scan a smaller plugin folder; previous scan results were kept.".into(),
+            ));
+        }
+        if let Some(storage) = &self.storage {
+            storage
+                .save_plugin_inventories(&json!(inventories))
+                .map_err(|error| ControlError::Storage(format!("{error:?}")))?;
+        }
+        self.insert_plugin_inventory(directory, result);
+        Ok(())
     }
 
     pub(crate) fn insert_plugin_inventory(&mut self, directory: String, result: Value) {
-        if !self.plugin_inventories.contains_key(&directory) {
-            self.plugin_inventory_order.push_back(directory.clone());
-        }
+        self.plugin_inventory_order.retain(|key| key != &directory);
+        self.plugin_inventory_order.push_back(directory.clone());
         self.plugin_inventories.insert(directory, result);
         while self.plugin_inventory_order.len() > MAX_PLUGIN_INVENTORY_ROOTS {
             if let Some(oldest) = self.plugin_inventory_order.pop_front() {
@@ -1774,6 +1954,43 @@ impl ControlPlane {
         )
     }
 
+    fn plugin_inventory_latest_first(&self) -> impl Iterator<Item = (&String, &Value)> {
+        self.plugin_inventory_order.iter().rev().filter_map(|root| {
+            self.plugin_inventories
+                .get(root)
+                .map(|inventory| (root, inventory))
+        })
+    }
+
+    /// Find the newest entry that attests the exact binary behind a node.
+    /// An inspection timeout on a different hash must not invalidate a saved
+    /// route; worker launch will still recheck the on-disk fingerprint.
+    fn matching_plugin_inventory<'a>(
+        &'a self,
+        path: &str,
+        fingerprint: &str,
+    ) -> Option<(&'a Value, &'a String)> {
+        self.plugin_inventory_latest_first()
+            .find_map(|(root, inventory)| {
+                let entry = inventory["entries"].as_array()?.iter().find(|entry| {
+                    scan_entry_matches_path(entry, path)
+                        && entry["identity"]["sha256"].as_str() == Some(fingerprint)
+                })?;
+                Some((entry, root))
+            })
+    }
+
+    fn latest_plugin_inventory<'a>(&'a self, path: &str) -> Option<(&'a Value, &'a String)> {
+        self.plugin_inventory_latest_first()
+            .find_map(|(root, inventory)| {
+                let entry = inventory["entries"]
+                    .as_array()?
+                    .iter()
+                    .find(|entry| scan_entry_matches_path(entry, path))?;
+                Some((entry, root))
+            })
+    }
+
     /// Require plugin placeholders to originate from a current explicit scan.
     /// The cached identity is discovery evidence, not permission to execute;
     /// worker launch will revalidate the binary again at its own boundary.
@@ -1807,54 +2024,97 @@ impl ControlPlane {
                 .ok_or_else(|| {
                     ControlError::InvalidRequest("plugin placeholder fingerprint is missing".into())
                 })?;
-            let verified = self.plugin_inventories.values().any(|inventory| {
-                inventory
-                    .get("entries")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .any(|entry| {
-                        scan_entry_matches_path(entry, path)
-                            && entry
-                                .get("identity")
-                                .and_then(|identity| identity.get("format"))
-                                .and_then(Value::as_str)
-                                == Some(format)
-                            && entry
-                                .get("identity")
-                                .and_then(|identity| identity.get("sha256"))
-                                .and_then(Value::as_str)
-                                == Some(fingerprint)
-                    })
+            // Rescanning does not invalidate a node's saved role, wiring or
+            // state. When editing the route, apply role checks only to newly
+            // selected plugin identities; playback still checks the worker.
+            let already_saved = self.get_session(&session.id).ok().is_some_and(|saved| {
+                saved.nodes.iter().any(|old| {
+                    old.id == node.id
+                        && old.kind == node.kind
+                        && ["path", "format", "fingerprint", "classId"]
+                            .into_iter()
+                            .all(|key| old.parameters.get(key) == node.parameters.get(key))
+                })
             });
-            if !verified {
+            let lookup = if already_saved {
+                self.matching_plugin_inventory(path, fingerprint)
+            } else {
+                self.latest_plugin_inventory(path)
+            };
+            let Some((entry, _)) = lookup.filter(|(entry, _)| {
+                entry["identity"]["format"].as_str() == Some(format)
+                    && entry["identity"]["sha256"].as_str() == Some(fingerprint)
+            }) else {
                 return Err(ControlError::InvalidRequest(
-                    "plugin placeholder requires a current explicit scan result".into(),
+                    "plugin placeholder requires a current explicit scan result; scan the plugin's folder again".into(),
                 ));
+            };
+            if already_saved {
+                continue;
             }
-            // A scan that knows the plugin is an instrument keeps it out of
-            // the effect tool; the Instrument tool plays it. (A VST2 file is
-            // unknown until a load attempt, and the worker refuses it then.)
-            let known_instrument = node.kind == NodeKind::Plugin
-                && self.plugin_inventories.values().any(|inventory| {
-                    inventory
-                        .get("entries")
-                        .and_then(Value::as_array)
+            let identity = &entry["identity"];
+            let selected = node
+                .parameters
+                .get("classId")
+                .and_then(Value::as_str)
+                .filter(|id| *id != "default");
+            let role = match (identity["role"].as_str(), selected) {
+                (Some("unknown") | None, _) => {
+                    return Err(ControlError::InvalidRequest(format!(
+                        "\"{}\" could not be classified; scan the plugin again before adding it",
+                        node.name
+                    )))
+                }
+                (Some("vst2Shell"), Some(id))
+                    if identity["classIds"]
+                        .as_array()
                         .into_iter()
                         .flatten()
-                        .any(|entry| {
-                            scan_entry_matches_path(entry, path)
-                                && entry
-                                    .get("identity")
-                                    .and_then(|identity| identity.get("instrument"))
-                                    .and_then(Value::as_bool)
-                                    == Some(true)
-                        })
-                });
-            if known_instrument {
+                        .any(|class| {
+                            class
+                                .as_str()
+                                .is_some_and(|class| class.eq_ignore_ascii_case(id))
+                        }) =>
+                {
+                    "effect"
+                }
+                (Some("vst2Shell"), _) => {
+                    return Err(ControlError::InvalidRequest(
+                        "Select an exact VST2 shell effect from an explicit shell scan".into(),
+                    ))
+                }
+                (Some(_), Some(id)) if format == "vst3" => identity["classes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|class| {
+                        class["id"]
+                            .as_str()
+                            .is_some_and(|cid| vst3_class_ids_match(cid, id))
+                    })
+                    .and_then(|class| class["role"].as_str())
+                    .ok_or_else(|| {
+                        ControlError::InvalidRequest(
+                            "Select an audio class listed by the scanned VST3 module".into(),
+                        )
+                    })?,
+                (Some(_), None) if format == "vst3" => {
+                    return Err(ControlError::InvalidRequest(
+                        "Select an exact audio class listed by the scanned VST3 module".into(),
+                    ))
+                }
+                (Some(role), _) => role,
+            };
+            if role == "instrument" && node.kind == NodeKind::Plugin {
                 return Err(ControlError::InvalidRequest(format!(
                     "\"{}\" is an instrument (a synth or sampler); add it with the Instrument tool to play it with MIDI",
                     node.name
+                )));
+            }
+            if role == "effect" && node.kind == NodeKind::Instrument {
+                return Err(ControlError::InvalidRequest(format!(
+                    "\"{}\" is an effect, not an instrument; add it with the Plugin tool",
+                    node.name,
                 )));
             }
         }
@@ -2085,21 +2345,7 @@ impl ControlPlane {
                     ControlError::InvalidRequest("plugin fingerprint is missing".into())
                 })?;
             let (entry, root) = self
-                .plugin_inventories
-                .iter()
-                .filter_map(|(root, inventory)| {
-                    let entry = inventory
-                        .get("entries")
-                        .and_then(Value::as_array)?
-                        .iter()
-                        .find(|entry| scan_entry_matches_path(entry, path))?;
-                    let entry_fingerprint = entry
-                        .get("identity")
-                        .and_then(|identity| identity.get("sha256"))
-                        .and_then(Value::as_str)?;
-                    (entry_fingerprint == fingerprint).then_some((entry, root))
-                })
-                .next()
+                .matching_plugin_inventory(path, fingerprint)
                 .ok_or_else(|| {
                     ControlError::InvalidRequest(
                         "plugin worker requires a current matching scan identity".into(),
@@ -2578,6 +2824,10 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
+        self.scan_plugins(params, false)
+    }
+
+    fn scan_plugins(&mut self, params: Option<Value>, retry: bool) -> Result<Value, ControlError> {
         let directory = params
             .as_ref()
             .and_then(|value| value.get("directory"))
@@ -2600,88 +2850,154 @@ impl ControlPlane {
             resolved_root.to_string_lossy().into_owned()
         };
         let root = resolved_root.as_path();
-        let entries = self
-            .while_servicing_audio(|| audiorouter_plugin_host::scan_directory(root))
-            .map_err(ControlError::PluginScan)?;
         let shell_path = params
             .as_ref()
             .and_then(|value| value["shellPath"].as_str());
-        let shell_classes = if let Some(path) = shell_path {
-            let identity = entries
+        let shell_candidate = shell_path.map(std::path::Path::new);
+        // Keep exact VST2 shell selections from a prior explicit enumeration
+        // for the same binary, and skip quarantined discovery until Retry.
+        let mut quarantine = HashMap::new();
+        let mut shell_effects = HashMap::new();
+        for (_, inventory) in self.plugin_inventory_latest_first() {
+            for entry in inventory["entries"].as_array().into_iter().flatten() {
+                let identity = &entry["identity"];
+                let (Some(path), Some(hash)) =
+                    (identity["binaryPath"].as_str(), identity["sha256"].as_str())
+                else {
+                    continue;
+                };
+                let key = (path.to_owned(), hash.to_owned());
+                if identity.get("role").is_some() {
+                    quarantine
+                        .entry(key.clone())
+                        .or_insert_with(|| entry["errorCode"] == "roleDiscoveryQuarantined");
+                }
+                if identity["shellEffects"]
+                    .as_array()
+                    .is_some_and(|effects| !effects.is_empty())
+                {
+                    shell_effects
+                        .entry(key)
+                        .or_insert_with(|| identity["shellEffects"].clone());
+                }
+            }
+        }
+        let (entries, mut roles) = self.while_servicing_audio(|| {
+            use audiorouter_plugin_host::{ScanControl, LIBRARY_SCAN_DEADLINE};
+            let mut roles = HashMap::new();
+            let library_deadline = Instant::now() + LIBRARY_SCAN_DEADLINE;
+            let budget = ScanControl::with_deadline(library_deadline);
+            let entries = audiorouter_plugin_host::scan_directory_with_probe(
+                root,
+                &budget,
+                |entry, root, budget| {
+                    let Some(identity) = entry.identity.as_ref() else { return };
+                    if identity.compatibility() == PluginCompatibility::UnsupportedFormat {
+                        return;
+                    }
+                    // A named shell action authorizes only that exact load.
+                    // Other binaries keep their previous discovery in this case.
+                    if shell_candidate.is_some_and(|path| entry.path != path) {
+                        return;
+                    }
+                    let enumerate_shell = shell_candidate.is_some()
+                        && identity.format == PluginFormat::Vst2;
+                    if shell_candidate.is_some() && !enumerate_shell {
+                        return;
+                    }
+                    let key = (identity.binary_path.to_string_lossy().into_owned(), identity.sha256.clone());
+                    let result = if quarantine.get(&key) == Some(&true) && !retry {
+                        Err(("roleDiscoveryQuarantined", "Plugin discovery was stopped after a worker crash or timeout. Fix the plugin, then choose Retry scan.".into()))
+                    } else {
+                        discover_scan_role(identity, root, enumerate_shell, budget, library_deadline)
+                    };
+                    roles.insert(entry.path.clone(), result);
+                },
+            )?;
+            Ok::<_, audiorouter_plugin_host::ScanError>((entries, roles))
+        }).map_err(ControlError::PluginScan)?;
+        if let Some(path) = shell_path {
+            let entry = entries
                 .iter()
-                .find(|entry| entry.path == std::path::Path::new(path))
+                .find(|entry| entry.path == std::path::Path::new(path));
+            if !entry
                 .and_then(|entry| entry.identity.as_ref())
-                .filter(|identity| identity.format == audiorouter_plugin_host::PluginFormat::Vst2)
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest(
-                        "shellPath must name a VST2 binary in this scan".into(),
-                    )
-                })?;
-            let executable = require_plugin_worker(PluginWorkerKind::for_identity(
-                identity.format,
-                identity.architecture,
-            ))?;
-            self.while_servicing_audio(|| {
-                let mut worker = audiorouter_plugin_host::SupervisedWorkerProcess::spawn_verified_with_sample_rate(
-                    executable, identity, &[root.to_path_buf()], 2, 48_000, Instant::now(),
-                )?;
-                worker.describe_shell(Instant::now())
-            }).map_err(|error| ControlError::InvalidRequest(format!("VST2 shell discovery failed: {error}")))?
-        } else {
-            Vec::new()
-        };
+                .is_some_and(|identity| identity.format == PluginFormat::Vst2)
+            {
+                return Err(ControlError::InvalidRequest(
+                    "shellPath must name a VST2 binary in this scan".into(),
+                ));
+            }
+        }
+        let mut cached_entries = HashMap::new();
+        if shell_candidate.is_some() {
+            for (_, inventory) in self.plugin_inventory_latest_first() {
+                for entry in inventory["entries"].as_array().into_iter().flatten() {
+                    for path in [
+                        entry["path"].as_str(),
+                        entry["identity"]["binaryPath"].as_str(),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    {
+                        cached_entries
+                            .entry(normalized_scan_path(path))
+                            .or_insert(entry);
+                    }
+                }
+            }
+        }
+        let prior_entries: HashMap<_, _> = self
+            .plugin_inventories
+            .get(&directory)
+            .and_then(|inventory| inventory["entries"].as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                Some((
+                    std::path::Path::new(entry["path"].as_str()?),
+                    &entry["identity"],
+                ))
+            })
+            .collect();
+        let result_entries = entries
+            .into_iter()
+            .map(|entry| {
+                let explicitly_requested = shell_candidate.is_some_and(|path| entry.path == path);
+                if !explicitly_requested {
+                    if let Some(identity) = entry.identity.as_ref() {
+                        let cached = cached_entries
+                            .get(&normalized_scan_path(&entry.path.to_string_lossy()))
+                            .or_else(|| {
+                                cached_entries.get(&normalized_scan_path(
+                                    &identity.binary_path.to_string_lossy(),
+                                ))
+                            });
+                        if let Some(cached) = cached.filter(|cached| {
+                            cached["identity"]["sha256"].as_str() == Some(identity.sha256.as_str())
+                        }) {
+                            let mut cached = (*cached).clone();
+                            cached["path"] = json!(entry.path);
+                            return cached;
+                        }
+                    }
+                }
+                let discovery = roles.remove(&entry.path);
+                let prior = prior_entries.get(entry.path.as_path()).copied();
+                scan_entry_result(
+                    entry,
+                    discovery,
+                    &shell_effects,
+                    explicitly_requested,
+                    prior,
+                )
+            })
+            .collect::<Vec<_>>();
         let result = json!({
             "directory": directory,
-            "entries": entries.into_iter().map(|entry| {
-                let shell = shell_path.is_some_and(|path| entry.path == std::path::Path::new(path));
-                let identity = entry.identity.map(|identity| json!({
-                    "path": identity.path,
-                    "binaryPath": identity.binary_path,
-                    "format": match identity.format {
-                        audiorouter_plugin_host::PluginFormat::Vst3 => "vst3",
-                        audiorouter_plugin_host::PluginFormat::Vst2 => "vst2",
-                        audiorouter_plugin_host::PluginFormat::Unknown => "unknown",
-                    },
-                    "architecture": match identity.architecture {
-                        audiorouter_plugin_host::PeArchitecture::X64 => "x64",
-                        audiorouter_plugin_host::PeArchitecture::X86 => "x86",
-                        audiorouter_plugin_host::PeArchitecture::Arm64 => "arm64",
-                        audiorouter_plugin_host::PeArchitecture::Unknown => "unknown",
-                    },
-                    "fileBytes": identity.file_bytes,
-                    "sha256": identity.sha256,
-                    "vendor": identity.metadata.vendor,
-                    "version": identity.metadata.version,
-                    "classIds": if shell {
-                        shell_classes.iter().map(|plugin| format!("{:08X}", plugin.id)).collect()
-                    } else {
-                        identity.metadata.class_ids.clone()
-                    },
-                    "shellEffects": if shell {
-                        shell_classes.iter().map(|plugin| json!({
-                            "id": format!("{:08X}", plugin.id), "name": plugin.name,
-                        })).collect::<Vec<_>>()
-                    } else {
-                        Vec::new()
-                    },
-                    "compatibility": match identity.compatibility() {
-                        audiorouter_plugin_host::PluginCompatibility::SupportedVst3X64 => "supportedVst3X64",
-                        audiorouter_plugin_host::PluginCompatibility::SupportedVst2X64Gated => "supportedVst2X64Gated",
-                        audiorouter_plugin_host::PluginCompatibility::SupportedVst3X86 => "supportedVst3X86",
-                        audiorouter_plugin_host::PluginCompatibility::SupportedVst2X86 => "supportedVst2X86",
-                        audiorouter_plugin_host::PluginCompatibility::UnsupportedFormat => "unsupportedFormat",
-                    },
-                    "instrument": identity.is_instrument()
-                }));
-                json!({
-                    "path": entry.path,
-                    "identity": identity,
-                    "error": entry.error.as_ref().map(|error| format!("{error:?}")),
-                    "errorCode": entry.error.as_ref().map(|error| error.code())
-                })
-            }).collect::<Vec<_>>()
+            "entries": result_entries,
         });
-        self.remember_plugin_inventory(directory.to_owned(), result.clone());
+        self.remember_plugin_inventory(directory.to_owned(), result.clone())?;
         Ok(result)
     }
 
@@ -2716,7 +3032,125 @@ impl ControlPlane {
             .cloned()
             .unwrap_or_else(|| json!({ "directory": directory, "entries": [] })))
     }
+}
 
+fn scan_entry_result(
+    entry: audiorouter_plugin_host::ScanEntry,
+    discovery: Option<ScanRoleResult>,
+    shell_effects: &HashMap<(String, String), Value>,
+    explicitly_requested: bool,
+    prior_identity: Option<&Value>,
+) -> Value {
+    // A partial scan supersedes the add verdict but must not erase the last
+    // exact attestation for an existing route. The worker rechecks the hash
+    // before any load, and this row cannot authorize a newly added node.
+    if entry.error == Some(audiorouter_plugin_host::InspectionError::DeadlineExceeded) {
+        if let Some(prior) = prior_identity.filter(|identity| identity.is_object()) {
+            let mut identity = prior.clone();
+            identity["role"] = json!("unknown");
+            identity["instrument"] = json!(false);
+            identity["classes"] = json!([]);
+            if identity["format"] != "vst2" {
+                identity["classIds"] = json!([]);
+            }
+            return json!({"path": entry.path, "identity": identity, "errorCode": "deadlineExceeded",
+                "error": "The folder scan ran out of time before checking this plugin. Scan its folder separately."});
+        }
+    }
+    let failure = discovery.as_ref().and_then(|result| result.as_ref().err());
+    let identity = entry.identity.map(|identity| {
+        let mut classes = &[][..];
+        let mut effects = Vec::new();
+        let role = match discovery.as_ref().and_then(|result| result.as_ref().ok()) {
+            Some(PluginRoleDiscovery::Vst3 {
+                classes: discovered,
+            }) => {
+                classes = discovered;
+                match (
+                    classes
+                        .iter()
+                        .any(|class| class.role == PluginRole::Instrument),
+                    classes.iter().any(|class| class.role == PluginRole::Effect),
+                ) {
+                    (true, true) => "mixed",
+                    (true, false) => "instrument",
+                    (false, true) => "effect",
+                    (false, false) => "unknown",
+                }
+            }
+            Some(PluginRoleDiscovery::Vst2 {
+                role: PluginRole::Effect,
+            }) => "effect",
+            Some(PluginRoleDiscovery::Vst2 {
+                role: PluginRole::Instrument,
+            }) => "instrument",
+            Some(PluginRoleDiscovery::Vst2Shell { plugins }) => {
+                effects = if explicitly_requested {
+                    plugins
+                        .iter()
+                        .map(|p| json!({"id": format!("{:08X}", p.id), "name": p.name}))
+                        .collect()
+                } else {
+                    let key = (
+                        identity.binary_path.to_string_lossy().into_owned(),
+                        identity.sha256.clone(),
+                    );
+                    shell_effects
+                        .get(&key)
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default()
+                };
+                "vst2Shell"
+            }
+            None => "unknown",
+        };
+        let class_ids = classes
+            .iter()
+            .map(|class| class.id.as_str())
+            .chain(effects.iter().filter_map(|effect| effect["id"].as_str()))
+            .collect::<Vec<_>>();
+        json!({
+            "path": identity.path,
+            "binaryPath": identity.binary_path,
+            "format": match identity.format {
+                PluginFormat::Vst3 => "vst3",
+                PluginFormat::Vst2 => "vst2",
+                PluginFormat::Unknown => "unknown",
+            },
+            "architecture": match identity.architecture {
+                audiorouter_plugin_host::PeArchitecture::X64 => "x64",
+                audiorouter_plugin_host::PeArchitecture::X86 => "x86",
+                audiorouter_plugin_host::PeArchitecture::Arm64 => "arm64",
+                audiorouter_plugin_host::PeArchitecture::Unknown => "unknown",
+            },
+            "fileBytes": identity.file_bytes,
+            "sha256": identity.sha256,
+            "vendor": identity.metadata.vendor,
+            "version": identity.metadata.version,
+            "classIds": class_ids,
+            "classes": classes,
+            "shellEffects": effects,
+            "compatibility": match identity.compatibility() {
+                PluginCompatibility::SupportedVst3X64 => "supportedVst3X64",
+                PluginCompatibility::SupportedVst2X64Gated => "supportedVst2X64Gated",
+                PluginCompatibility::SupportedVst3X86 => "supportedVst3X86",
+                PluginCompatibility::SupportedVst2X86 => "supportedVst2X86",
+                PluginCompatibility::UnsupportedFormat => "unsupportedFormat",
+            },
+            "instrument": role == "instrument",
+            "role": role,
+        })
+    });
+    json!({
+        "path": entry.path,
+        "identity": identity,
+        "error": failure.map(|(_, message)| message.clone()).or_else(|| entry.error.as_ref().map(|error| format!("{error:?}"))),
+        "errorCode": failure.map(|(code, _)| *code).or_else(|| entry.error.as_ref().map(|error| error.code()))
+    })
+}
+
+impl ControlPlane {
     pub(crate) fn dispatch_plugins_retry(
         &mut self,
         params: Option<Value>,
@@ -2737,7 +3171,7 @@ impl ControlPlane {
         if let Some(result) = self.lookup_idempotent_result(&scoped_key, &hash)? {
             return Ok(result);
         }
-        let result = self.dispatch_plugins_scan(Some(json!({ "directory": directory })))?;
+        let result = self.scan_plugins(Some(json!({ "directory": directory })), true)?;
         self.journal_idempotent_result(&scoped_key, "plugins.retry", &hash, &result)?;
         Ok(result)
     }
@@ -2811,27 +3245,15 @@ impl ControlPlane {
         path: &str,
     ) -> Result<(audiorouter_plugin_host::PluginIdentity, std::path::PathBuf), ControlError> {
         let (root, fingerprint, scanned_path, classes) = self
-            .plugin_inventories
-            .iter()
-            .filter_map(|(root, inventory)| {
-                let entry = inventory
-                    .get("entries")
-                    .and_then(Value::as_array)?
-                    .iter()
-                    .find(|entry| scan_entry_matches_path(entry, path))?;
-                let fingerprint = entry
-                    .get("identity")
-                    .and_then(|identity| identity.get("sha256"))
-                    .and_then(Value::as_str)?;
-                let scanned_path = entry.get("path").and_then(Value::as_str)?;
+            .latest_plugin_inventory(path)
+            .and_then(|(entry, root)| {
                 Some((
                     root,
-                    fingerprint,
-                    scanned_path,
+                    entry["identity"]["sha256"].as_str()?,
+                    entry["path"].as_str()?,
                     entry["identity"]["classIds"].as_array(),
                 ))
             })
-            .next()
             .ok_or_else(|| {
                 ControlError::InvalidRequest(
                     "plugin parameters require a current explicit scan result".into(),
@@ -2851,7 +3273,7 @@ impl ControlPlane {
                 "plugin fingerprint changed since scan".into(),
             ));
         }
-        if identity.format == audiorouter_plugin_host::PluginFormat::Vst2 {
+        if identity.format == PluginFormat::Vst2 {
             identity.metadata.class_ids = classes
                 .into_iter()
                 .flatten()
@@ -3230,17 +3652,24 @@ impl ControlPlane {
             .and_then(Value::as_str)
             .filter(|id| *id != "default")
         {
-            let index = identity
-                .metadata
-                .class_ids
-                .iter()
-                .position(|id| id.eq_ignore_ascii_case(class_id))
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest(
-                        "classId is not an audio effect listed by the scanned module".into(),
-                    )
-                })?;
-            identity.metadata.class_ids.swap(0, index);
+            if identity.format == PluginFormat::Vst3 {
+                // Verification of the exact CID belongs to the loaded factory.
+                // Without this override we preserve the same legacy default as
+                // playback and bus discovery (the first sidecar CID, if any).
+                identity.metadata.class_ids = vec![class_id.to_owned()];
+            } else {
+                let index = identity
+                    .metadata
+                    .class_ids
+                    .iter()
+                    .position(|id| id.eq_ignore_ascii_case(class_id))
+                    .ok_or_else(|| {
+                        ControlError::InvalidRequest(
+                            "classId is not a listed VST2 shell effect".into(),
+                        )
+                    })?;
+                identity.metadata.class_ids.swap(0, index);
+            }
         } else if identity.format == audiorouter_plugin_host::PluginFormat::Vst2
             && !identity.metadata.class_ids.is_empty()
         {
@@ -3296,7 +3725,6 @@ impl ControlPlane {
         }
         .map_err(|error| {
             let message = format!("plugin worker launch failed: {error:?}");
-            audiorouter_plugin_host::note_instrument_refusal(&identity.sha256, &message);
             ControlError::InvalidRequest(message)
         })?;
         let mut worker = worker;
@@ -3353,7 +3781,7 @@ impl ControlPlane {
                 .metadata
                 .class_ids
                 .iter()
-                .position(|id| id.eq_ignore_ascii_case(class_id))
+                .position(|id| vst3_class_ids_match(id, class_id))
             {
                 identity.metadata.class_ids.swap(0, index);
             } else {

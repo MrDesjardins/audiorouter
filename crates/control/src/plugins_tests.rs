@@ -107,7 +107,7 @@ fn remove_sidechain_port_refuses_a_used_port_then_removes_a_free_one() {
     ];
     let plugin_id = plugin.id.clone();
     // A commit re-checks every plugin against a current scan result.
-    plane.plugin_inventories.insert(
+    plane.insert_plugin_inventory(
         "C:\\VST3".into(),
         json!({ "entries": [{
             "path": "C:\\VST3\\x.vst3",
@@ -200,7 +200,7 @@ fn a_sidechain_input_is_only_connected_by_name_and_never_summed() {
         original.nodes[1].id.clone(),
         original.nodes[2].id.clone(),
     );
-    plane.plugin_inventories.insert(
+    plane.insert_plugin_inventory(
         "C:\\VST3".into(),
         json!({ "entries": [{
             "path": "C:\\VST3\\x.vst3",
@@ -452,6 +452,17 @@ fn shell_scan_and_saved_route_bind_the_exact_sub_id() {
     let root = profile.as_path();
     let database = profile.join("session.sqlite");
     let mut plane = ControlPlane::with_storage("shell-fixture", Storage::open(&database).unwrap());
+    let initial = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(0)),
+        method: "plugins.scan".into(),
+        params: Some(json!({"directory": root})),
+    });
+    assert!(initial.error.is_none(), "{:?}", initial.error);
+    let initial = initial.result.unwrap();
+    assert_eq!(initial["entries"][0]["identity"]["role"], "vst2Shell");
+    assert_eq!(initial["entries"][0]["identity"]["classIds"], json!([]));
+    assert_eq!(initial["entries"][0]["identity"]["shellEffects"], json!([]));
     let response = plane.dispatch(JsonRpcRequest {
         jsonrpc: "2.0".into(),
         id: Some(json!(1)),
@@ -1673,7 +1684,7 @@ fn live_plugin_settings_survive_stop_and_play() {
 }
 
 #[test]
-fn plugin_scan_is_read_only_and_keeps_invalid_candidates_visible() {
+fn plugin_scan_requires_permission_and_keeps_invalid_candidates_visible() {
     let root = std::env::temp_dir().join(format!(
         "audiorouter-control-plugin-scan-{}",
         std::process::id()
@@ -1826,10 +1837,12 @@ fn plugin_placeholder_plan_requires_current_scan_evidence() {
 fn plugin_inventory_cache_evicts_oldest_scan_roots() {
     let mut plane = ControlPlane::default();
     for index in 0..=MAX_PLUGIN_INVENTORY_ROOTS {
-        plane.remember_plugin_inventory(
-            format!("C:\\plugin-root-{index}"),
-            json!({ "directory": format!("C:\\plugin-root-{index}"), "entries": [] }),
-        );
+        plane
+            .remember_plugin_inventory(
+                format!("C:\\plugin-root-{index}"),
+                json!({ "directory": format!("C:\\plugin-root-{index}"), "entries": [] }),
+            )
+            .unwrap();
     }
 
     assert_eq!(plane.plugin_inventories.len(), MAX_PLUGIN_INVENTORY_ROOTS);
@@ -1841,6 +1854,38 @@ fn plugin_inventory_cache_evicts_oldest_scan_roots() {
         plane.plugin_inventory_order.len(),
         MAX_PLUGIN_INVENTORY_ROOTS
     );
+}
+
+#[test]
+fn oversized_plugin_scan_keeps_the_previous_framed_inventory() {
+    let mut plane = ControlPlane::default();
+    let previous = json!({"directory": "previous", "entries": [{"path": "test.dll"}]});
+    plane
+        .remember_plugin_inventory("previous".into(), previous.clone())
+        .unwrap();
+    let class_heavy = "x".repeat(audiorouter_protocol::MAX_FRAME_BYTES / 2);
+    plane
+        .remember_plugin_inventory(
+            "other".into(),
+            json!({"directory": "other", "entries": [{"name": class_heavy}]}),
+        )
+        .unwrap();
+    assert!(matches!(
+        plane.remember_plugin_inventory(
+            "previous".into(),
+            json!({"directory": "previous", "entries": [{"name": class_heavy}]})
+        ),
+        Err(ControlError::InvalidRequest(message)) if message.contains("size limit")
+    ));
+    let replies = plane
+        .dispatch_frame_authorized(
+            &encode_frame(&json!({"jsonrpc": "2.0", "id": 1, "method": "plugins.inventory"}))
+                .unwrap(),
+            &ClientGrant::with_scopes([PermissionScope::Read]),
+        )
+        .unwrap();
+    assert_eq!(replies.len(), 1);
+    assert_eq!(plane.remembered_plugin_inventories()[0], previous);
 }
 
 #[test]

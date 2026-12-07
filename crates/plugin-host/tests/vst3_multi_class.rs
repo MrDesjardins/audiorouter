@@ -38,6 +38,68 @@ fn start(class_id: &str) -> Result<SupervisedWorkerProcess, String> {
     .map_err(|error| format!("{error:?}"))
 }
 
+#[test]
+#[ignore = "requires the native VST3 worker and TwoClasses fixture"]
+fn discovery_reads_the_unicode_only_hybrid_class_as_an_effect() {
+    use audiorouter_plugin_host::{
+        discover_plugin_role, PluginRole, PluginRoleDiscovery, ScanControl,
+    };
+    let worker = PathBuf::from(std::env::var("AUDIOROUTER_TEST_VST3_WORKER").unwrap());
+    let plugin = PathBuf::from(std::env::var("AUDIOROUTER_TEST_VST3_TWOCLASSES_FIXTURE").unwrap());
+    let root = plugin.parent().unwrap();
+    let identity = inspect_binary(&plugin, &[root.to_path_buf()]).unwrap();
+    let PluginRoleDiscovery::Vst3 { classes } = discover_plugin_role(
+        &worker,
+        &identity,
+        root,
+        false,
+        &ScanControl::default_deadline(),
+    )
+    .unwrap() else {
+        panic!("TwoClasses must report VST3 classes");
+    };
+    assert_eq!(classes.len(), 2);
+    assert_eq!(classes[1].id, full_ids()[1].1);
+    assert_eq!(classes[1].name, "Löud");
+    assert_eq!(classes[1].role, PluginRole::Effect);
+}
+
+#[test]
+#[ignore = "requires the native VST3 worker and SDK Note Expression Text fixture"]
+fn discovery_reads_the_midi_only_hybrid_class_as_an_instrument() {
+    use audiorouter_plugin_host::{
+        discover_plugin_role, PluginRole, PluginRoleDiscovery, ScanControl,
+    };
+    let worker = PathBuf::from(std::env::var("AUDIOROUTER_TEST_VST3_WORKER").unwrap());
+    let plugin = PathBuf::from(std::env::var("AUDIOROUTER_TEST_VST3_HYBRID").unwrap());
+    let roots = vec![plugin.parent().unwrap().to_path_buf()];
+    let mut identity = inspect_binary(&plugin, &roots).unwrap();
+    let PluginRoleDiscovery::Vst3 { classes } = discover_plugin_role(
+        &worker,
+        &identity,
+        &roots[0],
+        false,
+        &ScanControl::default_deadline(),
+    )
+    .unwrap() else {
+        panic!("SDK fixture must report VST3 classes");
+    };
+    assert_eq!(classes.len(), 1);
+    assert_eq!(classes[0].name, "Note Expression Text");
+    assert_eq!(classes[0].role, PluginRole::Instrument);
+    identity.metadata.class_ids = vec![classes[0].id.clone()];
+    let worker = SupervisedWorkerProcess::spawn_instrument_verified(
+        worker,
+        &identity,
+        &roots,
+        2,
+        48_000,
+        Instant::now(),
+    )
+    .unwrap();
+    assert!(worker.shutdown().unwrap().success());
+}
+
 fn first_output(process: &mut SupervisedWorkerProcess) -> f32 {
     let mut last = 0.0;
     for sequence in 1..=4 {

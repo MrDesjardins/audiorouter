@@ -1005,7 +1005,7 @@ fn durable_graph_commit_rechecks_current_plugin_scan() {
     .unwrap();
 
     let mut first = ControlPlane::with_storage("first", Storage::open(&path).unwrap());
-    first.plugin_inventories.insert(
+    first.insert_plugin_inventory(
         "C:\\VST3".into(),
         json!({ "entries": [{
             "path": "C:\\VST3\\x.vst3",

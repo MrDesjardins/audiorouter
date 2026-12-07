@@ -25,6 +25,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <unordered_set>
 #include <utility>
@@ -571,19 +572,24 @@ static void require_result(const char* operation, tresult result) {
 
 // Whether `cid` is the class named by 32 upper-case hexadecimal characters,
 // in the Windows (GUID) spelling the SDK writes here or in plain byte order.
-static bool class_id_matches(const TUID cid, const std::string& wanted) {
+static std::string class_id_string(const TUID cid) {
     GUID guid{};
     std::memcpy(&guid, cid, sizeof(guid));
     std::ostringstream com;
     com << std::uppercase << std::hex << std::setfill('0') << std::setw(8) << guid.Data1
         << std::setw(4) << guid.Data2 << std::setw(4) << guid.Data3;
     for (const auto byte : guid.Data4) com << std::setw(2) << static_cast<unsigned>(byte);
+    return com.str();
+}
+
+static bool class_id_matches(const TUID cid, const std::string& wanted) {
+    if (class_id_string(cid) == wanted) return true;
     std::ostringstream plain;
     plain << std::uppercase << std::hex << std::setfill('0');
     for (std::size_t index = 0; index < sizeof(TUID); ++index) {
         plain << std::setw(2) << static_cast<unsigned>(static_cast<unsigned char>(cid[index]));
     }
-    return com.str() == wanted || plain.str() == wanted;
+    return plain.str() == wanted;
 }
 
 // Optional host notifications may return false without indicating a fault.
@@ -801,6 +807,169 @@ private:
     std::size_t cursor_ = 0;
 };
 
+enum class AudioCategory { effect, instrument, hybrid };
+
+// VST3's Fx|Instrument can be an insert with MIDI support, or a MIDI
+// instrument with no audio inputs. Keep that distinction until we know what
+// bus layout is possible; ordinary classes need no instance to tell them apart.
+static AudioCategory audio_category(std::string_view categories) {
+    bool instrument = false;
+    bool effect = false;
+    while (!categories.empty()) {
+        const auto end = categories.find('|');
+        auto token = categories.substr(0, end);
+        const auto non_space = token.find_first_not_of(" \t");
+        if (non_space != std::string_view::npos) {
+            token = token.substr(non_space, token.find_last_not_of(" \t") - non_space + 1);
+            effect |= token == "Fx";
+            instrument |= token == "Instrument";
+        }
+        if (end == std::string_view::npos) break;
+        categories.remove_prefix(end + 1);
+    }
+    if (instrument && effect) return AudioCategory::hybrid;
+    return instrument ? AudioCategory::instrument : AudioCategory::effect;
+}
+
+template<std::size_t N>
+static std::string_view bounded_metadata(const char (&text)[N]) {
+    return {text, static_cast<std::size_t>(std::find(text, text + N, '\0') - text)};
+}
+
+// Names in older factory versions are char8 with no reliable code page.
+// Keep usable ASCII there; prefer real UTF-8 for a v3 Unicode name.
+template<std::size_t N>
+static std::string factory_name(const char (&text)[N]) {
+    const auto bounded = bounded_metadata(text);
+    std::string name(bounded);
+    for (auto& c : name) {
+        if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) > 0x7e) c = '?';
+    }
+    return name;
+}
+
+template<std::size_t N>
+static std::string factory_name(const char16_t (&text)[N]) {
+    std::wstring wide;
+    for (const auto c : text) {
+        if (c == 0) break;
+        // Keep control characters out of a label returned to the host.
+        wide.push_back(c < 0x20 || (c >= 0x7f && c <= 0x9f) ? L'?' : static_cast<wchar_t>(c));
+    }
+    if (wide.empty()) return {};
+    const auto length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(),
+                                            static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+    if (length <= 0) return {};
+    std::string utf8(length, '\0');
+    WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide.data(), static_cast<int>(wide.size()),
+                        utf8.data(), length, nullptr, nullptr);
+    return utf8;
+}
+
+class FactoryClasses final {
+public:
+    struct Class {
+        TUID cid{};
+        bool audio = false;
+        AudioCategory role = AudioCategory::effect;
+        std::string name;
+    };
+
+    explicit FactoryClasses(IPluginFactory* factory) : factory_(factory), count_(factory->countClasses()) {
+        if (count_ < 0 || count_ > 4096) throw std::runtime_error("VST3 factory class count exceeds the scan limit");
+        IPluginFactory2* factory2 = nullptr;
+        factory->queryInterface(IPluginFactory2_iid, reinterpret_cast<void**>(&factory2));
+        factory2_.reset(factory2);
+        IPluginFactory3* factory3 = nullptr;
+        factory->queryInterface(IPluginFactory3_iid, reinterpret_cast<void**>(&factory3));
+        factory3_.reset(factory3);
+    }
+
+    int32 count() const { return count_; }
+
+    Class read(int32 index) const {
+        PClassInfo2 info2{};
+        PClassInfoW info3{};
+        const bool v2 = factory2_ && factory2_->getClassInfo2(index, &info2) == kResultOk;
+        // Some factories implement Unicode only through IPluginFactory3, and
+        // some expose categories there when the v2 categories are empty.
+        const bool v3 = factory3_ && factory3_->getClassInfoUnicode(index, &info3) == kResultOk;
+        Class result;
+        if (v2) {
+            std::memcpy(result.cid, info2.cid, sizeof(TUID));
+            result.audio = bounded_metadata(info2.category) == kVstAudioEffectClass;
+            auto categories = bounded_metadata(info2.subCategories);
+            if (v3 && categories.empty()) categories = bounded_metadata(info3.subCategories);
+            result.role = audio_category(categories);
+            if (v3) result.name = factory_name(info3.name);
+            if (result.name.empty()) result.name = factory_name(info2.name);
+        } else if (v3) {
+            std::memcpy(result.cid, info3.cid, sizeof(TUID));
+            result.audio = bounded_metadata(info3.category) == kVstAudioEffectClass;
+            result.role = audio_category(bounded_metadata(info3.subCategories));
+            result.name = factory_name(info3.name);
+        } else {
+            PClassInfo info{};
+            if (factory_->getClassInfo(index, &info) != kResultOk) {
+                throw std::runtime_error("VST3 factory did not provide class info through versions 1-3");
+            }
+            std::memcpy(result.cid, info.cid, sizeof(TUID));
+            // A v1 factory has no sub-categories; by VST3 convention this is
+            // a generic audio effect, as in the runtime's original v1 path.
+            result.audio = bounded_metadata(info.category) == kVstAudioEffectClass;
+            result.name = factory_name(info.name);
+        }
+        if (result.name.empty()) result.name = "VST3 plug-in";
+        return result;
+    }
+
+private:
+    IPluginFactory* factory_;
+    int32 count_;
+    std::unique_ptr<IPluginFactory2, PluginInterfaceReleaser<IPluginFactory2>> factory2_;
+    std::unique_ptr<IPluginFactory3, PluginInterfaceReleaser<IPluginFactory3>> factory3_;
+};
+
+// Own the library through the factory's final release. Discovery only uses
+// this object and its metadata; it never creates an audio component.
+class FactoryModule final {
+public:
+    FactoryModule() = default;
+    FactoryModule(const FactoryModule&) = delete;
+    FactoryModule& operator=(const FactoryModule&) = delete;
+
+    void open(const fs::path& supplied) {
+        const auto binary = fs::absolute(resolve_binary(supplied));
+        module_ = LoadLibraryExW(binary.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+                                                                LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+        if (!module_) throw std::runtime_error("VST3 LoadLibraryExW failed (Windows error " + std::to_string(GetLastError()) + "); install the plugin's required runtime and companion DLLs");
+        if (const auto init = reinterpret_cast<ModuleEntryProc>(GetProcAddress(module_, "InitDll"))) {
+            if (!init()) throw std::runtime_error("VST3 InitDll failed");
+            module_initialized_ = true;
+        }
+        const auto get_factory = reinterpret_cast<GetPluginFactoryProc>(
+            GetProcAddress(module_, "GetPluginFactory"));
+        if (!get_factory) throw std::runtime_error("VST3 GetPluginFactory export is missing");
+        factory_ = get_factory();
+        if (!factory_) throw std::runtime_error("VST3 factory is null");
+    }
+
+    ~FactoryModule() {
+        if (factory_) factory_->release();
+        if (module_initialized_) {
+            if (const auto exit = reinterpret_cast<ModuleEntryProc>(GetProcAddress(module_, "ExitDll"))) exit();
+        }
+        if (module_) FreeLibrary(module_);
+    }
+
+    IPluginFactory* factory() const { return factory_; }
+
+private:
+    HMODULE module_ = nullptr;
+    bool module_initialized_ = false;
+    IPluginFactory* factory_ = nullptr;
+};
+
 class Vst3Effect final {
 public:
     Vst3Effect(const fs::path& supplied, double sample_rate,
@@ -822,96 +991,26 @@ public:
             std::accumulate(output_channels.begin(), output_channels.end(), std::size_t{0}) > 8) {
             throw protocol_error("native VST3 bus layout is outside the bounded contract");
         }
-        const auto binary = fs::absolute(resolve_binary(supplied));
-        module_ = LoadLibraryExW(binary.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                                               LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-        if (!module_) throw std::runtime_error("VST3 LoadLibraryExW failed (Windows error " + std::to_string(GetLastError()) + "); install the plugin's required runtime and companion DLLs");
-        if (const auto init = reinterpret_cast<ModuleEntryProc>(GetProcAddress(module_, "InitDll"))) {
-            if (!init()) throw std::runtime_error("VST3 InitDll failed");
-            module_initialized_ = true;
-        }
-        const auto get_factory = reinterpret_cast<GetPluginFactoryProc>(
-            GetProcAddress(module_, "GetPluginFactory"));
-        if (!get_factory) throw std::runtime_error("VST3 GetPluginFactory export is missing");
-        factory_ = get_factory();
-        if (!factory_) throw std::runtime_error("VST3 factory is null");
-        IPluginFactory2* factory2 = nullptr;
-        factory_->queryInterface(IPluginFactory2_iid, reinterpret_cast<void**>(&factory2));
-        const std::unique_ptr<IPluginFactory2, PluginInterfaceReleaser<IPluginFactory2>> factory2_owner(
-            factory2);
-        IPluginFactory3* factory3 = nullptr;
-        factory_->queryInterface(IPluginFactory3_iid, reinterpret_cast<void**>(&factory3));
-        const std::unique_ptr<IPluginFactory3, PluginInterfaceReleaser<IPluginFactory3>> factory3_owner(
-            factory3);
-        auto get_class_info = [&](int32 index, PClassInfo& info) {
-            if (factory_->getClassInfo(index, &info) == kResultOk) return true;
-            if (factory3) {
-                PClassInfoW unicode_info{};
-                if (factory3->getClassInfoUnicode(index, &unicode_info) == kResultOk) {
-                    std::memcpy(info.cid, unicode_info.cid, sizeof(info.cid));
-                    info.cardinality = unicode_info.cardinality;
-                    std::strncpy(info.category, unicode_info.category, sizeof(info.category) - 1);
-                    std::strncpy(info.name, "VST3 plug-in", sizeof(info.name) - 1);
-                    return true;
-                }
-            }
-            if (factory2) {
-                PClassInfo2 version2_info{};
-                if (factory2->getClassInfo2(index, &version2_info) == kResultOk) {
-                    std::memcpy(info.cid, version2_info.cid, sizeof(info.cid));
-                    info.cardinality = version2_info.cardinality;
-                    std::strncpy(info.category, version2_info.category, sizeof(info.category) - 1);
-                    std::strncpy(info.name, version2_info.name, sizeof(info.name) - 1);
-                    return true;
-                }
-            }
-            return false;
-        };
-        // The requested class comes from the bundle's moduleinfo.json, which
-        // is not part of the verified binary and may be stale or written in
-        // the other byte order. Accept both spellings, but never replace an
-        // explicitly requested class with another effect: its parameters,
-        // state and audio buses can have entirely different meanings.
-        std::string requested_class = class_id;
-        if (!requested_class.empty()) {
-            bool listed = false;
-            for (int32 index = 0; index < factory_->countClasses(); ++index) {
-                PClassInfo info{};
-                if (get_class_info(index, info) && class_id_matches(info.cid, requested_class)) {
-                    listed = true;
-                    break;
-                }
-            }
-            if (!listed) {
-                throw std::runtime_error("Requested VST3 class " + requested_class +
-                                         " is not in this binary; scan the plugin again and select its class");
-            }
-        }
+        module_.open(supplied);
+        const auto factory = module_.factory();
+        const FactoryClasses classes(factory);
+        // Saved routes may have either CID spelling. Never replace an exact
+        // class with another: its parameters and saved state can differ.
         std::ostringstream class_failures;
+        bool listed = class_id.empty();
         bool found_audio_class = false;
         bool found_instrument = false;
-        for (int32 index = 0; index < factory_->countClasses(); ++index) {
-            PClassInfo info{};
-            if (!get_class_info(index, info)) {
-                throw std::runtime_error("VST3 factory did not provide class info through versions 1-3");
-            }
-            if (std::strcmp(info.category, kVstAudioEffectClass) != 0) continue;
-            if (!requested_class.empty() && !class_id_matches(info.cid, requested_class)) continue;
-            // Instruments share the audio-module category; their
-            // sub-categories say "Instrument". An effect worker skips them
-            // and an instrument worker skips everything else.
-            PClassInfo2 info2{};
-            const bool is_instrument_class =
-                factory2 && factory2->getClassInfo2(index, &info2) == kResultOk &&
-                std::strstr(info2.subCategories, "Instrument") != nullptr;
-            if (is_instrument_class != instrument) {
-                if (is_instrument_class) found_instrument = true;
-                else found_audio_class = true;
-                continue;
-            }
-            found_audio_class = instrument ? found_audio_class : true;
-            found_instrument = instrument ? true : found_instrument;
-            if (factory_->createInstance(info.cid, Vst::IComponent_iid,
+        for (int32 index = 0; index < classes.count(); ++index) {
+            const auto info = classes.read(index);
+            if (!class_id.empty() && !class_id_matches(info.cid, class_id)) continue;
+            listed = true;
+            if (!info.audio) continue;
+            found_instrument |= info.role != AudioCategory::effect;
+            found_audio_class |= info.role != AudioCategory::instrument;
+            // For hybrid classes preserve the mode of a saved node and let
+            // the existing bus/MIDI negotiation check its exact layout.
+            if (info.role != AudioCategory::hybrid && (info.role == AudioCategory::instrument) != instrument) continue;
+            if (factory->createInstance(info.cid, Vst::IComponent_iid,
                                          reinterpret_cast<void**>(&component_)) != kResultOk) {
                 class_failures << " class " << index << " (" << info.name
                                 << "): component creation rejected;";
@@ -942,6 +1041,10 @@ public:
             break;
         }
         if (!component_) {
+            if (!listed) {
+                throw std::runtime_error("Requested VST3 class " + class_id +
+                                         " is not in this binary; scan the plugin again and select its class");
+            }
             if (instrument && !found_instrument) {
                 throw std::runtime_error(found_audio_class
                                              ? "VST3 plugin is an effect, not an instrument"
@@ -966,7 +1069,7 @@ public:
             // do not initialize/terminate the same object twice.
             require_result("controller component handler", controller_->setComponentHandler(&component_handler_));
         } else if (controller_id_result == kResultOk) {
-            const auto controller_result = factory_->createInstance(
+            const auto controller_result = factory->createInstance(
                 controller_id, Vst::IEditController_iid,
                 reinterpret_cast<void**>(&controller_));
             if (controller_result == kResultOk) {
@@ -1097,11 +1200,6 @@ public:
             if (initialized_) component_->terminate();
             component_->release();
         }
-        if (factory_) factory_->release();
-        if (module_initialized_) {
-            if (const auto exit = reinterpret_cast<ModuleEntryProc>(GetProcAddress(module_, "ExitDll"))) exit();
-        }
-        if (module_) FreeLibrary(module_);
     }
 
     std::vector<uint8_t> save_state() {
@@ -1736,11 +1834,9 @@ private:
         context_.projectTimeMusic = context_.projectTimeSamples / context_.sampleRate * context_.tempo / 60.0;
     }
     Vst::ProcessContext context_{};
-    HMODULE module_ = nullptr;
-    bool module_initialized_ = false;
     HostApplication host_application_;
+    FactoryModule module_;
     ComponentHandler component_handler_;
-    IPluginFactory* factory_ = nullptr;
     Vst::IComponent* component_ = nullptr;
     Vst::IAudioProcessor* processor_ = nullptr;
     Vst::IEditController* controller_ = nullptr;
@@ -1792,6 +1888,54 @@ static std::string quote_json(const std::string& value) {
     }
     result.push_back('"');
     return result;
+}
+
+static bool discover_hybrid_role(IPluginFactory* factory, const FactoryClasses::Class& info) {
+    HostApplication host;
+    Vst::IComponent* component = nullptr;
+    const auto created = factory->createInstance(info.cid, Vst::IComponent_iid,
+                                                reinterpret_cast<void**>(&component));
+    const std::unique_ptr<Vst::IComponent, PluginInterfaceReleaser<Vst::IComponent>> owner(component);
+    if (created != kResultOk || !component) throw std::runtime_error("VST3 hybrid component could not open for bus discovery");
+    if (component->initialize(&host) != kResultOk) throw std::runtime_error("VST3 hybrid component could not initialize for bus discovery");
+    // Metadata alone is ambiguous. Query the component without connecting a
+    // controller, requesting a processor, activating audio, or opening an editor.
+    const auto inputs = component->getBusCount(Vst::kAudio, Vst::kInput);
+    const auto midi = component->getBusCount(Vst::kEvent, Vst::kInput);
+    const auto outputs = component->getBusCount(Vst::kAudio, Vst::kOutput);
+    if (component->terminate() != kResultOk || inputs < 0 || outputs <= 0 || (inputs == 0 && midi <= 0)) {
+        throw std::runtime_error("VST3 hybrid component did not declare a usable audio or MIDI input layout");
+    }
+    return inputs == 0;
+}
+
+static std::string discover_vst3(const fs::path& binary) {
+    // Host authorizes the load only after the process belongs to its job.
+    const auto request = read_frame();
+    if (std::string(request.begin(), request.end()) !=
+        "{\"type\":\"DiscoverPlugin\",\"payload\":{\"enumerate_shell\":false}}") {
+        throw protocol_error("expected VST3 discovery request");
+    }
+    FactoryModule module;
+    module.open(binary);
+    const FactoryClasses classes(module.factory());
+    std::ostringstream message;
+    message << "{\"type\":\"DiscoveredPlugin\",\"payload\":{\"format\":\"vst3\",\"classes\":[";
+    std::size_t audio_classes = 0;
+    for (int32 index = 0; index < classes.count(); ++index) {
+        const auto info = classes.read(index);
+        if (!info.audio) continue;
+        if (audio_classes == 256) throw std::runtime_error("VST3 factory has too many audio classes");
+        if (audio_classes++ != 0) message << ',';
+        const bool instrument = info.role == AudioCategory::hybrid
+            ? discover_hybrid_role(module.factory(), info) : info.role == AudioCategory::instrument;
+        message << "{\"id\":" << quote_json(class_id_string(info.cid))
+                << ",\"name\":" << quote_json(info.name)
+                << ",\"role\":\"" << (instrument ? "instrument" : "effect") << "\"}";
+    }
+    if (audio_classes == 0) throw std::runtime_error("VST3 factory has no audio classes");
+    message << "]}}";
+    return message.str();
 }
 
 static std::string quote_vst3_title(const Vst::String128& title) {
@@ -2784,6 +2928,11 @@ int wmain(int argc, wchar_t** argv) {
         // WebView2) expect a single-threaded COM apartment.
         if (FAILED(OleInitialize(nullptr))) throw std::runtime_error("could not initialize COM");
         isolate_protocol_pipes();
+        if (argc == 3 && std::wstring_view(argv[1]) == L"--discover-plugin") {
+            write_frame(discover_vst3(argv[2]));
+            OleUninitialize();
+            return 0;
+        }
         const auto arguments = parse_arguments(argc, argv);
         const auto input_buses = arguments.input_buses.empty()
                                      ? std::vector<uint16_t>{arguments.channels}

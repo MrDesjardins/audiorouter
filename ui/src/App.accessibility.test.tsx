@@ -887,6 +887,7 @@ describe("VB-Cable endpoint selection", () => {
               classIds: [],
               compatibility: "supportedVst2X64Gated" as const,
               instrument: false,
+              role: "effect" as const,
             },
             error: null,
             errorCode: null,
@@ -943,6 +944,7 @@ describe("VB-Cable endpoint selection", () => {
               classIds: ["reacomp-class"],
               compatibility: "supportedVst3X64" as const,
               instrument: false,
+              role: "effect" as const,
             },
             error: null,
             errorCode: null,
@@ -989,6 +991,7 @@ describe("VB-Cable endpoint selection", () => {
               classIds: ["reacomp-class"],
               compatibility: "supportedVst3X64" as const,
               instrument: false,
+              role: "effect" as const,
             },
             error: null,
             errorCode: null,
@@ -1101,7 +1104,7 @@ describe("VB-Cable endpoint selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scan directory" }));
     expect(scanPlugins).toHaveBeenCalledTimes(1);
     releaseScan({ directory: "C:\\Plugins", entries: [] });
-    await waitFor(() => expect(screen.getByText("Plugin scan completed without loading plugin code.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Plugin scan completed\. Check the results/)).toBeTruthy());
   });
 
   it("does not publish a scan result after its directory is edited", async () => {
@@ -1119,7 +1122,7 @@ describe("VB-Cable endpoint selection", () => {
     fireEvent.change(directory, { target: { value: "C:\\Plugins\\new" } });
     releaseScan({ directory: "C:\\Plugins\\old", entries: [] });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(screen.queryByText("Plugin scan completed without loading plugin code.")).toBeNull();
+    expect(screen.queryByText(/Plugin scan completed\. Check the results/)).toBeNull();
   });
 
   it("returns exact IDs only for one active, unambiguous pair", async () => {
@@ -2936,6 +2939,7 @@ describe("keyboard connection dialog", () => {
               classIds: ["reacomp-class"],
               compatibility: "supportedVst3X64" as const,
               instrument: false,
+              role: "effect" as const,
             },
             error: null,
             errorCode: null,

@@ -94,6 +94,7 @@ const pluginInventory = [
           version: "1.0.0",
           classIds: [],
           compatibility: "supportedVst3X64",
+          role: "effect",
         },
         error: null,
         errorCode: null,

@@ -57,10 +57,16 @@ own window; see [troubleshooting](#a-plugin-is-silent-or-shows-failed).
 3. If your plugin is elsewhere, click **Scan another folder…** and choose the
    folder that contains it.
 
-Scanning reads each file's details (format, 64-bit or not, vendor, a
-fingerprint). It does **not** run the plugin, so a scan cannot crash
-AudioRouter. Supported plugins then appear in the Plugins list with a **V3**
-or **V2** badge; hover one to see its vendor and folder.
+Scanning reads each file's details (format, architecture, vendor and
+fingerprint). An explicit scan also asks supported plugins in disposable
+worker processes whether they are effects or instruments. This check doesn't
+start audio or open the plugin editor. Effects appear under **Plugins** and
+instruments under **Instruments**, with a **V3** or **V2** badge. Hover an entry
+to see its vendor and folder.
+
+If AudioRouter can't determine a plugin's type, the advanced **Plugin scan**
+panel shows why. If the scan reports that the worker crashed or timed out,
+check the plugin installation or licence, then use **Retry scan** there.
 
 Nothing appears? See [the plugin is not in the list](#the-plugin-is-not-in-the-list).
 
@@ -153,7 +159,14 @@ all. Older undo history that includes it may still fail to open there.
 
 The advanced **Plugin scan** panel (**Advanced** tab) shows every candidate
 file, including rejected ones with their reason. **Inspect path** checks one
-file.
+file without loading it. **Load last scan** shows previously saved results.
+
+### A plugin was added as the wrong type
+
+Scan the folder again from **Plugins (VST2/VST3)**. Choose the plugin from its
+updated entry under **Plugins** or **Instruments**. If a saved route already
+has a block of the wrong type, replace that block and reconnect it. Rescanning
+doesn't change the blocks or connections already in your routes.
 
 ### A plugin is silent or shows "failed"
 
@@ -279,9 +292,9 @@ press Play.
 - **Scripts and assistants.** `midi.devices` lists keyboards and what each
   instrument listens to; `midi.sendEvents` plays notes (REST and the
   `list_midi_devices` and `play_notes` assistant tools).
-- **VST2 files** only show as instruments after a load attempt, because the
-  file does not say. Until then one is listed with the effects, and adding it
-  as an effect says it is an instrument and where to add it instead.
+- **VST2 instruments** are detected during an explicit scan, when their
+  worker can read the instrument flag returned by the plugin. A saved result
+  from an earlier AudioRouter version may need a fresh scan.
 
 ## Not supported
 

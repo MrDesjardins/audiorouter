@@ -1186,10 +1186,17 @@ export function setVirtualBusDraftCable(
  */
 export function appendPluginPlaceholderNode(session: Session, entry: PluginScanEntry): Session {
   const identity = entry.identity;
-  if (!identity || !SUPPORTED_PLUGIN_COMPATIBILITY.includes(identity.compatibility)) {
+  if (
+    !identity ||
+    !SUPPORTED_PLUGIN_COMPATIBILITY.includes(identity.compatibility) ||
+    identity.role === undefined ||
+    identity.role === "unknown" ||
+    identity.role === "mixed" ||
+    (identity.role === "vst2Shell" && identity.classIds.length !== 1)
+  ) {
     throw userError("draftErrors.scanResultOnly");
   }
-  const isInstrument = identity.instrument === true;
+  const isInstrument = identity.role === "instrument";
   const prefix = isInstrument ? "instrument" : "plugin";
   let suffix = 1;
   let id = `${prefix}-${suffix}`;
@@ -1197,7 +1204,10 @@ export function appendPluginPlaceholderNode(session: Session, entry: PluginScanE
     suffix += 1;
     id = `${prefix}-${suffix}`;
   }
-  const fileName = (entry.path.split(/[\\/]/).pop() ?? "").replace(/\.(vst3|dll)$/i, "");
+  const fileName =
+    identity.classes?.find((classInfo) => classInfo.id === identity.classIds[0])?.name ??
+    identity.shellEffects?.find((effect) => effect.id === identity.classIds[0])?.name ??
+    (entry.path.split(/[\\/]/).pop() ?? "").replace(/\.(vst3|dll)$/i, "");
   return {
     ...session,
     nodes: [
@@ -1855,38 +1865,67 @@ export type PluginCatalogEntry = {
   instrument: boolean;
 };
 
+/** Every exact selection the user can add from this one scan row. */
+export function pluginScanChoices(entry: PluginScanEntry, folder: string): PluginCatalogEntry[] {
+  const identity = entry.identity;
+  if (
+    !identity ||
+    !SUPPORTED_PLUGIN_COMPATIBILITY.includes(identity.compatibility) ||
+    identity.role === undefined ||
+    identity.role === "unknown"
+  ) {
+    return [];
+  }
+  const file = (identity.path.split(/[\\/]/).pop() ?? identity.path).replace(/\.(vst3|dll)$/i, "");
+  const selection = (id: string | null, name: string, instrument: boolean): PluginCatalogEntry => ({
+    entry: {
+      ...entry,
+      identity: {
+        ...identity,
+        classIds: id ? [id] : [],
+        instrument,
+        role: instrument ? "instrument" : "effect",
+      },
+    },
+    name,
+    format: identity.format === "vst3" ? "VST3" : "VST2",
+    folder,
+    instrument,
+  });
+  if (identity.classes?.length) {
+    return identity.classes.map(({ id, name, role }) => selection(id, name, role === "instrument"));
+  }
+  if (identity.role === "vst2Shell") {
+    return (identity.shellEffects ?? []).map(({ id, name }) => selection(id, name, false));
+  }
+  if (identity.role === "mixed") return [];
+  const classes = identity.classIds?.length ? identity.classIds : [null];
+  return classes.map((id) =>
+    selection(
+      id,
+      identity.shellEffects?.find((effect) => effect.id === id)?.name ??
+        (classes.length > 1 ? `${file} (${id})` : file),
+      identity.role === "instrument",
+    ),
+  );
+}
+
 /**
- * Supported x64 plugins from all remembered scans, one per binary (the same
- * plugin found through two folders is listed once), sorted by name.
+ * Newest explicit verdict per binary path (remembered scans are oldest
+ * first). A failed probe must not revive a stale effect/instrument guess.
  */
 export function pluginCatalog(
   inventories: ReadonlyArray<{ directory: string; entries: PluginScanEntry[] }>,
 ): PluginCatalogEntry[] {
   const seen = new Set<string>();
   const catalog: PluginCatalogEntry[] = [];
-  for (const inventory of inventories) {
+  for (const inventory of [...inventories].reverse()) {
     for (const entry of inventory.entries) {
       const identity = entry.identity;
-      if (!identity || !SUPPORTED_PLUGIN_COMPATIBILITY.includes(identity.compatibility)) continue;
-      const key = `${identity.sha256}:${identity.binaryPath.toLowerCase()}`;
+      const key = (identity?.path ?? entry.path).replace(/^\\\\\?\\/, "").toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      const file = identity.path.split(/[\\/]/).pop() ?? identity.path;
-      const classes = identity.classIds?.length ? identity.classIds : [null];
-      for (const classId of classes) {
-        catalog.push({
-          entry: classId
-            ? {
-                ...entry,
-                identity: { ...identity, classIds: [classId, ...identity.classIds.filter((id) => id !== classId)] },
-              }
-            : entry,
-          name: file.replace(/\.(vst3|dll)$/i, "") + (classes.length > 1 ? ` (${classId})` : ""),
-          format: identity.format === "vst3" ? "VST3" : "VST2",
-          folder: inventory.directory,
-          instrument: identity.instrument === true,
-        });
-      }
+      catalog.push(...pluginScanChoices(entry, inventory.directory));
     }
   }
   return catalog.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" }));

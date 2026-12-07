@@ -416,114 +416,11 @@ pub struct PluginIdentity {
     pub metadata: PluginMetadata,
 }
 
-/// Binaries (by SHA-256) a worker refused as instruments when it loaded them.
-/// A scan never runs plugin code, so a VST2 DLL (no metadata file) or a VST3
-/// module without `moduleinfo.json` only reveals that it is an instrument at
-/// load; remembering it keeps the next scan result honest.
-static LEARNED_INSTRUMENTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-/// Where the learned fingerprints are kept between runs: one lowercase SHA-256
-/// per line, in the user's own application-data folder. `AUDIOROUTER_LEARNED_INSTRUMENTS_FILE`
-/// overrides it; unit tests never touch the real file.
-fn learned_instruments_file() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("AUDIOROUTER_LEARNED_INSTRUMENTS_FILE") {
-        return Some(PathBuf::from(path));
-    }
-    if cfg!(test) {
-        return None;
-    }
-    std::env::var_os("LOCALAPPDATA").map(|base| {
-        PathBuf::from(base)
-            .join("AudioRouter")
-            .join("learned-instruments.txt")
-    })
-}
-
-fn is_fingerprint(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
-/// Fingerprints stored in `path`; a missing or unreadable file is an empty list.
-fn read_learned_fingerprints(path: &Path) -> Vec<String> {
-    // The file is tiny (a line per instrument); a hand-edited huge one is ignored.
-    match fs::metadata(path) {
-        Ok(metadata) if metadata.len() <= 4096 * 65 => {}
-        _ => return Vec::new(),
-    }
-    fs::read_to_string(path)
-        .map(|text| {
-            text.lines()
-                .map(|line| line.trim().to_ascii_lowercase())
-                .filter(|line| is_fingerprint(line))
-                .take(4096)
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Append one fingerprint; best effort, because remembering is only a convenience.
-fn append_learned_fingerprint(path: &Path, sha256: &str) {
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(file, "{sha256}");
-    }
-}
-
-/// Load the saved fingerprints once per process, before the first read or write.
-fn load_learned_instruments_once() {
-    static LOADED: std::sync::Once = std::sync::Once::new();
-    LOADED.call_once(|| {
-        let Some(path) = learned_instruments_file() else {
-            return;
-        };
-        let saved = read_learned_fingerprints(&path);
-        if let Ok(mut learned) = LEARNED_INSTRUMENTS.lock() {
-            for sha256 in saved {
-                if !learned.contains(&sha256) {
-                    learned.push(sha256);
-                }
-            }
-        }
-    });
-}
-
-/// Record the worker's refusal text; returns whether it named an instrument.
-pub fn note_instrument_refusal(sha256: &str, message: &str) -> bool {
-    if !message.contains("is an instrument") {
-        return false;
-    }
-    load_learned_instruments_once();
-    let mut added = false;
-    if let Ok(mut learned) = LEARNED_INSTRUMENTS.lock() {
-        if !learned.iter().any(|known| known == sha256) && learned.len() < 4096 {
-            learned.push(sha256.to_owned());
-            added = true;
-        }
-    }
-    if added && is_fingerprint(sha256) {
-        if let Some(path) = learned_instruments_file() {
-            append_learned_fingerprint(&path, &sha256.to_ascii_lowercase());
-        }
-    }
-    true
-}
-
-fn learned_instrument(sha256: &str) -> bool {
-    load_learned_instruments_once();
-    LEARNED_INSTRUMENTS
-        .lock()
-        .is_ok_and(|learned| learned.iter().any(|known| known == sha256))
-}
-
 impl PluginIdentity {
-    /// Whether this plugin is an instrument (a synth or sampler played with
-    /// MIDI): its metadata says so, or a worker refused it as an effect once.
-    /// A VST2 DLL carries no metadata, so it only shows as an instrument after
-    /// a load attempt reveals it; until then it is listed without a kind.
+    /// Passive metadata hint for inspection only. Explicit scans obtain the
+    /// exact role from the isolated worker, not the binary or sidecar hints.
     pub fn is_instrument(&self) -> bool {
-        (self.metadata.instrument || learned_instrument(&self.sha256))
+        self.metadata.instrument
             && matches!(self.architecture, PeArchitecture::X64 | PeArchitecture::X86)
             && self.format != PluginFormat::Unknown
     }
@@ -553,7 +450,16 @@ impl PluginIdentity {
         &self,
         configured_roots: &[PathBuf],
     ) -> Result<(), IdentityVerificationError> {
-        let current = inspect_binary(&self.path, configured_roots)
+        self.verify_current_with_control(configured_roots, None, false)
+    }
+
+    fn verify_current_with_control(
+        &self,
+        configured_roots: &[PathBuf],
+        control: Option<&ScanControl>,
+        discovery: bool,
+    ) -> Result<(), IdentityVerificationError> {
+        let current = inspect_binary_with_control(&self.path, configured_roots, control, discovery)
             .map_err(IdentityVerificationError::Inspection)?;
         if current.path != self.path
             || current.binary_path != self.binary_path
@@ -646,13 +552,14 @@ pub fn inspect_binary(
     path: &Path,
     configured_roots: &[PathBuf],
 ) -> Result<PluginIdentity, InspectionError> {
-    inspect_binary_with_control(path, configured_roots, None)
+    inspect_binary_with_control(path, configured_roots, None, false)
 }
 
 fn inspect_binary_with_control(
     path: &Path,
     configured_roots: &[PathBuf],
     control: Option<&ScanControl>,
+    discovery: bool,
 ) -> Result<PluginIdentity, InspectionError> {
     let canonical = fs::canonicalize(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
@@ -722,11 +629,20 @@ fn inspect_binary_with_control(
     if !matches!(architecture, PeArchitecture::X64 | PeArchitecture::X86) {
         return Err(InspectionError::UnsupportedArchitecture);
     }
-    if format == PluginFormat::Unknown
-        && (pe_export_exists(&bytes, b"VSTPluginMain") == Some(true)
-            || pe_export_exists(&bytes, b"main") == Some(true))
-    {
+    let has_export = |names: &[&[u8]]| -> Result<bool, InspectionError> {
+        let found = pe_export_exists(&bytes, names, control).unwrap_or(false);
+        match control.map(ScanControl::check) {
+            Some(Err(ScanError::Cancelled)) => Err(InspectionError::Cancelled),
+            Some(Err(ScanError::DeadlineExceeded)) => Err(InspectionError::DeadlineExceeded),
+            _ => Ok(found),
+        }
+    };
+    if format == PluginFormat::Unknown && has_export(&[b"VSTPluginMain", b"main"])? {
         format = PluginFormat::Vst2;
+    }
+    if discovery && format == PluginFormat::Vst3 && !has_export(&[b"GetPluginFactory"])? {
+        // A .vst3 suffix alone must not authorize running an arbitrary DLL.
+        return Err(InspectionError::NotPe);
     }
     let digest = Sha256::digest(&bytes);
     let (mut plugin_metadata, classes_listed) =
@@ -765,8 +681,7 @@ fn binary_declares_vst3_instrument(bytes: &[u8]) -> bool {
     // A module that carries the whole category table (JUCE does, for example
     // TDR Nova) lists instrument and effect categories side by side, so the
     // strings say nothing about this plugin. Do not guess an instrument from
-    // them: a real instrument is still learned from its first refusal as an
-    // effect, while a wrongly guessed one would have no way back.
+    // them; explicit discovery ignores all passive hints anyway.
     const TABLE: [&[u8]; 5] = [
         b"Instrument|Drum",
         b"Instrument|Piano",
@@ -1048,6 +963,17 @@ pub fn scan_directory_with_control(
     root: &Path,
     control: &ScanControl,
 ) -> Result<Vec<ScanEntry>, ScanError> {
+    scan_directory_with_probe(root, control, |_, _, _| {})
+}
+
+/// Visit each inspected candidate within the same deadline as its inspection.
+/// Only an explicit, authorized scan supplies a probe; passive callers never
+/// load a plugin. The callback gets the resolved configured root.
+pub fn scan_directory_with_probe(
+    root: &Path,
+    control: &ScanControl,
+    mut probe: impl FnMut(&ScanEntry, &Path, &ScanControl),
+) -> Result<Vec<ScanEntry>, ScanError> {
     // A user may explicitly choose a junction to an external plugin drive.
     // Grant its resolved root, not arbitrary links encountered underneath it.
     let canonical_root = resolve_scan_root(root)?;
@@ -1107,7 +1033,7 @@ pub fn scan_directory_with_control(
         }
     }
     candidates.sort();
-    let mut entries = inspect_scan_candidates(root, candidates, control)?;
+    let mut entries = inspect_scan_candidates(root, candidates, control, &mut probe)?;
     entries.extend(skipped);
     Ok(entries)
 }
@@ -1118,6 +1044,7 @@ fn inspect_scan_candidates(
     root: &Path,
     candidates: Vec<PathBuf>,
     control: &ScanControl,
+    mut probe: impl FnMut(&ScanEntry, &Path, &ScanControl),
 ) -> Result<Vec<ScanEntry>, ScanError> {
     let mut entries = Vec::with_capacity(candidates.len());
     for path in candidates {
@@ -1136,25 +1063,31 @@ fn inspect_scan_candidates(
             Err(error) => return Err(error),
         }
         let candidate_control = control.for_candidate();
-        entries.push(
-            match inspect_binary_with_control(
-                &path,
-                &[root.to_path_buf()],
-                Some(&candidate_control),
-            ) {
-                Ok(identity) => ScanEntry {
-                    path,
-                    identity: Some(identity),
-                    error: None,
-                },
-                Err(InspectionError::Cancelled) => return Err(ScanError::Cancelled),
-                Err(error) => ScanEntry {
-                    path,
-                    identity: None,
-                    error: Some(error),
-                },
+        let entry = match inspect_binary_with_control(
+            &path,
+            &[root.to_path_buf()],
+            Some(&candidate_control),
+            false,
+        ) {
+            Ok(identity) => ScanEntry {
+                path,
+                identity: Some(identity),
+                error: None,
             },
-        );
+            Err(InspectionError::Cancelled) => return Err(ScanError::Cancelled),
+            Err(error) => ScanEntry {
+                path,
+                identity: None,
+                error: Some(error),
+            },
+        };
+        if entry.identity.is_some() {
+            probe(&entry, root, &candidate_control);
+            if let Err(ScanError::Cancelled) = control.check() {
+                return Err(ScanError::Cancelled);
+            }
+        }
+        entries.push(entry);
     }
     Ok(entries)
 }
@@ -1216,7 +1149,7 @@ fn parse_pe_architecture(bytes: &[u8]) -> Option<PeArchitecture> {
     }
 }
 
-fn pe_export_exists(bytes: &[u8], wanted: &[u8]) -> Option<bool> {
+fn pe_export_exists(bytes: &[u8], wanted: &[&[u8]], control: Option<&ScanControl>) -> Option<bool> {
     let Some(pe_offset) = bytes
         .get(0x3c..0x40)
         .and_then(|value| value.try_into().ok())
@@ -1228,6 +1161,11 @@ fn pe_export_exists(bytes: &[u8], wanted: &[u8]) -> Option<bool> {
     let Some(number_of_sections) = read_u16(bytes, pe_offset.checked_add(6)?) else {
         return Some(false);
     };
+    // The Windows loader caps PE images at 96 sections. Export ordinals
+    // are 16-bit; bound the name walk as well, even for an invalid image.
+    if number_of_sections > 96 {
+        return None;
+    }
     let Some(optional_size) = read_u16(bytes, pe_offset.checked_add(20)?) else {
         return Some(false);
     };
@@ -1246,17 +1184,23 @@ fn pe_export_exists(bytes: &[u8], wanted: &[u8]) -> Option<bool> {
     let sections = optional.checked_add(optional_size as usize)?;
     let export_offset = rva_to_offset(bytes, export_rva, sections, number_of_sections)?;
     let number_of_names = read_u32(bytes, export_offset.checked_add(24)?)? as usize;
+    if number_of_names > 65_536 {
+        return None;
+    }
     let names_rva = read_u32(bytes, export_offset.checked_add(32)?)?;
     let names_offset = rva_to_offset(bytes, names_rva, sections, number_of_sections)?;
     for index in 0..number_of_names {
+        if index % 128 == 0 && control.is_some_and(|control| control.check().is_err()) {
+            return None;
+        }
         let entry = names_offset.checked_add(index.checked_mul(4)?)?;
         let name_rva = read_u32(bytes, entry)?;
         let name_offset = rva_to_offset(bytes, name_rva, sections, number_of_sections)?;
-        let end = bytes[name_offset..]
+        let name = &bytes[name_offset..];
+        if wanted
             .iter()
-            .position(|byte| *byte == 0)
-            .and_then(|length| name_offset.checked_add(length))?;
-        if &bytes[name_offset..end] == wanted {
+            .any(|wanted| name.starts_with(wanted) && name.get(wanted.len()) == Some(&0))
+        {
             return Some(true);
         }
     }
@@ -2873,6 +2817,30 @@ pub struct WorkerChainPlugin {
 
 pub const MAX_PLUGIN_CHAIN_MEMBERS: usize = 8;
 
+pub const MAX_VST3_AUDIO_CLASSES: usize = 256;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PluginRole {
+    Effect,
+    Instrument,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Vst3AudioClass {
+    pub id: String,
+    pub name: String,
+    pub role: PluginRole,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "format", rename_all = "camelCase")]
+pub enum PluginRoleDiscovery {
+    Vst3 { classes: Vec<Vst3AudioClass> },
+    Vst2 { role: PluginRole },
+    Vst2Shell { plugins: Vec<ShellPluginDescriptor> },
+}
+
 /// Bounded control/audio messages shared by isolated worker transports.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
@@ -2906,6 +2874,10 @@ pub enum WorkerMessage {
         layout: WorkerAudioBusLayout,
     },
     Ready,
+    DiscoverPlugin {
+        enumerate_shell: bool,
+    },
+    DiscoveredPlugin(PluginRoleDiscovery),
     DescribeBuses,
     Buses(bus_discovery::DiscoveredAudioBuses),
     DescribeShell,
@@ -3275,15 +3247,23 @@ pub fn read_worker_message_into<R: Read>(
     reader: &mut R,
     scratch: &mut Vec<u8>,
 ) -> Result<WorkerMessage, WorkerMessageError> {
+    read_worker_message_bounded(reader, scratch, MAX_WORKER_MESSAGE_BYTES)
+}
+
+fn read_worker_message_bounded<R: Read>(
+    reader: &mut R,
+    scratch: &mut Vec<u8>,
+    maximum: usize,
+) -> Result<WorkerMessage, WorkerMessageError> {
     let mut header = [0u8; 4];
     reader
         .read_exact(&mut header)
         .map_err(|error| WorkerMessageError::Io(error.to_string()))?;
     let declared = u32::from_le_bytes(header) as usize;
-    if declared > MAX_WORKER_MESSAGE_BYTES {
+    if declared > maximum {
         return Err(WorkerMessageError::TooLarge {
             length: declared,
-            maximum: MAX_WORKER_MESSAGE_BYTES,
+            maximum,
         });
     }
     scratch.clear();
@@ -7293,30 +7273,7 @@ impl WorkerProcess {
         if !(MIN_WORKER_SAMPLE_RATE_HZ..=MAX_WORKER_SAMPLE_RATE_HZ).contains(&sample_rate_hz) {
             return Err(WorkerProcessError::Protocol("invalid sample rate".into()));
         }
-        let mut command = Command::new(&executable);
-        // Plugin workers must not inherit backend credentials or unrelated
-        // environment configuration. The executable is absolute and the
-        // worker protocol passes all required configuration explicitly.
-        command.env_clear();
-        // Plugin code still needs the ordinary Windows system and profile
-        // locations: Winsock refuses to start without `SystemRoot`, and
-        // vendor licensing (UA Connect, iLok) and WebView2 editors read the
-        // user's AppData. Only these fixed names pass through.
-        for name in PLUGIN_WORKER_ENVIRONMENT {
-            if let Some(value) = std::env::var_os(name) {
-                command.env(name, value);
-            }
-        }
-        // The worker talks only over its piped stdio. Without a console of its
-        // own it would otherwise get a new console window when started from
-        // the windowless release shell, which the default terminal host can
-        // fail to launch (0x800700E8).
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
+        let mut command = plugin_worker_command(&executable);
         command.args([
             "--plugin-sha256",
             plugin_sha256,
@@ -7381,6 +7338,50 @@ impl WorkerProcess {
                 &transport.output_path().to_string_lossy(),
             ]);
         }
+        let mut process = Self::start(command, channels, shared.take(), bus_layout, None)?;
+        let hello = process
+            .read_control()
+            .map_err(WorkerProcessError::Message)?;
+        match (process.bus_layout.as_ref(), hello) {
+            (
+                Some(expected),
+                WorkerMessage::HelloBuses {
+                    protocol_version,
+                    plugin_sha256: actual,
+                    layout,
+                },
+            ) if protocol_version == WORKER_PROTOCOL_VERSION
+                && actual == plugin_sha256
+                && layout == *expected => {}
+            (
+                None,
+                WorkerMessage::Hello {
+                    protocol_version,
+                    plugin_sha256: actual,
+                    channels: actual_channels,
+                },
+            ) if protocol_version == WORKER_PROTOCOL_VERSION
+                && actual == plugin_sha256
+                && actual_channels == channels => {}
+            _ => {
+                return Err(WorkerProcessError::Protocol(
+                    "worker identity negotiation failed".into(),
+                ))
+            }
+        }
+        process
+            .write(&WorkerMessage::Ready)
+            .map_err(WorkerProcessError::Message)?;
+        Ok(process)
+    }
+
+    fn start(
+        mut command: Command,
+        channels: u16,
+        shared: Option<SharedAudioTransport>,
+        bus_layout: Option<&WorkerAudioBusLayout>,
+        frame_limit: Option<usize>,
+    ) -> Result<Self, WorkerProcessError> {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -7429,58 +7430,28 @@ impl WorkerProcess {
             let mut reader = BufReader::new(stdout);
             let mut scratch = Vec::new();
             loop {
-                let result = read_worker_message_into(&mut reader, &mut scratch);
+                let result = read_worker_message_bounded(
+                    &mut reader,
+                    &mut scratch,
+                    frame_limit.unwrap_or(MAX_WORKER_MESSAGE_BYTES),
+                );
                 let finished = result.is_err();
                 if reader_sender.send(result).is_err() || finished {
                     break;
                 }
             }
         });
-        let mut process = Self {
+        Ok(Self {
             child,
             sandbox,
             writer: BufWriter::new(stdin),
             reader,
             channels,
-            shared: shared.take(),
+            shared,
             bus_layout: bus_layout.cloned(),
             diagnostic,
             chain_members: 0,
-        };
-        let hello = process
-            .read_control()
-            .map_err(WorkerProcessError::Message)?;
-        match (process.bus_layout.as_ref(), hello) {
-            (
-                Some(expected),
-                WorkerMessage::HelloBuses {
-                    protocol_version,
-                    plugin_sha256: actual,
-                    layout,
-                },
-            ) if protocol_version == WORKER_PROTOCOL_VERSION
-                && actual == plugin_sha256
-                && layout == *expected => {}
-            (
-                None,
-                WorkerMessage::Hello {
-                    protocol_version,
-                    plugin_sha256: actual,
-                    channels: actual_channels,
-                },
-            ) if protocol_version == WORKER_PROTOCOL_VERSION
-                && actual == plugin_sha256
-                && actual_channels == channels => {}
-            _ => {
-                return Err(WorkerProcessError::Protocol(
-                    "worker identity negotiation failed".into(),
-                ))
-            }
-        }
-        process
-            .write(&WorkerMessage::Ready)
-            .map_err(WorkerProcessError::Message)?;
-        Ok(process)
+        })
     }
 
     pub fn process_shared(
@@ -7856,6 +7827,10 @@ impl WorkerProcess {
         }
         self.write(&WorkerMessage::Shutdown)
             .map_err(WorkerProcessError::Message)?;
+        self.wait_for_exit(timeout)
+    }
+
+    fn wait_for_exit(&mut self, timeout: Duration) -> Result<ExitStatus, WorkerProcessError> {
         let started = Instant::now();
         loop {
             match self.child.try_wait() {
@@ -7978,6 +7953,111 @@ fn receive_worker_message(
     reader
         .recv_timeout(timeout)
         .map_err(|error| WorkerMessageError::Io(error.to_string()))?
+}
+
+fn plugin_worker_command(executable: &Path) -> Command {
+    let mut command = Command::new(executable);
+    // Strip backend credentials; system/profile paths are needed for Windows
+    // libraries and vendor licensing and are explicitly allowlisted.
+    command.env_clear();
+    for name in PLUGIN_WORKER_ENVIRONMENT {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // A windowless shell launching a new console can fail with 0x800700E8.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
+/// Ask a disposable worker for a candidate's role. This is for explicit scans
+/// only: its first request unlocks third-party code *after* job assignment.
+#[cfg(windows)]
+pub fn discover_plugin_role(
+    executable: &Path,
+    identity: &PluginIdentity,
+    root: &Path,
+    enumerate_shell: bool,
+    control: &ScanControl,
+) -> Result<PluginRoleDiscovery, WorkerProcessError> {
+    if identity.compatibility() == PluginCompatibility::UnsupportedFormat {
+        return Err(WorkerProcessError::UnsupportedFeature(
+            "this plugin format cannot be scanned".into(),
+        ));
+    }
+    let executable = validate_worker_executable(executable).map_err(WorkerProcessError::Spawn)?;
+    identity
+        .verify_current_with_control(&[root.to_path_buf()], Some(control), true)
+        .map_err(WorkerProcessError::PluginIdentity)?;
+    control.check().map_err(|_| WorkerProcessError::Timeout)?;
+    let mut command = plugin_worker_command(&executable);
+    command
+        .arg("--discover-plugin")
+        .arg(loadable_plugin_path(&identity.binary_path));
+    let mut process = WorkerProcess::start(command, 0, None, None, Some(256 * 1024))?;
+    control.check().map_err(|_| WorkerProcessError::Timeout)?;
+    process
+        .write(&WorkerMessage::DiscoverPlugin { enumerate_shell })
+        .map_err(WorkerProcessError::Message)?;
+    let response = loop {
+        control.check().map_err(|_| WorkerProcessError::Timeout)?;
+        match process.reader.recv_timeout(
+            control
+                .deadline
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_millis(25)),
+        ) {
+            Ok(result) => {
+                break result.map_err(|err| {
+                    let diagnostic = process.with_diagnostic(err);
+                    // Clean loader errors exit 1. A fault or an unexpected
+                    // exit is quarantinable, not evidence of either role.
+                    if process
+                        .child
+                        .try_wait()
+                        .ok()
+                        .flatten()
+                        .and_then(|status| status.code())
+                        .is_some_and(|code| code != 1)
+                    {
+                        WorkerProcessError::Exited
+                    } else {
+                        WorkerProcessError::Message(diagnostic)
+                    }
+                })?;
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Err(WorkerProcessError::Exited),
+        }
+    };
+    // The worker releases the plugin before replying. Require a clean exit as
+    // well, so a dying worker cannot publish its partial verdict.
+    let status =
+        process.wait_for_exit(control.deadline.saturating_duration_since(Instant::now()))?;
+    control.check().map_err(|_| WorkerProcessError::Timeout)?;
+    if !status.success() {
+        return Err(WorkerProcessError::Exited);
+    }
+    match (identity.format, response) {
+        (
+            PluginFormat::Vst3,
+            WorkerMessage::DiscoveredPlugin(result @ PluginRoleDiscovery::Vst3 { .. }),
+        )
+        | (
+            PluginFormat::Vst2,
+            WorkerMessage::DiscoveredPlugin(
+                result @ (PluginRoleDiscovery::Vst2 { .. } | PluginRoleDiscovery::Vst2Shell { .. }),
+            ),
+        ) => Ok(result),
+        _ => Err(WorkerProcessError::Protocol(
+            "unexpected plugin discovery response".into(),
+        )),
+    }
 }
 
 fn processed_frame_matches(expected: &WorkerFrame, actual: &WorkerFrame) -> bool {
@@ -8282,7 +8362,8 @@ fn validate_worker_message(message: &WorkerMessage) -> Result<(), WorkerMessageE
                 .processing_layout()
                 .map_err(WorkerMessageError::InvalidBusDiscovery)?;
         }
-        WorkerMessage::ShellPlugins(plugins) => {
+        WorkerMessage::ShellPlugins(plugins)
+        | WorkerMessage::DiscoveredPlugin(PluginRoleDiscovery::Vst2Shell { plugins }) => {
             let mut ids = std::collections::HashSet::new();
             if plugins.len() > 64
                 || plugins.iter().any(|plugin| {
@@ -8292,6 +8373,22 @@ fn validate_worker_message(message: &WorkerMessage) -> Result<(), WorkerMessageE
                 })
             {
                 return Err(WorkerMessageError::InvalidProgram);
+            }
+        }
+        WorkerMessage::DiscoveredPlugin(PluginRoleDiscovery::Vst3 { classes }) => {
+            let mut ids = std::collections::HashSet::new();
+            if classes.is_empty()
+                || classes.len() > MAX_VST3_AUDIO_CLASSES
+                || classes.iter().any(|class| {
+                    class.id.len() != 32
+                        || !class.id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                        || !ids.insert(class.id.to_ascii_uppercase())
+                        || class.name.is_empty()
+                        || class.name.chars().count() > 64
+                        || class.name.chars().any(char::is_control)
+                })
+            {
+                return Err(WorkerMessageError::InvalidState);
             }
         }
         WorkerMessage::Parameters { descriptors } => {
@@ -9691,6 +9788,22 @@ mod tests {
         bytes
     }
 
+    #[test]
+    fn discovery_export_gate_obeys_scan_control_and_bounds_declared_tables() {
+        let names: &[&[u8]] = &[b"GetPluginFactory"];
+        let mut bytes = pe_x64_with_export(names[0]);
+        let active = ScanControl::default_deadline();
+        assert_eq!(pe_export_exists(&bytes, names, Some(&active)), Some(true));
+        active.cancel();
+        assert_eq!(pe_export_exists(&bytes, names, Some(&active)), None);
+
+        bytes[0x418..0x41c].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert_eq!(pe_export_exists(&bytes, names, None), None);
+        bytes[0x418..0x41c].copy_from_slice(&1_u32.to_le_bytes());
+        bytes[0x86..0x88].copy_from_slice(&97_u16.to_le_bytes());
+        assert_eq!(pe_export_exists(&bytes, names, None), None);
+    }
+
     /// Regression (2026-11-13): a 32-bit VST2 DLL was classified `Unknown`
     /// because the export walk only understood PE32+ headers, so every x86
     /// plugin showed as unsupported even after the 32-bit worker existed.
@@ -9884,81 +9997,6 @@ mod tests {
             .iter()
             .any(|entry| entry.path.ends_with("bundle.vst3")));
         fs::remove_dir_all(root).unwrap();
-    }
-
-    /// Regression (2026-11-13): Surge XT and PatchWork Synth were listed as
-    /// supported effects because a scan cannot see inside the binary; a worker
-    /// refusal is remembered so the next scan lists them as instruments.
-    #[test]
-    fn a_worker_refusal_makes_the_next_scan_list_an_instrument() {
-        let identity = PluginIdentity {
-            path: PathBuf::from("synth.dll"),
-            binary_path: PathBuf::from("synth.dll"),
-            format: PluginFormat::Vst2,
-            architecture: PeArchitecture::X64,
-            file_bytes: 1,
-            sha256: "ab".repeat(32),
-            metadata: Default::default(),
-        };
-        #[cfg(windows)]
-        assert_eq!(
-            identity.compatibility(),
-            PluginCompatibility::SupportedVst2X64Gated
-        );
-        // Other failures are not instruments.
-        assert!(!note_instrument_refusal(&identity.sha256, "worker crashed"));
-        #[cfg(windows)]
-        assert_eq!(
-            identity.compatibility(),
-            PluginCompatibility::SupportedVst2X64Gated
-        );
-        assert!(!identity.is_instrument());
-        assert!(note_instrument_refusal(
-            &identity.sha256,
-            "VST2 load failed: VST2 plugin is an instrument; play it with the Instrument tool"
-        ));
-        assert!(identity.is_instrument());
-        // An instrument is still a hostable plugin: the Instrument tool plays it.
-        #[cfg(windows)]
-        assert_eq!(
-            identity.compatibility(),
-            PluginCompatibility::SupportedVst2X64Gated
-        );
-        // Only that binary.
-        let mut other = identity.clone();
-        other.sha256 = "cd".repeat(32);
-        assert!(!other.is_instrument());
-    }
-
-    #[test]
-    fn learned_instrument_fingerprints_survive_a_restart() {
-        let dir = std::env::temp_dir().join(format!("ar-learned-{}", std::process::id()));
-        let file = dir.join("nested").join("learned.txt");
-        let _ = fs::remove_dir_all(&dir);
-        assert!(read_learned_fingerprints(&file).is_empty());
-        let first = "ab".repeat(32);
-        let second = "CD".repeat(32);
-        append_learned_fingerprint(&file, &first);
-        append_learned_fingerprint(&file, &second.to_ascii_lowercase());
-        // Junk lines (wrong length, not hex) are ignored when reading back.
-        fs::write(
-            &file,
-            format!(
-                "{first}
-not a fingerprint
-{}
-{}
-",
-                "cd".repeat(32),
-                "zz".repeat(32)
-            ),
-        )
-        .unwrap();
-        assert_eq!(
-            read_learned_fingerprints(&file),
-            vec![first, "cd".repeat(32)]
-        );
-        let _ = fs::remove_dir_all(&dir);
     }
 
     /// Regression (2026-11-13): a 32-bit VST3 bundle keeps its binary in
@@ -10285,14 +10323,24 @@ not a fingerprint
         let root = temp_root();
         fs::write(root.join("effect.vst3"), pe_x64()).unwrap();
         let expired = ScanControl::with_deadline(Instant::now());
-        let entries =
-            inspect_scan_candidates(&root, vec![root.join("effect.vst3")], &expired).unwrap();
+        let entries = inspect_scan_candidates(
+            &root,
+            vec![root.join("effect.vst3")],
+            &expired,
+            |_, _, _| {},
+        )
+        .unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].error, Some(InspectionError::DeadlineExceeded));
         let cancelled = ScanControl::default_deadline();
         cancelled.cancel();
         assert_eq!(
-            inspect_scan_candidates(&root, vec![root.join("effect.vst3")], &cancelled),
+            inspect_scan_candidates(
+                &root,
+                vec![root.join("effect.vst3")],
+                &cancelled,
+                |_, _, _| {}
+            ),
             Err(ScanError::Cancelled)
         );
         fs::remove_dir_all(root).unwrap();
@@ -10440,7 +10488,12 @@ not a fingerprint
         let cancelled = ScanControl::default_deadline();
         cancelled.cancel();
         assert_eq!(
-            inspect_binary_with_control(&candidate, std::slice::from_ref(&root), Some(&cancelled)),
+            inspect_binary_with_control(
+                &candidate,
+                std::slice::from_ref(&root),
+                Some(&cancelled),
+                false
+            ),
             Err(InspectionError::Cancelled)
         );
         fs::remove_dir_all(root).unwrap();

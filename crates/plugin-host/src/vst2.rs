@@ -1505,6 +1505,18 @@ impl Vst2Library {
 
     /// Like `load`, for an effect or an instrument.
     pub fn load_as(path: &Path, role: Vst2Role) -> Result<Self, Vst2LibraryError> {
+        Self::load_inner(path, Some(role))
+    }
+
+    /// Open a validated plugin under its declared role, with neither audio nor
+    /// editor activation. Only the job-contained discovery worker calls this.
+    pub fn load_for_discovery(path: &Path) -> Result<(Self, Vst2Role), Vst2LibraryError> {
+        let library = Self::load_inner(path, None)?;
+        let role = library.role;
+        Ok((library, role))
+    }
+
+    fn load_inner(path: &Path, role: Option<Vst2Role>) -> Result<Self, Vst2LibraryError> {
         if !path.is_absolute() || !path.is_file() {
             return Err(Vst2LibraryError::InvalidPath);
         }
@@ -1542,6 +1554,15 @@ impl Vst2Library {
             unsafe { free_library(module) };
             return Err(Vst2LibraryError::NullEffect);
         }
+        let role = role.unwrap_or_else(|| {
+            // SAFETY: the returned non-null AEffect is still owned by the
+            // loaded module and readable under the entry-point contract.
+            if unsafe { (*effect).is_instrument() } {
+                Vst2Role::Instrument
+            } else {
+                Vst2Role::Effect
+            }
+        });
         // SAFETY: The plugin owns this pointer, but the entry-point contract
         // makes the returned AEffect readable until effClose.
         let validation = unsafe { (*effect).validate(role) };

@@ -175,7 +175,57 @@ fn isolated_protocol_streams() -> Result<(std::fs::File, std::fs::File), String>
     Ok((input, output))
 }
 
+#[cfg(windows)]
+fn discover_vst2(path: &std::path::Path) -> Result<(), String> {
+    use audiorouter_plugin_host::{read_worker_message, PluginRole, PluginRoleDiscovery};
+    let (stdin, stdout) = isolated_protocol_streams()?;
+    let WorkerMessage::DiscoverPlugin { enumerate_shell } =
+        read_worker_message(&mut BufReader::new(stdin)).map_err(|error| format!("{error:?}"))?
+    else {
+        return Err("expected plugin discovery request".into());
+    };
+    // The parent sends the request only after the worker is assigned to its
+    // job. Before that point even DLL entry-point code must not run.
+    let result = {
+        let (mut library, role) = Vst2Library::load_for_discovery(path)
+            .map_err(|error| load_failure_text("VST2 discovery failed", &error))?;
+        if library.is_shell() {
+            let plugins = if enumerate_shell {
+                library
+                    .shell_sub_plugins()
+                    .map_err(|error| load_failure_text("VST2 shell discovery failed", &error))?
+            } else {
+                Vec::new()
+            };
+            PluginRoleDiscovery::Vst2Shell { plugins }
+        } else {
+            PluginRoleDiscovery::Vst2 {
+                role: match role {
+                    Vst2Role::Effect => PluginRole::Effect,
+                    Vst2Role::Instrument => PluginRole::Instrument,
+                },
+            }
+        }
+    }; // Close and unload before publishing the result.
+    write_worker_message(
+        &mut BufWriter::new(stdout),
+        &WorkerMessage::DiscoveredPlugin(result),
+    )
+    .map_err(|error| format!("plugin discovery write failed: {error:?}"))
+}
+
 fn run() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let mut args = std::env::args_os().skip(1);
+        if args.next().as_deref() == Some(std::ffi::OsStr::new("--discover-plugin")) {
+            let path = args.next().ok_or("discovery requires a plugin path")?;
+            if args.next().is_some() {
+                return Err("unexpected plugin discovery argument".into());
+            }
+            return discover_vst2(&PathBuf::from(path));
+        }
+    }
     let (
         plugin_sha256,
         channels,
@@ -941,6 +991,7 @@ fn run_multi_bus(
                     })?;
                     return Err(format!("multi-bus identity rejected: {error:?}"));
                 }
+                #[cfg_attr(not(feature = "test-fixtures"), allow(unused_mut))]
                 let mut output_frames: Vec<audiorouter_plugin_host::WorkerFrame> = frames
                     .frames()
                     .iter()

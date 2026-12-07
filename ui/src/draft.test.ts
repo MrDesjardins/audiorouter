@@ -160,6 +160,7 @@ describe("output fan-out across library tools", () => {
           classIds: ["test-class"],
           compatibility: "supportedVst2X64Gated",
           instrument: false,
+          role: "effect",
         },
         error: null,
         errorCode: null,
@@ -261,6 +262,7 @@ describe("appendLibraryNode", () => {
         classIds: ["test-class"],
         compatibility: "supportedVst2X64Gated",
         instrument: false,
+        role: "effect",
       },
       error: null,
       errorCode: null,
@@ -533,6 +535,7 @@ describe("destination connection creation", () => {
         classIds: ["test-class"],
         compatibility: "supportedVst3X64",
         instrument: false,
+        role: "effect",
       },
       error: null,
       errorCode: null,
@@ -990,6 +993,7 @@ describe("pluginCatalog", () => {
       classIds: [],
       compatibility,
       instrument,
+      role: instrument ? "instrument" : "effect",
     },
     error: null,
     errorCode: null,
@@ -1013,7 +1017,7 @@ describe("pluginCatalog", () => {
     ]);
     expect(catalog.map((item) => [item.name, item.format, item.folder])).toEqual([
       ["Compressor", "VST3", "C:\\B"],
-      ["ReaEQ", "VST2", "C:\\A"],
+      ["ReaEQ", "VST2", "C:\\B"],
     ]);
     expect(STANDARD_PLUGIN_FOLDERS).toContain("C:\\Program Files\\Common Files\\VST3");
   });
@@ -1040,6 +1044,43 @@ describe("pluginCatalog", () => {
       ["Comp", false],
       ["Synth", true],
     ]);
+  });
+  it("builds different node types for the exact VST3 classes found in a fresh overlapping scan", () => {
+    const path = "C:\\VST3\\mda\\mda.vst3";
+    const stale = entry(path, "cc", "vst3", "supportedVst3X64", true);
+    const fresh = structuredClone(stale);
+    if (!stale.identity) throw new Error("test fixture must have a plugin identity");
+    delete stale.identity.role;
+    expect(pluginCatalog([{ directory: "C:\\VST3", entries: [stale] }])).toEqual([]);
+    if (!fresh.identity) throw new Error("test fixture must have a plugin identity");
+    const effectId = "E".repeat(32);
+    const synthId = "A".repeat(32);
+    fresh.identity.role = "mixed";
+    fresh.identity.instrument = false;
+    fresh.identity.classIds = [effectId, synthId];
+    fresh.identity.classes = [
+      { id: effectId, name: "mda Delay", role: "effect" },
+      { id: synthId, name: "mda JX10", role: "instrument" },
+    ];
+    const inventories = [
+      { directory: "C:\\VST3", entries: [stale] },
+      { directory: "C:\\VST3\\mda", entries: [fresh] },
+    ];
+    const catalog = pluginCatalog(inventories);
+    expect(catalog.map((item) => item.name)).toEqual(["mda Delay", "mda JX10"]);
+    const nodes = catalog.reduce((draft, item) => appendPluginPlaceholderNode(draft, item.entry), {
+      ...demoSession,
+      nodes: [],
+      edges: [],
+    } as Session).nodes;
+    expect(nodes.map((node) => [node.parameters.classId, node.kind, node.ports.map((port) => port.direction)])).toEqual(
+      [
+        [effectId, "plugin", ["input", "output"]],
+        [synthId, "instrument", ["output"]],
+      ],
+    );
+    fresh.identity.role = "unknown";
+    expect(pluginCatalog(inventories)).toEqual([]);
   });
   it("adds a scanned instrument as an Instrument node with an output only", () => {
     const synth = entry("C:\\B\\Synth.vst3", "dd", "vst3", "supportedVst3X64", true);

@@ -50,7 +50,9 @@ All of it goes into `target/vst-nightly` (or `-OutputDirectory`):
     refusal, state fallback, DPF stateless restore (64-bit and 32-bit), and a
     hidden-window editor lifecycle (open, resize, close three times while
     audio flows) for a fixed-size and a resizable editor;
-  - the control plane through `ControlPlane::dispatch`: bus discovery,
+  - the control plane through `ControlPlane::dispatch`: first-scan VST2
+    instrument detection, VST3 effect and mixed-class discovery despite
+    misleading sidecar metadata, exact class activation, bus discovery,
     sidechain port add/remove with undo, a saved sidechain route prepared and
     compiled for VST3 and VST2, a shell route saved and reloaded through
     SQLite, VST3 unit metadata, and an instrument node playing MIDI.

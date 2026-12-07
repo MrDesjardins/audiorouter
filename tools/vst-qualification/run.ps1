@@ -115,7 +115,7 @@ if (-not $SkipBuild) {
     # linking into the system VST3 folder (that needs administrator rights).
     Invoke-Step 'sdk-configure-x64' $Cmake @('-S', $sdk, '-B', $sdk64, '-A', 'x64', '-DSMTG_CREATE_PLUGIN_LINK=0')
     Invoke-Step 'sdk-build-x64' $Cmake @('--build', $sdk64, '--config', 'Release', '--parallel', '4',
-        '--target', 'again', 'mda-vst3', 'utf16-name', 'validator', '--', '/nr:false')
+        '--target', 'again', 'mda-vst3', 'utf16-name', 'note-expression-text', 'validator', '--', '/nr:false')
     Invoke-Step 'sdk-configure-x86' $Cmake @('-S', $sdk, '-B', $sdk32, '-A', 'Win32', '-DSMTG_CREATE_PLUGIN_LINK=0',
         '-DSMTG_ENABLE_VSTGUI_SUPPORT=OFF')
     Invoke-Step 'sdk-build-x86' $Cmake @('--build', $sdk32, '--config', 'Release', '--parallel', '4',
@@ -140,7 +140,8 @@ if (-not $SkipBuild) {
     foreach ($variant in @(
             @{ Name = 'instrument'; Features = @() },
             @{ Name = 'bus'; Features = @('--features', 'bus-fixture') },
-            @{ Name = 'shell'; Features = @('--features', 'shell-fixture') })) {
+            @{ Name = 'shell'; Features = @('--features', 'shell-fixture') },
+            @{ Name = 'discovery-hang'; Features = @('--features', 'discovery-hang-fixture') })) {
         $target = Join-Path $instrumentRoot $variant.Name
         Invoke-Step "fixtures-vst2-$($variant.Name)" 'cargo' (@('build', '--locked', '--release', '--manifest-path', $instrumentManifest,
                 '--target-dir', $target) + $variant.Features)
@@ -148,6 +149,11 @@ if (-not $SkipBuild) {
         New-Item -ItemType Directory -Force -Path $folder | Out-Null
         Copy-Item -LiteralPath (Join-Path $target 'release\ar_test_instrument.dll') -Destination (Join-Path $folder 'ar_test_instrument.dll') -Force
     }
+    Invoke-Step 'fixtures-vst2-instrument-x86' 'cargo' @('build', '--locked', '--release', '--manifest-path', $instrumentManifest,
+        '--target', 'i686-pc-windows-msvc', '--target-dir', (Join-Path $instrumentRoot 'instrument'))
+    $folder = Join-Path $fixtures 'vst2-instrument-x86'
+    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    Copy-Item -LiteralPath (Join-Path $instrumentRoot 'instrument\i686-pc-windows-msvc\release\ar_test_instrument.dll') -Destination (Join-Path $folder 'ar_test_instrument.dll') -Force
     $fixtureBuild = Join-Path $repositoryRoot 'tools\m06-vst3-worker\fixtures\build-fixture.ps1'
     foreach ($name in @('Sample64Only', 'TwoClasses')) {
         Invoke-Step "fixtures-vst3-$name" 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fixtureBuild,
@@ -175,6 +181,7 @@ $again = Join-Path $sdk64 'VST3\Release\again.vst3'
 $mda64 = Join-Path $sdk64 'VST3\Release\mda-vst3.vst3'
 $mda32 = Join-Path $sdk32 'VST3\Release\mda-vst3.vst3'
 $utf16 = Join-Path $sdk64 'VST3\Release\utf16-name.vst3'
+$noteExpressionText = Join-Path $sdk64 'VST3\Release\note-expression-text.vst3'
 $validator = Join-Path $sdk64 'bin\Release\validator.exe'
 $sample64 = Join-Path $fixtures 'vst3\Sample64Only.vst3'
 $twoClasses = Join-Path $fixtures 'vst3\TwoClasses.vst3'
@@ -182,12 +189,14 @@ $vst2State = Join-Path $vst2Fixtures 'audiorouter-vst2-state-fixture.dll'
 $vst2Bus = Join-Path $fixtures 'vst2-bus\ar_test_instrument.dll'
 $vst2Shell = Join-Path $fixtures 'vst2-shell\ar_test_instrument.dll'
 $vst2Instrument = Join-Path $fixtures 'vst2-instrument\ar_test_instrument.dll'
+$vst2InstrumentX86 = Join-Path $fixtures 'vst2-instrument-x86\ar_test_instrument.dll'
+$vst2DiscoveryHang = Join-Path $fixtures 'vst2-discovery-hang\ar_test_instrument.dll'
 $dpf64 = Join-Path $thirdParty 'dpf64\DPF-Plugins-v1.7'
 $dpf32 = Join-Path $thirdParty 'dpf32\DPF-Plugins-v1.7'
 $jx10Class = '5653544D44416A6D6461206A78313000'
 
 foreach ($path in @($worker.Vst2X64, $worker.Vst2X86, $worker.Vst3X64, $worker.Vst3X86, $again, $mda64, $mda32, $utf16,
-        $validator, $sample64, $twoClasses, $vst2State, $vst2Bus, $vst2Shell, $vst2Instrument)) {
+        $validator, $sample64, $twoClasses, $noteExpressionText, $vst2State, $vst2Bus, $vst2Shell, $vst2Instrument, $vst2InstrumentX86, $vst2DiscoveryHang)) {
     if (-not (Test-Path -LiteralPath $path)) { throw "missing build output: $path" }
 }
 $haveDpf = (-not $SkipThirdParty) -and (Test-Path -LiteralPath $dpf64) -and (Test-Path -LiteralPath $dpf32)
@@ -261,6 +270,8 @@ $tests = @(
     (T $ph 'vst3_instrument' 'a_vst3_instrument_sounds_when_it_gets_a_note_and_not_before' @{ AUDIOROUTER_TEST_VST3_INSTRUMENT = $mda64; AUDIOROUTER_TEST_VST3_INSTRUMENT_CLASS = $jx10Class } 'vst3 instrument x64 (mda JX10)'),
     (T $ph 'vst3_instrument' 'a_vst3_instrument_sounds_when_it_gets_a_note_and_not_before' @{ AUDIOROUTER_TEST_VST3_INSTRUMENT = $mda32; AUDIOROUTER_TEST_VST3_INSTRUMENT_CLASS = $jx10Class; AUDIOROUTER_TEST_VST3_WORKER = $worker.Vst3X86 } 'vst3 instrument x86 (mda JX10)'),
     (T $ph 'vst3_multi_class' 'each_class_of_a_module_loads_alone_and_keeps_its_own_state' @{ AUDIOROUTER_TEST_VST3_TWOCLASSES_FIXTURE = $twoClasses }),
+    (T $ph 'vst3_multi_class' 'discovery_reads_the_unicode_only_hybrid_class_as_an_effect' @{ AUDIOROUTER_TEST_VST3_TWOCLASSES_FIXTURE = $twoClasses }),
+    (T $ph 'vst3_multi_class' 'discovery_reads_the_midi_only_hybrid_class_as_an_instrument' @{ AUDIOROUTER_TEST_VST3_HYBRID = $noteExpressionText }),
     (T $ph 'vst3_programs' 'a_vst3_lists_bounded_program_names_and_refuses_selection' @{ AUDIOROUTER_TEST_VST3_EFFECT = $utf16; AUDIOROUTER_TEST_VST3_UNITS_MIN = '5' } 'vst3 units (UTF16Name)'),
     (T $ph 'vst3_programs' 'a_vst3_lists_bounded_program_names_and_refuses_selection' @{ AUDIOROUTER_TEST_VST3_EFFECT = $mda64 } 'vst3 programs (mda)'),
     (T $ph 'vst3_sample_format' 'a_plugin_that_only_takes_64_bit_samples_is_refused_with_a_plain_reason' @{ AUDIOROUTER_TEST_VST3_SAMPLE64_FIXTURE = $sample64 }),
@@ -272,6 +283,9 @@ $tests = @(
     (T $ctl '--lib' 'backend_compiles_the_verified_vst2_labelled_key_route' @{ AUDIOROUTER_TEST_VST2_BUS_FIXTURE = $vst2Bus }),
     (T $ctl '--lib' 'discovered_sidechain_port_plans_commit_replay_and_undo_atomically' @{ AUDIOROUTER_TEST_VST2_BUS_FIXTURE = $vst2Bus }),
     (T $ctl '--lib' 'plugins_programs_dispatches_real_vst3_unit_hierarchy' @{ AUDIOROUTER_TEST_VST3_EFFECT = $utf16 }),
+    (T $ctl '--lib' 'first_scan_discovers_exact_vst_roles_in_the_real_workers' @{ AUDIOROUTER_VST3_FIXTURE = $again; AUDIOROUTER_TEST_VST3_INSTRUMENT = $mda64; AUDIOROUTER_TEST_VST2_INSTRUMENT = $vst2Instrument }),
+    (T $ctl '--lib' 'first_scan_discovers_exact_vst_roles_in_the_real_workers' @{ AUDIOROUTER_VST3_FIXTURE = $again; AUDIOROUTER_TEST_VST3_INSTRUMENT = $mda32; AUDIOROUTER_TEST_VST2_INSTRUMENT = $vst2InstrumentX86 } 'plugin role scan with x86 VST2 and VST3 synths'),
+    (T $ctl '--lib' 'scan_contains_a_vst2_load_timeout_without_guessing_its_role' @{ AUDIOROUTER_TEST_VST2_DISCOVERY_HANG = $vst2DiscoveryHang; AUDIOROUTER_TEST_VST2_INSTRUMENT = $vst2Instrument }),
     (T $ctl '--lib' 'shell_scan_and_saved_route_bind_the_exact_sub_id' @{ AUDIOROUTER_TEST_VST2_SHELL_FIXTURE = $vst2Shell }),
     (T $ctl '--lib' 'two_saved_shell_sub_ids_each_restore_their_own_state' @{ AUDIOROUTER_TEST_VST2_SHELL_FIXTURE = $vst2Shell }),
     (T $ctl '--lib' 'an_instrument_node_starts_a_worker_and_plays_midi' @{ AUDIOROUTER_TEST_VST2_INSTRUMENT = $vst2Instrument; AUDIOROUTER_TEST_INSTRUMENT = $vst2Instrument })
@@ -398,7 +412,7 @@ $inputs = [ordered]@{}
 foreach ($entry in $worker.GetEnumerator()) { $inputs["worker:$($entry.Key)"] = Hash $entry.Value }
 foreach ($pair in @(@('again-x64', $again), @('mda-x64', $mda64), @('mda-x86', $mda32), @('utf16name-x64', $utf16),
         @('sample64only', $sample64), @('twoclasses', $twoClasses))) { $inputs["vst3:$($pair[0])"] = Hash (Find-Module $pair[1]) }
-foreach ($pair in @(@('state', $vst2State), @('bus', $vst2Bus), @('shell', $vst2Shell), @('instrument', $vst2Instrument))) { $inputs["vst2:$($pair[0])"] = Hash $pair[1] }
+foreach ($pair in @(@('state', $vst2State), @('bus', $vst2Bus), @('shell', $vst2Shell), @('instrument', $vst2Instrument), @('instrument-x86', $vst2InstrumentX86), @('discovery-hang', $vst2DiscoveryHang))) { $inputs["vst2:$($pair[0])"] = Hash $pair[1] }
 if ($haveDpf) { foreach ($archive in $dpfArchives) { $inputs["dpf:$($archive.Name)"] = $archive.Sha256 } }
 
 $commit = (& git -C $repositoryRoot rev-parse HEAD).Trim()
