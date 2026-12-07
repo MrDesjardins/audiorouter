@@ -39,6 +39,7 @@ method_table! {
         "system.quit" => dispatch_system_quit,
         "virtualCable.beginMaintenance" => dispatch_virtual_cable_begin_maintenance,
         "virtualCable.endMaintenance" => dispatch_virtual_cable_end_maintenance,
+        "clients.list" => dispatch_clients_list,
         "clients.authorize" => dispatch_client_authorize,
         "clients.revoke" => dispatch_client_revoke,
         "operations.get" => dispatch_operation_get,
@@ -132,7 +133,6 @@ method_table! {
     no_params {
         "status.get" => status_snapshot,
         "system.diagnostics" => dispatch_diagnostics_snapshot,
-        "clients.list" => dispatch_clients_list,
         "soundLibrary.list" => dispatch_sound_library_list,
         "recordings.getRoot" => dispatch_recording_root_get,
         "virtualCable.status" => dispatch_virtual_cable_status,

@@ -78,6 +78,9 @@ route creation and the resulting session in AudioRouter.
 
 The [local Cowork guide](operations/cowork-mcp.md) explains the exported plugin,
 read-only enrollment, local-versus-cloud boundary and revocation.
+The [local assistant setup guide](operations/local-mcp-clients.md) covers
+Codex, Claude Code, Claude Desktop Chat and local ChatGPT desktop, including
+how to keep existing settings and verify a first read.
 
 The [SDK and native toolchain setup](operations/sdk-setup.md) explains the
 source-distributed VST3 SDK checkout and the installed Windows SDK/WDK build

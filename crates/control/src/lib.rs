@@ -73,6 +73,7 @@ mod dispatch_methods;
 #[cfg(test)]
 mod edit_soak_tests;
 mod graph;
+mod mcp_verification;
 mod midi;
 mod native_application;
 mod native_bindings;
@@ -109,6 +110,7 @@ pub use authorization::*;
 use cable_routes::*;
 use catalog::*;
 use graph::*;
+pub use mcp_verification::{McpVerificationReply, McpVerificationStatus};
 pub use native_application::*;
 pub use native_paths::*;
 use network::*;
@@ -256,6 +258,7 @@ pub enum ControlError {
     /// stable code lets an adapter retry after the user stops it, without
     /// reading the sentence.
     SessionNotStopped,
+    EnrollmentVersionConflict,
     IdempotencyConflict,
     /// The same-key request was recorded by an earlier backend lifetime, and
     /// its outcome claims a runtime state this process cannot honour (a route
@@ -284,6 +287,10 @@ impl std::fmt::Display for ControlError {
             Self::SessionNotStopped => {
                 write!(f, "This graph commit requires its session to be stopped.")
             }
+            Self::EnrollmentVersionConflict => write!(
+                f,
+                "These client permissions changed after they were loaded; reload them before authorizing."
+            ),
             Self::PluginScan(error) => match error {
                 audiorouter_plugin_host::ScanError::InvalidRoot => {
                     write!(f, "The plugin folder does not exist or is not a folder.")
@@ -506,10 +513,8 @@ pub struct ControlPlane {
     soundboard_sources:
         HashMap<(EntityId, EntityId), std::sync::Arc<audiorouter_engine::SoundboardSource>>,
 
-    enrollments: HashMap<String, (ClientRole, bool)>,
-    /// In-memory copy of the per-client recording opt-in (A1); storage holds
-    /// the durable value when present.
-    recording_clients: std::collections::HashSet<String>,
+    enrollments: HashMap<String, authorization::MemoryEnrollment>,
+    mcp_verification: Option<mcp_verification::McpVerification>,
     events: EventLog,
     mutation_limiter: MutationRateLimiter,
     operation_outcomes: HashMap<String, Value>,
@@ -755,7 +760,7 @@ impl ControlPlane {
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
-            recording_clients: std::collections::HashSet::new(),
+            mcp_verification: None,
             events: EventLog::new(1),
             mutation_limiter: MutationRateLimiter::default(),
             operation_outcomes: HashMap::new(),
@@ -1268,6 +1273,7 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         ControlError::CorruptDatabase(_) => "corruptDatabase",
         ControlError::Json(_) => "internalError",
         ControlError::IdempotencyConflict => "idempotencyConflict",
+        ControlError::EnrollmentVersionConflict => "revisionConflict",
         ControlError::IdempotencyExpired(_) => "idempotencyConflict",
         ControlError::InvalidRequest(_) => "invalidRequest",
         ControlError::RestartRequired(_) => "invalidRequest",
@@ -1300,6 +1306,7 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         ControlError::NodeNotReady { node_id, .. } => Some(node_id.clone()),
         _ => None,
     };
+    let enrollment_conflict = matches!(error, ControlError::EnrollmentVersionConflict);
     let mut response = JsonRpcResponse::failure(id, -32000, message);
     if matches!(error, ControlError::SessionNotStopped) {
         // Invalid input, as this refusal was before it gained a stable code.
@@ -1309,6 +1316,10 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
     }
     if let Some(error) = response.error.as_mut() {
         let mut data = application_error_data(code);
+        if enrollment_conflict {
+            data["remediation"] =
+                json!("reload clients.list and review the current permissions before authorizing");
+        }
         if let Some((hresult, retryable, remediation, operation, resource_ids)) = audio_details {
             data["hresult"] = json!(hresult);
             data["retryable"] = json!(retryable);

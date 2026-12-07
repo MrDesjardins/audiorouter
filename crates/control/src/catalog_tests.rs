@@ -668,9 +668,23 @@ fn describe_exposes_input_and_output_schemas_for_methods() {
         .find(|method| method["name"] == "clients.list")
         .unwrap();
     assert_eq!(
+        clients["inputSchema"]["properties"]["includeEnrollmentVersion"]["type"],
+        "boolean"
+    );
+    assert_eq!(clients["inputSchema"]["required"], json!([]));
+    assert_eq!(
         clients["outputSchema"]["items"]["properties"]["role"]["enum"],
         json!(["observer", "editor", "operator"])
     );
+    let rows = &clients["outputSchema"]["items"];
+    assert_eq!(
+        rows["properties"]["enrollmentVersion"]["type"],
+        json!(["string", "null"])
+    );
+    assert!(!rows["required"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("enrollmentVersion")));
     let status = methods
         .iter()
         .find(|method| method["name"] == "status.get")
@@ -865,6 +879,15 @@ fn describe_exposes_input_and_output_schemas_for_methods() {
         authorize["outputSchema"]["properties"]["revoked"]["const"],
         false
     );
+    let input = &authorize["inputSchema"];
+    assert_eq!(
+        input["properties"]["expectedEnrollmentVersion"]["type"],
+        json!(["string", "null"])
+    );
+    assert!(!input["required"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("expectedEnrollmentVersion")));
     let metadata = methods
         .iter()
         .find(|method| method["name"] == "recordings.setMetadata")

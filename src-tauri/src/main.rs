@@ -501,6 +501,7 @@ fn select_shell_grant(
 #[derive(Clone)]
 struct ShellState {
     pipe_name: String,
+    external_pipe: bool,
     session_id: String,
     probe_file: Option<std::path::PathBuf>,
     database_path: std::path::PathBuf,
@@ -1844,30 +1845,236 @@ fn install_streamdeck_plugin(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// The packaged CLI beside the running shell, preferring the resource copy
+/// that the release installs. Every desktop MCP path resolves it the same way.
+fn mcp_cli_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, &'static str> {
+    let sibling = std::env::current_exe()
+        .map_err(|_| "AudioRouter's local MCP executable is unavailable.")?
+        .with_file_name("audiorouter-cli.exe");
+    let resource = app
+        .path()
+        .resource_dir()
+        .ok()
+        .map(|directory| directory.join("audiorouter-cli.exe"));
+    Ok(resource.filter(|path| path.is_file()).unwrap_or(sibling))
+}
+
 #[tauri::command]
 fn mcp_setup_info(
     app: tauri::AppHandle,
     state: State<'_, ShellState>,
 ) -> Result<serde_json::Value, String> {
-    let executable = std::env::current_exe()
-        .map_err(|error| format!("shell executable lookup failed: {error}"))?;
-    let sibling_cli = executable.with_file_name("audiorouter-cli.exe");
-    let resource_cli = app
-        .path()
-        .resource_dir()
-        .ok()
-        .map(|directory| directory.join("audiorouter-cli.exe"));
-    let cli = resource_cli
-        .filter(|path| path.is_file())
-        .unwrap_or(sibling_cli);
+    let cli = mcp_cli_path(&app)?;
+    let printable_cli = mcp_config_path(&cli);
     Ok(serde_json::json!({
-        "cliPath": cli.to_string_lossy(),
+        "cliPath": printable_cli,
         "cliAvailable": cli.is_file(),
         "coworkPluginAvailable": cfg!(windows),
+        "localVerificationAvailable": cfg!(windows) && !state.external_pipe,
         "databasePath": state.database_path.to_string_lossy(),
         "pipeName": state.pipe_name,
         "transport": "local named pipe",
     }))
+}
+
+/// Use an ordinary drive path in assistant configs when it fits MAX_PATH.
+/// Some launchers treat the Win32 verbatim prefix as configuration syntax.
+fn mcp_config_path(path: &std::path::Path) -> String {
+    let text = path.to_string_lossy();
+    if let Some(plain) = text.strip_prefix(r"\\?\") {
+        if plain.as_bytes().get(1..3) == Some(b":\\") && plain.encode_utf16().count() < 260 {
+            return plain.to_owned();
+        }
+    }
+    text.into_owned()
+}
+
+/// One preflight at a time; a second click is refused rather than queued so a
+/// person cannot pile up child processes.
+#[derive(Default)]
+struct McpLocalCheck(std::sync::Arc<std::sync::Mutex<()>>);
+
+/// Bounded, read-only preflight for one exact local client. The input is only
+/// a client ID; the CLI, database and pipe come from the running shell, so a
+/// caller cannot choose an executable or another database to probe.
+#[cfg(windows)]
+#[tauri::command]
+async fn mcp_check_local_access(
+    app: tauri::AppHandle,
+    state: State<'_, ShellState>,
+    check: State<'_, McpLocalCheck>,
+    client_id: String,
+) -> Result<(), String> {
+    let client_id = client_id.trim().to_owned();
+    if client_id.is_empty()
+        || client_id.starts_with('-')
+        || client_id.len() > audiorouter_domain::MAX_ENTITY_ID_BYTES
+        || client_id.chars().any(char::is_control)
+    {
+        return Err("invalidClient".into());
+    }
+    let cli = mcp_cli_path(&app).map_err(|_| "missingCli")?;
+    if !cli.is_file() {
+        return Err("missingCli".into());
+    }
+    let database = state.database_path.clone();
+    let pipe = state.pipe_name.clone();
+    let check = check.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = check.try_lock().map_err(|_| "busy")?;
+        run_local_mcp_access_check(&cli, &database, &pipe, &client_id)
+    })
+    .await
+    .map_err(|_| "unavailable")?
+    .map_err(str::to_owned)
+}
+
+#[cfg(windows)]
+fn run_local_mcp_access_check(
+    cli: &std::path::Path,
+    database: &std::path::Path,
+    pipe: &str,
+    client_id: &str,
+) -> Result<(), &'static str> {
+    // The CLI refuses to start for a client that is not enrolled, so read
+    // the enrollment first and give a stable category instead of a
+    // misleading "incompatible" answer. This is a read-only backend call.
+    let request = JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(serde_json::json!("mcp-check-enrollment")),
+        method: "clients.list".into(),
+        params: None,
+    };
+    let frame = encode_frame(&request).map_err(|_| "unavailable")?;
+    let response = audiorouter_transport::round_trip_with_timeout(
+        pipe,
+        &frame,
+        std::time::Duration::from_secs(2),
+    )
+    .map_err(|_| "offline")?;
+    let response: JsonRpcResponse = decode_frame(&response).map_err(|_| "unavailable")?;
+    if response.error.is_some() {
+        return Err("offline");
+    }
+    let enrolled = response
+        .result
+        .as_ref()
+        .and_then(|result| result.as_array())
+        .and_then(|clients| {
+            clients
+                .iter()
+                .find(|client| client["clientId"] == client_id)
+        });
+    match enrolled {
+        Some(client) if client["revoked"] == false => {}
+        Some(_) => return Err("revoked"),
+        None => return Err("unauthorized"),
+    }
+    mcp_tunnel::check_local_access_for_client(cli, database, pipe, client_id)
+}
+
+/// Arms or reads the exact attempt on this window's backend. There is no
+/// executable, address or database argument from the WebView.
+#[cfg(windows)]
+#[tauri::command]
+async fn mcp_local_verification(
+    state: State<'_, ShellState>,
+    client_id: String,
+    attempt: Option<String>,
+) -> Result<audiorouter_control::McpVerificationReply, String> {
+    if state.external_pipe {
+        return Err("unavailable".into());
+    }
+    let pipe = state.pipe_name.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        audiorouter_transport::desktop_mcp_verification(&pipe, &client_id, attempt.as_deref())
+    })
+    .await
+    .map_err(|_| "offline")?
+    .map_err(|_| "offline".into())
+}
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "Uses the explicitly supplied built CLI and an isolated Windows pipe/database"]
+fn local_mcp_access_checks_real_enrollment_and_stdio() {
+    use audiorouter_control::{ClientRole, ControlPlane};
+    use audiorouter_storage::Storage;
+
+    let cli = std::path::PathBuf::from(std::env::var_os("AUDIOROUTER_COWORK_CLI").unwrap());
+    let name = format!("audiorouter-mcp-check-{}", std::process::id());
+    let folder = std::env::temp_dir().join(&name);
+    std::fs::create_dir(&folder).unwrap();
+    let database = folder.join("fixture.sqlite");
+    let pipe = format!(r"\\.\pipe\{name}");
+    let mut seed = ControlPlane::with_storage("setup-fixture", Storage::open(&database).unwrap());
+    seed.enroll_client("setup-observer", ClientRole::Observer)
+        .unwrap();
+    seed.enroll_client("setup-revoked", ClientRole::Observer)
+        .unwrap();
+    assert!(seed.revoke_client("setup-revoked").unwrap());
+    drop(seed);
+    let observed_storage = Storage::open(&database).unwrap();
+    let backend = std::thread::spawn({
+        let pipe = pipe.clone();
+        let database = database.clone();
+        move || {
+            let plane =
+                ControlPlane::with_storage("setup-fixture", Storage::open(database).unwrap());
+            audiorouter_transport::serve_control_connections_as_role(
+                &pipe,
+                5,
+                plane,
+                ClientRole::Observer,
+            )
+            .unwrap();
+        }
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let status =
+        encode_frame(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"status.get"})).unwrap();
+    let live_epoch = loop {
+        if let Ok(frame) = audiorouter_transport::round_trip(&pipe, &status) {
+            let reply: JsonRpcResponse = decode_frame(&frame).unwrap();
+            break reply.result.unwrap()["eventCursor"]["backendEpoch"]
+                .as_u64()
+                .unwrap();
+        }
+        assert!(std::time::Instant::now() < deadline, "backend didn't start");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    // Seed expired crash markers after backend startup, which legitimately
+    // prunes them. Another storage startup by the preflight would delete them.
+    for (index, time) in [100, 101, 102].into_iter().enumerate() {
+        assert_eq!(
+            observed_storage.record_recovery_crash(time).unwrap(),
+            index + 1
+        );
+    }
+    let recovery_before = observed_storage.recovery_status(102).unwrap();
+    assert_eq!(
+        run_local_mcp_access_check(&cli, &database, &pipe, "setup-missing"),
+        Err("unauthorized")
+    );
+    assert_eq!(
+        run_local_mcp_access_check(&cli, &database, &pipe, "setup-revoked"),
+        Err("revoked")
+    );
+    assert_eq!(
+        run_local_mcp_access_check(&cli, &database, &pipe, "setup-observer"),
+        Ok(())
+    );
+    backend.join().unwrap();
+    let recovery_after = observed_storage.recovery_status(102).unwrap();
+    // The test's explicit claim, after shutdown, must be the next epoch.
+    let next_epoch = observed_storage.claim_backend_epoch().unwrap();
+    assert_eq!(
+        (recovery_after, next_epoch),
+        (recovery_before, live_epoch + 1),
+        "preflight changed durable recovery or claimed a backend epoch"
+    );
+    drop(observed_storage);
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[cfg(windows)]
@@ -1876,15 +2083,7 @@ async fn mcp_export_cowork_plugin(
     app: tauri::AppHandle,
     state: State<'_, ShellState>,
 ) -> Result<String, String> {
-    let executable = std::env::current_exe()
-        .map_err(|_| "AudioRouter's local MCP executable is unavailable.")?;
-    let cli = app
-        .path()
-        .resource_dir()
-        .ok()
-        .map(|directory| directory.join("audiorouter-cli.exe"))
-        .filter(|path| path.is_file())
-        .unwrap_or_else(|| executable.with_file_name("audiorouter-cli.exe"));
+    let cli = mcp_cli_path(&app)?;
     let folder = app
         .path()
         .download_dir()
@@ -1944,16 +2143,7 @@ fn mcp_tunnel_connect(
     state: State<'_, ShellState>,
 ) -> Result<mcp_tunnel::TunnelStatus, String> {
     let runtime = mcp_tunnel_runtime_path(&app);
-    let executable = std::env::current_exe()
-        .map_err(|_| "AudioRouter's local MCP executable is unavailable.")?;
-    let sibling_cli = executable.with_file_name("audiorouter-cli.exe");
-    let cli = app
-        .path()
-        .resource_dir()
-        .ok()
-        .map(|directory| directory.join("audiorouter-cli.exe"))
-        .filter(|path| path.is_file())
-        .unwrap_or(sibling_cli);
+    let cli = mcp_cli_path(&app)?;
     mcp_tunnel::start(
         &service,
         &runtime,
@@ -2817,6 +3007,7 @@ fn install_panic_log() {
 
 fn main() {
     install_panic_log();
+    let external_pipe = std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_some();
     let pipe_name =
         std::env::var("AUDIOROUTER_CONTROL_PIPE").unwrap_or_else(|_| DEFAULT_PIPE_NAME.to_owned());
     let database_path = std::env::var_os("AUDIOROUTER_DATABASE")
@@ -2829,7 +3020,7 @@ fn main() {
     #[cfg(windows)]
     let startup_language = resolved_saved_language(&database_path);
     #[cfg(windows)]
-    let _instance_guard = if std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_none() {
+    let _instance_guard = if !external_pipe {
         // Already running (often in the tray): bring that window forward.
         if instance_windows::show_running_instance(&startup_language) {
             log_instance_check("shown");
@@ -2855,13 +3046,12 @@ fn main() {
     };
     let state = ShellState {
         pipe_name,
+        external_pipe,
         session_id: DESKTOP_SESSION_ID.to_owned(),
         probe_file: std::env::var_os("AUDIOROUTER_SHELL_PROBE_FILE").map(std::path::PathBuf::from),
         database_path,
     };
-    let process_run = if std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_none()
-        && state.database_path.is_absolute()
-    {
+    let process_run = if !external_pipe && state.database_path.is_absolute() {
         match process_run::ProcessRun::begin(&state.database_path) {
             Ok(run) => {
                 PREVIOUS_PROCESS_INTERRUPTED
@@ -2923,6 +3113,7 @@ fn main() {
         .manage(HttpApiState::default())
         .manage(UiUnsaved::default())
         .manage(mcp_tunnel::McpTunnelService::default())
+        .manage(McpLocalCheck::default())
         .manage(keybind_service)
         .invoke_handler(tauri::generate_handler![
             backend_state,
@@ -2961,6 +3152,8 @@ fn main() {
             export_support_bundle,
             install_streamdeck_plugin,
             mcp_setup_info,
+            mcp_check_local_access,
+            mcp_local_verification,
             mcp_export_cowork_plugin,
             mcp_tunnel_status,
             mcp_tunnel_configure,

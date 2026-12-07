@@ -4474,6 +4474,14 @@ input[aria-invalid="true"]:focus-visible {
   margin: 0;
   line-height: 1.45;
 }
+.mcp-setup-check-action {
+  margin-block: 0.375rem;
+}
+.mcp-verify-status {
+  min-height: 3.2em;
+  margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
 .mcp-chatgpt-card {
   display: grid;
   gap: 0.75rem;

@@ -250,7 +250,7 @@ fn method_output_schema_impl(name: &str) -> Value {
                         "maxActiveSessions": { "type": "integer", "minimum": 1 },
                         "maxActiveRecorders": { "type": "integer", "minimum": 1 },
                         "maxClientEnrollments": { "type": "integer", "minimum": 1 },
-                        "maxOperationJournalEntries": { "type": "integer", "minimum": 1 },
+                        "maxOperationJournalEntries": { "type": "integer", "minimum": 1, "description": "General journal capacity. An additional maxClientEnrollments outcomes are reserved for revocations that remove active access." },
                         "maxVirtualBuses": { "type": "integer", "minimum": 1 },
                         "maxVirtualBusNameChars": { "type": "integer", "minimum": 1 },
                         "maxEntityIdBytes": { "type": "integer", "minimum": 1 },
@@ -1537,7 +1537,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                     "clientId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                     "role": { "enum": ["observer", "editor", "operator"] },
                     "revoked": { "type": "boolean" },
-                    "allowRecording": { "type": "boolean" }
+                    "allowRecording": { "type": "boolean" },
+                    "enrollmentVersion": { "type": ["string", "null"], "minLength": 1, "maxLength": audiorouter_storage::MAX_ENROLLMENT_VERSION_BYTES, "description": "Present only when includeEnrollmentVersion is true. Pass a non-null version unchanged to clients.authorize, including for revoked rows. A null version does not mean the row is absent." }
                 },
                 "required": ["clientId", "role", "revoked", "allowRecording"],
                 "additionalProperties": false

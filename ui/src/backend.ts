@@ -585,13 +585,15 @@ export interface UiBackend {
   applyStartup(planId: string, idempotencyKey: string): Promise<StartupApplyResult>;
   registerStartup?(enabled: boolean): Promise<string>;
   startupRegistrationStatus?(): Promise<"registered" | "unregistered">;
-  listClients(): Promise<ClientRow[]>;
+  listClients(params?: MethodParams["clients.list"]): Promise<ClientRow[]>;
   authorizeClient(
     clientId: string,
     role: "observer" | "editor" | "operator",
     idempotencyKey: string,
     /** Also let this client control recordings (A1); omitted means no. */
     allowRecording?: boolean,
+    /** Guard against a newer grant. Null expects no row, including revoked rows. */
+    expectedEnrollmentVersion?: string | null,
   ): Promise<ClientAuthorizeResult>;
   revokeClient(clientId: string, idempotencyKey: string): Promise<ClientRevokeResult>;
   /** Opt-in verbose logging (P2-3); absent when there is no backend. */
@@ -1489,14 +1491,18 @@ export function createLiveBackend(
     async applyStartup(planId, idempotencyKey) {
       return client.request("startup.apply", { planId, idempotencyKey });
     },
-    async listClients() {
-      return client.request("clients.list", undefined);
+    async listClients(params) {
+      return client.request("clients.list", params);
     },
-    async authorizeClient(clientId, role, idempotencyKey, allowRecording) {
-      return client.request(
-        "clients.authorize",
-        allowRecording ? { clientId, role, allowRecording: true, idempotencyKey } : { clientId, role, idempotencyKey },
-      );
+    async authorizeClient(clientId, role, idempotencyKey, allowRecording, expectedEnrollmentVersion) {
+      const params = {
+        clientId,
+        role,
+        idempotencyKey,
+        ...(allowRecording ? { allowRecording: true } : {}),
+        ...(expectedEnrollmentVersion !== undefined ? { expectedEnrollmentVersion } : {}),
+      };
+      return client.request("clients.authorize", params);
     },
     async revokeClient(clientId, idempotencyKey) {
       return client.request("clients.revoke", { clientId, idempotencyKey });

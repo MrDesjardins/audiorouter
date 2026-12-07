@@ -138,6 +138,7 @@ pub(crate) fn storage_error(error: StorageError) -> ControlError {
             ControlError::CorruptDatabase("database integrity check failed".into())
         }
         StorageError::IdempotencyConflict => ControlError::IdempotencyConflict,
+        StorageError::EnrollmentVersionConflict => ControlError::EnrollmentVersionConflict,
         StorageError::InvalidSession(message)
         | StorageError::InvalidBundle(message)
         | StorageError::InvalidRecording(message)
@@ -288,7 +289,7 @@ impl ControlPlane {
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
-            recording_clients: std::collections::HashSet::new(),
+            mcp_verification: None,
             events: EventLog::new(backend_epoch),
             mutation_limiter: MutationRateLimiter::default(),
             operation_outcomes: HashMap::new(),
@@ -608,7 +609,7 @@ impl ControlPlane {
             .insert(idempotency_key.to_owned(), result);
         if self.lifetime_operations.insert(idempotency_key.to_owned()) {
             if self.lifetime_operation_order.len()
-                >= audiorouter_storage::MAX_OPERATION_JOURNAL_ENTRIES
+                >= audiorouter_storage::TOTAL_OPERATION_JOURNAL_CAPACITY
             {
                 if let Some(oldest) = self.lifetime_operation_order.pop_front() {
                     self.lifetime_operations.remove(&oldest);

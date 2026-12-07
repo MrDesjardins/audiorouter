@@ -1847,11 +1847,12 @@ export type MethodParams = {
   "diagnostics.setVerbose": { enabled: boolean };
   "system.quit": { idempotencyKey: string };
   "system.osTransition": { transition: OsTransition; idempotencyKey: string };
-  "clients.list": undefined;
+  "clients.list": { includeEnrollmentVersion?: boolean } | undefined;
   "clients.authorize": {
     clientId: string;
     role: "observer" | "editor" | "operator";
     allowRecording?: boolean;
+    expectedEnrollmentVersion?: string | null;
     idempotencyKey: string;
   };
   "clients.revoke": { clientId: string; idempotencyKey: string };
@@ -2114,7 +2115,14 @@ export type MethodResult = {
   "diagnostics.setVerbose": VerboseDiagnosticsStatus;
   "system.quit": SystemQuitResult;
   "system.osTransition": OsTransitionResult;
-  "clients.list": Array<{ clientId: string; role: string; revoked: boolean; allowRecording: boolean }>;
+  "clients.list": Array<{
+    clientId: string;
+    role: string;
+    revoked: boolean;
+    allowRecording: boolean;
+    /** Present only with includeEnrollmentVersion: true. */
+    enrollmentVersion?: string | null;
+  }>;
   "clients.authorize": ClientAuthorizeResult;
   "clients.revoke": ClientRevokeResult;
   "operations.get": OperationCompleted | OperationUnknown;

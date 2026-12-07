@@ -8,24 +8,47 @@
 
 #[cfg(windows)]
 mod client_credentials;
+#[cfg(windows)]
+mod mcp_verification;
+#[cfg(windows)]
+pub use mcp_verification::desktop_mcp_verification;
 
 /// Authenticate an enrolled adapter's configured identity. This wrapper is an
 /// internal pipe protocol, never a JSON-RPC method or assistant tool argument.
 /// The backend strips it before dispatch and diagnostics.
 pub fn enrolled_client_frame(client_id: &str, frame: &[u8]) -> Result<Vec<u8>, TransportError> {
+    enrolled_adapter_frame(client_id, frame, false)
+}
+
+/// Same authentication and grant as any enrolled pipe call. The extra bit
+/// identifies the stdio adapter's `list_sessions` tool for the setup receipt;
+/// it is not tool input or an authorization credential.
+pub fn mcp_list_sessions_frame(client_id: &str, frame: &[u8]) -> Result<Vec<u8>, TransportError> {
+    enrolled_adapter_frame(client_id, frame, true)
+}
+
+fn enrolled_adapter_frame(
+    client_id: &str,
+    frame: &[u8],
+    mcp_list_sessions: bool,
+) -> Result<Vec<u8>, TransportError> {
     #[cfg(windows)]
     {
         let token = client_credentials::load_or_create(client_id)?;
         let payload: serde_json::Value = audiorouter_protocol::decode_frame(frame)
             .map_err(|_| TransportError::Protocol("invalid client request".into()))?;
-        audiorouter_protocol::encode_frame(&serde_json::json!({
+        let mut envelope = serde_json::json!({
             "pipeClient": { "id": client_id, "token": token }, "payload": payload
-        }))
-        .map_err(|_| TransportError::Protocol("invalid client request".into()))
+        });
+        if mcp_list_sessions {
+            envelope["mcpListSessions"] = serde_json::Value::Bool(true);
+        }
+        audiorouter_protocol::encode_frame(&envelope)
+            .map_err(|_| TransportError::Protocol("invalid client request".into()))
     }
     #[cfg(not(windows))]
     {
-        let _ = (client_id, frame);
+        let _ = (client_id, frame, mcp_list_sessions);
         Err(TransportError::UnsupportedPlatform)
     }
 }
@@ -2375,7 +2398,20 @@ fn dispatch_control_frame(
     let started = std::time::Instant::now();
     let payload: serde_json::Value = audiorouter_protocol::decode_frame(frame)
         .map_err(|error| TransportError::Protocol(error.to_string()))?;
-    let (frame, identity, caller_grant) =
+    if let Some(request) = payload.get("desktopMcpVerification") {
+        // A refusal never falls through to public dispatch or tears down
+        // the listener. Send a fixed reply so persistent clients can also
+        // finish the current request instead of waiting for a notification.
+        let reply = match mcp_verification::dispatch(plane, client_pid, request) {
+            Ok(reply) => reply,
+            Err(_) => audiorouter_protocol::encode_frame(
+                &serde_json::json!({"error": "desktop MCP verification unavailable"}),
+            )
+            .map_err(|error| TransportError::Protocol(error.to_string()))?,
+        };
+        return Ok(Some(reply));
+    }
+    let (frame, identity, caller_grant, mcp_list_sessions) =
         if payload.get("pipeClient").is_some() || payload.get("payload").is_some() {
             let client = &payload["pipeClient"];
             let identity = client["id"].as_str().unwrap_or_default();
@@ -2392,7 +2428,10 @@ fn dispatch_control_frame(
             };
             let frame = audiorouter_protocol::encode_frame(&payload["payload"])
                 .map_err(|error| TransportError::Protocol(error.to_string()))?;
-            (frame, identity.to_owned(), caller_grant)
+            let mcp_list_sessions = authenticated
+                && payload["mcpListSessions"] == true
+                && payload["payload"]["method"] == "sessions.list";
+            (frame, identity.to_owned(), caller_grant, mcp_list_sessions)
         } else {
             // Only calls originating in the hosting process may use its desktop
             // grant. An external raw pipe request never inherits that authority.
@@ -2411,11 +2450,20 @@ fn dispatch_control_frame(
                 payload.get("adapter").and_then(serde_json::Value::as_str),
                 client_id,
             );
-            (frame.to_vec(), identity, caller_grant)
+            (frame.to_vec(), identity, caller_grant, false)
         };
     let responses = plane
         .dispatch_frame_authorized_for_client(&frame, &identity, &caller_grant)
         .map_err(|error| TransportError::Protocol(error.to_string()))?;
+    if mcp_list_sessions && plane.awaits_mcp_list_sessions(&identity, std::time::Instant::now()) {
+        if let [response] = &responses[..] {
+            if audiorouter_protocol::decode_frame::<audiorouter_protocol::JsonRpcResponse>(response)
+                .is_ok_and(|reply| reply.error.is_none() && reply.result.is_some())
+            {
+                plane.note_mcp_list_sessions(&identity, std::time::Instant::now());
+            }
+        }
+    }
     // Only the window state and a duration are read here; the logger thread
     // does all parsing and file I/O.
     let verbose =

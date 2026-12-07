@@ -878,8 +878,14 @@ fn memory_operation_retention_evicts_in_insertion_order() {
 #[test]
 fn lifetime_operation_keys_stay_bounded_by_the_journal_capacity() {
     let mut plane = ControlPlane::default();
-    let limit = audiorouter_storage::MAX_OPERATION_JOURNAL_ENTRIES;
-    for index in 0..limit + 10 {
+    let limit = audiorouter_storage::TOTAL_OPERATION_JOURNAL_CAPACITY;
+    for index in 0..limit {
+        plane.remember_operation_outcome(&format!("key-{index}"), json!({}), "test", None);
+    }
+    // Entering the revoke reserve must not make a key still in the current
+    // journal look like it came from an earlier backend instance.
+    assert!(plane.lifetime_operations.contains("key-0"));
+    for index in limit..limit + 10 {
         plane.remember_operation_outcome(&format!("key-{index}"), json!({}), "test", None);
     }
     // A repeated key must not take a second slot.

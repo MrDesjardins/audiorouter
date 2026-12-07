@@ -824,6 +824,46 @@ describe("live event cursor", () => {
     expect(method).toBe("events.subscribe");
   });
 
+  it("requests a versioned client list only when the caller opts in", async () => {
+    const send = vi.fn(async (request) => ({ jsonrpc: "2.0" as const, id: request.id ?? null, result: [] }));
+    const backend = createLiveBackendFromTransport({ send }, demoSession.id);
+    await backend.listClients();
+    await backend.listClients({ includeEnrollmentVersion: true });
+    expect(send.mock.calls.map(([request]) => [request.method, request.params])).toEqual([
+      ["clients.list", undefined],
+      ["clients.list", { includeEnrollmentVersion: true }],
+    ]);
+  });
+
+  it("sends grant versions and explicit no-row expectations without changing unguarded callers", async () => {
+    const send = vi.fn(async (request) => ({
+      jsonrpc: "2.0" as const,
+      id: request.id ?? null,
+      result: { clientId: "studio", role: "observer", revoked: false, allowRecording: false },
+    }));
+    const backend = createLiveBackendFromTransport({ send }, demoSession.id);
+    await backend.authorizeClient("studio", "observer", "legacy");
+    await backend.authorizeClient("studio", "observer", "new", false, null);
+    await backend.authorizeClient("studio", "editor", "edit", true, "generation-1");
+    expect(send.mock.calls.map(([request]) => [request.method, request.params])).toEqual([
+      ["clients.authorize", { clientId: "studio", role: "observer", idempotencyKey: "legacy" }],
+      [
+        "clients.authorize",
+        { clientId: "studio", role: "observer", idempotencyKey: "new", expectedEnrollmentVersion: null },
+      ],
+      [
+        "clients.authorize",
+        {
+          clientId: "studio",
+          role: "editor",
+          idempotencyKey: "edit",
+          allowRecording: true,
+          expectedEnrollmentVersion: "generation-1",
+        },
+      ],
+    ]);
+  });
+
   it("lists recordings through the authorized session-scoped API", async () => {
     let received: unknown;
     const client = {

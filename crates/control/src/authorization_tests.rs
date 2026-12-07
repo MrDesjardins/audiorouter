@@ -172,7 +172,12 @@ fn client_enrollment_api_lists_authorizes_and_revokes() {
         method: "clients.list".into(),
         params: None,
     });
-    assert_eq!(listed.result.unwrap()[0]["clientId"], "desktop");
+    assert_eq!(
+        listed.result.unwrap(),
+        json!([{
+            "clientId": "desktop", "role": "editor", "revoked": false, "allowRecording": false
+        }])
+    );
     let revoked = plane.dispatch_authorized(
         JsonRpcRequest {
             jsonrpc: "2.0".into(),
@@ -191,6 +196,147 @@ fn client_enrollment_api_lists_authorizes_and_revokes() {
         .enroll_client(oversized.clone(), ClientRole::Observer)
         .is_err());
     assert!(plane.revoke_client(&oversized).is_err());
+}
+
+#[test]
+fn stale_enrollment_submissions_and_replayed_permissions_never_restore_grants() {
+    let path = std::env::temp_dir().join(format!(
+        "audiorouter-stale-enrollment-{}.sqlite",
+        std::process::id()
+    ));
+    let owner =
+        ClientGrant::with_scopes([PermissionScope::Read, PermissionScope::DeviceAdministration]);
+    let call = |plane: &mut ControlPlane, method: &str, params: Value| {
+        plane.dispatch_authorized(
+            JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: method.into(),
+                params: Some(params),
+            },
+            &owner,
+        )
+    };
+    let list = |plane: &mut ControlPlane| {
+        call(
+            plane,
+            "clients.list",
+            json!({"includeEnrollmentVersion": true}),
+        )
+        .result
+        .unwrap()[0]
+            .clone()
+    };
+    let error = |response: JsonRpcResponse| response.error.unwrap().data.unwrap()["code"].clone();
+    for durable in [false, true] {
+        let mut first = if durable {
+            ControlPlane::with_storage("first-owner", Storage::open(&path).unwrap())
+        } else {
+            ControlPlane::default()
+        };
+        let mut second = durable
+            .then(|| ControlPlane::with_storage("second-owner", Storage::open(&path).unwrap()));
+        let mut create = json!({ "clientId": "assistant", "role": "operator", "allowRecording": true,
+                            "expectedEnrollmentVersion": null, "idempotencyKey": "create" });
+        let granted = call(&mut first, "clients.authorize", create.clone())
+            .result
+            .unwrap();
+        let active = list(&mut first);
+        let version = &active["enrollmentVersion"];
+        assert!(version.is_string());
+        let legacy_row = json!({"clientId": "assistant", "role": "operator", "revoked": false, "allowRecording": true});
+        for params in [json!({}), json!({"includeEnrollmentVersion": false})] {
+            assert_eq!(
+                call(&mut first, "clients.list", params).result,
+                Some(json!([legacy_row]))
+            );
+        }
+        assert_eq!(
+            call(
+                &mut first,
+                "clients.list",
+                json!({"includeEnrollmentVersion": "true"})
+            )
+            .error
+            .unwrap()
+            .code,
+            -32602
+        );
+
+        let mut unguarded = create.clone();
+        unguarded
+            .as_object_mut()
+            .unwrap()
+            .remove("expectedEnrollmentVersion");
+        assert_eq!(
+            error(call(
+                second.as_mut().unwrap_or(&mut first),
+                "clients.authorize",
+                unguarded
+            )),
+            "idempotencyConflict"
+        );
+        let revoke = json!({ "clientId": "assistant", "idempotencyKey": "revoke" });
+        let revoked = call(
+            second.as_mut().unwrap_or(&mut first),
+            "clients.revoke",
+            revoke.clone(),
+        )
+        .result
+        .unwrap();
+        let current = list(&mut first);
+        assert_eq!(current["revoked"], true);
+        assert_eq!(current["allowRecording"], false);
+        assert!(current["enrollmentVersion"].is_string());
+        assert_ne!(&current["enrollmentVersion"], version);
+
+        // A replay of the old success returns its historical result; it may
+        // neither write a grant nor replace the new enrollment version.
+        assert_eq!(
+            call(
+                second.as_mut().unwrap_or(&mut first),
+                "clients.authorize",
+                create.clone()
+            )
+            .result,
+            Some(granted)
+        );
+        create["idempotencyKey"] = json!("stale-form");
+        assert_eq!(
+            error(call(&mut first, "clients.authorize", create.clone())),
+            "revisionConflict"
+        );
+        create["expectedEnrollmentVersion"] = version.clone();
+        assert_eq!(
+            error(call(&mut first, "clients.authorize", create.clone())),
+            "revisionConflict"
+        );
+        assert!(first.grant_for_client("assistant").unwrap().is_none());
+        assert_eq!(list(&mut first), current);
+
+        // A fresh version allows deliberate renewal, including to the same
+        // role, and the rejected requests did not reserve the key.
+        create["expectedEnrollmentVersion"] = current["enrollmentVersion"].clone();
+        create["allowRecording"] = json!(false);
+        assert!(call(&mut first, "clients.authorize", create)
+            .result
+            .is_some());
+        assert_eq!(
+            call(
+                second.as_mut().unwrap_or(&mut first),
+                "clients.revoke",
+                revoke
+            )
+            .result,
+            Some(revoked)
+        );
+        let renewed = list(&mut first);
+        assert_eq!(renewed["revoked"], false);
+        assert_eq!(renewed["allowRecording"], false);
+        assert_ne!(&renewed["enrollmentVersion"], version);
+        assert_ne!(renewed["enrollmentVersion"], current["enrollmentVersion"]);
+    }
+    std::fs::remove_file(path).unwrap();
 }
 
 /// Owner decision 2026-11-22 (option b): data AudioRouter already stored is
@@ -619,7 +765,7 @@ fn in_memory_client_enrollments_are_bounded() {
             if message == "client enrollment limit reached"
     ));
     assert_eq!(
-        plane.client_records().unwrap().len(),
+        plane.client_records(false).unwrap().len(),
         audiorouter_storage::MAX_CLIENT_ENROLLMENTS
     );
 }

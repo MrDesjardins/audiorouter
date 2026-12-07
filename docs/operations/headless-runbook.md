@@ -217,7 +217,10 @@ configuration plus the 512 MiB audio library limit).
 Backup verifies and syncs a staging copy before publishing its final name.
 An interrupted `.partial` file is not a completed backup and does not count
 toward retention. Publication refuses a destination created by another process.
-Restore validates SQLite integrity before writing the new file.
+Restore validates SQLite integrity before writing the new file. It copies
+saved permissions and device consent unchanged; do not use it to roll back
+to an older app or put a historical backup directly into service. See
+[database recovery](database-recovery.md#going-back-to-an-older-version).
 If an older AudioRouter cannot open a newer database schema, update the app.
 That compatibility error does not mean the database is corrupt; keep the
 original file rather than replacing it through corruption recovery.

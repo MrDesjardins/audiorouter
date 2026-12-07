@@ -73,7 +73,7 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     await openSettings(page, "AI assistants (MCP)");
     await page.getByRole("button", { name: "On this PC", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Choose your assistant" })).toBeVisible();
-    await page.getByLabel("Local assistant").selectOption("claude");
+    await page.getByLabel("Local assistant").selectOption({ label: "Claude Code" });
     await expect(page.getByRole("heading", { name: "Run this in PowerShell" })).toBeVisible();
     await page.locator(".local-assistant-setup").screenshot({ path: info.outputPath(theme + "-local-assistant.png") });
     await page.getByRole("button", { name: "Set client permissions", exact: true }).click();
