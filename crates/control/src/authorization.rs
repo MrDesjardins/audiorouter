@@ -543,8 +543,8 @@ pub(crate) fn validate_method_params(
         | "nodes.types"
         | "nodes.describe"
         | "presets.list"
-        | "processors.list"
-        | "clients.list" => &[],
+        | "processors.list" => &[],
+        "clients.list" => &["includeEnrollmentVersion"],
         "processors.response" => &["sampleRateHz", "bands", "frequenciesHz"],
         _ => return Ok(()),
     };
@@ -798,12 +798,16 @@ impl ControlPlane {
         }
     }
 
-    pub(crate) fn client_records(&self) -> Result<Vec<Value>, ControlError> {
+    pub(crate) fn client_records(&self, include_version: bool) -> Result<Vec<Value>, ControlError> {
         let record = |id: &str, role: &str, revoked, allow_recording, version: Option<&str>| {
-            json!({
+            let mut row = json!({
                 "clientId": id, "role": role, "revoked": revoked,
-                "allowRecording": allow_recording, "enrollmentVersion": version
-            })
+                "allowRecording": allow_recording
+            });
+            if include_version {
+                row["enrollmentVersion"] = json!(version);
+            }
+            row
         };
         if let Some(storage) = &self.storage {
             return Ok(storage
@@ -837,8 +841,15 @@ impl ControlPlane {
             .collect())
     }
 
-    pub(crate) fn dispatch_clients_list(&self) -> Result<Value, ControlError> {
-        Ok(Value::Array(self.client_records()?))
+    pub(crate) fn dispatch_clients_list(
+        &self,
+        params: Option<Value>,
+    ) -> Result<Value, ControlError> {
+        let include_version = params
+            .as_ref()
+            .and_then(|params| params.get("includeEnrollmentVersion"))
+            == Some(&Value::Bool(true));
+        Ok(Value::Array(self.client_records(include_version)?))
     }
 
     pub(crate) fn dispatch_client_authorize(

@@ -38,12 +38,16 @@ const CLIENT_ACCESS_SELECT: &str =
     "SELECT client_id, role, revoked, generation, control_settings.value
     FROM client_enrollments LEFT JOIN client_enrollment_generations USING (client_id)
     LEFT JOIN control_settings ON control_settings.key = ?1 || client_id";
-/// Maximum number of recent idempotency outcomes retained by SQLite. A graph
+/// General budget for recent idempotency outcomes retained by SQLite. A graph
 /// edit writes two rows (the edit outcome and its commit), so this holds 16,384
 /// edits in the 24-hour API-07 window. Every commit counts the rows, so the
 /// bound also limits handler time (about 0.5 ms at this size, 2 ms at 131,072).
 /// Sustained automation near the API-11 ceiling can still reach it and is refused.
 pub const MAX_OPERATION_JOURNAL_ENTRIES: usize = 32_768;
+// Keep room to revoke every currently enrolled client if ordinary writes have
+// saturated the journal. Only a revocation that removes live access can spend
+// this reserve; no-op requests and replays cannot exhaust it.
+const REVOKE_JOURNAL_RESERVE: usize = MAX_CLIENT_ENROLLMENTS;
 
 #[cfg(test)]
 thread_local! {
@@ -2057,9 +2061,9 @@ impl Storage {
         }
         let result = serde_json::to_string(result)?;
         validate_journal_fields("virtualDevices.apply", &result, 0)?;
-        self.prune_expired_journal()?;
-        self.ensure_journal_capacity(idempotency_key)?;
         let transaction = self.write_transaction()?;
+        Self::delete_expired_journal(&transaction)?;
+        Self::check_journal_capacity(&transaction, idempotency_key, journal_capacity())?;
         transaction.execute("DELETE FROM virtual_buses", [])?;
         for snapshot in snapshots {
             transaction.execute(
@@ -2104,9 +2108,9 @@ impl Storage {
         }
         let result = serde_json::to_string(result)?;
         validate_journal_fields(operation, &result, 0)?;
-        self.prune_expired_journal()?;
-        self.ensure_journal_capacity(idempotency_key)?;
         let transaction = self.write_transaction()?;
+        Self::delete_expired_journal(&transaction)?;
+        Self::check_journal_capacity(&transaction, idempotency_key, journal_capacity())?;
         transaction.execute("DELETE FROM virtual_buses", [])?;
         for snapshot in snapshots {
             transaction.execute(
@@ -2388,9 +2392,9 @@ impl Storage {
         }))?;
         let result = serde_json::to_string(result)?;
         validate_journal_fields("virtualRoutes.replace", &result, 0)?;
-        self.prune_expired_journal()?;
-        self.ensure_journal_capacity(idempotency_key)?;
         let transaction = self.write_transaction()?;
+        Self::delete_expired_journal(&transaction)?;
+        Self::check_journal_capacity(&transaction, idempotency_key, journal_capacity())?;
         transaction.execute(
             "INSERT INTO control_settings(key, value) VALUES ('virtualBusRoutes', ?1)
              ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -4420,7 +4424,7 @@ impl Storage {
         self.commit_client_permission(client_id, key, request_hash, "clients.authorize", |connection| {
             Self::write_client_enrollment(connection, client_id, role, expected)?;
             Self::write_client_recording_allowed(connection, client_id, allow_recording)?;
-            Ok(serde_json::json!({"clientId": client_id, "role": role, "revoked": false, "allowRecording": allow_recording}))
+            Ok((serde_json::json!({"clientId": client_id, "role": role, "revoked": false, "allowRecording": allow_recording}), 0))
         })
     }
 
@@ -4437,7 +4441,11 @@ impl Storage {
             "clients.revoke",
             |connection| {
                 let changed = Self::write_client_revocation(connection, client_id)?;
-                Ok(serde_json::json!({"clientId": client_id, "revoked": true, "changed": changed}))
+                let reserve = if changed { REVOKE_JOURNAL_RESERVE } else { 0 };
+                Ok((
+                    serde_json::json!({"clientId": client_id, "revoked": true, "changed": changed}),
+                    reserve,
+                ))
             },
         )
     }
@@ -4449,7 +4457,7 @@ impl Storage {
         key: &str,
         request_hash: &str,
         operation: &str,
-        write: impl FnOnce(&Connection) -> Result<serde_json::Value, StorageError>,
+        write: impl FnOnce(&Connection) -> Result<(serde_json::Value, usize), StorageError>,
     ) -> Result<(serde_json::Value, bool), StorageError> {
         validate_client_id(client_id)?;
         validate_idempotency_key(key)?;
@@ -4459,8 +4467,8 @@ impl Storage {
         if let Some(result) = Self::query_journal_result_checked(&transaction, key, request_hash)? {
             return Ok((serde_json::from_str(&result)?, false));
         }
-        let result = write(&transaction)?;
-        Self::check_journal_capacity(&transaction, key)?;
+        let (result, reserve) = write(&transaction)?;
+        Self::check_journal_capacity(&transaction, key, journal_capacity() + reserve)?;
         let encoded = serde_json::to_string(&result)?;
         validate_journal_fields(operation, &encoded, 0)?;
         transaction.execute(
@@ -4687,12 +4695,14 @@ impl Storage {
         let revision = i64::try_from(revision)
             .map_err(|_| StorageError::InvalidJournal("journal revision is too large".into()))?;
         validate_journal_fields(operation, result, revision)?;
-        self.prune_expired_journal()?;
-        self.ensure_journal_capacity(key)?;
-        let inserted = self.connection.execute(
+        let transaction = self.write_transaction()?;
+        Self::delete_expired_journal(&transaction)?;
+        Self::check_journal_capacity(&transaction, key, journal_capacity())?;
+        let inserted = transaction.execute(
             "INSERT OR IGNORE INTO operation_journal(idempotency_key, operation, result, committed_revision, request_hash) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![key, operation, result, revision, request_hash],
         )?;
+        transaction.commit()?;
         Ok(inserted == 1)
     }
 
@@ -4807,11 +4817,11 @@ impl Storage {
         Ok(())
     }
 
-    fn ensure_journal_capacity(&self, key: &str) -> Result<(), StorageError> {
-        Self::check_journal_capacity(&self.connection, key)
-    }
-
-    fn check_journal_capacity(connection: &Connection, key: &str) -> Result<(), StorageError> {
+    fn check_journal_capacity(
+        connection: &Connection,
+        key: &str,
+        capacity: usize,
+    ) -> Result<(), StorageError> {
         let exists: bool = connection.query_row(
             "SELECT EXISTS(SELECT 1 FROM operation_journal WHERE idempotency_key = ?1)",
             params![key],
@@ -4824,7 +4834,7 @@ impl Storage {
             connection.query_row("SELECT COUNT(*) FROM operation_journal", [], |row| {
                 row.get(0)
             })?;
-        if count >= journal_capacity() {
+        if count >= capacity {
             return Err(StorageError::JournalLimitReached);
         }
         Ok(())
@@ -5313,9 +5323,9 @@ impl Storage {
             .map_err(|_| StorageError::InvalidSession("session revision is too large".into()))?;
         validate_journal_fields(operation, result, revision)?;
         let document = Self::serialize_validated_session(session)?;
-        self.prune_expired_journal()?;
-        self.ensure_journal_capacity(key)?;
         let transaction = self.write_transaction()?;
+        Self::delete_expired_journal(&transaction)?;
+        Self::check_journal_capacity(&transaction, key, journal_capacity())?;
         let existing: bool = transaction.query_row(
             "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?1)",
             params![session.id.as_str()],
@@ -8165,21 +8175,21 @@ mod tests {
         );
         assert_eq!(std::fs::read(&backup).unwrap(), backup_bytes);
 
-        let rollback = directory.join("rollback.sqlite");
+        let raw_restore = directory.join("raw-restore.sqlite");
         Storage::validate_recovery_backup(&backup).unwrap();
-        Storage::restore_backup(&backup, &rollback).unwrap();
-        let previous = Connection::open(&rollback).unwrap();
+        Storage::restore_backup(&backup, &raw_restore).unwrap();
+        let previous = Connection::open(&raw_restore).unwrap();
         assert_eq!(version(&previous), 5);
         let generation_objects: usize = previous.query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'client_enrollment_generation%'", [], |row| row.get(0)
         ).unwrap();
         assert_eq!(generation_objects, 0);
         assert_eq!(
-            Storage::read_client_enrollment(&rollback, "active").unwrap(),
+            Storage::read_client_enrollment(&raw_restore, "active").unwrap(),
             Some(("operator".into(), false))
         );
         assert_eq!(
-            Storage::read_client_enrollment(&rollback, "revoked").unwrap(),
+            Storage::read_client_enrollment(&raw_restore, "revoked").unwrap(),
             Some(("editor".into(), true))
         );
         let recording: String = previous
@@ -8192,9 +8202,10 @@ mod tests {
         assert_eq!(recording, "true");
         drop(previous);
         drop(reopened);
-        // Explicit desktop recovery is deliberately different from a raw
-        // downgrade copy: it clears old grants and starts capture muted.
-        let recovered = Storage::open(&rollback).unwrap();
+        // Opening a staged copy with the newer app migrates it before desktop
+        // recovery clears old grants. A raw restore is not a safe downgrade.
+        let recovered = Storage::open(&raw_restore).unwrap();
+        assert_eq!(version(&recovered.connection), 6);
         recovered.prepare_desktop_restore().unwrap();
         assert!(recovered.list_client_access_records().unwrap().is_empty());
         assert!(recovered.load_privacy_mute().unwrap());
@@ -8778,6 +8789,85 @@ mod tests {
         assert_eq!(after.enrollment_version, before.enrollment_version);
         assert!(storage.operation_status("grant").unwrap().is_none());
         assert!(storage.operation_status("revoke").unwrap().is_none());
+    }
+
+    #[test]
+    fn a_full_shared_journal_keeps_bounded_space_for_live_revocations() {
+        let storage = Storage::open_memory().unwrap();
+        TEST_JOURNAL_CAPACITY.with(|capacity| capacity.set(1));
+        storage
+            .journal_commit("ordinary", "sessions.stop", "{}", 0)
+            .unwrap();
+        for index in 0..MAX_CLIENT_ENROLLMENTS {
+            let client = format!("client-{index}");
+            storage.save_client_enrollment(&client, "operator").unwrap();
+            storage
+                .save_client_recording_allowed(&client, true)
+                .unwrap();
+        }
+        assert!(matches!(
+            storage.authorize_client_enrollment(
+                "client-0",
+                "editor",
+                false,
+                EnrollmentExpectation::Unconditional,
+                "grant",
+                ""
+            ),
+            Err(StorageError::JournalLimitReached)
+        ));
+        assert!(matches!(
+            storage.journal_commit("generic", "clients.revoke", "{}", 0),
+            Err(StorageError::JournalLimitReached)
+        ));
+        assert!(matches!(
+            storage.revoke_client_enrollment_once("unknown", "noop", ""),
+            Err(StorageError::JournalLimitReached)
+        ));
+        for index in 0..MAX_CLIENT_ENROLLMENTS {
+            let client = format!("client-{index}");
+            let key = format!("revoke-{index}");
+            let before = storage.load_client_access_record(&client).unwrap().unwrap();
+            assert_eq!(before.role, "operator");
+            assert!(before.allow_recording && !before.revoked);
+            let (result, committed) = storage
+                .revoke_client_enrollment_once(&client, &key, "")
+                .unwrap();
+            assert!(committed);
+            assert_eq!(result["changed"], true);
+            let revoked = storage.load_client_access_record(&client).unwrap().unwrap();
+            assert!(revoked.revoked && !revoked.allow_recording);
+            assert_ne!(revoked.enrollment_version, before.enrollment_version);
+        }
+        // Simulate a fresh enrollment by a separate administrative path.
+        // The reserve is still bounded, and a rejected revocation is atomic.
+        storage
+            .save_client_enrollment("client-0", "editor")
+            .unwrap();
+        storage
+            .save_client_recording_allowed("client-0", true)
+            .unwrap();
+        let renewed = storage
+            .load_client_access_record("client-0")
+            .unwrap()
+            .unwrap();
+        let (result, committed) = storage
+            .revoke_client_enrollment_once("client-0", "revoke-0", "")
+            .unwrap();
+        assert!(!committed);
+        assert_eq!(result["changed"], true);
+        assert!(matches!(
+            storage.revoke_client_enrollment_once("client-0", "extra", ""),
+            Err(StorageError::JournalLimitReached)
+        ));
+        let after = storage
+            .load_client_access_record("client-0")
+            .unwrap()
+            .unwrap();
+        assert!(after.allow_recording && !after.revoked);
+        assert_eq!(after.enrollment_version, renewed.enrollment_version);
+        assert!(storage.operation_status("extra").unwrap().is_none());
+        TEST_JOURNAL_CAPACITY.with(|capacity| capacity.set(0));
     }
 
     #[test]

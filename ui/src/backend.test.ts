@@ -824,6 +824,17 @@ describe("live event cursor", () => {
     expect(method).toBe("events.subscribe");
   });
 
+  it("requests a versioned client list only when the caller opts in", async () => {
+    const send = vi.fn(async (request) => ({ jsonrpc: "2.0" as const, id: request.id ?? null, result: [] }));
+    const backend = createLiveBackendFromTransport({ send }, demoSession.id);
+    await backend.listClients();
+    await backend.listClients({ includeEnrollmentVersion: true });
+    expect(send.mock.calls.map(([request]) => [request.method, request.params])).toEqual([
+      ["clients.list", undefined],
+      ["clients.list", { includeEnrollmentVersion: true }],
+    ]);
+  });
+
   it("sends grant versions and explicit no-row expectations without changing unguarded callers", async () => {
     const send = vi.fn(async (request) => ({
       jsonrpc: "2.0" as const,

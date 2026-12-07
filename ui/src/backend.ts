@@ -71,7 +71,7 @@ export type ApplicationRow = ApplicationInfo;
 export type ProcessorResponseParams = NonNullable<MethodParams["processors.response"]>;
 export type ProcessorResponse = MethodResult["processors.response"];
 export type RecorderStatus = MethodResult["recorders.list"][number];
-export type ClientRow = MethodResult["clients.list"][number] & { enrollmentVersion?: string | null };
+export type ClientRow = MethodResult["clients.list"][number];
 export type ClientAuthorizeResult = MethodResult["clients.authorize"];
 export type ClientRevokeResult = MethodResult["clients.revoke"];
 export type GraphHistoryPage = MethodResult["graph.history"];
@@ -585,7 +585,7 @@ export interface UiBackend {
   applyStartup(planId: string, idempotencyKey: string): Promise<StartupApplyResult>;
   registerStartup?(enabled: boolean): Promise<string>;
   startupRegistrationStatus?(): Promise<"registered" | "unregistered">;
-  listClients(): Promise<ClientRow[]>;
+  listClients(params?: MethodParams["clients.list"]): Promise<ClientRow[]>;
   authorizeClient(
     clientId: string,
     role: "observer" | "editor" | "operator",
@@ -1491,8 +1491,8 @@ export function createLiveBackend(
     async applyStartup(planId, idempotencyKey) {
       return client.request("startup.apply", { planId, idempotencyKey });
     },
-    async listClients() {
-      return client.request("clients.list", undefined);
+    async listClients(params) {
+      return client.request("clients.list", params);
     },
     async authorizeClient(clientId, role, idempotencyKey, allowRecording, expectedEnrollmentVersion) {
       const params = {

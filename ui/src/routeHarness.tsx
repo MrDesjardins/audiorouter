@@ -415,18 +415,30 @@ const previewBackend: UiBackend = {
     injected.__routeFixtureSessions = [...(injected.__routeFixtureSessions ?? [committed]), session];
     return { session, state: "stopped" as const, stillToChoose: ["your microphone"] };
   },
-  async listClients() {
-    return injected.__routeFixtureMcpClients ?? fixtureBackend.listClients();
+  async listClients(params) {
+    if (!injected.__routeFixtureMcpClients) return fixtureBackend.listClients(params);
+    const rows = injected.__routeFixtureMcpClients.map((client) => ({
+      ...client,
+      enrollmentVersion: client.enrollmentVersion ?? crypto.randomUUID(),
+    }));
+    injected.__routeFixtureMcpClients = rows;
+    if (params?.includeEnrollmentVersion) return rows;
+    return rows.map(({ clientId, role, revoked, allowRecording }) => ({ clientId, role, revoked, allowRecording }));
   },
-  async authorizeClient(clientId, role, idempotencyKey, allowRecording) {
+  async authorizeClient(clientId, role, idempotencyKey, allowRecording, expectedVersion) {
     if (!injected.__routeFixtureMcpClients)
-      return fixtureBackend.authorizeClient(clientId, role, idempotencyKey, allowRecording);
+      return fixtureBackend.authorizeClient(clientId, role, idempotencyKey, allowRecording, expectedVersion);
+    const current = injected.__routeFixtureMcpClients.find((client) => client.clientId === clientId);
+    if (expectedVersion !== undefined && expectedVersion !== (current ? current.enrollmentVersion : null)) {
+      throw new Error("Fixture client enrollment changed");
+    }
+    const result = { clientId, role, revoked: false as const, allowRecording: allowRecording === true };
     injected.__routeFixtureMcpGrants?.push(`${clientId}:${role}${allowRecording ? ":record" : ""}`);
     injected.__routeFixtureMcpClients = [
       ...injected.__routeFixtureMcpClients.filter((client) => client.clientId !== clientId),
-      { clientId, role, revoked: false, allowRecording: allowRecording === true },
+      { ...result, enrollmentVersion: crypto.randomUUID() },
     ];
-    return { clientId, role, revoked: false, allowRecording: allowRecording === true };
+    return result;
   },
   async getVerboseDiagnostics() {
     return verboseStatus();

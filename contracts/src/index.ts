@@ -1847,7 +1847,7 @@ export type MethodParams = {
   "diagnostics.setVerbose": { enabled: boolean };
   "system.quit": { idempotencyKey: string };
   "system.osTransition": { transition: OsTransition; idempotencyKey: string };
-  "clients.list": undefined;
+  "clients.list": { includeEnrollmentVersion?: boolean } | undefined;
   "clients.authorize": {
     clientId: string;
     role: "observer" | "editor" | "operator";
@@ -2120,6 +2120,7 @@ export type MethodResult = {
     role: string;
     revoked: boolean;
     allowRecording: boolean;
+    /** Present only with includeEnrollmentVersion: true. */
     enrollmentVersion?: string | null;
   }>;
   "clients.authorize": ClientAuthorizeResult;

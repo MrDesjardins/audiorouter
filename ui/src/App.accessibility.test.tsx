@@ -1487,6 +1487,42 @@ describe("committed history and client authorization", () => {
     expect(record.checked).toBe(false);
   });
 
+  it("keeps authorization disabled when a present client row has no version", async () => {
+    const listClients = vi.fn(async () => [
+      { clientId: "old-client", role: "editor", revoked: false, allowRecording: false },
+    ]);
+    const authorizeClient = vi.fn();
+    await renderReady(<App backend={{ ...connectedPreviewBackend(), listClients, authorizeClient }} />);
+    await openSettingsPage("Connected clients");
+    await screen.findByText("old-client");
+    expect(listClients).toHaveBeenCalledWith({ includeEnrollmentVersion: true });
+    fireEvent.change(screen.getByLabelText("New client ID"), { target: { value: "old-client" } });
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Authorize client" });
+    expect(submit.disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Revoke" }).disabled).toBe(false);
+    fireEvent.click(submit);
+    expect(authorizeClient).not.toHaveBeenCalled();
+  });
+
+  it("does not treat a legacy server rejecting versioned listing as an empty inventory", async () => {
+    const listClients = vi.fn(async (params?: { includeEnrollmentVersion?: boolean }) => {
+      if (params?.includeEnrollmentVersion) {
+        throw new AudioRouterRpcError({ code: -32602, message: "unknown parameter: includeEnrollmentVersion" });
+      }
+      return [];
+    });
+    const authorizeClient = vi.fn();
+    await renderReady(<App backend={{ ...connectedPreviewBackend(), listClients, authorizeClient }} />);
+    await openSettingsPage("Connected clients");
+    await waitFor(() => expect(listClients).toHaveBeenCalledExactlyOnceWith({ includeEnrollmentVersion: true }));
+    const id = screen.getByLabelText<HTMLInputElement>("New client ID");
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Authorize client" });
+    expect(id.disabled).toBe(true);
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(submit);
+    expect(authorizeClient).not.toHaveBeenCalled();
+  });
+
   it("reloads a stale permission form for review before authorizing again", async () => {
     const revoked = {
       clientId: "studio-agent",

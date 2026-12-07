@@ -172,7 +172,12 @@ fn client_enrollment_api_lists_authorizes_and_revokes() {
         method: "clients.list".into(),
         params: None,
     });
-    assert_eq!(listed.result.unwrap()[0]["clientId"], "desktop");
+    assert_eq!(
+        listed.result.unwrap(),
+        json!([{
+            "clientId": "desktop", "role": "editor", "revoked": false, "allowRecording": false
+        }])
+    );
     let revoked = plane.dispatch_authorized(
         JsonRpcRequest {
             jsonrpc: "2.0".into(),
@@ -213,7 +218,14 @@ fn stale_enrollment_submissions_and_replayed_permissions_never_restore_grants() 
         )
     };
     let list = |plane: &mut ControlPlane| {
-        call(plane, "clients.list", json!({})).result.unwrap()[0].clone()
+        call(
+            plane,
+            "clients.list",
+            json!({"includeEnrollmentVersion": true}),
+        )
+        .result
+        .unwrap()[0]
+            .clone()
     };
     let error = |response: JsonRpcResponse| response.error.unwrap().data.unwrap()["code"].clone();
     for durable in [false, true] {
@@ -232,6 +244,24 @@ fn stale_enrollment_submissions_and_replayed_permissions_never_restore_grants() 
         let active = list(&mut first);
         let version = &active["enrollmentVersion"];
         assert!(version.is_string());
+        let legacy_row = json!({"clientId": "assistant", "role": "operator", "revoked": false, "allowRecording": true});
+        for params in [json!({}), json!({"includeEnrollmentVersion": false})] {
+            assert_eq!(
+                call(&mut first, "clients.list", params).result,
+                Some(json!([legacy_row]))
+            );
+        }
+        assert_eq!(
+            call(
+                &mut first,
+                "clients.list",
+                json!({"includeEnrollmentVersion": "true"})
+            )
+            .error
+            .unwrap()
+            .code,
+            -32602
+        );
 
         let mut unguarded = create.clone();
         unguarded
@@ -735,7 +765,7 @@ fn in_memory_client_enrollments_are_bounded() {
             if message == "client enrollment limit reached"
     ));
     assert_eq!(
-        plane.client_records().unwrap().len(),
+        plane.client_records(false).unwrap().len(),
         audiorouter_storage::MAX_CLIENT_ENROLLMENTS
     );
 }

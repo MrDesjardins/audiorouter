@@ -668,6 +668,11 @@ fn describe_exposes_input_and_output_schemas_for_methods() {
         .find(|method| method["name"] == "clients.list")
         .unwrap();
     assert_eq!(
+        clients["inputSchema"]["properties"]["includeEnrollmentVersion"]["type"],
+        "boolean"
+    );
+    assert_eq!(clients["inputSchema"]["required"], json!([]));
+    assert_eq!(
         clients["outputSchema"]["items"]["properties"]["role"]["enum"],
         json!(["observer", "editor", "operator"])
     );

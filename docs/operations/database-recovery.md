@@ -29,3 +29,14 @@ If no validated backup is available, the damaged data remains in place. Keep a
 copy for diagnosis; do not replace it with an empty database. The CLI's explicit
 backup and restore-to-new-file commands remain available as described in the
 [headless runbook](headless-runbook.md).
+
+## Going back to an older version
+
+AudioRouter versions that support schema 5 or earlier refuse a schema 6
+database and ask you to update. There is no supported downgrade procedure
+from schema 6. Keep the original data and use an AudioRouter version that
+supports it. The pre-migration backup still contains the permissions and
+device consent saved at the time it was made. Do not put that copy into service
+directly: the CLI's copy-only restore does not clear those permissions, and
+the desktop's permission-clearing recovery is for damaged data, not for
+downgrading.

@@ -52,9 +52,9 @@ See [network privacy and permissions](privacy-permissions.md#audio-privacy-bound
 | `diagnostics.setVerbose` | `sessionControl` | mutating; `{enabled}` turns verbose logging on for one hour (it expires by itself) or off; logs only, never audio or the saved graph |
 | `system.quit` | `sessionControl` | external operation; requires an idempotency key; finalizes active recorders before stopping running sessions |
 | `system.osTransition` | `sessionControl` | mutating; requires an idempotency key; reports routes requiring explicit resume validation |
-| `clients.list` | `read` | read-only; includes an opaque `enrollmentVersion` on each current row, including revoked clients |
+| `clients.list` | `read` | read-only; pass `{ "includeEnrollmentVersion": true }` to add an opaque `enrollmentVersion` to each row, including revoked clients. Otherwise the original row shape is returned |
 | `clients.authorize` | `deviceAdministration` | mutating; requires an idempotency key; optional `allowRecording` (default `false`) adds the `record` scope for that client; each authorization restates it and revocation clears it; optional `expectedEnrollmentVersion` applies only to the listed version (`null` requires no row; omission is unconditional); a stale write returns `revisionConflict`; unavailable over HTTP |
-| `clients.revoke` | `deviceAdministration` | mutating; requires an idempotency key |
+| `clients.revoke` | `deviceAdministration` | mutating; requires an idempotency key. Revoking active access can use reserved journal space if the general journal is full |
 | `operations.get` | `read` | read-only |
 | `operations.cancel` | `sessionControl` | mutating; requires an idempotency key |
 | `recordings.list` | `read` | read-only |

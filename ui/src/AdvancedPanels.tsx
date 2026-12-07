@@ -314,6 +314,8 @@ export function ClientsPanel({
   // Use an active enrollment's saved permissions unless deliberately edited.
   // A new or revoked identity starts at Observer without recording (A1).
   const savedClient = clients.find((client) => client.clientId === newClientId.trim());
+  // A present row without a usable version is never an absent enrollment.
+  const expectedVersion = savedClient ? savedClient.enrollmentVersion || undefined : null;
   const activeClient = savedClient?.revoked ? undefined : savedClient;
   const newClientRole = draftRole ?? CLIENT_ROLES.find((role) => role === activeClient?.role) ?? "observer";
   const newClientRecords = draftRecords ?? activeClient?.allowRecording === true;
@@ -325,7 +327,9 @@ export function ClientsPanel({
     const generation = ++refreshGeneration.current;
     setLoadedFrom(null);
     void backend
-      .listClients()
+      // The desktop bundles a matching backend. Against older backends this
+      // request can fail; a legacy inventory cannot guard a permissions form.
+      .listClients({ includeEnrollmentVersion: true })
       .then((result) => {
         if (generation === refreshGeneration.current) {
           setClients(result);
@@ -350,7 +354,7 @@ export function ClientsPanel({
   }, [backend, backend.connected]);
   const authorize = async () => {
     const clientId = newClientId.trim();
-    if (!clientId || busy || !backend.connected || loadedFrom !== backend) return;
+    if (!clientId || busy || !backend.connected || loadedFrom !== backend || expectedVersion === undefined) return;
     const generation = backendLifetime.current;
     setBusy(true);
     try {
@@ -360,8 +364,7 @@ export function ClientsPanel({
         newClientRole,
         uiIdempotencyKey(`client-authorize-${clientId}`),
         newClientRecords,
-        // A present legacy row may not have a version. Never treat it as absent.
-        savedClient ? (savedClient.enrollmentVersion ?? undefined) : null,
+        expectedVersion,
       );
       if (generation !== backendLifetime.current) return;
       setMessage(
@@ -483,7 +486,9 @@ export function ClientsPanel({
         <button
           type="button"
           className="secondary"
-          disabled={!backend.connected || busy || loadedFrom !== backend || !newClientId.trim()}
+          disabled={
+            !backend.connected || busy || loadedFrom !== backend || !newClientId.trim() || expectedVersion === undefined
+          }
           aria-busy={busy}
           onClick={() => void authorize()}
         >

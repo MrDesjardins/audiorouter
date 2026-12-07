@@ -89,7 +89,7 @@ export function useWorkbenchStatus(
         .catch((error: unknown) => reportFailure("Backend activity read", error));
       const generation = ++clientRequest;
       void backend
-        .listClients()
+        .listClients({ includeEnrollmentVersion: true })
         .then((items) => {
           if (active && generation > appliedClientRequest) {
             appliedClientRequest = generation;
