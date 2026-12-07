@@ -4320,9 +4320,27 @@ impl Storage {
         &self,
         client_id: &str,
     ) -> Result<Option<(String, bool)>, StorageError> {
+        Self::query_client_enrollment(&self.connection, client_id)
+    }
+
+    /// Read a live grant without creating or migrating the database, claiming a
+    /// backend epoch, or pruning any state. A read failure is not a grant.
+    pub fn read_client_enrollment(
+        path: impl AsRef<std::path::Path>,
+        client_id: &str,
+    ) -> Result<Option<(String, bool)>, StorageError> {
+        let connection =
+            Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        Self::query_client_enrollment(&connection, client_id)
+    }
+
+    fn query_client_enrollment(
+        connection: &Connection,
+        client_id: &str,
+    ) -> Result<Option<(String, bool)>, StorageError> {
         validate_client_id(client_id)?;
-        let enrollment = self
-            .connection
+        let enrollment = connection
             .query_row(
                 "SELECT role, revoked FROM client_enrollments WHERE client_id = ?1",
                 params![client_id],
@@ -8365,6 +8383,45 @@ mod tests {
             storage.load_client_enrollment("client").unwrap(),
             Some(("observer".into(), false))
         );
+    }
+
+    #[test]
+    fn read_client_enrollment_neither_creates_nor_migrates_the_database() {
+        let path = std::env::temp_dir().join(format!(
+            "audiorouter-read-client-enrollment-{}.sqlite",
+            std::process::id()
+        ));
+        assert!(Storage::read_client_enrollment(&path, "client").is_err());
+        assert!(!path.exists());
+
+        let legacy = Connection::open(&path).unwrap();
+        legacy
+            .execute_batch(
+                "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY);
+                 INSERT INTO schema_migrations VALUES(5);
+                 CREATE TABLE client_enrollments(client_id TEXT PRIMARY KEY, role TEXT, revoked INTEGER);
+                 INSERT INTO client_enrollments VALUES('client', 'editor', 0);",
+            )
+            .unwrap();
+        assert_eq!(
+            Storage::read_client_enrollment(&path, "client").unwrap(),
+            Some(("editor".into(), false))
+        );
+        assert_eq!(
+            Storage::read_client_enrollment(&path, "absent").unwrap(),
+            None
+        );
+        let tables: usize = legacy
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 2);
+        assert!(!Storage::recovery_backup_directory(&path).exists());
+        drop(legacy);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
