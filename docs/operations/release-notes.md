@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.0.38 — unsigned experimental preview
+
+- **VST effects and instruments are now listed under the right type.** A
+  scan asks the plugin in an isolated worker how it should be used. VST3
+  bundles can list effects and instruments separately, and VST2 synths
+  can appear under Instruments on the first scan. Rescan your plugin
+  folders after updating. If a route already has a block of the wrong type,
+  replace it with the corrected entry and reconnect it.
+- **Guided local AI assistant setup.** The app walks you through connecting
+  a supported local assistant and checks that it can read the running
+  AudioRouter backend. See the [local MCP guide](local-mcp-clients.md).
+- The Windows x64 per-user MSI requires Microsoft Edge WebView2 Evergreen.
+  Quit AudioRouter before installing manually. Keep a database backup and
+  the previous installer if you need to roll back.
+
 ## 0.0.37 — 2026-12-05 (unsigned experimental preview)
 
 - **The first version delivered by the in-app updater.** If you installed

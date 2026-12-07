@@ -111,6 +111,17 @@ attribution are outside this repair. Documentation acceptance passed (377
 Markdown files, 2231 local links). No packaged shell, commercial plugin or
 audio hardware run was claimed.
 
-Next: push the reviewed branch, then open the PR after the required approval
-for this exact branch and changes. Reporter validation follows an installable
-build: rescan the affected folders and add each plugin from its corrected row.
+## 0.0.38 release
+
+The owner approved opening PR #243 and requested a version bump, publication,
+and a reply to the reporter. Release scope is the same app-only Windows x64
+per-user MSI preview as 0.0.37 (DIST-02/07/08, SEC-11, ENG-04). The issue
+already has a progress reply explaining the root cause. Next: finish PR
+checks, tag the merged source, build the draft from a clean checkout, verify
+the artifacts and signed update feed, and run the fresh-install shell check
+in an available Windows session. Publish the experimental prerelease and
+then post its download link with rescan and node replacement steps.
+
+Rollback: the 0.0.37 installer remains available; if publication must be
+recalled, remove the new update feed and unpublish the preview. Commercial
+plugin retests and full M08 qualification remain separate.
