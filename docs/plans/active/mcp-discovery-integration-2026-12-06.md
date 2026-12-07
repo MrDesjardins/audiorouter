@@ -80,4 +80,24 @@ and storage suites, both Clippy checks, and the explicit native preflight test.
 Rollback: revert the feature commits together. Users can revoke the specific
 client grant and remove the client-specific setup without touching other grants.
 
-Next: final integration review, then the single approved PR.
+### PR #242 Edge gate (AUTO-13, UI-17)
+
+The hosted panel-spacing and three-theme assistant setup tests failed. Windows
+Edge reproduced both: the setup test selected the retired `claude` option,
+and the spacing audit flagged text touching the verification and preflight
+buttons. Add spacing around those two actions and select Claude Code by its
+visible label. Rerun both browser files and the MCP verification browser test,
+inspect captures in all three themes, then verify the hosted gate. These
+checks use the browser harness; no hardware, driver, or vendor account is
+needed. Rollback: revert the focused CSS and test commit.
+
+On Windows, `npx playwright test panel-spacing.pw.ts workbench-organization.pw.ts
+mcp-local-review.pw.ts --workers=1 --retries=0` from `ui/` with `CI=true`
+passed all 18 tests on the first try. The audits covered dark, light and
+high contrast, plus 1024×700 in dark. Screenshots were captured in Playwright's
+temporary results directory; the model could not inspect the images. UI
+formatting, lint, typecheck, and documentation acceptance passed. The old
+hosted check annotations reported only the three known job failures. The
+local harness emitted the existing Vite runner deprecation noted above and
+React Flow attribution notices in the harness; neither was introduced by the
+spacing fix.

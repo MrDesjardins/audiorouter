@@ -396,7 +396,12 @@ function McpConnectionVerification({ clientId, canStart }: { clientId: string; c
     <li>
       <h3>{tr("g6.wbVerifyTitle")}</h3>
       <p>{tr("g6.wbVerifyHelp")}</p>
-      <button type="button" className="secondary" disabled={running || !canStart} onClick={start}>
+      <button
+        type="button"
+        className="secondary mcp-setup-check-action"
+        disabled={running || !canStart}
+        onClick={start}
+      >
         {running ? tr("g6.wbChecking") : tr("g6.wbVerifyButton")}
       </button>
       <div className="mcp-verify-status" role="status" aria-live="polite">
@@ -1461,7 +1466,7 @@ export function Workbench({
                     </p>
                     <button
                       type="button"
-                      className="secondary"
+                      className="secondary mcp-setup-check-action"
                       disabled={
                         activeLocalCheck === "checking" ||
                         !mcpSetupInfo?.cliAvailable ||
