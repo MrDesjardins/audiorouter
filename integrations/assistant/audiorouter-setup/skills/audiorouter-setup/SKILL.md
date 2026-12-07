@@ -22,11 +22,14 @@ Start with a read-only probe before assuming anything is missing.
 
 - Use the host's native tool discovery when it exists, and look for
   AudioRouter's own tool names, not names from an unrelated server.
-- If `get_status` or `list_sessions` is available, call one with empty
+- If the user just armed **Verify assistant connection**, call `list_sessions`
+  with empty arguments and have them read the result of the armed check in
+  AudioRouter. `get_status` does not complete that check.
+- Otherwise, if `get_status` or `list_sessions` is available, call one with empty
   arguments, preferring `get_status` when checking the connection alone. A
-  successful reply is a verified read: report the connection status and only
+  successful reply confirms that call reached AudioRouter: report the connection status and only
   the details relevant to the request, then stop troubleshooting.
-- Distinguish three outcomes: verified read; tool present but denied or
+- Distinguish three outcomes: successful read; tool present but denied or
   unreachable (a permission or backend failure, reported as such); and no
   AudioRouter tool visible in this conversation.
 - Treat a missing tool or a failed call as inconclusive about installation. It
@@ -58,7 +61,8 @@ For Codex, Claude Code, or another compatible local stdio host, the user must:
    assistant runs.
 3. Use the exact executable, arguments, database, pipe, and connection name
    that AudioRouter generates for this installation. Do not retype paths or
-   invent a name.
+   invent a name. For Claude Code, do not use `${` in the name or paths;
+   Claude Code expands environment variables when launching MCP.
 4. Deliberately enroll that exact connection name as Observer under Client
    permissions before asking for data. On a fresh install, AudioRouter's own
    Device access setting must be allowed first; this does not give the
@@ -74,9 +78,10 @@ guide instead: explicitly export and import AudioRouter's machine-specific
 plugin, which uses its own `audiorouter-cowork-local` identity. If access was
 revoked, leave it revoked unless the owner deliberately authorizes it again.
 
-After the host reloads, retest with a read-only call. Ask the user to check
-Recent MCP activity in Settings → AI assistants (MCP) and to confirm the
-matching client, tool name, and outcome. Report a permission or backend failure
+After the host reloads, ask the user to start **Verify assistant connection**
+under Settings → AI assistants (MCP) → On this PC, then run `list_sessions`
+within two minutes. Ask them to read the result of the armed check; a local
+preflight or a matching log entry cannot complete it. Report a permission or backend failure
 distinctly from a missing connection. If a cloud host or an unverified host
 cannot launch a local command, say so plainly and offer to guide the same
 setup in the AudioRouter window; do not claim you changed anything there.
@@ -114,7 +119,10 @@ Once a read succeeds, stay read-only until the user asks for a specific change.
 ## First request and troubleshooting
 
 Start any new connection with: "Use AudioRouter to list my sessions. Do not
-change anything." Then confirm the matching entry in Recent MCP activity. See
+change anything." For direct local clients, arm verification before this
+prompt and read its result afterward. Use **Recent MCP activity** for
+diagnostics, or to look for the matching successful read after the prompt on
+older versions without verification, in local Cowork or through the ChatGPT tunnel. See
 <https://audiorouter.org/mcp.html#first-request>.
 
 If the client is configured but its tools aren't visible, check whether the

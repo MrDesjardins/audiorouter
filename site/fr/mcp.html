@@ -53,8 +53,8 @@ args = ["mcp", "serve", "--client-id", "&lt;votre nom de connexion&gt;", "--data
 <li>Cliquez sur <b>Copier la commande Claude</b>, ouvrez <b>Windows PowerShell</b> et exécutez-la une fois. Elle ajoute un serveur de portée utilisateur nommé <code>audiorouter</code> avec l'exécutable, l'identifiant du client, la base et le canal de cette installation.</li>
 <li>Redémarrez Claude Code ou reconnectez son serveur MCP. Vérifiez la découverte avec <code>claude mcp list</code> ou la commande <code>/mcp</code>.</li>
 </ol>
-<div class="code-card"><div class="code-title">forme de la commande PowerShell<i></i></div><pre>claude mcp add --scope user audiorouter -- '&lt;exécutable installé&gt;' mcp serve --client-id '&lt;nom de connexion&gt;' --database '&lt;base de données&gt;' --pipe '&lt;canal nommé&gt;'</pre></div>
-<p>Cette commande configure Claude Code. Elle ne configure pas Claude Desktop Chat.</p>
+<div class="code-card"><div class="code-title">forme de la commande PowerShell<i></i></div><pre>claude mcp add --scope user --transport stdio audiorouter -- '&lt;exécutable installé&gt;' mcp serve --client-id '&lt;nom de connexion&gt;' --database '&lt;base de données&gt;' --pipe '&lt;canal nommé&gt;'</pre></div>
+<p>Évitez <code>${</code> dans le nom de connexion et les chemins : Claude Code développe les variables d’environnement au démarrage de MCP. Cette commande configure Claude Code. Elle ne configure pas Claude Desktop Chat.</p>
 <a href="https://code.claude.com/docs/en/mcp">Documentation MCP de Claude Code (en anglais) ↗</a>
 </article>
 <article class="client-card" id="other-host">
@@ -136,8 +136,8 @@ args = ["mcp", "serve", "--client-id", "&lt;votre nom de connexion&gt;", "--data
 <div class="code-card"><div class="code-title">Première demande en lecture seule<i></i></div><pre>Liste mes sessions avec AudioRouter. Ne change rien.</pre></div>
 </div>
 <div>
-<p>Ouvrez ensuite <b>Activité MCP récente</b> dans Paramètres → Assistants IA (MCP). Trouvez le client correspondant et confirmez le nom de l'outil et le résultat. Pour un client local direct, <b>Vérifier l'accès local</b> confirme aussi la commande installée, le backend en cours d'exécution et l'autorisation actuelle avant de solliciter l'assistant.</p>
-<p>La vue affiche les noms d'outils et les résultats, sans audio ni valeurs des arguments. La vérification locale seule ne vous dit pas si votre assistant a activé la connexion. Un appel réussi qui correspond à votre demande confirme qu'elle a atteint AudioRouter.</p>
+<p>Pour un client local direct, lisez le résultat sous <b>Vérifier la connexion de l'assistant</b> dans AudioRouter. Cette vérification attend un nouvel appel <code>list_sessions</code> réussi, reçu de cette connexion précise par le moteur de cette fenêtre. <b>Vérifier l'accès local</b> teste seulement la commande installée et l’autorisation avant votre demande à l’assistant.</p>
+<p>Pour une ancienne version sans vérification, Cowork local ou le tunnel ChatGPT, cherchez le client correspondant et un appel <code>list_sessions</code> réussi après votre demande dans <b>Activité MCP récente</b>. Cette vue aide aussi au dépannage. Elle affiche les noms d’outils et les résultats, sans audio ni valeurs des arguments.</p>
 </div>
 </div>
 </section>

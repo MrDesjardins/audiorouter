@@ -19,7 +19,13 @@ export type LocalLaunch = {
   args: string[];
 };
 
-export type ClientIdProblem = "empty" | "tooLong" | "control" | "nativeQuote";
+export type ClientIdProblem = "empty" | "tooLong" | "control" | "nativeQuote" | "claudeExpansion";
+
+function usesClaudeCodeExpansion(value: string): boolean {
+  // Claude Code substitutes these expressions when launching MCP, even if
+  // PowerShell received them literally when the entry was added.
+  return value.includes("${");
+}
 
 function hasControlCharacter(value: string): boolean {
   for (const character of value) {
@@ -43,6 +49,7 @@ export function clientIdProblem(value: string, assistant?: LocalAssistantId): Cl
   if (!trimmed) return "empty";
   if (clientIdBytes(trimmed) > MCP_CLIENT_ID_MAX_BYTES) return "tooLong";
   if (trimmed.startsWith("-") || hasControlCharacter(trimmed)) return "control";
+  if (assistant === "claude-code" && usesClaudeCodeExpansion(trimmed)) return "claudeExpansion";
   // Windows PowerShell 5.1 strips literal double quotes, and a trailing
   // backslash can escape an argument boundary when the name contains spaces.
   if (assistant === "claude-code" && (trimmed.includes('"') || trimmed.endsWith("\\"))) return "nativeQuote";
@@ -108,9 +115,11 @@ export function powershellQuote(value: string): string {
 }
 
 /** Claude Code user-scope add command, stdio transport, exact installed paths. */
-export function claudeCodeCommand(cli: string, clientId: string, database: string, pipe: string): string {
+export function claudeCodeCommand(cli: string, clientId: string, database: string, pipe: string): string | null {
   const launch = localLaunch(cli, clientId, database, pipe);
-  const command = [launch.executable, ...launch.args].map(powershellQuote).join(" ");
+  const argumentsAndCommand = [launch.executable, ...launch.args];
+  if (argumentsAndCommand.some(usesClaudeCodeExpansion)) return null;
+  const command = argumentsAndCommand.map(powershellQuote).join(" ");
   return `claude mcp add --scope user --transport stdio ${MCP_SERVER_ENTRY} -- ${command}`;
 }
 

@@ -29,7 +29,8 @@ configuration file, so a mistake in the app cannot touch other servers.
 - **Claude Code:** run `claude mcp get audiorouter` first. If an entry exists,
   update or remove that one entry; otherwise run the shown `claude mcp add
   --scope user --transport stdio audiorouter -- ...` command once. Restart
-  Claude Code or reconnect the server.
+  Claude Code or reconnect the server. Do not use `${` in the connection name
+  or paths; Claude Code expands environment variables when it launches MCP.
 - **Claude Desktop (Chat):** Settings → Developer → Edit Config. Add the shown
   server under `mcpServers`, keep other entries, save, then restart Claude
   Desktop.
@@ -50,6 +51,8 @@ A new connection starts as **Observer** in Client permissions. Authorize the
 exact name there; the guide preselects the same name. Existing roles and the
 recording opt-in are preserved: matching an existing client preselects its
 current role, and a brand-new identity starts at Observer with recordings off.
+If the grant changes while the form is open, AudioRouter reloads the current
+permissions. Review the role and recording setting before authorizing again.
 Enrolling a missing or revoked client from the Cowork export or ChatGPT tunnel
 action grants Observer only and does not change an existing higher role.
 
@@ -60,16 +63,22 @@ action grants Observer only and does not change an existing higher role.
   enroll a client, change the graph or read audio. It answers one question: does
   the local command work for this exact connection name right now?
 - **Verify assistant connection** arms a fresh window, then asks you to have the
-  assistant call the default read-only `list_sessions` tool. Verification counts
+  assistant call the default read-only `list_sessions` tool within two minutes.
+  Read the result under **Verify assistant connection** in AudioRouter. It counts
   only a successful `list_sessions` from that exact client after the arm time,
   while the client is still authorized. A `describe_capabilities` preflight,
   stale activity, another client, another tool, a failed request or a revoked
   grant never shows verified. Only a fresh read received by this window's
-  backend counts; Recent MCP activity is a separate diagnostic. Use the CLI
-  from the same AudioRouter installation so it can report the read correctly.
+  backend counts. Use the CLI from the same AudioRouter installation so it can
+  report the read correctly.
   Verification proves receipt of a fresh read; it
   does not attest the vendor identity, conversation state or ongoing
   connectivity.
+
+For older versions without verification, local Cowork or the ChatGPT tunnel,
+look for a successful `list_sessions` from the matching client after your
+prompt in **Recent MCP activity**. Use the activity view for troubleshooting,
+including when a window uses an external backend and local checks are disabled.
 
 ## Revoke and roll back
 

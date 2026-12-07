@@ -1440,7 +1440,9 @@ describe("committed history and client authorization", () => {
     fireEvent.change(screen.getByLabelText("New client ID"), { target: { value: "mcp-2" } });
     fireEvent.change(screen.getByLabelText("New client role"), { target: { value: "editor" } });
     fireEvent.click(screen.getByRole("button", { name: "Authorize client" }));
-    await waitFor(() => expect(authorizeClient).toHaveBeenCalledWith("mcp-2", "editor", expect.any(String), false));
+    await waitFor(() =>
+      expect(authorizeClient).toHaveBeenCalledWith("mcp-2", "editor", expect.any(String), false, null),
+    );
     expect(await screen.findByText("mcp-2")).toBeTruthy();
     expect(await screen.findByText(/Authorized mcp-2 as editor\.$/)).toBeTruthy();
 
@@ -1448,7 +1450,9 @@ describe("committed history and client authorization", () => {
     fireEvent.change(screen.getByLabelText("New client role"), { target: { value: "editor" } });
     fireEvent.click(recordBox);
     fireEvent.click(screen.getByRole("button", { name: "Authorize client" }));
-    await waitFor(() => expect(authorizeClient).toHaveBeenCalledWith("mcp-3", "editor", expect.any(String), true));
+    await waitFor(() =>
+      expect(authorizeClient).toHaveBeenCalledWith("mcp-3", "editor", expect.any(String), true, null),
+    );
     expect(await screen.findByText(/It can also start and stop recordings/)).toBeTruthy();
     expect(await screen.findByText(/may record/)).toBeTruthy();
     // The box resets after each authorization.
@@ -1481,6 +1485,82 @@ describe("committed history and client authorization", () => {
     expect(await screen.findByText(/revoked/)).toBeTruthy();
     await waitFor(() => expect(role.value).toBe("observer"));
     expect(record.checked).toBe(false);
+  });
+
+  it("reloads a stale permission form for review before authorizing again", async () => {
+    const revoked = {
+      clientId: "studio-agent",
+      role: "operator",
+      revoked: true,
+      allowRecording: false,
+      enrollmentVersion: "revoked-version",
+    };
+    const renewed = { ...revoked, revoked: false, allowRecording: true, enrollmentVersion: "renewed-version" };
+    let resolveReload!: (value: (typeof revoked)[]) => void;
+    const listClients = vi
+      .fn()
+      .mockResolvedValueOnce([revoked])
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveReload = resolve;
+          }),
+      )
+      .mockResolvedValue([renewed]);
+    const authorizeClient = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new AudioRouterRpcError({
+          code: -32001,
+          message: "Enrollment changed",
+          data: {
+            code: "revisionConflict",
+            fieldPath: null,
+            resourceIds: [],
+            retryable: false,
+            remediation: "Read the latest grant.",
+          },
+        }),
+      )
+      .mockResolvedValue(renewed);
+    await renderReady(<App backend={{ ...connectedPreviewBackend(), listClients, authorizeClient }} />);
+    await openSettingsPage("Connected clients");
+    await screen.findByText("studio-agent");
+    const id = screen.getByLabelText<HTMLInputElement>("New client ID");
+    const role = screen.getByLabelText<HTMLSelectElement>("New client role");
+    const records = screen.getByRole<HTMLInputElement>("checkbox", { name: "Also allow recordings" });
+    const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Authorize client" });
+    fireEvent.change(id, { target: { value: "studio-agent" } });
+    expect(role.value).toBe("observer");
+    expect(records.checked).toBe(false);
+    fireEvent.change(role, { target: { value: "editor" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(listClients).toHaveBeenCalledTimes(2));
+    expect(submit.disabled).toBe(true);
+    expect(authorizeClient).toHaveBeenCalledExactlyOnceWith(
+      "studio-agent",
+      "editor",
+      expect.any(String),
+      false,
+      "revoked-version",
+    );
+    resolveReload([renewed]);
+    expect(await screen.findByText(/Permissions changed elsewhere/)).toBeTruthy();
+    expect(id.value).toBe("studio-agent");
+    expect(role.value).toBe("operator");
+    expect(records.checked).toBe(true);
+    expect(authorizeClient).toHaveBeenCalledTimes(1);
+    fireEvent.change(role, { target: { value: "editor" } });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(authorizeClient).toHaveBeenLastCalledWith(
+        "studio-agent",
+        "editor",
+        expect.any(String),
+        true,
+        "renewed-version",
+      ),
+    );
   });
 });
 

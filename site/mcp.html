@@ -53,8 +53,8 @@ args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--databa
 <li>Click <b>Copy Claude command</b>, open <b>Windows PowerShell</b>, and run it once. It adds a user-scope server named <code>audiorouter</code> with this installation's executable, client ID, database and pipe.</li>
 <li>Restart Claude Code or reconnect its MCP server. Check discovery with <code>claude mcp list</code> or the <code>/mcp</code> command.</li>
 </ol>
-<div class="code-card"><div class="code-title">PowerShell command shape<i></i></div><pre>claude mcp add --scope user audiorouter -- '&lt;installed executable&gt;' mcp serve --client-id '&lt;connection name&gt;' --database '&lt;database&gt;' --pipe '&lt;named pipe&gt;'</pre></div>
-<p>This command configures Claude Code. It does not configure Claude Desktop Chat.</p>
+<div class="code-card"><div class="code-title">PowerShell command shape<i></i></div><pre>claude mcp add --scope user --transport stdio audiorouter -- '&lt;installed executable&gt;' mcp serve --client-id '&lt;connection name&gt;' --database '&lt;database&gt;' --pipe '&lt;named pipe&gt;'</pre></div>
+<p>Keep <code>${</code> out of the connection name and paths: Claude Code expands environment variables when it launches MCP. This command configures Claude Code. It does not configure Claude Desktop Chat.</p>
 <a href="https://code.claude.com/docs/en/mcp">Claude Code MCP documentation ↗</a>
 </article>
 <article class="client-card" id="other-host">
@@ -136,8 +136,8 @@ args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--databa
 <div class="code-card"><div class="code-title">Read-only first prompt<i></i></div><pre>Use AudioRouter to list my sessions. Do not change anything.</pre></div>
 </div>
 <div>
-<p>Then open <b>Recent MCP activity</b> in Settings → AI assistants (MCP). Find the matching client and confirm the tool name and outcome. For a direct local client, <b>Check local access</b> also confirms the installed command, running backend and current grant before you ask the assistant.</p>
-<p>The activity view shows tool names and outcomes without audio or argument values. The local check alone does not tell you whether your assistant has enabled the connection. A matching successful call after your prompt confirms it reached AudioRouter.</p>
+<p>For a direct local client, read the result under <b>Verify assistant connection</b> in AudioRouter. It looks for a fresh, successful <code>list_sessions</code> from that exact connection on this window's backend. <b>Check local access</b> only tests the installed command and grant before you ask the assistant.</p>
+<p>For older versions without verification, local Cowork or the ChatGPT tunnel, look for the matching client and a successful <code>list_sessions</code> after your prompt in <b>Recent MCP activity</b>. The activity view is also useful for troubleshooting. It shows tool names and outcomes without audio or argument values.</p>
 </div>
 </div>
 </section>

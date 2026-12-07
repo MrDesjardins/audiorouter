@@ -90,3 +90,40 @@ it("ignores rejections after switching away", async () => {
   });
   expect(diagnostic).not.toHaveBeenCalled();
 });
+
+it("ignores setup and grant replies from an earlier backend epoch", async () => {
+  const setup = { cliPath: "new-cli", localVerificationAvailable: false };
+  const clients = [{ clientId: "local", role: "observer", revoked: true }];
+  let resolveSetup!: (value: unknown) => void;
+  let resolveClients!: (value: unknown) => void;
+  const oldSetup = new Promise((resolve) => {
+    resolveSetup = resolve;
+  });
+  const oldClients = new Promise((resolve) => {
+    resolveClients = resolve;
+  });
+  const setups = vi.fn().mockReturnValueOnce(oldSetup).mockResolvedValue(setup);
+  Object.assign(window, {
+    __TAURI_INTERNALS__: {
+      invoke: (command: string) => (command === "mcp_setup_info" ? setups() : Promise.resolve([])),
+    },
+  });
+  const backend = { listClients: vi.fn().mockReturnValueOnce(oldClients).mockResolvedValue(clients) };
+  const diagnostic = vi.fn();
+  const { result, rerender } = renderHook(
+    ({ epoch }) => useWorkbenchStatus("mcp", diagnostic, backend as never, epoch),
+    {
+      initialProps: { epoch: 1 },
+    },
+  );
+  rerender({ epoch: 2 });
+  await act(async () => {});
+  expect(result.current.mcpSetupInfo).toEqual(setup);
+  expect(result.current.mcpClients).toEqual(clients);
+  await act(async () => {
+    resolveSetup({ cliPath: "old-cli", localVerificationAvailable: true });
+    resolveClients([{ clientId: "local", role: "editor", revoked: false }]);
+  });
+  expect(result.current.mcpSetupInfo).toEqual(setup);
+  expect(result.current.mcpClients).toEqual(clients);
+});

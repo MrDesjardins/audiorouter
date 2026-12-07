@@ -1,10 +1,10 @@
 // Panels of the Advanced side-panel tab (moved from App.tsx).
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import type { Node, RecordingRecoveryItem } from "@audiorouter/contracts";
 import { useMessages } from "./i18n/useMessages";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 import { infoMessage, say, type UiMessage } from "./actionMessage";
-import { formatUiError, uiError, type ClientRow, type UiBackend } from "./backend";
+import { formatUiError, isRevisionConflict, uiError, type ClientRow, type UiBackend } from "./backend";
 import { backendText } from "./actionText";
 import { uiIdempotencyKey } from "./idempotency";
 import {
@@ -306,27 +306,22 @@ export function ClientsPanel({
   const [loadedFrom, setLoadedFrom] = useState<UiBackend | null>(null);
   const [message, setMessage] = useState<UiMessage | null>(null);
   const [busy, setBusy] = useState(false);
-  const [newClientId, setNewClientId] = useState("");
-  const [newClientRole, setNewClientRole] = useState<(typeof CLIENT_ROLES)[number]>("observer");
-  // Owner decision A1 (2026-11-27): recording control is a separate opt-in,
-  // off unless ticked for this authorization.
-  const [newClientRecords, setNewClientRecords] = useState(false);
+  const [newClientId, setNewClientId] = useState(initialClientId?.trim() ?? "");
+  const [draftRole, setDraftRole] = useState<(typeof CLIENT_ROLES)[number] | null>(null);
+  const [draftRecords, setDraftRecords] = useState<boolean | null>(null);
   const refreshGeneration = useRef(0);
-  // The MCP guide passes its exact connection name. Follow that name, but never
-  // downgrade an existing role: preselect the saved role (and recording choice)
-  // when the name already exists, otherwise start a new identity at Observer.
-  const guidedId = initialClientId?.trim();
-  const savedClient = clients.find((client) => client.clientId === newClientId.trim() && !client.revoked);
-  const savedRole = savedClient?.role as (typeof CLIENT_ROLES)[number] | undefined;
-  const savedRecords = savedClient?.allowRecording === true;
-  useEffect(() => {
-    if (guidedId) setNewClientId(guidedId);
-  }, [guidedId]);
-  useEffect(() => {
-    setNewClientRole(savedRole ?? "observer");
-    setNewClientRecords(savedRecords);
-  }, [newClientId, savedRole, savedRecords]);
-  const refresh = () => {
+  const backendLifetime = useRef(0);
+  // Use an active enrollment's saved permissions unless deliberately edited.
+  // A new or revoked identity starts at Observer without recording (A1).
+  const savedClient = clients.find((client) => client.clientId === newClientId.trim());
+  const activeClient = savedClient?.revoked ? undefined : savedClient;
+  const newClientRole = draftRole ?? CLIENT_ROLES.find((role) => role === activeClient?.role) ?? "observer";
+  const newClientRecords = draftRecords ?? activeClient?.allowRecording === true;
+  const resetDraft = () => {
+    setDraftRole(null);
+    setDraftRecords(null);
+  };
+  const refresh = (afterConflict = false) => {
     const generation = ++refreshGeneration.current;
     setLoadedFrom(null);
     void backend
@@ -334,7 +329,9 @@ export function ClientsPanel({
       .then((result) => {
         if (generation === refreshGeneration.current) {
           setClients(result);
+          resetDraft();
           setLoadedFrom(backend);
+          if (afterConflict) setMessage(say("g3Adv.authorizeReview"));
         }
       })
       .catch((error) => {
@@ -343,12 +340,18 @@ export function ClientsPanel({
   };
   // Refresh when the backend connects or changes, with the latest state.
   const refreshOnChange = useEffectEvent(() => refresh());
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setBusy(false);
     refreshOnChange();
+    return () => {
+      refreshGeneration.current += 1;
+      backendLifetime.current += 1;
+    };
   }, [backend, backend.connected]);
   const authorize = async () => {
     const clientId = newClientId.trim();
     if (!clientId || busy || !backend.connected || loadedFrom !== backend) return;
+    const generation = backendLifetime.current;
     setBusy(true);
     try {
       onClientEnrollmentChanging?.(clientId);
@@ -357,7 +360,10 @@ export function ClientsPanel({
         newClientRole,
         uiIdempotencyKey(`client-authorize-${clientId}`),
         newClientRecords,
+        // A present legacy row may not have a version. Never treat it as absent.
+        savedClient ? (savedClient.enrollmentVersion ?? undefined) : null,
       );
+      if (generation !== backendLifetime.current) return;
       setMessage(
         say(newClientRecords ? "g3Adv.authorizedRecording" : "g3Adv.authorized", {
           id: clientId,
@@ -365,26 +371,29 @@ export function ClientsPanel({
         }),
       );
       setNewClientId("");
-      setNewClientRecords(false);
       refresh();
     } catch (error) {
-      setMessage(uiError(error, tr("g3Adv.authorizeFailed")));
+      if (generation !== backendLifetime.current) return;
+      if (isRevisionConflict(error)) refresh(true);
+      else setMessage(uiError(error, tr("g3Adv.authorizeFailed")));
     } finally {
-      setBusy(false);
+      if (generation === backendLifetime.current) setBusy(false);
     }
   };
   const revoke = async (clientId: string) => {
-    if (busy || !backend.connected) return;
+    if (busy || !backend.connected || loadedFrom !== backend) return;
+    const generation = backendLifetime.current;
     setBusy(true);
     try {
       onClientEnrollmentChanging?.(clientId);
       await backend.revokeClient(clientId, uiIdempotencyKey(`client-revoke-${clientId}`));
+      if (generation !== backendLifetime.current) return;
       setMessage(say("g3Adv.revoked", { id: clientId }));
       refresh();
     } catch (error) {
-      setMessage(uiError(error, tr("g3Adv.revokeFailed")));
+      if (generation === backendLifetime.current) setMessage(uiError(error, tr("g3Adv.revokeFailed")));
     } finally {
-      setBusy(false);
+      if (generation === backendLifetime.current) setBusy(false);
     }
   };
   return (
@@ -394,7 +403,7 @@ export function ClientsPanel({
           <p className="eyebrow">{tr("g3Adv.secEyebrow")}</p>
           <h2 id="clients-heading">{tr("g3Adv.clientsHeading")}</h2>
         </div>
-        <button type="button" className="secondary" onClick={refresh} disabled={busy}>
+        <button type="button" className="secondary" onClick={() => refresh()} disabled={busy}>
           {tr("g3Adv.refresh")}
         </button>
       </div>
@@ -415,7 +424,7 @@ export function ClientsPanel({
                 <button
                   type="button"
                   className="secondary"
-                  disabled={!backend.connected || busy}
+                  disabled={!backend.connected || busy || loadedFrom !== backend}
                   aria-busy={busy}
                   onClick={() => void revoke(client.clientId)}
                 >
@@ -435,7 +444,10 @@ export function ClientsPanel({
             value={newClientId}
             maxLength={128}
             disabled={!backend.connected || busy || loadedFrom !== backend}
-            onChange={(event) => setNewClientId(event.target.value)}
+            onChange={(event) => {
+              setNewClientId(event.target.value);
+              resetDraft();
+            }}
           />
         </label>
         <label>
@@ -444,7 +456,7 @@ export function ClientsPanel({
             aria-label={tr("g3Adv.newClientRole")}
             value={newClientRole}
             disabled={!backend.connected || busy || loadedFrom !== backend}
-            onChange={(event) => setNewClientRole(event.target.value as (typeof CLIENT_ROLES)[number])}
+            onChange={(event) => setDraftRole(event.target.value as (typeof CLIENT_ROLES)[number])}
           >
             {CLIENT_ROLES.map((role) => (
               <option key={role} value={role}>
@@ -459,7 +471,7 @@ export function ClientsPanel({
             checked={newClientRecords}
             disabled={!backend.connected || busy || loadedFrom !== backend}
             aria-describedby="client-recording-note"
-            onChange={(event) => setNewClientRecords(event.target.checked)}
+            onChange={(event) => setDraftRecords(event.target.checked)}
           />
           {tr("g3Adv.allowRecording")}
         </label>

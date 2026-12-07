@@ -24,6 +24,7 @@ test("local MCP setup keeps status slots stable across checks and themes", async
             return {
               cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
               cliAvailable: true,
+              localVerificationAvailable: true,
               coworkPluginAvailable: true,
               databasePath: "C:\\AudioRouter\\main.sqlite",
               pipeName: "\\\\.\\pipe\\audiorouter-control",
@@ -90,4 +91,21 @@ test("local MCP setup keeps status slots stable across checks and themes", async
     await setup.screenshot({ path: testInfo.outputPath(`mcp-local-${theme}.png`) });
     expect(await setup.evaluate((element) => element.getBoundingClientRect().height)).toBe(before);
   }
+
+  const permissions = page.getByRole("button", { name: "Set client permissions" });
+  const clientId = page.getByRole("textbox", { name: "New client ID" });
+  await permissions.click();
+  await expect(clientId).toHaveValue("audiorouter-local");
+  await clientId.fill("different-client");
+  await permissions.click();
+  await expect(clientId).toHaveValue("audiorouter-local");
+  await page.getByRole("button", { name: "Authorize client" }).click();
+  await expect(clientId).toHaveValue("");
+  await permissions.click();
+  await expect(clientId).toHaveValue("audiorouter-local");
+  expect(
+    await page.evaluate(
+      () => (window as typeof window & { __routeFixtureMcpGrants: string[] }).__routeFixtureMcpGrants,
+    ),
+  ).toEqual(["audiorouter-local:observer"]);
 });

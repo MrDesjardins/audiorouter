@@ -154,6 +154,7 @@ it("guides the selected local MCP client and explains its current role", async (
       mcpSetupInfo={{
         cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
         cliAvailable: true,
+        localVerificationAvailable: true,
         databasePath: "C:\\AudioRouter\\main.sqlite",
         pipeName: "\\\\.\\pipe\\audiorouter-control",
         transport: "local named pipe",
@@ -186,6 +187,7 @@ it("guides the selected local MCP client and explains its current role", async (
       mcpSetupInfo={{
         cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
         cliAvailable: true,
+        localVerificationAvailable: true,
         databasePath: "C:\\AudioRouter\\main.sqlite",
         pipeName: "\\\\.\\pipe\\audiorouter-control",
         transport: "local named pipe",
@@ -210,6 +212,7 @@ it("runs the native preflight for the exact connection name", async () => {
         mcpSetupInfo={{
           cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
           cliAvailable: true,
+          localVerificationAvailable: true,
           databasePath: "C:\\AudioRouter\\main.sqlite",
           pipeName: "\\\\.\\pipe\\audiorouter-control",
           transport: "local named pipe",
@@ -236,6 +239,7 @@ it("never turns stale or unrelated activity into a local preflight success", () 
       mcpSetupInfo={{
         cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
         cliAvailable: true,
+        localVerificationAvailable: true,
         databasePath: "C:\\AudioRouter\\main.sqlite",
         pipeName: "\\\\.\\pipe\\audiorouter-control",
         transport: "local named pipe",
@@ -273,12 +277,92 @@ const verificationProps = {
   mcpSetupInfo: {
     cliPath: "C:\\AudioRouter\\audiorouter-cli.exe",
     cliAvailable: true,
+    localVerificationAvailable: true,
     databasePath: "C:\\AudioRouter\\main.sqlite",
     pipeName: "\\\\.\\pipe\\audiorouter-control",
     transport: "local named pipe",
   },
   mcpClients: [{ clientId: "audiorouter-local", role: "observer" as const, revoked: false, allowRecording: false }],
 };
+
+it.each([false, undefined] as const)("does not offer local checks when the shell capability is %s", (available) => {
+  const invoke = vi.fn().mockResolvedValue(null);
+  window.__TAURI_INTERNALS__ = { invoke };
+  try {
+    render(
+      <Workbench
+        {...verificationProps}
+        mcpSetupInfo={{ ...verificationProps.mcpSetupInfo, localVerificationAvailable: available }}
+      />,
+    );
+    for (const label of ["Check local access", "Verify assistant connection"]) {
+      const button = screen.getByRole<HTMLButtonElement>("button", { name: label });
+      expect(button.disabled).toBe(true);
+      fireEvent.click(button);
+    }
+    expect(invoke).not.toHaveBeenCalled();
+    expect(screen.getAllByText(available === false ? /external backend/ : /unavailable in this version/)).toHaveLength(
+      2,
+    );
+  } finally {
+    delete window.__TAURI_INTERNALS__;
+  }
+});
+
+it.each(["name", "assistant", "epoch", "cliPath", "databasePath", "pipeName"] as const)(
+  "discards a delayed preflight success after changing the %s",
+  async (change) => {
+    let finish!: () => void;
+    const invoke = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    window.__TAURI_INTERNALS__ = { invoke };
+    try {
+      const view = render(<Workbench {...verificationProps} backendEpoch={1} />);
+      fireEvent.click(screen.getByRole("button", { name: "Check local access" }));
+      expect(invoke).toHaveBeenCalledWith("mcp_check_local_access", { clientId: "audiorouter-local" });
+      if (change === "name") {
+        fireEvent.change(screen.getByRole("textbox", { name: "Assistant client ID" }), {
+          target: { value: "other-client" },
+        });
+        fireEvent.change(screen.getByRole("textbox", { name: "Assistant client ID" }), {
+          target: { value: "audiorouter-local" },
+        });
+      } else if (change === "assistant") {
+        fireEvent.change(screen.getByRole("combobox", { name: /assistant/i }), { target: { value: "other" } });
+      } else if (change === "epoch") {
+        view.rerender(<Workbench {...verificationProps} backendEpoch={2} />);
+      } else {
+        view.rerender(
+          <Workbench
+            {...verificationProps}
+            backendEpoch={1}
+            mcpSetupInfo={{ ...verificationProps.mcpSetupInfo, [change]: "new-value" }}
+          />,
+        );
+      }
+      await act(async () => finish());
+      expect(screen.getByText(/Not checked yet/)).toBeTruthy();
+      expect(screen.queryByText(/A local MCP request succeeded/)).toBeNull();
+    } finally {
+      delete window.__TAURI_INTERNALS__;
+    }
+  },
+);
+
+it("blocks Claude Code configuration and guided permissions for a name Claude would expand", () => {
+  render(<Workbench {...verificationProps} />);
+  fireEvent.change(screen.getByRole("combobox", { name: /assistant/i }), { target: { value: "claude-code" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Assistant client ID" }), {
+    target: { value: "studio-${USERNAME}" },
+  });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Set client permissions" }).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: /copy.*command/i })).toBeNull();
+  expect(screen.getAllByText(/Claude Code expands that syntax/).length).toBeGreaterThan(0);
+});
 
 it("ignores a fresh same-client log entry and gives the backend's live grant precedence over stale inventory", async () => {
   vi.useFakeTimers();

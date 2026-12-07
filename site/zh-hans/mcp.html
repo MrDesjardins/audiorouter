@@ -53,8 +53,8 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <li>点击<b>复制 Claude 命令</b>，打开 <b>Windows PowerShell</b> 并运行一次。它会添加一个名为 <code>audiorouter</code> 的用户级服务器，使用当前安装的可执行文件、客户端 ID、数据库和管道。</li>
 <li>重启 Claude Code 或重新连接其 MCP 服务器。用 <code>claude mcp list</code> 或 <code>/mcp</code> 命令检查发现结果。</li>
 </ol>
-<div class="code-card"><div class="code-title">PowerShell 命令的结构<i></i></div><pre>claude mcp add --scope user audiorouter -- '&lt;已安装的可执行文件&gt;' mcp serve --client-id '&lt;连接名称&gt;' --database '&lt;数据库&gt;' --pipe '&lt;命名管道&gt;'</pre></div>
-<p>此命令配置的是 Claude Code，不会配置 Claude Desktop Chat。</p>
+<div class="code-card"><div class="code-title">PowerShell 命令的结构<i></i></div><pre>claude mcp add --scope user --transport stdio audiorouter -- '&lt;已安装的可执行文件&gt;' mcp serve --client-id '&lt;连接名称&gt;' --database '&lt;数据库&gt;' --pipe '&lt;命名管道&gt;'</pre></div>
+<p>连接名称和路径中不要使用 <code>${</code>：Claude Code 启动 MCP 时会展开环境变量。此命令配置的是 Claude Code，不会配置 Claude Desktop Chat。</p>
 <a href="https://code.claude.com/docs/en/mcp">Claude Code MCP 文档（英文） ↗</a>
 </article>
 <article class="client-card" id="other-host">
@@ -136,8 +136,8 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <div class="code-card"><div class="code-title">首次只读请求<i></i></div><pre>请用 AudioRouter 列出我的会话，不要做任何更改。</pre></div>
 </div>
 <div>
-<p>然后在设置 → AI 助手 (MCP) 中打开<b>最近的 MCP 活动</b>。找到对应的客户端，确认工具名称和结果。对于直接连接的本地客户端，可以先通过<b>检查本地访问</b>确认命令、后端和授权的状态，再向助手发出请求。</p>
-<p>活动视图显示工具名称和结果，不包含音频和参数值。仅检查本地访问，无法确认助手是否启用了连接。发出请求后，看到对应的成功调用才说明请求到达了 AudioRouter。</p>
+<p>对于直接连接的本地客户端，请在 AudioRouter 的<b>验证助手连接</b>下查看结果。验证要求当前窗口的后端收到来自该确切连接的一次新的、成功的 <code>list_sessions</code> 调用。<b>检查本地访问</b>只是在向助手发出请求前测试已安装的命令和授权。</p>
+<p>如果使用没有验证功能的旧版本、本地 Cowork 或 ChatGPT 隧道，请在<b>最近的 MCP 活动</b>中查找对应的客户端，并确认请求之后有成功的 <code>list_sessions</code> 调用。此视图也可用于排查问题，只显示工具名称和结果，不包含音频和参数值。</p>
 </div>
 </div>
 </section>

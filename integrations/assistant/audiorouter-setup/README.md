@@ -61,8 +61,8 @@ Code or select `audiorouter-setup` from `/skills` in Codex.
 
 The assistant will offer the matching public guide section. You can also follow
 it without installing the skill. These steps are for direct local stdio hosts
-such as Codex and Claude Code; for Cowork or ChatGPT, follow their guide sections
-below instead.
+such as Codex and Claude Code; for Cowork or ChatGPT web, follow their guide
+sections below instead.
 
 1. Install and open AudioRouter on the Windows PC that owns the microphone and
    speakers, using the same Windows account as the assistant.
@@ -73,11 +73,18 @@ below instead.
    status, and metadata; it cannot change anything.
 4. Add the local server in the assistant with the exact executable, arguments,
    database, pipe, and name that AudioRouter shows. Do not retype paths or
-   invent a name, and do not paste a token.
+   invent a name, and do not paste a token. Claude Code expands environment
+   variables when it launches MCP, so its connection name and paths must not
+   contain `${`.
 5. Reload the assistant's MCP connection or restart the assistant.
-6. Ask it to list your AudioRouter sessions without changing anything, then
-   confirm the matching client, tool name, and successful outcome in Recent
-   MCP activity.
+6. In AudioRouter, click **Verify assistant connection**. Within two minutes,
+   ask the assistant to list your AudioRouter sessions without changing
+   anything. Read the result under **Verify assistant connection**; it looks
+   for a fresh, successful `list_sessions` from that exact client.
+
+Use **Recent MCP activity** for troubleshooting. On an older version without
+verification, or with local Cowork or the ChatGPT tunnel, look there for the
+matching client and a successful `list_sessions` after your prompt.
 
 Per-client guide sections:
 
@@ -125,9 +132,11 @@ behavior:
    visible in this conversation, and offer the guide section for your host.
    It must not claim AudioRouter is uninstalled.
 4. Follow the connection steps above, then reload the assistant.
-5. Ask: "Use AudioRouter to list my sessions. Do not change anything."
-6. A verified read means the assistant listed sessions and you can find the
-   matching entry in Recent MCP activity. For a permission denial, verify the
+5. For a direct local host, start **Verify assistant connection** when
+   available. Ask: "Use AudioRouter to list my sessions. Do not change anything."
+6. Read the armed result in AudioRouter. If the control is unavailable or you
+   are using Cowork or the tunnel, use **Recent MCP activity** to look for the
+   matching successful read after your prompt. For a permission denial, check the
    exact client identity and its current grant in AudioRouter. If the backend
    is unreachable, check that AudioRouter is running and the host uses its
    current setup values.

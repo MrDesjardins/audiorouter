@@ -1020,10 +1020,12 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   );
   // Failed backend requests, with the correlation ID that finds them in shell.jsonl and backend.jsonl (P2-3).
   useEffect(() => onRpcFailure(recordUiDiagnostic), [recordUiDiagnostic]);
+  const backendEpoch = snapshot?.status?.eventCursor?.backendEpoch;
   const { mcpActivity, mcpClients, mcpSetupInfo, mcpTunnelStatus, backendActivity } = useWorkbenchStatus(
     workbenchTab,
     recordUiDiagnostic,
     backend,
+    backendEpoch,
   );
   // Follow the backend's mute state when it changes. Diagnostics refresh
   // every 50 ms while playing and carry the current value; `status` is only
@@ -4030,7 +4032,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         }}
       />
     ),
-    clients: <ClientsPanel backend={backend} />,
+    clients: <ClientsPanel key={backendEpoch} backend={backend} />,
     sessionJson: (
       <SessionTransferPanel
         backend={backend}
@@ -4647,7 +4649,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   }
                   tools={visibleLibraryEntries}
                   connected={backendReady}
-                  backendEpoch={snapshot?.status?.eventCursor?.backendEpoch}
+                  backendEpoch={backendEpoch}
                   onAdd={(kind, options) => {
                     const id = addLibraryNode(kind);
                     // Added with the keyboard: focus the new card so the arrow

@@ -74,7 +74,7 @@ describe("Claude Desktop JSON", () => {
 describe("Claude Code command", () => {
   it("selects stdio, the separate -- terminator and doubled quotes", () => {
     const command = claudeCodeCommand(cli, clientId, database, pipe);
-    expect(command.startsWith("claude mcp add --scope user --transport stdio audiorouter -- ")).toBe(true);
+    expect(command).toMatch(/^claude mcp add --scope user --transport stdio audiorouter -- /);
     expect(command).toContain("'C:\\Program Files\\AudioRouter\\audiorouter-cli.exe'");
     expect(command).toContain("'C:\\Users\\Renée O''Brien\\AudioRouter\\main.sqlite'");
     expect(command).toContain("'\\\\.\\pipe\\audiorouter-control'");
@@ -84,6 +84,13 @@ describe("Claude Code command", () => {
   it("quotes a bare apostrophe safely", () => {
     expect(powershellQuote("a'b")).toBe("'a''b'");
     expect(powershellQuote("Renée’s PC")).toBe("'Renée’’s PC'");
+  });
+
+  it("does not emit a launch argument that Claude Code would expand", () => {
+    expect(claudeCodeCommand(cli, "studio-${USERNAME}", database, pipe)).toBeNull();
+    expect(claudeCodeCommand(cli, clientId, "C:\\${USER:-studio}\\main.sqlite", pipe)).toBeNull();
+    expect(claudeCodeCommand("C:\\${APP}\\audiorouter.exe", clientId, database, pipe)).toBeNull();
+    expect(claudeCodeCommand(cli, clientId, database, "${PIPE}")).toBeNull();
   });
 });
 
@@ -116,5 +123,7 @@ describe("connection name validation", () => {
     expect(clientIdProblem('Test "Quote"', "claude-desktop")).toBeNull();
     expect(clientIdProblem("Studio name\\", "claude-code")).toBe("nativeQuote");
     expect(clientIdProblem("Studio name\\", "claude-desktop")).toBeNull();
+    expect(clientIdProblem("studio-${USERNAME}", "claude-code")).toBe("claudeExpansion");
+    expect(clientIdProblem("studio-${USERNAME}", "codex")).toBeNull();
   });
 });

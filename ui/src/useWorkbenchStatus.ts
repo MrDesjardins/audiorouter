@@ -8,10 +8,15 @@ export function useWorkbenchStatus(
   tab: WorkbenchTab,
   recordUiDiagnostic: (message: string) => void,
   backend: UiBackend,
+  backendEpoch?: number,
 ) {
   const [mcpActivity, setMcpActivity] = useState<McpActivity[]>([]);
-  const [mcpClients, setMcpClients] = useState<Awaited<ReturnType<UiBackend["listClients"]>>>([]);
-  const [mcpSetupInfo, setMcpSetupInfo] = useState<McpSetupInfo | null>(null);
+  const [clientInventory, setClientInventory] = useState<{
+    backend: UiBackend;
+    epoch: number | undefined;
+    clients: Awaited<ReturnType<UiBackend["listClients"]>>;
+  }>();
+  const [setup, setSetup] = useState<{ backend: UiBackend; epoch: number | undefined; info: McpSetupInfo }>();
   const [mcpTunnelStatus, setMcpTunnelStatus] = useState<McpTunnelStatus | null>(null);
   const [backendActivity, setBackendActivity] = useState<Record<string, unknown>[]>([]);
   useEffect(() => {
@@ -23,18 +28,23 @@ export function useWorkbenchStatus(
       failed.add(category);
       recordUiDiagnostic(`${category} failed (${safeErrorName(error)})`);
     };
+    let setupRequest = 0;
+    let clientRequest = 0;
+    let appliedSetupRequest = 0;
+    let appliedClientRequest = 0;
     const refreshSetupInfo = () => {
+      const generation = ++setupRequest;
       void window.__TAURI_INTERNALS__
         ?.invoke?.("mcp_setup_info")
         .then((info) => {
-          if (active) {
+          if (active && generation > appliedSetupRequest) {
+            appliedSetupRequest = generation;
             failed.delete("MCP setup read");
-            setMcpSetupInfo(info as McpSetupInfo);
+            setSetup({ backend, epoch: backendEpoch, info: info as McpSetupInfo });
           }
         })
         .catch((error: unknown) => reportFailure("MCP setup read", error));
     };
-    refreshSetupInfo();
     const refreshTunnelStatus = () => {
       void window.__TAURI_INTERNALS__
         ?.invoke?.("mcp_tunnel_status")
@@ -77,12 +87,14 @@ export function useWorkbenchStatus(
           }
         })
         .catch((error: unknown) => reportFailure("Backend activity read", error));
+      const generation = ++clientRequest;
       void backend
         .listClients()
         .then((items) => {
-          if (active) {
+          if (active && generation > appliedClientRequest) {
+            appliedClientRequest = generation;
             failed.delete("MCP client permissions read");
-            setMcpClients(items);
+            setClientInventory({ backend, epoch: backendEpoch, clients: items });
           }
         })
         .catch((error: unknown) => reportFailure("MCP client permissions read", error));
@@ -93,6 +105,9 @@ export function useWorkbenchStatus(
       active = false;
       window.clearInterval(timer);
     };
-  }, [tab, recordUiDiagnostic, backend]);
+  }, [tab, recordUiDiagnostic, backend, backendEpoch]);
+  const mcpClients =
+    clientInventory?.backend === backend && clientInventory.epoch === backendEpoch ? clientInventory.clients : [];
+  const mcpSetupInfo = setup?.backend === backend && setup.epoch === backendEpoch ? setup.info : null;
   return { mcpActivity, mcpClients, mcpSetupInfo, mcpTunnelStatus, backendActivity };
 }

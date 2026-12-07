@@ -49,6 +49,7 @@ const render = (key: string, args: Record<string, string> = {}): string =>
  * Documented in docs/plans/archived/2026-11-24-ui-localization.md, 2026-11-24.
  */
 const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
+  "g3Adv.authorizeReview": "warning", // The rejected save needs review before a new submit.
   "g3Adv.signInFailed": "error",
   "quit.refusedMessage": "error",
   // The four route-recovery notices of useWorkspaceEvents were marked as errors
