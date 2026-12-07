@@ -144,7 +144,7 @@ Finalized node-targeted recording rows from `recordings.list` and
 | `nativeRenderSources.pump` | `sessionControl` | external operation; drains bounded work for the exact running standalone virtual render-source generation |
 | `nativeMultiInputs.pump` | `sessionControl` | external operation; drains bounded work from several exact capture workers into their prepared generation-bound feeder |
 | `nativeMultiInputs.bindBranches` | `sessionControl` | external operation; binds ordered validated output nodes to branch-local virtual, recording, and tool observers |
-| `plugins.scan` | `pluginScan` | reads directory metadata by default; optional `shellPath` inspects one exact VST2 binary in an isolated worker and reports its named effects |
+| `plugins.scan` | `pluginScan` | reads directory metadata and identifies effect and instrument roles in isolated workers; with `shellPath`, only the selected VST2 shell runs and reports its named effects |
 | `plugins.list` | `read` | read-only |
 | `plugins.inventory` | `read` | read-only; every remembered scan (one per folder), persisted across restarts; never scans or loads plugin code |
 | `plugins.saveState` | `pluginScan` | mutating; captures a playing plugin node's opaque state, stores it under the database's `plugin-states` folder, and returns a `stateId` to set on the node |

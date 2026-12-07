@@ -136,7 +136,11 @@ unsafe extern "C" fn dispatch(
     opt: f32,
 ) -> isize {
     match opcode {
-        EFF_OPEN => 0,
+        EFF_OPEN => {
+            #[cfg(feature = "discovery-hang-fixture")]
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            0
+        }
         EFF_CLOSE => {
             // SAFETY: the effect and its state were created together by
             // `VSTPluginMain` with `Box::into_raw`; after effClose the host

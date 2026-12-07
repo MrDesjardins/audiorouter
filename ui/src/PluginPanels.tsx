@@ -7,7 +7,7 @@ import type { MethodResult, Node } from "@audiorouter/contracts";
 import { AudioRouterRpcError } from "@audiorouter/contracts";
 import { errorMessage, infoMessage, say, type UiMessage } from "./actionMessage";
 import { formatUiError, plainErrors, uiError, type UiBackend } from "./backend";
-import { pluginCatalog, STANDARD_PLUGIN_FOLDERS, SUPPORTED_PLUGIN_COMPATIBILITY } from "./draft";
+import { pluginCatalog, pluginScanChoices, STANDARD_PLUGIN_FOLDERS, SUPPORTED_PLUGIN_COMPATIBILITY } from "./draft";
 import { uiIdempotencyKey } from "./idempotency";
 import { PanelMessage } from "./PanelMessage";
 import { BooleanField } from "./BooleanField";
@@ -254,14 +254,18 @@ export function PluginScanPanel({
             <li className="muted">{tr("g3Plug.noCandidates")}</li>
           ) : (
             result.entries.map((entry) => {
-              const supported = SUPPORTED_PLUGIN_COMPATIBILITY.includes(entry.identity?.compatibility ?? "");
+              const choices = pluginScanChoices(entry, result.directory);
               return (
                 <li key={entry.path}>
                   <strong>{entry.path}</strong>{" "}
                   <small>
-                    {entry.identity
-                      ? `${entry.identity.format} · ${entry.identity.architecture} · ${entry.identity.compatibility}`
-                      : `${entry.errorCode ?? tr("g3Plug.unknown")}: ${entry.error ?? tr("g3Plug.inspectFailed")}`}
+                    {entry.error ??
+                      (entry.identity
+                        ? entry.identity.role === undefined &&
+                          SUPPORTED_PLUGIN_COMPATIBILITY.includes(entry.identity.compatibility)
+                          ? tr("draftErrors.scanResultOnly")
+                          : `${entry.identity.format} · ${entry.identity.architecture} · ${entry.identity.compatibility}`
+                        : `${entry.errorCode ?? tr("g3Plug.unknown")}: ${tr("g3Plug.inspectFailed")}`)}
                   </small>
                   <button
                     type="button"
@@ -271,39 +275,37 @@ export function PluginScanPanel({
                   >
                     {tr("g3Plug.selectInspect")}
                   </button>
-                  {entry.identity?.format === "vst2" && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={!backend.connected || busy}
-                      onClick={() => void scan(entry.path)}
-                    >
-                      {tr("g3Plug.findShell")}
-                    </button>
-                  )}
-                  {supported && entry.identity?.format === "vst2" && entry.identity.classIds.length > 0
-                    ? entry.identity.classIds.map((id) => (
+                  {entry.identity?.format === "vst2" &&
+                    (entry.identity.role === undefined || entry.identity.role === "vst2Shell") && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={!backend.connected || busy}
+                        onClick={() => void scan(entry.path)}
+                      >
+                        {tr("g3Plug.findShell")}
+                      </button>
+                    )}
+                  {choices.length > 1 || entry.identity?.shellEffects?.length
+                    ? choices.map((choice) => (
                         <button
-                          key={id}
+                          key={choice.entry.identity?.classIds[0]}
                           type="button"
                           className="secondary"
                           disabled={!backend.connected || !onAddPlaceholder}
-                          onClick={() => {
-                            if (entry.identity)
-                              addToDraft({ ...entry, identity: { ...entry.identity, classIds: [id] } });
-                          }}
+                          onClick={() => addToDraft(choice.entry)}
                         >
                           {tr("g3Plug.addNamed", {
-                            name: entry.identity?.shellEffects?.find((effect) => effect.id === id)?.name ?? id,
+                            name: choice.name,
                           })}
                         </button>
                       ))
-                    : supported && (
+                    : choices.length === 1 && (
                         <button
                           type="button"
                           className="secondary"
                           aria-label={tr("g3Plug.addToRouteAria", { path: entry.path })}
-                          onClick={() => addToDraft(entry)}
+                          onClick={() => addToDraft(choices[0].entry)}
                           disabled={!backend.connected || !onAddPlaceholder}
                         >
                           {tr("g3Plug.addToRoute")}
@@ -356,8 +358,8 @@ export function PluginScanPanel({
 /**
  * "Plugins" group of the Tools tab: every supported plugin from remembered
  * scans, a one-click scan of Windows' standard plugin folders, and click to
- * add. Scans read metadata only; adding creates a stopped placeholder whose
- * binary is re-verified before it ever runs in an isolated worker.
+ * add. Only an explicit scan probes the plugin's role; adding does not
+ * activate the selected plugin for processing.
  */
 export function PluginToolsGroup({
   backend,

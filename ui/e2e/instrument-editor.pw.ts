@@ -19,6 +19,7 @@ const entry: PluginScanEntry = {
     classIds: [],
     compatibility: "supportedVst3X64",
     instrument: true,
+    role: "instrument",
   },
   error: null,
   errorCode: null,

@@ -120,13 +120,14 @@ struct ClassSpec {
 };
 const ClassSpec kClasses[] = {{&kQuietId, "Quiet", 0.5f, 'Q'}, {&kLoudId, "Loud", 2.0f, 'L'}};
 
-class Factory final : public IPluginFactory2 {
+class Factory final : public IPluginFactory3 {
 public:
     tresult PLUGIN_API queryInterface(const TUID iid, void** object) override {
         if (FUnknownPrivate::iidEqual(iid, FUnknown_iid) ||
             FUnknownPrivate::iidEqual(iid, IPluginFactory_iid) ||
-            FUnknownPrivate::iidEqual(iid, IPluginFactory2_iid)) {
-            *object = static_cast<IPluginFactory2*>(this);
+            FUnknownPrivate::iidEqual(iid, IPluginFactory2_iid) ||
+            FUnknownPrivate::iidEqual(iid, IPluginFactory3_iid)) {
+            *object = static_cast<IPluginFactory3*>(this);
             return kResultOk;
         }
         *object = nullptr;
@@ -160,7 +161,7 @@ public:
         return kInvalidArgument;
     }
     tresult PLUGIN_API getClassInfo2(int32 index, PClassInfo2* info) override {
-        if (index < 0 || index > 1) return kInvalidArgument;
+        if (index != 0) return kInvalidArgument;
         *info = {};
         kClasses[index].id->toTUID(info->cid);
         info->cardinality = PClassInfo::kManyInstances;
@@ -172,6 +173,20 @@ public:
         std::strcpy(info->sdkVersion, "VST 3.8.1");
         return kResultOk;
     }
+    tresult PLUGIN_API getClassInfoUnicode(int32 index, PClassInfoW* info) override {
+        if (index != 1) return kInvalidArgument;
+        *info = {};
+        kClasses[index].id->toTUID(info->cid);
+        info->cardinality = PClassInfo::kManyInstances;
+        std::strcpy(info->category, kVstAudioEffectClass);
+        const char16_t name[] = u"L\u00f6ud";
+        std::memcpy(info->name, name, sizeof(name));
+        // The class advertises hybrid capabilities but is still an effect
+        // for this host. Its categories are only available via IPluginFactory3.
+        std::strcpy(info->subCategories, "Fx|Instrument");
+        return kResultOk;
+    }
+    tresult PLUGIN_API setHostContext(FUnknown*) override { return kNotImplemented; }
 };
 
 Factory g_factory;

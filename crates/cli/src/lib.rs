@@ -3067,7 +3067,7 @@ fn mcp_tools() -> Value {
         { "name": "plan_startup", "description": "Preview a sign-in startup policy without applying OS registration; requires startup-write scope.", "inputSchema": { "type": "object", "properties": { "enabled": { "type": "boolean" } }, "required": ["enabled"], "additionalProperties": false } },
         { "name": "apply_startup", "description": "Apply a validated sign-in startup policy when native registration is available; requires startup-write scope.", "inputSchema": { "type": "object", "properties": { "planId": { "type": "string", "minLength": 1 }, "idempotencyKey": { "type": "string", "minLength": 1 } }, "required": ["planId", "idempotencyKey"], "additionalProperties": false } },
         { "name": "list_devices", "description": "List this PC's audio devices (microphones, speakers, headsets, virtual cables) with the exact ID to put in a node's endpointId setting. Long lists come in pages: pass the returned cursor to read the next one.", "inputSchema": { "type": "object", "properties": { "cursor": { "type": ["string", "null"], "minLength": 1 }, "limit": { "type": "integer", "minimum": 1, "maximum": 500 } }, "additionalProperties": false } },
-        { "name": "list_plugins", "description": "List the VST plugins AudioRouter found when the user last scanned their plugin folders, with each plugin's file path. Without directory, lists every remembered folder; with it, only that folder. Never scans or loads plugin code. Reads the remembered scan only; the user scans in the AudioRouter window.", "inputSchema": { "type": "object", "properties": { "directory": { "type": "string", "minLength": 1, "description": "Optional: one scanned folder." } }, "required": [], "additionalProperties": false } },
+        { "name": "list_plugins", "description": "List VST plugins from the user's last scan. Use the plugin's role and exact VST3 class ID (classes include their role); add an effect as plugin and a synth as instrument. An unknown or missing role does not verify either choice: ask the user to rescan. Without directory, lists every remembered folder; with it, only that folder. Never scans or loads plugin code.", "inputSchema": { "type": "object", "properties": { "directory": { "type": "string", "minLength": 1, "description": "Optional: one scanned folder." } }, "required": [], "additionalProperties": false } },
         { "name": "retry_plugins", "description": "Explicitly refresh a bounded plugin inventory after a prior scan failure; requires plugin-scan scope and an idempotency key.", "inputSchema": { "type": "object", "properties": { "directory": { "type": "string", "minLength": 1 }, "idempotencyKey": { "type": "string", "minLength": 1 } }, "required": ["directory", "idempotencyKey"], "additionalProperties": false } },
         { "name": "list_virtual_devices", "description": "List AudioRouter's virtual buses (its own virtual audio devices) and the state each one is set to. Read-only: it opens no device, and creating or removing buses is done in the window. Optional cursor and limit return pages.", "inputSchema": { "type": "object", "properties": { "cursor": { "type": ["string", "null"], "minLength": 1 }, "limit": { "type": "integer", "minimum": 1, "maximum": 500 } }, "additionalProperties": false } },
         { "name": "list_virtual_routes", "description": "List which virtual bus carries audio from which session to which other session, with the list's revision. Read-only: it opens no device, and changing these routes needs device administration, which assistants are not given.", "inputSchema": { "type": "object", "additionalProperties": false } },
@@ -4161,6 +4161,15 @@ mod tests {
         });
         assert!(scan.error.is_none(), "{:?}", scan.error);
         let inventory = scan.result.unwrap();
+        assert_eq!(inventory["entries"][0]["identity"]["role"], "effect");
+        let list = mcp_tool_call(
+            &mut plane,
+            "key-fixture",
+            &audiorouter_control::ClientGrant::read_only(),
+            None,
+            &json!({"id": 1, "params": {"name": "list_plugins", "arguments": {"directory": root}}}),
+        );
+        assert_eq!(list["result"]["structuredContent"]["result"], inventory);
         let fingerprint = inventory["entries"][0]["identity"]["sha256"]
             .as_str()
             .unwrap();
@@ -4668,6 +4677,49 @@ mod tests {
             response["result"]["structuredContent"]["error"]["data"]["code"],
             "nodeNotReady"
         );
+    }
+
+    #[test]
+    fn default_mcp_lists_exact_roles_from_a_remembered_plugin_scan() {
+        use audiorouter_domain::PermissionScope;
+
+        let storage = audiorouter_storage::Storage::open_memory().unwrap();
+        let directory = if cfg!(windows) {
+            r"C:\Plugins"
+        } else {
+            "/plugins"
+        };
+        let classes = json!([
+            {"id": "00000000000000000000000000000001", "name": "Filter", "role": "effect"},
+            {"id": "00000000000000000000000000000002", "name": "Synth", "role": "instrument"}
+        ]);
+        let inventory = json!({"directory": directory, "entries": [{"identity": {
+            "role": "mixed", "instrument": false, "classes": classes
+        }}]});
+        storage
+            .save_plugin_inventories(&json!([inventory]))
+            .unwrap();
+        let mut plane = ControlPlane::with_storage("mcp-plugin-roles", storage);
+        let grant = ClientGrant::with_scopes([PermissionScope::Read]);
+
+        for (arguments, pointer) in [
+            (json!({}), "/inventories/0/entries/0/identity"),
+            (json!({"directory": directory}), "/entries/0/identity"),
+        ] {
+            let response = mcp_tool_call(
+                &mut plane,
+                "assistant",
+                &grant,
+                None,
+                &json!({"id": 1, "params": {"name": "list_plugins", "arguments": arguments}}),
+            );
+            assert_eq!(response["result"]["isError"], false, "{response}");
+            let identity = response["result"]["structuredContent"]["result"]
+                .pointer(pointer)
+                .unwrap();
+            assert_eq!(identity["role"], "mixed");
+            assert_eq!(identity["classes"], classes);
+        }
     }
 
     #[test]

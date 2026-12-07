@@ -149,7 +149,7 @@ pub(crate) fn method_description(name: &str) -> &'static str {
         "nativeMultiInputs.bindBranches" => {
             "Bind ordered validated fan-out destination nodes to branch-local virtual, recording, and tool observers."
         }
-        "plugins.scan" => "Inspect a plugin directory. An optional exact VST2 shell path runs isolated sub-plugin discovery for that binary.",
+        "plugins.scan" => "Scan a plugin directory and run isolated role discovery. With an exact VST2 shell path, only that binary runs in a worker to list its sub-plugins without loading them individually.",
         "plugins.list" => "List the last bounded plugin scan inventory without scanning or loading plugin code.",
         "plugins.inventory" => "List every remembered plugin scan (one per scanned folder, persisted across restarts) without scanning or loading plugin code.",
         "plugins.retry" => "Explicitly refresh a plugin inventory after a prior scan failure or quarantine decision.",

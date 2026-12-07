@@ -16,6 +16,8 @@ bus-fixture = []
 # Shell variant: one DLL that presents three named sub-effects through
 # `effGetPlugCategory` and `effShellGetNextPlugin`.
 shell-fixture = []
+# Stalls in effOpen, before audio processing, to exercise discovery timeout.
+discovery-hang-fixture = []
 
 [lib]
 name = "ar_test_instrument"

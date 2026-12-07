@@ -1431,7 +1431,7 @@ pub const API_METHODS: [ApiMethodSpec; 159] = [
     ApiMethodSpec {
         name: "plugins.scan",
         permission: PermissionScope::PluginScan,
-        side_effect: SideEffectClass::ReadOnly,
+        side_effect: SideEffectClass::ExternalOperation,
     },
     ApiMethodSpec {
         name: "plugins.list",
