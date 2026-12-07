@@ -1660,12 +1660,7 @@ mod plugin_chain_group_tests {
 /// both are accepted without the verbatim prefix and without case. The binary
 /// fingerprint is still checked by the caller.
 pub(crate) fn scan_entry_matches_path(entry: &Value, path: &str) -> bool {
-    fn normalized(path: &str) -> String {
-        path.strip_prefix(r"\\?\")
-            .unwrap_or(path)
-            .to_ascii_lowercase()
-    }
-    let wanted = normalized(path);
+    let wanted = normalized_scan_path(path);
     [
         entry.get("path").and_then(Value::as_str),
         entry
@@ -1675,12 +1670,57 @@ pub(crate) fn scan_entry_matches_path(entry: &Value, path: &str) -> bool {
     ]
     .into_iter()
     .flatten()
-    .any(|candidate| normalized(candidate) == wanted)
+    .any(|candidate| normalized_scan_path(candidate) == wanted)
+}
+
+fn normalized_scan_path(path: &str) -> String {
+    path.strip_prefix(r"\\?\")
+        .unwrap_or(path)
+        .to_ascii_lowercase()
 }
 
 #[cfg(test)]
 mod plugin_inventory_tests {
     use super::*;
+
+    #[test]
+    fn creating_a_session_requires_the_exact_verified_vst3_class_and_role() {
+        let mut plane = ControlPlane::default();
+        let root = r"C:\Plugins";
+        let path = r"C:\Plugins\mixed.vst3";
+        let sha = "a".repeat(64);
+        let effect = "1".repeat(32);
+        let synth = "2".repeat(32);
+        plane.insert_plugin_inventory(
+            root.into(),
+            json!({"entries":[{
+                "path":path,"identity":{"format":"vst3","sha256":sha,"role":"mixed","classes":[
+                    {"id":effect,"role":"effect"},{"id":synth,"role":"instrument"}
+                ]}
+            }]}),
+        );
+        for (index, class_id, expected_error) in [
+            (0, "default", Some("exact audio class")),
+            (1, effect.as_str(), Some("is an effect")),
+            (2, synth.as_str(), None),
+        ] {
+            let response = plane.dispatch(JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(index)),
+                method: "sessions.create".into(),
+                params: Some(json!({"idempotencyKey":format!("create-{index}"),"session":{
+                    "id":format!("new-{index}"), "name":"New", "schemaVersion":1, "revision":0,
+                    "nodes":[{"id":"synth", "name":"Synth", "kind":"instrument", "typeVersion":1,
+                        "enabled":false, "bypass":false, "parameters":{"path":path,"format":"vst3","fingerprint":sha,"classId":class_id},
+                        "ports":[{"name":"out","direction":"output","channels":2}]}], "edges":[]
+                }})),
+            });
+            match expected_error {
+                Some(expected) => assert!(response.error.unwrap().message.contains(expected)),
+                None => assert!(response.result.is_some(), "{:?}", response.error),
+            }
+        }
+    }
 
     #[test]
     fn a_partial_scan_keeps_saved_plugin_provenance_but_refuses_new_adds() {
@@ -2058,6 +2098,11 @@ impl ControlPlane {
                             "Select an audio class listed by the scanned VST3 module".into(),
                         )
                     })?,
+                (Some(_), None) if format == "vst3" => {
+                    return Err(ControlError::InvalidRequest(
+                        "Select an exact audio class listed by the scanned VST3 module".into(),
+                    ))
+                }
                 (Some(role), _) => role,
             };
             if role == "instrument" && node.kind == NodeKind::Plugin {
@@ -2888,11 +2933,16 @@ impl ControlPlane {
         if shell_candidate.is_some() {
             for (_, inventory) in self.plugin_inventory_latest_first() {
                 for entry in inventory["entries"].as_array().into_iter().flatten() {
-                    let identity = &entry["identity"];
-                    if let (Some(path), Some(hash)) =
-                        (identity["binaryPath"].as_str(), identity["sha256"].as_str())
+                    for path in [
+                        entry["path"].as_str(),
+                        entry["identity"]["binaryPath"].as_str(),
+                    ]
+                    .into_iter()
+                    .flatten()
                     {
-                        cached_entries.entry((path, hash)).or_insert(entry);
+                        cached_entries
+                            .entry(normalized_scan_path(path))
+                            .or_insert(entry);
                     }
                 }
             }
@@ -2916,10 +2966,16 @@ impl ControlPlane {
                 let explicitly_requested = shell_candidate.is_some_and(|path| entry.path == path);
                 if !explicitly_requested {
                     if let Some(identity) = entry.identity.as_ref() {
-                        if let Some(cached) = cached_entries.get(&(
-                            identity.binary_path.to_string_lossy().as_ref(),
-                            identity.sha256.as_str(),
-                        )) {
+                        let cached = cached_entries
+                            .get(&normalized_scan_path(&entry.path.to_string_lossy()))
+                            .or_else(|| {
+                                cached_entries.get(&normalized_scan_path(
+                                    &identity.binary_path.to_string_lossy(),
+                                ))
+                            });
+                        if let Some(cached) = cached.filter(|cached| {
+                            cached["identity"]["sha256"].as_str() == Some(identity.sha256.as_str())
+                        }) {
                             let mut cached = (*cached).clone();
                             cached["path"] = json!(entry.path);
                             return cached;

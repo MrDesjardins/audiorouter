@@ -28,7 +28,7 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     expect(await footer.boundingBox()).toEqual(before);
     await page.evaluate(() => Object.assign(window, { __routeFixturePluginScanError: undefined }));
     await panel.getByRole("button", { name: "Retry scan", exact: true }).click();
-    await expect(panel).toContainText("Plugin scan retry completed");
+    await expect(panel).toContainText("Plugin scan retried.");
     await expect(panel.getByRole("list", { name: "Plugin scan results" })).toContainText("No VST3");
     const calls = await page.evaluate(() =>
       (window as unknown as { __routeFixtureCalls: () => string[] }).__routeFixtureCalls(),

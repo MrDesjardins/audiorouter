@@ -1636,6 +1636,7 @@ impl ControlPlane {
                 return Ok(previous);
             }
         }
+        self.validate_plugin_placeholders(&session)?;
         let result = self.create_session(session)?;
         if let Some((key, hash)) = operation {
             self.journal_idempotent_result(&key, "sessions.create", &hash, &result)?;

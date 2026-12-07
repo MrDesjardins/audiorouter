@@ -90,6 +90,27 @@ the real framed dispatcher. The workspace run passed its unit and integration
 tests but hit CLI doctest E0463 while shared artifacts were changing. The
 standalone CLI doctest rerun passed. Repeat on the finished branch.
 
-Next: finish review repairs and their Windows fixtures, rebase onto the
-updated `origin/main`, re-review the repairs and run final checks before
-publishing.
+Follow-up review and verification: the SDK Note Expression Text class
+(`Fx|Instrument`, MIDI input and no audio input) scans and activates as an
+instrument; the Unicode-only hybrid insert scans and processes as an effect.
+Legacy defaults are shared by playback, parameters and bus discovery. New
+VST3 nodes require an exact class, including through `sessions.create`;
+targeted shell scans no longer restore an unrelated older scan verdict.
+
+Rebased on `origin/main` at `c59b461aa`. Full Windows workspace tests and
+doctests passed after rebase; after the final dispatch fix, 558 control tests
+passed with 33 opt-in cases ignored, and the misclassification and timeout
+fixtures passed again using the real workers (timeout case 10.18 s). Shell
+tests passed (202 / 5 ignored), both strict Clippy and format checks passed,
+and 1323 UI tests, typecheck, lint, i18n, and contract drift passed. Edge:
+33 VST instrument/inspector/recovery/sidechain tests passed; the three slow
+scan cases passed on rerun after aligning their assertion with the new retry
+copy. Vite's runner deprecation and React Flow's attribution notices use
+unchanged repository configuration; replacing the loader and changing global
+attribution are outside this repair. Documentation acceptance passed (377
+Markdown files, 2231 local links). No packaged shell, commercial plugin or
+audio hardware run was claimed.
+
+Next: push the reviewed branch, then open the PR after the required approval
+for this exact branch and changes. Reporter validation follows an installable
+build: rescan the affected folders and add each plugin from its corrected row.
