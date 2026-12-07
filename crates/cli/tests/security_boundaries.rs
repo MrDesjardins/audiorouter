@@ -554,9 +554,11 @@ fn real_mcp_pipe_honors_the_recording_opt_in_and_its_live_removal() {
                 json!({"jsonrpc":"2.0","id":next_id,"method":"tools/call","params":{"name":"stop_recording","arguments":{"node":"No such recorder"}}}),
                 &logs,
             );
-            response["result"]["structuredContent"]["error"]["data"]["code"]
+            let error = &response["result"]["structuredContent"]["error"];
+            error["data"]["code"]
                 .as_str()
-                .unwrap_or("none")
+                .or_else(|| error["message"].as_str())
+                .unwrap_or_else(|| panic!("missing structured error: {response}"))
                 .to_owned()
         };
     assert_eq!(
@@ -571,9 +573,9 @@ fn real_mcp_pipe_honors_the_recording_opt_in_and_its_live_removal() {
         "allow",
     );
     let allowed = stop_code(&mut input, &mut output);
-    assert_ne!(
-        allowed, "permissionDenied",
-        "the live sidecar gains the opt-in"
+    assert_eq!(
+        allowed, "sessionId is required: no session is active",
+        "the live sidecar gains the opt-in and reaches backend session resolution"
     );
     cli_api_call(
         database,

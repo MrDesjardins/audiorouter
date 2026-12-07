@@ -177,6 +177,7 @@ import { LibraryDragOverlay } from "./libraryDrag";
 import { isEditableShortcutTarget } from "./keyboardTarget";
 import { setupChecklist } from "./setup";
 import { uiIdempotencyKey } from "./idempotency";
+import { ensureMcpObserver } from "./mcpClientEnrollment";
 import { pluginNodeParameterError, processorParameterError, type ProcessorDescriptor } from "./processorCatalog";
 import { mergeSessionInventory, reconcileSessionDraft, sameSessionDraft } from "./sessionInventory";
 import { audioFileMediaProblem } from "./audioFileMedia";
@@ -4719,15 +4720,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   onMcpTunnelConnect={() => {
                     const invoke = window.__TAURI_INTERNALS__?.invoke;
                     if (!invoke) return Promise.reject(new Error(tm("g1.appTunnelOnlyApp")));
-                    const clientId = "audiorouter-chatgpt";
-                    return backend
-                      .listClients()
-                      .then((clients) => {
-                        const current = clients.find((client) => client.clientId === clientId);
-                        return !current || current.revoked
-                          ? backend.authorizeClient(clientId, "observer", uiIdempotencyKey(`authorize-${clientId}`))
-                          : undefined;
-                      })
+                    return ensureMcpObserver(backend, "audiorouter-chatgpt", tm("g3Adv.clientListUnavailable"))
                       .then(() => invoke("mcp_tunnel_connect"))
                       .then(() => undefined);
                   }}
@@ -4740,11 +4733,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                   onExportCoworkPlugin={async () => {
                     const invoke = window.__TAURI_INTERNALS__?.invoke;
                     if (!invoke) throw new Error(tm("g1.appExportPluginDesktop"));
-                    const clientId = "audiorouter-cowork-local";
-                    const clients = await backend.listClients();
-                    const current = clients.find((client) => client.clientId === clientId);
-                    if (!current || current.revoked)
-                      await backend.authorizeClient(clientId, "observer", uiIdempotencyKey(`authorize-${clientId}`));
+                    await ensureMcpObserver(backend, "audiorouter-cowork-local", tm("g3Adv.clientListUnavailable"));
                     const path = await invoke("mcp_export_cowork_plugin");
                     if (typeof path !== "string") throw new Error(tm("g1.appExportPluginNoPath"));
                     return path;

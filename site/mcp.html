@@ -132,12 +132,12 @@ args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--databa
 <div class="heading"><div><div class="eyebrow">5 / First request</div><h2>Ask for a read-only result.</h2></div><p>Confirm the path before you grant write access.</p></div>
 <div class="split">
 <div>
-<p>For a direct local client, click <b>Verify assistant connection</b> after adding AudioRouter to your assistant. Then send this read-only prompt in the assistant’s own window within two minutes. You can also use this prompt to check Cowork or the ChatGPT tunnel:</p>
+<p>After adding AudioRouter to a direct local client, click <b>Verify assistant connection</b> if it’s available. Send this read-only prompt in the assistant’s own window within two minutes of starting the check. You can also send it when verification is unavailable:</p>
 <div class="code-card"><div class="code-title">Read-only first prompt<i></i></div><pre>Use AudioRouter to list my sessions. Do not change anything.</pre></div>
 </div>
 <div>
 <p>For a direct local client, read the result under <b>Verify assistant connection</b> in AudioRouter. It looks for a fresh, successful <code>list_sessions</code> from that exact connection on this window's backend. <b>Check local access</b> only tests the installed command and grant before you ask the assistant.</p>
-<p>For older versions without verification, local Cowork or the ChatGPT tunnel, look for the matching client and a successful <code>list_sessions</code> after your prompt in <b>Recent MCP activity</b>. The activity view is also useful for troubleshooting. It shows tool names and outcomes without audio or argument values.</p>
+<p>If verification is unavailable (an older version, a window using an external backend, local Cowork or the ChatGPT tunnel), look for the matching client and a successful <code>list_sessions</code> after your prompt in <b>Recent MCP activity</b>. This view shows tool names and outcomes without audio or argument values. It helps diagnose the connection but does not prove which backend handled the request.</p>
 </div>
 </div>
 </section>

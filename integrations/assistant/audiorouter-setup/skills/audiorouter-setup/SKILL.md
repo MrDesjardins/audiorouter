@@ -78,10 +78,11 @@ guide instead: explicitly export and import AudioRouter's machine-specific
 plugin, which uses its own `audiorouter-cowork-local` identity. If access was
 revoked, leave it revoked unless the owner deliberately authorizes it again.
 
-After the host reloads, ask the user to start **Verify assistant connection**
-under Settings → AI assistants (MCP) → On this PC, then run `list_sessions`
-within two minutes. Ask them to read the result of the armed check; a local
-preflight or a matching log entry cannot complete it. Report a permission or backend failure
+After the host reloads, if **Verify assistant connection** is available under
+Settings → AI assistants (MCP) → On this PC, ask the user to start it, then run
+`list_sessions` within two minutes. Ask them to read the result of the armed
+check; a local preflight or a matching log entry cannot complete it. If the
+check is unavailable, use the activity fallback below. Report a permission or backend failure
 distinctly from a missing connection. If a cloud host or an unverified host
 cannot launch a local command, say so plainly and offer to guide the same
 setup in the AudioRouter window; do not claim you changed anything there.
@@ -119,10 +120,12 @@ Once a read succeeds, stay read-only until the user asks for a specific change.
 ## First request and troubleshooting
 
 Start any new connection with: "Use AudioRouter to list my sessions. Do not
-change anything." For direct local clients, arm verification before this
+change anything." For direct local clients, arm verification if available before this
 prompt and read its result afterward. Use **Recent MCP activity** for
 diagnostics, or to look for the matching successful read after the prompt on
-older versions without verification, in local Cowork or through the ChatGPT tunnel. See
+older versions without verification, when the window uses an external backend,
+in local Cowork, or through the ChatGPT tunnel. Activity does not prove which
+backend handled a request. See
 <https://audiorouter.org/mcp.html#first-request>.
 
 If the client is configured but its tools aren't visible, check whether the

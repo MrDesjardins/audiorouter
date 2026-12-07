@@ -1019,7 +1019,17 @@ fn bounded_backend_command_interoperates_with_authenticated_pipe_client() {
     // Same Windows user and an enrolled identity, but the client is a
     // different process from the listener. It must not arm a desktop check,
     // and refusing it must not end the listener before the next connection.
-    assert!(audiorouter_transport::desktop_mcp_verification(&pipe_name, &sid, None).is_err());
+    let arm = encode_frame(&json!({"desktopMcpVerification": {"clientId": sid}})).unwrap();
+    let refused = audiorouter_transport::round_trip_with_timeout(
+        &pipe_name,
+        &arm,
+        std::time::Duration::from_secs(2),
+    )
+    .unwrap();
+    assert_eq!(
+        decode_frame::<Value>(&refused).unwrap(),
+        json!({"error": "desktop MCP verification unavailable"})
+    );
     let response: JsonRpcResponse =
         decode_frame(&audiorouter_transport::round_trip(&pipe_name, &frame).unwrap()).unwrap();
     assert!(response.error.is_none());

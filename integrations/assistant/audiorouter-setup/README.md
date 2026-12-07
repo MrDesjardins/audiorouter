@@ -77,14 +77,16 @@ sections below instead.
    variables when it launches MCP, so its connection name and paths must not
    contain `${`.
 5. Reload the assistant's MCP connection or restart the assistant.
-6. In AudioRouter, click **Verify assistant connection**. Within two minutes,
+6. In AudioRouter, click **Verify assistant connection** if available. Within two minutes of starting the check,
    ask the assistant to list your AudioRouter sessions without changing
    anything. Read the result under **Verify assistant connection**; it looks
    for a fresh, successful `list_sessions` from that exact client.
 
-Use **Recent MCP activity** for troubleshooting. On an older version without
-verification, or with local Cowork or the ChatGPT tunnel, look there for the
-matching client and a successful `list_sessions` after your prompt.
+Use **Recent MCP activity** for troubleshooting. If verification is unavailable
+(an older version, a window using an external backend, local Cowork, or the
+ChatGPT tunnel), look there for the matching client and a successful
+`list_sessions` after your prompt. The activity view does not prove which
+backend handled the request.
 
 Per-client guide sections:
 

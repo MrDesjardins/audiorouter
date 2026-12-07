@@ -132,12 +132,12 @@ args = ["mcp", "serve", "--client-id", "&lt;votre nom de connexion&gt;", "--data
 <div class="heading"><div><div class="eyebrow">5 / Première requête</div><h2>Demandez un résultat en lecture seule.</h2></div><p>Confirmez le chemin avant d'accorder l'écriture.</p></div>
 <div class="split">
 <div>
-<p>Après avoir ajouté AudioRouter à un client local, cliquez sur <b>Vérifier la connexion de l'assistant</b>. Envoyez cette demande en lecture seule dans la fenêtre de l’assistant dans les deux minutes. Vous pouvez aussi l’utiliser pour vérifier Cowork ou le tunnel ChatGPT :</p>
+<p>Après avoir ajouté AudioRouter à un client local direct, cliquez sur <b>Vérifier la connexion de l'assistant</b> si le bouton est disponible. Envoyez cette demande en lecture seule dans la fenêtre de l’assistant dans les deux minutes qui suivent. Vous pouvez aussi envoyer la demande si la vérification n’est pas disponible :</p>
 <div class="code-card"><div class="code-title">Première demande en lecture seule<i></i></div><pre>Liste mes sessions avec AudioRouter. Ne change rien.</pre></div>
 </div>
 <div>
 <p>Pour un client local direct, lisez le résultat sous <b>Vérifier la connexion de l'assistant</b> dans AudioRouter. Cette vérification attend un nouvel appel <code>list_sessions</code> réussi, reçu de cette connexion précise par le moteur de cette fenêtre. <b>Vérifier l'accès local</b> teste seulement la commande installée et l’autorisation avant votre demande à l’assistant.</p>
-<p>Pour une ancienne version sans vérification, Cowork local ou le tunnel ChatGPT, cherchez le client correspondant et un appel <code>list_sessions</code> réussi après votre demande dans <b>Activité MCP récente</b>. Cette vue aide aussi au dépannage. Elle affiche les noms d’outils et les résultats, sans audio ni valeurs des arguments.</p>
+<p>Si la vérification n’est pas disponible (ancienne version, fenêtre reliée à un moteur externe, Cowork local ou tunnel ChatGPT), cherchez le client correspondant et un appel <code>list_sessions</code> réussi après votre demande dans <b>Activité MCP récente</b>. Cette vue affiche les noms d’outils et les résultats, sans audio ni valeurs des arguments. Elle aide au dépannage, mais ne confirme pas quel moteur a traité la demande.</p>
 </div>
 </div>
 </section>

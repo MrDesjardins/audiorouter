@@ -75,23 +75,32 @@ action grants Observer only and does not change an existing higher role.
   does not attest the vendor identity, conversation state or ongoing
   connectivity.
 
-For older versions without verification, local Cowork or the ChatGPT tunnel,
-look for a successful `list_sessions` from the matching client after your
-prompt in **Recent MCP activity**. Use the activity view for troubleshooting,
-including when a window uses an external backend and local checks are disabled.
+If verification is unavailable (an older version, a window using an external
+backend, local Cowork, or the ChatGPT tunnel), look for a successful
+`list_sessions` from the matching client after your prompt in **Recent MCP
+activity**. This is a diagnostic, not a receipt from the window's backend.
 
 ## Revoke and roll back
 
 Reauthorizing a client rewrites its role and recording choice. To remove access,
 revoke the connection in Client permissions; the vendor entry remains until you
-delete it in that assistant. There is no config rewrite or migration to undo:
-delete the single server entry you added, or restore the previous AudioRouter
-entry if you updated it.
+delete it in that assistant. Delete the single server entry you added, or restore
+the previous AudioRouter entry if you updated it.
+
+Downgrading the app is a separate operation. Older binaries refuse schema v6.
+Do not launch one against a raw pre-migration backup because the backup may
+contain grants you later revoked. Use the current desktop's recovery flow to
+restore sessions with client grants and recording opt-ins cleared. There is no
+supported in-place downgrade.
 
 ## Troubleshooting
 
 - Missing CLI: repair or update AudioRouter; the entry needs the packaged
   `audiorouter-cli.exe`.
+- CLI stopped connecting after an update: an assistant entry that still points
+  to an older copy of the executable may reject the upgraded database. Replace
+  that entry's executable with the current path in **AI assistants (MCP)**,
+  then restart the assistant or reload the connection.
 - Backend error: confirm the exact connection name is authorized as Observer and
   AudioRouter is running.
 - Timeout: reconnect the app and retry. Only one local preflight runs at a time.

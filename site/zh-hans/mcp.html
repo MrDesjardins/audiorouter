@@ -132,12 +132,12 @@ args = ["mcp", "serve", "--client-id", "&lt;你的连接名称&gt;", "--database
 <div class="heading"><div><div class="eyebrow">5 / 第一次请求</div><h2>请求一个只读结果。</h2></div><p>在授予写权限之前先确认连接。</p></div>
 <div class="split">
 <div>
-<p>将 AudioRouter 添加到本地助手后，点击<b>验证助手连接</b>，然后在两分钟内从助手自己的窗口发送这条只读请求。你也可以用这条请求检查 Cowork 或 ChatGPT 隧道：</p>
+<p>将 AudioRouter 添加到直接连接的本地客户端后，如果<b>验证助手连接</b>可用，请点击它，并在开始验证后的两分钟内从助手自己的窗口发送这条只读请求。即使无法验证，也可以发送这条请求：</p>
 <div class="code-card"><div class="code-title">首次只读请求<i></i></div><pre>请用 AudioRouter 列出我的会话，不要做任何更改。</pre></div>
 </div>
 <div>
 <p>对于直接连接的本地客户端，请在 AudioRouter 的<b>验证助手连接</b>下查看结果。验证要求当前窗口的后端收到来自该确切连接的一次新的、成功的 <code>list_sessions</code> 调用。<b>检查本地访问</b>只是在向助手发出请求前测试已安装的命令和授权。</p>
-<p>如果使用没有验证功能的旧版本、本地 Cowork 或 ChatGPT 隧道，请在<b>最近的 MCP 活动</b>中查找对应的客户端，并确认请求之后有成功的 <code>list_sessions</code> 调用。此视图也可用于排查问题，只显示工具名称和结果，不包含音频和参数值。</p>
+<p>如果无法使用验证功能（例如使用旧版本、当前窗口连接到外部后端、使用本地 Cowork 或 ChatGPT 隧道），请在<b>最近的 MCP 活动</b>中查找对应的客户端，并确认请求之后有成功的 <code>list_sessions</code> 调用。此视图只显示工具名称和结果，不包含音频或参数值。它可以帮助排查问题，但不能确认哪个后端处理了请求。</p>
 </div>
 </div>
 </section>

@@ -101,3 +101,53 @@ hosted check annotations reported only the three known job failures. The
 local harness emitted the existing Vite runner deprecation noted above and
 React Flow attribution notices in the harness; neither was introduced by the
 spacing fix.
+
+### PR #242 review follow-up
+
+The hosted Quality gate and all four Edge shards passed on `a2d7d570a`.
+Address the eight open review threads before the next push:
+
+1. Put enrollment generations through a backed-up v5-to-v6 migration
+   (STATE-07). Use the generation to reject a stale permission update at the
+   owning backend, including a revoke-and-renew between form load and submit
+   (SEC-04, AUTO-10). Reset the exact target on every guided form open.
+2. Keep pipe-backed local preflight off the live writable database, bind UI
+   preflight state to the launch configuration, and reject verification
+   safely when the shell does not own the backend (AUTO-06/13, UI-17).
+3. Reject Claude Code expansion syntax in connection names and point direct
+   local users to the armed verification result in the three site languages
+   and the setup skill (AUTO-13, UC-10).
+
+Verify current v5 upgrade/backup and rollback, stale grant conflict through the
+dispatcher, real Windows CLI/pipe preflight, nonfatal verification rejection,
+guided form and delayed preflight regressions, and site locale validation.
+Run scoped Edge and UI checks, both Rust format/Clippy checks, contract drift
+and docs acceptance. These checks need Windows but no live audio hardware,
+driver changes, assistant account, or vendor conversation. Older binaries
+reject schema v6. Do not launch an older binary against a raw pre-migration
+backup: it may still contain grants since revoked. For app recovery use the
+current desktop's restore flow, which clears client grants and recording
+opt-ins and upgrades the restored database. There is no supported in-place
+downgrade.
+
+Initial integration checks on Windows passed: 555 control, 123 storage,
+5 storage fuzz, 133 CLI/transport, 1 real opt-in shell/CLI preflight, 1,317
+UI unit and 24 targeted Edge tests. Both Rust format and Clippy checks,
+contract drift, UI lint/format/build, and the docs/site verification profile
+passed. Browser checks covered all three themes; no native WebView, vendor
+conversation, or hardware was exercised in this follow-up. The build emitted
+the same runner, chunk-size and React Compiler bundler notices as the
+previous head. Independent re-review identified two compatibility issues:
+protect revocation under journal pressure and preserve the legacy unversioned
+`clients.list` response. The journal now reserves room for active revocations;
+versioned lists are opt-in and permission edits fail closed when the backend
+cannot supply a version. Cowork and ChatGPT setup use the same guarded write.
+Private verification refusals now reply without ending the listener or leaving
+a persistent request waiting. The guides explain the external-backend fallback
+and how to replace a pinned CLI that cannot read the upgraded database.
+
+Final integrated Windows verification: 555 control, 124 storage, 5 storage
+fuzz, 133 CLI/transport, 202 shell, the opt-in real shell/CLI preflight, 1,322
+UI unit and 20 affected Edge tests passed. Rust format checks and workspace and
+shell Clippy, contract drift, UI format/lint/typecheck, and docs/site passed.
+Next: push to PR #242 and verify its hosted Quality gate.
