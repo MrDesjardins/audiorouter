@@ -138,6 +138,7 @@ pub(crate) fn storage_error(error: StorageError) -> ControlError {
             ControlError::CorruptDatabase("database integrity check failed".into())
         }
         StorageError::IdempotencyConflict => ControlError::IdempotencyConflict,
+        StorageError::EnrollmentVersionConflict => ControlError::EnrollmentVersionConflict,
         StorageError::InvalidSession(message)
         | StorageError::InvalidBundle(message)
         | StorageError::InvalidRecording(message)
@@ -289,7 +290,6 @@ impl ControlPlane {
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
             mcp_verification: None,
-            recording_clients: std::collections::HashSet::new(),
             events: EventLog::new(backend_epoch),
             mutation_limiter: MutationRateLimiter::default(),
             operation_outcomes: HashMap::new(),

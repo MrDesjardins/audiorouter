@@ -1537,7 +1537,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                     "clientId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                     "role": { "enum": ["observer", "editor", "operator"] },
                     "revoked": { "type": "boolean" },
-                    "allowRecording": { "type": "boolean" }
+                    "allowRecording": { "type": "boolean" },
+                    "enrollmentVersion": { "type": ["string", "null"], "minLength": 1, "maxLength": audiorouter_storage::MAX_ENROLLMENT_VERSION_BYTES, "description": "Opaque version of this permission row, including when revoked. Pass it unchanged to clients.authorize." }
                 },
                 "required": ["clientId", "role", "revoked", "allowRecording"],
                 "additionalProperties": false

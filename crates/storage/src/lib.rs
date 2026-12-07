@@ -34,6 +34,10 @@ pub const MAX_PENDING_PLAN_RECORDS: usize = 100;
 pub const MAX_CLIENT_ENROLLMENTS: usize = 256;
 /// `control_settings` key prefix of a client's recording opt-in.
 const CLIENT_RECORDING_KEY_PREFIX: &str = "clientRecording:";
+const CLIENT_ACCESS_SELECT: &str =
+    "SELECT client_id, role, revoked, generation, control_settings.value
+    FROM client_enrollments LEFT JOIN client_enrollment_generations USING (client_id)
+    LEFT JOIN control_settings ON control_settings.key = ?1 || client_id";
 /// Maximum number of recent idempotency outcomes retained by SQLite. A graph
 /// edit writes two rows (the edit outcome and its commit), so this holds 16,384
 /// edits in the 24-hour API-07 window. Every commit counts the rows, so the
@@ -84,6 +88,7 @@ pub enum StorageError {
     InvalidAudioMedia(String),
     InvalidPluginState(String),
     InvalidEnrollment(String),
+    EnrollmentVersionConflict,
     InvalidPlan(String),
     InvalidJournal(String),
     JournalLimitReached,
@@ -123,7 +128,24 @@ pub const MAX_REQUEST_HASH_BYTES: usize = 128;
 pub const MAX_SESSION_LIST_ITEMS: usize = 500;
 /// Highest schema migration this binary knows how to apply. Newer databases
 /// must be opened by a newer binary rather than silently written by this one.
-pub const MAX_SCHEMA_VERSION: i64 = 5;
+pub const MAX_SCHEMA_VERSION: i64 = 6;
+pub const MAX_ENROLLMENT_VERSION_BYTES: usize = 64;
+
+/// A precondition on the enrollment row, including a revoked row.
+#[derive(Clone, Copy)]
+pub enum EnrollmentExpectation<'a> {
+    Unconditional,
+    Absent,
+    Version(&'a str),
+}
+
+pub struct ClientAccessRecord {
+    pub client_id: String,
+    pub role: String,
+    pub revoked: bool,
+    pub allow_recording: bool,
+    pub enrollment_version: Option<String>,
+}
 /// One extra row is permitted so callers can detect a full page.
 pub const MAX_SESSION_HISTORY_ITEMS: usize = 101;
 /// Maximum number of directory entries inspected by recovery retention.
@@ -1296,6 +1318,7 @@ impl Storage {
     pub fn prepare_desktop_restore(&self) -> Result<(), StorageError> {
         let transaction = self.write_transaction()?;
         transaction.execute_batch("DELETE FROM client_enrollments;
+            DELETE FROM control_settings WHERE key GLOB 'clientRecording:*';
             DELETE FROM graph_plans; DELETE FROM startup_plans; DELETE FROM virtual_device_plans;
             INSERT INTO control_settings(key,value) VALUES('privacyMute','true') ON CONFLICT(key) DO UPDATE SET value='true';
             INSERT INTO control_settings(key,value) VALUES('startupEnabled','false') ON CONFLICT(key) DO UPDATE SET value='false';
@@ -1742,22 +1765,6 @@ impl Storage {
                  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                  revoked_at TEXT
              );
-             CREATE TABLE IF NOT EXISTS client_enrollment_generations (
-                 client_id TEXT PRIMARY KEY REFERENCES client_enrollments(client_id) ON DELETE CASCADE,
-                 generation TEXT NOT NULL
-             );
-             CREATE TRIGGER IF NOT EXISTS client_enrollment_generation_on_insert
-             AFTER INSERT ON client_enrollments BEGIN
-                 INSERT INTO client_enrollment_generations(client_id, generation)
-                 VALUES (NEW.client_id, lower(hex(randomblob(16))))
-                 ON CONFLICT(client_id) DO UPDATE SET generation=excluded.generation;
-             END;
-             CREATE TRIGGER IF NOT EXISTS client_enrollment_generation_on_update
-             AFTER UPDATE ON client_enrollments BEGIN
-                 INSERT INTO client_enrollment_generations(client_id, generation)
-                 VALUES (NEW.client_id, lower(hex(randomblob(16))))
-                 ON CONFLICT(client_id) DO UPDATE SET generation=excluded.generation;
-             END;
              CREATE TABLE IF NOT EXISTS recordings (
                  id TEXT PRIMARY KEY,
                  session_id TEXT NOT NULL,
@@ -1896,6 +1903,39 @@ impl Storage {
             "INSERT OR IGNORE INTO schema_migrations(version) VALUES (5)",
             [],
         )?;
+        // Some development builds created the generation table at v5. Keep
+        // their existing tokens and backfill all missing rows, including revoked
+        // clients. DDL, backfill, and schema marker commit together.
+        let version: i64 =
+            self.connection
+                .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                    row.get(0)
+                })?;
+        if version < 6 {
+            let migration = self.write_transaction()?;
+            migration.execute_batch(
+                "CREATE TABLE IF NOT EXISTS client_enrollment_generations (
+                     client_id TEXT PRIMARY KEY REFERENCES client_enrollments(client_id) ON DELETE CASCADE,
+                     generation TEXT NOT NULL
+                 );
+                 CREATE TRIGGER IF NOT EXISTS client_enrollment_generation_on_insert
+                 AFTER INSERT ON client_enrollments BEGIN
+                     INSERT INTO client_enrollment_generations(client_id, generation)
+                     VALUES (NEW.client_id, lower(hex(randomblob(16))))
+                     ON CONFLICT(client_id) DO UPDATE SET generation=excluded.generation;
+                 END;
+                 CREATE TRIGGER IF NOT EXISTS client_enrollment_generation_on_update
+                 AFTER UPDATE ON client_enrollments BEGIN
+                     INSERT INTO client_enrollment_generations(client_id, generation)
+                     VALUES (NEW.client_id, lower(hex(randomblob(16))))
+                     ON CONFLICT(client_id) DO UPDATE SET generation=excluded.generation;
+                 END;
+                 INSERT OR IGNORE INTO client_enrollment_generations(client_id, generation)
+                     SELECT client_id, lower(hex(randomblob(16))) FROM client_enrollments;
+                 INSERT OR IGNORE INTO schema_migrations(version) VALUES (6);",
+            )?;
+            migration.commit()?;
+        }
         self.connection.execute(
             "DELETE FROM audio_media WHERE expires_at IS NOT NULL AND expires_at <= unixepoch()",
             [],
@@ -4281,24 +4321,53 @@ impl Storage {
     pub fn save_client_enrollment(&self, client_id: &str, role: &str) -> Result<(), StorageError> {
         validate_client_id(client_id)?;
         validate_client_role(role)?;
-        let exists: bool = self.connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM client_enrollments WHERE client_id = ?1)",
-            params![client_id],
-            |row| row.get(0),
+        let transaction = self.write_transaction()?;
+        Self::write_client_enrollment(
+            &transaction,
+            client_id,
+            role,
+            EnrollmentExpectation::Unconditional,
         )?;
-        if !exists {
-            let count: usize = self.connection.query_row(
-                "SELECT COUNT(*) FROM client_enrollments",
-                [],
+        transaction.commit()?;
+        Ok(())
+    }
+
+    fn write_client_enrollment(
+        connection: &Connection,
+        client_id: &str,
+        role: &str,
+        expected: EnrollmentExpectation<'_>,
+    ) -> Result<(), StorageError> {
+        let existing: Option<Option<String>> = connection
+            .query_row(
+                "SELECT generation FROM client_enrollments
+             LEFT JOIN client_enrollment_generations USING (client_id) WHERE client_id = ?1",
+                params![client_id],
                 |row| row.get(0),
-            )?;
+            )
+            .optional()?;
+        let matches = match expected {
+            EnrollmentExpectation::Unconditional => true,
+            EnrollmentExpectation::Absent => existing.is_none(),
+            EnrollmentExpectation::Version(version) => {
+                existing.as_ref().and_then(|value| value.as_deref()) == Some(version)
+            }
+        };
+        if !matches {
+            return Err(StorageError::EnrollmentVersionConflict);
+        }
+        if existing.is_none() {
+            let count: usize =
+                connection.query_row("SELECT COUNT(*) FROM client_enrollments", [], |row| {
+                    row.get(0)
+                })?;
             if count >= MAX_CLIENT_ENROLLMENTS {
                 return Err(StorageError::InvalidEnrollment(
                     "client enrollment limit reached".into(),
                 ));
             }
         }
-        self.connection.execute(
+        connection.execute(
             "INSERT INTO client_enrollments(client_id, role, revoked, revoked_at)
              VALUES (?1, ?2, 0, NULL)
              ON CONFLICT(client_id) DO UPDATE SET role=excluded.role, revoked=0, revoked_at=NULL",
@@ -4309,11 +4378,98 @@ impl Storage {
 
     pub fn revoke_client_enrollment(&self, client_id: &str) -> Result<bool, StorageError> {
         validate_client_id(client_id)?;
-        Ok(self.connection.execute(
+        let transaction = self.write_transaction()?;
+        let changed = Self::write_client_revocation(&transaction, client_id)?;
+        transaction.commit()?;
+        Ok(changed)
+    }
+
+    fn write_client_revocation(
+        connection: &Connection,
+        client_id: &str,
+    ) -> Result<bool, StorageError> {
+        let changed = connection.execute(
             "UPDATE client_enrollments SET revoked=1, revoked_at=CURRENT_TIMESTAMP
              WHERE client_id = ?1 AND revoked = 0",
             params![client_id],
-        )? == 1)
+        )? == 1;
+        // Clear an old opt-in even if the client was already revoked.
+        Self::write_client_recording_allowed(connection, client_id, false)?;
+        Ok(changed)
+    }
+
+    /// Apply a permissions submission and record its reply under one write lock.
+    /// A replay is checked before the precondition and never repeats the write.
+    pub fn authorize_client_enrollment(
+        &self,
+        client_id: &str,
+        role: &str,
+        allow_recording: bool,
+        expected: EnrollmentExpectation<'_>,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<(serde_json::Value, bool), StorageError> {
+        validate_client_role(role)?;
+        if let EnrollmentExpectation::Version(version) = expected {
+            if version.is_empty() || version.len() > MAX_ENROLLMENT_VERSION_BYTES {
+                return Err(StorageError::InvalidEnrollment(
+                    "invalid enrollment version".into(),
+                ));
+            }
+        }
+        self.commit_client_permission(client_id, key, request_hash, "clients.authorize", |connection| {
+            Self::write_client_enrollment(connection, client_id, role, expected)?;
+            Self::write_client_recording_allowed(connection, client_id, allow_recording)?;
+            Ok(serde_json::json!({"clientId": client_id, "role": role, "revoked": false, "allowRecording": allow_recording}))
+        })
+    }
+
+    pub fn revoke_client_enrollment_once(
+        &self,
+        client_id: &str,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<(serde_json::Value, bool), StorageError> {
+        self.commit_client_permission(
+            client_id,
+            key,
+            request_hash,
+            "clients.revoke",
+            |connection| {
+                let changed = Self::write_client_revocation(connection, client_id)?;
+                Ok(serde_json::json!({"clientId": client_id, "revoked": true, "changed": changed}))
+            },
+        )
+    }
+
+    /// The boolean indicates a fresh commit rather than an idempotent replay.
+    fn commit_client_permission(
+        &self,
+        client_id: &str,
+        key: &str,
+        request_hash: &str,
+        operation: &str,
+        write: impl FnOnce(&Connection) -> Result<serde_json::Value, StorageError>,
+    ) -> Result<(serde_json::Value, bool), StorageError> {
+        validate_client_id(client_id)?;
+        validate_idempotency_key(key)?;
+        validate_request_hash(request_hash)?;
+        let transaction = self.write_transaction()?;
+        Self::delete_expired_journal(&transaction)?;
+        if let Some(result) = Self::query_journal_result_checked(&transaction, key, request_hash)? {
+            return Ok((serde_json::from_str(&result)?, false));
+        }
+        let result = write(&transaction)?;
+        Self::check_journal_capacity(&transaction, key)?;
+        let encoded = serde_json::to_string(&result)?;
+        validate_journal_fields(operation, &encoded, 0)?;
+        transaction.execute(
+            "INSERT INTO operation_journal(idempotency_key, operation, result, committed_revision, request_hash)
+             VALUES (?1, ?2, ?3, 0, ?4)",
+            params![key, operation, encoded, request_hash],
+        )?;
+        transaction.commit()?;
+        Ok((result, true))
     }
 
     pub fn load_client_enrollment(
@@ -4385,26 +4541,64 @@ impl Storage {
     }
 
     pub fn list_client_enrollments(&self) -> Result<Vec<(String, String, bool)>, StorageError> {
-        let mut statement = self.connection.prepare(
-            "SELECT client_id, role, revoked FROM client_enrollments
-             ORDER BY client_id ASC LIMIT ?1",
-        )?;
-        let records: Vec<(String, String, bool)> = statement
-            .query_map([MAX_CLIENT_ENROLLMENTS + 1], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get::<_, i64>(2)? != 0))
-            })?
-            .collect::<Result<_, _>>()
-            .map_err(StorageError::Sql)?;
-        if records.len() > MAX_CLIENT_ENROLLMENTS {
-            return Err(StorageError::InvalidEnrollment(
-                "client enrollment inventory exceeds limit".into(),
-            ));
-        }
-        for (client_id, role, _) in &records {
-            validate_client_id(client_id.as_str())?;
-            validate_client_role(role.as_str())?;
+        Ok(self
+            .list_client_access_records()?
+            .into_iter()
+            .map(|record| (record.client_id, record.role, record.revoked))
+            .collect())
+    }
+
+    /// Permissions and their version must be read from the same snapshot.
+    pub fn list_client_access_records(&self) -> Result<Vec<ClientAccessRecord>, StorageError> {
+        let mut statement = self.connection.prepare(&format!(
+            "{CLIENT_ACCESS_SELECT} ORDER BY client_id ASC LIMIT ?2"
+        ))?;
+        let mut rows = statement.query(params![
+            CLIENT_RECORDING_KEY_PREFIX,
+            MAX_CLIENT_ENROLLMENTS + 1
+        ])?;
+        let mut records = Vec::new();
+        while let Some(row) = rows.next()? {
+            if records.len() >= MAX_CLIENT_ENROLLMENTS {
+                return Err(StorageError::InvalidEnrollment(
+                    "client enrollment inventory exceeds limit".into(),
+                ));
+            }
+            records.push(Self::decode_client_access_record(row)?);
         }
         Ok(records)
+    }
+
+    pub fn load_client_access_record(
+        &self,
+        client_id: &str,
+    ) -> Result<Option<ClientAccessRecord>, StorageError> {
+        validate_client_id(client_id)?;
+        let mut statement = self
+            .connection
+            .prepare_cached(&format!("{CLIENT_ACCESS_SELECT} WHERE client_id = ?2"))?;
+        let mut rows = statement.query(params![CLIENT_RECORDING_KEY_PREFIX, client_id])?;
+        rows.next()?
+            .map(Self::decode_client_access_record)
+            .transpose()
+    }
+
+    fn decode_client_access_record(
+        row: &rusqlite::Row<'_>,
+    ) -> Result<ClientAccessRecord, StorageError> {
+        let client_id: String = row.get(0)?;
+        let role: String = row.get(1)?;
+        let revoked = row.get::<_, i64>(2)? != 0;
+        let allowed: Option<String> = row.get(4)?;
+        validate_client_id(&client_id)?;
+        validate_client_role(&role)?;
+        Ok(ClientAccessRecord {
+            client_id,
+            role,
+            revoked,
+            allow_recording: !revoked && Self::decode_client_recording_allowed(allowed.as_deref())?,
+            enrollment_version: row.get(3)?,
+        })
     }
 
     /// The window's per-client opt-in that lets an enrolled assistant start,
@@ -4417,16 +4611,31 @@ impl Storage {
         allowed: bool,
     ) -> Result<(), StorageError> {
         validate_client_id(client_id)?;
+        let transaction = self.write_transaction()?;
+        Self::write_client_recording_allowed(&transaction, client_id, allowed)?;
+        // Even a direct settings write invalidates a previous permissions form.
+        transaction.execute(
+            "UPDATE client_enrollments SET role = role WHERE client_id = ?1",
+            params![client_id],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    fn write_client_recording_allowed(
+        connection: &Connection,
+        client_id: &str,
+        allowed: bool,
+    ) -> Result<(), StorageError> {
         let key = format!("{CLIENT_RECORDING_KEY_PREFIX}{client_id}");
         if allowed {
-            self.connection.execute(
+            connection.execute(
                 "INSERT INTO control_settings(key, value) VALUES (?1, 'true')
                  ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 params![key],
             )?;
         } else {
-            self.connection
-                .execute("DELETE FROM control_settings WHERE key = ?1", params![key])?;
+            connection.execute("DELETE FROM control_settings WHERE key = ?1", params![key])?;
         }
         Ok(())
     }
@@ -4442,7 +4651,11 @@ impl Storage {
                 |row| row.get::<_, String>(0),
             )
             .optional()?;
-        match value.as_deref() {
+        Self::decode_client_recording_allowed(value.as_deref())
+    }
+
+    fn decode_client_recording_allowed(value: Option<&str>) -> Result<bool, StorageError> {
+        match value {
             None => Ok(false),
             Some("true") => Ok(true),
             Some(_) => Err(StorageError::CorruptDatabase(
@@ -4551,8 +4764,15 @@ impl Storage {
         validate_idempotency_key(key)?;
         validate_request_hash(request_hash)?;
         self.prune_expired_journal()?;
-        let row: Option<(String, String, i64, String)> = self
-            .connection
+        Self::query_journal_result_checked(&self.connection, key, request_hash)
+    }
+
+    fn query_journal_result_checked(
+        connection: &Connection,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<Option<String>, StorageError> {
+        let row: Option<(String, String, i64, String)> = connection
             .query_row(
                 "SELECT operation, result, committed_revision, request_hash
                  FROM operation_journal WHERE idempotency_key = ?1",
@@ -4575,7 +4795,11 @@ impl Storage {
     }
 
     fn prune_expired_journal(&self) -> Result<(), StorageError> {
-        self.connection.execute(
+        Self::delete_expired_journal(&self.connection)
+    }
+
+    fn delete_expired_journal(connection: &Connection) -> Result<(), StorageError> {
+        connection.execute(
             "DELETE FROM operation_journal
              WHERE created_at < datetime('now', ?1)",
             params![format!("-{} seconds", IDEMPOTENCY_RETENTION_SECONDS)],
@@ -4584,7 +4808,11 @@ impl Storage {
     }
 
     fn ensure_journal_capacity(&self, key: &str) -> Result<(), StorageError> {
-        let exists: bool = self.connection.query_row(
+        Self::check_journal_capacity(&self.connection, key)
+    }
+
+    fn check_journal_capacity(connection: &Connection, key: &str) -> Result<(), StorageError> {
+        let exists: bool = connection.query_row(
             "SELECT EXISTS(SELECT 1 FROM operation_journal WHERE idempotency_key = ?1)",
             params![key],
             |row| row.get(0),
@@ -4593,10 +4821,9 @@ impl Storage {
             return Ok(());
         }
         let count: usize =
-            self.connection
-                .query_row("SELECT COUNT(*) FROM operation_journal", [], |row| {
-                    row.get(0)
-                })?;
+            connection.query_row("SELECT COUNT(*) FROM operation_journal", [], |row| {
+                row.get(0)
+            })?;
         if count >= journal_capacity() {
             return Err(StorageError::JournalLimitReached);
         }
@@ -7759,8 +7986,8 @@ mod tests {
 
     /// STATE-07: a version 4 database upgrades to version 5 through the
     /// versioned path (integrity check + pre-migration backup), keeps its
-    /// legacy recovery rows, and gains the node-checkpoint table. The backup is
-    /// the true before image, and an older build refuses a version 5 file.
+    /// legacy recovery rows, and gains the node-checkpoint table even when
+    /// upgrading directly to the latest schema. The backup is the before image.
     #[test]
     fn version_four_database_upgrades_to_node_checkpoint_namespace() {
         let directory = std::env::temp_dir().join(format!(
@@ -7819,8 +8046,9 @@ mod tests {
         let (ids, _) = storage.list_any_recording_checkpoint_ids(None, 10).unwrap();
         assert!(ids.contains(&"rec:legacy".to_owned()));
         // The pre-migration backup is the untouched version 4 before image.
-        let backup = Storage::recovery_backup_directory(&database)
-            .join("audiorouter-pre-migration-0004-to-0005.sqlite");
+        let backup = Storage::recovery_backup_directory(&database).join(format!(
+            "audiorouter-pre-migration-0004-to-{MAX_SCHEMA_VERSION:04}.sqlite"
+        ));
         assert!(
             backup.exists(),
             "a v4 upgrade must keep a pre-migration backup"
@@ -7847,6 +8075,135 @@ mod tests {
         std::fs::remove_dir(Storage::recovery_backup_directory(&database)).unwrap();
         std::fs::remove_file(&database).unwrap();
         std::fs::remove_dir(directory).unwrap();
+    }
+
+    #[test]
+    fn version_five_enrollments_upgrade_with_a_restorable_before_image() {
+        let directory = std::env::temp_dir().join(format!(
+            "audiorouter-v5-enrollment-upgrade-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&directory).unwrap();
+        let database = directory.join("state.sqlite");
+        // The v5 application tables used by this migration, without any v6
+        // table or triggers. Keep the old writer open to include WAL contents
+        // that haven't reached the main file in the backup.
+        let old = Connection::open(&database).unwrap();
+        old.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA wal_autocheckpoint = 0;
+             CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+             INSERT INTO schema_migrations(version) VALUES(1), (2), (3), (4), (5);
+             CREATE TABLE sessions(id TEXT PRIMARY KEY, revision INTEGER NOT NULL, document TEXT NOT NULL);
+             CREATE TABLE control_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             CREATE TABLE client_enrollments(
+                 client_id TEXT PRIMARY KEY,
+                 role TEXT NOT NULL CHECK(role IN ('observer', 'editor', 'operator')),
+                 revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0, 1)),
+                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                 revoked_at TEXT
+             );
+             INSERT INTO client_enrollments(client_id, role, revoked, revoked_at)
+                 VALUES('active', 'operator', 0, NULL), ('revoked', 'editor', 1, '2026-12-01 10:00:00');
+             INSERT INTO control_settings VALUES('clientRecording:active', 'true');",
+        ).unwrap();
+        let version = |connection: &Connection| {
+            connection
+                .query_row::<i64, _, _>("SELECT MAX(version) FROM schema_migrations", [], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+        };
+        assert_eq!(version(&old), 5);
+        let upgraded = Storage::open(&database).unwrap();
+        assert_eq!(version(&upgraded.connection), 6);
+        let rows = upgraded.list_client_access_records().unwrap();
+        assert!(rows.iter().all(|row| row
+            .enrollment_version
+            .as_ref()
+            .is_some_and(|token| token.len() == 32)));
+        assert_ne!(rows[0].enrollment_version, rows[1].enrollment_version);
+        assert_eq!(
+            (
+                &rows[0].client_id[..],
+                &rows[0].role[..],
+                rows[0].revoked,
+                rows[0].allow_recording
+            ),
+            ("active", "operator", false, true)
+        );
+        assert_eq!(
+            (
+                &rows[1].client_id[..],
+                &rows[1].role[..],
+                rows[1].revoked,
+                rows[1].allow_recording
+            ),
+            ("revoked", "editor", true, false)
+        );
+
+        // The migration backfill is one-time, and the backup keeps the old
+        // version even after later edits and a reopen of the upgraded database.
+        let backup_dir = Storage::recovery_backup_directory(&database);
+        let backup = backup_dir.join("audiorouter-pre-migration-0005-to-0006.sqlite");
+        let backup_bytes = std::fs::read(&backup).unwrap();
+        upgraded.revoke_client_enrollment("active").unwrap();
+        drop(upgraded);
+        drop(old);
+        let reopened = Storage::open(&database).unwrap();
+        assert_eq!(
+            reopened
+                .load_client_access_record("revoked")
+                .unwrap()
+                .unwrap()
+                .enrollment_version,
+            rows[1].enrollment_version
+        );
+        assert_eq!(std::fs::read(&backup).unwrap(), backup_bytes);
+
+        let rollback = directory.join("rollback.sqlite");
+        Storage::validate_recovery_backup(&backup).unwrap();
+        Storage::restore_backup(&backup, &rollback).unwrap();
+        let previous = Connection::open(&rollback).unwrap();
+        assert_eq!(version(&previous), 5);
+        let generation_objects: usize = previous.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'client_enrollment_generation%'", [], |row| row.get(0)
+        ).unwrap();
+        assert_eq!(generation_objects, 0);
+        assert_eq!(
+            Storage::read_client_enrollment(&rollback, "active").unwrap(),
+            Some(("operator".into(), false))
+        );
+        assert_eq!(
+            Storage::read_client_enrollment(&rollback, "revoked").unwrap(),
+            Some(("editor".into(), true))
+        );
+        let recording: String = previous
+            .query_row(
+                "SELECT value FROM control_settings WHERE key = 'clientRecording:active'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(recording, "true");
+        drop(previous);
+        drop(reopened);
+        // Explicit desktop recovery is deliberately different from a raw
+        // downgrade copy: it clears old grants and starts capture muted.
+        let recovered = Storage::open(&rollback).unwrap();
+        recovered.prepare_desktop_restore().unwrap();
+        assert!(recovered.list_client_access_records().unwrap().is_empty());
+        assert!(recovered.load_privacy_mute().unwrap());
+        recovered
+            .save_client_enrollment("active", "observer")
+            .unwrap();
+        assert!(!recovered.load_client_recording_allowed("active").unwrap());
+        drop(recovered);
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     /// 2026-10-07 review P1-3: commits run on the audio service thread, and a
@@ -8383,6 +8740,44 @@ mod tests {
             storage.load_client_enrollment("client").unwrap(),
             Some(("observer".into(), false))
         );
+    }
+
+    #[test]
+    fn a_failed_permission_journal_does_not_change_the_grant_or_version() {
+        let storage = Storage::open_memory().unwrap();
+        storage
+            .save_client_enrollment("client", "observer")
+            .unwrap();
+        let before = storage
+            .load_client_access_record("client")
+            .unwrap()
+            .unwrap();
+        storage
+            .connection
+            .execute_batch(
+                "CREATE TRIGGER reject_permission_journal BEFORE INSERT ON operation_journal
+             BEGIN SELECT RAISE(ABORT, 'test journal failure'); END;",
+            )
+            .unwrap();
+        let expected =
+            EnrollmentExpectation::Version(before.enrollment_version.as_deref().unwrap());
+        assert!(matches!(
+            storage.authorize_client_enrollment("client", "operator", true, expected, "grant", ""),
+            Err(StorageError::Sql(_))
+        ));
+        assert!(matches!(
+            storage.revoke_client_enrollment_once("client", "revoke", ""),
+            Err(StorageError::Sql(_))
+        ));
+        let after = storage
+            .load_client_access_record("client")
+            .unwrap()
+            .unwrap();
+        assert_eq!(after.role, "observer");
+        assert!(!after.revoked && !after.allow_recording);
+        assert_eq!(after.enrollment_version, before.enrollment_version);
+        assert!(storage.operation_status("grant").unwrap().is_none());
+        assert!(storage.operation_status("revoke").unwrap().is_none());
     }
 
     #[test]

@@ -340,6 +340,7 @@ pub(crate) fn method_input_schema(name: &str) -> Value {
                 "clientId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                 "role": { "enum": ["observer", "editor", "operator"] },
                 "allowRecording": { "type": "boolean", "description": "Also let this client start, stop, rename and tag recordings (default false). Each authorization sets it again; revoking clears it." },
+                "expectedEnrollmentVersion": { "type": ["string", "null"], "minLength": 1, "maxLength": audiorouter_storage::MAX_ENROLLMENT_VERSION_BYTES, "description": "Set to the enrollmentVersion from clients.list to apply only to that version, or null to apply only when no enrollment exists (a revoked row still exists). Omit for unconditional authorization. A stale version returns revisionConflict." },
                 "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": audiorouter_storage::MAX_IDEMPOTENCY_KEY_BYTES }
             }),
             &["clientId", "role", "idempotencyKey"],

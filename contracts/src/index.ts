@@ -1852,6 +1852,7 @@ export type MethodParams = {
     clientId: string;
     role: "observer" | "editor" | "operator";
     allowRecording?: boolean;
+    expectedEnrollmentVersion?: string | null;
     idempotencyKey: string;
   };
   "clients.revoke": { clientId: string; idempotencyKey: string };
@@ -2114,7 +2115,13 @@ export type MethodResult = {
   "diagnostics.setVerbose": VerboseDiagnosticsStatus;
   "system.quit": SystemQuitResult;
   "system.osTransition": OsTransitionResult;
-  "clients.list": Array<{ clientId: string; role: string; revoked: boolean; allowRecording: boolean }>;
+  "clients.list": Array<{
+    clientId: string;
+    role: string;
+    revoked: boolean;
+    allowRecording: boolean;
+    enrollmentVersion?: string | null;
+  }>;
   "clients.authorize": ClientAuthorizeResult;
   "clients.revoke": ClientRevokeResult;
   "operations.get": OperationCompleted | OperationUnknown;

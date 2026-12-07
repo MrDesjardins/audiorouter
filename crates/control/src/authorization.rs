@@ -1,6 +1,20 @@
 //! Client grants, enrollment, request validation and mutation rate limits.
 
 use super::*;
+use audiorouter_storage::{EnrollmentExpectation, MAX_ENROLLMENT_VERSION_BYTES};
+
+pub(crate) struct MemoryEnrollment {
+    role: ClientRole,
+    revoked: bool,
+    allow_recording: bool,
+    version: String,
+}
+
+fn next_memory_enrollment_version() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!("memory-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
 
 #[derive(Debug)]
 pub(crate) struct MutationBucket {
@@ -346,7 +360,13 @@ pub(crate) fn validate_method_params(
         "system.quit" => &["idempotencyKey"],
         "system.osTransition" => &["transition", "idempotencyKey"],
         "system.checkSetup" => &["sessionId"],
-        "clients.authorize" => &["clientId", "role", "allowRecording", "idempotencyKey"],
+        "clients.authorize" => &[
+            "clientId",
+            "role",
+            "allowRecording",
+            "expectedEnrollmentVersion",
+            "idempotencyKey",
+        ],
         "clients.revoke" => &["clientId", "idempotencyKey"],
         "operations.get" => &["operationId"],
         "operations.cancel" => &["operationId", "idempotencyKey"],
@@ -620,27 +640,78 @@ impl ControlPlane {
         role: ClientRole,
     ) -> Result<(), ControlError> {
         let client_id = client_id.into();
+        Self::validate_enrollment_client_id(&client_id)?;
+        if let Some(storage) = &self.storage {
+            storage
+                .save_client_enrollment(&client_id, role_name(role))
+                .map_err(storage_error)?;
+            // Retain the local identity marker used by revision notes.
+            self.enrollments.insert(
+                client_id.clone(),
+                MemoryEnrollment {
+                    role,
+                    revoked: false,
+                    allow_recording: false,
+                    version: next_memory_enrollment_version(),
+                },
+            );
+        } else {
+            let allow_recording = self.client_recording_allowed(&client_id)?;
+            self.enroll_memory_client(
+                &client_id,
+                role,
+                allow_recording,
+                EnrollmentExpectation::Unconditional,
+            )?;
+        }
+        self.invalidate_mcp_verification(&client_id);
+        Ok(())
+    }
+
+    fn validate_enrollment_client_id(client_id: &str) -> Result<(), ControlError> {
         if client_id.is_empty() {
             return Err(ControlError::InvalidRequest("client_id is required".into()));
         }
         if client_id.len() > audiorouter_domain::MAX_ENTITY_ID_BYTES {
             return Err(ControlError::InvalidRequest("client_id is too long".into()));
         }
-        if self.storage.is_none()
-            && !self.enrollments.contains_key(&client_id)
+        Ok(())
+    }
+
+    fn enroll_memory_client(
+        &mut self,
+        client_id: &str,
+        role: ClientRole,
+        allow_recording: bool,
+        expected: EnrollmentExpectation<'_>,
+    ) -> Result<(), ControlError> {
+        let current = self.enrollments.get(client_id);
+        let matches = match expected {
+            EnrollmentExpectation::Unconditional => true,
+            EnrollmentExpectation::Absent => current.is_none(),
+            EnrollmentExpectation::Version(version) => {
+                current.is_some_and(|entry| entry.version == version)
+            }
+        };
+        if !matches {
+            return Err(ControlError::EnrollmentVersionConflict);
+        }
+        if current.is_none()
             && self.enrollments.len() >= audiorouter_storage::MAX_CLIENT_ENROLLMENTS
         {
             return Err(ControlError::InvalidRequest(
                 "client enrollment limit reached".into(),
             ));
         }
-        if let Some(storage) = &self.storage {
-            storage
-                .save_client_enrollment(&client_id, role_name(role))
-                .map_err(storage_error)?;
-        }
-        self.invalidate_mcp_verification(&client_id);
-        self.enrollments.insert(client_id, (role, false));
+        self.enrollments.insert(
+            client_id.to_owned(),
+            MemoryEnrollment {
+                role,
+                revoked: false,
+                allow_recording,
+                version: next_memory_enrollment_version(),
+            },
+        );
         Ok(())
     }
 
@@ -653,31 +724,44 @@ impl ControlPlane {
                 .revoke_client_enrollment(client_id)
                 .map_err(storage_error)?
         } else {
-            self.enrollments
-                .get_mut(client_id)
-                .map(|entry| {
-                    let changed = !entry.1;
-                    entry.1 = true;
-                    changed
-                })
-                .unwrap_or(false)
+            self.enrollments.get_mut(client_id).is_some_and(|entry| {
+                let changed = !entry.revoked;
+                if changed {
+                    entry.version = next_memory_enrollment_version();
+                }
+                entry.revoked = true;
+                entry.allow_recording = false;
+                changed
+            })
         };
         self.invalidate_mcp_verification(client_id);
-        if let Some(entry) = self.enrollments.get_mut(client_id) {
-            entry.1 = true;
-        }
-        // A revoked client keeps no opt-in: authorizing it again starts from
-        // "may not record".
-        self.set_client_recording_allowed(client_id, false)?;
         Ok(changed)
     }
 
     pub fn grant_for_client(&self, client_id: &str) -> Result<Option<ClientGrant>, ControlError> {
-        let Some((role, false)) = self.client_enrollment(client_id)? else {
+        let (enrollment, allow_recording) = match &self.storage {
+            Some(storage) => {
+                let Some(entry) = storage
+                    .load_client_access_record(client_id)
+                    .map_err(storage_error)?
+                else {
+                    return Ok(None);
+                };
+                (
+                    role_from_name(&entry.role).map(|role| (role, entry.revoked)),
+                    entry.allow_recording,
+                )
+            }
+            None => (
+                self.client_enrollment(client_id)?,
+                self.client_recording_allowed(client_id)?,
+            ),
+        };
+        let Some((role, false)) = enrollment else {
             return Ok(None);
         };
         let mut grant = ClientGrant::for_role(role);
-        if self.client_recording_allowed(client_id)? {
+        if allow_recording {
             grant.scopes.insert(PermissionScope::Record);
         }
         Ok(Some(grant))
@@ -687,13 +771,15 @@ impl ControlPlane {
         &self,
         client_id: &str,
     ) -> Result<Option<(ClientRole, bool)>, ControlError> {
-        let enrollment = self.enrollments.get(client_id).copied();
         Ok(match &self.storage {
             Some(storage) => storage
                 .load_client_enrollment(client_id)
                 .map_err(storage_error)?
                 .and_then(|(role, revoked)| role_from_name(&role).map(|role| (role, revoked))),
-            None => enrollment,
+            None => self
+                .enrollments
+                .get(client_id)
+                .map(|entry| (entry.role, entry.revoked)),
         })
     }
 
@@ -705,54 +791,50 @@ impl ControlPlane {
             Some(storage) => storage
                 .load_client_recording_allowed(client_id)
                 .map_err(storage_error),
-            None => Ok(self.recording_clients.contains(client_id)),
+            None => Ok(self
+                .enrollments
+                .get(client_id)
+                .is_some_and(|entry| entry.allow_recording)),
         }
-    }
-
-    fn set_client_recording_allowed(
-        &mut self,
-        client_id: &str,
-        allowed: bool,
-    ) -> Result<(), ControlError> {
-        if let Some(storage) = &self.storage {
-            storage
-                .save_client_recording_allowed(client_id, allowed)
-                .map_err(storage_error)?;
-        }
-        if allowed {
-            self.recording_clients.insert(client_id.to_owned());
-        } else {
-            self.recording_clients.remove(client_id);
-        }
-        Ok(())
     }
 
     pub(crate) fn client_records(&self) -> Result<Vec<Value>, ControlError> {
-        let records = if let Some(storage) = &self.storage {
-            storage.list_client_enrollments().map_err(storage_error)?
-        } else {
-            let mut records = self
-                .enrollments
-                .iter()
-                .map(|(client_id, (role, revoked))| {
-                    (client_id.clone(), role_name(*role).to_owned(), *revoked)
-                })
-                .collect::<Vec<_>>();
-            records.sort_by(|left, right| left.0.cmp(&right.0));
-            records
-        };
-        records
-            .into_iter()
-            .map(|(client_id, role, revoked)| {
-                let allow_recording = !revoked && self.client_recording_allowed(&client_id)?;
-                Ok(json!({
-                    "clientId": client_id,
-                    "role": role,
-                    "revoked": revoked,
-                    "allowRecording": allow_recording
-                }))
+        let record = |id: &str, role: &str, revoked, allow_recording, version: Option<&str>| {
+            json!({
+                "clientId": id, "role": role, "revoked": revoked,
+                "allowRecording": allow_recording, "enrollmentVersion": version
             })
-            .collect()
+        };
+        if let Some(storage) = &self.storage {
+            return Ok(storage
+                .list_client_access_records()
+                .map_err(storage_error)?
+                .into_iter()
+                .map(|entry| {
+                    record(
+                        &entry.client_id,
+                        &entry.role,
+                        entry.revoked,
+                        entry.allow_recording,
+                        entry.enrollment_version.as_deref(),
+                    )
+                })
+                .collect());
+        }
+        let mut clients: Vec<_> = self.enrollments.iter().collect();
+        clients.sort_by_key(|(id, _)| *id);
+        Ok(clients
+            .into_iter()
+            .map(|(id, entry)| {
+                record(
+                    id,
+                    role_name(entry.role),
+                    entry.revoked,
+                    entry.allow_recording,
+                    Some(&entry.version),
+                )
+            })
+            .collect())
     }
 
     pub(crate) fn dispatch_clients_list(&self) -> Result<Value, ControlError> {
@@ -790,25 +872,76 @@ impl ControlPlane {
                 ))
             }
         };
+        let expected = match params.get("expectedEnrollmentVersion") {
+            None => EnrollmentExpectation::Unconditional,
+            Some(Value::Null) => EnrollmentExpectation::Absent,
+            Some(Value::String(version))
+                if !version.is_empty() && version.len() <= MAX_ENROLLMENT_VERSION_BYTES =>
+            {
+                EnrollmentExpectation::Version(version)
+            }
+            Some(_) => {
+                return Err(ControlError::InvalidRequest(
+                    "expectedEnrollmentVersion must be null or a valid version string".into(),
+                ))
+            }
+        };
         // The flag joins the request hash only when set, so a retry recorded
         // before the flag existed still matches its original request.
         let mut hashed = json!({ "clientId": client_id, "role": role_name_value });
         if allow_recording {
             hashed["allowRecording"] = json!(true);
         }
+        if let Some(version) = params.get("expectedEnrollmentVersion") {
+            hashed["expectedEnrollmentVersion"] = version.clone();
+        }
         let operation = (
             self.scoped_idempotency_key("clients.authorize", idempotency_key),
             Self::request_hash(&hashed),
         );
-        if let Some(previous) = self.lookup_idempotent_result(&operation.0, &operation.1)? {
-            return Ok(previous);
+        // Same-lifetime replays keep using the normal memory cache. On a
+        // miss, the durable writer checks and commits under one SQLite lock.
+        if self.operation_outcomes.contains_key(&operation.0) {
+            if let Some(previous) = self.lookup_idempotent_result(&operation.0, &operation.1)? {
+                return Ok(previous);
+            }
         }
-        self.enroll_client(client_id, role)?;
-        // Every authorization states the recording choice again: changing a
-        // role without ticking it turns recording off.
-        self.set_client_recording_allowed(client_id, allow_recording)?;
-        let result = json!({ "clientId": client_id, "role": role_name_value, "revoked": false, "allowRecording": allow_recording });
-        self.journal_idempotent_result(&operation.0, "clients.authorize", &operation.1, &result)?;
+        let result = if let Some(storage) = &self.storage {
+            let (result, committed) = storage
+                .authorize_client_enrollment(
+                    client_id,
+                    role_name_value,
+                    allow_recording,
+                    expected,
+                    &operation.0,
+                    &operation.1,
+                )
+                .map_err(storage_error)?;
+            if !committed {
+                return Ok(result);
+            }
+            self.enrollments.insert(
+                client_id.to_owned(),
+                MemoryEnrollment {
+                    role,
+                    revoked: false,
+                    allow_recording,
+                    version: next_memory_enrollment_version(),
+                },
+            );
+            result
+        } else {
+            Self::validate_enrollment_client_id(client_id)?;
+            self.enroll_memory_client(client_id, role, allow_recording, expected)?;
+            json!({ "clientId": client_id, "role": role_name_value, "revoked": false, "allowRecording": allow_recording })
+        };
+        self.invalidate_mcp_verification(client_id);
+        self.remember_operation_outcome(
+            &operation.0,
+            result.clone(),
+            "clients.authorize",
+            Some(&operation.1),
+        );
         Ok(result)
     }
 
@@ -832,12 +965,30 @@ impl ControlPlane {
             self.scoped_idempotency_key("clients.revoke", idempotency_key),
             Self::request_hash(&json!({ "clientId": client_id })),
         );
-        if let Some(previous) = self.lookup_idempotent_result(&operation.0, &operation.1)? {
-            return Ok(previous);
+        if self.operation_outcomes.contains_key(&operation.0) {
+            if let Some(previous) = self.lookup_idempotent_result(&operation.0, &operation.1)? {
+                return Ok(previous);
+            }
         }
-        let changed = self.revoke_client(client_id)?;
-        let result = json!({ "clientId": client_id, "revoked": true, "changed": changed });
-        self.journal_idempotent_result(&operation.0, "clients.revoke", &operation.1, &result)?;
+        let result = if let Some(storage) = &self.storage {
+            let (result, committed) = storage
+                .revoke_client_enrollment_once(client_id, &operation.0, &operation.1)
+                .map_err(storage_error)?;
+            if !committed {
+                return Ok(result);
+            }
+            self.invalidate_mcp_verification(client_id);
+            result
+        } else {
+            let changed = self.revoke_client(client_id)?;
+            json!({ "clientId": client_id, "revoked": true, "changed": changed })
+        };
+        self.remember_operation_outcome(
+            &operation.0,
+            result.clone(),
+            "clients.revoke",
+            Some(&operation.1),
+        );
         Ok(result)
     }
 }
