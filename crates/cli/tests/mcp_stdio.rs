@@ -963,7 +963,7 @@ fn bounded_backend_command_interoperates_with_authenticated_pipe_client() {
     let storage = Storage::open(&database).unwrap();
     let mut plane = ControlPlane::with_storage("backend-test", storage);
     let sid = audiorouter_transport::current_user_sid().unwrap();
-    plane.enroll_client(sid, ClientRole::Observer).unwrap();
+    plane.enroll_client(&sid, ClientRole::Observer).unwrap();
     drop(plane);
 
     let pipe_name = format!(r"\\.\pipe\audiorouter-backend-{}", std::process::id());
@@ -976,7 +976,7 @@ fn bounded_backend_command_interoperates_with_authenticated_pipe_client() {
             "--pipe",
             &pipe_name,
             "--connections",
-            "1",
+            "3",
         ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -1013,6 +1013,15 @@ fn bounded_backend_command_interoperates_with_authenticated_pipe_client() {
         }
     };
     let response: JsonRpcResponse = decode_frame(&response).unwrap();
+    assert!(response.error.is_none());
+    assert_eq!(response.result.unwrap()["protocolVersion"]["major"], 1);
+
+    // Same Windows user and an enrolled identity, but the client is a
+    // different process from the listener. It must not arm a desktop check,
+    // and refusing it must not end the listener before the next connection.
+    assert!(audiorouter_transport::desktop_mcp_verification(&pipe_name, &sid, None).is_err());
+    let response: JsonRpcResponse =
+        decode_frame(&audiorouter_transport::round_trip(&pipe_name, &frame).unwrap()).unwrap();
     assert!(response.error.is_none());
     assert_eq!(response.result.unwrap()["protocolVersion"]["major"], 1);
     assert!(child.wait().unwrap().success());

@@ -2399,7 +2399,10 @@ fn dispatch_control_frame(
     let payload: serde_json::Value = audiorouter_protocol::decode_frame(frame)
         .map_err(|error| TransportError::Protocol(error.to_string()))?;
     if let Some(request) = payload.get("desktopMcpVerification") {
-        return mcp_verification::dispatch(plane, client_pid, request).map(Some);
+        // A refused private request gets no reply and never falls through to
+        // public dispatch. It is not a listener error: the bounded server
+        // must continue with its next connection.
+        return Ok(mcp_verification::dispatch(plane, client_pid, request).ok());
     }
     let (frame, identity, caller_grant, mcp_list_sessions) =
         if payload.get("pipeClient").is_some() || payload.get("payload").is_some() {

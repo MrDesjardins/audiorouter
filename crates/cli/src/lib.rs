@@ -2201,15 +2201,30 @@ pub fn run_mcp_stdio(args: &[String]) -> Result<(), CliError> {
             }
         }
     }
-    let storage =
-        Storage::open(database_path).map_err(|error| CliError::Storage(format!("{error:?}")))?;
-    let mut plane = ControlPlane::with_storage("mcp", storage);
-    let _initial_grant = plane
-        .grant_for_client(&client_id)
-        .map_err(|error| CliError::Storage(format!("{error:?}")))?
-        .ok_or_else(|| {
-            CliError::InvalidArguments("client is not enrolled or has been revoked".into())
-        })?;
+    let mut plane = if pipe_name.is_some() {
+        // All dispatch goes through the serving backend. Opening its storage
+        // as a standalone control plane would prune recovery records and claim
+        // another backend epoch even for the desktop's read-only preflight.
+        ControlPlane::new("mcp-pipe-proxy")
+    } else {
+        let storage = Storage::open(&database_path)
+            .map_err(|error| CliError::Storage(format!("{error:?}")))?;
+        ControlPlane::with_storage("mcp", storage)
+    };
+    let read_grant = |plane: &ControlPlane| {
+        if pipe_name.is_some() {
+            mcp_pipe_role_grant(&database_path, &client_id)
+        } else {
+            plane
+                .grant_for_client(&client_id)
+                .map_err(|_| CliError::Storage("client enrollment unavailable".into()))
+        }
+    };
+    if read_grant(&plane)?.is_none() {
+        return Err(CliError::InvalidArguments(
+            "client is not enrolled or has been revoked".into(),
+        ));
+    }
     let advanced_tools = args.iter().any(|value| value == "--advanced-tools");
     let stdin = std::io::stdin();
     let mut stdout = std::io::BufWriter::new(std::io::stdout().lock());
@@ -2297,10 +2312,7 @@ pub fn run_mcp_stdio(args: &[String]) -> Result<(), CliError> {
             .and_then(Value::as_str);
         // Revocation and role changes must take effect in a live sidecar,
         // including the standalone (no-pipe) mode.
-        let grant = plane
-            .grant_for_client(&client_id)
-            .map_err(|_| CliError::Storage("client enrollment unavailable".into()))?
-            .unwrap_or_default();
+        let grant = read_grant(&plane)?.unwrap_or_default();
         let modern_valid = if modern_request {
             match modern_version {
                 Some("2026-07-28") => modern_meta
@@ -2461,6 +2473,29 @@ pub fn run_mcp_stdio(args: &[String]) -> Result<(), CliError> {
         }
     }
     Ok(())
+}
+
+/// Local role information only guards the MCP workflows that create and then
+/// open a session. The pipe backend authenticates and reauthorizes each call,
+/// including any separate recording permission.
+fn mcp_pipe_role_grant(
+    database: &std::path::Path,
+    client_id: &str,
+) -> Result<Option<ClientGrant>, CliError> {
+    use audiorouter_control::ClientRole;
+
+    let enrollment = Storage::read_client_enrollment(database, client_id)
+        .map_err(|_| CliError::Storage("client enrollment unavailable".into()))?;
+    let Some((role, false)) = enrollment else {
+        return Ok(None);
+    };
+    let role = match role.as_str() {
+        "observer" => ClientRole::Observer,
+        "editor" => ClientRole::Editor,
+        "operator" => ClientRole::Operator,
+        _ => return Err(CliError::Storage("client enrollment unavailable".into())),
+    };
+    Ok(Some(ClientGrant::for_role(role)))
 }
 
 /// The desktop app's control pipe (`src-tauri` `DEFAULT_PIPE_NAME`).

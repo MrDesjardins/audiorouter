@@ -501,6 +501,7 @@ fn select_shell_grant(
 #[derive(Clone)]
 struct ShellState {
     pipe_name: String,
+    external_pipe: bool,
     session_id: String,
     probe_file: Option<std::path::PathBuf>,
     database_path: std::path::PathBuf,
@@ -1869,6 +1870,7 @@ fn mcp_setup_info(
         "cliPath": printable_cli,
         "cliAvailable": cli.is_file(),
         "coworkPluginAvailable": cfg!(windows),
+        "localVerificationAvailable": cfg!(windows) && !state.external_pipe,
         "databasePath": state.database_path.to_string_lossy(),
         "pipeName": state.pipe_name,
         "transport": "local named pipe",
@@ -1980,6 +1982,9 @@ async fn mcp_local_verification(
     client_id: String,
     attempt: Option<String>,
 ) -> Result<audiorouter_control::McpVerificationReply, String> {
+    if state.external_pipe {
+        return Err("unavailable".into());
+    }
     let pipe = state.pipe_name.clone();
     tauri::async_runtime::spawn_blocking(move || {
         audiorouter_transport::desktop_mcp_verification(&pipe, &client_id, attempt.as_deref())
@@ -2009,6 +2014,7 @@ fn local_mcp_access_checks_real_enrollment_and_stdio() {
         .unwrap();
     assert!(seed.revoke_client("setup-revoked").unwrap());
     drop(seed);
+    let observed_storage = Storage::open(&database).unwrap();
     let backend = std::thread::spawn({
         let pipe = pipe.clone();
         let database = database.clone();
@@ -2017,13 +2023,35 @@ fn local_mcp_access_checks_real_enrollment_and_stdio() {
                 ControlPlane::with_storage("setup-fixture", Storage::open(database).unwrap());
             audiorouter_transport::serve_control_connections_as_role(
                 &pipe,
-                4,
+                5,
                 plane,
                 ClientRole::Observer,
             )
             .unwrap();
         }
     });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let status =
+        encode_frame(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"status.get"})).unwrap();
+    let live_epoch = loop {
+        if let Ok(frame) = audiorouter_transport::round_trip(&pipe, &status) {
+            let reply: JsonRpcResponse = decode_frame(&frame).unwrap();
+            break reply.result.unwrap()["eventCursor"]["backendEpoch"]
+                .as_u64()
+                .unwrap();
+        }
+        assert!(std::time::Instant::now() < deadline, "backend didn't start");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    // Seed expired crash markers after backend startup, which legitimately
+    // prunes them. Another storage startup by the preflight would delete them.
+    for (index, time) in [100, 101, 102].into_iter().enumerate() {
+        assert_eq!(
+            observed_storage.record_recovery_crash(time).unwrap(),
+            index + 1
+        );
+    }
+    let recovery_before = observed_storage.recovery_status(102).unwrap();
     assert_eq!(
         run_local_mcp_access_check(&cli, &database, &pipe, "setup-missing"),
         Err("unauthorized")
@@ -2037,6 +2065,15 @@ fn local_mcp_access_checks_real_enrollment_and_stdio() {
         Ok(())
     );
     backend.join().unwrap();
+    let recovery_after = observed_storage.recovery_status(102).unwrap();
+    // The test's explicit claim, after shutdown, must be the next epoch.
+    let next_epoch = observed_storage.claim_backend_epoch().unwrap();
+    assert_eq!(
+        (recovery_after, next_epoch),
+        (recovery_before, live_epoch + 1),
+        "preflight changed durable recovery or claimed a backend epoch"
+    );
+    drop(observed_storage);
     std::fs::remove_dir_all(folder).unwrap();
 }
 
@@ -2970,6 +3007,7 @@ fn install_panic_log() {
 
 fn main() {
     install_panic_log();
+    let external_pipe = std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_some();
     let pipe_name =
         std::env::var("AUDIOROUTER_CONTROL_PIPE").unwrap_or_else(|_| DEFAULT_PIPE_NAME.to_owned());
     let database_path = std::env::var_os("AUDIOROUTER_DATABASE")
@@ -2982,7 +3020,7 @@ fn main() {
     #[cfg(windows)]
     let startup_language = resolved_saved_language(&database_path);
     #[cfg(windows)]
-    let _instance_guard = if std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_none() {
+    let _instance_guard = if !external_pipe {
         // Already running (often in the tray): bring that window forward.
         if instance_windows::show_running_instance(&startup_language) {
             log_instance_check("shown");
@@ -3008,13 +3046,12 @@ fn main() {
     };
     let state = ShellState {
         pipe_name,
+        external_pipe,
         session_id: DESKTOP_SESSION_ID.to_owned(),
         probe_file: std::env::var_os("AUDIOROUTER_SHELL_PROBE_FILE").map(std::path::PathBuf::from),
         database_path,
     };
-    let process_run = if std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_none()
-        && state.database_path.is_absolute()
-    {
+    let process_run = if !external_pipe && state.database_path.is_absolute() {
         match process_run::ProcessRun::begin(&state.database_path) {
             Ok(run) => {
                 PREVIOUS_PROCESS_INTERRUPTED
