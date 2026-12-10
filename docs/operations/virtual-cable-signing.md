@@ -5,6 +5,12 @@
 > Do not start Parts 1-6 or buy a certificate. This guide is the fallback if
 > OSSign declines. See the
 > [OSSign reply](../plans/future/M03-driver-signing.md#ossign-reply-2026-11-25-ticket-991393).
+>
+> **Follow-up recorded 2026-12-09:** OSSign confirmed no cost for app or driver
+> signing and permission to test its exact build before Microsoft submission.
+> It generally aims to build submissions in public GitHub Actions. March 5 is
+> based on repository creation; check its expected new website application
+> process then. Acceptance and the driver qualification gates remain open.
 
 For the maintainer. These steps cost money and use your identity documents,
 so only you can do them. The agent prepares the driver files, checks every

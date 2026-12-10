@@ -248,7 +248,10 @@ OSSign builds from public source, so signed bytes will differ from ours:
 - build from a clean public clone with a pinned WDK/compiler, documented so a third party can repeat it;
 - compare sections and imports, keep the PDB with the SYS, map every signed function to the tested source;
 - run a Stage A subset on **OSSign's test build** before submission, and Stage B/C on the signed package;
-- ask OSSign what a later resubmission costs (no cost figure is known).
+- OSSign confirmed no cost for app or driver signing in the follow-up shared
+  2026-12-09; arrange the exact test-build handoff before Microsoft submission.
+  It generally aims to build submissions in public GitHub Actions. See the
+  [recorded follow-up](../future/M03-driver-signing.md#ossign-reply-2026-11-25-ticket-991393).
 
 ## 8. Validation matrix
 
