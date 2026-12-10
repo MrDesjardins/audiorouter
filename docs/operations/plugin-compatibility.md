@@ -4,7 +4,21 @@ For how to install, scan and add your own plugins (including UAD), see
 [Bring your own plugins](bring-your-own-plugins.md). This page records what
 was tested.
 
-## Current status (2026-11-18, version 0.0.30)
+## 0.0.38 discovery repair — reporter confirmation (2026-12-07)
+
+The reporter of [#241 confirmed that everything works correctly on
+0.0.38](https://github.com/MrDesjardins/audiorouter/issues/241#issuecomment-7472790924)
+after reporting FabFilter effects classified as instruments and Roland Cloud,
+Kontakt 8 and Edirol Orchestral instruments classified as effects. Exact plugin
+versions and individual test results were not supplied. This is a reporter
+confirmation of the repair, separate from the local census below.
+
+Explicit scans now ask the isolated worker for the plugin's role, including
+each VST3 class and the VST2 synth flag on the first scan. After updating,
+rescan your folders and replace any existing block of the wrong type with
+the corrected entry. Rescanning preserves blocks already in your route.
+
+## Local census (2026-11-18, version 0.0.30)
 
 The per-plugin results are in the generated [plugin census](plugin-census.md).
 It started each plugin in its real isolated worker (VST2 and VST3, 64-bit and
@@ -27,10 +41,9 @@ A VST2 `.fxp` or `.fxb` preset made for another plugin, or a damaged one, is
 refused with a plain message, and the plugin keeps playing with its previous
 settings; the worker is not restarted.
 
-Plugins that declare themselves instruments are listed in the Instrument tool,
-not as effects. Instruments are found from `moduleinfo.json`, a UA manifest, or
-the plugin's category string (including DPF's bare `Instrument`); a VST2
-instrument is only known once it has been loaded once.
+At the time of this census, discovery inferred instrument roles from metadata
+or category strings, and a VST2 instrument was only known after loading it.
+The 0.0.38 repair above supersedes that discovery behavior.
 
 To reproduce these results and the VST test suite on another PC, see
 [VST qualification](vst-qualification.md).

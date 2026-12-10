@@ -14,8 +14,8 @@ the PE image; raw strings can occur in an effect without declaring any
 instrument class. The VST2 synth flag is only available after the plugin
 entry point runs. Load-time learning can promote a binary to instrument but
 cannot correct a false instrument, and remembered inventory is a separate
-snapshot. See the prior [TDR Nova repair](../archived/2026-11-24-vst-completion-work.md)
-and [VST2 limit](evidence/2026-11-24-vst-plans-audit.md#residual-caveats-checked).
+snapshot. See the prior [TDR Nova repair](2026-11-24-vst-completion-work.md)
+and [VST2 limit](../active/evidence/2026-11-24-vst-plans-audit.md#residual-caveats-checked).
 
 ## Execution and validation
 
@@ -113,15 +113,56 @@ audio hardware run was claimed.
 
 ## 0.0.38 release
 
-The owner approved opening PR #243 and requested a version bump, publication,
-and a reply to the reporter. Release scope is the same app-only Windows x64
-per-user MSI preview as 0.0.37 (DIST-02/07/08, SEC-11, ENG-04). The issue
-already has a progress reply explaining the root cause. Next: finish PR
-checks, tag the merged source, build the draft from a clean checkout, verify
-the artifacts and signed update feed, and run the fresh-install shell check
-in an available Windows session. Publish the experimental prerelease and
-then post its download link with rescan and node replacement steps.
+The owner approved opening [PR #243](https://github.com/MrDesjardins/audiorouter/pull/243)
+and requested a version bump, publication, and a reply to the reporter.
+Release scope: app-only Windows x64 per-user MSI preview (DIST-02/07/08,
+SEC-11, ENG-04). The 24 checks at `81364386a` had no annotations and the
+required gate passed. Merged source `394c432e86bb2f5de08e171538b25f91c23cf910`
+was identical to the reviewed head and tagged `v0.0.38`.
+
+Windows release evidence (2026-12-07 UTC): a clean tag clone with pinned
+SDK and Rust 1.96.0 ran `create-draft-release.ps1 -Tag v0.0.38 -AppOnly
+-PerUserMsi` with explicit notes and output paths. The verifier passed and
+all 16 GitHub digests matched the verified manifest. After the owner closed
+their app, `cargo test --locked -p audiorouter-transport --test
+fresh_install_shell -- --ignored --nocapture` passed against the packaged
+shell payload using a fresh profile (backend response at 501 ms). The EXE
+was newer than the embedded UI bundle. Vite's bundle-size warnings are
+advisory for the current split and do not affect the verified payload.
+
+[0.0.38](https://github.com/MrDesjardins/audiorouter/releases/tag/v0.0.38)
+was published as an unsigned experimental prerelease at 03:38:29 UTC.
+The signed update feed verified locally, and the public HTTPS downloads
+matched the local files: MSI SHA-256
+`6694525d3b2c073e956900398b5f5bde1c3f3ac3ad8ed2e5420b37dfb3120914` and
+`latest.json` SHA-256
+`9dc0301a532e4c4339e7e39508b4e68851fb1ac6ff7ff2cefdab36fe8b0515ba`.
+The reporter was asked on #241 to rescan, replace wrong-type blocks and
+reopen the editors. The reporter's retest is recorded below.
 
 Rollback: the 0.0.37 installer remains available; if publication must be
-recalled, remove the new update feed and unpublish the preview. Commercial
-plugin retests and full M08 qualification remain separate.
+recalled, remove the new update feed and unpublish the preview. Full M08
+qualification remains separate.
+
+## Reporter confirmation and completion
+
+On 2026-12-07 at 05:29:30 UTC, Zsongli
+[confirmed the fix](https://github.com/MrDesjardins/audiorouter/issues/241#issuecomment-7472790924):
+"It's all working correctly on v0.0.38." This closes the requested reporter
+retest for #241, covering the reported FabFilter effect and Roland Cloud,
+Kontakt 8 and Edirol Orchestral instrument classification problem. The issue
+is closed as completed. The reply supplies no exact plugin versions or
+per-plugin measurements; it is reporter evidence, not a new local census,
+sound-quality qualification or full M08 pass.
+
+Documentation reconciliation (2026-12-09, ENG-04): preserve the existing
+release evidence, record the confirmation, update compatibility/release notes,
+archive this completed plan and remove its active-queue entry. Verify with
+`tests/acceptance/docs.ps1`, `git diff --check` and complete diff review.
+Windows validation passed: documentation acceptance checked 377 Markdown
+files and 2235 local links; whitespace checks and complete task diff review
+passed. No runtime checks were rerun for this documentation-only update.
+Rollback: revert only this documentation reconciliation, retaining the
+pre-existing release-record edits. Next: continue the independent MCP
+discovery/setup work in the active index; no further #241 work is queued
+unless a new reproduction is reported.

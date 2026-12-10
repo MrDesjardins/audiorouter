@@ -14,6 +14,11 @@ Keep an index below with date, milestone/task, outcome, and path. Do not move st
 
 ## Index
 
+- **2026-12-09 — VST role discovery (#241):** fixed in #243, released in
+  0.0.38 and confirmed working by the reporter on 2026-12-07. Exact commercial
+  plugin versions were not supplied; broader qualification gates remain separate.
+  [Record](2026-12-09-vst-role-discovery-241.md).
+
 - **2026-12-05 — Local MCP completion:** session pagination and role/recipe
   guidance repaired, Cowork preflight fixture corrected, real default-role
   edit/revocation coverage strengthened. Workspace/shell/UI suites, native

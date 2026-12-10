@@ -2,9 +2,9 @@
 
 ## Where things stand
 
-The latest published app-only release is **0.0.37** (prerelease, 2026-12-06,
+The latest published app-only release is **0.0.38** (prerelease, 2026-12-07,
 unsigned and experimental), published at the owner's request.
-[Publication record](evidence/2026-12-06-release-0.0.37.md).
+[Publication and reporter confirmation](../archived/2026-12-09-vst-role-discovery-241.md#0038-release).
 The previous release, 0.0.36, is the installed baseline for the in-app update
 test. Its exact public MSI passed the signed-in standard-user 0.0.35 -> 0.0.36
 upgrade, saved-route retention, visible launch/current-version check and
@@ -90,6 +90,13 @@ rules on or after 2027-03-05, then apply when the driver gates permit.
 
 ## Recently completed
 
+- VST role discovery (#241): fixed in #243 and published in 0.0.38.
+  The reporter confirmed on 2026-12-07 that everything works correctly.
+  [Completed record and evidence limits](../archived/2026-12-09-vst-role-discovery-241.md#reporter-confirmation-and-completion).
+  Documentation reconciliation (ENG-04) preserves the release record and
+  updates compatibility/release notes; verification is documentation acceptance,
+  whitespace checks and diff review. Rollback: revert these documentation edits.
+  Next for #241: no further work unless a new reproduction is reported.
 - A10 Tier A coverage floors: approved and enabled 2026-12-04 in the nightly
   `Coverage summary` (nine module floors plus four UI dimensions; Tier B
   recorded but not enforced). The first scheduled nightly with the checker is
@@ -122,7 +129,6 @@ implicitly authorized work.
 ## Active plan index
 
 - [MCP discovery and guided setup](mcp-discovery-integration-2026-12-06.md)
-- [VST role discovery repair (#241)](vst-role-discovery-241.md)
 - [Local MCP completion record](../archived/2026-12-05-local-mcp-completion.md)
   — local verification complete; remote stays deferred and conditional on no cost.
 
