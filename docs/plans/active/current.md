@@ -72,6 +72,22 @@ no purchase or enrollment is authorized meanwhile. Newer releases, a second
 Windows build/reference PC, real audio and missing credentials remain separate
 prerequisites; a portable test cannot replace them.
 
+### OSSign correspondence update — 2026-12-09
+
+Documentation-only task (ENG-04, DIST-06/07, WP-13): record the owner's supplied
+follow-up in the [signing plan](../future/M03-driver-signing.md#ossign-reply-2026-11-25-ticket-991393)
+and reconcile B1, the signing runbook, distribution status and sign-once plan.
+OSSign confirms no cost for either signing path, the repository-creation date
+basis for March 5, no expected issue with the described licensing, and testing
+its exact build before Microsoft submission. A new application process is hoped
+for; acceptance, turnaround, build handoff and qualification remain pending.
+No purchase, enrollment, application or driver/VM action is authorized by this
+update. Validation on Windows: `tests/acceptance/docs.ps1` passed (377 Markdown
+files, 2234 local links); `git diff --check` passed and the complete task diff
+was reviewed. Unrelated VST plan edits and untracked files were preserved. Rollback:
+revert only these correspondence edits. Next: recheck the website process and
+rules on or after 2027-03-05, then apply when the driver gates permit.
+
 ## Recently completed
 
 - A10 Tier A coverage floors: approved and enabled 2026-12-04 in the nightly

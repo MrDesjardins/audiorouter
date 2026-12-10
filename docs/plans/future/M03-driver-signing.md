@@ -184,7 +184,7 @@ consider Artifact Signing ($9.99/month) for the app instead.
 
 | Route | Cost | Main risk | Next action |
 | --- | --- | --- | --- |
-| 1. OSSign sponsorship (**chosen 2026-11-25**) | No charge mentioned; confirm | Six-month history rule, acceptance not promised, third-party dependency | Apply again on or after 2027-03-05; no purchase |
+| 1. OSSign sponsorship (**chosen 2026-11-25**) | No cost for app or driver signing (follow-up shared 2026-12-09) | Six-month history rule, acceptance not promised, third-party dependency | Apply again on or after 2027-03-05; no purchase |
 | 2. Own EV (SSL.com Sole Proprietor) + Partner Center as an individual | $359–$459 | Automated trust block with no appeal; certificate cost sunk | Written questions to SSL.com (acceptance and refund) and a Partner Center support ticket before buying |
 | 3. Register a business, then EV and Partner Center | state fee plus $359+ (not researched) | A business was blocked too in one report; company name replaces the personal one | Only if route 2 is refused |
 | 4. Stay on VB-Cable (Route D) | $0 | Install step stays for users | Always available |
@@ -231,9 +231,30 @@ and disclosed, stay on VB-Cable (Route D), and finish Stage A and the assurance
 plan. Before applying, make the driver build reproducible from a clean public
 checkout and audit the table above.
 
-**Apply checklist (2027-03-05 or later):** re-read the rules; ask cost,
-turnaround and whether the exact OSSign-built package can be returned for Stage A
-before submission; apply at https://ossign.org/#apply, citing ticket 991393.
+**Follow-up shared by the owner on 2026-12-09 (ticket 991393):** Lars confirmed
+the following in reply to the owner's five preparation questions. The email's
+send date was not supplied; this is the date it was recorded here.
+
+1. The six months count from repository creation. March 5, 2027 sounds right
+   for the repository created September 5, 2026; it remains the application target.
+2. OSSign hopes to have a new website application process by then that gathers
+   the required information. Check the process at application time rather than
+   assuming a reply to this resolved ticket is sufficient.
+3. The described GPL-3.0 app and separate MS-PL-derived driver in the same
+   repository should not pose a licensing issue for OSSign. Its restriction is
+   on BSL-type, non-OSI licenses. This is OSSign's eligibility answer, not a
+   replacement for documenting which license covers each component.
+4. The owner may test the exact OSSign-produced build before Microsoft
+   submission. OSSign generally aims to build everything it submits in public
+   GitHub Actions so the steps are verifiable. Arrange the handoff and Stage A
+   rerun before submission; this email is not evidence that a build has passed.
+5. There is no cost to the project for either app or driver signing.
+
+**Apply checklist (2027-03-05 or later):** re-read the rules and check the new
+website application process at https://ossign.org/#apply, citing ticket 991393.
+Confirm turnaround and arrange delivery of the exact OSSign build for the
+pre-submission Stage A rerun. Cost and permission to test that build are answered
+above; acceptance and the future application process remain pending.
 If declined, reopen the EV route below with fresh prices.
 
 ### SSL.com reply (2026-11-21, ticket #159205994) and what it changes
@@ -284,7 +305,7 @@ Consequences for the plan:
 - Certum in USD, its individual eligibility and CI use.
 - Windows Report's 2027 claim (HTTP 403), Microsoft's own announcement link, and whether an expired certificate affects signed drivers.
 - No Partner Center registration was attempted; whether a sole-proprietor EV passes manual review is unknown.
-- OSSign's cost, application form and attestation turnaround (the rules and publisher name were answered 2026-11-25). SSL.com's refund policy. Microsoft's `hardware-submission-support` page (support path for blocked registrations) was not fetched.
+- OSSign's future application form, attestation turnaround and exact test-build handoff (cost and permission to test before submission answered in the follow-up shared 2026-12-09). SSL.com's refund policy. Microsoft's `hardware-submission-support` page (support path for blocked registrations) was not fetched.
 
 ### Sources (read 2026-11-21)
 

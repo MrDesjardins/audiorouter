@@ -99,7 +99,11 @@ you do not answer.
 - **Status: waiting for OSSign (your decision, 2026-11-25).** It can sign the app
   and attestation-sign the driver, but needs six months of project history. Apply
   again on or after **2027-03-05**; buy and enroll nothing meanwhile. App
-  signatures would carry an OSSign backing company's name. Acceptance is not
+  signatures would carry an OSSign backing company's name. The follow-up shared
+  2026-12-09 confirms no cost for app or driver signing, the repository-creation
+  date basis, no expected issue with the described GPL-3.0/MS-PL licensing, and
+  permission to test its exact build before Microsoft submission. A new website
+  application process is hoped for by then; check it when applying. Acceptance is not
   promised. See the [reply, rules and application
   checklist](../future/M03-driver-signing.md#ossign-reply-2026-11-25-ticket-991393).
   Everything from **Steps** on is the fallback if OSSign declines.
