@@ -49,7 +49,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.101.0",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -133,7 +133,7 @@ dependencies = [
  "memmap2",
  "serde_json",
  "windows 0.101.0",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
@@ -570,7 +570,7 @@ dependencies = [
  "audiorouter-windows-audio",
  "serde_json",
  "windows 0.101.0",
- "windows-core 0.62.2",
+ "windows-core 0.101.0",
 ]
 
 [[package]]
