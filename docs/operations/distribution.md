@@ -72,6 +72,9 @@ because it is unsigned. SignPath Foundation declined the project on
 2026-11-25 the owner is waiting for OSSign, which needs six months of project
 history (apply from 2027-03-05), and is not buying a certificate meanwhile; see
 [task B1](../plans/active/human-gated-tasks.md#b1-signing-certificate-identity-and-key-storage).
+In a follow-up shared 2026-12-09, OSSign confirmed no cost for app or driver
+signing and the March 5 target based on repository creation. Acceptance remains
+pending; check its expected new website application process when applying.
 
 The following 2026-09-28 status is historical.
 
