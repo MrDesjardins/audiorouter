@@ -14052,14 +14052,15 @@ mod tests {
         for (status, expected) in cases {
             // SAFETY: a pure ntdll lookup with no pointers or side effects.
             let win32 = unsafe { RtlNtStatusToDosError(status as i32) };
-            let error = windows::core::Error::from(windows::core::HRESULT::from_win32(win32));
+            let error =
+                windows::core::Error::from(windows::core::HRESULT::from_components(1, 7, win32));
             assert_eq!(
                 classify_native_bridge_error(&error),
                 expected,
                 "NTSTATUS {status:#x}"
             );
         }
-        let missing = windows::core::Error::from(windows::core::HRESULT::from_win32(2));
+        let missing = windows::core::Error::from(windows::core::HRESULT::from_components(1, 7, 2));
         assert_eq!(
             classify_native_bridge_error(&missing),
             NativeBridgeDriverError::DriverUnavailable

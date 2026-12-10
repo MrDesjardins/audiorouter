@@ -20,6 +20,35 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### PR #247 Windows bindings compatibility (2026-12-09)
+
+Owner authorized repairing the existing dependency PR until its merge checks
+pass. Requirements: ARCH-05/12, ENG-02/04/05. Existing failed CI shows mismatched
+Windows core types and removed API signatures after the 0.101.0 upgrade.
+Use an isolated checkout; preserve other worktrees and uncommitted work.
+Ordered tasks: align direct core dependencies while preserving WebView2's pinned
+ABI; compile each Windows consumer and adapt changed APIs; audit variant cleanup
+and COM ownership changes; run Windows workspace/shell tests, Clippy, formatting,
+probe check and documentation acceptance; inspect all PR annotations and the
+complete diff, push to the existing PR, then verify hosted checks.
+Existing compile/tests cover signature and ABI regressions; add focused tests
+for changed error conversion or resource behavior. Local Windows/MSVC checks
+do not replace hardware audio, driver, installer or attended UI qualification.
+Rollback: revert the compatibility commit and the dependency upgrade together.
+
+Done in the isolated `C:\code\ar-pr247-green` checkout: direct `windows-core`
+dependencies now match the 0.101.0 `windows` crate in the backend, driver helper
+and WASAPI probe while `src-tauri` keeps WebView2's pinned `=0.62.2`; the
+driver-error test builds its HRESULT with `from_components(1, 7, code)`; and the
+`m03_cable_format` example clears the property-store `PROPVARIANT` explicitly
+(windows 0.101 no longer clears it on drop) with a regression test for expected
+and unexpected variant tags. Local evidence: workspace and shell `cargo fmt
+--check`, Clippy (`-D warnings`), tests, `probe-build`, `cli-parity`,
+`contract-type`/`contract-drift`, `release-tests`, update-feed tests, browser
+fixture prepare and `cargo-deny`/`npm-audit` all passed on Rust 1.96.0.
+Next action: push the compatibility commit to the PR branch and confirm hosted
+checks pass.
+
 1. **A11 — metric split implemented and current-shell smoke passed.**
    The design separates backend first-response time from usable-UI time, shows
    that the former `warmUiReadyMs` stopped after post-restart checks (not at the
