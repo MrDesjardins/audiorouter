@@ -10,6 +10,8 @@
   can appear under Instruments on the first scan. Rescan your plugin
   folders after updating. If a route already has a block of the wrong type,
   replace it with the corrected entry and reconnect it.
+  The [reporter confirmed the fix on 0.0.38](https://github.com/MrDesjardins/audiorouter/issues/241#issuecomment-7472790924)
+  on December 7, 2026; exact plugin versions were not supplied.
 - **Guided local AI assistant setup.** The app walks you through connecting
   a supported local assistant and checks that it can read the running
   AudioRouter backend. See the [local MCP guide](local-mcp-clients.md).
