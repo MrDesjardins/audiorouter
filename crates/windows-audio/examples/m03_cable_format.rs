@@ -142,12 +142,13 @@ fn main() {
 #[allow(non_snake_case)]
 mod platform {
     use super::{channel_mask, name_matches, Command, Encoding};
-    use windows::core::{interface, IUnknown, IUnknown_Vtbl, GUID, HRESULT, PCWSTR};
+    use windows::core::{interface, IUnknown, GUID, HRESULT, PCWSTR};
     use windows::Win32::Media::Audio::{
         IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
         PKEY_AudioEndpoint_PhysicalSpeakers, AUDCLNT_SHAREMODE_EXCLUSIVE, WAVEFORMATEX,
         WAVEFORMATEXTENSIBLE, WAVEFORMATEXTENSIBLE_0,
     };
+    use windows::Win32::System::Com::StructuredStorage::PropVariantClear;
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
         COINIT_MULTITHREADED, STGM_READ,
@@ -299,18 +300,52 @@ mod platform {
     /// # Safety
     /// COM is initialized on this thread.
     unsafe fn physical_speakers(device: &IMMDevice) -> String {
-        // SAFETY: COM is initialized; the key is a live constant; a VT_UI4
-        // PROPVARIANT owns no allocation, other types are only reported.
+        // SAFETY: COM is initialized; the key is a live constant. The returned
+        // PROPVARIANT may own an allocation for an unexpected property type;
+        // clear it after reading, as windows 0.101 no longer clears on drop.
         unsafe {
             let Ok(store) = device.OpenPropertyStore(STGM_READ) else {
                 return "unreadable".into();
             };
             match store.GetValue(&PKEY_AudioEndpoint_PhysicalSpeakers) {
-                Ok(value) if value.Anonymous.Anonymous.vt.0 == VT_UI4 => {
-                    format!("0x{:X}", value.Anonymous.Anonymous.Anonymous.ulVal)
-                }
-                Ok(value) => format!("not set (vt {})", value.Anonymous.Anonymous.vt.0),
+                Ok(mut value) => describe_and_clear_speakers(&mut value),
                 Err(error) => format!("unreadable (0x{:08X})", error.code().0 as u32),
+            }
+        }
+    }
+
+    /// # Safety
+    /// `value` is an initialized, exclusively owned property-store value.
+    unsafe fn describe_and_clear_speakers(
+        value: &mut windows::Win32::System::Com::StructuredStorage::PROPVARIANT,
+    ) -> String {
+        // SAFETY: the caller owns the initialized variant. Read the union field
+        // only for VT_UI4, then release any allocation and reset the variant.
+        unsafe {
+            let text = if value.Anonymous.Anonymous.vt.0 == VT_UI4 {
+                format!("0x{:X}", value.Anonymous.Anonymous.Anonymous.ulVal)
+            } else {
+                format!("not set (vt {})", value.Anonymous.Anonymous.vt.0)
+            };
+            PropVariantClear(value).ok();
+            text
+        }
+    }
+
+    #[test]
+    fn speaker_property_is_cleared_for_expected_and_unexpected_types() {
+        use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+        use windows::Win32::System::Variant::{VT_I4, VT_UI4};
+
+        for (kind, expected) in [(VT_UI4, "0x3"), (VT_I4, "not set (vt 3)")] {
+            let mut value = PROPVARIANT::default();
+            // SAFETY: both tags hold a 32-bit scalar without pointers. The helper
+            // receives exclusive ownership and must clear even unexpected tags.
+            unsafe {
+                (*value.Anonymous.Anonymous).vt = kind;
+                (*value.Anonymous.Anonymous).Anonymous.ulVal = 3;
+                assert_eq!(describe_and_clear_speakers(&mut value), expected);
+                assert_eq!(value.Anonymous.Anonymous.vt.0, 0);
             }
         }
     }
