@@ -101,6 +101,29 @@ no purchase or enrollment is authorized meanwhile. Newer releases, a second
 Windows build/reference PC, real audio and missing credentials remain separate
 prerequisites; a portable test cannot replace them.
 
+### Card menu and Stats.cc check — 2026-12-14
+
+Owner request. UI only (UI-17), branch `feat/card-menu-flags-and-siege-phase`:
+the card × needs a second click, and the card menu has Bypass and Enabled,
+sharing `changeNodeFlagOn` with Properties. Regressions:
+`CardDeleteButton.test.tsx`, the card-menu case in `App.lifecycle.test.tsx`
+and `e2e/card-menu-and-delete.pw.ts` (three themes).
+
+Stats.cc 1.21.4 did not break the Siege Duck. A live match on its feed gave
+`intro`, `planning`, `prep`, `action`, `results`, then `intro` again; the
+mapping in `siege_round.rs` handles each, and the owner confirmed ducking
+works. Known limit, unchanged: Stats.cc sends nothing on connect, so a route
+started while Siege sits in the menu stays at full volume until the next
+state change (92 s observed). The owner chose on 2026-12-15 to leave this as
+it is. Rollback: revert the branch.
+
+2026-12-15: the release shell built from `4d0ae822e` passed ×, Bypass and
+Enabled on a disposable profile with no failed backend call. The owner then
+asked for a more polished delete: the × is now a plain icon with a round hover,
+and the question is one bar over the whole title row, part of the button, with
+a countdown line. Checked in three themes, in English and French, and with a
+two-line name; `card-menu-and-delete.pw.ts` requires the bar to fill the row.
+
 ### OSSign correspondence update — 2026-12-09
 
 Documentation-only task (ENG-04, DIST-06/07, WP-13): record the owner's supplied

@@ -6,10 +6,16 @@ const THEMES = ["dark", "light", "high-contrast"];
 
 const fresh = { ...demoSession, id: "desktop-session", name: "My route", revision: 0 };
 
-/** Removes the marker the shared fixture sets, so this page is a true first run. */
+/**
+ * Removes the marker the shared fixture sets, so this page is a true first run.
+ * Once only: init scripts also run on reload, which must keep what the app saved.
+ */
 async function asFirstRun(page: Page, session = fresh) {
   await page.addInitScript((value) => {
-    localStorage.removeItem("audiorouter.ui.first-run-done");
+    if (!sessionStorage.getItem("first-run-cleared")) {
+      sessionStorage.setItem("first-run-cleared", "1");
+      localStorage.removeItem("audiorouter.ui.first-run-done");
+    }
     Object.assign(window, { __routeFixtureSession: value });
   }, session);
 }
@@ -40,6 +46,7 @@ test("first run offers goals once, then the tour; Not now ends it for good", asy
 
   await page.reload();
   await expect(page.locator(".topbar")).toBeVisible();
+  await page.waitForTimeout(1000); // long enough for a question that should not come
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".tour-layer")).toHaveCount(0);
 });
@@ -54,8 +61,10 @@ test("Not now on first run creates nothing and does not ask again", async ({ pag
   expect(
     await page.evaluate(() => (window as never as { __routeFixtureGoalCalls(): string[] }).__routeFixtureGoalCalls()),
   ).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("audiorouter.ui.first-run-done"))).toBe("true");
   await page.reload();
   await expect(page.locator(".topbar")).toBeVisible();
+  await page.waitForTimeout(1000); // long enough for a question that should not come
   await expect(dialog).toHaveCount(0);
 });
 

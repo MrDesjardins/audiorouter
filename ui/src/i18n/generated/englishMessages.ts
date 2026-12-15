@@ -3234,6 +3234,8 @@ export const ENGLISH_MESSAGES = {
     "autosaving": "Autosaving…",
     "saving": "Saving…",
     "deleteNode": "Delete {{name}}",
+    "deleteNodeConfirm": "Click again to delete {{name}}",
+    "deleteNodeConfirmHint": "Click again to delete",
     "libraryAria": "Drag processors to canvas",
     "dragOrSelect": "Drag or select to add",
     "flowInputs": "Inputs",

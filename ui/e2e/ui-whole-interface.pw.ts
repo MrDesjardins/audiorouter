@@ -18,11 +18,12 @@ for (const theme of ["dark", "light", "high-contrast"]) {
       await page.goto("/route-harness.html");
       await expect(page.getByTestId("canvas-readiness")).toHaveAttribute("data-ready", "true");
       // The demo route has an unfed node, so its warning is showing; removing a node adds a message.
-      await page
-        .getByTestId("rf__node-voice")
-        .getByRole("button", { name: /^Delete / })
-        // Dispatched: at narrow widths this card runs past the canvas edge until panned, and placement is the point here.
-        .dispatchEvent("click");
+      const remove = page.getByTestId("rf__node-voice").locator(".flow-node-delete");
+      // Dispatched: at narrow widths this card runs past the canvas edge until panned, and placement is the point here.
+      await remove.dispatchEvent("click");
+      await expect(remove).toHaveClass(/is-armed/);
+      await page.waitForTimeout(600); // a faster second click counts as a double-click, not a confirmation
+      await remove.dispatchEvent("click");
       const message = page.locator(".global-action-message");
       await expect(message).toContainText("Choose Undo at the top");
       const panel = await page.locator(".right-workbench").boundingBox();

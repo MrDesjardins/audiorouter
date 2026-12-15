@@ -3,6 +3,7 @@ import { optionalLocalStorage, readPresentationJson, writePresentationJson } fro
 import { FLOW_GROUPS, humanizeNodeKind, nodeFlowGroup } from "./canvasNodeKinds";
 import { CanvasConnectorMeasurements } from "./CanvasConnectorMeasurements";
 import { CanvasContextMenu } from "./CanvasContextMenu";
+import { CardDeleteButton } from "./CardDeleteButton";
 import { smartLayout } from "./smartLayout";
 import {
   Background,
@@ -194,6 +195,10 @@ type SessionFlowCanvasProps = {
   onCopyNode?: (nodeId: string) => void;
   onDuplicateNode?: (nodeId: string) => void;
   onRenameNode?: (nodeId: string) => void;
+  /** Turn one tool's Enabled or Bypass on or off from its right-click menu. */
+  onChangeNodeFlag?: (nodeId: string, flag: "enabled" | "bypass", value: boolean) => void;
+  /** A save or Start/Stop is in progress, so Enabled and Bypass cannot change yet. */
+  nodeFlagsDisabled?: boolean;
   onPasteNode?: (position: { x: number; y: number }) => string | void;
   canPasteNode?: boolean;
   onConnect: (connection: Connection, dropPosition?: { x: number; y: number }) => string | void;
@@ -2383,6 +2388,8 @@ export function SessionFlowCanvas({
   onCopyNode,
   onDuplicateNode,
   onRenameNode,
+  onChangeNodeFlag,
+  nodeFlagsDisabled = false,
   onPasteNode,
   canPasteNode = false,
   onConnect,
@@ -3169,22 +3176,16 @@ export function SessionFlowCanvas({
             <div className="flow-node-title">
               <strong title={node.name}>{node.name}</strong>
               {canEdit && (
-                <button
-                  type="button"
-                  className="flow-node-delete"
-                  aria-label={tr("g4Canvas.deleteNode", { name: node.name })}
-                  title={tr("g4Canvas.deleteNode", { name: node.name })}
-                  onClick={(event) => {
-                    event.stopPropagation();
+                <CardDeleteButton
+                  name={node.name}
+                  onDelete={() => {
                     if (onRemoveNode) onRemoveNode(node.id);
                     else
                       globalThis.dispatchEvent(
                         new CustomEvent("audiorouter:remove-node", { detail: { nodeId: node.id } }),
                       );
                   }}
-                >
-                  <Icon name="x" />
-                </button>
+                />
               )}
             </div>
             <LiveNodeVisual
@@ -3984,6 +3985,7 @@ export function SessionFlowCanvas({
               {contextMenu.kind === "node"
                 ? (() => {
                     const id = contextMenu.nodeId;
+                    const menuNode = session.nodes.find((node) => node.id === id);
                     const close = () => closeContextMenu();
                     const remove = () => {
                       if (onRemoveNode) onRemoveNode(id);
@@ -4050,6 +4052,29 @@ export function SessionFlowCanvas({
                             Del
                           </span>
                         </button>
+                        {menuNode && onChangeNodeFlag && (
+                          <>
+                            <div className="canvas-context-separator" role="separator" />
+                            {(["bypass", "enabled"] as const).map((flag) => (
+                              <button
+                                key={flag}
+                                type="button"
+                                role="menuitemcheckbox"
+                                aria-checked={menuNode[flag]}
+                                disabled={!canEdit || nodeFlagsDisabled}
+                                onClick={() => {
+                                  onChangeNodeFlag(id, flag, !menuNode[flag]);
+                                  close();
+                                }}
+                              >
+                                {tr(`toolProperties.${flag}`)}
+                                <span className="canvas-context-check" aria-hidden="true">
+                                  {menuNode[flag] ? "✓" : ""}
+                                </span>
+                              </button>
+                            ))}
+                          </>
+                        )}
                       </>
                     );
                   })()

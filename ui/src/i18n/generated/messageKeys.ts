@@ -1606,6 +1606,8 @@ export const MESSAGE_KEYS = [
   "g4Canvas.dehumAria",
   "g4Canvas.delayAria",
   "g4Canvas.deleteNode",
+  "g4Canvas.deleteNodeConfirm",
+  "g4Canvas.deleteNodeConfirmHint",
   "g4Canvas.disabled",
   "g4Canvas.dragOrSelect",
   "g4Canvas.duckAmountAria",

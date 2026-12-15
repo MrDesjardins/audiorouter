@@ -32,7 +32,9 @@ export function CanvasContextMenu({
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
+      menuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)',
+      ) ?? [],
     );
     if (items.length === 0) return;
     const index = items.indexOf(document.activeElement as HTMLButtonElement);
