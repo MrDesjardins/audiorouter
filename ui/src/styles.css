@@ -1375,46 +1375,104 @@ button:disabled {
   flex: none;
   padding: 0;
   border: 0;
-  color: #fff;
-  background: rgb(0 0 0 / 18%);
-  font-size: var(--text-lg);
+  color: var(--node-muted);
+  background: none;
+  box-shadow: none;
   line-height: 1;
+}
+/* The target stays large; only a small disc around the × lights up. */
+.flow-node-delete > .icon {
+  box-sizing: content-box;
+  padding: 0.4rem;
+  border-radius: 50%;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
 }
 .flow-node-delete:hover,
 .flow-node-delete:focus-visible {
-  border-color: var(--focus-ring);
-  outline-color: var(--focus-ring);
-  background: rgb(0 0 0 / 30%);
+  outline: none;
 }
-/* First click on the × only asks; the hint sits over the title so nothing moves. */
-.flow-node-delete {
+.flow-node-delete:hover > .icon,
+.flow-node-delete:focus-visible > .icon {
+  color: var(--danger-text);
+  background: color-mix(in srgb, var(--danger-text) 18%, transparent);
+}
+.flow-node-delete:focus-visible > .icon,
+.flow-node-delete:focus-visible > .flow-node-delete-confirm {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+/* The first click only asks. The question covers the whole title row, × included,
+   so no half-hidden name shows beside it and nothing on the card moves. */
+.flow-node-title {
   position: relative;
 }
-.flow-node-delete.is-armed,
-.flow-node-delete.is-armed:hover,
-.flow-node-delete.is-armed:focus-visible {
-  color: #fff;
-  background: #b3261e;
-}
-.flow-node-delete-hint {
+.flow-node-delete-confirm {
   position: absolute;
   z-index: 2;
-  top: 50%;
-  right: calc(100% + 0.25rem);
-  width: max-content;
-  max-width: 9rem;
-  padding: 0.25rem 0.5rem;
-  transform: translateY(-50%);
-  border-radius: var(--radius-sm);
-  color: #fff;
-  background: #b3261e;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  border: 1px solid #a8484b;
+  border-radius: var(--radius-md);
+  color: #ffdad7;
+  background: #57242a;
   font-size: var(--text-sm);
+  font-weight: 600;
   line-height: 1.2;
-  pointer-events: none;
+  text-align: left;
+  animation: flow-node-delete-ask 140ms ease-out;
 }
-.theme-high-contrast .flow-node-delete.is-armed,
-.theme-high-contrast .flow-node-delete-hint {
-  outline: 2px solid #fff;
+.flow-node-delete-confirm .icon {
+  flex: none;
+}
+.flow-node-delete:hover > .flow-node-delete-confirm {
+  background: #6b2930;
+}
+/* Time left before the question goes away. */
+.flow-node-delete-time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.65;
+  transform-origin: left;
+  animation: flow-node-delete-time linear forwards;
+}
+@keyframes flow-node-delete-ask {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes flow-node-delete-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+.theme-light .flow-node-delete {
+  border: 0;
+  color: var(--node-muted);
+  background: none;
+}
+.theme-light .flow-node-delete-confirm {
+  border-color: #d9827b;
+  color: #8f1710;
+  background: #fde9e7;
+}
+.theme-light .flow-node-delete:hover > .flow-node-delete-confirm {
+  background: #fbdad6;
+}
+.theme-high-contrast .flow-node-delete-confirm,
+.theme-high-contrast .flow-node-delete:hover > .flow-node-delete-confirm {
+  border: 2px solid #fff;
+  color: #fff;
+  background: #000;
 }
 .session-flow-canvas .react-flow__edge-path {
   stroke: #f1a522;
@@ -6311,10 +6369,6 @@ input[aria-invalid="true"]:focus-visible {
 .theme-light .node-state.is-attention {
   color: #a83232;
   background: rgb(240 111 117 / 16%);
-}
-.theme-light .flow-node-delete:not(.is-armed) {
-  color: #142033;
-  background: rgb(20 32 51 / 10%);
 }
 .theme-light .flow-node-content .node-denoise-status.is-learning {
   color: #8a5a00;

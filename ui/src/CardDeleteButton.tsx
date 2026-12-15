@@ -10,7 +10,8 @@ const CONFIRM_AFTER_MS = 500;
 /**
  * The × on a tool card. It sits where people select and drag the card, so one
  * click only asks; a second, separate click deletes. Waiting, Escape or moving
- * focus away cancels. The button keeps its size, so nothing on the card moves.
+ * focus away cancels. The question is drawn over the title row and is part of
+ * the button, so a click anywhere on it confirms and nothing on the card moves.
  */
 export function CardDeleteButton({ name, onDelete }: { name: string; onDelete: () => void }) {
   const tr = useMessages();
@@ -48,8 +49,10 @@ export function CardDeleteButton({ name, onDelete }: { name: string; onDelete: (
     >
       <Icon name="x" />
       {armed && (
-        <span className="flow-node-delete-hint" aria-hidden="true">
-          {tr("g4Canvas.deleteNodeConfirmHint")}
+        <span className="flow-node-delete-confirm" aria-hidden="true">
+          <Icon name="trash-2" size={15} />
+          <span>{tr("g4Canvas.deleteNodeConfirmHint")}</span>
+          <span className="flow-node-delete-time" style={{ animationDuration: `${ARMED_MS}ms` }} />
         </span>
       )}
     </button>

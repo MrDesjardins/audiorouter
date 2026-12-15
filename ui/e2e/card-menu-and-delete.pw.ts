@@ -17,6 +17,11 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     await expect(remove).toHaveClass(/is-armed/);
     await expect(cards).toHaveCount(count);
     expect(await card.boundingBox()).toEqual(before);
+    // The question fills the title row: no clipped name beside it, no clipped text in it.
+    const ask = card.locator(".flow-node-delete-confirm");
+    const row = (await card.locator(".flow-node-title").boundingBox())!;
+    await expect.poll(async () => Math.round((await ask.boundingBox())!.width)).toBe(Math.round(row.width));
+    expect(await ask.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`${theme}-delete-asks.png`) });
     await page.mouse.move(5, 5);
     await expect(remove).not.toHaveClass(/is-armed/);
@@ -39,7 +44,7 @@ for (const theme of ["dark", "light", "high-contrast"]) {
 
     await remove.click();
     await page.waitForTimeout(600);
-    await remove.click();
+    await ask.click({ position: { x: 12, y: 12 } });
     await expect(cards).toHaveCount(count - 1);
   });
 }

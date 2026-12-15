@@ -114,8 +114,15 @@ Stats.cc 1.21.4 did not break the Siege Duck. A live match on its feed gave
 mapping in `siege_round.rs` handles each, and the owner confirmed ducking
 works. Known limit, unchanged: Stats.cc sends nothing on connect, so a route
 started while Siege sits in the menu stays at full volume until the next
-state change (92 s observed). Rollback: revert the branch. Next: owner tries
-a rebuilt exe; the built shell has not been run with this UI.
+state change (92 s observed). The owner chose on 2026-12-15 to leave this as
+it is. Rollback: revert the branch.
+
+2026-12-15: the release shell built from `4d0ae822e` passed ×, Bypass and
+Enabled on a disposable profile with no failed backend call. The owner then
+asked for a more polished delete: the × is now a plain icon with a round hover,
+and the question is one bar over the whole title row, part of the button, with
+a countdown line. Checked in three themes, in English and French, and with a
+two-line name; `card-menu-and-delete.pw.ts` requires the bar to fill the row.
 
 ### OSSign correspondence update — 2026-12-09
 
