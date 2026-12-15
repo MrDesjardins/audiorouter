@@ -1714,27 +1714,29 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     window.addEventListener("keydown", onHistoryKey);
     return () => window.removeEventListener("keydown", onHistoryKey);
   }, []);
-  const changeNodeFlag = async (flag: "enabled" | "bypass", value: boolean) => {
-    if (!selectedNode || sessionBusy.current || nodeFlagBusy.current || graphBusy || !backendReady) return;
-    const next = setNodeDraftFlag(draftRef.current, selectedNode.id, flag, value);
+  /** Enabled/Bypass for one tool, from Properties or the card's right-click menu. */
+  const changeNodeFlagOn = async (nodeId: string, flag: "enabled" | "bypass", value: boolean) => {
+    if (sessionBusy.current || nodeFlagBusy.current || graphBusy || !backendReady) return;
+    if (!draftRef.current.nodes.some((node) => node.id === nodeId)) return;
+    const next = setNodeDraftFlag(draftRef.current, nodeId, flag, value);
     const wasRunning = sessionRunning;
     if (!wasRunning) {
       recordDraftChange(next);
       setActionMessage(say("g1.appToolToggled"));
       return;
     }
-    if (!session.nodes.some((node) => node.id === selectedNode.id)) {
+    if (!session.nodes.some((node) => node.id === nodeId)) {
       setActionMessage(say("g1.appNewToolNotPlaying"));
       return;
     }
     // Commit only this live flag, keeping unsaved names, parameters and wiring
     // in the local draft rather than requiring (or silently performing) Save.
-    const submitted = setNodeDraftFlag(session, selectedNode.id, flag, value);
+    const submitted = setNodeDraftFlag(session, nodeId, flag, value);
     nodeFlagBusy.current = true;
     setGraphBusy(true);
     try {
       const result = await applyGraphDraft(backend, submitted, uiIdempotencyKey("node-state"));
-      recordDraftChange(setNodeDraftFlag(draftRef.current, selectedNode.id, flag, value));
+      recordDraftChange(setNodeDraftFlag(draftRef.current, nodeId, flag, value));
       await finishGraphSave(submitted, result.revision, result.activation);
     } catch (error) {
       setActionMessage(uiError(error, tm("g1.appChangeNotApplied")));
@@ -1742,6 +1744,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       nodeFlagBusy.current = false;
       setGraphBusy(false);
     }
+  };
+  const changeNodeFlag = async (flag: "enabled" | "bypass", value: boolean) => {
+    if (selectedNode) await changeNodeFlagOn(selectedNode.id, flag, value);
   };
   const changeNodeName = (name: string) => {
     if (!selectedNode) return;
@@ -3650,6 +3655,8 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       onCopyNode={copyNodeToClipboard}
       onDuplicateNode={duplicateNode}
       onRenameNode={(nodeId) => void renameCanvasNode(nodeId)}
+      onChangeNodeFlag={(nodeId, flag, value) => void changeNodeFlagOn(nodeId, flag, value)}
+      nodeFlagsDisabled={graphBusy || sessionActionBusy}
       onPasteNode={pasteNodeFromClipboard}
       canPasteNode={hasCopiedNode}
       diagnostics={snapshot?.diagnostics ?? null}

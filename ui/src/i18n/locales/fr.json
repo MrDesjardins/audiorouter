@@ -3249,6 +3249,8 @@
       "autosaving": "Enregistrement automatique…",
       "saving": "Enregistrement…",
       "deleteNode": "Supprimer {{name}}",
+      "deleteNodeConfirm": "Cliquez encore pour supprimer {{name}}",
+      "deleteNodeConfirmHint": "Cliquez encore pour supprimer",
       "libraryAria": "Faire glisser des processeurs vers le canevas",
       "dragOrSelect": "Faites glisser ou sélectionnez pour ajouter",
       "flowInputs": "Entrées",
