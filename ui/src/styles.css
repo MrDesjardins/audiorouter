@@ -1376,6 +1376,7 @@ button:disabled {
   padding: 0;
   border: 0;
   color: var(--node-muted);
+  border-radius: 50%;
   background: none;
   box-shadow: none;
   line-height: 1;
@@ -1389,16 +1390,19 @@ button:disabled {
     color 120ms ease,
     background-color 120ms ease;
 }
-.flow-node-delete:hover,
-.flow-node-delete:focus-visible {
+.flow-node-delete:hover {
   outline: none;
+}
+/* The keyboard ring hugs the disc, inside the larger target. */
+.flow-node-delete:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -0.5rem;
 }
 .flow-node-delete:hover > .icon,
 .flow-node-delete:focus-visible > .icon {
   color: var(--danger-text);
   background: color-mix(in srgb, var(--danger-text) 18%, transparent);
 }
-.flow-node-delete:focus-visible > .icon,
 .flow-node-delete:focus-visible > .flow-node-delete-confirm {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
