@@ -1,12 +1,19 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Node } from "@audiorouter/contracts";
 import type { UiBackend } from "./backend";
 import { InstrumentNodeEditor, keyboardKeys, noteLabel } from "./InstrumentNodeEditor";
 import { PluginEditorControls } from "./PluginPanels";
 
-afterEach(cleanup);
+beforeEach(() => {
+  // Synthetic pointer events do not register an active pointer in jsdom.
+  vi.spyOn(HTMLElement.prototype, "setPointerCapture").mockImplementation(() => {});
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const node = (midiInput?: string): Node => ({
   id: "instrument-1",
