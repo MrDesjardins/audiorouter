@@ -20,6 +20,35 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### Dependabot #251 and #252 — 2026-12-15
+
+Owner authorized repairing checks and merging both existing PRs into main.
+Scope: ENG-04 dependency maintenance; preserve unrelated checkouts. #252's
+18 checks passed with zero annotations, but GitHub required a fresh Quality
+gate; its branch was updated through the GitHub update-branch API.
+#251 reproduced six instrument test failures on Windows with jsdom 31.2:
+synthetic pointer events have no active pointer, so the newly implemented
+setPointerCapture throws before noteOn. Mock pointer capture in these two
+unit suites, retaining their exact MIDI request assertions; production UI
+and controls stay unchanged. Focused tests (23) and typecheck pass.
+Validation: run UI format/lint/full tests/build and Stream Deck checks,
+inspect complete diff and hosted annotations, push to #251, then require
+fresh green hosted checks before each merge. Existing Edge suites exercise
+real pointer behavior. No hardware, driver or release qualification claimed.
+Rollback: revert the dependency PR and its test compatibility changes.
+Vite's runner-loader deprecation is retained: it applies to the existing
+Vite 8 invocation and changing all build hooks is outside these updates.
+Local Windows results: UI format, lint, typecheck, all 1,323 tests and build
+passed; Stream Deck typecheck, all 35 tests and build passed; both npm ci
+audits found zero vulnerabilities. Documentation acceptance passed (377
+files, 2,235 links), and git diff --check passed. Build warnings retained:
+Zod's comment annotations are stripped safely by Rollup and its internal
+circular import bundles successfully; the UI chunk-size advisory needs a
+separate performance change; react-compiler-runtime's module directive warning
+requires upstream bundler handling and does not fail the existing Edge tests.
+These are recorded limitations, not suppressed diagnostics.
+Next: push #251 and monitor both PRs to merge.
+
 ### PR #247 Windows bindings compatibility (2026-12-09)
 
 Owner authorized repairing the existing dependency PR until its merge checks
