@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **The × on a tool card asks before it deletes.** One click
+  turns the card's title row into a red "Click again to delete" bar with a
+  short countdown; click the bar to delete. A double-click, waiting three
+  seconds, Escape or moving away leaves the tool in place.
+- **Bypass and Enabled are in a tool's right-click menu,** below Delete. A
+  check mark shows the current state, and a change made while audio plays
+  applies at once, as it does in Properties.
+
 ## 0.0.38 — unsigned experimental preview
 
 - **VST effects and instruments are now listed under the right type.** A

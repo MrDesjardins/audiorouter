@@ -3222,6 +3222,8 @@
       "autosaving": "正在自动保存…",
       "saving": "正在保存…",
       "deleteNode": "删除 {{name}}",
+      "deleteNodeConfirm": "再次点击即可删除 {{name}}",
+      "deleteNodeConfirmHint": "再次点击即可删除",
       "libraryAria": "将处理器拖到画布上",
       "dragOrSelect": "拖动或选择以添加",
       "flowInputs": "输入",
