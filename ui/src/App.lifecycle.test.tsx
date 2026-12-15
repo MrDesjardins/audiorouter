@@ -450,6 +450,42 @@ describe("session refresh and playback regressions", () => {
     expect(backend.planGraph.mock.calls[1][0].nodes.find((node) => node.id === "game-eq")?.bypass).toBe(false);
   });
 
+  it("turns Bypass and Enabled on and off from a card's right-click menu", async () => {
+    const saved = voiceAndGame("focusrite");
+    const { backend } = await fixture(saved);
+    const snapshot = backend.snapshot;
+    backend.snapshot = vi.fn(async () => {
+      const value = await snapshot();
+      return { ...value, status: { ...value.status, activeSessionIds: [saved.id] } };
+    });
+    const view = await renderReady(<App backend={backend} />);
+    await screen.findByRole("heading", { name: "Patrick Main Session" });
+    const openMenu = async () => {
+      fireEvent.contextMenu(view.container.querySelector('[data-id="game-eq"]')!);
+      return within(await screen.findByRole("menu", { name: "Tool actions" }));
+    };
+    let menu = await openMenu();
+    expect(menu.getAllByRole("menuitemcheckbox").map((item) => item.textContent)).toEqual(["Bypass", "Enabled✓"]);
+    // Arrow keys and End reach the new items.
+    fireEvent.keyDown(menu.getByRole("menuitem", { name: /Copy tool/ }), { key: "End" });
+    expect(document.activeElement).toBe(menu.getByRole("menuitemcheckbox", { name: "Enabled" }));
+    fireEvent.click(menu.getByRole("menuitemcheckbox", { name: "Bypass" }));
+    await waitFor(() => expect(backend.commitGraph).toHaveBeenCalledTimes(1));
+    const sent = backend.planGraph.mock.calls[0][0].nodes;
+    expect(sent.filter((node) => node.bypass).map((node) => node.id)).toEqual(["game-eq"]);
+
+    menu = await openMenu();
+    const bypass = menu.getByRole("menuitemcheckbox", { name: "Bypass" });
+    await waitFor(() => expect((bypass as HTMLButtonElement).disabled).toBe(false));
+    expect(bypass.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(menu.getByRole("menuitemcheckbox", { name: "Enabled" }));
+    await waitFor(() => expect(backend.commitGraph).toHaveBeenCalledTimes(2));
+    expect(backend.planGraph.mock.calls[1][0].nodes.find((node) => node.id === "game-eq")).toMatchObject({
+      enabled: false,
+      bypass: true,
+    });
+  });
+
   it("autosaves a parameter change while playing", async () => {
     const saved = demoSession;
     const { backend } = await fixture(saved);

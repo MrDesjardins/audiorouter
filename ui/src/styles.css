@@ -634,6 +634,15 @@ button:disabled {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+.canvas-context-check {
+  min-width: 1em;
+  text-align: center;
+}
+.canvas-context-separator {
+  height: 1px;
+  margin: 0.25rem;
+  background: var(--ambient-edge);
+}
 .canvas-context-menu button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
@@ -1376,6 +1385,36 @@ button:disabled {
   border-color: var(--focus-ring);
   outline-color: var(--focus-ring);
   background: rgb(0 0 0 / 30%);
+}
+/* First click on the × only asks; the hint sits over the title so nothing moves. */
+.flow-node-delete {
+  position: relative;
+}
+.flow-node-delete.is-armed,
+.flow-node-delete.is-armed:hover,
+.flow-node-delete.is-armed:focus-visible {
+  color: #fff;
+  background: #b3261e;
+}
+.flow-node-delete-hint {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: calc(100% + 0.25rem);
+  width: max-content;
+  max-width: 9rem;
+  padding: 0.25rem 0.5rem;
+  transform: translateY(-50%);
+  border-radius: var(--radius-sm);
+  color: #fff;
+  background: #b3261e;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  pointer-events: none;
+}
+.theme-high-contrast .flow-node-delete.is-armed,
+.theme-high-contrast .flow-node-delete-hint {
+  outline: 2px solid #fff;
 }
 .session-flow-canvas .react-flow__edge-path {
   stroke: #f1a522;
@@ -6273,7 +6312,7 @@ input[aria-invalid="true"]:focus-visible {
   color: #a83232;
   background: rgb(240 111 117 / 16%);
 }
-.theme-light .flow-node-delete {
+.theme-light .flow-node-delete:not(.is-armed) {
   color: #142033;
   background: rgb(20 32 51 / 10%);
 }
