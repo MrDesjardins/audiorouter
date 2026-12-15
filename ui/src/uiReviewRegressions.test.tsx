@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, renderHook } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Node, Session } from "@audiorouter/contracts";
 import { InstrumentNodeEditor } from "./InstrumentNodeEditor";
 import { useAudioFileStatus, type SourceTransportActivity } from "./useAudioFileStatus";
@@ -11,6 +11,11 @@ import { AudioFileNodeEditor } from "./AudioFileNodeEditor";
 import { generatedOnlyRoute, needsNativePaths } from "./draft";
 import { useSoundboardController } from "./soundboardLive";
 import { useState } from "react";
+
+beforeEach(() => {
+  // Synthetic pointer events do not register an active pointer in jsdom.
+  vi.spyOn(HTMLElement.prototype, "setPointerCapture").mockImplementation(() => {});
+});
 
 afterEach(() => {
   cleanup();
