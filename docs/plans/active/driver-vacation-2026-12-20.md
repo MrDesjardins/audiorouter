@@ -136,6 +136,29 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
 
+- December 24 12:32 PST: **E2 passed (matrix-01 plus recovery matrix-01r). Every exit code and restart need matches Dec 1–3. matrix-02 replicate launched.**
+  - matrix-01r: runner done 12:30:46, VM off. All 25 phases reached their markers. Every `after-up` (5 of them) reported status 0.2.10.0, the A→B route PASS (tone fraction 0.807–0.839), removal exit 0 and no packages left. Every phase logged 0 bugcheck or unexpected-power events and 0 dumps.
+
+    | Phase | matrix-01r | Dec 2–3 |
+    | --- | --- | --- |
+    | `up-route-stopped` | 0, no restart, 14 Kernel-PnP events | 0 |
+    | `cfg-handle-count` (`set-cables 4`, bare handle) | 0, no restart; OPEN on the old handle refused 1167 | 0, 1167 |
+    | `cfg-handle-param` (`MaxLeaseMs=59000`) | 0, no restart; 1167 | 0, 1167 |
+    | `cfg-route-count`, `cfg-route-param` | 0, no restart; route ended 25 s later, exit 1 (the tool stops at the first non-running state) | 0, route lost its connection |
+    | `cfg-stopped`, `cfg-none-param` | 0 | 0 |
+    | `mw-count` | 0, paused then resumed, block 480 | same |
+    | `mw-lowlat` | 0, resumed, block 480 → 128 | same |
+    | `mw-update` | **0, no restart**, resumed, block 128 | same |
+    | `mw-remove` | 0, `stoppedSessionId` | same |
+    | `up-route` (route, leases only) | **5, restart**, no veto | 5, no veto |
+    | `up-handle` (bare handle) | **5, restart**; old handle refused 1167 | 5 |
+    | `up-wasapi` | **5, restart**, veto 225 from `audiodg.exe` | 5, veto 225 |
+
+  - The planned restart after `up-wasapi` hung under NEM again: three runs of three, after the same phase. This time the 12:27 reset recovered and `after-up` passed (0.2.10.0, PASS). Evidence: `shot-`, `stack-` and `VBox-122735.*`.
+  - Hashes: `matrix-01r\harvest-sha256.txt`, 160 files, all OK. Host: 142 samples, mean non-VM CPU 1.4 %, least available 9,213 MB. Sampler 27288 was stopped after its CSV was copied, as for matrix-01.
+  - **E2 result: PASS on r10.** Together the two runs cover every planned phase. The only deviation is that it took two restores, not one. No changed exit code or restart need, so there is no finding. The `up-wasapi` restart hang is a rig limitation (NEM), with no bugcheck.
+  - **matrix-02** (the optional replicate) launched with E2's exact full phase list from one restore, `-Deadline` at start + 7 h, results `vacation-20261220\matrix-02`. Rule written before launch: pass as E2. If a restart hang ends the stage, record what ran and go straight to E3 with no recovery attempt, because the replicate is optional and the pool needs its 27 h. Before launch: no runner or sampler alive, VM off; the manifest was already verified at 11:41 and is unchanged. Launched 12:32:04 through `Win32_Process Create` (cmd PID 27240, runner 24964, sampler 45508), `-Deadline "2026-12-24 19:32"`.
+
 - December 24 11:41 PST: **E2 matrix-01 stopped at a NEM restart hang after `up-wasapi`. The 11 phases that ran all match Dec 1–3. Recovery attempt 1 of 2, `matrix-01r`, launched.**
   - Runner done 11:39:09, VM off.
   - Phases 1–14 ran. Each driver result matches the earlier tables:
