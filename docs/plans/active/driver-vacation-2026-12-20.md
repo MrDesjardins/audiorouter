@@ -2,6 +2,16 @@
 
 ## Objective and authority
 
+**Crash work concluded, December 24 (supersedes the priority below).** The
+verifier-02 investigation is closed. Its bugcheck and the churn-control
+wedges point to VirtualBox NEM interrupt/exception delivery. No AudioRouter
+code ran on any stuck vCPU, there is no evidenced driver defect, and no
+driver bytes changed. SEC-08 stays failed pending a run on native VT-x or
+bare metal; that, and a VirtualBox upstream report, are owner decisions.
+Pool, matrix and Verifier phases are allowed again; the owner's extension
+(window to 2026-12-26 09:50 PST) and its phase order in "Progress and next
+action" now govern.
+
 **Priority correction, December 22:** the owner's December 21 instruction
 explicitly authorizes investigating AND fixing the verifier-02 crash without
 waiting. It supersedes the frozen-driver testing-only restriction below.
@@ -125,6 +135,20 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 ## Progress and next action
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
+
+- December 24 10:10 PST: **extension phase order and pre-registered rules** (written before any extension launch). The 08:01 entry's "Next wake (11:01), close-out" is superseded; close-out moves to the end of the window.
+  - **E1. verifier-07 (1 vCPU):** let it finish (about 10:45), then harvest with hashes as for verifier-06. Pass: the same criteria as verifier-06.
+  - **E2. P3 lifecycle matrix on bundle r10.** This is the only planned phase that never ran in this campaign. The 2026-12-02/03 runs used r7, r8 and r10 piecemeal; this runs the whole set on r10 from one restore.
+    - Command (one fresh `04-signed-in` restore): `driver-matrix-host.ps1 -Bundle rc-0.2.9-p12-r10 -Repo C:\code\audiorouter -Tools C:\code\audiorouter\tools\vm -Results C:\VMs\ar-share\vacation-20261220\matrix-01 -Deadline "<start+7 h>" -Skip verifier,pool -Phases <list below>`.
+    - Phases: `install:30,cables:20,high:30,routes:20,rm-wasapi:15,reinstall:25,rm-route:15,reinstall:25,rm-none:15,reinstall:25,up-none:30,after-up:20,reinstall:25,up-wasapi:30,after-up:20,reinstall:25,up-route:30,after-up:20,reinstall:25,up-handle:30,after-up:20,reinstall:25,up-route-stopped:30,after-up:20,reinstall:25,cfg-handle-count:20,cfg-handle-param:20,cfg-route-count:20,cfg-route-param:20,cfg-stopped:20,cfg-none-param:20,mw-count:20,mw-lowlat:20,mw-update:30,after-up:20,reinstall:25,mw-remove:20`.
+    - **4 vCPUs (accepted, not changed).** The runner has no `-Cpus`. Its workload is short helper operations, not thread or IPI churn, and the Dec 1–3 runs of these phases had no wedge at 4 vCPUs. A wedge here would be recorded as an NEM limitation of this rig.
+    - **Pass:** every phase reaches its marker with `ok` or `ok restart`. A restart is expected only where the Dec 2–3 results asked for one (`up-route`, `up-handle`, and removals or updates under a handle or route). Every `after-up` reports the driver-next version and its route PASS. No bugcheck event or dump.
+    - Record per-operation counts, versions and hashes, endpoint identities, and exit codes (0 or 5) against the Dec 2–3 tables. A changed exit code or restart requirement is a finding to investigate, not a failure to retry blindly.
+    - If time allows, run a second replicate `matrix-02` with the same command.
+  - **E3. pool-24h-03 (4 vCPUs, as pool-24h-01):** `vacation-phase.ps1 -Name pool-24h-03` with the defaults (1,440 min, 16 cables, 1,620 min deadline). It is the second complete VCAB-28 replicate; pool-24h-02 was cut at 878 min. Pass: P1's criteria. The 16-cable streaming limitation (only Cable A streams) is reported again.
+  - **E4. Remaining hours: 1-vCPU Verifier phases** (`verifier-08`, `-09`, …) with verifier-06's command (`-Minutes 300 -KernelDump -Cpus 1`). Launch the last one only if its 300-minute deadline falls before 2026-12-26 09:50. Tally them as "1 vCPU, reduced coverage".
+  - **Failure policy unchanged:** preserve and hash evidence before any restore; at most two recovery attempts per gate; a driver-attributed failure stops that gate.
+  - **Close-out at 2026-12-26 09:50** (or after harvesting a healthy phase still running then): harvest, power off AR-DriverTest, write the campaign summary here and in `current.md`, disable `scheduled-task:abc78345-b12f-4926-98a3-46137f5ce10a`. Commit plan and evidence on `docs/driver-vacation-campaign`.
 
 - December 24 08:01 PST scheduled wake: **verifier-06 (1 vCPU) finished clean; verifier-07 (1 vCPU) launched.**
   - verifier-06: runner done at 06:50:13, VM off. Every step passed: both 3600 s fuzz rounds under active Verifier, 16/16 cables leased, no unexpected result, stall watches 6.5 s and 5.6 s, controlled restart, back to 2 cables, Verifier reset, driver removed.
