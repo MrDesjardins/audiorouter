@@ -136,6 +136,8 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
 
+- December 24 14:01 PST scheduled wake: **pool-24h-03 healthy, left running.** cmd 27488, phase 16572 and sampler 32144 alive; only AR-DriverTest running. `host.log` heartbeats 13:42 and 13:58 `shot=ok`, no kick, reset or bugcheck line. Live state: 6/6 setup steps PASS (0.2.9.0, image F451276250D9, 16 cables), current step "driver pool tags for 1440 min", `crashed: false`. Disk 64.4 GiB free. Nothing launched. Next wakes: read `host.log` only; harvest about 2026-12-25 14:00.
+
 - December 24 13:27 PST: **matrix-02 (replicate) PASS, all 37 phases from one restore; E3 pool-24h-03 launched.**
   - Runner done 13:24:34, VM off. Every phase reached `ok` or `ok restart`, with no restart hang this time: the `up-wasapi` restart came back by itself. This is the single-restore full run E2 asked for.
   - **Results identical to matrix-01/01r and Dec 1–3:**
