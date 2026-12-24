@@ -20,6 +20,16 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### Four-day driver campaign - 2026-12-20
+
+Owner authorizes unattended VirtualBox driver testing for at least four days.
+The [vacation campaign](driver-vacation-2026-12-20.md) owns its phase order,
+three-hour local continuation schedule, raw evidence and recovery policy.
+Start with a continuous 24-hour tagged memory run, then extended Verifier,
+lifecycle and quality testing. Only AR-DriverTest is in scope; host security,
+other VMs, signing and release gates remain unchanged. Results on 0.2.9 are
+rehearsal evidence and VM timing remains indicative.
+
 ### Dependabot #251 and #252 — 2026-12-15
 
 Owner authorized repairing checks and merging both existing PRs into main.

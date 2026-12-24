@@ -148,6 +148,15 @@ Report the result, affected requirement IDs/files, checks performed and limitati
 
 ## Validated lessons
 
+- **2026-12-23 — In the NEM test VM, a guest echo is not proof of a restart, and a VM core is not durable evidence.**
+  Evidence: [verifier-02 analysis, churn-control-03 wedge](docs/plans/active/evidence/2026-12-22-verifier-02-bugcheck-analysis.md#churn-control-03-guest-wedge-2026-12-23),
+  [campaign plan, churn-control-04 abort](docs/plans/active/driver-vacation-2026-12-20.md).
+  Scope: `tools/vm` runners on AR-DriverTest (VirtualBox NEM over Hyper-V).
+  Consequences:
+  - An NEM stall delayed a `shutdown /r`. The still-running guest answered the post-restart echo, and the copies into the booting guest then failed silently. Wait for a newer VBox.log reset before trusting an echo, and verify copies.
+  - Host Defender deleted a `dumpvmcore` file as Trojan:Linux/Getshell, a false positive on raw guest memory. Capture a wedge with register snapshots and a host-forced Windows dump (Ctrl+Scroll) instead. Never add an exclusion or restore the core without the owner.
+  - nt can load at only 64 KiB alignment (bases `…81380000`, `…962f0000`, `…9de70000`). Fit the base from a known handler RIP, such as `KiPageFault+0`, in a dump of the same build; never assume 2 MiB or 512 KiB.
+
 - **2026-12-03 — An open bridge handle turns a driver update into a restart.**
   Evidence: [update attribution](docs/plans/active/evidence/2026-12-03-driver-update-attribution.md).
   Scope: virtual cable driver update, removal and anything holding
