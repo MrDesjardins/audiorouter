@@ -136,6 +136,18 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
 
+- December 24 10:45 PST: **E1 verifier-07 (1 vCPU) passed; E2 matrix-01 launched.**
+  - verifier-07: runner done 10:41:58, VM off. All 21 steps PASS:
+    - both 3600 s fuzz rounds under active Verifier on 16 cables, with no crash, no unexpected result and every cable leased;
+    - stall watches 5.2 s and 5.1 s;
+    - controlled restart (09:26, VM reset after 60 s), back to 2 cables, Verifier reset, no bugcheck, driver removed;
+    - host mean non-VM CPU 3.0 %.
+  - No kicks or watcher resets. `guest-dumps\bugcheck-events.txt` is empty.
+  - Harvested to `vacation-20261220\verifier-07\harvest` with `harvest-sha256.txt` (14 files). Tally: 1 vCPU, reduced coverage. Two clean 1-vCPU Verifier phases now (-06, -07), 4 fuzz-hours.
+  - Before launch: manifest 79/79 (`sha256sum -c`), VM off, no runner alive.
+  - **matrix-01 launched** at 10:43:38 through `Win32_Process Create` (cmd PID 33388, runner PID 21764, sampler 21092). It uses E2's exact command and phase list with `-Deadline "2026-12-24 17:43"`, and is restored and starting. Log: `vacation-20261220\matrix-01\host.log`, phase files in `matrix-01\matrix`. `vacation-phase.ps1`'s guard sees its `host-load.ps1` sampler, so no phase can start beside it.
+  - **Next:** when `runner done` appears, harvest and hash `matrix-01`, then compare each phase's exit code and restart need with the Dec 2–3 tables (E2 rules). Then start E3 `pool-24h-03`.
+
 - December 24 10:10 PST: **extension phase order and pre-registered rules** (written before any extension launch). The 08:01 entry's "Next wake (11:01), close-out" is superseded; close-out moves to the end of the window.
   - **E1. verifier-07 (1 vCPU):** let it finish (about 10:45), then harvest with hashes as for verifier-06. Pass: the same criteria as verifier-06.
   - **E2. P3 lifecycle matrix on bundle r10.** This is the only planned phase that never ran in this campaign. The 2026-12-02/03 runs used r7, r8 and r10 piecemeal; this runs the whole set on r10 from one restore.
