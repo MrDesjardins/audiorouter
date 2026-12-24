@@ -532,6 +532,52 @@ Next, per the rule: churn-control-09, a 1-vCPU loaded arm (`-Verifier -Cpus 1`, 
 | `wedge-silent-cpumguest-3.txt` | `CE0526771158E9FC76D0DD6528BBD8A521B64C533354EF3348778A3AE964BDAD` |
 | `wedge-silent-stack.txt` | `EB8C8E36BEF6F32DA8F1D6EE0F271C95A5452113F1D67E8BADC4BA3C18B6F362` |
 
+## matrix-01 restart hang: a lost reboot NMI (2026-12-24)
+
+matrix-01 asked for its planned restart after `up-wasapi` at 11:03:39. That
+phase is an update vetoed by `audiodg`, exit 5, as on December 2. The guest
+was not back in 12 min. The runner kept one `cpumguest` and one `stack`
+capture at 11:17:11, then reset the VM.
+
+**Symbolization.** The nt base is `fffff800'eb600000`, found by scanning
+every 64 KiB-aligned base against churn-control-02's same-build `MEMORY.DMP`
+(`ln`, then `u`/`ub` at each RIP). It is the only base where all RIPs land on
+instruction boundaries of related functions:
+
+| vCPU | RIP offset | Function and instruction | Flags |
+| --- | --- | --- | --- |
+| 0 | nt+0x55ae7c | `HalpNmiReboot+0xd8`: spins while `HalpInterruptProcessorsStarted` (`rdx`) is greater than 1 (`esi`) | IF=0 |
+| 1 | nt+0x546336 | `HalpPowerWriteResetCommand+0x122`: `jmp` back to `hlt`, after `lock dec [rdi]` with `rdi = HalpInterruptProcessorsStarted` | IF=0 |
+| 2 | nt+0x546336 | the same as vCPU 1 | IF=0 |
+| 3 | nt+0x6a950f | `HalProcessorIdle+0xf`, the `ret` after `sti; hlt`; the stack capture shows `KiIsrThunk+0x688` | **IF=1** |
+
+- Windows was in its final reboot step. CPU0 sends an NMI to every other
+  processor, and each one that takes it decrements
+  `HalpInterruptProcessorsStarted` and halts. CPU0 resets the machine once the
+  count reaches 1.
+- CPUs 1 and 2 took the NMI and halted. CPU3 is still in the ordinary idle
+  loop with interrupts enabled and is still taking normal interrupts, so it
+  never ran the NMI handler. That handler never returns to idle. The count
+  stays at 2, and CPU0 waits forever.
+- This is a lost NMI in VirtualBox NEM interrupt delivery. The driver was still loaded,
+  because the vetoed update left 5 devices and the service running. But every
+  processor is in HAL reboot or idle code, and no captured frame is in
+  AudioRouter code. It belongs with the other NEM delivery faults above, not
+  with the driver. There is only one capture, so a late-arriving NMI cannot be
+  excluded. It would have had to arrive more than 12 minutes late.
+- The December 1–3 restart hangs kept no register capture, so they cannot be
+  compared.
+- **Not explained:** after the 11:17 reset the guest booted and answered, but
+  `after-up` never wrote a guest-log line. The post-reset guest files
+  (`C:\ar\matrix-after-up-console.txt`) were lost when `matrix-01r` restored
+  `04-signed-in` at 11:41. My read at about 11:45 reached the restored guest.
+
+| File (`matrix-01\matrix\`) | SHA-256 (also in `matrix-01\harvest-sha256.txt`) |
+| --- | --- |
+| `cpumguest-111711.txt` | `b26337affac9c053782c476097f309d939441ff21f68d07832a7f6ca7b959edc` |
+| `stack-111711.txt` | `09a33d20dd237b4f4972138d3393e580ccd6a4a2fa42f87f5f2bc2728accf59f` |
+| `VBox-111711.log` | `cef554141fdf68972032d18a17ae67c4b2221df35b6a8434d88d36faf0125d48` |
+
 ## Additional dump and log facts (2026-12-22 14:00)
 
 - The page-fault trap frame's saved RSP (`ffffee0d49fefe18`) equals
