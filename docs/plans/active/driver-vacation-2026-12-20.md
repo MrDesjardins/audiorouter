@@ -136,6 +136,30 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
 
+- December 24 11:41 PST: **E2 matrix-01 stopped at a NEM restart hang after `up-wasapi`. The 11 phases that ran all match Dec 1–3. Recovery attempt 1 of 2, `matrix-01r`, launched.**
+  - Runner done 11:39:09, VM off.
+  - Phases 1–14 ran. Each driver result matches the earlier tables:
+
+    | Phase | This run | Dec 1–3 |
+    | --- | --- | --- |
+    | install, cables (`vm-checks cables` exit 0), high (I→P tone; O→P route PASS, tone fraction 0.831; `set-cables 2` exit 0), routes (A→B twice PASS, 0.839 / 0.810) | ok | ok |
+    | `rm-wasapi` | exit 5, restart; event 225 twice, `audiodg.exe` stopped the removal of `ROOT\MEDIA\0000` | 5, veto 225 (r5) |
+    | `rm-route` | 0, no restart | 0 |
+    | `rm-none` | 0, no restart | 0 |
+    | `up-none` | 0, no restart; Cable A Input got a new endpoint ID | 0 |
+    | `after-up` | status 0.2.10.0, loaded SYS 3A181FA8…2882BBB matches the bundle, A→B PASS (0.837), removal exit 0, 0 packages left | 0.2.10, PASS |
+    | `up-wasapi` | exit 5, restart; veto 225 from `audiodg.exe` | 5, veto 225 |
+
+    Each reinstall reported `vm-checks install` exit 0.
+  - The planned restart after `up-wasapi` hung under NEM, as on December 2 after the same phase. The runner kept `shot-`, `stack-`, `cpumguest-` and `VBox-111711.*`, then reset the VM at 11:17. The guest booted and the Guest Additions came up. Then guest-control sessions timed out (VERR_TIMEOUT closing a session at about 11:19), and `after-up` never wrote a marker. Timeout at 11:39, "matrix stage ends at after-up: timeout".
+  - The guest log stops at 11:03 (copied before the restart). No bugcheck or unexpected-power event and no dump up to then. This is the rig's restart limitation, not a driver result. Phases from the second `after-up` on never ran.
+  - Hashes: `matrix-01\harvest-sha256.txt`, 84 files, all OK. It includes the sampler's CSV as `host-load-matrix-01.csv`: 160 samples, mean non-VM CPU 1.8 %, least available 9,015 MB.
+  - The runner had left its `host-load.ps1` sampler (PID 21092) running after `runner done`. I copied its CSV and stopped it, because it would have blocked the next launch's guard.
+  - **Recovery `matrix-01r` (attempt 1 of 2 for E2):** the same bundle and command, with a fresh `04-signed-in` restore and `-Deadline` at start + 7 h. Only the phases that did not complete run, reordered so the phases that need no restart come first. A further NEM restart hang then costs the fewest results:
+    `install:30,up-route-stopped:30,after-up:20,reinstall:25,cfg-handle-count:20,cfg-handle-param:20,cfg-route-count:20,cfg-route-param:20,cfg-stopped:20,cfg-none-param:20,mw-count:20,mw-lowlat:20,mw-update:30,after-up:20,reinstall:25,mw-remove:20,reinstall:25,up-route:30,after-up:20,reinstall:25,up-handle:30,after-up:20,reinstall:25,up-wasapi:30,after-up:20`.
+    Pass rules are E2's. If this one also stops at a restart hang, attempt 2 runs only the phases still missing. After that, E2 closes with the phases that did run, and E3 starts.
+  - Before launch: manifest 79/79, VM off, no runner or sampler alive, disk 61 GiB free. Launched 11:41:17 through `Win32_Process Create` (cmd PID 52716, runner PID 33748, sampler 27288), `-Deadline "2026-12-24 18:41"`. Log: `vacation-20261220\matrix-01r\host.log`.
+
 - December 24 10:45 PST: **E1 verifier-07 (1 vCPU) passed; E2 matrix-01 launched.**
   - verifier-07: runner done 10:41:58, VM off. All 21 steps PASS:
     - both 3600 s fuzz rounds under active Verifier on 16 cables, with no crash, no unexpected result and every cable leased;
