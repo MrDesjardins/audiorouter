@@ -572,6 +572,38 @@ instruction boundaries of related functions:
   (`C:\ar\matrix-after-up-console.txt`) were lost when `matrix-01r` restored
   `04-signed-in` at 11:41. My read at about 11:45 reached the restored guest.
 
+**Second capture (matrix-01r, 12:27:35).** The `up-wasapi` restart hung again.
+The nt base is `fffff802'9fc00000`, and the offsets are identical: vCPU0 at
+`HalpNmiReboot+0xd8`, IF=0. vCPUs 1 and 3 are at
+`HalpPowerWriteResetCommand+0x122`, IF=0, with `rdx = nt+0xe0a774`
+(`HalpInterruptProcessorsStarted`). vCPU2 is at `HalProcessorIdle+0xf`,
+**IF=1**. The processor that misses the NMI changes; the mechanism does not.
+The reset recovered, and `after-up` passed.
+
+**Restart tally, all matrix runs since December 1** (planned restarts, then hangs):
+
+| Restart after | Restarts | Hung |
+| --- | --- | --- |
+| `rm-wasapi` (`audiodg` veto, driver still loaded) | 2 | 1 (Dec 1) |
+| `up-wasapi` (`audiodg` veto, driver still loaded) | 3 | 3 (Dec 2, matrix-01, matrix-01r) |
+| `up-route` | 3 | 1 (Dec 3) |
+| `up-handle` | 2 | 0 |
+
+- Five of ten restarts hung. Four of the five came after a phase where
+  `audiodg` vetoed the change and the driver stayed loaded with an endpoint
+  just released.
+- The samples are too small to show the package causes the hangs, and no
+  driver-free restart baseline exists. There is no driver-code mechanism
+  either: the NMI is lost between the HAL and the hypervisor.
+- This is a rig limitation for restart-heavy tests under NEM. Native VT-x or
+  bare metal would settle it.
+
+| File (`matrix-01r\matrix\`) | SHA-256 (also in `matrix-01r\harvest-sha256.txt`) |
+| --- | --- |
+| `cpumguest-122735.txt` | `0b66dcc6d93f11634fc52025b8ab4af53585fc645a3d23e40f393b5706497da7` |
+| `stack-122735.txt` | `8e7334568fbe5ec431a1380e1d1e82ac5c990b851fcb9975592eae2593a4b56a` |
+| `VBox-122735.log` | `0dd43141abdd4dd5e99b86820d876a27a234484255336bc458983aa7db2d2978` |
+
 | File (`matrix-01\matrix\`) | SHA-256 (also in `matrix-01\harvest-sha256.txt`) |
 | --- | --- |
 | `cpumguest-111711.txt` | `b26337affac9c053782c476097f309d939441ff21f68d07832a7f6ca7b959edc` |
