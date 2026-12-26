@@ -358,6 +358,43 @@ fn a_tool_tail_of_a_muted_input_ends_at_once() {
     );
 }
 
+/// The same tail on an output branch: `a` also feeds a Delay that goes straight
+/// to an output of its own, next to the Mixer.
+#[test]
+fn a_tool_tail_on_an_output_branch_of_a_muted_input_ends_at_once() {
+    let s = session(
+        "mute-branch-tail",
+        vec![
+            node("a", NodeKind::PhysicalInput, json!({})),
+            node("b", NodeKind::PhysicalInput, json!({})),
+            node("delay", NodeKind::Delay, json!({ "delayMs": 20.0 })),
+            node("mix", NodeKind::Mixer, json!({})),
+            node("out", NodeKind::PhysicalOutput, json!({})),
+            node("echo", NodeKind::PhysicalOutput, json!({})),
+        ],
+        &[
+            ("a", "delay"),
+            ("delay", "echo"),
+            ("a", "mix"),
+            ("b", "mix"),
+            ("mix", "out"),
+        ],
+    );
+    let mut rig = Rig::new(s);
+    let before = rig.run(20, levels);
+    assert!(
+        before["echo"][0].iter().any(|sample| *sample != 0.0),
+        "control: the echo carries `a` while it is open"
+    );
+    rig.mute("a", true);
+    let (first, _) = rig.pass(levels);
+    assert!(
+        all(&first["echo"], 0.0),
+        "the delayed copy ends with the mute"
+    );
+    assert!(near(&first["out"], 0.2));
+}
+
 /// Generators render inside the input's chain, so silencing their capture
 /// block does nothing. Their own stage is silenced, with the transport still
 /// advancing, and so is their meter and a Duck keyed on them.
@@ -481,6 +518,50 @@ fn a_duck_keyed_on_a_muted_input_treats_it_as_silent() {
     let mut closed = Rig::new(s("closed"));
     closed.mute("a", true);
     assert!(all(&closed.run(200, level)["out-b"], 0.4));
+}
+
+/// A Duck keyed on an input that the graph prunes (it was off when the route
+/// started) follows no level, even while an earlier graph of the same session
+/// still publishes a loud one under that node's ID.
+#[test]
+fn a_duck_keyed_on_a_pruned_input_does_not_read_a_level_left_by_another_graph() {
+    let build = |key_on: bool| {
+        let mut key = node("a", NodeKind::PhysicalInput, json!({}));
+        key.enabled = key_on;
+        session(
+            "pruned-duck-key",
+            vec![
+                key,
+                node("out-a", NodeKind::PhysicalOutput, json!({})),
+                node("b", NodeKind::PhysicalInput, json!({})),
+                node(
+                    "duck",
+                    NodeKind::Duck,
+                    json!({ "keyNodeId": "a", "thresholdDb": -30.0, "amountDb": 12.0,
+                            "attackMs": 5.0, "holdMs": 50.0, "releaseMs": 50.0 }),
+                ),
+                node("out-b", NodeKind::PhysicalOutput, json!({})),
+            ],
+            &[("a", "out-a"), ("b", "duck"), ("duck", "out-b")],
+        )
+    };
+    let level = |id: &str| if id == "a" { 0.5 } else { 0.4 };
+    // The earlier graph is alive and loud, as during a restart that builds the
+    // new graph before dropping the old one.
+    let mut earlier = Rig::new(build(true));
+    assert!(earlier.run(200, level)["out-b"][0][FRAMES - 1] < 0.2);
+    // The gain a Duck had is carried into a recompiled graph on purpose and
+    // releases over its release time. A stale loud key instead holds it flat
+    // at the ducked level (0.10) until the 100 ms stale rule lets go; 30
+    // quanta (80 ms) in, a released Duck is well above that (0.31).
+    let mut fresh = Rig::new(build(false));
+    let heard = fresh.run(30, level);
+    let level_now = heard["out-b"][0][FRAMES - 1];
+    assert!(
+        level_now > 0.25,
+        "a pruned key kept the Duck down at {level_now}"
+    );
+    drop(earlier);
 }
 
 /// Press Play on the generator `id` through the running worker's own handles.

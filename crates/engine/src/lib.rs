@@ -8593,6 +8593,8 @@ pub fn compile_native_paths_with_plugins_and_audio(
     validate_for_engine(session)?;
     let session = prune_inactive_upstream(session);
     let session = session.as_ref();
+    let session = drop_keys_of_pruned_nodes(session);
+    let session = session.as_ref();
     let session = harmonize_chain_widths(session);
     let session = session.as_ref();
     let session = fold_input_channel_modes(session);
@@ -9097,6 +9099,47 @@ fn silence_inactive_sources(
         .filter(|edge| inactive(&edge.source_node))
     {
         edge.matrix.fill(0.0);
+    }
+    std::borrow::Cow::Owned(owned)
+}
+
+/// A Duck follows the level its key node publishes under the node's ID, and
+/// that level is shared by every graph of the session. A key that the pruned
+/// graph no longer has publishes nothing, so a Duck reading it would follow the
+/// last level an earlier graph left there (up to 100 ms of ducking before the
+/// stale-trigger rule releases it). Such a Duck has no key.
+fn drop_keys_of_pruned_nodes(
+    session: &audiorouter_domain::Session,
+) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    fn key_of(node: &audiorouter_domain::Node) -> Option<&str> {
+        if node.kind != audiorouter_domain::NodeKind::Duck {
+            return None;
+        }
+        node.parameters
+            .get("keyNodeId")
+            .and_then(serde_json::Value::as_str)
+            .filter(|key| !key.is_empty())
+    }
+    let missing = |node: &audiorouter_domain::Node| {
+        key_of(node).is_some_and(|key| !session.nodes.iter().any(|other| other.id.as_str() == key))
+    };
+    if !session.nodes.iter().any(missing) {
+        return std::borrow::Cow::Borrowed(session);
+    }
+    let mut owned = session.clone();
+    let keyless: Vec<_> = session
+        .nodes
+        .iter()
+        .filter(|node| missing(node))
+        .map(|node| node.id.clone())
+        .collect();
+    for node in owned
+        .nodes
+        .iter_mut()
+        .filter(|node| keyless.contains(&node.id))
+    {
+        node.parameters
+            .insert("keyNodeId".into(), serde_json::Value::String(String::new()));
     }
     std::borrow::Cow::Owned(owned)
 }
