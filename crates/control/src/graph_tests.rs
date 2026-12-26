@@ -1123,3 +1123,29 @@ fn only_a_prepared_publication_clears_the_stale_graph_marker() {
     plane.record_live_publication(&session, LiveEdit::ParametersOnly);
     assert!(!plane.live_graph_stale.contains(&session));
 }
+
+/// A bypassed input or output the worker never opened has nothing to keep
+/// silent, so the live save treats it as off (pruned) and the rest applies.
+#[test]
+fn a_bypassed_input_or_output_the_worker_never_opened_is_treated_as_off() {
+    let mut session = feedback_fixture();
+    session.nodes[0].bypass = true;
+    session.nodes[3].bypass = true;
+    // Nothing is open on the worker.
+    normalize_live_path_flags(&mut session, &[], &[]);
+    for index in [0, 3] {
+        assert!(
+            !session.nodes[index].enabled && !session.nodes[index].bypass,
+            "{}: off, not bypassed",
+            session.nodes[index].name
+        );
+    }
+    // The same pair, opened by the worker, stays in place and silent.
+    let mut opened = feedback_fixture();
+    opened.nodes[0].bypass = true;
+    let inputs = vec![opened.nodes[0].id.clone()];
+    let outputs = vec![opened.nodes[3].id.clone()];
+    normalize_live_path_flags(&mut opened, &inputs, &outputs);
+    assert!(opened.nodes[0].enabled && !opened.nodes[0].bypass);
+    assert_eq!(opened.edges[0].matrix, vec![0.0; 4]);
+}

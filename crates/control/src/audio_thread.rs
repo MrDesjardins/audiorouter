@@ -673,6 +673,32 @@ impl MultiInputWorkerHandle {
         self.with(|worker| worker.set_privacy_muted(muted));
     }
 
+    /// Mute exactly the inputs in `muted` and open every other input of the
+    /// worker, under one hold of the slot. Returns whether anything changed.
+    pub(crate) fn sync_input_mutes(&self, muted: &std::collections::HashSet<EntityId>) -> bool {
+        self.with(|worker| {
+            let mut changed = false;
+            for id in worker.input_node_ids() {
+                let want = muted.contains(id);
+                if worker.input_muted(id) != Some(want) {
+                    changed = true;
+                    worker.set_input_muted(id, want);
+                }
+            }
+            changed
+        })
+    }
+
+    /// Mute or open one input of the worker. False if it has no such input.
+    pub(crate) fn set_input_muted(&self, node_id: &EntityId, muted: bool) -> bool {
+        self.with(|worker| worker.set_input_muted(node_id, muted))
+    }
+
+    /// Whether the worker's input `node_id` is muted.
+    pub(crate) fn input_muted(&self, node_id: &EntityId) -> Option<bool> {
+        self.with(|worker| worker.input_muted(node_id))
+    }
+
     pub(crate) fn start(&self) -> Result<(), NativeMultiInputWorkerError> {
         self.with_mut(NativeMultiInputWorker::start)
     }

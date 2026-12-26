@@ -79,7 +79,9 @@ impl ControlPlane {
                 "native application worker must be stopped before attachment".into(),
             ));
         }
-        worker.set_privacy_muted(self.privacy_muted);
+        // A new worker plays the saved graph: no refused save is pending for it.
+        self.silenced_kept_graphs.remove(&session_id);
+        worker.set_privacy_muted(self.worker_mute_for(&session_id));
         self.native_endpoint_worker =
             Some(audiorouter_windows_audio::NativeAudioWorker::ProcessLoopback(worker));
         self.native_endpoint_session = Some(session_id);

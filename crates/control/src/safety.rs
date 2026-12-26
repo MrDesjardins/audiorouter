@@ -720,26 +720,15 @@ impl ControlPlane {
             storage.save_privacy_mute(muted).map_err(storage_error)?;
         }
         self.privacy_muted = muted;
-        if let Some(worker) = self.native_endpoint_worker.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
-        if let Some(worker) = self.native_endpoint_worker_secondary.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
+        // The multi-input worker gates each input on its own and keeps the
+        // user's mute alone; every worker with one input is held quiet by this
+        // mute or by a refused save that silenced its input, and only the user's
+        // part is reported as the privacy-mute status.
         #[cfg(windows)]
         if let Some(worker) = self.native_multi_input_worker.as_ref() {
             worker.set_privacy_muted(muted);
         }
-        #[cfg(windows)]
-        if let Some(worker) = self.native_render_source_worker.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
-        #[cfg(windows)]
-        if let Some(worker) = self.native_duplex_worker.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
-        #[cfg(windows)]
-        self.set_cable_route_privacy_muted(muted);
+        self.refresh_single_input_gates();
         self.events.append(
             0,
             None,

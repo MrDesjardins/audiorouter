@@ -285,6 +285,7 @@ impl ControlPlane {
             audio_file_sources: HashMap::new(),
             audio_media_cache: HashMap::new(),
             live_graph_stale: std::collections::HashSet::new(),
+            silenced_kept_graphs: std::collections::HashSet::new(),
             live_publication_warnings: HashMap::new(),
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),

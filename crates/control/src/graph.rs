@@ -138,12 +138,12 @@ pub(crate) fn normalize_live_path_flags(
             // is classified by the engine's exhaustive list, not here. One the
             // worker prepared keeps its place as a bypassed input: the engine
             // compiles it as silence, and a generator as a muted one.
-            if audiorouter_engine::is_audio_source(node.kind)
-                && inputs.contains(&node.id)
-                && (!node.enabled || node.bypass)
-            {
-                node.enabled = true;
-                node.bypass = true;
+            if audiorouter_engine::is_audio_source(node.kind) && (!node.enabled || node.bypass) {
+                // One the worker never opened has nothing to keep silent: it is
+                // off, so it is pruned and the rest of the save applies live.
+                let prepared = inputs.contains(&node.id);
+                node.enabled = prepared;
+                node.bypass = prepared;
             }
             continue;
         }
@@ -152,7 +152,11 @@ pub(crate) fn normalize_live_path_flags(
             NodeKind::PhysicalOutput => !outputs.contains(&node.id),
             _ => false,
         };
-        if unprepared && !node.enabled {
+        if unprepared && (!node.enabled || node.bypass) {
+            // The worker never opened it, so a bypass cannot be kept silent
+            // live: treat it as off and prune it. Play refuses it until then.
+            node.enabled = false;
+            node.bypass = false;
             continue;
         }
         if !node.enabled || node.bypass {
@@ -645,6 +649,12 @@ impl ControlPlane {
             // prevents another commit; the same key replays the journal.
             let _ = storage.delete_graph_plan(plan_id.as_str());
         }
+        // The save is durable: an input it turns off, bypasses, removes or
+        // disconnects is silent from this moment, before the graph that says so
+        // is built and whatever becomes of that build.
+        if !result.idempotent_replay {
+            self.mute_silent_inputs(&result.session_id);
+        }
         // Committing runs on the audio service thread; let running audio
         // advance between the durable write and the graph rebuild so a save
         // while playing cannot starve the outputs (heard as a click).
@@ -685,18 +695,31 @@ impl ControlPlane {
                 .runtimes
                 .get_mut(&result.session_id)
                 .ok_or(ControlError::Internal("committed session runtime missing"))?;
-            runtime.prepare(&session).map_err(|error| match error {
-                RuntimeError::InvalidGraph(errors) => ControlError::InvalidRequest(format!(
-                    "invalid graph: {}",
-                    format_validation_errors(&errors)
-                )),
-                RuntimeError::NotPrepared => {
-                    ControlError::InvalidRequest("session was not prepared".into())
+            let started = runtime
+                .prepare(&session)
+                .map_err(|error| match error {
+                    RuntimeError::InvalidGraph(errors) => ControlError::InvalidRequest(format!(
+                        "invalid graph: {}",
+                        format_validation_errors(&errors)
+                    )),
+                    RuntimeError::NotPrepared => {
+                        ControlError::InvalidRequest("session was not prepared".into())
+                    }
+                })
+                .and_then(|_| {
+                    runtime.start().map_err(|_| {
+                        ControlError::InvalidRequest("session was not prepared".into())
+                    })
+                });
+            let generation = match started {
+                Ok(generation) => generation,
+                Err(error) => {
+                    // The graph keeps playing as it was; the input mutes follow
+                    // the save all the same.
+                    self.sync_silent_inputs(&result.session_id);
+                    return Err(error);
                 }
-            })?;
-            let generation = runtime
-                .start()
-                .map_err(|_| ControlError::InvalidRequest("session was not prepared".into()))?;
+            };
             // Keep the prepared graph pumping while the new one is compiled
             // and its path set is built. The worker swap below is atomic; a
             // service pass in the middle of preparation must keep serving the
@@ -801,24 +824,25 @@ impl ControlPlane {
                 }
             };
             // The old graph keeps playing after a refused save. Whatever else
-            // that save changed, an input it turned off or bypassed must not
-            // go on sounding there.
-            if native.get("state").and_then(Value::as_str) == Some("restartRequired") {
-                self.silence_inputs_in_kept_graph(
-                    &result.session_id,
-                    generation,
-                    previous_session.as_ref(),
-                    &session,
-                );
-            }
+            // that save changed, an input it silences must not go on sounding
+            // there: the worker's input mutes follow the saved graph, and a
+            // worker with one input is held quiet as a whole.
+            let kept_old_graph =
+                native.get("state").and_then(Value::as_str) == Some("restartRequired");
+            let silenced_names = if kept_old_graph {
+                self.note_kept_graph(&result.session_id, previous_session.as_ref(), &session)
+            } else {
+                self.clear_kept_graph(&result.session_id);
+                Vec::new()
+            };
+            // Open what the save turns on only now: the graph that plays it is.
+            self.sync_silent_inputs(&result.session_id);
             // The comparison is done once the saved graph replaces the playing
             // one. If the live update was refused and the old graph keeps
             // playing, keep the released entry and restore the graph that was
             // playing, so a persistent failure in the new save (for example a
             // plugin that will not load) cannot leave processing bypassed while
             // every retry rebuilds the same saved graph.
-            let kept_old_graph =
-                native.get("state").and_then(Value::as_str) == Some("restartRequired");
             if comparison_awaiting_restore {
                 if kept_old_graph {
                     self.set_comparison_restore(
@@ -830,7 +854,13 @@ impl ControlPlane {
                     self.clear_comparison(&result.session_id);
                 }
             }
-            let warning = self.live_publication_warnings.remove(&result.session_id);
+            let mut warning = self.live_publication_warnings.remove(&result.session_id);
+            // Add to a reason the commit already has (a plugin that would not
+            // load), never replace it.
+            if kept_old_graph {
+                let kept = self.kept_graph_warning(&result.session_id, &silenced_names);
+                warning = crate::input_silence::add_to_warning(warning, kept);
+            }
             let still_running = self
                 .runtimes
                 .get(&result.session_id)

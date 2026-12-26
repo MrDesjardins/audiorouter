@@ -552,6 +552,8 @@ impl ControlPlane {
                 crate::cable_maintenance::CABLE_MAINTENANCE_REFUSAL.into(),
             ));
         }
+        // A new route plays the saved graph: no refused save is pending for it.
+        self.silenced_kept_graphs.remove(session_id);
         let started = self.open_cable_route(session_id, session, generation);
         match &started {
             // Privacy mute is a latch; a new route starts in its state.
@@ -561,7 +563,7 @@ impl ControlPlane {
                     .as_ref()
                     .and_then(|route| route.worker.as_ref())
                 {
-                    worker.set_privacy_muted(self.privacy_muted);
+                    worker.set_privacy_muted(self.worker_mute_for(session_id));
                 }
             }
             // A failed start keeps nothing prepared: the next Play prepares
@@ -924,6 +926,7 @@ impl ControlPlane {
         let Some(mut previous) = self.cable_route.take() else {
             return false;
         };
+        self.silenced_kept_graphs.remove(&session_id);
         match self.open_cable_route(&session_id, &session, generation) {
             Ok(()) => {
                 if let Some(route) = self.cable_route.as_mut() {
