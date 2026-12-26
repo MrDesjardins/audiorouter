@@ -106,3 +106,6 @@ mod effects;
 
 #[path = "configuration_matrix/time.rs"]
 mod time;
+
+#[path = "configuration_matrix/layer_d.rs"]
+mod layer_d;

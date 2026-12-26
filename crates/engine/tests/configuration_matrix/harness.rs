@@ -124,6 +124,56 @@ impl RealtimePluginProcessor for HalvingPlugin {
     }
 }
 
+/// A plugin that also takes a side-chain: main halved plus a quarter of the
+/// key (`process_with_sidechain`). Without a key it outputs silence, as a
+/// real worker that needs one does.
+#[derive(Debug)]
+struct KeyedPlugin;
+
+impl RealtimePluginProcessor for KeyedPlugin {
+    fn process(&self, block: &mut AudioBlock) {
+        block.clear();
+    }
+
+    fn process_with_sidechain(&self, main: &mut AudioBlock, key: Option<&AudioBlock>) {
+        let Some(key) = key else {
+            main.clear();
+            return;
+        };
+        for channel in 0..main.channels() {
+            let key_channel = channel.min(key.channels() - 1);
+            let keys = key.channel(key_channel).unwrap().to_vec();
+            for (sample, key) in main.channel_mut(channel).unwrap().iter_mut().zip(keys) {
+                *sample = 0.5 * *sample + 0.25 * key;
+            }
+        }
+    }
+}
+
+/// A plugin that reports 128 frames of latency and really delays by them:
+/// each block comes out one quantum late, the first as silence.
+#[derive(Debug, Default)]
+struct LatentPlugin(std::sync::Mutex<Vec<Vec<f32>>>);
+
+impl RealtimePluginProcessor for LatentPlugin {
+    fn process(&self, block: &mut AudioBlock) {
+        let mut held = self.0.lock().unwrap();
+        if held.is_empty() {
+            *held = vec![vec![0.0; FRAMES]; block.channels()];
+        }
+        for channel in 0..block.channels() {
+            let samples = block.channel_mut(channel).unwrap();
+            let current = samples.to_vec();
+            samples.copy_from_slice(&held[channel]);
+            held[channel] = current;
+        }
+    }
+
+    fn latency_samples(&self) -> u32 {
+        FRAMES as u32
+    }
+}
+
 /// Stands in for an instrument worker holding a note: ignores its silent
 /// input and plays a constant per channel.
 #[derive(Debug)]
@@ -166,7 +216,13 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
             .map_or(2, |port| usize::from(port.channels));
         match node.kind {
             NodeKind::Plugin => {
-                workers.insert(node.id.clone(), Arc::new(HalvingPlugin));
+                let worker: Arc<dyn RealtimePluginProcessor> =
+                    match node.id.as_str() {
+                        "keyed" => Arc::new(KeyedPlugin),
+                        "latent" => Arc::new(LatentPlugin::default()),
+                        _ => Arc::new(HalvingPlugin),
+                    };
+                workers.insert(node.id.clone(), worker);
             }
             NodeKind::Instrument => {
                 let levels = (0..width)
