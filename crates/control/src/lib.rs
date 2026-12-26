@@ -94,6 +94,8 @@ mod safety;
 #[cfg(test)]
 mod service_timing_tests;
 mod sessions;
+#[cfg(test)]
+mod settings_matrix_tests;
 mod setup_check;
 mod sound_library;
 mod soundboard;
