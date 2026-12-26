@@ -136,6 +136,24 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
 
+- December 26 06:40 PST: **CAMPAIGN CLOSED. E4 verifier-13 (1 vCPU) PASS. AR-DriverTest off, no runner or sampler alive, schedule `abc78345…` disabled (December 25 22:43).**
+  - verifier-13: runner done 06:34:54, launcher 33140 exited; no kick or silent line, only the planned resets (05:20, 06:33). 19 PASS and 2 INFO as verifier-10; stall watches 5.2 s and 5.6 s; no bugcheck event or dump. Host: 444 samples, mean non-VM CPU 2.7 % (peak 16 %), least available 8,783 MB. Harvest `vacation-20261220\verifier-13\harvest`, `harvest-sha256.txt` 14 files, all OK. `host.log` 636F6020…0184, `VBox.log` 36F1B480…969E, `round2-state-final.json` 67140380…CFE3, zip 4148CDB5…0B5D.
+  - **Campaign summary (2026-12-20 11:00 to 2026-12-26 06:40 PST, driver 0.2.9.0 rehearsal bundle r10, SYS F451276250D9…, no driver bytes changed):**
+
+    | Requirement | Phases | Result | Limitation |
+    | --- | --- | --- | --- |
+    | VCAB-28 24 h memory | pool-24h-01, pool-24h-03 (4 vCPUs, 24 h each); pool-24h-02 stopped at 878 min to free the VM for the crash work | **PASS twice**: tags 567 KiB flat, 154 live allocations flat, 2,867 samples each, pool slope 0.042 MiB/h | 16 cables enabled, but only Cable A streams; this does not close G3 or G4 |
+    | SEC-08 Verifier and IOCTL fuzz | 4 vCPUs: verifier-01, -03, -04 PASS; verifier-02 **bugcheck 0xA**; verifier-05 cut short by a Windows Update restart. 1 vCPU: verifier-06 to -13, **8 of 8 PASS, 16 fuzz-hours** | **Stays FAILED** pending native VT-x or bare metal. The bugcheck is attributed to NEM event delivery, with no AudioRouter code involved ([analysis](evidence/2026-12-22-verifier-02-bugcheck-analysis.md)) | 1 vCPU cannot form the cross-CPU fault, so it is reduced coverage |
+    | Crash control experiment | churn-control-01 to -09 | Loaded arms: 3 wedges in about 4.7 h. Driver-free arms: 0 in 8.0 h (p≈0.05). Every wedge has a vCPU frozen at `KiPageFault+0` with IF=0 | Package-dependent rate with no driver-code mechanism; no driver fix justified |
+    | VDEV-04/07/09/12 lifecycle | matrix-01 + 01r and matrix-02, each a full cover of the 37 phases | **PASS**; every exit code and restart need matches Dec 1–3 | 5 of 10 planned restarts in all matrix runs hung under NEM: a lost reboot NMI, 4 of 5 after an `audiodg`-vetoed phase |
+    | VCAB-20/21/26 quality, VCAB-24/30 continuity and load | not run | — | Time went to the crash work and its controls |
+
+  - **Owner decisions still open:**
+    - a VirtualBox upstream report on the NEM delivery faults (lost NMI at reboot, #PF at `KiPageFault+0` with IF=0);
+    - SEC-08 on native VT-x or bare metal;
+    - whether the quality and continuity phases need another unattended window.
+  - **Next action:** none unattended. A new campaign needs owner authorization. The branch `docs/driver-vacation-campaign` carries the docs and tools. No PR without approval.
+
 - December 26 04:00 PST: **E4 verifier-12 (1 vCPU) PASS; verifier-13 launched (the last that fits the window).**
   - Runner done 03:56:44, VM off, launcher 9648 exited. `host.log`: no kick or silent line; only the planned resets (controlled restart 02:42, end of run). `finished: stage-a-round2-20261226-035618.zip`.
   - 19 PASS and 2 INFO, with the same content as verifier-10: both 3600 s rounds under active Verifier on 16 cables, no crash, no unexpected result, every cable leased; stall watches 5.0 s and 5.2 s; no bugcheck event or dump; removed. Host: 444 samples, mean non-VM CPU 3.2 % (peak 18 %), least available 8,563 MB.
