@@ -708,3 +708,47 @@ fn a_tool_after_a_mixer_is_cleared_only_when_every_input_feeding_it_is_muted() {
         &first["out"][0][..4]
     );
 }
+
+/// An input that no connection reaches and only a Duck's key names is not a
+/// source of the route: the compilers drop the key and never open the input.
+/// The control plane relies on this (`input_is_silent` calls such an input
+/// silent), so the two must agree.
+#[test]
+fn an_input_used_only_as_a_duck_key_is_not_opened() {
+    let s = session(
+        "duck-key-only",
+        vec![
+            node("game", NodeKind::PhysicalInput, json!({})),
+            node("key", NodeKind::PhysicalInput, json!({})),
+            node(
+                "duck",
+                NodeKind::Duck,
+                json!({ "keyNodeId": "key", "thresholdDb": -30.0, "amountDb": 12.0,
+                        "attackMs": 5.0, "holdMs": 50.0, "releaseMs": 50.0 }),
+            ),
+            node("out", NodeKind::PhysicalOutput, json!({})),
+        ],
+        &[("game", "duck"), ("duck", "out")],
+    );
+    let set = compile(&s);
+    let inputs: Vec<&str> = set.input_node_ids().iter().map(EntityId::as_str).collect();
+    assert_eq!(
+        inputs,
+        vec!["game"],
+        "the key-only input must not be opened"
+    );
+    // The control: the same input, connected, is opened.
+    let mut connected = s.clone();
+    connected
+        .nodes
+        .push(node("out2", NodeKind::PhysicalOutput, json!({})));
+    connected.edges.push(edge("key", "out2"));
+    let set = compile(&connected);
+    let mut inputs: Vec<&str> = set.input_node_ids().iter().map(EntityId::as_str).collect();
+    inputs.sort_unstable();
+    assert_eq!(
+        inputs,
+        vec!["game", "key"],
+        "control: a connected input is opened"
+    );
+}

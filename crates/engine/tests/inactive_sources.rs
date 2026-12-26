@@ -164,11 +164,23 @@ fn input_switch(id: &str, selected: &str) -> Node {
 }
 
 fn output(id: &str) -> Node {
-    plain(
-        id,
-        NodeKind::PhysicalOutput,
-        vec![port("in", PortDirection::Input)],
-    )
+    output_of(id, NodeKind::PhysicalOutput)
+}
+
+/// An output of any kind: a device, a Virtual Cable sink or a network sender.
+fn output_of(id: &str, kind: NodeKind) -> Node {
+    let mut node = plain(id, kind, vec![port("in", PortDirection::Input)]);
+    match kind {
+        NodeKind::NetworkSend => {
+            node.parameters =
+                serde_json::from_value(json!({ "host": "192.168.1.30", "port": 48000 })).unwrap();
+        }
+        NodeKind::VirtualCaptureSink => {
+            node.parameters = serde_json::from_value(json!({ "busId": "bus-2" })).unwrap();
+        }
+        _ => {}
+    }
+    node
 }
 
 /// `from` is `node` or `node.port`; `to` likewise (default port `in`).
@@ -347,6 +359,51 @@ fn layouts(a: NodeKind) -> Vec<Layout> {
     let mix = |id: &str| through(id, NodeKind::Mixer);
     let meter = |id: &str| through(id, NodeKind::Meter);
     vec![
+        // Every kind of output ends a route the same way.
+        Layout {
+            name: "direct to a Virtual Cable sink",
+            nodes: vec![a_node(), output_of("o1", NodeKind::VirtualCaptureSink)],
+            edges: vec![("a", "o1")],
+            a_reaches: vec!["o1"],
+            silent: vec!["o1"],
+            live: vec![],
+        },
+        Layout {
+            name: "direct to a network sender",
+            nodes: vec![a_node(), output_of("o1", NodeKind::NetworkSend)],
+            edges: vec![("a", "o1")],
+            a_reaches: vec!["o1"],
+            silent: vec!["o1"],
+            live: vec![],
+        },
+        Layout {
+            name: "Mixer with another live source into a sink and a sender",
+            nodes: vec![
+                a_node(),
+                b_node(),
+                mix("m1"),
+                output_of("o1", NodeKind::VirtualCaptureSink),
+                output_of("o2", NodeKind::NetworkSend),
+            ],
+            edges: vec![("a", "m1"), ("b", "m1"), ("m1", "o1"), ("m1", "o2")],
+            a_reaches: vec!["o1", "o2"],
+            silent: vec![],
+            live: vec!["o1", "o2"],
+        },
+        Layout {
+            name: "connected Mixers into a sender, another live source in the second",
+            nodes: vec![
+                a_node(),
+                b_node(),
+                mix("m1"),
+                mix("m2"),
+                output_of("o1", NodeKind::NetworkSend),
+            ],
+            edges: vec![("a", "m1"), ("m1", "m2"), ("b", "m2"), ("m2", "o1")],
+            a_reaches: vec!["o1"],
+            silent: vec![],
+            live: vec!["o1"],
+        },
         // Direct and fan-out paths.
         Layout {
             name: "direct",
@@ -567,21 +624,80 @@ fn is_exactly(samples: &[f32], value: f32) -> bool {
     !samples.is_empty() && samples.iter().all(|sample| *sample == value)
 }
 
+/// Whether every source that can reach `output` through the layout's
+/// connections is `a`: only then may the compiler leave that output out when
+/// `a` is off.
+fn fed_only_by_a(layout: &Layout, output: &str) -> bool {
+    let kind_of = |id: &str| {
+        layout
+            .nodes
+            .iter()
+            .find(|node| node.id.as_str() == id)
+            .map(|node| node.kind)
+            .unwrap_or_else(|| panic!("layout {} has no node {id}", layout.name))
+    };
+    let mut seen = vec![output];
+    let mut pending = vec![output];
+    while let Some(current) = pending.pop() {
+        for (from, to) in &layout.edges {
+            if *to == current && !seen.contains(from) {
+                seen.push(from);
+                pending.push(from);
+            }
+        }
+    }
+    seen.iter()
+        .filter(|id| kind_class(kind_of(id)) == Class::Source)
+        .all(|id| *id == "a")
+}
+
+/// The number of source kinds and of layouts, written down on their own: the
+/// count the silence test checks is derived from these, so a layout or a
+/// source that stops being exercised (or a table that silently grows) shows up.
+const SOURCE_KINDS: usize = 9;
+const LAYOUTS: usize = 23;
+
 /// The layouts must be real routes: with every node on, `a` reaches the
-/// outputs the table says it does (a generator once it plays), and the
-/// other source reaches the `live` outputs at its own level.
+/// outputs the table says it does (a generator once it plays), the other
+/// source reaches every `live` output (at exactly its own level where `a` does
+/// not also reach it), and every output the table lists is there.
 #[test]
 fn every_layout_plays_when_everything_is_on() {
+    assert_eq!(sources().len(), SOURCE_KINDS, "the source kinds");
     for kind in sources() {
+        assert_eq!(layouts(kind).len(), LAYOUTS, "the layouts of {kind:?}");
         for layout in layouts(kind) {
             let label = format!("{kind:?} / {} / all on", layout.name);
-            let s = session(&label, layout.nodes, &layout.edges);
+            let s = session(&label, layout.nodes.clone(), &layout.edges);
             let set = compile(&s).unwrap_or_else(|error| panic!("{label}: {error}"));
             start_generators(&set, &s);
             let out = run(&s, &label, &set);
+            let peak_of = |id: &str| {
+                out.get(id)
+                    .unwrap_or_else(|| panic!("{label}: {id} has no output"))
+                    .iter()
+                    .fold(0.0_f32, |peak, v| peak.max(v.abs()))
+            };
             for id in &layout.a_reaches {
-                let peak = out[*id].iter().fold(0.0_f32, |peak, v| peak.max(v.abs()));
+                let peak = peak_of(id);
                 assert!(peak > 0.01, "{label}: {id} is silent ({peak})");
+            }
+            for id in &layout.live {
+                if layout.a_reaches.contains(id) {
+                    let peak = peak_of(id);
+                    assert!(
+                        peak > LIVE_LEVEL + 0.01,
+                        "{label}: {id} carries only the other source ({peak})"
+                    );
+                } else {
+                    // A switch scales by a gain that is one to the last bit
+                    // or two, so this is within rounding, not bit-exact.
+                    assert!(
+                        out[*id].iter().all(|v| (v - LIVE_LEVEL).abs() < 1e-6),
+                        "{label}: {id} should carry exactly the live source, got {:?}",
+                        &out[*id][..4]
+                    );
+                }
             }
         }
     }
@@ -595,7 +711,7 @@ fn an_off_or_bypassed_source_is_exactly_silent_in_every_layout() {
         for how in SILENCES {
             for layout in layouts(kind) {
                 let label = format!("{kind:?} {how:?} / {}", layout.name);
-                let s = silence(session(&label, layout.nodes, &layout.edges), how);
+                let s = silence(session(&label, layout.nodes.clone(), &layout.edges), how);
                 let set = match compile(&s) {
                     Ok(set) => set,
                     Err(error) => {
@@ -610,8 +726,11 @@ fn an_off_or_bypassed_source_is_exactly_silent_in_every_layout() {
                     match out.get(*id) {
                         Some(samples) if is_exactly(samples, 0.0) => {}
                         // An off source's own branch is dropped when other
-                        // inputs remain, so that output is never opened.
-                        None if !matches!(how, Silence::Bypassed) => {}
+                        // inputs remain, so that output is never opened. Only
+                        // when nothing else feeds it: an output another source
+                        // reaches must always be there.
+                        None if !matches!(how, Silence::Bypassed) && fed_only_by_a(&layout, id) => {
+                        }
                         Some(samples) => failures.push(format!(
                             "{label}: {id} is not silent (peak {})",
                             samples.iter().fold(0.0_f32, |peak, v| peak.max(v.abs()))
@@ -638,6 +757,10 @@ fn an_off_or_bypassed_source_is_exactly_silent_in_every_layout() {
         failures.len(),
         failures.join("\n")
     );
+    // 9 source kinds x 3 ways of being silent x 23 layouts, written out so the
+    // loop's own bookkeeping is not the only judge.
+    assert_eq!(checked, 621, "the checks that ran");
+    assert_eq!(checked, SOURCE_KINDS * SILENCES.len() * LAYOUTS);
 }
 
 /// Turning the source back on brings it back: the silence is a state of the
@@ -698,47 +821,108 @@ fn a_bypassed_source_keeps_its_place_in_the_compiled_graph() {
 /// The single-chain compiler (the one plain "microphone -> tools -> output"
 /// route of the single-endpoint worker uses) silenced an off source with a mute
 /// stage but refused a bypassed one, so a live bypass was never applied and the
-/// old graph went on playing the microphone.
+/// old graph went on playing the microphone. Every source kind, every kind of
+/// output, with the generators started; the same chain with everything on is
+/// the control, so a chain that never played proves nothing.
 #[test]
 fn the_single_chain_compiler_silences_an_off_or_bypassed_source() {
-    use audiorouter_engine::{compile_session, RuntimeProcessor};
+    use audiorouter_engine::{
+        compile_session_at_sample_rate_with_plugins_and_audio, RuntimeProcessor,
+    };
+    let media = HashMap::from([(
+        "media-1".to_owned(),
+        Arc::new(DecodedAudio {
+            channels: 2,
+            sample_rate_hz: 48_000,
+            samples: vec![0.1; 2 * 48_000].into(),
+        }),
+    )]);
+    let mut checked = 0;
     for kind in sources() {
-        for how in SILENCES {
-            let label = format!("single chain {kind:?} {how:?}");
-            let s = silence(
-                session(
+        for sink in [
+            NodeKind::PhysicalOutput,
+            NodeKind::VirtualCaptureSink,
+            NodeKind::NetworkSend,
+        ] {
+            for how in [
+                None,
+                Some(Silence::Off),
+                Some(Silence::Bypassed),
+                Some(Silence::OffAndBypassed),
+            ] {
+                let label = format!("single chain {kind:?} -> {sink:?} {how:?}");
+                let on = session(
                     &label,
                     vec![
                         source_node("a", kind),
                         through("t1", NodeKind::Meter),
-                        output("o1"),
+                        output_of("o1", sink),
                     ],
                     &[("a", "t1"), ("t1", "o1")],
-                ),
-                how,
-            );
-            let graph = compile_session(&s, RuntimeGeneration::new(1))
+                );
+                let s = how.map_or_else(|| on.clone(), |how| silence(on.clone(), how));
+                let workers = s
+                    .nodes
+                    .iter()
+                    .filter(|node| node.kind == NodeKind::Instrument)
+                    .map(|node| {
+                        (
+                            node.id.clone(),
+                            Arc::new(HeldNote) as Arc<dyn RealtimePluginProcessor>,
+                        )
+                    })
+                    .collect();
+                let graph = compile_session_at_sample_rate_with_plugins_and_audio(
+                    &s,
+                    RuntimeGeneration::new(1),
+                    48_000,
+                    &workers,
+                    &media,
+                )
                 .unwrap_or_else(|error| panic!("{label}: refused ({error:?})"));
-            let processor = RuntimeProcessor::default();
-            processor.publish(graph);
-            for _ in 0..4 {
-                let mut block = AudioBlock::new(2, FRAMES).unwrap();
-                for channel in 0..2 {
-                    block
-                        .channel_mut(channel)
-                        .unwrap()
-                        .fill(capture_level(&s, &EntityId::new("a")));
+                for node in &s.nodes {
+                    if let Some(source) = graph.test_signal_source_for_node(&node.id) {
+                        source.play();
+                    }
+                    if let Some(source) = graph.audio_file_source_for_node(&node.id) {
+                        source.play();
+                    }
+                    if let Some(board) = graph.soundboard_for_node(&node.id) {
+                        board.trigger(0);
+                    }
                 }
-                processor.process(&mut block);
-                for channel in 0..2 {
-                    assert!(
-                        is_exactly(block.channel(channel).unwrap(), 0.0),
-                        "{label}: channel {channel} is not silent"
-                    );
+                let processor = RuntimeProcessor::default();
+                processor.publish(graph);
+                let mut peak = 0.0_f32;
+                for _ in 0..4 {
+                    let mut block = AudioBlock::new(2, FRAMES).unwrap();
+                    for channel in 0..2 {
+                        block
+                            .channel_mut(channel)
+                            .unwrap()
+                            .fill(capture_level(&s, &EntityId::new("a")));
+                    }
+                    processor.process(&mut block);
+                    for channel in 0..2 {
+                        let samples = block.channel(channel).unwrap();
+                        peak = samples.iter().fold(peak, |peak, v| peak.max(v.abs()));
+                        if how.is_some() {
+                            assert!(
+                                is_exactly(samples, 0.0),
+                                "{label}: channel {channel} is not silent"
+                            );
+                        }
+                    }
                 }
+                if how.is_none() {
+                    assert!(peak > 0.01, "{label}: the control chain is silent ({peak})");
+                }
+                checked += 1;
             }
         }
     }
+    // 9 source kinds x 3 outputs x (everything on + 3 ways to be silent).
+    assert_eq!(checked, 108);
 }
 
 // ---------------------------------------------------------------------------
