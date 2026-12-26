@@ -1985,6 +1985,7 @@ impl Playing {
         });
         assert_eq!(state, "restartRequired");
         assert_level("refused", &self.heard(), GAME_LEVEL);
+        self.assert_never_above("refused", "out", GAME_LEVEL);
     }
 }
 
@@ -2028,13 +2029,14 @@ fn nodes_toggle_keeps_the_microphone_silent_and_the_meter_at_the_floor() {
 #[test]
 fn undo_follows_the_saved_graph_after_a_refused_save() {
     let mut playing = Playing::new(connected_mixers());
-    assert_eq!(playing.commit(|s| mic_mut(s).bypass = true), "applied");
-    assert_level("bypassed", &playing.heard(), GAME_LEVEL);
-    let state = playing.commit(add_second_output);
+    playing.refuse_a_mic_bypass();
+    // A later refused save, then its undo: the saved graph goes back to the
+    // one with the microphone bypassed, which the worker never played.
+    let state = playing.commit(|s| set_gain_db(s, -6.0));
     assert_eq!(state, "restartRequired");
-    assert_level("refused", &playing.heard(), GAME_LEVEL);
+    assert_level("refused again", &playing.heard(), GAME_LEVEL);
     let id = playing.id.clone();
-    // Undo the new output: the microphone stays bypassed.
+    // Undo the gain change: the microphone stays bypassed.
     playing.reset_highest();
     let revision = playing.saved().revision;
     let plan = playing.rpc(
@@ -2229,8 +2231,14 @@ fn a_save_bypassing_the_microphone_never_restarts_the_route_whatever_the_setting
             GAME_LEVEL,
         );
     }
-    // The decision itself: held for a refused input or the owner's veto, and
-    // free to restart only when nothing is held.
+}
+
+/// The restart decision on its own, which opens nothing: held for a refused
+/// input or the owner's veto, free to restart only when nothing is held. (The
+/// test above never reaches a restart, so it cannot open a device; this one
+/// is the proof of why.)
+#[test]
+fn the_restart_is_held_for_an_input_play_would_refuse_or_the_owners_veto() {
     for (allowed, bypass, held) in [
         (None, false, false),
         (Some(true), false, false),
