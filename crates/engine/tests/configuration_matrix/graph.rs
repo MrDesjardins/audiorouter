@@ -186,7 +186,7 @@ fn required_parameters(kind: NodeKind, id: &str) -> Value {
             json!({ "executable": "game.exe", "processPolicy": "allVerifiedInstances" })
         }
         NodeKind::EndpointLoopback => json!({ "defaultRole": "console" }),
-        NodeKind::VirtualRenderSource => json!({ "busId": "bus-1" }),
+        NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink => json!({ "busId": "bus-1" }),
         NodeKind::NetworkReceive => json!({ "sender": "192.168.1.20", "port": 48000 }),
         NodeKind::NetworkSend => json!({ "host": "192.168.1.3", "port": 48000 }),
         // One media file per node, so each file has its own level.
@@ -343,6 +343,19 @@ pub fn set_flags(session: &mut Session, id: &str, enabled: bool, bypass: bool) {
 /// draft rules, so a failure here is a bug in a generator or a shrinker.
 pub fn ui_buildable(session: &Session) -> bool {
     if validate_session(session).is_err() {
+        return false;
+    }
+    // The UI adds every card stereo (`draft.ts` templates). Only a device
+    // (a source or output taking its channel count from the endpoint) and a
+    // plugin (mono until its worker reports otherwise) change width. A mono
+    // Mixer, Gain or generator can only come from an API client (see F22).
+    let widths_ok = session.nodes.iter().all(|candidate| {
+        let stereo_only = !matches!(role(candidate.kind), Role::Source | Role::Sink)
+            && candidate.kind != NodeKind::Plugin
+            || is_generator(candidate.kind);
+        !stereo_only || candidate.ports.iter().all(|port| port.channels == 2)
+    });
+    if !widths_ok {
         return false;
     }
     let mut seen = HashSet::new();

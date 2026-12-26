@@ -37,7 +37,7 @@ pub struct Entry {
 
 /// `(id, kind)` nodes (all stereo), `(from, to)` connections and
 /// `(id, enabled, bypass)` flags.
-fn build(
+pub fn build(
     nodes: &[(&str, NodeKind)],
     links: &[(&str, &str)],
     flags: &[(&str, bool, bool)],
@@ -217,11 +217,11 @@ pub const ENTRIES: &[Entry] = &[
         id: "F19",
         reason: Reason::RecorderInChain,
         standing: Standing::Gap,
-        summary: "a Recorder with something after it, on a path with one Mixer",
+        summary: "a Recorder with something after it (record and pass the audio on)",
         example: || {
             build(
-                &[("s", Mic), ("m", Mixer), ("r", Recorder), ("o", Out)],
-                &[("s", "m"), ("m", "r"), ("r", "o")],
+                &[("s", Mic), ("r", Recorder), ("o", Out)],
+                &[("s", "r"), ("r", "o")],
                 &[],
             )
         },

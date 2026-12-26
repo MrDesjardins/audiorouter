@@ -77,3 +77,9 @@ fn every_gap_example_is_refused_for_its_own_reason() {
 
 #[path = "configuration_matrix/layer_a.rs"]
 mod layer_a;
+
+#[path = "configuration_matrix/layer_b.rs"]
+mod layer_b;
+
+#[path = "configuration_matrix/layer_c.rs"]
+mod layer_c;

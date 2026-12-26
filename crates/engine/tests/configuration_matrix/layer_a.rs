@@ -22,6 +22,7 @@
 use crate::fuzz;
 use crate::generate::{build, covering_rows, orderings, wiring_at, wiring_count, Shape};
 use crate::judge::Tally;
+use audiorouter_domain::NodeKind;
 
 /// Graphs per unit in a default run.
 const UNIT_BUDGET: u64 = 500;
@@ -160,8 +161,8 @@ pub const PLAN_GRAPHS: u64 = 68_992;
 fn shard_test(shard: usize) {
     let tally = run_shard(shard);
     println!(
-        "layer a shard {shard}: {} graphs, {} played, {} judged channels, refused by {:?}",
-        tally.graphs, tally.played, tally.judged_channels, tally.refused
+        "layer a shard {shard}: {} graphs, {} played, {} judged channels, {} straight chains played by the single-chain compiler, {} refused (F7/F8), refused by {:?}",
+        tally.graphs, tally.played, tally.judged_channels, tally.single_chain, tally.single_refused, tally.refused
     );
     tally.assert_clean(&format!("layer a shard {shard}"));
     assert!(
@@ -214,4 +215,70 @@ fn layer_a_shard_2() {
 #[test]
 fn layer_a_shard_3() {
     shard_test(3);
+}
+
+/// Straight chains are what the single-chain compiler takes, and the sample
+/// above meets few of them, so they are enumerated whole here: one input, 0 to
+/// 3 of {Gain, Mixer, Input Switch fed on side a, Input Switch fed on side b},
+/// one output, every node on, off or bypassed.
+const CHAIN_LINKS: [(NodeKind, &str); 4] = [
+    (NodeKind::Gain, "in"),
+    (NodeKind::Mixer, "in"),
+    (NodeKind::InputSwitch, "a"),
+    (NodeKind::InputSwitch, "b"),
+];
+pub const STRAIGHT_CHAINS: u64 = 16_965;
+
+#[test]
+fn straight_chains_are_complete_and_agree_in_both_compilers() {
+    let mut tally = Tally::default();
+    for middle in 0..=3usize {
+        for variant in 0..CHAIN_LINKS.len().pow(middle as u32) {
+            let picks: Vec<(NodeKind, &str)> = (0..middle)
+                .map(|slot| {
+                    CHAIN_LINKS[variant / CHAIN_LINKS.len().pow(slot as u32) % CHAIN_LINKS.len()]
+                })
+                .collect();
+            for states in 0..3usize.pow(middle as u32 + 2) {
+                let mut nodes = vec![("s".to_owned(), NodeKind::PhysicalInput)];
+                nodes.extend(
+                    picks
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (kind, _))| (format!("c{i}"), *kind)),
+                );
+                nodes.push(("o".to_owned(), NodeKind::PhysicalOutput));
+                let mut session = crate::graph::new_session(
+                    nodes
+                        .iter()
+                        .map(|(id, kind)| crate::graph::node(id, *kind, 2))
+                        .collect(),
+                );
+                for position in 0..=middle {
+                    let from = nodes[position].0.clone();
+                    let to = if position == middle {
+                        "o".to_owned()
+                    } else {
+                        format!("{}.{}", nodes[position + 1].0, picks[position].1)
+                    };
+                    crate::graph::connect(&mut session, &from, &to);
+                }
+                for (index, (id, _)) in nodes.iter().enumerate() {
+                    match states / 3usize.pow(index as u32) % 3 {
+                        1 => crate::graph::set_flags(&mut session, id, false, false),
+                        2 => crate::graph::set_flags(&mut session, id, true, true),
+                        _ => {}
+                    }
+                }
+                assert!(crate::graph::ui_buildable(&session));
+                tally.record(&session);
+            }
+        }
+    }
+    println!(
+        "straight chains: {} graphs, {} played by both compilers or one, {} played by the single-chain compiler, {} refused by it (F7/F8)",
+        tally.graphs, tally.played, tally.single_chain, tally.single_refused
+    );
+    assert_eq!(tally.graphs, STRAIGHT_CHAINS);
+    tally.assert_clean("straight chains");
 }
