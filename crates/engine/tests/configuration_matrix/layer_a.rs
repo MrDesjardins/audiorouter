@@ -20,7 +20,7 @@
 //! inputs nothing is connected to are the `UNFED` units below, sampled
 //! thinner; every node is stereo (widths are layer (f)).
 use crate::fuzz;
-use crate::generate::{build, covering_rows, orderings, wiring_at, wiring_count, Shape};
+use crate::generate::{build, covering_rows, orderings, wiring_at, wiring_count, Flag, Shape};
 use crate::judge::Tally;
 use audiorouter_domain::NodeKind;
 use audiorouter_domain::Session;
@@ -44,6 +44,31 @@ pub struct Unit {
     pub graphs: u64,
     /// Step between graph numbers (1: the unit is complete).
     pub stride: u64,
+    /// Graphs run first: every wiring with every extra row (all on, and each
+    /// node off alone). Zero when the unit is complete or too large for that.
+    pub extras: u64,
+}
+
+/// Rows of a unit: first the extra rows (everything on, then each node off
+/// alone), then the strength-3 covering array without the ones already listed.
+pub fn rows_of(nodes: usize) -> Vec<Vec<Flag>> {
+    let mut rows = vec![vec![Flag::On; nodes]];
+    for off in 0..nodes {
+        let mut row = vec![Flag::On; nodes];
+        row[off] = Flag::Off;
+        rows.push(row);
+    }
+    for row in covering_rows(nodes, 3) {
+        if !rows.contains(&row) {
+            rows.push(row);
+        }
+    }
+    rows
+}
+
+/// How many leading rows of [`rows_of`] are the extra rows.
+pub fn extra_rows(nodes: usize) -> u64 {
+    nodes as u64 + 1
 }
 
 impl Unit {
@@ -75,20 +100,28 @@ pub fn units(scale: u64) -> Vec<Unit> {
                             mixers,
                             outputs,
                         };
-                        let rows = covering_rows(shape.nodes(), 3).len() as u64;
+                        let rows = rows_of(shape.nodes()).len() as u64;
+                        let extra = extra_rows(shape.nodes());
                         for order in orderings(shape) {
                             let wirings = wiring_count(shape, &order, unfed);
                             let total = wirings * rows;
-                            let (graphs, stride) = if total <= budget {
-                                (total, 1)
+                            let (graphs, stride, extras) = if total <= budget {
+                                (total, 1, 0)
                             } else {
+                                // Every wiring with every extra row, when that takes
+                                // at most half the budget.
+                                let extras = if wirings * extra <= budget / 2 {
+                                    wirings * extra
+                                } else {
+                                    0
+                                };
                                 // A stride that shares no factor with the row
                                 // count visits every row.
-                                let mut stride = total.div_ceil(budget);
+                                let mut stride = total.div_ceil(budget - extras);
                                 while gcd(stride, rows) != 1 {
                                     stride += 1;
                                 }
-                                (total.div_ceil(stride), stride)
+                                (extras + total.div_ceil(stride), stride, extras)
                             };
                             units.push(Unit {
                                 shape,
@@ -98,6 +131,7 @@ pub fn units(scale: u64) -> Vec<Unit> {
                                 rows,
                                 graphs,
                                 stride,
+                                extras,
                             });
                         }
                     }
@@ -108,17 +142,29 @@ pub fn units(scale: u64) -> Vec<Unit> {
     units
 }
 
+/// The (wiring number, row number) of graph `number` (`0 .. unit.graphs`).
+pub fn position_of(unit: &Unit, number: u64) -> (u64, u64) {
+    if number < unit.extras {
+        let extra = extra_rows(unit.shape.nodes());
+        return (number / extra, number % extra);
+    }
+    let index = (number - unit.extras) * unit.stride;
+    (index / unit.rows, index % unit.rows)
+}
+
 /// Graph number `number` (`0 .. unit.graphs`) of `unit`.
-pub fn graph_at(unit: &Unit, rows: &[Vec<crate::generate::Flag>], number: u64) -> Session {
-    let index = number * unit.stride;
-    let wiring = wiring_at(unit.shape, &unit.order, unit.unfed, index / unit.rows);
-    build(&wiring, &rows[(index % unit.rows) as usize])
+pub fn graph_at(unit: &Unit, rows: &[Vec<Flag>], number: u64) -> Session {
+    let (wiring, row) = position_of(unit, number);
+    build(
+        &wiring_at(unit.shape, &unit.order, unit.unfed, wiring),
+        &rows[row as usize],
+    )
 }
 
 /// Runs the graphs of `unit` whose position in the whole layer is `shard`
 /// modulo `SHARDS`.
 fn run_unit(unit: &Unit, shard: usize, position: &mut usize, tally: &mut Tally) {
-    let rows = covering_rows(unit.shape.nodes(), 3);
+    let rows = rows_of(unit.shape.nodes());
     for number in 0..unit.graphs {
         *position += 1;
         if *position % SHARDS != shard {
@@ -162,7 +208,7 @@ fn plan_is_the_documented_size() {
 
 pub const PLAN_UNITS: usize = 272;
 pub const PLAN_COMPLETE_UNITS: usize = 15;
-pub const PLAN_GRAPHS: u64 = 68_992;
+pub const PLAN_GRAPHS: u64 = 68_967;
 
 fn shard_test(shard: usize) {
     let tally = run_shard(shard);
@@ -185,11 +231,9 @@ fn shard_test(shard: usize) {
 fn every_entry_matches_a_graph_of_this_layer() {
     let mut seen = std::collections::BTreeSet::new();
     for unit in units(1) {
-        let rows = covering_rows(unit.shape.nodes(), 3);
+        let rows = rows_of(unit.shape.nodes());
         for number in 0..unit.graphs {
-            let index = number * unit.stride;
-            let wiring = wiring_at(unit.shape, &unit.order, unit.unfed, index / unit.rows);
-            let session = build(&wiring, &rows[(index % unit.rows) as usize]);
+            let session = graph_at(&unit, &rows, number);
             seen.extend(crate::judge::matching_entries(&session));
         }
     }
@@ -235,11 +279,32 @@ const CHAIN_LINKS: [(NodeKind, &str); 4] = [
 ];
 pub const STRAIGHT_CHAINS: u64 = 16_965;
 
+const CHAIN_SHARDS: usize = 4;
+
+/// Graphs shard `shard` of the straight chains runs, counted without compiling.
+fn chain_graphs(shard: usize) -> u64 {
+    (0..=3usize)
+        .map(|middle| {
+            (0..CHAIN_LINKS.len().pow(middle as u32))
+                .filter(|variant| variant % CHAIN_SHARDS == shard)
+                .count() as u64
+                * 3u64.pow(middle as u32 + 2)
+        })
+        .sum()
+}
+
 #[test]
-fn straight_chains_are_complete_and_agree_in_both_compilers() {
+fn the_straight_chain_shards_add_up() {
+    assert_eq!((0..CHAIN_SHARDS).map(chain_graphs).sum::<u64>(), STRAIGHT_CHAINS);
+}
+
+fn straight_chain_shard(shard: usize) {
     let mut tally = Tally::default();
     for middle in 0..=3usize {
         for variant in 0..CHAIN_LINKS.len().pow(middle as u32) {
+            if variant % CHAIN_SHARDS != shard {
+                continue;
+            }
             let picks: Vec<(NodeKind, &str)> = (0..middle)
                 .map(|slot| {
                     CHAIN_LINKS[variant / CHAIN_LINKS.len().pow(slot as u32) % CHAIN_LINKS.len()]
@@ -285,6 +350,82 @@ fn straight_chains_are_complete_and_agree_in_both_compilers() {
         "straight chains: {} graphs, {} played by both compilers or one, {} played by the single-chain compiler, {} refused by it (F7/F8)",
         tally.graphs, tally.played, tally.single_played, tally.single_refused
     );
-    assert_eq!(tally.graphs, STRAIGHT_CHAINS);
+    assert_eq!(tally.graphs, chain_graphs(shard));
     tally.assert_clean("straight chains");
 }
+
+#[test]
+fn straight_chains_shard_0() {
+    straight_chain_shard(0);
+}
+#[test]
+fn straight_chains_shard_1() {
+    straight_chain_shard(1);
+}
+#[test]
+fn straight_chains_shard_2() {
+    straight_chain_shard(2);
+}
+#[test]
+fn straight_chains_shard_3() {
+    straight_chain_shard(3);
+}
+
+/// What the selection of each unit covers, checked without compiling
+/// anything: every row is used when the unit has room for them; the all-on
+/// and each-node-off rows meet every wiring when the unit has room for that;
+/// every pair of node states appears (strength 2, strength 3 comes from the
+/// covering array); a complete unit holds every wiring and row.
+#[test]
+fn the_selection_covers_what_it_claims() {
+    let (mut all_rows, mut every_wiring_with_extras, mut complete, mut units_seen) = (0, 0, 0, 0);
+    for unit in units(1) {
+        units_seen += 1;
+        let nodes = unit.shape.nodes();
+        let rows = rows_of(nodes);
+        let mut used = vec![false; rows.len()];
+        let mut pairs = std::collections::BTreeSet::new();
+        let mut extras_for = std::collections::BTreeMap::<u64, u64>::new();
+        for number in 0..unit.graphs {
+            let (wiring, row) = position_of(&unit, number);
+            assert!(wiring < unit.wirings && row < unit.rows, "{unit:?} #{number}");
+            used[row as usize] = true;
+            if row < extra_rows(nodes) {
+                *extras_for.entry(wiring).or_default() += 1;
+            }
+            for first in 0..nodes {
+                for second in first + 1..nodes {
+                    pairs.insert((first, second, rows[row as usize][first], rows[row as usize][second]));
+                }
+            }
+        }
+        if used.iter().all(|used| *used) {
+            all_rows += 1;
+        }
+        // Strength 2: every pair of nodes in every pair of states.
+        if nodes >= 2 && used.iter().all(|used| *used) {
+            assert_eq!(pairs.len(), nodes * (nodes - 1) / 2 * 9, "{unit:?}: a pair of states is missing");
+        }
+        if unit.extras > 0 {
+            assert!(
+                extras_for.len() as u64 == unit.wirings
+                    && extras_for.values().all(|count| *count >= extra_rows(nodes)),
+                "{unit:?}: not every wiring has every extra row"
+            );
+            every_wiring_with_extras += 1;
+        }
+        if unit.complete() {
+            assert_eq!(unit.graphs, unit.wirings * unit.rows);
+            complete += 1;
+        }
+    }
+    println!(
+        "layer a selection: {units_seen} units, {all_rows} use every row, {every_wiring_with_extras} give every wiring the all-on and each-node-off rows, {complete} are complete"
+    );
+    assert_eq!(
+        (units_seen, all_rows, every_wiring_with_extras, complete),
+        SELECTION
+    );
+}
+
+pub const SELECTION: (usize, usize, usize, usize) = (272, 195, 16, 15);

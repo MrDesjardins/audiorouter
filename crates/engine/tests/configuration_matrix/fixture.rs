@@ -65,7 +65,7 @@ pub fn render() -> String {
     }
     let mut position = 0;
     for unit in crate::layer_a::units(1) {
-        let rows = crate::generate::covering_rows(unit.shape.nodes(), 3);
+        let rows = crate::layer_a::rows_of(unit.shape.nodes());
         for number in 0..unit.graphs {
             position += 1;
             if position % STRIDE_A == 0 {

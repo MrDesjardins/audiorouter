@@ -102,7 +102,7 @@ pub fn wiring_at(shape: Shape, order: &[bool], unfed: bool, mut index: u64) -> W
 }
 
 /// Which nodes are on, off or bypassed.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum Flag {
     On,
     Off,
