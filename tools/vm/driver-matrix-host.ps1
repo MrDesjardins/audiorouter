@@ -11,8 +11,8 @@
   -ContinueOnError (2026-12-26, 16-cable audio run) moves on to the next phase
   when a phase finished with an 'error: ...' marker, so one failed audio check
   does not end a long unattended run. A timeout, a silent guest or a failed
-  restart still ends the matrix. A phase that cannot finish before -Deadline
-  is not started.
+  restart still ends the matrix. A phase whose wait cannot end before
+  -Deadline is skipped, and a later, shorter phase may still run.
 #>
 param(
     [string] $Bundle = 'rc-0.2.9-p12-r4',
@@ -142,7 +142,7 @@ try {
             Start-Sleep 60
             foreach ($step in @($Phases -split ',' | ForEach-Object { , @(($_ -split ':')[0], [int](($_ -split ':')[1])) })) {
                 if (Stop-Requested) { Log 'stop requested'; break }
-                if ((Get-Date).AddMinutes($step[1]) -gt $deadlineAt) { Log "deadline: $($step[0]) ($($step[1]) min) would end after $deadlineAt; matrix stage ends"; break }
+                if ((Get-Date).AddMinutes($step[1]) -gt $deadlineAt) { Log "deadline: $($step[0]) ($($step[1]) min) would end after $deadlineAt; skipped"; continue }
                 $r = Invoke-Phase $step[0] $step[1]
                 if ($r -like 'error*' -and $ContinueOnError) { Log "phase $($step[0]) failed ($r); continuing (-ContinueOnError)"; continue }
                 if ($r -ne 'ok') { Log "matrix stage ends at $($step[0]): $r"; break }
