@@ -20,6 +20,7 @@ use NodeKind::{
 };
 
 /// One layout: a name and the session. Every capture source is driven.
+#[allow(clippy::vec_init_then_push)] // a list read top to bottom, one layout per push
 fn layouts() -> Vec<(&'static str, Session)> {
     let mut layouts = Vec::new();
     layouts.push((

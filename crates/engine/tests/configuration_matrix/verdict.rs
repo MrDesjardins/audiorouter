@@ -191,11 +191,11 @@ pub fn check_ids(session: &Session, rules: Rules, runs: &Runs, ids: &[String]) -
     let mut findings = Findings::default();
     let columns = columns(session);
     let mut model = Model::new(session, rules);
-    for id in ids.iter().cloned() {
-        let expected = model.observed(&id);
-        check_all(&id, &expected, &columns, runs, &mut findings);
+    for id in ids {
+        let expected = model.observed(id);
+        check_all(id, &expected, &columns, runs, &mut findings);
         for per in &runs.per_source {
-            check_source(&id, &expected, &columns, per, &mut findings);
+            check_source(id, &expected, &columns, per, &mut findings);
         }
     }
     findings
