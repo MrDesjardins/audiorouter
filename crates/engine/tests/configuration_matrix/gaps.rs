@@ -1,0 +1,284 @@
+//! The named list of known gaps: routes a user can build that the engine
+//! refuses today (configuration review findings F2 to F11, F18, F19, F21).
+//!
+//! An entry is a structural predicate (a [`Reason`], decided from the session
+//! alone by `refusal.rs`), the refusal it excuses, and one minimal example.
+//! The suite fails when
+//!
+//! 1. a graph is refused and no entry's predicate holds for it,
+//! 2. a graph that plays satisfies an entry's predicate, or an entry's own
+//!    example starts to play (the gap is fixed: delete the entry), or
+//! 3. an entry matches no graph the matrix generated.
+//!
+//! A predicate never says "the engine refused": it names the shape.
+//!
+//! An entry can only excuse a refusal. Wrong audio is never on this list.
+use audiorouter_domain::{NodeKind, Session};
+
+use crate::graph::{connect, new_session, node, set_flags};
+use crate::refusal::Reason;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Standing {
+    /// A route that should play (owner decision 2026-12-26: F2 to F10).
+    Gap,
+    /// A refusal that is by design (NFR-12 limits, nothing to play). It must
+    /// still give a clear message, which WP5 checks.
+    Intended,
+}
+
+pub struct Entry {
+    pub id: &'static str,
+    pub reason: Reason,
+    pub standing: Standing,
+    pub summary: &'static str,
+    pub example: fn() -> Session,
+}
+
+/// `(id, kind)` nodes (all stereo), `(from, to)` connections and
+/// `(id, enabled, bypass)` flags.
+fn build(
+    nodes: &[(&str, NodeKind)],
+    links: &[(&str, &str)],
+    flags: &[(&str, bool, bool)],
+) -> Session {
+    let mut session = new_session(nodes.iter().map(|(id, kind)| node(id, *kind, 2)).collect());
+    for (from, to) in links {
+        connect(&mut session, from, to);
+    }
+    for (id, enabled, bypass) in flags {
+        set_flags(&mut session, id, *enabled, *bypass);
+    }
+    session
+}
+
+use NodeKind::{
+    Gain, InputSwitch, Meter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out, Recorder,
+};
+
+pub const ENTRIES: &[Entry] = &[
+    Entry {
+        id: "F2",
+        reason: Reason::SharedUpstreamMixer,
+        standing: Standing::Gap,
+        summary: "the same input reaches one Mixer twice (dry and through a tool)",
+        example: || {
+            build(
+                &[("s", Mic), ("g", Gain), ("m", Mixer), ("o", Out)],
+                &[("s", "m"), ("s", "g"), ("g", "m"), ("m", "o")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F3",
+        reason: Reason::TapFromOrigin,
+        standing: Standing::Gap,
+        summary: "the raw input also goes to a second output while a processed copy feeds a Mixer",
+        example: || {
+            build(
+                &[
+                    ("s", Mic),
+                    ("g", Gain),
+                    ("m", Mixer),
+                    ("o", Out),
+                    ("p", Out),
+                ],
+                &[("s", "g"), ("g", "m"), ("m", "o"), ("s", "p")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F4",
+        reason: Reason::TapFromChain,
+        standing: Standing::Gap,
+        summary: "a second output taken from the middle of a chain before a Mixer",
+        example: || {
+            build(
+                &[
+                    ("s", Mic),
+                    ("g", Gain),
+                    ("h", Gain),
+                    ("m", Mixer),
+                    ("o", Out),
+                    ("p", Out),
+                ],
+                &[("s", "g"), ("g", "h"), ("h", "m"), ("m", "o"), ("g", "p")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F5",
+        reason: Reason::DanglingTool,
+        standing: Standing::Gap,
+        summary: "a tool whose audio goes nowhere beside a route that plays",
+        example: || {
+            build(
+                &[("s", Mic), ("t", Meter), ("o", Out)],
+                &[("s", "o"), ("s", "t")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F6",
+        reason: Reason::NoOutputBesidePlayable,
+        standing: Standing::Gap,
+        summary: "an unfinished path (input into a Mixer with no output) stops a complete one",
+        example: || {
+            build(
+                &[("s", Mic), ("o", Out), ("u", Mic), ("m", Mixer)],
+                &[("s", "o"), ("u", "m")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F7",
+        reason: Reason::InactiveConvergence,
+        standing: Standing::Gap,
+        summary: "the only Mixer or Input Switch is off or bypassed (GRAPH-05: silence)",
+        example: || {
+            build(
+                &[("s", Mic), ("m", Mixer), ("o", Out)],
+                &[("s", "m"), ("m", "o")],
+                &[("m", false, false)],
+            )
+        },
+    },
+    Entry {
+        id: "F8",
+        reason: Reason::BypassedOutput,
+        standing: Standing::Gap,
+        summary: "an output or Recorder is bypassed (an off one is accepted)",
+        example: || {
+            build(
+                &[("s", Mic), ("o", Out)],
+                &[("s", "o")],
+                &[("o", true, true)],
+            )
+        },
+    },
+    Entry {
+        id: "F9",
+        reason: Reason::NothingLeft,
+        standing: Standing::Gap,
+        summary: "the only connected input is off, beside an input nothing is connected to",
+        example: || {
+            build(
+                &[("s", Mic), ("o", Out), ("u", Mic)],
+                &[("s", "o")],
+                &[("s", false, false)],
+            )
+        },
+    },
+    Entry {
+        id: "F10",
+        reason: Reason::SharedUpstreamSwitch,
+        standing: Standing::Gap,
+        summary: "one input into both sides of an Input Switch (A/B of one source)",
+        example: || {
+            build(
+                &[("s", Mic), ("w", InputSwitch), ("o", Out)],
+                &[("s", "w.a"), ("s", "w.b"), ("w", "o")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F11",
+        reason: Reason::OverLimit,
+        standing: Standing::Intended,
+        summary: "more than 8 outputs, 8 inputs, 8 Mixer inputs or 16 tools in a chain (NFR-12)",
+        example: || {
+            let outputs = ["o1", "o2", "o3", "o4", "o5", "o6", "o7", "o8", "o9"];
+            let mut nodes = vec![("s", Mic)];
+            nodes.extend(outputs.iter().map(|id| (*id, Out)));
+            let links: Vec<(&str, &str)> = outputs.iter().map(|id| ("s", *id)).collect();
+            build(&nodes, &links, &[])
+        },
+    },
+    Entry {
+        id: "F18",
+        reason: Reason::NoEnabledOutput,
+        standing: Standing::Gap,
+        summary: "two or more Mixers or switches, and every output off (one Mixer plays silence)",
+        example: || {
+            build(
+                &[("s", Mic), ("m", Mixer), ("n", Mixer), ("o", Out)],
+                &[("s", "m"), ("m", "n"), ("n", "o")],
+                &[("o", false, false)],
+            )
+        },
+    },
+    Entry {
+        id: "F19",
+        reason: Reason::RecorderInChain,
+        standing: Standing::Gap,
+        summary: "a Recorder with something after it, on a path with one Mixer",
+        example: || {
+            build(
+                &[("s", Mic), ("m", Mixer), ("r", Recorder), ("o", Out)],
+                &[("s", "m"), ("m", "r"), ("r", "o")],
+                &[],
+            )
+        },
+    },
+    Entry {
+        id: "F21",
+        reason: Reason::StartsAtUnfedNode,
+        standing: Standing::Gap,
+        summary:
+            "nothing can sound, and a Mixer nothing feeds leads to an output (should be silence)",
+        example: || {
+            build(
+                &[("m", Mixer), ("o", Out)],
+                &[("m", "o")],
+                &[("o", false, false)],
+            )
+        },
+    },
+    Entry {
+        id: "I1",
+        reason: Reason::NoOutputAlone,
+        standing: Standing::Intended,
+        summary: "the only path has an input and nothing to receive it",
+        example: || build(&[("s", Mic), ("m", Mixer)], &[("s", "m")], &[]),
+    },
+    Entry {
+        id: "I2",
+        reason: Reason::NothingConnected,
+        standing: Standing::Intended,
+        summary: "no connection exists, so there is no route",
+        example: || build(&[("s", Mic), ("o", Out)], &[], &[]),
+    },
+];
+
+/// The entry a reason belongs to. Every reason has one, and `NoOutput` is
+/// resolved before it gets here (see `refusal::analyse`).
+pub fn entry_for(reason: Reason) -> &'static Entry {
+    let id = match reason {
+        Reason::SharedUpstreamMixer => "F2",
+        Reason::TapFromOrigin => "F3",
+        Reason::TapFromChain => "F4",
+        Reason::DanglingTool => "F5",
+        Reason::NoOutputBesidePlayable => "F6",
+        Reason::InactiveConvergence => "F7",
+        Reason::BypassedOutput => "F8",
+        Reason::NothingLeft => "F9",
+        Reason::SharedUpstreamSwitch => "F10",
+        Reason::OverLimit => "F11",
+        Reason::NoEnabledOutput => "F18",
+        Reason::RecorderInChain => "F19",
+        Reason::StartsAtUnfedNode => "F21",
+        Reason::NoOutputAlone => "I1",
+        Reason::NothingConnected => "I2",
+        Reason::NoOutput => unreachable!("resolved into F6 or I1 by refusal::analyse"),
+    };
+    ENTRIES
+        .iter()
+        .find(|entry| entry.id == id)
+        .expect("every reason has an entry")
+}
