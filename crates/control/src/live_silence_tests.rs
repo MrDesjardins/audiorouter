@@ -230,6 +230,17 @@ impl Playing {
     /// (what it carries and plays), as when edits were saved between the
     /// worker's preparation and its attachment.
     fn with_graph(saved: Session, graph_session: Session) -> Self {
+        Self::build(saved, graph_session, true)
+    }
+
+    /// A worker prepared for the next Start (the generation Start will use),
+    /// attached and stopped, with no route playing: what `nativePaths.prepare`
+    /// leaves behind.
+    fn prepared_stopped(saved: Session) -> Self {
+        Self::build(saved.clone(), saved, false)
+    }
+
+    fn build(saved: Session, graph_session: Session, started: bool) -> Self {
         let id = saved.id.clone();
         // A refused live swap must not open devices to restart the route.
         let mut plane = ControlPlane {
@@ -237,8 +248,12 @@ impl Playing {
             ..Default::default()
         };
         plane.insert_session(saved.clone()).unwrap();
-        plane.session_start(&id).unwrap();
-        let generation = plane.runtimes[&id].generation();
+        let generation = if started {
+            plane.session_start(&id).unwrap();
+            plane.runtimes[&id].generation()
+        } else {
+            plane.requested_or_next_generation(&json!({}), &id).unwrap()
+        };
         let set = compile_native_paths_with_plugins_and_audio(
             &graph_session,
             RuntimeGeneration::new(generation),
@@ -286,12 +301,14 @@ impl Playing {
         plane
             .attach_native_multi_input_worker(id.clone(), generation, worker)
             .unwrap();
-        plane
-            .native_multi_input_worker
-            .as_ref()
-            .unwrap()
-            .start()
-            .expect("the worker starts");
+        if started {
+            plane
+                .native_multi_input_worker
+                .as_ref()
+                .unwrap()
+                .start()
+                .expect("the worker starts");
+        }
         Self {
             plane,
             id,
@@ -1823,4 +1840,413 @@ fn the_cable_route_latch_follows_its_cable_input_in_the_saved_graph() {
     plane.privacy_muted = true;
     plane.apply_single_worker_mutes(false);
     assert!(latch(&plane), "the user's mute closes it too");
+}
+
+// ---------------------------------------------------------------------------
+// The multi-input worker, final round: edits while stopped, Start, downstream
+// connections, the other ways to save, and the two calls inside the live
+// republish.
+// ---------------------------------------------------------------------------
+
+impl Playing {
+    fn mic_muted(&self) -> Option<bool> {
+        self.plane
+            .native_multi_input_worker
+            .as_ref()
+            .unwrap()
+            .input_muted(&EntityId::new("mic"))
+    }
+
+    fn mute_mic_out_of_band(&self, muted: bool) {
+        assert!(self
+            .plane
+            .native_multi_input_worker
+            .as_ref()
+            .unwrap()
+            .set_input_muted(&EntityId::new("mic"), muted));
+    }
+}
+
+/// N3: prepare, bypass the microphone, turn it back on, all while stopped, then
+/// Start. The gates follow each save in both directions, so Start finds the
+/// microphone open.
+#[test]
+fn a_microphone_turned_back_on_while_stopped_is_heard_after_start() {
+    let mut playing = Playing::prepared_stopped(connected_mixers());
+    playing.commit(|s| mic_mut(s).bypass = true);
+    assert_eq!(playing.mic_muted(), Some(true), "bypassed while stopped");
+    playing.commit(|s| mic_mut(s).bypass = false);
+    assert_eq!(
+        playing.mic_muted(),
+        Some(false),
+        "turned back on while stopped"
+    );
+    playing.plane.session_start(&playing.id.clone()).unwrap();
+    assert_eq!(playing.mic_muted(), Some(false), "after Start");
+    assert_level("after Start", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+}
+
+/// Start syncs the gates for the multi-input worker as well: a mute left
+/// behind out of band, or a bypass the gates missed, is put right.
+#[test]
+fn start_puts_the_multi_input_gates_right_in_both_directions() {
+    let mut playing = Playing::prepared_stopped(connected_mixers());
+    let id = playing.id.clone();
+    playing.mute_mic_out_of_band(true);
+    playing.plane.session_start(&id).unwrap();
+    assert_eq!(playing.mic_muted(), Some(false), "the saved graph wants it");
+    assert_level("opened by Start", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+    // The other direction: a bypass saved while stopped, then the gate cleared
+    // behind the control plane's back.
+    let mut playing = Playing::prepared_stopped(connected_mixers());
+    playing.commit(|s| mic_mut(s).bypass = true);
+    playing.mute_mic_out_of_band(false);
+    playing.plane.session_start(&playing.id.clone()).unwrap();
+    assert_eq!(
+        playing.mic_muted(),
+        Some(true),
+        "the saved graph silences it"
+    );
+    assert_level("after Start", &playing.heard(), GAME_LEVEL);
+}
+
+/// D1 on the shared worker: a refused save that removes or disables a
+/// connection downstream of an input silences that input, though the input's
+/// own connection and flags are untouched. A connection that every input
+/// shares silences them all.
+#[test]
+fn a_connection_removed_or_disabled_downstream_silences_the_input_on_the_shared_worker() {
+    let disable = |s: &mut Session, from: &str, to: &str| {
+        s.edges
+            .iter_mut()
+            .find(|e| e.source_node.as_str() == from && e.destination_node.as_str() == to)
+            .unwrap()
+            .enabled = false;
+    };
+    // Between the Gain and the first Mixer: only the game is cut off.
+    let mut playing = Playing::new(connected_mixers());
+    let state = playing.commit(|s| {
+        remove_connection(s, "gain", "m1");
+        add_second_output(s);
+    });
+    assert_eq!(state, "restartRequired");
+    assert_level("gain->m1 removed", &playing.heard(), MIC_LEVEL);
+    playing.assert_never_above("gain->m1 removed", "out", MIC_LEVEL);
+    let mut playing = Playing::new(connected_mixers());
+    let state = playing.commit(|s| {
+        disable(s, "gain", "m1");
+        add_second_output(s);
+    });
+    assert_eq!(state, "restartRequired");
+    assert_level("gain->m1 disabled", &playing.heard(), MIC_LEVEL);
+    playing.assert_never_above("gain->m1 disabled", "out", MIC_LEVEL);
+    // Between the two Mixers: both inputs lose the output.
+    let mut playing = Playing::new(connected_mixers());
+    let state = playing.commit(|s| {
+        disable(s, "m1", "m2");
+        add_second_output(s);
+    });
+    assert_eq!(state, "restartRequired");
+    assert_level("m1->m2 disabled", &playing.heard(), 0.0);
+    playing.assert_never_above("m1->m2 disabled", "out", 0.0);
+    // Back on in a later save: both are heard again.
+    let state = playing.commit(|s| disable_back(s, "m1", "m2"));
+    assert_eq!(state, "restartRequired");
+    assert_level("m1->m2 back", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+}
+
+fn disable_back(s: &mut Session, from: &str, to: &str) {
+    s.edges
+        .iter_mut()
+        .find(|e| e.source_node.as_str() == from && e.destination_node.as_str() == to)
+        .unwrap()
+        .enabled = true;
+}
+
+impl Playing {
+    /// The microphone's peak in dBFS as `meters.levels` reports it.
+    fn mic_peak_db(&mut self) -> Option<f64> {
+        let id = self.id.clone();
+        let levels = self.rpc("meters.levels", json!({ "sessionId": id }));
+        levels["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|level| level["nodeId"] == "mic")
+            .and_then(|level| level["peakDb"].as_f64())
+    }
+
+    /// Put the saved graph into the state the refused-save tests start from:
+    /// the microphone bypassed in a refused save (a new output).
+    fn refuse_a_mic_bypass(&mut self) {
+        let state = self.commit(|s| {
+            mic_mut(s).bypass = true;
+            add_second_output(s);
+        });
+        assert_eq!(state, "restartRequired");
+        assert_level("refused", &self.heard(), GAME_LEVEL);
+    }
+}
+
+/// `nodes.toggle` on top of a refused save, and the level the meters report.
+#[test]
+fn nodes_toggle_keeps_the_microphone_silent_and_the_meter_at_the_floor() {
+    let mut playing = Playing::new(connected_mixers());
+    // A refused save that changes nothing about the microphone.
+    let state = playing.commit(add_second_output);
+    assert_eq!(state, "restartRequired");
+    assert_level("refused", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+    let id = playing.id.clone();
+    playing.reset_highest();
+    playing.rpc(
+        "nodes.toggle",
+        json!({ "sessionId": id, "node": "mic", "target": "bypass", "idempotencyKey": "toggle-1" }),
+    );
+    assert!(playing
+        .saved()
+        .nodes
+        .iter()
+        .any(|n| n.id.as_str() == "mic" && n.bypass));
+    assert_level("toggled", &playing.heard(), GAME_LEVEL);
+    playing.assert_never_above("toggled", "out", GAME_LEVEL);
+    let peak = playing.mic_peak_db().expect("the microphone is metered");
+    assert!(
+        peak <= -119.0,
+        "a bypassed microphone must read the floor, not {peak} dB"
+    );
+    // And back.
+    playing.rpc(
+        "nodes.toggle",
+        json!({ "sessionId": id, "node": "mic", "target": "bypass", "idempotencyKey": "toggle-2" }),
+    );
+    assert_level("toggled back", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+    assert!(playing.mic_peak_db().unwrap() > -20.0);
+}
+
+/// `graph.undoPlan` then `graph.commit`: undoing the refused save that bypassed
+/// the microphone brings it back; undoing a later one leaves it bypassed.
+#[test]
+fn undo_follows_the_saved_graph_after_a_refused_save() {
+    let mut playing = Playing::new(connected_mixers());
+    assert_eq!(playing.commit(|s| mic_mut(s).bypass = true), "applied");
+    assert_level("bypassed", &playing.heard(), GAME_LEVEL);
+    let state = playing.commit(add_second_output);
+    assert_eq!(state, "restartRequired");
+    assert_level("refused", &playing.heard(), GAME_LEVEL);
+    let id = playing.id.clone();
+    // Undo the new output: the microphone stays bypassed.
+    playing.reset_highest();
+    let revision = playing.saved().revision;
+    let plan = playing.rpc(
+        "graph.undoPlan",
+        json!({ "sessionId": id, "baseRevision": revision }),
+    );
+    playing.rpc(
+        "graph.commit",
+        json!({
+            "planId": plan["planId"], "baseRevision": revision,
+            "idempotencyKey": "undo-1", "acknowledgments": plan["warnings"],
+        }),
+    );
+    assert!(playing
+        .saved()
+        .nodes
+        .iter()
+        .any(|n| n.id.as_str() == "mic" && n.bypass));
+    assert_level("undo of the output", &playing.heard(), GAME_LEVEL);
+    playing.assert_never_above("undo of the output", "out", GAME_LEVEL);
+    // Undo a refused save that bypassed the microphone: it is heard again.
+    let mut playing = Playing::new(connected_mixers());
+    playing.refuse_a_mic_bypass();
+    let revision = playing.saved().revision;
+    let plan = playing.rpc(
+        "graph.undoPlan",
+        json!({ "sessionId": id, "baseRevision": revision }),
+    );
+    playing.rpc(
+        "graph.commit",
+        json!({
+            "planId": plan["planId"], "baseRevision": revision,
+            "idempotencyKey": "undo-2", "acknowledgments": plan["warnings"],
+        }),
+    );
+    assert!(playing
+        .saved()
+        .nodes
+        .iter()
+        .any(|n| n.id.as_str() == "mic" && !n.bypass));
+    assert_level(
+        "undo of the bypass",
+        &playing.heard(),
+        MIC_LEVEL + GAME_LEVEL,
+    );
+}
+
+/// `graph.restorePlan` of a saved version, committed over a refused save.
+#[test]
+fn restoring_a_saved_version_follows_it_after_a_refused_save() {
+    let mut playing = Playing::new(connected_mixers());
+    let all_on = playing.saved().revision;
+    assert_eq!(playing.commit(|s| mic_mut(s).bypass = true), "applied");
+    let bypassed = playing.saved().revision;
+    playing.commit(add_second_output);
+    assert_level("refused", &playing.heard(), GAME_LEVEL);
+    let id = playing.id.clone();
+    let versions = playing.rpc("graph.versions", json!({ "sessionId": id }));
+    let listed: Vec<u64> = versions["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["revision"].as_u64())
+        .collect();
+    assert!(
+        listed.contains(&all_on) && listed.contains(&bypassed),
+        "versions {listed:?} must hold {all_on} and {bypassed}"
+    );
+    // Restore the version with the microphone on: it is heard again.
+    for (revision, expected, label) in [
+        (
+            all_on,
+            MIC_LEVEL + GAME_LEVEL,
+            "restored with the microphone on",
+        ),
+        (
+            bypassed,
+            GAME_LEVEL,
+            "restored with the microphone bypassed",
+        ),
+    ] {
+        playing.reset_highest();
+        let base = playing.saved().revision;
+        let plan = playing.rpc(
+            "graph.restorePlan",
+            json!({ "sessionId": id, "baseRevision": base, "revision": revision }),
+        );
+        playing.rpc(
+            "graph.commit",
+            json!({
+                "planId": plan["planId"], "baseRevision": base,
+                "idempotencyKey": format!("restore-{revision}"),
+                "acknowledgments": plan["warnings"],
+            }),
+        );
+        assert_level(label, &playing.heard(), expected);
+        if expected == GAME_LEVEL {
+            playing.assert_never_above(label, "out", GAME_LEVEL);
+        }
+    }
+}
+
+/// The attach-time sync: a worker built from a graph with every input on is
+/// attached while the saved graph has the microphone bypassed (an edit between
+/// preparation and attachment). It plays without the microphone from the first
+/// block.
+#[test]
+fn a_worker_attached_after_the_microphone_was_bypassed_is_silent_at_once() {
+    let mut saved = connected_mixers();
+    mic_mut(&mut saved).bypass = true;
+    let mut playing = Playing::with_graph(saved, connected_mixers());
+    assert_eq!(playing.mic_muted(), Some(true));
+    assert_level("attached", &playing.heard(), GAME_LEVEL);
+}
+
+/// The two syncs inside the live republish. Before the graph is built, a mute
+/// the worker lost is put back, so a publication that fails still leaves the
+/// saved graph's silence. After the swap, the gates follow the saved graph.
+#[test]
+fn the_republish_puts_the_gates_right_before_and_after_the_swap() {
+    // Before: a failing publication (a new output the worker cannot take).
+    let mut saved = connected_mixers();
+    mic_mut(&mut saved).bypass = true;
+    let mut playing = Playing::with_graph(saved.clone(), saved.clone());
+    playing.mute_mic_out_of_band(false);
+    let mut candidate = saved.clone();
+    add_second_output(&mut candidate);
+    let id = playing.id.clone();
+    let generation = playing.plane.runtimes[&id].generation();
+    let refused = playing.plane.republish_running_native_graph(
+        &id,
+        generation,
+        LiveEdit::Structural,
+        None,
+        Some(&candidate),
+    );
+    assert!(refused.is_err(), "a new output cannot be swapped in live");
+    assert_eq!(
+        playing.mic_muted(),
+        Some(true),
+        "the failed publication must still leave the saved graph's mute"
+    );
+    // After: the swap succeeds and the saved graph has everything on.
+    let mut playing = Playing::new(connected_mixers());
+    playing.mute_mic_out_of_band(true);
+    let saved = playing.saved();
+    let id = playing.id.clone();
+    let generation = playing.plane.runtimes[&id].generation();
+    playing
+        .plane
+        .republish_running_native_graph(
+            &id,
+            generation,
+            LiveEdit::ParametersOnly,
+            None,
+            Some(&saved),
+        )
+        .expect("the same graph swaps in live");
+    assert_eq!(
+        playing.mic_muted(),
+        Some(false),
+        "the swap must open what the saved graph turns on"
+    );
+    assert_level("republished", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+}
+
+/// A refused save that bypasses the microphone must never restart the route:
+/// the restart would stop it and Play would refuse the bypassed input. The
+/// decision does not depend on the owner's device-restart setting, and the
+/// route, its worker and the silence stay as they were.
+#[test]
+fn a_save_bypassing_the_microphone_never_restarts_the_route_whatever_the_setting() {
+    for allowed in [None, Some(true), Some(false)] {
+        let mut playing = Playing::new(connected_mixers());
+        playing.plane.active_device_restart_allowed = allowed;
+        let state = playing.commit(|s| {
+            mic_mut(s).bypass = true;
+            add_second_output(s);
+        });
+        assert_eq!(state, "restartRequired", "setting {allowed:?}");
+        assert!(
+            playing.plane.runtimes[&playing.id].state() == RuntimeState::Running,
+            "setting {allowed:?}: the route keeps playing"
+        );
+        assert!(
+            playing.plane.native_multi_input_worker.is_some(),
+            "setting {allowed:?}: the worker stays attached"
+        );
+        assert_level(
+            &format!("setting {allowed:?}"),
+            &playing.heard(),
+            GAME_LEVEL,
+        );
+    }
+    // The decision itself: held for a refused input or the owner's veto, and
+    // free to restart only when nothing is held.
+    for (allowed, bypass, held) in [
+        (None, false, false),
+        (Some(true), false, false),
+        (Some(false), false, true),
+        (None, true, true),
+        (Some(true), true, true),
+        (Some(false), true, true),
+    ] {
+        let mut saved = connected_mixers();
+        mic_mut(&mut saved).bypass = bypass;
+        let mut playing = Playing::with_graph(saved.clone(), saved);
+        playing.plane.active_device_restart_allowed = allowed;
+        assert_eq!(
+            playing.plane.multi_input_restart_held(&playing.id),
+            held,
+            "setting {allowed:?}, mic bypassed {bypass}"
+        );
+    }
 }

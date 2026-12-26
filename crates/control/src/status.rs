@@ -481,10 +481,7 @@ impl ControlPlane {
         // Play refuses an input that is bypassed (or the only input, off), so
         // a restart would stop the route and not bring it back. The old graph
         // keeps playing, with those inputs silenced, until Stop and Play.
-        if self.session_is_recording(session_id)
-            || self.active_device_restart_allowed == Some(false)
-            || self.saved_route_holds_inactive_input(session_id)
-        {
+        if self.multi_input_restart_held(session_id) {
             self.native_multi_input_applied_generation = Some(generation);
             return None;
         }
@@ -498,6 +495,17 @@ impl ControlPlane {
                 .and_then(Value::as_u64)
                 .unwrap_or(generation))
         })())
+    }
+
+    /// Whether the route must keep playing as it is instead of restarting:
+    /// a recording would be split, the owner forbade opening devices, or the
+    /// saved graph holds an input Play refuses (the restart would stop the
+    /// route and not bring it back). The decision only; it opens nothing.
+    #[cfg(windows)]
+    pub(crate) fn multi_input_restart_held(&self, session_id: &EntityId) -> bool {
+        self.session_is_recording(session_id)
+            || self.active_device_restart_allowed == Some(false)
+            || self.saved_route_holds_inactive_input(session_id)
     }
 
     /// Names of the inputs of the saved graph that Play would refuse: one
