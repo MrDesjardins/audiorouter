@@ -408,7 +408,22 @@ impl<'a> Model<'a> {
             .cloned()
             .collect();
         for edge in edges {
-            let upstream = self.output(edge.source_node.as_str(), &edge.source_port);
+            // W5 brings an inactive input back into what a Recorder passes on
+            // to a Mixer, a switch or an output; a Recorder fed straight from
+            // that Recorder records without it (seed 11: two Mixers and no
+            // output beside it, silence recorded).
+            let upstream = if self.rules.recorder_leaks_inactive_source
+                && target.kind == NodeKind::Recorder
+                && find(self.session, edge.source_node.as_str()).kind == NodeKind::Recorder
+            {
+                let calm = Rules {
+                    recorder_leaks_inactive_source: false,
+                    ..self.rules
+                };
+                Model::new(self.session, calm).output(edge.source_node.as_str(), &edge.source_port)
+            } else {
+                self.output(edge.source_node.as_str(), &edge.source_port)
+            };
             let mapped = if unpredictable && upstream.rows.len() > width {
                 opaque(&map_through(&upstream, &edge.matrix, width, false))
             } else {
