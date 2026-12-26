@@ -4,18 +4,29 @@
 //! converge. Today it does not (finding F22): `calculate_latency_compensation`
 //! and `FixedDelay` exist but no compiler uses them, so a wet path with 240
 //! frames of Limiter lookahead arrives 240 frames after the dry path beside
-//! it. The test below states the spec (arrive together) and lists F22 as the
-//! one named reason a layout may fail. It fails when
-//! - a layout is misaligned and F22 does not apply to it, or
-//! - F22 names a layout that is aligned (so F22 is delete-able).
-use audiorouter_domain::{NodeKind, Session};
+//! it.
+//!
+//! A burst of deterministic noise goes in at one source and the frame where
+//! its cross-correlation with the output peaks is where that source's sound
+//! arrives. That is exact for a pure delay and for a tool that smears an
+//! impulse (a pitch shifter, a spectral denoiser), which an impulse peak is
+//! not. Nothing is excused: `layer_g_pins.txt` records the exact arrivals of
+//! every layout today (tolerance 0), so any change in either direction fails
+//! the test. The same file is the list WP4 must change: each layout whose
+//! sources arrive apart is the F22 finding, with the arrivals it must reach
+//! (all at the latest one) stated in [`after_wp4`].
+//!
+//! A tool's declared latency (`node_latency_samples`) is also held against
+//! where its sound really arrives alone; each difference is a finding.
+use audiorouter_domain::{node_latency_samples, NodeKind, Session};
 
-use crate::align::{impulse, is_delta, latency_tools, peak_frame, Recording, SMEAR_TOLERANCE};
+use crate::align::{impulse, lag, latency_tools, peak_frame, send, Stimulus, SMEAR_TOLERANCE};
 use crate::gaps::build;
-use crate::graph::{find_mut, set_flags};
-use NodeKind::{Delay, Limiter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
+use crate::graph::{find, find_mut, set_flags};
+use NodeKind::{Delay, FirFilter, Limiter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
 
-/// The tool with the settings the matrix uses: a 10 ms Delay, every other
+/// The tool with the settings the matrix uses: a 10 ms Delay, and a FIR
+/// filter with an impulse response loaded (`harness` supplies it); every other
 /// tool as `graph::neutral_settings` leaves it.
 fn tool_session(kind: NodeKind, nodes: &[(&str, NodeKind)], links: &[(&str, &str)]) -> Session {
     let mut session = build(nodes, links, &[]);
@@ -24,81 +35,50 @@ fn tool_session(kind: NodeKind, nodes: &[(&str, NodeKind)], links: &[(&str, &str
             .parameters
             .insert("delayMs".into(), serde_json::json!(10.0));
     }
+    if kind == FirFilter {
+        find_mut(&mut session, "t")
+            .parameters
+            .insert("mediaId".into(), serde_json::json!("ir"));
+    }
     session
 }
 
-fn frame_of(session: &Session, source: &str, sink: &str) -> Result<Option<(usize, bool)>, String> {
-    let recording: Recording = impulse(session, source, 0)?;
-    let channels = &recording[sink];
-    Ok(peak_frame(channels).map(|frame| (frame, is_delta(channels))))
+/// Where the sound of `source` arrives at output `o`, in frames.
+fn arrival(session: &Session, source: &str) -> usize {
+    let recording = send(session, source, 0, Stimulus::Noise).unwrap();
+    lag(&recording["o"][0]).unwrap_or_else(|| panic!("{source}: nothing correlates with the noise"))
 }
 
-fn frames(session: &Session, sources: &[&str]) -> Vec<usize> {
+fn arrivals(session: &Session, sources: &[&str]) -> Vec<usize> {
     sources
         .iter()
-        .map(|source| {
-            frame_of(session, source, "o")
-                .unwrap()
-                .unwrap_or_else(|| panic!("{source} is silent"))
-                .0
-        })
+        .map(|source| arrival(session, source))
         .collect()
 }
 
-fn close(a: usize, b: usize, tolerance: usize) -> bool {
-    a.abs_diff(b) <= tolerance
-}
+/// The exact arrivals of every layout today, `label|a,b,c`.
+const PINS: &str = include_str!("layer_g_pins.txt");
 
-#[derive(Default)]
-struct Report {
-    /// Tools whose impulse response was too faint to locate.
-    unmeasurable: Vec<NodeKind>,
-    /// Questions answered by what the engine does today (Q3, Q4).
-    observations: Vec<String>,
-    checked: usize,
-    /// Layouts that are misaligned and that finding F22 names.
-    f22: Vec<String>,
-    /// Layouts that fail without F22 explaining it, or that F22 names though
-    /// they are aligned. Both fail the test.
-    unexpected: Vec<String>,
-}
-
-impl Report {
-    /// `frames` are where each input arrived; `gap` says whether the inputs
-    /// carry different latency, so F22 applies.
-    fn aligned(&mut self, label: String, arrivals: &[usize], slack: usize, gap: bool) {
-        let together = arrivals.iter().all(|f| close(*f, arrivals[0], slack));
-        match (together, gap) {
-            (true, false) => {}
-            (false, true) => self.f22.push(format!("{label}: arrive at {arrivals:?}")),
-            (false, false) => self.unexpected.push(format!(
-                "{label}: misaligned {arrivals:?}, F22 does not apply"
-            )),
-            (true, true) => self.unexpected.push(format!(
-                "{label}: aligned {arrivals:?} but F22 names it: delete F22"
-            )),
-        }
-        self.checked += 1;
+/// What a layout must reach once the paths of a Mixer are aligned: every
+/// source at the latest arrival. A deliberate Delay is never compensated away
+/// (Q3, DSP-05), so those layouts are left as they are.
+pub fn after_wp4(label: &str, today: &[usize]) -> Vec<usize> {
+    if label.starts_with("Delay ") {
+        return today.to_vec();
     }
+    vec![*today.iter().max().unwrap(); today.len()]
 }
 
-#[test]
-fn paths_into_a_mixer_arrive_together_whatever_tool_is_on_one() {
-    let mut report = Report::default();
+fn layouts() -> Vec<(String, Vec<usize>)> {
+    let mut found = Vec::new();
     for kind in latency_tools() {
-        // The tool alone: where its own response peaks.
         let alone = tool_session(
             kind,
             &[("s", Mic), ("t", kind), ("o", Out)],
             &[("s", "t"), ("t", "o")],
         );
-        let Some((own, delta)) = frame_of(&alone, "s", "o").unwrap() else {
-            report.unmeasurable.push(kind);
-            continue;
-        };
-        let slack = if delta { 0 } else { SMEAR_TOLERANCE };
+        found.push((format!("{kind:?} alone"), arrivals(&alone, &["s"])));
 
-        // Dry beside wet in one Mixer.
         let beside = tool_session(
             kind,
             &[
@@ -110,23 +90,11 @@ fn paths_into_a_mixer_arrive_together_whatever_tool_is_on_one() {
             ],
             &[("s", "t"), ("t", "m"), ("p", "m"), ("m", "o")],
         );
-        let arrivals = frames(&beside, &["s", "p"]);
-        if kind == Delay {
-            // Q3: is a deliberate Delay compensated at a Mixer?
-            report.observations.push(format!(
-                "Q3 Delay 10 ms beside a dry input: wet arrives at {}, dry at {} (alone {own})",
-                arrivals[0], arrivals[1]
-            ));
-        } else {
-            report.aligned(
-                format!("{kind:?} beside a dry input (alone {own})"),
-                &arrivals,
-                slack,
-                own > slack,
-            );
-        }
+        found.push((
+            format!("{kind:?} beside a dry input"),
+            arrivals(&beside, &["s", "p"]),
+        ));
 
-        // Connected Mixers: the third input joins one Mixer later.
         let connected = tool_session(
             kind,
             &[
@@ -147,22 +115,11 @@ fn paths_into_a_mixer_arrive_together_whatever_tool_is_on_one() {
                 ("n", "o"),
             ],
         );
-        let arrivals = frames(&connected, &["s", "p", "q"]);
-        if kind == Delay {
-            report.observations.push(format!(
-                "Q3 Delay 10 ms in connected Mixers: s, p, q arrive at {arrivals:?}"
-            ));
-        } else {
-            report.aligned(
-                format!("{kind:?} in connected Mixers (alone {own})"),
-                &arrivals,
-                slack,
-                own > slack,
-            );
-        }
+        found.push((
+            format!("{kind:?} in connected Mixers"),
+            arrivals(&connected, &["s", "p", "q"]),
+        ));
 
-        // After a Mixer, every input gets the tool's delay alike: aligned, and
-        // exactly the tool's own delay.
         let after = tool_session(
             kind,
             &[
@@ -174,15 +131,11 @@ fn paths_into_a_mixer_arrive_together_whatever_tool_is_on_one() {
             ],
             &[("p", "m"), ("q", "m"), ("m", "t"), ("t", "o")],
         );
-        let arrivals = frames(&after, &["p", "q", "p"]);
-        report.aligned(format!("{kind:?} after a Mixer"), &arrivals, slack, false);
-        assert!(
-            close(arrivals[0], own, slack),
-            "{kind:?} after a Mixer arrives at {} but alone at {own}",
-            arrivals[0]
-        );
+        found.push((
+            format!("{kind:?} after a Mixer"),
+            arrivals(&after, &["p", "q"]),
+        ));
 
-        // Another latency tool on the other branch: both should wait for the later.
         if kind != Limiter {
             let two = tool_session(
                 kind,
@@ -196,70 +149,98 @@ fn paths_into_a_mixer_arrive_together_whatever_tool_is_on_one() {
                 ],
                 &[("s", "t"), ("t", "m"), ("p", "u"), ("u", "m"), ("m", "o")],
             );
-            let arrivals = frames(&two, &["s", "p"]);
-            let limiter_alone = frame_of(
-                &tool_session(
-                    Limiter,
-                    &[("s", Mic), ("t", Limiter), ("o", Out)],
-                    &[("s", "t"), ("t", "o")],
-                ),
-                "s",
-                "o",
-            )
-            .unwrap()
-            .expect("the Limiter is silent")
-            .0;
-            if kind == Delay {
-                report.observations.push(format!(
-                    "Q3 Delay 10 ms beside a Limiter: arrive at {arrivals:?} (Limiter alone {limiter_alone})"
-                ));
-            } else {
-                report.aligned(
-                    format!("{kind:?} beside a Limiter ({own} and {limiter_alone} alone)"),
-                    &arrivals,
-                    SMEAR_TOLERANCE,
-                    !close(own, limiter_alone, SMEAR_TOLERANCE),
-                );
-            }
+            found.push((
+                format!("{kind:?} beside a Limiter"),
+                arrivals(&two, &["s", "p"]),
+            ));
         }
 
-        // Off and bypassed tool beside a dry input (Q4: does it keep its delay?).
-        // Whatever it does, the inputs of the Mixer must still arrive together
-        // *or* F22 applies if the tool kept its delay on one side.
+        // Q4: an off or bypassed tool adds no delay, so its side arrives with
+        // the dry one.
         for (state, enabled, bypass) in [("off", false, false), ("bypassed", true, true)] {
             let mut inactive = beside.clone();
             set_flags(&mut inactive, "t", enabled, bypass);
-            let arrivals = frames(&inactive, &["s", "p"]);
-            report.observations.push(format!(
-                "Q4 {kind:?} {state} beside a dry input: arrive at {arrivals:?} (alone, on: {own})"
+            found.push((
+                format!("{kind:?} {state} beside a dry input"),
+                arrivals(&inactive, &["s", "p"]),
             ));
-            report.checked += 1;
-            if arrivals[0] != arrivals[1] {
-                report.unexpected.push(format!(
-                    "{kind:?} {state} beside a dry input: arrive at {arrivals:?}"
-                ));
-            }
         }
     }
-    println!(
-        "layer g: {} alignment checks; tools with no measurable impulse response: {:?}",
-        report.checked, report.unmeasurable
-    );
-    for line in &report.observations {
-        println!("layer g observation: {line}");
-    }
-    for line in &report.f22 {
-        println!("layer g F22: {line}");
-    }
-    assert!(report.unexpected.is_empty(), "{:#?}", report.unexpected);
-    assert_eq!(report.f22.len(), EXPECTED_F22);
-    assert_eq!(report.checked, EXPECTED_CHECKS);
-    assert_eq!(report.unmeasurable, EXPECTED_UNMEASURABLE);
+    found
 }
 
-pub const EXPECTED_CHECKS: usize = 56;
-pub const EXPECTED_F22: usize = 22;
-pub const EXPECTED_UNMEASURABLE: [NodeKind; 0] = [];
+fn render(layouts: &[(String, Vec<usize>)]) -> String {
+    layouts
+        .iter()
+        .map(|(label, frames)| {
+            let frames: Vec<String> = frames.iter().map(usize::to_string).collect();
+            format!("{label}|{}\n", frames.join(","))
+        })
+        .collect()
+}
+
+#[test]
+fn every_layout_arrives_exactly_where_it_does_today() {
+    let found = layouts();
+    let rendered = render(&found);
+    if std::env::var_os("AUDIOROUTER_MATRIX_PRINT_PINS").is_some() {
+        println!("{rendered}");
+    }
+    assert_eq!(
+        rendered.replace("\r\n", "\n"),
+        PINS.replace("\r\n", "\n"),
+        "an arrival moved: if that is the WP4 fix, regenerate with AUDIOROUTER_MATRIX_PRINT_PINS=1 and `--nocapture`"
+    );
+    assert_eq!(found.len(), EXPECTED_LAYOUTS);
+
+    // Q4: an off or bypassed tool is never the reason sources arrive apart.
+    for (label, frames) in &found {
+        if label.contains(" off ") || label.contains(" bypassed ") {
+            assert!(
+                frames.iter().all(|frame| *frame == frames[0]),
+                "{label}: {frames:?}: an inactive tool must add no delay (Q4)"
+            );
+        }
+    }
+
+    // F22: the layouts whose sources arrive apart, which WP4 must align.
+    let apart: Vec<&str> = found
+        .iter()
+        .filter(|(label, frames)| {
+            !label.contains(" alone")
+                && !label.starts_with("Delay ")
+                && after_wp4(label, frames) != *frames
+        })
+        .map(|(label, _)| label.as_str())
+        .collect();
+    println!("layer g: {} layouts, {} arrive apart (F22)", found.len(), apart.len());
+    assert_eq!(apart.len(), EXPECTED_APART, "{apart:#?}");
+}
+
+/// A tool's declared latency against where its sound really arrives alone.
+/// Each difference is a finding: the compensation WP4 adds would be wrong by it.
+#[test]
+fn declared_latency_against_the_real_arrival() {
+    let mut differences = Vec::new();
+    for kind in latency_tools() {
+        let session = tool_session(
+            kind,
+            &[("s", Mic), ("t", kind), ("o", Out)],
+            &[("s", "t"), ("t", "o")],
+        );
+        let real = arrival(&session, "s");
+        let declared = node_latency_samples(find(&session, "t")) as usize;
+        if real != declared {
+            differences.push(format!("{kind:?}: arrives at {real}, declares {declared}"));
+        }
+    }
+    println!("layer g declared-vs-real: {differences:?}");
+    assert_eq!(differences, EXPECTED_DECLARED_DIFFERENCES);
+}
+
+pub const EXPECTED_LAYOUTS: usize = 69;
+pub const EXPECTED_APART: usize = 24;
+pub const EXPECTED_DECLARED_DIFFERENCES: [&str; 1] = ["Pitch: arrives at 896, declares 1024"];
 
 /// F2 and F3 are refused today (the same input dry and processed in one
 /// Mixer). When WP4 lets them play, both copies of the sound must arrive

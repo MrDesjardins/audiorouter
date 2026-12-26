@@ -26,7 +26,63 @@ pub const SMEAR_TOLERANCE: usize = 96;
 /// `QUANTA * FRAMES` samples.
 pub type Recording = BTreeMap<String, Vec<Vec<f32>>>;
 
+/// What is sent into the source at the start of the run.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Stimulus {
+    /// 0.25 on one sample: shows a pure delay as a peak.
+    Impulse,
+    /// [`NOISE_FRAMES`] of deterministic white noise: its cross-correlation
+    /// with the output gives the delay of a tool that smears an impulse.
+    Noise,
+}
+
+/// Frames of [`Stimulus::Noise`].
+pub const NOISE_FRAMES: usize = 128;
+/// The longest delay [`lag`] looks for.
+pub const MAX_LAG: usize = 2_048;
+
+/// The noise burst, the same in every run: a 32-bit LCG scaled to +-0.25.
+pub fn noise() -> Vec<f32> {
+    let mut state = 0x1234_5678_u32;
+    (0..NOISE_FRAMES)
+        .map(|_| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            ((state >> 8) as f32 / (1 << 24) as f32 - 0.5) * 0.5
+        })
+        .collect()
+}
+
+/// The delay, in frames, at which `output` best matches the noise burst that
+/// went in: the maximum of the cross-correlation over 0 to [`MAX_LAG`] frames.
+/// `None` when the output carries nothing correlated with it.
+pub fn lag(output: &[f32]) -> Option<usize> {
+    let stimulus = noise();
+    let energy: f32 = stimulus.iter().map(|s| s * s).sum();
+    let mut best: Option<(usize, f32)> = None;
+    for lag in 0..=MAX_LAG.min(output.len().saturating_sub(NOISE_FRAMES)) {
+        let sum: f32 = stimulus
+            .iter()
+            .zip(&output[lag..])
+            .map(|(a, b)| a * b)
+            .sum();
+        if best.is_none_or(|(_, top)| sum.abs() > top) {
+            best = Some((lag, sum.abs()));
+        }
+    }
+    best.filter(|(_, top)| *top > 0.05 * energy)
+        .map(|(lag, _)| lag)
+}
+
 pub fn impulse(session: &Session, source: &str, channel: usize) -> Result<Recording, String> {
+    send(session, source, channel, Stimulus::Impulse)
+}
+
+pub fn send(
+    session: &Session,
+    source: &str,
+    channel: usize,
+    stimulus: Stimulus,
+) -> Result<Recording, String> {
     let drive = drive_all(session);
     let set = compile_multi(session, &drive).map_err(|error| error.to_string())?;
     let mut recording = Recording::new();
@@ -43,7 +99,11 @@ pub fn impulse(session: &Session, source: &str, channel: usize) -> Result<Record
                         .map_or(2, |port| usize::from(port.channels));
                     let mut block = AudioBlock::new(width, FRAMES).unwrap();
                     if quantum == 0 && id.as_str() == source {
-                        block.channel_mut(channel).unwrap()[0] = 0.25;
+                        match stimulus {
+                            Stimulus::Impulse => block.channel_mut(channel).unwrap()[0] = 0.25,
+                            Stimulus::Noise => block.channel_mut(channel).unwrap()[..NOISE_FRAMES]
+                                .copy_from_slice(&noise()),
+                        }
                     }
                     block
                 })
@@ -94,23 +154,6 @@ pub fn peak_frame(channels: &[Vec<f32>]) -> Option<usize> {
         .iter()
         .filter_map(|samples| samples.iter().position(|sample| sample.abs() >= top * 0.99))
         .min()
-}
-
-/// Whether the response is a single spike (a delay), not a smear.
-pub fn is_delta(channels: &[Vec<f32>]) -> bool {
-    let Some(frame) = peak_frame(channels) else {
-        return false;
-    };
-    let peak = channels
-        .iter()
-        .map(|samples| samples[frame].abs())
-        .fold(0.0f32, f32::max);
-    channels.iter().all(|samples| {
-        samples
-            .iter()
-            .enumerate()
-            .all(|(index, sample)| index == frame || sample.abs() < peak * 0.05)
-    })
 }
 
 /// Tools that delay the signal or smear it; the rest are the identity or a

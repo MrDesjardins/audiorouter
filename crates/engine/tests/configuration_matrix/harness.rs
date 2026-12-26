@@ -131,6 +131,9 @@ impl RealtimePluginProcessor for HeldNote {
 type Workers = HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>;
 type Media = HashMap<String, Arc<DecodedAudio>>;
 
+/// Frames of the stand-in audio file and Soundboard sound.
+pub const FILE_FRAMES: usize = 640;
+
 fn column_level(columns: &[Column], drive: &Drive, node: &str, channel: usize) -> f32 {
     columns
         .iter()
@@ -160,8 +163,10 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
                 workers.insert(node.id.clone(), Arc::new(HeldNote(levels)));
             }
             NodeKind::AudioFile | NodeKind::Soundboard => {
-                let mut samples = Vec::with_capacity(width * 4_800);
-                for _ in 0..4_800 {
+                // 640 frames (5 quanta): shorter than the run, so a file that does
+                // not loop falls silent before the last quantum.
+                let mut samples = Vec::with_capacity(width * FILE_FRAMES);
+                for _ in 0..FILE_FRAMES {
                     for channel in 0..width {
                         samples.push(column_level(&columns, drive, node.id.as_str(), channel));
                     }
@@ -174,6 +179,22 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
                         samples: samples.into(),
                     }),
                 );
+            }
+            // An impulse response that is a single 1.0: the filter then passes
+            // the sound, and only its own delay shows.
+            NodeKind::FirFilter => {
+                if let Some(id) = node.parameters.get("mediaId").and_then(|v| v.as_str()) {
+                    let mut samples = vec![0.0; 256];
+                    samples[0] = 1.0;
+                    media.insert(
+                        id.to_owned(),
+                        Arc::new(DecodedAudio {
+                            channels: 1,
+                            sample_rate_hz: RATE,
+                            samples: samples.into(),
+                        }),
+                    );
+                }
             }
             _ => {}
         }

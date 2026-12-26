@@ -1,0 +1,69 @@
+Limiter alone|240
+Limiter beside a dry input|240,0
+Limiter in connected Mixers|240,0,0
+Limiter after a Mixer|240,240
+Limiter off beside a dry input|0,0
+Limiter bypassed beside a dry input|0,0
+Delay alone|480
+Delay beside a dry input|480,0
+Delay in connected Mixers|480,0,0
+Delay after a Mixer|480,480
+Delay beside a Limiter|480,240
+Delay off beside a dry input|0,0
+Delay bypassed beside a dry input|0,0
+Pitch alone|896
+Pitch beside a dry input|896,0
+Pitch in connected Mixers|896,0,0
+Pitch after a Mixer|896,896
+Pitch beside a Limiter|896,240
+Pitch off beside a dry input|0,0
+Pitch bypassed beside a dry input|0,0
+Declick alone|64
+Declick beside a dry input|64,0
+Declick in connected Mixers|64,0,0
+Declick after a Mixer|64,64
+Declick beside a Limiter|64,240
+Declick off beside a dry input|0,0
+Declick bypassed beside a dry input|0,0
+Denoise alone|1024
+Denoise beside a dry input|1024,0
+Denoise in connected Mixers|1024,0,0
+Denoise after a Mixer|1024,1024
+Denoise beside a Limiter|1024,240
+Denoise off beside a dry input|0,0
+Denoise bypassed beside a dry input|0,0
+SpeechDenoise alone|1024
+SpeechDenoise beside a dry input|1024,0
+SpeechDenoise in connected Mixers|1024,0,0
+SpeechDenoise after a Mixer|1024,1024
+SpeechDenoise beside a Limiter|1024,240
+SpeechDenoise off beside a dry input|0,0
+SpeechDenoise bypassed beside a dry input|0,0
+FirFilter alone|512
+FirFilter beside a dry input|512,0
+FirFilter in connected Mixers|512,0,0
+FirFilter after a Mixer|512,512
+FirFilter beside a Limiter|512,240
+FirFilter off beside a dry input|0,0
+FirFilter bypassed beside a dry input|0,0
+SpectralGate alone|1024
+SpectralGate beside a dry input|1024,0
+SpectralGate in connected Mixers|1024,0,0
+SpectralGate after a Mixer|1024,1024
+SpectralGate beside a Limiter|1024,240
+SpectralGate off beside a dry input|0,0
+SpectralGate bypassed beside a dry input|0,0
+TimeShift alone|0
+TimeShift beside a dry input|0,0
+TimeShift in connected Mixers|0,0,0
+TimeShift after a Mixer|0,0
+TimeShift beside a Limiter|0,240
+TimeShift off beside a dry input|0,0
+TimeShift bypassed beside a dry input|0,0
+FunVoiceChanger alone|1024
+FunVoiceChanger beside a dry input|1024,0
+FunVoiceChanger in connected Mixers|1024,0,0
+FunVoiceChanger after a Mixer|1024,1024
+FunVoiceChanger beside a Limiter|1024,240
+FunVoiceChanger off beside a dry input|0,0
+FunVoiceChanger bypassed beside a dry input|0,0
