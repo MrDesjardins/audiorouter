@@ -501,6 +501,10 @@ fn single_convergence(
     if sink_count > MAX_PER_PATH {
         found.insert(Reason::OverLimit);
     }
+    // Past a limit the walk stops, so the nodes it never reached are not taps.
+    if found.contains(&Reason::OverLimit) {
+        return;
+    }
     // Every enabled node must be visited by the walk. A node that is not
     // hangs off a visited one: the middle of an input chain (F4) or the origin
     // of one (F3).

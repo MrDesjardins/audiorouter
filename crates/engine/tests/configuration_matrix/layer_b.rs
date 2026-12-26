@@ -16,8 +16,8 @@ use audiorouter_domain::{NodeKind, Session};
 
 use crate::fuzz::{self, Rng};
 use crate::graph::{
-    connect, describe, is_generator, new_session, node, role, set_flags,
-    set_mixer_volume, sink_kinds, source_kinds, tool_kinds, ui_buildable, Role,
+    connect, describe, is_generator, new_session, node, role, set_flags, set_mixer_volume,
+    sink_kinds, source_kinds, tool_kinds, ui_buildable, Role,
 };
 use crate::judge::{judge, matching_entries, Failure, Judgement};
 

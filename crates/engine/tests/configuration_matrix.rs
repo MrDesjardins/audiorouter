@@ -83,3 +83,14 @@ mod layer_b;
 
 #[path = "configuration_matrix/layer_c.rs"]
 mod layer_c;
+
+#[path = "configuration_matrix/layer_f.rs"]
+mod layer_f;
+
+#[path = "configuration_matrix/layer_e.rs"]
+mod layer_e;
+
+#[path = "configuration_matrix/align.rs"]
+mod align;
+#[path = "configuration_matrix/layer_g.rs"]
+mod layer_g;

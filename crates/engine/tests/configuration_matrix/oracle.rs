@@ -345,6 +345,44 @@ impl<'a> Model<'a> {
                                 };
                         }
                     }
+                    // CAP-03 (`channelMode`): a stereo device is sent as one
+                    // signal on both channels, both mixed ("mono", 0.5L+0.5R,
+                    // GRAPH-03) or one interface input only ("left", "right").
+                    let weights = match node.parameters.get("channelMode").and_then(|v| v.as_str())
+                    {
+                        Some("mono") => Some([0.5, 0.5]),
+                        Some("left") => Some([1.0, 0.0]),
+                        Some("right") => Some([0.0, 1.0]),
+                        _ => None,
+                    };
+                    if let (Some([left, right]), 2, NodeKind::PhysicalInput) =
+                        (weights, channels, node.kind)
+                    {
+                        // The folded signal is `left` of the first channel plus
+                        // `right` of the second, on both channels.
+                        let left_columns = self
+                            .columns
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, c)| c.node == node.id && c.channel == 0)
+                            .map(|(i, _)| i);
+                        let right_columns = self
+                            .columns
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, c)| c.node == node.id && c.channel == 1)
+                            .map(|(i, _)| i);
+                        for column in left_columns.collect::<Vec<_>>() {
+                            for channel in 0..2 {
+                                signal.rows[channel][column] = Coef::Val(left);
+                            }
+                        }
+                        for column in right_columns.collect::<Vec<_>>() {
+                            for channel in 0..2 {
+                                signal.rows[channel][column] = Coef::Val(right);
+                            }
+                        }
+                    }
                     signal
                 }
             }
