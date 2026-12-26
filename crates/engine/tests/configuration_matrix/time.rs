@@ -232,3 +232,49 @@ fn every_quantum_carries_its_own_block_in_every_compiler_and_mixer_depth() {
     println!("time: {runs} compiler runs, {held} blocks held");
     assert_eq!((runs, held), (COMPILERS_RUN, BLOCKS_HELD));
 }
+
+/// The check itself: a run whose blocks were shifted a quantum (late), one that
+/// repeated a block, and one that dropped a block are all caught.
+fn the_two_connected_mixers() -> (Session, Drive, Run) {
+    let (_, session) = layouts()
+        .into_iter()
+        .find(|(name, _)| *name == "two connected Mixers")
+        .unwrap();
+    let drive = Drive {
+        signal: Signal::Counted,
+        ..drive_all(&session)
+    };
+    let run = play_multi(&session, &drive).unwrap();
+    (session, drive, run)
+}
+
+#[test]
+fn the_genuine_run_passes_the_block_check() {
+    let (session, drive, run) = the_two_connected_mixers();
+    assert!(hold("two connected Mixers", "self-test", &session, &drive, &run) > 0);
+}
+
+#[test]
+#[should_panic(expected = "repeated, dropped, reordered or late")]
+fn a_block_one_quantum_late_is_caught() {
+    let (session, drive, mut run) = the_two_connected_mixers();
+    run.quanta.rotate_right(1);
+    hold("late", "self-test", &session, &drive, &run);
+}
+
+#[test]
+#[should_panic(expected = "repeated, dropped, reordered or late")]
+fn a_repeated_block_is_caught() {
+    let (session, drive, mut run) = the_two_connected_mixers();
+    run.quanta[9] = run.quanta[8].clone();
+    hold("repeated", "self-test", &session, &drive, &run);
+}
+
+#[test]
+#[should_panic(expected = "repeated, dropped, reordered or late")]
+fn a_dropped_block_is_caught() {
+    let (session, drive, mut run) = the_two_connected_mixers();
+    run.quanta.remove(9);
+    run.quanta.push(run.quanta[22].clone());
+    hold("dropped", "self-test", &session, &drive, &run);
+}
