@@ -24,7 +24,15 @@ param(
     # runs every timer, and while it runs guest code without exits no timer
     # fires, so the whole guest freezes until something cancels its run. A pause
     # and resume does. 0 turns kicking off.
-    [int] $KickMinutes = 0
+    [int] $KickMinutes = 0,
+    # An absolute local deadline permits a full 24-hour pool plus setup/teardown.
+    [datetime] $StopAt = [datetime]::MinValue,
+    # Kernel memory dumps (verifier-02 investigation, 2026-12-22): 04-signed-in keeps small dumps
+    # (CrashDumpEnabled=3), which cannot show the Verifier list or pool. Set before the run's first
+    # restart (Driver Verifier on), and harvest C:\Windows\MEMORY.DMP before powering off.
+    [switch] $KernelDump,
+    # vCPU count after every restore (Set-VmCpus); 0 keeps the snapshot's. 1 is the NEM test-rig mitigation (2026-12-23).
+    [ValidateRange(0, 4)][int] $Cpus = 0
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -35,8 +43,16 @@ $startedAt = Get-Date
 $out = 'C:\VMs\ar-share\results-' + (Get-Date -Format 'yyyyMMdd-HHmm') + '-' + ($Blocks -replace ',', '-')
 New-Item -ItemType Directory -Force $out | Out-Null
 $log = Join-Path $out 'host.log'
-$stopAt = [datetime]::ParseExact($HardStop, 'HH:mm', $null)
-if ($stopAt -lt $startedAt) { $stopAt = $stopAt.AddDays(1) }
+function Resolve-StopAt([datetime] $Started, [string] $Clock, [datetime] $Deadline) {
+    if ($Deadline -ne [datetime]::MinValue) {
+        if ($Deadline -le $Started) { throw 'StopAt must be in the future.' }
+        return $Deadline
+    }
+    $end = $Started.Date.Add([datetime]::ParseExact($Clock, 'HH:mm', $null).TimeOfDay)
+    if ($end -le $Started) { $end = $end.AddDays(1) }
+    return $end
+}
+$stopAt = Resolve-StopAt $startedAt $HardStop $StopAt
 $shot = Join-Path $env:TEMP 'd3v-shot.png'
 $peerDir = Join-Path 'C:\VMs\ar-share' $Bundle
 $statePeer = Join-Path $peerDir 'round2-state.json'
@@ -46,6 +62,57 @@ function Log($m) {
     for ($i = 0; $i -lt 5; $i++) { try { [IO.File]::AppendAllText($log, $line); break } catch { Start-Sleep -Milliseconds 300 } }
 }
 function VB { $r = & $vbox @args 2>&1 | ForEach-Object { "$_" } | Out-String; return $r }
+# Guest wedge (churn-control-03, 2026-12-23): no bugcheck, kicks never recovered it, and host Defender deleted
+# the dumpvmcore file (false positive on raw guest memory), so keep several register snapshots and force a Windows
+# kernel dump with right-Ctrl + Scroll Lock twice (CrashOnCtrlScroll, PS/2 keyboard; proven by churn-control-02).
+# Returns $true when the guest reset itself (the dump was written). Keep identical in d3v.ps1 (d3v.tests.ps1).
+function Invoke-WedgeDump([string] $tag, [int] $waitMinutes = 15) {
+    for ($i = 1; $i -le 3; $i++) {
+        & $vbox debugvm $vm info cpumguest 2>&1 | Out-File (Join-Path $out "wedge-$tag-cpumguest-$i.txt")
+        Start-Sleep 5
+    }
+    & $vbox debugvm $vm stack 2>&1 | Out-File (Join-Path $out "wedge-$tag-stack.txt")
+    $before = @(Select-String -Path $vboxLog -Pattern "to 'RESETTING'" -ErrorAction SilentlyContinue).Count
+    "$(Get-Date -Format o) DELIBERATE forced dump of a wedged guest ($tag): host sent right-Ctrl + Scroll Lock x2. A bugcheck 0xE2 MANUALLY_INITIATED_CRASH after this time was requested by the host; the wedge is the evidence, not the 0xE2." | Add-Content (Join-Path $out 'DELIBERATE-CRASH.txt')
+    Log ("wedge $tag : forced dump keys: " + (VB controlvm $vm keyboardputscancode e0 1d 46 c6 46 c6 e0 9d).Trim())
+    $until = (Get-Date).AddMinutes($waitMinutes)
+    while ((Get-Date) -lt $until) {
+        Start-Sleep 20
+        if (@(Select-String -Path $vboxLog -Pattern "to 'RESETTING'" -ErrorAction SilentlyContinue).Count -gt $before) { Log "wedge $tag : the guest reset itself after the keys (dump written)"; return $true }
+    }
+    Log "wedge $tag : no guest reset $waitMinutes min after the keys (the keyboard interrupt did not land)"
+    $false
+}
+# 2026-12-23 verifier-05: after a restore, Windows Update downloaded KB5143579 before quiet-guest
+# paused updates, installed it during fuzz round 1 and restarted the guest (event 1074 from
+# MoUsoCoreWorker); a pause cannot stop an install already under way. The guest needs no network
+# (guest control and \\VBoxSvr are HGCM), so unplug the virtual cable after every restore and
+# before every start. A restore brings back the snapshot's NIC setting, so this repeats each time.
+function Get-VmLink { [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cableconnected1=') }
+function Disconnect-VmNetwork {
+    $r = ''
+    for ($i = 1; $i -le 3; $i++) {
+        $r = VB modifyvm $vm --cableconnected1 off
+        if ((Get-VmLink) -eq 'cableconnected1="off"') { break }
+        Start-Sleep 5
+    }
+    return "network link before start: $(Get-VmLink) $r".Trim()
+}
+# Test-rig mitigation of the NEM delivery fault (2026-12-23, churn-control-03 and verifier-02): with one vCPU
+# there are no cross-vCPU IPIs. A restore brings back the snapshot's CPU count, so set it after every restore,
+# before every start. 0 keeps the snapshot's count. Keep identical in both runners (d3v.tests.ps1).
+function Set-VmCpus([int] $n) {
+    if ($n -gt 0) { $r = VB modifyvm $vm --cpus $n; return "vCPUs requested $n : $([string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus=')) $r".Trim() }
+    "vCPUs: snapshot count $([string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus='))"
+}
+# Fail closed (2026-12-23): a run labelled 1 vCPU must not start at 4 if modifyvm did not take.
+function Test-VmCpus([int] $n) { $n -le 0 -or [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus=') -eq "cpus=$n" }
+# After startvm: if the settings change did not take (a session lock), unplug the running VM.
+function Confirm-VmNetworkOff {
+    if ((Get-VmLink) -eq 'cableconnected1="off"') { return 'network link after start: off' }
+    $r = VB controlvm $vm setlinkstate1 off
+    return "network link was still on after start; setlinkstate1 off: $(Get-VmLink) $r".Trim()
+}
 function Invoke-Guest([string[]] $cmd, [int] $t = 30000) {
     $r = & $vbox guestcontrol $vm run --username artest --passwordfile $pw --timeout $t --exe 'C:\Windows\System32\cmd.exe' -- cmd.exe /c @cmd 2>&1 | ForEach-Object { "$_" } | Out-String
     [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($r -replace "`0", '') }
@@ -112,13 +179,76 @@ function Reset-Vm([string] $why) {
     Log ('timer lag at the reset (large = NEM stall, seconds = guest hang): ' + (Get-LagLines))
 }
 
+function Get-KernelDumpSetup {
+    $cc = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'
+    @"
+  'crash control before:'; Get-ItemProperty '$cc' | Format-List CrashDumpEnabled, AlwaysKeepMemoryDump, Overwrite, AutoReboot
+  'page file:'; Get-CimInstance Win32_PageFileUsage | Format-List Name, AllocatedBaseSize
+  Set-ItemProperty '$cc' CrashDumpEnabled 2 -Type DWord
+  Set-ItemProperty '$cc' AlwaysKeepMemoryDump 1 -Type DWord
+  Set-ItemProperty '$cc' Overwrite 1 -Type DWord
+  Set-ItemProperty '$cc' AutoReboot 1 -Type DWord
+  # The 1,920 MB page file is marginal for a kernel dump under Verifier: write it to a dedicated
+  # file instead (created at the next boot). Ctrl+Scroll twice (PS/2 i8042prt) forces a dump
+  # of a hang; VBoxManage debugvm injectnmi fails under NEM (VERR_NOT_SUP_BY_NEM, 2026-12-22).
+  'disk free GB: ' + [int]((Get-PSDrive C).Free / 1GB)
+  Set-ItemProperty '$cc' DedicatedDumpFile 'C:\ar-dedicated-dump.sys' -Type String
+  Set-ItemProperty '$cc' DumpFileSize 4096 -Type DWord
+  if (-not (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters')) { New-Item 'HKLM:\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters' | Out-Null }
+  Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\i8042prt\Parameters' CrashOnCtrlScroll 1 -Type DWord
+  Remove-Item C:\Windows\Minidump\*.dmp, C:\Windows\MEMORY.DMP -ErrorAction SilentlyContinue
+  'crash control after:'; Get-ItemProperty '$cc' | Format-List CrashDumpEnabled, AlwaysKeepMemoryDump, DedicatedDumpFile, DumpFileSize, DumpFile
+"@
+}
+# Guest-side text that copies this run's dumps to __DEST__ (keep identical in thread-churn-control.ps1).
+# Windows may leave a dedicated-file dump unextracted: copy that 4 GB file only when there is no
+# MEMORY.DMP and a bugcheck (WER 1001) was logged in the last day.
+function Get-DumpCopyText([string] $Dest) {
+    @'
+  'dump files:'; Get-Item C:\Windows\MEMORY.DMP, C:\ar-dedicated-dump.sys -ErrorAction SilentlyContinue | Format-Table Name, Length, LastWriteTime | Out-String
+  Copy-Item C:\Windows\MEMORY.DMP '__DEST__' -ErrorAction SilentlyContinue
+  Copy-Item C:\Windows\Minidump\*.dmp '__DEST__' -ErrorAction SilentlyContinue
+  $bugchecks = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001; StartTime = (Get-Date).AddDays(-1) } -ErrorAction SilentlyContinue | Where-Object ProviderName -match 'SystemErrorReporting')
+  'bugcheck events in the last day: ' + $bugchecks.Count
+  if (-not (Test-Path C:\Windows\MEMORY.DMP) -and $bugchecks.Count -and (Test-Path C:\ar-dedicated-dump.sys)) { 'no MEMORY.DMP after a bugcheck: copying the dedicated dump file'; Copy-Item C:\ar-dedicated-dump.sys '__DEST__' }
+  wevtutil qe System /q:"*[System[(EventID=1001 or EventID=41 or EventID=6008 or EventID=161 or EventID=1005)]]" /f:text /rd:true /c:20 | Out-File '__DEST__\bugcheck-events.txt'
+  wevtutil qe System /q:"*[System[(EventID=1074)]]" /f:text /rd:true /c:20 | Out-File '__DEST__\restart-events.txt'
+'@.Replace('__DEST__', $Dest)
+}
+# Copies every dump the guest kept into this run's results through an elevated guest job.
+function Save-GuestDumps {
+    $guestOut = '\\VBoxSvr\ar-share\' + (Split-Path -Leaf $out) + '\guest-dumps'
+    $body = @"
+`$ErrorActionPreference = 'Continue'
+& {
+  New-Item -ItemType Directory -Force '$guestOut' | Out-Null
+__DUMPCOPY__
+  Get-ChildItem '$guestOut' | Format-Table Name, Length | Out-String
+} *> C:\ar\dump-harvest.txt
+Set-Content C:\ar\dump-harvested.txt 'ok'
+"@
+    $body = $body.Replace('__DUMPCOPY__', (Get-DumpCopyText $guestOut))
+    $f = Join-Path $env:TEMP 'admin-job.ps1'
+    [IO.File]::WriteAllText($f, $body, (New-Object Text.UTF8Encoding($true)))
+    $null = Invoke-Guest @('del', '/q', 'C:\ar\dump-harvested.txt')
+    & $vbox guestcontrol $vm copyto --username artest --passwordfile $pw --target-directory 'C:\ar\' $f 2>&1 | Out-Null
+    $null = Invoke-Guest @('schtasks', '/run', '/tn', 'ArAdmin')
+    $u = (Get-Date).AddMinutes(30)
+    while ((Get-Date) -lt $u) { Start-Sleep 15; if ((Invoke-Guest @('type', 'C:\ar\dump-harvested.txt')).Text -match 'ok') { break } }
+    Log ('dump harvest: ' + (Invoke-Guest @('type', 'C:\ar\dump-harvest.txt')).Text)
+}
+
 $cmdLine = "-Session round2 -Blocks $Blocks $Extra".Trim()
 Log "start: $Bundle, run-stage-a.ps1 $cmdLine; silence limit $SilenceMinutes min, restart-hang limit $RestartHangMinutes min, hard stop $($stopAt.ToString('ddd HH:mm')); WSL on (owner decision 2026-11-26)"
 $ready = $false
 for ($try = 1; $try -le $BootTries -and -not $ready; $try++) {
     $null = VB controlvm $vm poweroff; Start-Sleep 8
     Log (VB snapshot $vm restore '04-signed-in')
+    Log (Disconnect-VmNetwork)
+    Log (Set-VmCpus $Cpus)
     Log (VB startvm $vm --type headless)
+    Log (Confirm-VmNetworkOff)
+    if (-not (Test-VmCpus $Cpus)) { Log "vCPU count is not $Cpus after start; refusing the run"; Log (VB controlvm $vm poweroff); exit 1 }
     $ready = Wait-Guest 15
     if (-not $ready) { Log "guest never ready (try $try of $BootTries); timer lag: $(Get-LagLines)" }
 }
@@ -131,21 +261,26 @@ $o = 'C:\ar\run-launch.txt'
   powercfg /change monitor-timeout-ac 0
   powercfg /change standby-timeout-ac 0
   if (-not (Test-Path Z:\)) { net use Z: \\VBoxSvr\ar-share }
+__DUMP__
   "Z: present: $(Test-Path Z:\__BUNDLE__)"
+  "logical processors: $((Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors)"
   robocopy \\VBoxSvr\ar-share\__BUNDLE__ C:\ar\__BUNDLE__ /MIR /NFL /NDL /NP /NJH /XF *.zip round2-state.json round2-ab-rows.jsonl
   $p = Start-Process -FilePath powershell.exe -WorkingDirectory C:\ar\__BUNDLE__ -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -NoExit -File C:\ar\__BUNDLE__\run-stage-a.ps1 __ARGS__'
   "launched pid $($p.Id)"
 } *> $o
 Set-Content C:\ar\run-launched.txt 'ok'
 '@
-$job = $job.Replace('__BUNDLE__', $Bundle).Replace('__ARGS__', $cmdLine)
+$dumpSetup = if ($KernelDump) { Get-KernelDumpSetup } else { '' }
+$job = $job.Replace('__DUMP__', $dumpSetup).Replace('__BUNDLE__', $Bundle).Replace('__ARGS__', $cmdLine)
 $f = Join-Path $env:TEMP 'admin-job.ps1'
 [IO.File]::WriteAllText($f, $job, (New-Object Text.UTF8Encoding($true)))
 & $vbox guestcontrol $vm copyto --username artest --passwordfile $pw --target-directory 'C:\ar\' $f 2>&1 | Out-Null
 $null = Invoke-Guest @('schtasks', '/run', '/tn', 'ArAdmin')
 $u = (Get-Date).AddMinutes(10)
 while ((Get-Date) -lt $u) { Start-Sleep 15; if ((Invoke-Guest @('type', 'C:\ar\run-launched.txt')).Text -match 'ok') { break } }
-Log ('launch: ' + (Invoke-Guest @('type', 'C:\ar\run-launch.txt')).Text)
+$launchText = (Invoke-Guest @('type', 'C:\ar\run-launch.txt')).Text
+Log ('launch: ' + $launchText)
+if ($Cpus -gt 0 -and $launchText -notmatch "logical processors: $Cpus\b") { Log "the guest does not report $Cpus logical processor(s); refusing the run"; Log (VB controlvm $vm poweroff); exit 1 }
 
 $lastHash = Get-ShotHash; $lastState = Get-StateHash; $lastAlive = Get-Date; $resets = 0; $hangResets = 0; $n = 0
 $pendLine = $null; $pendSince = $null; $stallSince = $null; $aliveCatchUps = (Get-CatchUp).Count; $lastKickAt = 0; $kicks = 0
@@ -200,14 +335,17 @@ while ((Get-Date) -lt $stopAt) {
         continue
     }
     if ($action -eq 'reset') {
-        Reset-Vm "no sign of life for $silent min"
+        # A wedge with -KernelDump: force a Windows kernel dump before any host reset (churn-control-03).
+        if ($KernelDump -and (Invoke-WedgeDump ('silent-' + (Get-Date -Format 'HHmm')))) { Log "no sign of life for $silent min; the forced dump restarted the guest" }
+        else { Reset-Vm "no sign of life for $silent min" }
         $resets++; $lastAlive = Get-Date; $stallSince = $null; $aliveCatchUps = (Get-CatchUp).Count; $lastKickAt = 0
         if ($resets -ge $MaxResets) { Log "reset $resets of $MaxResets; stopping"; break }
     }
 }
-if ((Get-Date) -ge $stopAt) { Log "hard stop $HardStop reached" }
+if ((Get-Date) -ge $stopAt) { Log "hard stop $($stopAt.ToString('o')) reached" }
 Copy-Item $statePeer (Join-Path $out 'round2-state-final.json') -ErrorAction SilentlyContinue
 Copy-Item 'C:\VMs\ar-share\host-load.csv' (Join-Path $out 'host-load.csv') -ErrorAction SilentlyContinue
 Copy-Item $vboxLog (Join-Path $out 'VBox.log') -ErrorAction SilentlyContinue
+if ($KernelDump -and (Get-VmState) -eq 'running') { Save-GuestDumps }
 Log (VB controlvm $vm poweroff)
 Log 'runner done'
