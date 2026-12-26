@@ -223,6 +223,13 @@ struct Playing {
 
 impl Playing {
     fn new(saved: Session) -> Self {
+        Self::with_graph(saved.clone(), saved)
+    }
+
+    /// The saved graph is `saved`; the worker was built from `graph_session`
+    /// (what it carries and plays), as when edits were saved between the
+    /// worker's preparation and its attachment.
+    fn with_graph(saved: Session, graph_session: Session) -> Self {
         let id = saved.id.clone();
         // A refused live swap must not open devices to restart the route.
         let mut plane = ControlPlane {
@@ -233,7 +240,7 @@ impl Playing {
         plane.session_start(&id).unwrap();
         let generation = plane.runtimes[&id].generation();
         let set = compile_native_paths_with_plugins_and_audio(
-            &saved,
+            &graph_session,
             RuntimeGeneration::new(generation),
             &Default::default(),
             &Default::default(),
@@ -1244,132 +1251,6 @@ fn every_source_kind_is_silent_on_the_running_worker_when_off_or_bypassed() {
     );
 }
 
-/// A plane with a saved session and the record of the graph a worker plays
-/// (what attaching a worker writes). Saves go through `graph.plan` and
-/// `graph.commit` with nothing running, so they publish nothing, exactly as a
-/// refused save leaves the worker's graph alone.
-fn plane_playing(session: Session) -> (ControlPlane, EntityId) {
-    let mut plane = ControlPlane::default();
-    let id = session.id.clone();
-    plane.insert_session(session).unwrap();
-    plane.note_playing_graph(&id);
-    (plane, id)
-}
-
-fn save_without_publishing(
-    plane: &mut ControlPlane,
-    id: &EntityId,
-    edit: impl FnOnce(&mut Session),
-) {
-    let mut candidate = plane.get_session(id).unwrap().clone();
-    edit(&mut candidate);
-    let revision = candidate.revision;
-    let plan = plane.plan_graph(id, revision, candidate).unwrap();
-    plane
-        .commit_graph(&plan, revision, &format!("save-{revision}"))
-        .unwrap();
-}
-
-/// A worker with one input has no per-input gate. While the graph it plays
-/// carries a source the saved graph silences, it is held quiet as a whole,
-/// apart from the user's privacy mute: neither state clears the other, and the
-/// reported status stays the user's. The state follows the saved graph at once,
-/// before any publication outcome, so a failed or refused publish cannot leave
-/// the input live.
-#[test]
-fn a_one_input_worker_is_held_quiet_apart_from_the_privacy_mute() {
-    let (mut plane, id) = plane_playing(connected_mixers());
-    assert!(!plane.worker_mute_for(&id));
-    save_without_publishing(&mut plane, &id, |s| mic_mut(s).bypass = true);
-    assert!(
-        plane.worker_mute_for(&id),
-        "held quiet from the save, before any publish"
-    );
-    assert!(!plane.privacy_muted, "the user's mute is not set by it");
-
-    // The user mutes and unmutes: the saved graph still holds the worker.
-    let toggle = |plane: &mut ControlPlane, muted: bool, key: &str| {
-        plane
-            .dispatch(JsonRpcRequest {
-                jsonrpc: "2.0".into(),
-                id: Some(json!(1)),
-                method: "safety.setPrivacyMute".into(),
-                params: Some(json!({ "muted": muted, "idempotencyKey": key })),
-            })
-            .result
-            .expect("privacy mute")
-    };
-    assert_eq!(toggle(&mut plane, true, "on")["muted"], json!(true));
-    assert!(plane.worker_mute_for(&id));
-    assert_eq!(toggle(&mut plane, false, "off")["muted"], json!(false));
-    assert!(!plane.privacy_muted);
-    assert!(plane.worker_mute_for(&id), "still held by the saved graph");
-
-    // Several refused saves in a row keep the same answer.
-    save_without_publishing(&mut plane, &id, |s| set_gain_db(s, -6.0));
-    save_without_publishing(&mut plane, &id, |s| set_gain_db(s, -12.0));
-    assert!(plane.worker_mute_for(&id));
-    assert_eq!(
-        plane
-            .silenced_in_playing_graph(&id)
-            .into_iter()
-            .map(|(_, name)| name)
-            .collect::<Vec<_>>(),
-        vec!["mic".to_owned()]
-    );
-
-    // A publish is confirmed: the worker plays the saved graph, which no
-    // longer carries the microphone, so nothing is held. The user's mute stays.
-    assert_eq!(toggle(&mut plane, true, "on-again")["muted"], json!(true));
-    plane.note_playing_graph(&id);
-    assert!(plane.privacy_muted);
-    assert!(plane.worker_mute_for(&id), "the user's mute still holds");
-    assert_eq!(
-        toggle(&mut plane, false, "off-again")["muted"],
-        json!(false)
-    );
-    assert!(!plane.worker_mute_for(&id));
-}
-
-/// The playing graph is what the worker carries, not what the last save was.
-/// A source added in one refused save and bypassed in the next never played, so
-/// it must not mute the worker's active microphone; a microphone turned back on
-/// in a refused save is carried by the playing graph and must not stay muted.
-#[test]
-fn refused_saves_are_compared_with_the_playing_graph_not_the_last_save() {
-    let (mut plane, id) = plane_playing(connected_mixers());
-    // Save 1: a new input, on. Save 2: the new input is bypassed.
-    save_without_publishing(&mut plane, &id, |s| {
-        let mut extra = node("extra", NodeKind::PhysicalInput);
-        extra.bypass = false;
-        s.nodes.push(extra);
-        s.edges.push(Edge {
-            id: EntityId::new("extra->m1"),
-            source_node: EntityId::new("extra"),
-            source_port: "out".into(),
-            destination_node: EntityId::new("m1"),
-            destination_port: "in".into(),
-            matrix: vec![1.0, 0.0, 0.0, 1.0],
-            enabled: true,
-        });
-    });
-    save_without_publishing(&mut plane, &id, |s| node_mut(s, "extra").bypass = true);
-    assert!(
-        !plane.worker_mute_for(&id),
-        "a source that never played cannot silence the worker"
-    );
-    assert!(plane.silenced_in_playing_graph(&id).is_empty());
-
-    // The microphone is bypassed, then turned back on, both refused.
-    save_without_publishing(&mut plane, &id, |s| mic_mut(s).bypass = true);
-    assert!(plane.worker_mute_for(&id));
-    save_without_publishing(&mut plane, &id, |s| mic_mut(s).bypass = false);
-    assert!(
-        !plane.worker_mute_for(&id),
-        "the playing graph carries the microphone and the saved graph wants it"
-    );
-}
-
 /// A save that adds an input the worker never opened, bypassed. It cannot be
 /// kept silent live, so it is treated as off: the rest of the save applies.
 #[test]
@@ -1487,7 +1368,7 @@ fn the_commit_warning_names_every_silenced_input_and_what_waits() {
     let mut idle = ControlPlane::default();
     idle.insert_session(connected_mixers()).unwrap();
     assert_eq!(
-        idle.kept_graph_warning(&EntityId::new("connected-mixers")),
+        idle.kept_graph_warning(&EntityId::new("connected-mixers"), None),
         None
     );
 }
@@ -1522,4 +1403,424 @@ fn a_hold_restore_is_checked_against_the_graph_it_republishes() {
         "the restore of the playing graph must publish, not be refused for the save's spatial mode"
     );
     assert_level("restore published", &playing.heard(), GAME_LEVEL);
+}
+
+// ---------------------------------------------------------------------------
+// One-source workers (endpoint, secondary, process loopback, render-source,
+// duplex, cable). None can be built without a device or the driver, so a real
+// `RuntimeProcessor` (the object each of them plays its graph through) stands
+// in for the worker, attached to the plane in the slot the worker would have.
+// The graphs are published into it by the test, as Start and a confirmed live
+// publish do; a save that the worker refuses leaves them alone.
+// ---------------------------------------------------------------------------
+
+use crate::input_silence::Slot;
+use audiorouter_engine::{compile_session_at_sample_rate_with_plugins_and_audio, RuntimeProcessor};
+
+const SINGLE_RATE_HZ: u32 = 48_000;
+
+/// Microphone through a Gain to one output.
+fn mic_chain() -> Session {
+    session(
+        "single-chain",
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("gain", NodeKind::Gain),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[("mic", "gain"), ("gain", "out")],
+    )
+}
+
+/// Microphone and a Test Signal into one Mixer and one output: the layout the
+/// single-chain compiler plays as one stage that adds the tone to the capture.
+fn mic_and_tone() -> Session {
+    let mut tone = node("tone", NodeKind::TestSignal);
+    tone.ports = vec![port("out", PortDirection::Output)];
+    tone.parameters.insert("frequencyHz".into(), json!(440.0));
+    tone.parameters.insert("levelDb".into(), json!(-12.0));
+    tone.parameters
+        .insert("durationMs".into(), json!(600_000.0));
+    session(
+        "mic-and-tone",
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            tone,
+            node("mix", NodeKind::Mixer),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[("mic", "mix"), ("tone", "mix"), ("mix", "out")],
+    )
+}
+
+fn commit_candidate(
+    plane: &mut ControlPlane,
+    id: &EntityId,
+    candidate: Session,
+    key: &str,
+) -> Value {
+    let rpc = |plane: &mut ControlPlane, method: &str, params: Value| {
+        let response = plane.dispatch(JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(1)),
+            method: method.into(),
+            params: Some(params),
+        });
+        if let Some(error) = response.error {
+            panic!("{method} failed: {}", error.message);
+        }
+        response.result.expect("a result")
+    };
+    let revision = plane.get_session(id).unwrap().revision;
+    let plan = rpc(
+        plane,
+        "graph.plan",
+        json!({ "sessionId": id, "baseRevision": revision, "candidate": candidate }),
+    );
+    rpc(
+        plane,
+        "graph.commit",
+        json!({
+            "planId": plan["planId"],
+            "baseRevision": revision,
+            "idempotencyKey": key,
+            "acknowledgments": plan["warnings"],
+        }),
+    )
+}
+
+/// A one-source worker without a device: a processor in a slot of the plane.
+struct SingleWorker {
+    plane: ControlPlane,
+    id: EntityId,
+    processor: Arc<RuntimeProcessor>,
+    commits: u32,
+}
+
+impl SingleWorker {
+    /// The worker is attached to `saved`: its gates follow that graph at once.
+    fn attach(saved: Session, slot: Slot) -> Self {
+        let id = saved.id.clone();
+        let mut plane = ControlPlane {
+            active_device_restart_allowed: Some(false),
+            ..Default::default()
+        };
+        plane.insert_session(saved).unwrap();
+        let processor = Arc::new(RuntimeProcessor::default());
+        plane
+            .test_single_workers
+            .push((slot, id.clone(), Arc::clone(&processor)));
+        plane.apply_single_worker_mutes(false);
+        Self {
+            plane,
+            id,
+            processor,
+            commits: 0,
+        }
+    }
+
+    /// What Start and a confirmed publish do: compile `graph_session` and
+    /// publish it. A Test Signal is started, as the user's Play would.
+    fn publish(&self, graph_session: &Session) {
+        let graph = compile_session_at_sample_rate_with_plugins_and_audio(
+            graph_session,
+            RuntimeGeneration::new(1),
+            SINGLE_RATE_HZ,
+            &Default::default(),
+            &Default::default(),
+        )
+        .expect("the graph compiles");
+        for node in &graph_session.nodes {
+            if let Some(tone) = graph.test_signal_source_for_node(&node.id) {
+                tone.play();
+            }
+        }
+        self.processor.publish(graph);
+    }
+
+    fn start(&mut self) {
+        self.plane
+            .session_start(&self.id)
+            .expect("the session starts");
+    }
+
+    fn stop(&mut self) {
+        self.plane
+            .session_stop(&self.id)
+            .expect("the session stops");
+    }
+
+    fn saved(&self) -> Session {
+        self.plane.get_session(&self.id).unwrap().clone()
+    }
+
+    /// Save an edit through `graph.plan` and `graph.commit`. Nothing in the
+    /// slot is republished by it, as for a worker that refuses the save.
+    fn commit(&mut self, edit: impl FnOnce(&mut Session)) -> Value {
+        let mut candidate = self.saved();
+        edit(&mut candidate);
+        self.commits += 1;
+        let key = format!("single-{}", self.commits);
+        commit_candidate(&mut self.plane, &self.id, candidate, &key)
+    }
+
+    /// One quantum with the capture at `capture_level`: both channels, and
+    /// every sample.
+    fn quantum(&self, capture_level: f32) -> Vec<f32> {
+        let mut block = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+        for channel in 0..2 {
+            block.channel_mut(channel).unwrap().fill(capture_level);
+        }
+        self.processor.process(&mut block);
+        (0..2)
+            .flat_map(|channel| block.channel(channel).unwrap().to_vec())
+            .collect()
+    }
+
+    /// The most any sample reaches over `quanta` quanta.
+    fn peak(&self, quanta: usize, capture_level: f32) -> f32 {
+        (0..quanta)
+            .flat_map(|_| self.quantum(capture_level))
+            .fold(0.0_f32, |peak, sample| peak.max(sample.abs()))
+    }
+}
+
+/// N1/D2: Stop, then Start on the still-attached worker, then a refused save
+/// that bypasses the microphone. The old graph keeps playing, and the
+/// microphone must not be heard in it.
+#[test]
+fn a_restarted_one_source_worker_is_silenced_by_a_refused_save() {
+    let saved = mic_chain();
+    let mut worker = SingleWorker::attach(saved.clone(), Slot::Endpoint);
+    worker.start();
+    worker.publish(&saved);
+    assert!(
+        (worker.peak(4, MIC_LEVEL) - MIC_LEVEL).abs() < 1e-5,
+        "control: the microphone is heard at its level"
+    );
+    worker.stop();
+    worker.start();
+    // The graph is still the one that was published; the save is not applied.
+    worker.commit(|s| mic_mut(s).bypass = true);
+    assert_eq!(
+        worker.peak(6, MIC_LEVEL),
+        0.0,
+        "the bypassed microphone is heard"
+    );
+    // Back on: heard again at its exact level, no restart.
+    worker.commit(|s| mic_mut(s).bypass = false);
+    assert!((worker.peak(4, MIC_LEVEL) - MIC_LEVEL).abs() < 1e-5);
+}
+
+/// N2: edits between Prepare and Start. The worker is attached with the graph
+/// of the moment, edited while stopped, then started; the gates at Start follow
+/// the saved graph in both directions.
+#[test]
+fn edits_between_prepare_and_start_decide_what_the_worker_plays() {
+    // a) Prepared with the microphone on, bypassed before Start: silent.
+    let on = mic_chain();
+    let mut worker = SingleWorker::attach(on.clone(), Slot::Endpoint);
+    worker.publish(&on);
+    worker.commit(|s| mic_mut(s).bypass = true);
+    assert_eq!(
+        worker.peak(2, MIC_LEVEL),
+        0.0,
+        "a save made while stopped silences the prepared graph at once"
+    );
+    worker.start();
+    assert_eq!(
+        worker.peak(4, MIC_LEVEL),
+        0.0,
+        "the prepared graph plays the microphone the save bypassed"
+    );
+    // b) Prepared bypassed (so muted at attach), turned back on before Start:
+    // the graph carries it, and it is heard at its exact level.
+    let mut bypassed = mic_chain();
+    mic_mut(&mut bypassed).bypass = true;
+    let mut worker = SingleWorker::attach(bypassed, Slot::Endpoint);
+    worker.publish(&on);
+    assert_eq!(worker.peak(2, MIC_LEVEL), 0.0, "born muted at attach");
+    worker.commit(|s| mic_mut(s).bypass = false);
+    assert!(
+        (worker.peak(2, MIC_LEVEL) - MIC_LEVEL).abs() < 1e-5,
+        "a save made while stopped opens the microphone again"
+    );
+    worker.start();
+    assert!(
+        (worker.peak(4, MIC_LEVEL) - MIC_LEVEL).abs() < 1e-5,
+        "the microphone stays muted after being turned back on"
+    );
+    // c) A mute left behind out of band is cleared by Start: the saved graph
+    // wants the microphone.
+    worker.processor.set_muted_sources(&[EntityId::new("mic")]);
+    worker.stop();
+    worker.start();
+    assert!((worker.peak(4, MIC_LEVEL) - MIC_LEVEL).abs() < 1e-5);
+}
+
+/// N4/D3/N8: a microphone and a Test Signal on one worker. Cutting the
+/// microphone leaves the tone playing; cutting the tone leaves the microphone
+/// at its exact level, with no dropout.
+#[test]
+fn one_source_on_a_shared_worker_is_cut_without_touching_the_other() {
+    let saved = mic_and_tone();
+    let mut worker = SingleWorker::attach(saved.clone(), Slot::Endpoint);
+    worker.start();
+    worker.publish(&saved);
+    let both = worker.peak(8, MIC_LEVEL);
+    assert!(
+        both > MIC_LEVEL + 0.05,
+        "control: microphone and tone ({both})"
+    );
+
+    // The microphone is bypassed by a refused save: the tone plays on, and the
+    // microphone's level is not in what is heard.
+    worker.commit(|s| mic_mut(s).bypass = true);
+    let tone_only: Vec<f32> = (0..8).flat_map(|_| worker.quantum(MIC_LEVEL)).collect();
+    let tone_peak = tone_only.iter().fold(0.0_f32, |p, s| p.max(s.abs()));
+    assert!(
+        tone_peak > 0.05,
+        "the tone stopped with the microphone ({tone_peak})"
+    );
+    assert!(
+        tone_peak < MIC_LEVEL,
+        "the microphone is still in the output ({tone_peak})"
+    );
+    // Back on, then the tone is bypassed: the microphone stays exactly where it
+    // was, every sample of every quantum.
+    worker.commit(|s| mic_mut(s).bypass = false);
+    worker.commit(|s| node_mut(s, "tone").bypass = true);
+    for quantum in 0..8 {
+        let heard = worker.quantum(MIC_LEVEL);
+        assert!(
+            heard.iter().all(|sample| *sample == MIC_LEVEL),
+            "quantum {quantum}: the microphone changed while only the tone was cut"
+        );
+    }
+    // Both cut: exact silence.
+    worker.commit(|s| mic_mut(s).bypass = true);
+    assert_eq!(worker.peak(4, MIC_LEVEL), 0.0);
+}
+
+/// D1 on a one-source worker: a refused save that removes or disables a
+/// connection downstream silences the microphone, though the microphone's own
+/// connection and flags are untouched.
+#[test]
+fn a_connection_removed_downstream_silences_the_microphone_on_a_one_source_worker() {
+    for removal in ["removed", "disabled"] {
+        let saved = mic_chain();
+        let mut worker = SingleWorker::attach(saved.clone(), Slot::Endpoint);
+        worker.start();
+        worker.publish(&saved);
+        assert!((worker.peak(2, MIC_LEVEL) - MIC_LEVEL).abs() < 1e-5);
+        worker.commit(|s| match removal {
+            "removed" => s.edges.retain(|edge| edge.source_node.as_str() != "gain"),
+            _ => {
+                s.edges
+                    .iter_mut()
+                    .find(|edge| edge.source_node.as_str() == "gain")
+                    .unwrap()
+                    .enabled = false
+            }
+        });
+        assert_eq!(
+            worker.peak(4, MIC_LEVEL),
+            0.0,
+            "{removal}: the microphone no longer reaches the output but is heard"
+        );
+    }
+}
+
+/// Every slot follows its own session: the same node ID is silent on one
+/// worker and open on another, and a save to one changes only that one.
+#[test]
+fn each_one_source_slot_follows_the_session_it_plays() {
+    let sessions: Vec<(Slot, Session)> = [
+        (Slot::Endpoint, "endpoint-session", true),
+        (Slot::EndpointSecondary, "secondary-session", false),
+        (Slot::RenderSource, "render-session", true),
+        (Slot::Duplex, "duplex-session", false),
+    ]
+    .into_iter()
+    .map(|(slot, label, bypassed)| {
+        let mut chain = mic_chain();
+        chain.id = EntityId::new(label);
+        chain.name = label.into();
+        mic_mut(&mut chain).bypass = bypassed;
+        (slot, chain)
+    })
+    .collect();
+    let mut plane = ControlPlane::default();
+    let mut processors = Vec::new();
+    for (slot, chain) in &sessions {
+        plane.insert_session(chain.clone()).unwrap();
+        let processor = Arc::new(RuntimeProcessor::default());
+        plane
+            .test_single_workers
+            .push((*slot, chain.id.clone(), Arc::clone(&processor)));
+        processors.push(processor);
+    }
+    plane.apply_single_worker_mutes(false);
+    let muted: Vec<bool> = processors
+        .iter()
+        .map(|p| p.muted_sources().contains(&EntityId::new("mic")))
+        .collect();
+    assert_eq!(muted, vec![true, false, true, false]);
+    // A save to the secondary session bypasses its microphone: only that slot
+    // changes.
+    let mut edited = sessions[1].1.clone();
+    mic_mut(&mut edited).bypass = true;
+    commit_candidate(&mut plane, &edited.id.clone(), edited, "secondary");
+    let muted: Vec<bool> = processors
+        .iter()
+        .map(|p| p.muted_sources().contains(&EntityId::new("mic")))
+        .collect();
+    assert_eq!(muted, vec![true, true, true, false]);
+}
+
+/// The cable route has one latch, shared with the user's mute: its Cable input
+/// silent in the saved graph, or the user's mute, closes it.
+#[test]
+fn the_cable_route_latch_follows_its_cable_input_in_the_saved_graph() {
+    let mut chain = session(
+        "cable-chain",
+        vec![
+            node("cable-in", NodeKind::VirtualRenderSource),
+            node("cable-out", NodeKind::VirtualCaptureSink),
+        ],
+        &[("cable-in", "cable-out")],
+    );
+    for node in &mut chain.nodes {
+        let bus = if node.kind == NodeKind::VirtualRenderSource {
+            "cable-a"
+        } else {
+            "cable-b"
+        };
+        node.parameters.insert("busId".into(), json!(bus));
+        node.ports = match node.kind {
+            NodeKind::VirtualRenderSource => vec![port("out", PortDirection::Output)],
+            _ => vec![port("in", PortDirection::Input)],
+        };
+    }
+    let id = chain.id.clone();
+    let mut plane = ControlPlane::default();
+    plane.insert_session(chain.clone()).unwrap();
+    plane.test_cable_route = Some((id.clone(), EntityId::new("cable-in")));
+    let latch = |plane: &ControlPlane| plane.test_cable_latch.load(Ordering::SeqCst);
+    plane.apply_single_worker_mutes(false);
+    assert!(!latch(&plane));
+    let mut bypassed = chain.clone();
+    bypassed.nodes[0].bypass = true;
+    commit_candidate(&mut plane, &id, bypassed, "cable-1");
+    assert!(
+        latch(&plane),
+        "the Cable input is bypassed in the saved graph"
+    );
+    let mut open = plane.get_session(&id).unwrap().clone();
+    open.nodes[0].bypass = false;
+    commit_candidate(&mut plane, &id, open, "cable-2");
+    assert!(!latch(&plane), "back on");
+    plane.privacy_muted = true;
+    plane.apply_single_worker_mutes(false);
+    assert!(latch(&plane), "the user's mute closes it too");
 }

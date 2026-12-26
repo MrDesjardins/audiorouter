@@ -191,9 +191,7 @@ impl ControlPlane {
                 "native endpoint worker must be stopped before attachment".into(),
             ));
         }
-        // A new worker plays the saved graph: no refused save is pending for it.
-        self.note_playing_graph(&session_id);
-        worker.set_privacy_muted(self.worker_mute_for(&session_id));
+        worker.set_privacy_muted(self.privacy_muted);
         let worker = audiorouter_windows_audio::NativeAudioWorker::Endpoint(worker);
         if self.native_endpoint_worker.is_none() {
             self.native_endpoint_worker = Some(worker);
@@ -202,6 +200,8 @@ impl ControlPlane {
             self.native_endpoint_worker_secondary = Some(worker);
             self.native_endpoint_session_secondary = Some(session_id);
         }
+        // What the saved graph silences is muted by source, before any graph.
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 
@@ -226,8 +226,6 @@ impl ControlPlane {
                 "native multi-input worker must be stopped and match a nonzero generation".into(),
             ));
         }
-        // A new worker plays the saved graph: no refused save is pending for it.
-        self.note_playing_graph(&session_id);
         worker.set_privacy_muted(self.privacy_muted);
         self.native_multi_input_worker = Some(audio_thread::MultiInputWorkerHandle::attach(
             &self.audio_thread_shared,
@@ -867,12 +865,11 @@ impl ControlPlane {
                 "native duplex worker must be stopped before attachment".into(),
             ));
         }
-        // A new worker plays the saved graph: no refused save is pending for it.
-        self.note_playing_graph(&session_id);
-        worker.set_privacy_muted(self.worker_mute_for(&session_id));
+        worker.set_privacy_muted(self.privacy_muted);
         self.native_duplex_worker = Some(worker);
-        self.native_duplex_worker_session = Some(session_id);
+        self.native_duplex_worker_session = Some(session_id.clone());
         self.native_duplex_worker_generation = Some(generation);
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 
@@ -925,12 +922,11 @@ impl ControlPlane {
         let worker = audiorouter_windows_audio::NativeBridgeInputWorker::from_render_source_binding(
             binding, render, bridge,
         );
-        // A new worker plays the saved graph: no refused save is pending for it.
-        self.note_playing_graph(&session_id);
-        worker.set_privacy_muted(self.worker_mute_for(&session_id));
+        worker.set_privacy_muted(self.privacy_muted);
         self.native_render_source_worker = Some(worker);
         self.native_render_source_worker_session = Some(session_id);
         self.native_render_source_worker_generation = Some(generation);
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 

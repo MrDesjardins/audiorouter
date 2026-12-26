@@ -361,6 +361,10 @@ pub(crate) fn cable_route_shape(
 #[cfg(windows)]
 pub(crate) struct ActiveCableRoute {
     pub session_id: EntityId,
+    /// The route's one Cable input, as the session had it when the route
+    /// opened: what the saved graph is asked about, whatever a later save does
+    /// to the node.
+    pub source_id: EntityId,
     pub generation: u64,
     pub shape: CableRouteShape,
     pub block_frames: u16,
@@ -552,20 +556,11 @@ impl ControlPlane {
                 crate::cable_maintenance::CABLE_MAINTENANCE_REFUSAL.into(),
             ));
         }
-        // A new route plays the saved graph: no refused save is pending for it.
-        self.note_playing_graph(session_id);
         let started = self.open_cable_route(session_id, session, generation);
         match &started {
-            // Privacy mute is a latch; a new route starts in its state.
-            Ok(()) => {
-                if let Some(worker) = self
-                    .cable_route
-                    .as_ref()
-                    .and_then(|route| route.worker.as_ref())
-                {
-                    worker.set_privacy_muted(self.worker_mute_for(session_id));
-                }
-            }
+            // The route has one latch: the user's mute, or its Cable input
+            // silent in the saved graph. A new route starts in that state.
+            Ok(()) => self.apply_single_worker_mutes(false),
             // A failed start keeps nothing prepared: the next Play prepares
             // again from the session as it is then.
             Err(_) => self.cable_route_prepared = None,
@@ -728,8 +723,15 @@ impl ControlPlane {
                 return Err(bridge_error("cable mapping", &error));
             }
         };
+        let source_id = session
+            .nodes
+            .iter()
+            .find(|node| node.enabled && node.kind == NodeKind::VirtualRenderSource)
+            .map(|node| node.id.clone())
+            .ok_or_else(|| ControlError::InvalidRequest("the session has no Cable input".into()))?;
         let mut route = ActiveCableRoute {
             session_id: session_id.clone(),
+            source_id,
             generation,
             shape: shape.clone(),
             block_frames: frames,
@@ -926,15 +928,12 @@ impl ControlPlane {
         let Some(mut previous) = self.cable_route.take() else {
             return false;
         };
-        self.note_playing_graph(&session_id);
         match self.open_cable_route(&session_id, &session, generation) {
             Ok(()) => {
                 if let Some(route) = self.cable_route.as_mut() {
                     route.last_reconnect = Some((now, tries));
-                    if let Some(worker) = route.worker.as_ref() {
-                        worker.set_privacy_muted(self.privacy_muted);
-                    }
                 }
+                self.apply_single_worker_mutes(false);
                 true
             }
             Err(error) => {
@@ -1003,6 +1002,9 @@ impl ControlPlane {
 
     #[cfg(windows)]
     pub(crate) fn set_cable_route_privacy_muted(&self, muted: bool) {
+        #[cfg(test)]
+        self.test_cable_latch
+            .store(muted, std::sync::atomic::Ordering::SeqCst);
         if let Some(worker) = self
             .cable_route
             .as_ref()
@@ -1017,6 +1019,20 @@ impl ControlPlane {
         self.cable_route
             .as_ref()
             .is_some_and(ActiveCableRoute::is_active)
+    }
+
+    /// The session of the cable route that exists (active or prepared) and
+    /// its one Cable input, for the saved graph to judge.
+    #[cfg(windows)]
+    pub(crate) fn cable_route_source(&self) -> Option<(&EntityId, &EntityId)> {
+        #[cfg(test)]
+        if let Some((session, source)) = self.test_cable_route.as_ref() {
+            return Some((session, source));
+        }
+        self.cable_route
+            .as_ref()
+            .filter(|route| route.worker.is_some())
+            .map(|route| (&route.session_id, &route.source_id))
     }
 
     #[cfg(windows)]
@@ -1448,6 +1464,7 @@ mod tests {
     fn reopening_route(session_id: &str, now: std::time::Instant) -> ActiveCableRoute {
         ActiveCableRoute {
             session_id: EntityId::new(session_id),
+            source_id: EntityId::new("cable-in"),
             generation: 1,
             shape: stereo_shape(),
             block_frames: 480,

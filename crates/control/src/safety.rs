@@ -720,15 +720,13 @@ impl ControlPlane {
             storage.save_privacy_mute(muted).map_err(storage_error)?;
         }
         self.privacy_muted = muted;
-        // The multi-input worker gates each input on its own and keeps the
-        // user's mute alone; every worker with one input is held quiet by this
-        // mute or by a refused save that silenced its input, and only the user's
-        // part is reported as the privacy-mute status.
+        // Every worker keeps the user's mute apart from what the saved graph
+        // silences; the status reports only the user's part.
         #[cfg(windows)]
         if let Some(worker) = self.native_multi_input_worker.as_ref() {
             worker.set_privacy_muted(muted);
         }
-        self.refresh_single_input_gates();
+        self.apply_single_worker_mutes(false);
         self.events.append(
             0,
             None,

@@ -784,6 +784,13 @@ impl ControlPlane {
                 self.activate_native_render_source_graph(id, generation, sample_rate_hz)?;
                 self.start_native_render_source_worker()?;
             }
+            // Every worker starts with its gates as the graph being played
+            // says (the saved one, or the draft being previewed): edits made
+            // between Prepare and Start, a refused save before a restart, and
+            // a source turned back on while stopped all land here, and so
+            // does a route opened above (the cable route has its worker now).
+            // The workers are not pumped before this request returns.
+            self.sync_silent_inputs_for(id, Some(&session));
             Ok(())
         })();
         if let Err(error) = activation {
@@ -1010,8 +1017,6 @@ impl ControlPlane {
         // publication warning no longer describes a route the user can hear.
         self.live_graph_stale.remove(id);
         self.live_publication_warnings.remove(id);
-        // Nothing plays, so no graph is known to carry a source.
-        self.playing_sources.remove(id);
         self.cancel_sleep_route_recovery(id);
         let native_attached = self.native_endpoint_session_is_attached(id) || {
             #[cfg(windows)]

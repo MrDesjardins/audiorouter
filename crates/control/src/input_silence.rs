@@ -1,72 +1,195 @@
-//! An input that is off, bypassed, removed or connected to nothing in the saved
-//! graph is silent on every running route from the save onward, whatever
-//! happens to the live graph update (configuration review, WP1).
+//! An input that is off, bypassed, removed, or no longer reaches an output in
+//! the saved graph is silent on every running route from the save onward,
+//! whatever happens to the live graph update (configuration review, WP1).
 //!
 //! Compiling that silence into the graph is not enough: a save that cannot be
 //! applied live leaves the old graph playing, a hold-to-compare restore
 //! republishes an older graph, and a compiler step can rebuild a connection the
-//! control plane zeroed. So the silence is a separate gate at the point where
-//! the input's audio enters the running worker (`RealtimeMixerFanout`'s
-//! per-input mute), derived from the saved session by ONE function and applied
-//! after every commit, whatever its outcome.
+//! control plane zeroed. So the silence is a separate gate where the source's
+//! audio enters the running worker, and it is DERIVED, never recorded: for every
+//! worker the mutes are a pure function of the saved session, the sources that
+//! worker carries, and (for the cable route's single latch) the user's privacy
+//! mute. Nothing remembers what played, so nothing can go stale.
 //!
-//! The workers that have one input (the endpoint workers, the render-source and
-//! duplex workers, the cable route) have no per-input gate. They are silenced as
-//! a whole, through their existing privacy mute, while the graph they play
-//! carries a source the saved graph no longer plays. The playing graph is
-//! tracked per session (`playing_sources`: the sources audible in it, set when a
-//! worker attaches and when a publish is confirmed), never inferred from the
-//! last save, so any number of refused saves in a row compare with the same
-//! graph. The two reasons are kept apart: the user's privacy mute stays
-//! `self.privacy_muted`, the other is derived by `worker_mute_for`, and a
-//! worker is muted while either holds.
+//! | Worker | Gate | Carries |
+//! | --- | --- | --- |
+//! | multi-input | one mute per input (`RealtimeMixerFanout`) | its inputs |
+//! | endpoint, secondary, process loopback, render-source, duplex | one mute per source of the published graph (`RuntimeProcessor::set_muted_sources`) | the capture and the generator of that graph |
+//! | cable route | the route's own latch | its one Cable input, recorded when it opens |
+//!
+//! The user's privacy mute stays a separate, user-visible state
+//! (`self.privacy_muted`); the cable route shares one latch with it, and the
+//! other workers keep them apart.
 
 use super::*;
-use std::collections::{HashMap, HashSet};
+use audiorouter_domain::NodeKind;
+use std::collections::HashSet;
 
-/// Whether `id` can deliver nothing in `session`: it is not there, it is off or
-/// bypassed, or no enabled connection leaves it.
-pub(crate) fn input_is_silent(session: &Session, id: &EntityId) -> bool {
-    match session.nodes.iter().find(|node| node.id == *id) {
-        None => true,
-        Some(node) => {
-            !node.enabled
-                || node.bypass
-                || !session
-                    .edges
-                    .iter()
-                    .any(|edge| edge.enabled && edge.source_node == node.id)
-        }
+/// What a node does to audio passing through it, for the reachability walk.
+/// Exhaustive on purpose: a new `NodeKind` must be classified here.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Role {
+    /// Produces audio.
+    Source,
+    /// Where audio is heard or recorded. Off or bypassed, it takes nothing.
+    Sink,
+    /// Combines or routes inputs. Off or bypassed, it passes nothing.
+    Gate,
+    /// A tool. Off or bypassed it still passes audio (a defined dry bypass),
+    /// or mutes it; either way the compiled graph decides, not this walk.
+    Pass,
+}
+
+fn role(kind: NodeKind) -> Role {
+    match kind {
+        NodeKind::PhysicalInput
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource
+        | NodeKind::NetworkReceive
+        | NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument => Role::Source,
+        NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Recorder => Role::Sink,
+        NodeKind::Mixer | NodeKind::InputSwitch | NodeKind::OutputSwitch => Role::Gate,
+        NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => Role::Pass,
     }
 }
 
-/// The sources a graph plays, by ID with their names: every source of `session`
-/// that is not silent in it. This is what a worker is carrying after it has
-/// played that graph.
-pub(crate) fn audible_sources(session: &Session) -> HashMap<EntityId, String> {
+/// Whether `id` can deliver nothing in `session`: it is not there, it is off or
+/// bypassed, or no enabled connection path leads from it to an output or a
+/// recording sink that is on. A path runs through tools (a sidechain
+/// connection is a connection like any other), and stops at a Mixer, Input
+/// Switch, Output Switch or output that is off or bypassed.
+///
+/// Not covered, on purpose: an input that still reaches one output but no longer
+/// reaches another (a partial disconnect) is audible, and the compiled graph
+/// decides what it plays; an Input Switch's unselected side; and an input used
+/// only as a Duck's `keyNodeId`, which has no connection and which the
+/// compilers do not open at all (`drop_keys_of_pruned_nodes`), so it is silent
+/// here as well.
+pub(crate) fn input_is_silent(session: &Session, id: &EntityId) -> bool {
+    let Some(start) = session.nodes.iter().find(|node| node.id == *id) else {
+        return true;
+    };
+    if !start.enabled || start.bypass {
+        return true;
+    }
+    let mut seen: HashSet<&EntityId> = HashSet::from([&start.id]);
+    let mut pending = vec![&start.id];
+    while let Some(current) = pending.pop() {
+        for edge in session
+            .edges
+            .iter()
+            .filter(|edge| edge.enabled && edge.source_node == *current)
+        {
+            let Some(next) = session
+                .nodes
+                .iter()
+                .find(|node| node.id == edge.destination_node)
+            else {
+                continue;
+            };
+            let active = next.enabled && !next.bypass;
+            match role(next.kind) {
+                Role::Sink if active => return false,
+                Role::Sink | Role::Source => {}
+                Role::Gate if !active => {}
+                Role::Gate | Role::Pass => {
+                    if seen.insert(&next.id) {
+                        pending.push(&next.id);
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+/// The sources of `session` that are silent in it, by ID.
+pub(crate) fn silent_sources(session: &Session) -> Vec<EntityId> {
     session
         .nodes
         .iter()
-        .filter(|node| audiorouter_engine::is_audio_source(node.kind))
-        .filter(|node| !input_is_silent(session, &node.id))
-        .map(|node| (node.id.clone(), node.name.clone()))
+        .filter(|node| role(node.kind) == Role::Source)
+        .filter(|node| input_is_silent(session, &node.id))
+        .map(|node| node.id.clone())
         .collect()
 }
 
-/// The sources of the playing graph (`playing`) that the saved graph silences:
-/// gone, off, bypassed or disconnected, by name in a stable order. Only that
-/// direction: a save that turns a source on waits for the restart it needs.
-pub(crate) fn silenced_since(
-    playing: &HashMap<EntityId, String>,
+/// The worker slots that carry one source at a time and are muted per source or
+/// as a whole (the multi-input worker has its own per-input gates).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(crate) enum Slot {
+    Endpoint,
+    EndpointSecondary,
+    RenderSource,
+    Duplex,
+    Cable,
+}
+
+/// What a slot's gates should be.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Wanted {
+    /// Exactly these sources muted, by node ID, and every other source open.
+    Sources(Vec<EntityId>),
+    /// The whole worker, for a worker that has one latch (the cable route).
+    Whole(bool),
+}
+
+/// The pure rule: what slot `slot` should be muted by, given the saved session
+/// of the session it plays (`None` when that session is gone), the sources the
+/// worker carries, and the user's privacy mute.
+///
+/// A processor-backed slot mutes every source it carries that the saved graph
+/// silences, plus every silent source of the saved graph (a source added or
+/// edited since the worker's graph was built is born muted). The cable route
+/// has one latch, and shares it with the user's privacy mute.
+pub(crate) fn wanted_mutes(
+    slot: Slot,
     saved: Option<&Session>,
-) -> Vec<(EntityId, String)> {
-    let mut silenced: Vec<(EntityId, String)> = playing
-        .iter()
-        .filter(|(id, _)| saved.is_none_or(|saved| input_is_silent(saved, id)))
-        .map(|(id, name)| (id.clone(), name.clone()))
-        .collect();
-    silenced.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.as_str().cmp(b.0.as_str())));
-    silenced
+    carried: &[EntityId],
+    user_mute: bool,
+) -> Wanted {
+    let silent = |id: &EntityId| saved.is_none_or(|saved| input_is_silent(saved, id));
+    match slot {
+        Slot::Cable => Wanted::Whole(user_mute || carried.iter().any(silent)),
+        Slot::Endpoint | Slot::EndpointSecondary | Slot::RenderSource | Slot::Duplex => {
+            let mut muted: Vec<EntityId> = saved.map(silent_sources).unwrap_or_default();
+            for id in carried {
+                if silent(id) && !muted.contains(id) {
+                    muted.push(id.clone());
+                }
+            }
+            muted.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+            Wanted::Sources(muted)
+        }
+    }
 }
 
 /// "A", "A and B", "A, B and C".
@@ -98,21 +221,9 @@ fn is_or_are(count: usize) -> &'static str {
 /// silence of an input needs no alarm; what the user can act on is that the
 /// other changes wait, and how to apply them. `held` names the inputs of the
 /// saved graph that Play refuses (bypassed, or the only input and off).
-/// `whole_route` is true when the worker has no per-input gate, so silencing an
-/// input silences everything that worker plays.
-pub(crate) fn kept_graph_message(
-    silenced: &[String],
-    held: &[String],
-    whole_route: bool,
-) -> Option<String> {
+pub(crate) fn kept_graph_message(silenced: &[String], held: &[String]) -> Option<String> {
     let now_silent = if silenced.is_empty() {
         String::new()
-    } else if whole_route {
-        format!(
-            " The whole route is silent now, because {} {} off or bypassed.",
-            join_names(silenced),
-            is_or_are(silenced.len())
-        )
     } else {
         format!(
             " {} {} silent now.",
@@ -143,99 +254,194 @@ pub(crate) fn add_to_warning(existing: Option<String>, kept: Option<String>) -> 
     }
 }
 
+/// One worker slot of a running control plane: the session it plays and the
+/// processors (or the cable latch) that carry its sources.
+struct SlotView<'a> {
+    slot: Slot,
+    session: &'a EntityId,
+    processors: Vec<&'a audiorouter_engine::RuntimeProcessor>,
+    cable_source: Option<&'a EntityId>,
+}
+
 impl ControlPlane {
-    /// The commit warning for a refused save that left the old graph playing.
-    /// `None` when nothing plays that the user could act on. The names come from
-    /// the graph the worker is playing, so several refused saves in a row say
-    /// the same true thing.
-    #[cfg(windows)]
-    pub(crate) fn kept_graph_warning(&self, session_id: &EntityId) -> Option<String> {
-        if !self.native_worker_attached_to(session_id) {
-            return None;
+    /// Every one-source worker that is attached, with what it carries.
+    fn single_worker_slots(&self) -> Vec<SlotView<'_>> {
+        let mut slots = Vec::new();
+        if let (Some(worker), Some(session)) = (
+            self.native_endpoint_worker.as_ref(),
+            self.native_endpoint_session.as_ref(),
+        ) {
+            slots.push(SlotView {
+                slot: Slot::Endpoint,
+                session,
+                processors: vec![worker.bridge().scheduler().processor()],
+                cable_source: None,
+            });
         }
-        let multi_input = self.native_multi_input_worker_session.as_ref() == Some(session_id);
-        let silenced = self.silenced_in_playing_graph(session_id);
-        let inputs = self
-            .native_multi_input_worker
-            .as_ref()
-            .filter(|_| multi_input)
-            .map(|worker| worker.input_node_ids());
-        let names: Vec<String> = silenced
-            .into_iter()
-            // The multi-input worker gates each of its own inputs; a source it
-            // does not carry has nothing to silence.
-            .filter(|(id, _)| inputs.as_ref().is_none_or(|inputs| inputs.contains(id)))
-            .map(|(_, name)| name)
-            .collect();
-        kept_graph_message(&names, &self.inactive_inputs_held(session_id), !multi_input)
-    }
-
-    #[cfg(not(windows))]
-    pub(crate) fn kept_graph_warning(&self, _session_id: &EntityId) -> Option<String> {
-        None
-    }
-
-    /// Whether a worker with one input is muted for this session: the user's
-    /// privacy mute, or the graph it plays carries a source the saved graph
-    /// silences. Derived, not latched, so it needs no clearing and cannot go
-    /// stale: it follows the saved graph and the playing graph.
-    pub(crate) fn worker_mute_for(&self, session_id: &EntityId) -> bool {
-        self.privacy_muted || !self.silenced_in_playing_graph(session_id).is_empty()
-    }
-
-    /// The sources of the graph this session's worker plays that the saved
-    /// graph silences (`silenced_since`).
-    pub(crate) fn silenced_in_playing_graph(
-        &self,
-        session_id: &EntityId,
-    ) -> Vec<(EntityId, String)> {
-        self.playing_sources
-            .get(session_id)
-            .map(|playing| silenced_since(playing, self.store.session(session_id)))
-            .unwrap_or_default()
-    }
-
-    /// The worker of this session plays the saved graph now: it was just
-    /// attached, or a live publish or a restart was confirmed. Record which
-    /// sources that graph carries. A refused save, a failed publish and a
-    /// hold-to-compare restore never call this, so the record stays the graph
-    /// that really plays.
-    pub(crate) fn note_playing_graph(&mut self, session_id: &EntityId) {
-        match self.store.session(session_id).map(audible_sources) {
-            Some(sources) => {
-                self.playing_sources.insert(session_id.clone(), sources);
-            }
-            None => {
-                self.playing_sources.remove(session_id);
-            }
+        if let (Some(worker), Some(session)) = (
+            self.native_endpoint_worker_secondary.as_ref(),
+            self.native_endpoint_session_secondary.as_ref(),
+        ) {
+            slots.push(SlotView {
+                slot: Slot::EndpointSecondary,
+                session,
+                processors: vec![worker.bridge().scheduler().processor()],
+                cable_source: None,
+            });
         }
-        self.refresh_single_input_gates();
-    }
-
-    /// Put every one-input worker into the state `worker_mute_for` gives.
-    pub(crate) fn refresh_single_input_gates(&self) {
-        let muted = |session: &Option<EntityId>| {
-            session
-                .as_ref()
-                .is_some_and(|session| self.worker_mute_for(session))
-                || self.privacy_muted
-        };
-        if let Some(worker) = self.native_endpoint_worker.as_ref() {
-            worker.set_privacy_muted(muted(&self.native_endpoint_session));
-        }
-        if let Some(worker) = self.native_endpoint_worker_secondary.as_ref() {
-            worker.set_privacy_muted(muted(&self.native_endpoint_session_secondary));
+        #[cfg(test)]
+        for (slot, session, processor) in &self.test_single_workers {
+            slots.push(SlotView {
+                slot: *slot,
+                session,
+                processors: vec![processor.as_ref()],
+                cable_source: None,
+            });
         }
         #[cfg(windows)]
         {
-            if let Some(worker) = self.native_render_source_worker.as_ref() {
-                worker.set_privacy_muted(muted(&self.native_render_source_worker_session));
+            if let (Some(worker), Some(session)) = (
+                self.native_render_source_worker.as_ref(),
+                self.native_render_source_worker_session.as_ref(),
+            ) {
+                slots.push(SlotView {
+                    slot: Slot::RenderSource,
+                    session,
+                    processors: vec![worker.bridge().scheduler().processor()],
+                    cable_source: None,
+                });
             }
-            if let Some(worker) = self.native_duplex_worker.as_ref() {
-                worker.set_privacy_muted(muted(&self.native_duplex_worker_session));
+            if let (Some(worker), Some(session)) = (
+                self.native_duplex_worker.as_ref(),
+                self.native_duplex_worker_session.as_ref(),
+            ) {
+                slots.push(SlotView {
+                    slot: Slot::Duplex,
+                    session,
+                    processors: vec![
+                        worker.input().bridge().scheduler().processor(),
+                        worker.output().endpoint().bridge().scheduler().processor(),
+                    ],
+                    cable_source: None,
+                });
             }
-            let cable = self.cable_route_session().cloned();
-            self.set_cable_route_privacy_muted(muted(&cable));
+            if let Some((session, source)) = self.cable_route_source() {
+                slots.push(SlotView {
+                    slot: Slot::Cable,
+                    session,
+                    processors: Vec::new(),
+                    cable_source: Some(source),
+                });
+            }
+        }
+        slots
+    }
+
+    /// Every source `session_id`'s workers carry: the multi-input worker's
+    /// inputs and each one-source worker's published graph.
+    pub(crate) fn carried_sources(&self, session_id: &EntityId) -> Vec<EntityId> {
+        let mut carried: Vec<EntityId> = Vec::new();
+        #[cfg(windows)]
+        if self.native_multi_input_worker_session.as_ref() == Some(session_id) {
+            if let Some(worker) = self.native_multi_input_worker.as_ref() {
+                carried.extend(worker.input_node_ids());
+            }
+        }
+        for slot in self
+            .single_worker_slots()
+            .into_iter()
+            .filter(|slot| slot.session == session_id)
+        {
+            carried.extend(slot.cable_source.cloned());
+            for processor in &slot.processors {
+                carried.extend(processor.source_nodes());
+            }
+        }
+        carried
+    }
+
+    /// The commit warning for a refused save that left the old graph playing.
+    /// `None` when nothing plays that the user could act on. `before` is the
+    /// session as it was before the save, to name a source the save deleted.
+    pub(crate) fn kept_graph_warning(
+        &self,
+        session_id: &EntityId,
+        before: Option<&Session>,
+    ) -> Option<String> {
+        if !self.native_worker_attached_to(session_id) {
+            return None;
+        }
+        let saved = self.store.session(session_id);
+        let name_of = |id: &EntityId| {
+            [saved, before]
+                .into_iter()
+                .flatten()
+                .find_map(|session| session.nodes.iter().find(|node| node.id == *id))
+                .map_or_else(|| id.as_str().to_owned(), |node| node.name.clone())
+        };
+        let mut seen = HashSet::new();
+        let mut names: Vec<String> = self
+            .carried_sources(session_id)
+            .into_iter()
+            .filter(|id| seen.insert(id.clone()))
+            .filter(|id| saved.is_none_or(|saved| input_is_silent(saved, id)))
+            .map(|id| name_of(&id))
+            .collect();
+        names.sort();
+        kept_graph_message(&names, &self.inactive_inputs_held(session_id))
+    }
+
+    /// Put every one-source worker into the state the saved graph gives it.
+    /// `additive` only adds mutes (call it before a publish, so a source the
+    /// save turns on is not opened ahead of the graph that plays it); without
+    /// it the gates are exactly the wanted set (after the outcome is known, at
+    /// attach and at Start).
+    pub(crate) fn apply_single_worker_mutes(&self, additive: bool) {
+        self.apply_single_worker_mutes_with(additive, None);
+    }
+
+    /// [`Self::apply_single_worker_mutes`], judging one session by `basis`
+    /// (a draft being previewed) instead of its saved graph.
+    pub(crate) fn apply_single_worker_mutes_with(
+        &self,
+        additive: bool,
+        basis: Option<(&EntityId, &Session)>,
+    ) {
+        for view in self.single_worker_slots() {
+            let saved = basis
+                .filter(|(id, _)| *id == view.session)
+                .map(|(_, session)| session)
+                .or_else(|| self.store.session(view.session));
+            if let Some(source) = view.cable_source {
+                if let Wanted::Whole(muted) = wanted_mutes(
+                    view.slot,
+                    saved,
+                    std::slice::from_ref(source),
+                    self.privacy_muted,
+                ) {
+                    if muted || !additive {
+                        self.set_cable_route_privacy_muted(muted);
+                    }
+                }
+                continue;
+            }
+            for processor in view.processors {
+                // The user's mute only; what the save silences is per source.
+                processor.set_privacy_muted(self.privacy_muted);
+                let Wanted::Sources(mut muted) =
+                    wanted_mutes(view.slot, saved, &processor.source_nodes(), false)
+                else {
+                    continue;
+                };
+                if additive {
+                    for id in processor.muted_sources() {
+                        if !muted.contains(&id) {
+                            muted.push(id);
+                        }
+                    }
+                }
+                processor.set_muted_sources(&muted);
+            }
         }
     }
 
@@ -243,11 +449,20 @@ impl ControlPlane {
     /// graph silences. `None` when that session has no such worker.
     #[cfg(windows)]
     fn silent_worker_inputs(&self, session_id: &EntityId) -> Option<HashSet<EntityId>> {
+        self.silent_worker_inputs_for(session_id, self.store.session(session_id)?)
+    }
+
+    /// [`Self::silent_worker_inputs`] judged by `saved`.
+    #[cfg(windows)]
+    pub(crate) fn silent_worker_inputs_for(
+        &self,
+        session_id: &EntityId,
+        saved: &Session,
+    ) -> Option<HashSet<EntityId>> {
         if self.native_multi_input_worker_session.as_ref() != Some(session_id) {
             return None;
         }
         let worker = self.native_multi_input_worker.as_ref()?;
-        let saved = self.store.session(session_id)?;
         Some(
             worker
                 .input_node_ids()
@@ -257,8 +472,8 @@ impl ControlPlane {
         )
     }
 
-    /// Mute the multi-input worker's inputs the saved graph silences, and
-    /// leave every other input as it is. Cheap and always safe: call it before
+    /// Mute what the saved graph silences on every worker of `session_id`, and
+    /// leave every other gate as it is. Cheap and always safe: call it before
     /// publishing a graph, so there is no gap between the save and the silence.
     pub(crate) fn mute_silent_inputs(&mut self, session_id: &EntityId) {
         #[cfg(windows)]
@@ -274,94 +489,143 @@ impl ControlPlane {
         }
         #[cfg(not(windows))]
         let _ = session_id;
-        // The workers with one input follow the saved graph as well.
-        self.refresh_single_input_gates();
+        self.apply_single_worker_mutes(true);
     }
 
-    /// Make the worker's mutes exactly the silent set of the saved graph:
-    /// mute what the save silences, open what it turns on. Call it after the
-    /// publication outcome is known, so the open input never sounds before the
-    /// graph that plays it, and again whenever a worker attaches.
+    /// Make every worker's gates exactly what the saved graph says: mute what
+    /// it silences, open what it turns on. Call it after the publication
+    /// outcome is known (so an open source never sounds before the graph that
+    /// plays it), after a commit made while the route is stopped, whenever a
+    /// worker attaches and when the session starts.
     pub(crate) fn sync_silent_inputs(&mut self, session_id: &EntityId) {
+        self.sync_silent_inputs_for(session_id, None);
+    }
+
+    /// [`Self::sync_silent_inputs`], judging `session_id` by `basis` (a draft
+    /// being previewed) instead of its saved graph.
+    pub(crate) fn sync_silent_inputs_for(
+        &mut self,
+        session_id: &EntityId,
+        basis: Option<&Session>,
+    ) {
         #[cfg(windows)]
         if let (Some(silent), Some(worker)) = (
-            self.silent_worker_inputs(session_id),
+            match basis {
+                Some(basis) => self.silent_worker_inputs_for(session_id, basis),
+                None => self.silent_worker_inputs(session_id),
+            },
             self.native_multi_input_worker.as_ref(),
         ) {
             worker.sync_input_mutes(&silent);
         }
-        #[cfg(not(windows))]
-        let _ = session_id;
-        self.refresh_single_input_gates();
+        self.apply_single_worker_mutes_with(false, basis.map(|basis| (session_id, basis)));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use audiorouter_domain::{Edge, Node, NodeKind, Port, PortDirection};
+    use audiorouter_domain::{Edge, Node, Port, PortDirection};
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|name| (*name).to_owned()).collect()
     }
 
-    fn input(id: &str, enabled: bool, bypass: bool) -> Node {
+    fn node(id: &str, kind: NodeKind, enabled: bool, bypass: bool) -> Node {
+        let ports = match role(kind) {
+            Role::Source => vec![Port {
+                name: "out".into(),
+                direction: PortDirection::Output,
+                channels: 2,
+            }],
+            Role::Sink => vec![Port {
+                name: "in".into(),
+                direction: PortDirection::Input,
+                channels: 2,
+            }],
+            Role::Gate | Role::Pass => vec![
+                Port {
+                    name: "in".into(),
+                    direction: PortDirection::Input,
+                    channels: 2,
+                },
+                Port {
+                    name: "out".into(),
+                    direction: PortDirection::Output,
+                    channels: 2,
+                },
+            ],
+        };
         Node {
             id: EntityId::new(id),
-            kind: NodeKind::PhysicalInput,
+            kind,
             type_version: 1,
             name: id.into(),
             enabled,
             bypass,
             parameters: Default::default(),
-            ports: vec![Port {
-                name: "out".into(),
-                direction: PortDirection::Output,
-                channels: 2,
-            }],
+            ports,
         }
     }
 
-    fn wired(nodes: Vec<Node>, edges: &[(&str, bool)]) -> Session {
-        Session {
+    fn input(id: &str, enabled: bool, bypass: bool) -> Node {
+        node(id, NodeKind::PhysicalInput, enabled, bypass)
+    }
+
+    fn output(id: &str) -> Node {
+        node(id, NodeKind::PhysicalOutput, true, false)
+    }
+
+    fn connect(session: &mut Session, edges: &[(&str, &str, bool)]) {
+        session
+            .edges
+            .extend(edges.iter().map(|(from, to, enabled)| Edge {
+                id: EntityId::new(format!("{from}->{to}")),
+                source_node: EntityId::new(*from),
+                source_port: "out".into(),
+                destination_node: EntityId::new(*to),
+                destination_port: "in".into(),
+                matrix: vec![1.0, 0.0, 0.0, 1.0],
+                enabled: *enabled,
+            }));
+    }
+
+    fn session(nodes: Vec<Node>, edges: &[(&str, &str, bool)]) -> Session {
+        let mut session = Session {
             id: EntityId::new("s"),
             name: "s".into(),
             schema_version: 1,
             revision: 0,
             nodes,
-            edges: edges
-                .iter()
-                .map(|(from, enabled)| Edge {
-                    id: EntityId::new(format!("{from}->x")),
-                    source_node: EntityId::new(*from),
-                    source_port: "out".into(),
-                    destination_node: EntityId::new("x"),
-                    destination_port: "in".into(),
-                    matrix: vec![1.0, 0.0, 0.0, 1.0],
-                    enabled: *enabled,
-                })
-                .collect(),
-        }
+            edges: Vec::new(),
+        };
+        connect(&mut session, edges);
+        session
+    }
+
+    fn id(name: &str) -> EntityId {
+        EntityId::new(name)
     }
 
     #[test]
     fn an_input_is_silent_when_missing_off_bypassed_or_disconnected() {
-        let session = wired(
+        let session = session(
             vec![
                 input("on", true, false),
                 input("off", false, false),
                 input("bypassed", true, true),
                 input("loose", true, false),
                 input("cut", true, false),
+                output("out"),
             ],
             &[
-                ("on", true),
-                ("off", true),
-                ("bypassed", true),
-                ("cut", false),
+                ("on", "out", true),
+                ("off", "out", true),
+                ("bypassed", "out", true),
+                ("cut", "out", false),
             ],
         );
-        let silent = |id: &str| input_is_silent(&session, &EntityId::new(id));
+        let silent = |name: &str| input_is_silent(&session, &id(name));
         assert!(!silent("on"));
         assert!(silent("off"));
         assert!(silent("bypassed"));
@@ -370,42 +634,191 @@ mod tests {
         assert!(silent("gone"), "not in the session at all");
     }
 
+    /// Silence follows the connections downstream, not only the first one.
     #[test]
-    fn a_save_names_only_what_the_playing_graph_carries_and_the_save_silences() {
-        let playing = wired(
-            vec![
-                input("a", true, false),
-                input("b", true, false),
-                input("c", false, false),
-            ],
-            &[("a", true), ("b", true), ("c", true)],
+    fn an_input_is_silent_when_nothing_downstream_reaches_an_output() {
+        let chain = |gain_to_mixer: bool, mixer_on: bool, out_on: bool| {
+            let mixer = node("m1", NodeKind::Mixer, mixer_on, false);
+            let mut out = output("out");
+            out.enabled = out_on;
+            session(
+                vec![
+                    input("mic", true, false),
+                    node("gain", NodeKind::Gain, true, false),
+                    mixer,
+                    out,
+                ],
+                &[
+                    ("mic", "gain", true),
+                    ("gain", "m1", gain_to_mixer),
+                    ("m1", "out", true),
+                ],
+            )
+        };
+        assert!(!input_is_silent(&chain(true, true, true), &id("mic")));
+        assert!(
+            input_is_silent(&chain(false, true, true), &id("mic")),
+            "the connection from the Gain to the Mixer is off"
         );
-        // What plays: "a" and "b" ("c" is off).
-        let carried = audible_sources(&playing);
-        assert_eq!(carried.len(), 2);
-        // "a" is bypassed, "b" is removed, "c" was already off, "d" is new.
-        let saved = wired(
-            vec![
-                input("a", true, true),
-                input("c", false, false),
-                input("d", true, true),
-            ],
-            &[("a", true), ("c", true), ("d", true)],
+        assert!(
+            input_is_silent(&chain(true, false, true), &id("mic")),
+            "the Mixer is off"
         );
-        let silenced = silenced_since(&carried, Some(&saved));
+        assert!(
+            input_is_silent(&chain(true, true, false), &id("mic")),
+            "the output is off"
+        );
+        // A removed connection is the same as a disabled one.
+        let mut removed = chain(true, true, true);
+        removed.edges.retain(|edge| edge.id.as_str() != "gain->m1");
+        assert!(input_is_silent(&removed, &id("mic")));
+        // A removed Gain takes its connections with it.
+        let mut gone = chain(true, true, true);
+        gone.nodes.retain(|node| node.id.as_str() != "gain");
+        gone.edges.retain(|edge| {
+            edge.source_node.as_str() != "gain" && edge.destination_node.as_str() != "gain"
+        });
+        assert!(input_is_silent(&gone, &id("mic")));
+        // A bypassed output and a bypassed Input Switch take nothing either.
+        let mut bypassed = chain(true, true, true);
+        bypassed
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == "out")
+            .unwrap()
+            .bypass = true;
+        assert!(input_is_silent(&bypassed, &id("mic")));
+        let mut switch = chain(true, true, true);
+        let gate = switch
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == "m1")
+            .unwrap();
+        gate.kind = NodeKind::InputSwitch;
+        gate.bypass = true;
+        assert!(input_is_silent(&switch, &id("mic")));
+    }
+
+    #[test]
+    fn a_path_through_a_sidechain_connection_or_a_recorder_keeps_an_input_live() {
+        // `mic` reaches the output only through the compressor's key input.
+        let mut sidechain = session(
+            vec![
+                input("voice", true, false),
+                input("mic", true, false),
+                node("comp", NodeKind::Compressor, true, false),
+                output("out"),
+            ],
+            &[("voice", "comp", true), ("comp", "out", true)],
+        );
+        connect(&mut sidechain, &[("mic", "comp", true)]);
+        sidechain.edges.last_mut().unwrap().destination_port = "key".into();
+        assert!(!input_is_silent(&sidechain, &id("mic")));
+        let recording = session(
+            vec![
+                input("mic", true, false),
+                node("rec", NodeKind::Recorder, true, false),
+            ],
+            &[("mic", "rec", true)],
+        );
+        assert!(
+            !input_is_silent(&recording, &id("mic")),
+            "a recording sink hears it"
+        );
+    }
+
+    /// Only a Duck's key names the input: no connection, so it is silent here,
+    /// and the compilers do not open it either (see the engine test
+    /// `an_input_used_only_as_a_duck_key_is_not_opened`).
+    #[test]
+    fn an_input_named_only_by_a_duck_key_is_silent() {
+        let mut duck = node("duck", NodeKind::Duck, true, false);
+        duck.parameters =
+            serde_json::from_value(serde_json::json!({ "keyNodeId": "key" })).unwrap();
+        let session = session(
+            vec![
+                input("game", true, false),
+                input("key", true, false),
+                duck,
+                output("out"),
+            ],
+            &[("game", "duck", true), ("duck", "out", true)],
+        );
+        assert!(input_is_silent(&session, &id("key")));
+        assert!(!input_is_silent(&session, &id("game")));
+    }
+
+    /// The wanted mutes of every worker slot, with a different session on each.
+    #[test]
+    fn wanted_mutes_cover_every_worker_slot_with_different_sessions() {
+        let bypassed = session(
+            vec![input("mic", true, true), output("out")],
+            &[("mic", "out", true)],
+        );
+        let on = session(
+            vec![input("mic", true, false), output("out")],
+            &[("mic", "out", true)],
+        );
+        let two = session(
+            vec![
+                input("mic", false, false),
+                input("music", true, false),
+                output("out"),
+            ],
+            &[("mic", "out", true), ("music", "out", true)],
+        );
+        let mic = [id("mic")];
+        let none: [EntityId; 0] = [];
+        // The same carried source, different saved sessions per slot.
         assert_eq!(
-            silenced
-                .iter()
-                .map(|(_, name)| name.as_str())
-                .collect::<Vec<_>>(),
-            vec!["a", "b"],
-            "a source that never played ('d') and one that was off ('c') are not named"
+            wanted_mutes(Slot::Endpoint, Some(&bypassed), &mic, false),
+            Wanted::Sources(vec![id("mic")])
         );
-        // Turning something on silences nothing.
-        assert!(silenced_since(&carried, Some(&playing)).is_empty());
-        // The save is the same however many refused saves came before: the
-        // answer depends on the playing graph and the saved one only.
-        assert_eq!(silenced_since(&carried, Some(&saved)), silenced);
+        assert_eq!(
+            wanted_mutes(Slot::EndpointSecondary, Some(&on), &mic, false),
+            Wanted::Sources(vec![])
+        );
+        assert_eq!(
+            wanted_mutes(Slot::RenderSource, Some(&two), &mic, false),
+            Wanted::Sources(vec![id("mic")]),
+            "off in this slot's session; the music stays open"
+        );
+        assert_eq!(
+            wanted_mutes(Slot::Duplex, Some(&bypassed), &none, false),
+            Wanted::Sources(vec![id("mic")]),
+            "a silent source of the saved graph is born muted"
+        );
+        // A deleted session or a source the saved graph no longer has: muted.
+        assert_eq!(
+            wanted_mutes(Slot::Endpoint, None, &mic, false),
+            Wanted::Sources(vec![id("mic")])
+        );
+        assert_eq!(
+            wanted_mutes(Slot::Endpoint, Some(&two), &[id("gone")], false),
+            Wanted::Sources(vec![id("gone"), id("mic")])
+        );
+        // The user's privacy mute is not part of a source's wanted state...
+        assert_eq!(
+            wanted_mutes(Slot::Endpoint, Some(&on), &mic, true),
+            Wanted::Sources(vec![])
+        );
+        // ...but the cable route has one latch, shared with it.
+        assert_eq!(
+            wanted_mutes(Slot::Cable, Some(&bypassed), &mic, false),
+            Wanted::Whole(true)
+        );
+        assert_eq!(
+            wanted_mutes(Slot::Cable, Some(&on), &mic, false),
+            Wanted::Whole(false)
+        );
+        assert_eq!(
+            wanted_mutes(Slot::Cable, Some(&on), &mic, true),
+            Wanted::Whole(true)
+        );
+        assert_eq!(
+            wanted_mutes(Slot::Cable, None, &mic, false),
+            Wanted::Whole(true)
+        );
     }
 
     #[test]
@@ -423,37 +836,27 @@ mod tests {
     fn the_kept_graph_message_is_true_and_short() {
         // A silenced input alone is no alarm, but the wait is explained.
         assert_eq!(
-            kept_graph_message(&names(&["mic"]), &[], false).unwrap(),
+            kept_graph_message(&names(&["mic"]), &[]).unwrap(),
             "Some changes wait for Stop and Play. \"mic\" is silent now."
         );
         assert_eq!(
-            kept_graph_message(&names(&["mic", "game"]), &[], false).unwrap(),
+            kept_graph_message(&names(&["mic", "game"]), &[]).unwrap(),
             "Some changes wait for Stop and Play. \"mic\" and \"game\" are silent now."
         );
         // Play refuses the held input, so Stop and Play is not promised.
-        let held = kept_graph_message(&names(&["mic"]), &names(&["mic"]), false).unwrap();
+        let held = kept_graph_message(&names(&["mic"]), &names(&["mic"])).unwrap();
         assert!(!held.contains("Stop and Play"), "{held}");
         assert_eq!(
             held,
             "Some changes wait. \"mic\" is silent now. Play will not start with \"mic\" off or bypassed. Turn it back on or remove it to apply the rest."
         );
-        let several = kept_graph_message(&[], &names(&["mic", "game"]), false).unwrap();
+        let several = kept_graph_message(&[], &names(&["mic", "game"])).unwrap();
         assert_eq!(
             several,
             "Some changes wait. Play will not start with \"mic\" and \"game\" off or bypassed. Turn them back on or remove them to apply the rest."
         );
         // Nothing silenced and nothing held: nothing to say.
-        assert_eq!(kept_graph_message(&[], &[], false), None);
-        assert_eq!(kept_graph_message(&[], &[], true), None);
-        // A worker without per-input gates is silenced as a whole, and says so.
-        assert_eq!(
-            kept_graph_message(&names(&["mic"]), &[], true).unwrap(),
-            "Some changes wait for Stop and Play. The whole route is silent now, because \"mic\" is off or bypassed."
-        );
-        assert_eq!(
-            kept_graph_message(&names(&["mic", "tone"]), &[], true).unwrap(),
-            "Some changes wait for Stop and Play. The whole route is silent now, because \"mic\" and \"tone\" are off or bypassed."
-        );
+        assert_eq!(kept_graph_message(&[], &[]), None);
     }
 
     #[test]

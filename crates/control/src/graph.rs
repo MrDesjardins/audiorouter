@@ -824,18 +824,11 @@ impl ControlPlane {
                 }
             };
             // The old graph keeps playing after a refused save. Whatever else
-            // that save changed, an input it silences must not go on sounding
-            // there: the worker's input mutes follow the saved graph, and a
-            // worker with one input is held quiet as a whole while the graph
-            // it plays carries a source the saved graph silences.
+            // that save changed, a source it silences must not go on sounding
+            // there: every worker's gates are derived from the saved graph and
+            // the sources the worker carries, whatever became of the publish.
             let state = native.get("state").and_then(Value::as_str);
             let kept_old_graph = state == Some("restartRequired");
-            // Only a confirmed publish changes what the worker is known to
-            // play. A refused save, a failed publish or nothing published
-            // leaves the record of the playing graph as it was.
-            if matches!(state, Some("applied" | "restarted")) {
-                self.note_playing_graph(&result.session_id);
-            }
             // Open what the save turns on only now: the graph that plays it is.
             self.sync_silent_inputs(&result.session_id);
             // The comparison is done once the saved graph replaces the playing
@@ -859,7 +852,7 @@ impl ControlPlane {
             // Add to a reason the commit already has (a plugin that would not
             // load), never replace it.
             if kept_old_graph {
-                let kept = self.kept_graph_warning(&result.session_id);
+                let kept = self.kept_graph_warning(&result.session_id, previous_session.as_ref());
                 warning = crate::input_silence::add_to_warning(warning, kept);
             }
             let still_running = self
@@ -890,6 +883,11 @@ impl ControlPlane {
                 // Nothing is playing, so the saved graph is already the truth
                 // and the comparison can go.
                 self.clear_comparison(&result.session_id);
+            }
+            // A worker that is attached but stopped keeps its gates in step
+            // with every save too, both ways, so Play finds them right.
+            if !result.idempotent_replay {
+                self.sync_silent_inputs(&result.session_id);
             }
             response["activation"] = json!({ "state": "pending", "runtime": "fake" });
         }

@@ -505,12 +505,6 @@ pub struct ControlPlane {
     /// reuse its plugins or compare against the saved session as if they
     /// matched; a full preparation is attempted first.
     live_graph_stale: std::collections::HashSet<EntityId>,
-    /// The sources (ID and name) the graph each session's worker is playing
-    /// carries. Set when a worker attaches and when a publish is confirmed,
-    /// never by a refused save, so it stays the graph that really plays. A
-    /// one-input worker is muted while a source in it is silent in the saved
-    /// graph (see `input_silence`); the user's privacy mute is kept separate.
-    playing_sources: HashMap<EntityId, HashMap<EntityId, String>>,
     /// A control update that a reused plugin rejected after the new graph had
     /// already swapped in. The commit is still applied, but the next one must
     /// prepare that plugin again instead of trusting the stale template.
@@ -591,6 +585,20 @@ pub struct ControlPlane {
     >,
     plugin_inventory_order: VecDeque<String>,
     privacy_muted: bool,
+    /// Test only: one-source workers without a device. Each is a slot, the
+    /// session it plays and a real processor to publish graphs into.
+    #[cfg(test)]
+    test_single_workers: Vec<(
+        input_silence::Slot,
+        EntityId,
+        std::sync::Arc<audiorouter_engine::RuntimeProcessor>,
+    )>,
+    /// Test only: a cable route without the driver (session, its Cable input)
+    /// and the latch the control plane set on it.
+    #[cfg(test)]
+    test_cable_route: Option<(EntityId, EntityId)>,
+    #[cfg(test)]
+    test_cable_latch: std::sync::atomic::AtomicBool,
     startup_enabled: bool,
     /// The user's persisted consent for the desktop app to open audio
     /// devices on Play (see `ClientGrant::accepts_device_consent`).
@@ -763,8 +771,13 @@ impl ControlPlane {
             audio_file_sources: HashMap::new(),
             audio_media_cache: HashMap::new(),
             live_graph_stale: std::collections::HashSet::new(),
-            playing_sources: HashMap::new(),
             live_publication_warnings: HashMap::new(),
+            #[cfg(test)]
+            test_single_workers: Vec::new(),
+            #[cfg(test)]
+            test_cable_route: None,
+            #[cfg(test)]
+            test_cable_latch: std::sync::atomic::AtomicBool::new(false),
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),

@@ -9612,6 +9612,23 @@ impl RuntimeProcessor {
         }
     }
 
+    /// The sources the published graph carries (its capture and its
+    /// generator, by authored node ID): what [`Self::set_muted_sources`] can
+    /// act on right now. Empty before a graph is published.
+    pub fn source_nodes(&self) -> Vec<audiorouter_domain::EntityId> {
+        self.publication
+            .load()
+            .map(|graph| {
+                graph
+                    .capture_node
+                    .iter()
+                    .chain(graph.generator_node.iter())
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// The sources currently muted through [`Self::set_muted_sources`].
     pub fn muted_sources(&self) -> Vec<audiorouter_domain::EntityId> {
         let flags = self
