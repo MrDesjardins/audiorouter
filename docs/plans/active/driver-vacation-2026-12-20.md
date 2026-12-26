@@ -152,6 +152,11 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
     - a VirtualBox upstream report on the NEM delivery faults (lost NMI at reboot, #PF at `KiPageFault+0` with IF=0);
     - SEC-08 on native VT-x or bare metal;
     - whether the quality and continuity phases need another unattended window.
+  - **Owner, 2026-12-26 ("I approve everything. We can move to the next steps"), with the choices confirmed:**
+    - PR #259 opened;
+    - [VirtualBox report draft](evidence/2026-12-26-virtualbox-nem-report-draft.md) written, not posted (the owner posts it);
+    - [SEC-08 off-NEM plan](../future/sec-08-qualification-off-nem.md) written;
+    - [quality and continuity window](../future/vm-quality-continuity-window.md) planned.
   - **Next action:** none unattended. A new campaign needs owner authorization. The branch `docs/driver-vacation-campaign` carries the docs and tools. No PR without approval.
 
 - December 26 04:00 PST: **E4 verifier-12 (1 vCPU) PASS; verifier-13 launched (the last that fits the window).**
