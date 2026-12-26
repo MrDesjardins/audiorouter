@@ -216,12 +216,11 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
             .map_or(2, |port| usize::from(port.channels));
         match node.kind {
             NodeKind::Plugin => {
-                let worker: Arc<dyn RealtimePluginProcessor> =
-                    match node.id.as_str() {
-                        "keyed" => Arc::new(KeyedPlugin),
-                        "latent" => Arc::new(LatentPlugin::default()),
-                        _ => Arc::new(HalvingPlugin),
-                    };
+                let worker: Arc<dyn RealtimePluginProcessor> = match node.id.as_str() {
+                    "keyed" => Arc::new(KeyedPlugin),
+                    "latent" => Arc::new(LatentPlugin::default()),
+                    _ => Arc::new(HalvingPlugin),
+                };
                 workers.insert(node.id.clone(), worker);
             }
             NodeKind::Instrument => {

@@ -295,7 +295,10 @@ fn chain_graphs(shard: usize) -> u64 {
 
 #[test]
 fn the_straight_chain_shards_add_up() {
-    assert_eq!((0..CHAIN_SHARDS).map(chain_graphs).sum::<u64>(), STRAIGHT_CHAINS);
+    assert_eq!(
+        (0..CHAIN_SHARDS).map(chain_graphs).sum::<u64>(),
+        STRAIGHT_CHAINS
+    );
 }
 
 fn straight_chain_shard(shard: usize) {
@@ -388,14 +391,22 @@ fn the_selection_covers_what_it_claims() {
         let mut extras_for = std::collections::BTreeMap::<u64, u64>::new();
         for number in 0..unit.graphs {
             let (wiring, row) = position_of(&unit, number);
-            assert!(wiring < unit.wirings && row < unit.rows, "{unit:?} #{number}");
+            assert!(
+                wiring < unit.wirings && row < unit.rows,
+                "{unit:?} #{number}"
+            );
             used[row as usize] = true;
             if row < extra_rows(nodes) {
                 *extras_for.entry(wiring).or_default() += 1;
             }
             for first in 0..nodes {
                 for second in first + 1..nodes {
-                    pairs.insert((first, second, rows[row as usize][first], rows[row as usize][second]));
+                    pairs.insert((
+                        first,
+                        second,
+                        rows[row as usize][first],
+                        rows[row as usize][second],
+                    ));
                 }
             }
         }
@@ -404,7 +415,11 @@ fn the_selection_covers_what_it_claims() {
         }
         // Strength 2: every pair of nodes in every pair of states.
         if nodes >= 2 && used.iter().all(|used| *used) {
-            assert_eq!(pairs.len(), nodes * (nodes - 1) / 2 * 9, "{unit:?}: a pair of states is missing");
+            assert_eq!(
+                pairs.len(),
+                nodes * (nodes - 1) / 2 * 9,
+                "{unit:?}: a pair of states is missing"
+            );
         }
         if unit.extras > 0 {
             assert!(

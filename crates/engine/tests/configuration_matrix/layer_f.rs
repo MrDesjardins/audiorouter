@@ -421,7 +421,10 @@ mod pins {
         let (levels, out) = two(&session);
         let mixed = 0.5 * (levels[0] + levels[1]);
         assert_exactly(&out, &levels, "F24 today (left and right kept)");
-        assert!((out[0] - mixed).abs() > 1.0e-3, "the decided value is reached: delete this pin");
+        assert!(
+            (out[0] - mixed).abs() > 1.0e-3,
+            "the decided value is reached: delete this pin"
+        );
     }
 
     /// F24, the Mixer form: a mono Mixer followed by a stereo tool.
@@ -440,7 +443,10 @@ mod pins {
         let (levels, out) = two(&session);
         let mixed = 0.5 * (levels[0] + levels[1]);
         assert_exactly(&out, &levels, "F24 Mixer today");
-        assert!((out[0] - mixed).abs() > 1.0e-3, "the decided value is reached: delete this pin");
+        assert!(
+            (out[0] - mixed).abs() > 1.0e-3,
+            "the decided value is reached: delete this pin"
+        );
     }
 
     /// F25: the single-chain compiler plays an input to an output that no
@@ -480,6 +486,10 @@ mod pins {
         let (levels, out) = two(&build_it(true));
         assert_exactly(&out, &levels, "F29 today (the bypassed input is audible)");
         let (_, silent) = two(&build_it(false));
-        assert_exactly(&silent, &[0.0, 0.0], "without the Recorder the bypass works");
+        assert_exactly(
+            &silent,
+            &[0.0, 0.0],
+            "without the Recorder the bypass works",
+        );
     }
 }

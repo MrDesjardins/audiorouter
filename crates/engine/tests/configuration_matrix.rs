@@ -18,7 +18,6 @@
 //! a plain `mod x;` here would resolve to `tests/x.rs`, which Cargo would
 //! build as a test of its own.
 
-
 #[path = "configuration_matrix/gaps.rs"]
 mod gaps;
 #[path = "configuration_matrix/generate.rs"]

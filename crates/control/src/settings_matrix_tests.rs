@@ -259,7 +259,9 @@ fn extreme(options: &[(&'static str, Value)], pick: usize) -> Value {
     match options.iter().find(|(label, _)| *label == which) {
         Some((_, value)) => value.clone(),
         None if options.iter().any(|(label, _)| *label == "true") => json!(pick == 1),
-        None => options[if pick == 1 { options.len() - 1 } else { 0 }].1.clone(),
+        None => options[if pick == 1 { options.len() - 1 } else { 0 }]
+            .1
+            .clone(),
     }
 }
 
@@ -369,12 +371,15 @@ fn level_with(kind: NodeKind, parameters: &[(String, Value)]) -> f32 {
         let mut input = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
         for channel in 0..2 {
             for (frame, sample) in input.channel_mut(channel).unwrap().iter_mut().enumerate() {
-                *sample = 0.25 * ((quantum * PROCESSING_QUANTUM_FRAMES + frame) as f32 * 0.0575).sin();
+                *sample =
+                    0.25 * ((quantum * PROCESSING_QUANTUM_FRAMES + frame) as f32 * 0.0575).sin();
             }
         }
-        let mut scratch = AudioBlock::new(path.mixer_channels(), PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut scratch =
+            AudioBlock::new(path.mixer_channels(), PROCESSING_QUANTUM_FRAMES).unwrap();
         let mut output = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
-        path.process(&[input], &mut scratch, &mut [&mut output]).unwrap();
+        path.process(&[input], &mut scratch, &mut [&mut output])
+            .unwrap();
         if quantum >= QUANTA - 20 {
             for sample in output.channel(0).unwrap() {
                 sum += f64::from(*sample) * f64::from(*sample);

@@ -3,7 +3,7 @@
 //! a fault. A judge that passes everything is worse than none, so these run
 //! first in the plan's checks and compile only a handful of tiny sessions.
 use audiorouter_domain::{
-    NodeKind::{SpeechDenoise, Mixer, PhysicalInput as Mic, PhysicalOutput as Out},
+    NodeKind::{Mixer, PhysicalInput as Mic, PhysicalOutput as Out, SpeechDenoise},
     Session,
 };
 

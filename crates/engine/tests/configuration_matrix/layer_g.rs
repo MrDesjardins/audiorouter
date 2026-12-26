@@ -213,7 +213,11 @@ fn every_layout_arrives_exactly_where_it_does_today() {
         })
         .map(|(label, _)| label.as_str())
         .collect();
-    println!("layer g: {} layouts, {} arrive apart (F22)", found.len(), apart.len());
+    println!(
+        "layer g: {} layouts, {} arrive apart (F22)",
+        found.len(),
+        apart.len()
+    );
     assert_eq!(apart.len(), EXPECTED_APART, "{apart:#?}");
 }
 

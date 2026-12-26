@@ -10,8 +10,8 @@ use crate::align::{lag, send, Stimulus};
 use crate::gaps::build;
 use crate::graph::{connect, find_mut, new_session, node, set_flags};
 use crate::harness::{play_multi, Drive, Signal};
-use crate::oracle::columns as columns_of;
 use crate::judge::{judge, Judgement};
+use crate::oracle::columns as columns_of;
 
 use NodeKind::{
     Duck, Gain, Meter, Mute, ParametricEq, PhysicalInput as Mic, PhysicalOutput as Out, Plugin,
@@ -175,7 +175,11 @@ fn a_plugin_side_chain_is_delivered_and_an_unconnected_one_is_a_silent_key() {
     // Nothing on the side-chain: the plugin gets a silent key, so the main
     // sound still plays (halved by the stand-in), not silence.
     let unconnected = level_at(&keyed_plugin(false), &[("s", 0.04), ("k", 0.08)], "o");
-    assert_level(unconnected, 0.5 * 0.04, "side-chain port with nothing connected");
+    assert_level(
+        unconnected,
+        0.5 * 0.04,
+        "side-chain port with nothing connected",
+    );
 }
 
 #[test]
@@ -295,7 +299,11 @@ fn f30_a_mute_with_no_saved_state_is_muted_though_the_catalog_says_it_is_not() {
     );
     find_mut(&mut session, "t").parameters.clear();
     let got = level_at(&session, &[("s", 0.04)], "o");
-    assert_level(got, 0.0, "F30 today: silent; the catalog default would pass 0.04");
+    assert_level(
+        got,
+        0.0,
+        "F30 today: silent; the catalog default would pass 0.04",
+    );
 }
 
 /// An Input Switch passes the side it is set to, an Output Switch sends to the
@@ -331,8 +339,20 @@ fn the_switches_follow_selected() {
         find_mut(&mut output, "x")
             .parameters
             .insert("selected".into(), json!(selected));
-        let (on, off) = if selected == "a" { ("oa", "ob") } else { ("ob", "oa") };
-        assert_level(level_at(&output, &[("s", 0.04)], on), 0.04, &format!("Output Switch on {selected}: its side"));
-        assert_level(level_at(&output, &[("s", 0.04)], off), 0.0, &format!("Output Switch on {selected}: the other side"));
+        let (on, off) = if selected == "a" {
+            ("oa", "ob")
+        } else {
+            ("ob", "oa")
+        };
+        assert_level(
+            level_at(&output, &[("s", 0.04)], on),
+            0.04,
+            &format!("Output Switch on {selected}: its side"),
+        );
+        assert_level(
+            level_at(&output, &[("s", 0.04)], off),
+            0.0,
+            &format!("Output Switch on {selected}: the other side"),
+        );
     }
 }
