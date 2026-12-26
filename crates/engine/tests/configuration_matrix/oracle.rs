@@ -329,13 +329,6 @@ fn behaviour(node: &Node) -> Behaviour {
     }
 }
 
-/// True when a tool's sound cannot be predicted from a constant (see
-/// [`Behaviour::Opaque`]). Such graphs also get a run per source, so a leak
-/// is still caught.
-pub fn is_opaque(node: &Node) -> bool {
-    matches!(role(node.kind), Role::Tool) && matches!(behaviour(node), Behaviour::Opaque)
-}
-
 /// A Mixer's linear volume for one upstream node, from the saved percent
 /// (0 to 100); anything missing or out of range is unity.
 fn mixer_volume(mixer: &Node, upstream: &EntityId) -> f32 {
@@ -360,10 +353,6 @@ impl<'a> Model<'a> {
             rules,
             memo: HashMap::new(),
         }
-    }
-
-    pub fn columns(&self) -> &[Column] {
-        &self.columns
     }
 
     /// What the node `id` plays or records. For a Recorder this is the
@@ -433,7 +422,9 @@ impl<'a> Model<'a> {
             };
             if mapped.rows.len() > total.rows.len() {
                 let columns = self.columns.len();
-                total.rows.resize(mapped.rows.len(), vec![Coef::Zero; columns]);
+                total
+                    .rows
+                    .resize(mapped.rows.len(), vec![Coef::Zero; columns]);
             }
             total.add(&mapped);
         }
@@ -552,7 +543,11 @@ impl<'a> Model<'a> {
                         // A bypassed input stays in the path; an off one stays
                         // only when nothing is enabled and the session is kept whole.
                         let nothing_on = kept_nodes(self.session).len() == self.session.nodes.len()
-                            && !self.session.nodes.iter().any(|n| role(n.kind) == Role::Source && n.enabled);
+                            && !self
+                                .session
+                                .nodes
+                                .iter()
+                                .any(|n| role(n.kind) == Role::Source && n.enabled);
                         if role(source.kind) == Role::Source
                             && (source.bypass || (!source.enabled && nothing_on))
                         {
@@ -560,7 +555,12 @@ impl<'a> Model<'a> {
                             set_active(&mut copy, source.id.as_str());
                             let revived = Model::new(&copy, Rules::SPEC)
                                 .output(source.id.as_str(), &edge.source_port);
-                            through.add(&map_through(&revived, &edge.matrix, width_of(&node, "in"), false));
+                            through.add(&map_through(
+                                &revived,
+                                &edge.matrix,
+                                width_of(&node, "in"),
+                                false,
+                            ));
                         }
                     }
                 }
@@ -615,7 +615,13 @@ fn opaque(sig: &Sig) -> Sig {
             .iter()
             .map(|row| {
                 row.iter()
-                    .map(|c| if c.is_zero() { Coef::Zero } else { Coef::Unknown })
+                    .map(|c| {
+                        if c.is_zero() {
+                            Coef::Zero
+                        } else {
+                            Coef::Unknown
+                        }
+                    })
                     .collect()
             })
             .collect(),
@@ -633,7 +639,11 @@ fn kept_nodes(session: &Session) -> Vec<String> {
         .map(|node| node.id.as_str().to_owned())
         .collect();
     if kept.is_empty() {
-        return session.nodes.iter().map(|n| n.id.as_str().to_owned()).collect();
+        return session
+            .nodes
+            .iter()
+            .map(|n| n.id.as_str().to_owned())
+            .collect();
     }
     let mut next = 0;
     while next < kept.len() {

@@ -101,12 +101,14 @@ impl Counts {
 
 /// The runs a session needs: all sources at once, then, if any row cannot be
 /// predicted, each capture source alone with a constant and with a burst.
+#[derive(Clone)]
 pub struct Runs {
     pub all: Run,
     pub all_drive: Drive,
     pub per_source: Vec<PerSource>,
 }
 
+#[derive(Clone)]
 pub struct PerSource {
     pub source: String,
     pub constant: Run,

@@ -17,7 +17,7 @@
 //! The modules sit in `configuration_matrix/` and are loaded with `#[path]`:
 //! a plain `mod x;` here would resolve to `tests/x.rs`, which Cargo would
 //! build as a test of its own.
-#![allow(dead_code)]
+
 
 #[path = "configuration_matrix/gaps.rs"]
 mod gaps;
@@ -97,3 +97,9 @@ mod layer_g;
 
 #[path = "configuration_matrix/fixture.rs"]
 mod fixture;
+
+#[path = "configuration_matrix/selftest.rs"]
+mod selftest;
+
+#[path = "configuration_matrix/effects.rs"]
+mod effects;

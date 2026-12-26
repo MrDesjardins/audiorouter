@@ -282,7 +282,6 @@ pub struct Analysis {
 pub fn analyse(session: &Session) -> Analysis {
     let original = session;
     let mut analysis = Analysis::default();
-    let found = &mut analysis.global;
     let connected = enabled_edges(session).next().is_some();
     let gone = dropped(session);
     // When nothing at all would remain, the compiler keeps the session whole

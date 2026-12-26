@@ -17,10 +17,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use audiorouter_domain::{NodeKind, Session};
 
-use crate::gaps::{allowed_kinds, entry_for, ENTRIES};
+use crate::gaps::{allowed_kinds, entry_for};
 use crate::graph::{find, is_generator, port_width, role, Role};
 use crate::harness::{
-    drive_all, drive_only, play_multi, play_single, single_endpoint_pair, Run, RunError, Signal,
+    drive_all, drive_only, play_multi, play_single, single_endpoint_pair, RunError, Signal,
 };
 use crate::oracle::{Coef, Model, Rules};
 use crate::refusal::{analyse, Analysis, Reason};
@@ -185,15 +185,11 @@ enum Play {
     Failed(Failure),
 }
 
-/// Plays `session` fully (all sources, then each alone where a row cannot be
-/// predicted) and holds the result to the model.
-fn play_and_check(session: &Session) -> Play {
+/// The all-sources run, and where a row cannot be predicted one constant and
+/// one burst run per capture source.
+pub fn gather_runs(session: &Session) -> Result<Runs, RunError> {
     let drive = drive_all(session);
-    let all = match play_multi(session, &drive) {
-        Ok(run) => run,
-        Err(error) if error.is_compile() => return Play::Refused(error),
-        Err(error) => return Play::Failed(Failure::Processing(error.to_string())),
-    };
+    let all = play_multi(session, &drive)?;
     let mut per_source = Vec::new();
     if verdict::has_unpredictable_rows(session) {
         for node in session
@@ -204,15 +200,8 @@ fn play_and_check(session: &Session) -> Play {
             let id = node.id.as_str();
             let constant_drive = drive_only(session, id, Signal::Constant);
             let burst_drive = drive_only(session, id, Signal::Burst);
-            let (constant, burst) = match (
-                play_multi(session, &constant_drive),
-                play_multi(session, &burst_drive),
-            ) {
-                (Ok(constant), Ok(burst)) => (constant, burst),
-                (Err(error), _) | (_, Err(error)) => {
-                    return Play::Failed(Failure::Processing(format!("{id} alone: {error}")))
-                }
-            };
+            let constant = play_multi(session, &constant_drive).map_err(|e| alone(id, e))?;
+            let burst = play_multi(session, &burst_drive).map_err(|e| alone(id, e))?;
             per_source.push(PerSource {
                 source: id.to_owned(),
                 constant,
@@ -221,10 +210,26 @@ fn play_and_check(session: &Session) -> Play {
             });
         }
     }
-    let runs = Runs {
+    Ok(Runs {
         all,
         all_drive: drive,
         per_source,
+    })
+}
+
+fn alone(id: &str, error: RunError) -> RunError {
+    match error {
+        RunError::Process(text) => RunError::Process(format!("{id} alone: {text}")),
+        other => other,
+    }
+}
+
+/// Plays `session` fully and holds the result to the model.
+fn play_and_check(session: &Session) -> Play {
+    let runs = match gather_runs(session) {
+        Ok(runs) => runs,
+        Err(error) if error.is_compile() => return Play::Refused(error),
+        Err(error) => return Play::Failed(Failure::Processing(error.to_string())),
     };
     let applicable = applicable_quirks(session);
     let rules = applicable
@@ -660,35 +665,6 @@ impl Tally {
         }
     }
 
-    pub fn merge(&mut self, other: Tally) {
-        self.graphs += other.graphs;
-        self.played += other.played;
-        self.single_played += other.single_played;
-        self.compared += other.compared;
-        self.single_refused += other.single_refused;
-        self.counts.add(other.counts);
-        self.failure_count += other.failure_count;
-        for (id, count) in other.refused {
-            *self.refused.entry(id).or_default() += count;
-        }
-        for (id, count) in other.single_gaps {
-            *self.single_gaps.entry(id).or_default() += count;
-        }
-        for (id, count) in other.quirks {
-            *self.quirks.entry(id).or_default() += count;
-        }
-        for (class, (session, failure)) in other.failures {
-            let size = |s: &Session| s.nodes.len() + s.edges.len();
-            let smaller = self
-                .failures
-                .get(class)
-                .is_none_or(|(kept, _)| size(&session) < size(kept));
-            if smaller {
-                self.failures.insert(class, (session, failure));
-            }
-        }
-    }
-
     /// Fails the test, printing the smallest failing session as JSON.
     pub fn assert_clean(&self, what: &str) {
         if self.failure_count == 0 {
@@ -707,21 +683,4 @@ impl Tally {
         }
         panic!("{message}");
     }
-}
-
-/// Entries that no graph of a batch matched, for the "an entry matches
-/// nothing" rule.
-pub fn unmatched(refused: &BTreeMap<&'static str, u64>) -> Vec<&'static str> {
-    ENTRIES
-        .iter()
-        .map(|entry| entry.id)
-        .filter(|id| !refused.contains_key(id))
-        .collect()
-}
-
-/// A run that carries no output is not the same as one that carries silence.
-pub fn is_silent(run: &Run, id: &str) -> bool {
-    run.last()
-        .get(id)
-        .is_none_or(|block| block.iter().flatten().all(|sample| sample.abs() < 1.0e-6))
 }

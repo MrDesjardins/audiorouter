@@ -113,9 +113,6 @@ struct Limit {
     /// The largest accepted size, and the session at a given size.
     n: usize,
     make: fn(usize) -> Session,
-    /// Whether the audio settles within the harness's 24 quanta (a long delay
-    /// does not), so the levels can be judged at N.
-    judge_audio: bool,
 }
 
 const LIMITS: &[Limit] = &[
@@ -123,25 +120,21 @@ const LIMITS: &[Limit] = &[
         name: "inputs of one Mixer (MAX_MIXER_INPUTS)",
         n: 8,
         make: mixer_inputs,
-        judge_audio: true,
     },
     Limit {
         name: "outputs of one route (MAX_FANOUT_BRANCHES)",
         n: 8,
         make: outputs,
-        judge_audio: true,
     },
     Limit {
         name: "separate routes (inputs and outputs, NFR-12)",
         n: 8,
         make: separate_routes,
-        judge_audio: true,
     },
     Limit {
         name: "tools before a Mixer (MAX_MIXER_INPUT_CHAIN_NODES)",
         n: 16,
         make: chain_before_mixer,
-        judge_audio: true,
     },
 ];
 

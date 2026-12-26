@@ -231,13 +231,6 @@ impl RunError {
     pub fn is_compile(&self) -> bool {
         matches!(self, RunError::Compile { .. })
     }
-
-    pub fn kind(&self) -> &'static str {
-        match self {
-            RunError::Compile { kind, .. } => kind,
-            RunError::Process(_) => "Process",
-        }
-    }
 }
 
 impl std::fmt::Display for RunError {
@@ -476,11 +469,4 @@ pub fn play_single(session: &Session, drive: &Drive) -> Result<Run, RunError> {
         run.quanta.push(outputs);
     }
     Ok(run)
-}
-
-/// What the source delivers, as the block the single-chain compiler is given
-/// (its constants on every channel of its width).
-pub fn dry_block(session: &Session, drive: &Drive, source: &str) -> Block {
-    let columns = columns(session);
-    read(&capture_block(session, &columns, drive, source, 0))
 }
