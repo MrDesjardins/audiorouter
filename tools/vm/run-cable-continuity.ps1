@@ -1,14 +1,25 @@
 <# Guest-only sustained continuity with eight cables (VCAB-24 step 3, VM deviation run).
    Enables eight cables (restored afterwards), runs four AudioRouter engine routes at once
    (Cable A->B, C->D, E->F, G->H) and one identity-coded impulse train per route for -Minutes.
+   -Cables 16 enables sixteen cables and runs eight routes (A->B ... O->P); -Direction
+   reverse runs B->A ... instead, so both directions together use all 32 endpoints. Driver
+   pool tags are sampled before and after the routes.
    Every lost impulse and every driver counter increase is checked against VM-wide stalls:
    seconds in which all four route processes saw a scheduling gap. Under VirtualBox NEM this
    is a documented deviation run, never VCAB-24 qualification. #>
 [CmdletBinding()]
 param([ValidateRange(1, 60)][int] $Minutes = 60,
     # Fewer routes load the guest less; attributing a stall needs at least two.
-    [ValidateSet(2, 4)][int] $RouteCount = 4)
+    # 8 routes need -Cables 16 (A->B ... O->P, every cable carries audio).
+    [ValidateSet(2, 4, 8)][int] $RouteCount = 4,
+    # Cables enabled for the run (restored afterwards). 16 with the default
+    # RouteCount runs 8 routes (2026-12-26 owner request: all 16 cables).
+    [ValidateSet(8, 16)][int] $Cables = 8,
+    # forward: A->B, C->D, ...; reverse: B->A, D->C, ... (the other endpoint of each cable).
+    [ValidateSet('forward', 'reverse')][string] $Direction = 'forward')
 $ErrorActionPreference = 'Stop'
+if ($Cables -eq 16 -and -not $PSBoundParameters.ContainsKey('RouteCount')) { $RouteCount = 8 }
+if ($RouteCount * 2 -gt $Cables) { throw "$RouteCount routes need $($RouteCount * 2) cables; use -Cables 16." }
 
 # A progress line from m03_bridge_tone: tool-relative time, the largest worker
 # or control gap of that interval, and the error counter total (driver stream
@@ -144,10 +155,13 @@ New-Item -ItemType Directory -Path $evidence | Out-Null
 $probe = Join-Path $bundle 'tools\m00-probe.exe'
 $tone = Join-Path $bundle 'tools\m03_bridge_tone.exe'
 $helper = Join-Path $bundle 'tools\audiorouter-driver-helper.exe'
-$pairs = @(
-    @{ Name = 'A-to-B'; Render = 'A'; Capture = 'B' }, @{ Name = 'C-to-D'; Render = 'C'; Capture = 'D' },
-    @{ Name = 'E-to-F'; Render = 'E'; Capture = 'F' }, @{ Name = 'G-to-H'; Render = 'G'; Capture = 'H' }
-)
+# Driver pool-tag samples before and after the routes (VCAB-28 under live streams).
+. (Join-Path $bundle 'round2-support.ps1')
+$pairs = @(for ($first = 0; $first -lt $Cables; $first += 2) {
+    $render = [string][char](65 + $first); $capture = [string][char](66 + $first)
+    if ($Direction -eq 'reverse') { $render, $capture = $capture, $render }
+    @{ Name = "$render-to-$capture"; Render = $render; Capture = $capture }
+})
 $pairs = @($pairs | Select-Object -First $RouteCount)
 $routes = @{}
 $probes = @{}
@@ -157,6 +171,8 @@ $cablesBefore = $null
 $restored = $null
 $verdict = $null
 $causes = $null
+$poolBefore = $null
+$poolAfter = $null
 function Invoke-Helper([string[]] $Arguments, [string] $Name) {
     $env:AUDIOROUTER_ALLOW_TEST_DRIVER = '1'
     return Invoke-DriverVmProcess -Executable $helper -Arguments ($Arguments + @('--result', (Join-Path $evidence "$Name.json"))) `
@@ -173,24 +189,26 @@ function Get-EndpointIndex([string] $Inventory, [string] $Direction, [string] $N
     if ($found.Count -ne 1) { return $null }
     return $found[0].Groups[1].Value
 }
-function Get-CableCount([string] $Inventory) {
-    return @('A','B','C','D','E','F','G','H' | Where-Object {
+# Counts the first $Upto cables (A ...), so 16 enabled cables still count as 8 for an 8-cable run.
+function Get-CableCount([string] $Inventory, [int] $Upto = 8) {
+    return @(0..($Upto - 1) | ForEach-Object { [string][char](65 + $_) } | Where-Object {
         $null -ne (Get-EndpointIndex $Inventory 'render' "AudioRouter Cable $_ Input (AudioRouter Virtual Cable)") }).Count
 }
 function Get-Seconds { return [DateTime]::UtcNow.Ticks / 1.0e7 }
 try {
-    Write-Host "Cable continuity: 8 cables, $($pairs.Count) engine routes, $Minutes minute(s) of impulses per route. No manual playback needed."
+    Write-Host "Cable continuity: $Cables cables, $($pairs.Count) engine routes ($Direction), $Minutes minute(s) of impulses per route. No manual playback needed."
     $inventory = Get-Inventory 'inventory-before'
-    $cablesBefore = Get-CableCount $inventory
+    $cablesBefore = Get-CableCount $inventory $Cables
     if ($cablesBefore -lt 1) { throw 'No AudioRouter cable is active; install the driver first. No audio test started.' }
-    if ($cablesBefore -ne 8) {
-        Write-Host "Enabling 8 cables (was $cablesBefore; restored at the end)..."
-        $set = Invoke-Helper @('set-cables', '--count', '8') 'set-cables-8'
-        if ($set.Code -ne 0) { throw "set-cables 8 failed (exit $($set.Code)); see set-cables-8.txt. No audio test started." }
+    if ($cablesBefore -ne $Cables) {
+        Write-Host "Enabling $Cables cables (was $cablesBefore; restored at the end)..."
+        $set = Invoke-Helper @('set-cables', '--count', [string]$Cables) "set-cables-$Cables"
+        if ($set.Code -ne 0) { throw "set-cables $Cables failed (exit $($set.Code)); see set-cables-$Cables.txt. No audio test started." }
         Start-Sleep -Seconds 3
-        $inventory = Get-Inventory 'inventory-8'
+        $inventory = Get-Inventory "inventory-$Cables"
     }
-    if ((Get-CableCount $inventory) -ne 8) { throw 'Eight active cables expected after set-cables 8; no audio test started.' }
+    if ((Get-CableCount $inventory $Cables) -ne $Cables) { throw "$Cables active cables expected after set-cables $Cables; no audio test started." }
+    if (Get-Command Get-DriverPoolTagSample -ErrorAction SilentlyContinue) { $poolBefore = Get-DriverPoolTagSample }
     foreach ($pair in $pairs) {
         $pair.RenderIndex = Get-EndpointIndex $inventory 'render' "AudioRouter Cable $($pair.Render) Input (AudioRouter Virtual Cable)"
         $pair.CaptureIndex = Get-EndpointIndex $inventory 'capture' "AudioRouter Cable $($pair.Capture) Output (AudioRouter Virtual Cable)"
@@ -292,6 +310,7 @@ try {
         if ($results[-1].Engine) { Write-Host "  $($results[-1].Engine)" }
         $results[-1].Counters | ForEach-Object { Write-Host "  $_" }
     }
+    if (Get-Command Get-DriverPoolTagSample -ErrorAction SilentlyContinue) { $poolAfter = Get-DriverPoolTagSample }
     $causes = Resolve-EventCauses $results
     $verdict = Get-ContinuityVerdict $causes
     Write-Host ("Event causes: VM-wide {0}, cross-route {1}, relay trim {2}, unexplained {3}" -f $causes.'vm-wide', $causes.'cross-route', $causes.'relay-trim', $causes.unexplained)
@@ -306,14 +325,16 @@ try {
             }
         } catch { }
     }
-    if ($null -ne $cablesBefore -and $cablesBefore -ge 1 -and $cablesBefore -ne 8) {
+    if ($null -ne $cablesBefore -and $cablesBefore -ge 1 -and $cablesBefore -ne $Cables) {
         $restore = Invoke-Helper @('set-cables', '--count', [string]$cablesBefore) "set-cables-$cablesBefore"
         $restored = ($restore.Code -eq 0)
         Write-Host ("Cable count restored to {0}: {1}" -f $cablesBefore, $(if ($restored) { 'yes' } else { "NO (exit $($restore.Code)); run the helper set-cables again" }))
     }
     Write-PairedTraceJson (Join-Path $evidence 'result.json') @{ Run = $run; Passed = (-not [bool]$failure); Error = [string]$failure
-        Minutes = $Minutes; Routes = $pairs.Count; CablesBefore = $cablesBefore; CableCountRestored = $restored; Verdict = $verdict; Causes = $causes; Results = $results; Qualification = $false
-        Scope = 'Eight cables, ' + $pairs.Count + ' AudioRouter engine routes (first of A->B, C->D, E->F, G->H), identity-coded impulses every 10 ms; NEM VM deviation run, not VCAB-24 qualification' }
+        Minutes = $Minutes; Routes = $pairs.Count; Cables = $Cables; Direction = $Direction; Pairs = @($pairs | ForEach-Object { $_.Name })
+        CablesBefore = $cablesBefore; CableCountRestored = $restored; Verdict = $verdict; Causes = $causes; Results = $results; Qualification = $false
+        PoolBefore = $poolBefore; PoolAfter = $poolAfter
+        Scope = "$Cables cables, " + $pairs.Count + " AudioRouter engine routes ($Direction, $(@($pairs | ForEach-Object { $_.Name }) -join ', ')), identity-coded impulses every 10 ms; NEM VM deviation run, not VCAB-24 qualification" }
     $zip = Join-Path $bundle "$run.zip"
     Compress-Archive -LiteralPath $evidence -DestinationPath $zip
     Copy-Item -LiteralPath $zip -Destination $peer
@@ -322,7 +343,7 @@ try {
 }
 if ($failure) { throw $failure }
 switch ($verdict) {
-    'clean' { Write-Host "No lost impulse and no driver counter increase in $Minutes minute(s) with 8 cables (VM run; indicative for VCAB-24)." }
+    'clean' { Write-Host "No lost impulse and no driver counter increase in $Minutes minute(s) with $Cables cables (VM run; indicative for VCAB-24)." }
     'all-events-vm-wide' { Write-Host 'Every loss and counter increase coincided with a VM-wide stall (documented VCAB-24 deviation).' }
     'vm-correlated' { Write-Host 'Every loss and counter increase was VM-wide, shared by all four routes at once, or a relay trim recovering delay after a stall (documented VCAB-24 deviation).' }
     default { Write-Host 'Some losses did NOT coincide with a VM-wide stall; send the output for review.' }

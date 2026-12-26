@@ -4,13 +4,19 @@
    (PCM16/PCM24-in-32), while the product route
    (m03_cable_session --channels N: identity map, multichannel direct mapping when N != 2)
    carries it. Both cables' Windows formats must already be N channels, 48 kHz (Sound
-   settings); the run refuses to judge otherwise. Diagnostic only, never qualification. #>
+   settings); the run refuses to judge otherwise. Diagnostic only, never qualification.
+   -Render and -Capture pick other cables (letters A-P, default A and B); the cable
+   count must already include them. #>
 [CmdletBinding()]
 param([ValidateRange(1, 8)][int] $Channels = 8,
     [ValidateSet(44100,48000,96000)][int] $Rate = 48000,
     [ValidateSet(0,16,24,32)][int] $PcmBits = 0,
-    [ValidateRange(5, 60)][int] $Seconds = 20)
+    [ValidateRange(5, 60)][int] $Seconds = 20,
+    [ValidatePattern('^[A-Pa-p]$')][string] $Render = 'A',
+    [ValidatePattern('^[A-Pa-p]$')][string] $Capture = 'B')
 $ErrorActionPreference = 'Stop'
+$Render = $Render.ToUpper(); $Capture = $Capture.ToUpper()
+if ($Render -eq $Capture) { throw 'Use two different cables for -Render and -Capture.' }
 $bundle = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')
 if ($env:COMPUTERNAME -ine 'AR-DriverTest' -or $bundle -notlike 'C:\ar\*') { throw 'Run inside AR-DriverTest from the copied bundle under C:\ar.' }
 . (Join-Path $bundle 'paired-trace-support.ps1')
@@ -26,7 +32,8 @@ $cableSession = Join-Path $bundle 'tools\m03_cable_session.exe'
 if (-not (Test-Path -LiteralPath $cableSession)) { throw 'This bundle has no m03_cable_session.exe.' }
 if (-not (Test-Path -LiteralPath $quality)) { throw 'This bundle has no m03-cable-quality.exe analyzer.' }
 $formatLabel = if ($PcmBits -eq 0) { 'float32' } else { "pcm$PcmBits" }
-$run = "bitexact-$formatLabel-$Rate" + 'hz-' + "$Channels" + 'ch-' + [Guid]::NewGuid().ToString('N')
+$pairLabel = if ($Render -eq 'A' -and $Capture -eq 'B') { '' } else { "$($Render.ToLower())$($Capture.ToLower())-" }
+$run = "bitexact-$pairLabel$formatLabel-$Rate" + 'hz-' + "$Channels" + 'ch-' + [Guid]::NewGuid().ToString('N')
 $evidence = Join-Path 'C:\ar\evidence' $run
 New-Item -ItemType Directory -Path $evidence | Out-Null
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -39,18 +46,18 @@ function Get-ProbeValue([string] $Text, [string] $Name) {
     return $null
 }
 try {
-    Write-Host "Cable sample capture (product route, $Channels channels, $formatLabel): $Seconds s of noise. No manual playback needed."
+    Write-Host "Cable sample capture (product route, Cable $Render to Cable $Capture, $Channels channels, $formatLabel): $Seconds s of noise. No manual playback needed."
     $status = Invoke-DriverVmProcess -Executable $powershell -Arguments @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $bundle 'vm-checks.ps1'),'-Step','status') `
         -Stdout (Join-Path $evidence 'status.txt') -Stderr (Join-Path $evidence 'status-stderr.txt') -TimeoutSeconds 60
     if ($status.Code -ne 0) { throw 'Installed-driver status failed. No audio test started.' }
     $inventory = Invoke-DriverVmProcess -Executable $probe -Arguments @('inventory') -Stdout (Join-Path $evidence 'inventory.txt') `
         -Stderr (Join-Path $evidence 'inventory-stderr.txt') -TimeoutSeconds 20
     $inventoryText = Get-Content -LiteralPath (Join-Path $evidence 'inventory.txt') -Raw
-    $render = [regex]::Matches($inventoryText, '(?m)^render\[(\d+)\] name=AudioRouter Cable A Input \(AudioRouter Virtual Cable\) id=')
-    $capture = [regex]::Matches($inventoryText, '(?m)^capture\[(\d+)\] name=AudioRouter Cable B Output \(AudioRouter Virtual Cable\) id=')
-    if ($inventory.Code -ne 0 -or $render.Count -ne 1 -or $capture.Count -ne 1) { throw 'Expected exactly one Cable A Input and one Cable B Output; no audio test started.' }
+    $renderMatch = [regex]::Matches($inventoryText, ('(?m)^render\[(\d+)\] name=AudioRouter Cable ' + $Render + ' Input \(AudioRouter Virtual Cable\) id='))
+    $captureMatch = [regex]::Matches($inventoryText, ('(?m)^capture\[(\d+)\] name=AudioRouter Cable ' + $Capture + ' Output \(AudioRouter Virtual Cable\) id='))
+    if ($inventory.Code -ne 0 -or $renderMatch.Count -ne 1 -or $captureMatch.Count -ne 1) { throw "Expected exactly one Cable $Render Input and one Cable $Capture Output; no audio test started." }
     $routeOut = Join-Path $evidence 'route.txt'
-    $route = Start-Process -FilePath $cableSession -ArgumentList ((@('--channels',[string]$Channels,'--seconds',[string]($Seconds + 15)) | ForEach-Object { ConvertTo-DriverProcessArgument $_ }) -join ' ') `
+    $route = Start-Process -FilePath $cableSession -ArgumentList ((@('--render-bus',"cable-$($Render.ToLower())",'--capture-bus',"cable-$($Capture.ToLower())",'--channels',[string]$Channels,'--seconds',[string]($Seconds + 15)) | ForEach-Object { ConvertTo-DriverProcessArgument $_ }) -join ' ') `
         -WindowStyle Hidden -PassThru -RedirectStandardOutput $routeOut -RedirectStandardError (Join-Path $evidence 'route-stderr.txt')
     $null = $route.Handle
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -60,7 +67,7 @@ try {
         Start-Sleep -Milliseconds 50
     }
     Start-Sleep -Milliseconds 1500
-    $measured = Invoke-DriverVmProcess -Executable $probe -Arguments @('cable-bitexact',[string]$Seconds,$render[0].Groups[1].Value,$capture[0].Groups[1].Value,$evidence) `
+    $measured = Invoke-DriverVmProcess -Executable $probe -Arguments @('cable-bitexact',[string]$Seconds,$renderMatch[0].Groups[1].Value,$captureMatch[0].Groups[1].Value,$evidence) `
         -Stdout (Join-Path $evidence 'probe.txt') -Stderr (Join-Path $evidence 'probe-stderr.txt') -TimeoutSeconds ($Seconds + 60)
     if (-not $route.WaitForExit(($Seconds + 60) * 1000)) { throw 'The route did not finish within its watchdog.' }
     $probeText = Get-Content -LiteralPath (Join-Path $evidence 'probe.txt') -Raw
@@ -73,10 +80,10 @@ try {
     # Check the negotiated format before analysing: Windows mixes PCM device
     # formats as float32 in shared mode, which the PCM analyzer cannot read.
     if ($formatChannels -ne $Channels) {
-        throw "Cable A Input / Cable B Output run at $formatChannels channels in Windows, not $Channels. Set both to $Channels channels and $Rate Hz in Sound settings, then run again."
+        throw "Cable $Render Input / Cable $Capture Output run at $formatChannels channels in Windows, not $Channels. Set both to $Channels channels and $Rate Hz in Sound settings, then run again."
     }
     if ($formatRate -ne $Rate) {
-        throw "Cable A Input / Cable B Output run at $formatRate Hz in Windows, not $Rate Hz. Set both endpoints to $Rate Hz, then run again."
+        throw "Cable $Render Input / Cable $Capture Output run at $formatRate Hz in Windows, not $Rate Hz. Set both endpoints to $Rate Hz, then run again."
     }
     if ($formatEncoding -ne $formatLabel) { throw "Windows negotiated $formatEncoding, not requested $formatLabel. Set both Cable endpoints to $formatLabel in Sound settings." }
     $analysisPath = Join-Path $evidence 'metrics.json'
@@ -88,7 +95,7 @@ try {
     $metrics = Get-Content -LiteralPath $analysisPath -Raw | ConvertFrom-Json
     $routeText = Get-Content -LiteralPath $routeOut -Raw
     $result = [pscustomobject][ordered]@{
-        Channels = $Channels; RequestedRate = $Rate; RequestedEncoding = $formatLabel; ProbeEncoding = $formatEncoding
+        Render = $Render; Capture = $Capture; Channels = $Channels; RequestedRate = $Rate; RequestedEncoding = $formatLabel; ProbeEncoding = $formatEncoding
         ProbeCode = $measured.Code; RouteCode = $route.ExitCode
         FormatChannels = $formatChannels; FormatRate = $formatRate; NativeBitExactPass = Get-ProbeValue $probeText 'bitexact_pass'
         AnalyzerBitExact = $metrics.bitExact; AnalyzerMaxError = $metrics.maxAbsoluteError
@@ -111,14 +118,14 @@ try {
     Write-Host ("  samples: {0} mismatched (first at noise frame {1}), analyzer bit-exact {2}, max error {3}" -f `
         $result.MismatchedSamples, $result.FirstMismatchFrame, $metrics.bitExact, $metrics.maxAbsoluteError)
     Write-Host "  cableRoute=$($result.CableRoute)"
-    if ($verdict -ne 'PASS') { throw "Cable sample diagnostic failed for $Channels channels at $Rate Hz ($formatLabel). See result.json and metrics.json." }
+    if ($verdict -ne 'PASS') { throw "Cable sample diagnostic failed for Cable $Render to Cable $Capture, $Channels channels at $Rate Hz ($formatLabel). See result.json and metrics.json." }
 } catch { $failure = $_ } finally {
     if ($route) {
         try { if (-not $route.HasExited) { $route.Kill(); [void]$route.WaitForExit(5000) } } finally { $route.Dispose() }
     }
     Write-PairedTraceJson (Join-Path $evidence 'result.json') @{ Run = $run; Passed = (-not [bool]$failure); Error = [string]$failure
-        Channels = $Channels; Rate = $Rate; Seconds = $Seconds; Result = $result; Qualification = $false
-        Scope = "$formatLabel sample check: Cable A Input -> product cable route (control plane, CableRouteWorker; direct mapping when not stereo) -> Cable B Output at the requested shared mix format; diagnostic only, not VCAB-20/21 or A16 qualification" }
+        Render = $Render; Capture = $Capture; Channels = $Channels; Rate = $Rate; Seconds = $Seconds; Result = $result; Qualification = $false
+        Scope = "$formatLabel sample check: Cable $Render Input -> product cable route (control plane, CableRouteWorker; direct mapping when not stereo) -> Cable $Capture Output at the requested shared mix format; diagnostic only, not VCAB-20/21 or A16 qualification" }
     $zip = Join-Path $bundle "$run.zip"
     Compress-Archive -LiteralPath $evidence -DestinationPath $zip
     Copy-Item -LiteralPath $zip -Destination $peer

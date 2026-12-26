@@ -1,6 +1,8 @@
 <# Host-safe checks for the WP-09b sample analyzer and guarded VM runner.
    Does not open audio streams, inspect/install drivers, or start test tools. #>
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 does not load ZipFile until asked; the fixtures below need it.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 . (Join-Path $workspace 'tests\acceptance\m03-driver-vm-support.ps1')
 $root = Join-Path $workspace ('target\cable-quality-tests-' + [Guid]::NewGuid().ToString('N'))
@@ -56,7 +58,7 @@ $thdnText = Get-Content -LiteralPath $thdnRunner -Raw
 Assert ($thdnText.Contains("'cable-tone'") -and $thdnText.Contains("'tone',`$reference,`$captureWav")) 'THD+N runner captures and analyzes native tone WAVs'
 Assert ($thdnText -match '\$metrics\.pass' -and $thdnText -match 'Qualification=\$false') 'THD+N metric gates only a diagnostic result'
 $isolationText = Get-Content -LiteralPath $isolationRunner -Raw
-Assert ($isolationText -match '56 ordered float32 cable isolation pairs') 'matrix report labels its measured scope'
+Assert ($isolationText.Contains('$($Cables * ($Cables - 1)) ordered float32 cable isolation pairs') -and $isolationText -match '\[ValidateSet\(8, 16\)\]\[int\] \$Cables = 8') 'matrix report labels its measured scope (56 pairs at 8 cables, 240 at 16)'
 Assert ($isolationText -match 'restore-cable-count' -and $isolationText -match '\$originalCount') 'matrix restores the original cable count'
 Assert ($qualityText -match 'does not pass A16' -and $qualityText -match 'A16 remains incomplete') 'VM entry point cannot imply complete matrix coverage'
 $prepareText = Get-Content -LiteralPath $prepare -Raw

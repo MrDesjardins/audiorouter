@@ -8,6 +8,11 @@
     2. Driver Verifier, 2 x 30 min fuzz (d3v.ps1, silence limit 150 min).
     3. Tagged pool with 16 cables enabled for the time left (d3v.ps1).
   The STOP file in the results folder ends the run between steps.
+  -ContinueOnError (2026-12-26, 16-cable audio run) moves on to the next phase
+  when a phase finished with an 'error: ...' marker, so one failed audio check
+  does not end a long unattended run. A timeout, a silent guest or a failed
+  restart still ends the matrix. A phase that cannot finish before -Deadline
+  is not started.
 #>
 param(
     [string] $Bundle = 'rc-0.2.9-p12-r4',
@@ -20,7 +25,8 @@ param(
     [string] $Phases = 'install:30,cables:20,high:30,routes:20,rm-wasapi:15,reinstall:25,rm-route:15,reinstall:25,rm-none:15',
     [string] $OutName = 'matrix',
     # run-stage-a.ps1 arguments for the verifier block (2026-12-02: '-FuzzSeconds 1800 -FuzzCables 16').
-    [string] $VerifierExtra = '-FuzzSeconds 1800'
+    [string] $VerifierExtra = '-FuzzSeconds 1800',
+    [switch] $ContinueOnError
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -136,7 +142,9 @@ try {
             Start-Sleep 60
             foreach ($step in @($Phases -split ',' | ForEach-Object { , @(($_ -split ':')[0], [int](($_ -split ':')[1])) })) {
                 if (Stop-Requested) { Log 'stop requested'; break }
+                if ((Get-Date).AddMinutes($step[1]) -gt $deadlineAt) { Log "deadline: $($step[0]) ($($step[1]) min) would end after $deadlineAt; matrix stage ends"; break }
                 $r = Invoke-Phase $step[0] $step[1]
+                if ($r -like 'error*' -and $ContinueOnError) { Log "phase $($step[0]) failed ($r); continuing (-ContinueOnError)"; continue }
                 if ($r -ne 'ok') { Log "matrix stage ends at $($step[0]): $r"; break }
             }
         }

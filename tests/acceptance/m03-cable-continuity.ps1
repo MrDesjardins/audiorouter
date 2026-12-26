@@ -50,7 +50,7 @@ try { $null = Get-ProgressIntervals @($qpcLines[0], (New-ProgressLine 2000 3000 
 Assert $mixedFailed 'mixed QPC and nominal clock records fail attribution'
 
 # Orchestration with fake process boundaries.
-$body = $ast.Find({ param($node) $node -is [Management.Automation.Language.TryStatementAst] -and $node.Extent.Text.Contains('Cable continuity: 8 cables') }, $true)
+$body = $ast.Find({ param($node) $node -is [Management.Automation.Language.TryStatementAst] -and $node.Extent.Text.Contains('Cable continuity: $Cables cables') }, $true)
 $helpers = @($ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in @('Invoke-Helper','Get-Inventory','Get-EndpointIndex','Get-CableCount') }, $true))
 $pairsAst = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$pairs' }, $true)
 $sliceAst = $ast.Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$pairs' -and $node.Extent.Text.Contains('$RouteCount') }, $true)
@@ -59,7 +59,7 @@ $execution = [scriptblock]::Create($body.Extent.Text)
 
 function New-Inventory([int] $Cables) {
     $lines = @('render[0] name=Speakers (High Definition Audio Device) id=x')
-    $letters = @('A','B','C','D','E','F','G','H')
+    $letters = @('A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P')
     for ($index = 0; $index -lt $Cables; $index++) {
         $lines += "render[$($index + 1)] name=AudioRouter Cable $($letters[$index]) Input (AudioRouter Virtual Cable) id={r$index}"
         $lines += "capture[$($index + 1)] name=AudioRouter Cable $($letters[$index]) Output (AudioRouter Virtual Cable) id={c$index}"
@@ -75,11 +75,14 @@ function Test-Continuity([string] $Case) {
     $run = $Case; $Minutes = 1
     $probe = 'fake-probe'; $tone = 'fake-tone'; $helper = 'fake-helper'
     foreach ($definition in $helpers) { . ([scriptblock]::Create($definition.Extent.Text)) }
+    $Cables = if ($Case -like '16-*') { 16 } else { 8 }
+    $Direction = if ($Case -eq '16-reverse') { 'reverse' } else { 'forward' }
     . ([scriptblock]::Create($pairsAst.Extent.Text))
-    $RouteCount = if ($Case -eq 'two-routes') { 2 } else { 4 }
+    $RouteCount = if ($Case -eq 'two-routes') { 2 } elseif ($Cables -eq 16) { 8 } else { 4 }
     . ([scriptblock]::Create($sliceAst.Extent.Text))
     $routes = @{}; $probes = @{}; $results = @(); $failure = $null; $cablesBefore = $null; $restored = $null; $verdict = $null
-    $script:cables = if ($Case -eq 'already-8') { 8 } else { 2 }
+    $poolBefore = $null; $poolAfter = $null
+    $script:activeCables = if ($Case -eq 'already-8') { 8 } elseif ($Case -in '16-already', 'eight-with-16-active') { 16 } else { 2 }
     $script:helperCalls = @(); $script:tones = @(); $script:probeRuns = @(); $script:killed = 0
     $script:clock = 1000.0
     function Get-Seconds { $script:clock += 0.001; return $script:clock }
@@ -92,11 +95,11 @@ function Test-Continuity([string] $Case) {
             $script:helperCalls += $Arguments[2]
             Set-Content -LiteralPath $Stdout -Value 'helper'
             if ($Case -eq 'set-cables-failure' -and $Arguments[2] -eq '8') { return @{ Code = 1 } }
-            $script:cables = [int]$Arguments[2]
+            $script:activeCables = [int]$Arguments[2]
             return @{ Code = 0 }
         }
         Assert ($Executable -eq $probe -and $Arguments[0] -eq 'inventory') 'only inventory runs synchronously'
-        Set-Content -LiteralPath $Stdout -Value (New-Inventory $script:cables)
+        Set-Content -LiteralPath $Stdout -Value (New-Inventory $script:activeCables)
         return @{ Code = 0 }
     }
     function Start-Process {
@@ -147,12 +150,12 @@ function Test-Continuity([string] $Case) {
         Assert ($LiteralPath -eq $evidence) 'archive contains only this run'
         Set-Content -LiteralPath $DestinationPath -Value 'fake archive'
     }
-    . ([scriptblock]::Create($ast.Find({ param($node) $node -is [Management.Automation.Language.TryStatementAst] -and $node.Extent.Text.Contains('Cable continuity: 8 cables') }, $true).Extent.Text))
+    . ([scriptblock]::Create($ast.Find({ param($node) $node -is [Management.Automation.Language.TryStatementAst] -and $node.Extent.Text.Contains('Cable continuity: $Cables cables') }, $true).Extent.Text))
     Assert (Test-Path -LiteralPath (Join-Path $peer "$run.zip")) "$Case evidence copied"
     $saved = Read-PairedTraceJson (Join-Path $evidence 'result.json')
     Assert ($saved.Qualification -eq $false -and $saved.Scope -match 'deviation run') "$Case never claims qualification"
-    if ($Case -ne 'already-8') {
-        Assert ($script:helperCalls[0] -eq '8' -and $script:helperCalls[-1] -eq '2' -and $saved.CableCountRestored -eq $true) "$Case enables eight cables and restores two"
+    if ($Case -notin 'already-8', '16-already', 'eight-with-16-active') {
+        Assert ($script:helperCalls[0] -eq [string]$Cables -and $script:helperCalls[-1] -eq '2' -and $saved.CableCountRestored -eq $true) "$Case enables $Cables cables and restores two"
     }
     switch ($Case) {
         { $_ -in 'clean','vm-wide','unexplained','already-8' } {
@@ -181,9 +184,26 @@ function Test-Continuity([string] $Case) {
         'route-early-exit' { Assert ([bool]$failure -and [string]$failure -match 'C-to-D route exited' -and $script:probeRuns.Count -eq 0) 'a route that fails to start stops the run before any impulse' }
         'probe-hang' { Assert ([bool]$failure -and $script:killed -ge 1) 'a hung impulse train is killed' }
         'corrupted' { Assert ([bool]$failure -and [string]$failure -match 'corrupted') 'corrupted impulses fail the run' }
+        # 2026-12-26 owner request: every one of the 16 cables carries audio.
+        '16-forward' {
+            Assert (-not $failure -and $verdict -eq 'clean' -and $script:tones.Count -eq 8 -and $script:probeRuns.Count -eq 8) '16 cables: eight routes and eight impulse trains'
+            Assert ($script:tones[0] -match '"--render-bus" "cable-a"' -and $script:tones[0] -match '"--capture-bus" "cable-b"' -and $script:tones[7] -match '"--render-bus" "cable-o"' -and $script:tones[7] -match '"--capture-bus" "cable-p"') 'A->B ... O->P'
+            Assert ($script:probeRuns[0] -match '^cable-impulse 6000 1 2 raw=' -and $script:probeRuns[7] -match '^cable-impulse 6000 15 16 raw=') 'impulses play into A ... O Input and are read from B ... P Output'
+            Assert ($saved.Cables -eq 16 -and $saved.Direction -eq 'forward' -and @($saved.Pairs).Count -eq 8 -and $saved.Scope -match '^16 cables') 'result names 16 cables and the forward pairs'
+        }
+        '16-reverse' {
+            Assert (-not $failure -and $script:tones.Count -eq 8 -and $script:probeRuns.Count -eq 8) 'reverse: eight routes'
+            Assert ($script:tones[0] -match '"--render-bus" "cable-b"' -and $script:tones[0] -match '"--capture-bus" "cable-a"' -and $script:tones[7] -match '"--render-bus" "cable-p"' -and $script:tones[7] -match '"--capture-bus" "cable-o"') 'B->A ... P->O'
+            Assert ($script:probeRuns[0] -match '^cable-impulse 6000 2 1 raw=' -and $script:probeRuns[7] -match '^cable-impulse 6000 16 15 raw=') 'reverse uses the other endpoint of every cable'
+            Assert ($saved.Direction -eq 'reverse' -and @($saved.Pairs)[0] -eq 'B-to-A') 'result names the reverse pairs'
+        }
+        '16-already' { Assert (-not $failure -and $script:helperCalls.Count -eq 0 -and $script:tones.Count -eq 8 -and $null -eq $saved.CableCountRestored) '16 cables already: no helper call, eight routes' }
+        'eight-with-16-active' {
+            Assert (-not $failure -and $script:helperCalls.Count -eq 0 -and $script:tones.Count -eq 4 -and $script:tones[3] -match '"--capture-bus" "cable-h"') 'default 8-cable run with 16 active: unchanged (no count change, A->B ... G->H)'
+        }
     }
 }
-foreach ($case in @('clean','vm-wide','qpc-wide','lost-truncated','unexplained','already-8','two-routes','set-cables-failure','route-early-exit','probe-hang','corrupted')) { Test-Continuity $case }
+foreach ($case in @('clean','vm-wide','qpc-wide','lost-truncated','unexplained','already-8','two-routes','set-cables-failure','route-early-exit','probe-hang','corrupted','16-forward','16-reverse','16-already','eight-with-16-active')) { Test-Continuity $case }
 
 $probeBinary = Join-Path $workspace 'target\m00-probe-cable\m00-probe.exe'
 $imports = @(Assert-PortableVmTool $probeBinary)
