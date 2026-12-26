@@ -63,8 +63,8 @@ code, not run. **Suspected** = needs a test first.
 
 | ID | Finding | Status |
 | --- | --- | --- |
-| F1 | With two or more Mixers, the engine plays an input that is bypassed, or off when nothing else is on. `connected_mixers::compile` never checks the source's flags | Confirmed (engine) |
-| F1a | F1 may reach a live microphone. Play refuses such inputs, and a flag-only edit silences them, but `normalize_live_path_flags` (`control/src/status.rs`) runs only for `LiveEdit::FlagsOnly`. Bypass the mic, then move a slider: the mic may become audible while shown as bypassed | **Suspected, privacy, first task** |
+| F1 | With two or more Mixers, the engine plays an input that is bypassed, or off when nothing else is on. `connected_mixers::compile` never checks the source's flags | **Fixed in WP1** (engine, local commit; not pushed) |
+| F1a | F1 may reach a live microphone. Play refuses such inputs, and a flag-only edit silences them, but `normalize_live_path_flags` (`control/src/status.rs`) runs only for `LiveEdit::FlagsOnly`. Bypass the mic, then move a slider: the mic may become audible while shown as bypassed | **Reproduced and fixed in WP1** (control, local commit; not pushed). Test `every_edit_class_keeps_a_bypassed_or_off_microphone_silent_with_connected_mixers`: output 0.52 instead of 0.02 after the slider |
 | F2 | Same mic dry and processed into one Mixer: refused | Confirmed |
 | F3 | Processed mic to a Mixer plus the raw mic to a second output or a Recorder: refused | Confirmed |
 | F4 | Second output taken from the middle of a chain before a Mixer: refused | Confirmed |
@@ -107,6 +107,47 @@ Each package is one commit series, formatted and Clippy-clean.
 - Done when: the output is exactly zero in each case, for every source kind,
   through an exhaustive `NodeKind` match. If F1a does not reproduce, record
   that and keep the tests.
+
+#### WP1 progress (2026-12-26, worker, branch `fix/configuration-review`)
+
+Design. The engine gets one pass, `silence_inactive_sources` (`engine/src/lib.rs`),
+that zeroes the outgoing connection matrices of every off or bypassed source
+(`is_audio_source`, exhaustive). It runs in `compile_native_paths_with_plugins_and_audio`
+and `compile_mixer_fanout_session_with_plugins_and_audio`, after the steps that
+rebuild matrices. The source keeps its place in the compiled graph (same input
+IDs), so `replace_paths` still matches and turning it back on needs no restart.
+`compile_mixer_entry` and `compile_direct_entry` no longer refuse an off or
+bypassed source (a generator behind a chain also gets volume 0), and
+`compile_processor_chain` compiles a bypassed generator as a muted one. The
+`keeps_nothing` case of `prune_unfed_nodes` is untouched (processor-only API).
+In `control`, `prepare_live_native_paths` (extracted from
+`republish_running_native_graph`, which now calls it) normalizes input, output
+and Mixer flags for every `LiveEdit` class, not only `FlagsOnly`, on the
+unpruned saved session.
+
+Evidence.
+
+| Check | Result |
+| --- | --- |
+| New engine test `crates/engine/tests/inactive_sources.rs`, 4 tests: 9 source kinds x off/bypassed/both x 19 layouts (direct, fan-out, tool, one Mixer, connected Mixers, source into two Mixers, Input Switch both sides, switch beside a Mixer), exactly zero output, live source exactly 0.2, back on is heard, identity unchanged | **Failed before the fix** (367 failures over 280 compiled checks, many of them refusals; leaks of 0.5 into connected Mixers for every native source, bypassed generators refused). Passes after |
+| New control test `crates/control/src/live_silence_tests.rs`, 3 tests through `plan_graph` + `commit_graph` on a playing worker (silent captures, no device): bypass, off, slider, flag+slider, flag+connection, only input, back on | Base: **F1a reproduced**, connected Mixers, bypass then slider: output 0.52, expected 0.02, commit reports `applied`. One Mixer and direct: the commit reports `restartRequired`. After the engine fix alone: off mic then slider reports `restartRequired` (the worker's identity is pruned). After the control change: all pass |
+| `cargo test -p audiorouter-engine` | all suites ok |
+| `cargo test -p audiorouter-control` | 561 passed, 0 failed, 33 ignored |
+| `cargo test -p audiorouter-windows-audio --lib` | 172 passed, 4 ignored |
+| `cargo fmt --all -- --check` | clean |
+| `cargo clippy --workspace --all-targets --all-features -- -D warnings` | clean (`src-tauri` not run) |
+
+Left for WP4 (first Play). `prepare_native_path_worker` still refuses a bypassed
+input with "multi-input capture sources must be enabled and not bypassed", and
+the UI/REST bindings still list the input. Playing it silent without opening
+its microphone needs (1) a silent stand-in capture for an inactive input in
+that function, (2) a live un-bypass of an input that was never opened to ask
+for a restart (the worker would otherwise keep the stand-in and stay silent),
+and (3) the same in the UI's binding list. An off input that other inputs
+outlive is already dropped before binding, so its microphone is not opened.
+The single-chain compiler `compile_session...` and the legacy
+`compile_mixer_session` / `compile_fanout_session` still refuse a bypassed
+source (fail closed, not used by the multi-path worker).
 
 ### WP2 — A matrix that treats a refusal as a failure
 

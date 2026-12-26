@@ -263,109 +263,18 @@ impl ControlPlane {
                     ));
                 }
             }
-            // Hold-to-compare publishes the saved graph with a bypass overlay
-            // and has no committed previous session. The saved session is the
-            // right reuse base: a comparison changes no plugin identity or
-            // saved state. Without it a missing plugin worker made the
-            // preparation start every plugin in the chain. A failed save
-            // passes the graph that was playing so the restore does not depend
-            // on the save that could not apply.
-            let previous = previous.or(candidate);
-            let saved_reuse_base = self.saved_reuse_base(session_id, previous, live)?;
-            let previous = previous.or(saved_reuse_base.as_ref());
-            let mut session = match candidate {
-                Some(candidate) => {
-                    self.adapt_native_paths_session(self.with_comparison((*candidate).clone()))?
-                }
-                None if live == LiveEdit::FlagsOnly => self.adapt_native_paths_session(
-                    self.with_comparison(self.get_session(session_id)?.clone()),
-                )?,
-                None => self.native_paths_session(session_id)?,
-            };
-            if live == LiveEdit::FlagsOnly {
-                let worker = self
-                    .native_multi_input_worker
-                    .as_ref()
-                    .ok_or(ControlError::Internal("attached native worker missing"))?;
-                normalize_live_path_flags(
-                    &mut session,
-                    &worker.input_node_ids(),
-                    &worker.output_node_ids(),
-                );
-                session = audiorouter_engine::prune_inactive_upstream(&session).into_owned();
-            }
             let prepare_started = Instant::now();
-            let plugin_stages = if live == LiveEdit::FlagsOnly
-                && self.live_plugin_bridges_are_complete(session_id, &session)
-            {
-                let mut stages = crate::plugins::PluginStageSet::empty();
-                let guards = crate::plugins::plugin_unchanged_guards(&session);
-                for node in session
-                    .nodes
-                    .iter_mut()
-                    .filter(|node| audiorouter_engine::hosts_plugin_worker(node.kind))
-                {
-                    let live = match self.plugin_live_bridge(session_id, &node.id) {
-                        Ok(live) => live,
-                        Err(_) if !node.enabled => continue,
-                        Err(_) => return Err(ControlError::RestartRequired(
-                            "a plugin changed while the route was preparing; stop and press Play"
-                                .into(),
-                        )),
-                    };
-                    live.set_silence_if_unchanged(guards.contains(&node.id));
-                    let mut compiler_owns_flags = false;
-                    match live {
-                        crate::plugins::LivePluginBridge::Standard(bridge) => {
-                            stages.defer_reuse(
-                                node.id.clone(),
-                                bridge,
-                                Vec::new(),
-                                guards.contains(&node.id),
-                                node.enabled && !node.bypass,
-                            );
-                        }
-                        #[cfg(windows)]
-                        crate::plugins::LivePluginBridge::Sidechain(bridge) => {
-                            // Multi-bus bypass is compiled from the session
-                            // flags; the live flag list only drives the
-                            // ordinary bridge's processing switch.
-                            stages.stages.insert(node.id.clone(), bridge);
-                            compiler_owns_flags = true;
-                        }
-                    }
-                    if !compiler_owns_flags {
-                        node.enabled = true;
-                        node.bypass = false;
-                    }
-                }
-                stages
-            } else {
-                self.prepare_plugin_stages(
-                    &session,
-                    audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
-                    previous,
-                )?
-            };
-            let worker_generation = self
-                .native_multi_input_worker_generation
-                .unwrap_or(generation);
-            let media =
-                self.session_audio_media(&session, audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ)?;
-            let mut compiled = audiorouter_engine::compile_native_paths_with_plugins_and_audio(
-                &session,
-                RuntimeGeneration::new(worker_generation),
-                &plugin_stages.stages,
-                &media,
-            )
-            .map_err(|error| {
-                ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))
-            })?;
-            if let Some(handles) =
-                self.reusable_source_transports(&session, source_retention(live, previous))
-            {
-                compiled.retain_unchanged_source_transports(&handles);
-            }
+            let (worker_inputs, worker_outputs) =
+                (worker.input_node_ids(), worker.output_node_ids());
+            let (compiled, plugin_stages) = self.prepare_live_native_paths(
+                session_id,
+                generation,
+                live,
+                previous,
+                candidate,
+                &worker_inputs,
+                &worker_outputs,
+            )?;
             let prepare_micros = elapsed_micros(prepare_started);
             let swap_started = Instant::now();
             self.native_multi_input_worker
@@ -408,6 +317,135 @@ impl ControlPlane {
             return Ok(Some(("multi-input", timing)));
         }
         Ok(None)
+    }
+
+    /// The compiled paths a live publication swaps into the playing multi-path
+    /// worker, with the plugin stages they use. `worker_inputs` and
+    /// `worker_outputs` are the playing worker's source and output nodes: an
+    /// input or output the worker already opened keeps its place in the graph
+    /// even when the user turned it off or bypassed it, as silence, so the swap
+    /// matches the playing graph by identity and nothing is restarted.
+    #[cfg(windows)]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn prepare_live_native_paths(
+        &mut self,
+        session_id: &EntityId,
+        generation: u64,
+        live: LiveEdit,
+        previous: Option<&Session>,
+        candidate: Option<&Session>,
+        worker_inputs: &[EntityId],
+        worker_outputs: &[EntityId],
+    ) -> Result<
+        (
+            audiorouter_engine::CompiledPathSet,
+            crate::plugins::PluginStageSet,
+        ),
+        ControlError,
+    > {
+        // Hold-to-compare publishes the saved graph with a bypass overlay
+        // and has no committed previous session. The saved session is the
+        // right reuse base: a comparison changes no plugin identity or
+        // saved state. Without it a missing plugin worker made the
+        // preparation start every plugin in the chain. A failed save
+        // passes the graph that was playing so the restore does not depend
+        // on the save that could not apply.
+        let previous = previous.or(candidate);
+        let saved_reuse_base = self.saved_reuse_base(session_id, previous, live)?;
+        let previous = previous.or(saved_reuse_base.as_ref());
+        let mut session = match candidate {
+            Some(candidate) => {
+                self.adapt_native_paths_session(self.with_comparison((*candidate).clone()))?
+            }
+            None if live == LiveEdit::FlagsOnly => self.adapt_native_paths_session(
+                self.with_comparison(self.get_session(session_id)?.clone()),
+            )?,
+            // Not pruned yet: an input the worker already opened must reach
+            // the normalization below with its flags, whichever edit this is.
+            None => {
+                self.validate_endpoint_feedback(self.get_session(session_id)?)?;
+                self.adapt_native_paths_session(self.get_session(session_id)?.clone())?
+            }
+        };
+        // Every edit class: a slider or a connection edit saved while an input
+        // is off or bypassed must not play that input (F1a), and a disabled
+        // input the worker opened must keep its place so the swap still
+        // matches the playing graph.
+        normalize_live_path_flags(&mut session, worker_inputs, worker_outputs);
+        session = audiorouter_engine::prune_inactive_upstream(&session).into_owned();
+        let plugin_stages = if live == LiveEdit::FlagsOnly
+            && self.live_plugin_bridges_are_complete(session_id, &session)
+        {
+            let mut stages = crate::plugins::PluginStageSet::empty();
+            let guards = crate::plugins::plugin_unchanged_guards(&session);
+            for node in session
+                .nodes
+                .iter_mut()
+                .filter(|node| audiorouter_engine::hosts_plugin_worker(node.kind))
+            {
+                let live =
+                    match self.plugin_live_bridge(session_id, &node.id) {
+                        Ok(live) => live,
+                        Err(_) if !node.enabled => continue,
+                        Err(_) => return Err(ControlError::RestartRequired(
+                            "a plugin changed while the route was preparing; stop and press Play"
+                                .into(),
+                        )),
+                    };
+                live.set_silence_if_unchanged(guards.contains(&node.id));
+                let mut compiler_owns_flags = false;
+                match live {
+                    crate::plugins::LivePluginBridge::Standard(bridge) => {
+                        stages.defer_reuse(
+                            node.id.clone(),
+                            bridge,
+                            Vec::new(),
+                            guards.contains(&node.id),
+                            node.enabled && !node.bypass,
+                        );
+                    }
+                    #[cfg(windows)]
+                    crate::plugins::LivePluginBridge::Sidechain(bridge) => {
+                        // Multi-bus bypass is compiled from the session
+                        // flags; the live flag list only drives the
+                        // ordinary bridge's processing switch.
+                        stages.stages.insert(node.id.clone(), bridge);
+                        compiler_owns_flags = true;
+                    }
+                }
+                if !compiler_owns_flags {
+                    node.enabled = true;
+                    node.bypass = false;
+                }
+            }
+            stages
+        } else {
+            self.prepare_plugin_stages(
+                &session,
+                audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
+                previous,
+            )?
+        };
+        let worker_generation = self
+            .native_multi_input_worker_generation
+            .unwrap_or(generation);
+        let media =
+            self.session_audio_media(&session, audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ)?;
+        let mut compiled = audiorouter_engine::compile_native_paths_with_plugins_and_audio(
+            &session,
+            RuntimeGeneration::new(worker_generation),
+            &plugin_stages.stages,
+            &media,
+        )
+        .map_err(|error| {
+            ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))
+        })?;
+        if let Some(handles) =
+            self.reusable_source_transports(&session, source_retention(live, previous))
+        {
+            compiled.retain_unchanged_source_transports(&handles);
+        }
+        Ok((compiled, plugin_stages))
     }
 
     /// A saved change the playing multi-path route could not absorb (new
@@ -798,3 +836,7 @@ mod next_generation_tests {
 #[cfg(test)]
 #[path = "status_tests.rs"]
 mod tests;
+
+#[cfg(all(test, windows))]
+#[path = "live_silence_tests.rs"]
+mod live_silence_tests;
