@@ -1,8 +1,12 @@
 //! Layer (b): seeded random graphs, larger than layer (a) can enumerate.
 //!
-//! Up to 4 sources, 5 tools (any tool kind), 3 Mixers and 4 outputs, mono or
-//! stereo nodes, random Mixer volumes and random on/off/bypass flags. Wiring
-//! follows the UI rules in `ui/src/draft.ts` (`appendDraftConnection`): an
+//! Up to 4 sources, 8 middle nodes (at most 5 tools, 3 Mixers, 2 Input
+//! Switches, 2 Output Switches and 3 Recorders) and 4 outputs. Tools, Mixers,
+//! switches and Recorders may be mono or stereo, because the UI gives an
+//! inserted node the width of the port it follows (`draft.ts`
+//! `insertDraftMixer`, `insertDraftProcessor`). Mixer volumes include 0 %,
+//! connections may be disabled, either side of a switch may be used, and
+//! nodes may be off or bypassed. Wiring follows `appendDraftConnection`: an
 //! input takes one connection unless it is a Mixer's, fan-out is free, and a
 //! connection never closes a loop (here: it only reaches back to earlier
 //! nodes). A graph that `ui_buildable` rejects is discarded and redrawn.
@@ -11,22 +15,37 @@
 //! still fails in the same way (see [`shrink`]), as JSON. Replay one case with
 //! `fuzz::case_rng(seed, case)`.
 //!
-//! `AUDIOROUTER_FUZZ_SCALE` multiplies the number of cases (nightly).
+//! `AUDIOROUTER_FUZZ_SCALE` multiplies the number of cases (nightly), and
+//! `AUDIOROUTER_MATRIX_SEED=<number>` adds one more seed, printed in the
+//! summary, so a nightly run explores new graphs and can be replayed.
 use audiorouter_domain::{NodeKind, Session};
 
 use crate::fuzz::{self, Rng};
 use crate::graph::{
-    connect, describe, is_generator, new_session, node, role, set_flags, set_mixer_volume,
+    connect, describe, find, is_generator, new_session, node, role, set_flags, set_mixer_volume,
     sink_kinds, source_kinds, tool_kinds, ui_buildable, Role,
 };
 use crate::judge::{judge, matching_entries, Failure, Judgement};
 
 /// Fixed seeds; each runs `CASES` cases.
-const SEEDS: [u64; 3] = [0x00C0_FFEE, 0x0A0D_10FE, 0x5EED_0003];
-const CASES: usize = 400;
+pub const SEEDS: [u64; 3] = [0x00C0_FFEE, 0x0A0D_10FE, 0x5EED_0003];
+pub const CASES: usize = 400;
 
 const GAINS_DB: [f64; 4] = [-6.0206, -3.0103, 2.0, -9.5424];
-const VOLUMES: [f64; 4] = [25.0, 50.0, 75.0, 100.0];
+const VOLUMES: [f64; 5] = [0.0, 25.0, 50.0, 75.0, 100.0];
+
+/// The seeds of this run: the fixed ones, and the nightly one if set.
+pub fn seeds() -> Vec<u64> {
+    let mut all = SEEDS.to_vec();
+    if let Some(extra) = std::env::var("AUDIOROUTER_MATRIX_SEED")
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok())
+    {
+        println!("configuration matrix: extra seed {extra} (AUDIOROUTER_MATRIX_SEED)");
+        all.push(extra);
+    }
+    all
+}
 
 /// One random session. `clean` redraws until no known gap applies, so every
 /// graph must play.
@@ -52,7 +71,6 @@ fn draw(rng: &mut Rng) -> Session {
     let middle = rng.range(0, 8);
     let sinks = rng.range(1, 4);
     let mut nodes = Vec::new();
-    let mut mixers = 0;
     for index in 0..sources {
         let kind = if rng.one_in(6) {
             *rng.pick(&source_kinds())
@@ -62,37 +80,43 @@ fn draw(rng: &mut Rng) -> Session {
         let source_width = if is_generator(kind) { 2 } else { width(rng) };
         nodes.push(node(&format!("s{index}"), kind, source_width));
     }
-    let mut tools = 0;
+    let (mut tools, mut mixers, mut input_switches, mut output_switches, mut recorders) =
+        (0, 0, 0, 0, 0);
     for index in 0..middle {
-        // At most three Mixers and five tools.
-        let want_mixer = mixers < 3 && rng.one_in(3);
-        if want_mixer || tools >= 5 {
-            if mixers >= 3 {
-                continue;
+        let kind = match rng.below(12) {
+            0..=2 if mixers < 3 => {
+                mixers += 1;
+                NodeKind::Mixer
             }
-            nodes.push(node(&format!("m{mixers}"), NodeKind::Mixer, 2));
-            mixers += 1;
-        } else {
-            let kind = if rng.one_in(2) {
-                NodeKind::Gain
-            } else {
-                *rng.pick(&tool_kinds())
-            };
-            // Only a plugin card is mono (see `ui_buildable`).
-            let tool_width = if kind == NodeKind::Plugin {
-                width(rng)
-            } else {
-                2
-            };
-            let mut created = node(&format!("t{index}"), kind, tool_width);
-            if kind == NodeKind::Gain {
-                created
-                    .parameters
-                    .insert("gainDb".into(), serde_json::json!(*rng.pick(&GAINS_DB)));
+            3 if input_switches < 2 => {
+                input_switches += 1;
+                NodeKind::InputSwitch
             }
-            nodes.push(created);
-            tools += 1;
+            4 if output_switches < 2 => {
+                output_switches += 1;
+                NodeKind::OutputSwitch
+            }
+            5 | 6 if recorders < 3 => {
+                recorders += 1;
+                NodeKind::Recorder
+            }
+            _ if tools < 5 => {
+                tools += 1;
+                if rng.one_in(2) {
+                    NodeKind::Gain
+                } else {
+                    *rng.pick(&tool_kinds())
+                }
+            }
+            _ => continue,
+        };
+        let mut created = node(&format!("t{index}"), kind, width(rng));
+        if kind == NodeKind::Gain {
+            created
+                .parameters
+                .insert("gainDb".into(), serde_json::json!(*rng.pick(&GAINS_DB)));
         }
+        nodes.push(created);
     }
     let first_sink = nodes.len();
     for index in 0..sinks {
@@ -114,10 +138,10 @@ fn draw(rng: &mut Rng) -> Session {
         if earlier.is_empty() || rng.one_in(12) {
             continue;
         }
-        let count = if kinds[position] == NodeKind::Mixer {
-            rng.range(1, earlier.len().min(4))
-        } else {
-            1
+        let count = match kinds[position] {
+            NodeKind::Mixer => rng.range(1, earlier.len().min(4)),
+            NodeKind::InputSwitch => rng.range(1, earlier.len().min(2)),
+            _ => 1,
         };
         let mut chosen: Vec<usize> = Vec::new();
         while chosen.len() < count {
@@ -126,8 +150,22 @@ fn draw(rng: &mut Rng) -> Session {
                 chosen.push(candidate);
             }
         }
-        for from in chosen {
-            connect(&mut session, &ids[from], &ids[position]);
+        let first_side = rng.one_in(2);
+        for (order, from) in chosen.into_iter().enumerate() {
+            // An Output Switch feeds from one side or the other.
+            let origin = if kinds[from] == NodeKind::OutputSwitch {
+                format!("{}.{}", ids[from], if rng.one_in(2) { "a" } else { "b" })
+            } else {
+                ids[from].clone()
+            };
+            // An Input Switch takes one connection a side.
+            let target = if kinds[position] == NodeKind::InputSwitch {
+                let a = (order == 0) == first_side;
+                format!("{}.{}", ids[position], if a { "a" } else { "b" })
+            } else {
+                ids[position].clone()
+            };
+            connect(&mut session, &origin, &target);
             if kinds[position] == NodeKind::Mixer {
                 set_mixer_volume(
                     &mut session,
@@ -136,6 +174,14 @@ fn draw(rng: &mut Rng) -> Session {
                     *rng.pick(&VOLUMES),
                 );
             }
+        }
+        if kinds[position] == NodeKind::InputSwitch && rng.one_in(2) {
+            find_mut_selected(&mut session, &ids[position]);
+        }
+    }
+    for edge in &mut session.edges {
+        if rng.one_in(15) {
+            edge.enabled = false;
         }
     }
     for id in &ids {
@@ -148,59 +194,118 @@ fn draw(rng: &mut Rng) -> Session {
     session
 }
 
-/// The smallest session, found by removing nodes and connections and turning
-/// flags back on, that still fails in the way `class` names.
-pub fn shrink(mut session: Session, class: &str) -> Session {
-    let still_fails = |candidate: &Session| {
-        ui_buildable(candidate)
-            && matches!(judge(candidate), Judgement::Failed(f) if f.class() == class)
-    };
-    loop {
-        let mut smaller = None;
-        for index in 0..session.nodes.len() {
+/// Selects side b of a switch (the UI saves `"selected": "b"`).
+fn find_mut_selected(session: &mut Session, id: &str) {
+    crate::graph::find_mut(session, id)
+        .parameters
+        .insert("selected".into(), serde_json::json!("b"));
+}
+
+/// Every smaller session reachable in one step: a node removed with its
+/// connections, a tool removed with its feed joined to its consumers (a
+/// contracted chain), a connection removed, a flag turned back on, a kind
+/// reset to Gain, a width reset to stereo, a matrix reset to the default.
+fn steps(session: &Session) -> Vec<Session> {
+    let mut found = Vec::new();
+    for index in 0..session.nodes.len() {
+        let mut candidate = session.clone();
+        let id = candidate.nodes.remove(index).id;
+        candidate
+            .edges
+            .retain(|edge| edge.source_node != id && edge.destination_node != id);
+        found.push(candidate);
+    }
+    // Contract: remove a one-in one-out node and join its neighbours.
+    for node in &session.nodes {
+        if !matches!(role(node.kind), Role::Tool | Role::Recorder) {
+            continue;
+        }
+        let id = node.id.clone();
+        let incoming: Vec<_> = session
+            .edges
+            .iter()
+            .filter(|e| e.destination_node == id)
+            .collect();
+        let outgoing: Vec<_> = session
+            .edges
+            .iter()
+            .filter(|e| e.source_node == id)
+            .collect();
+        if let [feed] = incoming.as_slice() {
             let mut candidate = session.clone();
-            let id = candidate.nodes.remove(index).id;
             candidate
                 .edges
-                .retain(|edge| edge.source_node != id && edge.destination_node != id);
-            if still_fails(&candidate) {
-                smaller = Some(candidate);
-                break;
+                .retain(|e| e.source_node != id && e.destination_node != id);
+            candidate.nodes.retain(|n| n.id != id);
+            for out in &outgoing {
+                let from = format!("{}.{}", feed.source_node.as_str(), feed.source_port);
+                let to = format!("{}.{}", out.destination_node.as_str(), out.destination_port);
+                connect(&mut candidate, &from, &to);
             }
+            found.push(candidate);
         }
-        if smaller.is_none() {
-            for index in 0..session.edges.len() {
-                let mut candidate = session.clone();
-                candidate.edges.remove(index);
-                if still_fails(&candidate) {
-                    smaller = Some(candidate);
-                    break;
-                }
+    }
+    for index in 0..session.edges.len() {
+        let mut candidate = session.clone();
+        candidate.edges.remove(index);
+        found.push(candidate);
+    }
+    for node in &session.nodes {
+        if !node.enabled || node.bypass {
+            let mut candidate = session.clone();
+            set_flags(&mut candidate, node.id.as_str(), true, false);
+            found.push(candidate);
+        }
+        if matches!(role(node.kind), Role::Tool) && node.kind != NodeKind::Gain {
+            let mut candidate = session.clone();
+            let id = node.id.as_str().to_owned();
+            let reset = crate::graph::node(&id, NodeKind::Gain, node.ports[0].channels);
+            *crate::graph::find_mut(&mut candidate, &id) = reset;
+            found.push(candidate);
+        }
+        if node.ports.iter().any(|port| port.channels == 1)
+            && !matches!(role(node.kind), Role::Source | Role::Sink)
+        {
+            let mut candidate = session.clone();
+            let id = node.id.as_str().to_owned();
+            for port in &mut crate::graph::find_mut(&mut candidate, &id).ports {
+                port.channels = 2;
             }
+            found.push(candidate);
         }
-        if smaller.is_none() {
-            for index in 0..session.nodes.len() {
-                if session.nodes[index].enabled && !session.nodes[index].bypass {
-                    continue;
-                }
-                let mut candidate = session.clone();
-                let id = candidate.nodes[index].id.as_str().to_owned();
-                set_flags(&mut candidate, &id, true, false);
-                if still_fails(&candidate) {
-                    smaller = Some(candidate);
-                    break;
-                }
+    }
+    found
+}
+
+/// The smallest session, found by taking [`steps`] while the failure keeps
+/// the same signature (class, and the entry, fault or run it names).
+pub fn shrink(mut session: Session, signature: &str) -> Session {
+    let still_fails = |candidate: &Session| {
+        ui_buildable(candidate)
+            && matches!(judge(candidate), Judgement::Failed(f) if f.signature() == signature)
+    };
+    loop {
+        let size = |s: &Session| s.nodes.len() * 4 + s.edges.len();
+        let next = steps(&session)
+            .into_iter()
+            .find(|candidate| size(candidate) <= size(&session) && still_fails(candidate));
+        match next {
+            Some(smaller) if size(&smaller) < size(&session) || differs(&smaller, &session) => {
+                session = smaller;
             }
-        }
-        match smaller {
-            Some(next) => session = next,
-            None => return session,
+            _ => return session,
         }
     }
 }
 
+/// Whether a same-size candidate is a real simplification (a flag, kind or
+/// width reset) rather than the same session again.
+fn differs(a: &Session, b: &Session) -> bool {
+    serde_json::to_string(a).ok() != serde_json::to_string(b).ok()
+}
+
 fn report(seed: u64, case: usize, session: Session, failure: &Failure) -> ! {
-    let small = shrink(session, failure.class());
+    let small = shrink(session, &failure.signature());
     panic!(
         "configuration matrix (random) failed: {failure:?}\nseed {seed:#x} case {case}\nsmallest session: {}\n{}",
         describe(&small),
@@ -208,14 +313,25 @@ fn report(seed: u64, case: usize, session: Session, failure: &Failure) -> ! {
     );
 }
 
-fn run_seed(seed: u64, clean: bool) -> (usize, usize) {
-    let (mut played, mut refused) = (0, 0);
+/// What a batch of random graphs did.
+#[derive(Debug, Default)]
+pub struct Batch {
+    pub played: usize,
+    pub refused: usize,
+    pub quirks: usize,
+}
+
+fn run_seed(seed: u64, clean: bool) -> Batch {
+    let mut batch = Batch::default();
     for case in 0..fuzz::iterations(CASES) {
         let mut rng = fuzz::case_rng(seed, case);
         let session = random_session(&mut rng, clean);
         match judge(&session) {
-            Judgement::Played { .. } => played += 1,
-            Judgement::Refused { .. } if !clean => refused += 1,
+            Judgement::Played { quirks, .. } => {
+                batch.played += 1;
+                batch.quirks += usize::from(!quirks.is_empty());
+            }
+            Judgement::Refused { .. } if !clean => batch.refused += 1,
             Judgement::Refused { entries, .. } => {
                 panic!(
                     "a clean graph was refused ({entries:?}): {}",
@@ -225,32 +341,52 @@ fn run_seed(seed: u64, clean: bool) -> (usize, usize) {
             Judgement::Failed(failure) => report(seed, case, session, &failure),
         }
     }
-    (played, refused)
+    batch
 }
+
+/// The graphs of the default seeds, played and refused, so a test can assert
+/// them and a plan can quote them.
+pub const ANY_PLAYED: usize = 402;
+pub const ANY_REFUSED: usize = 798;
+pub const CLEAN_PLAYED: usize = SEEDS.len() * CASES;
 
 /// Any buildable graph: it plays right, or a named gap explains the refusal.
 #[test]
 fn random_graphs_play_right_or_hit_a_known_gap() {
-    let (mut played, mut refused) = (0, 0);
-    for seed in SEEDS {
-        let (p, r) = run_seed(seed, false);
-        played += p;
-        refused += r;
+    let mut total = Batch::default();
+    let all = seeds();
+    for seed in &all {
+        let batch = run_seed(*seed, false);
+        total.played += batch.played;
+        total.refused += batch.refused;
+        total.quirks += batch.quirks;
     }
-    println!("layer b (any): {played} played, {refused} refused with a known gap");
+    println!(
+        "layer b (any): {} played ({} of them with a known wrong-audio quirk), {} refused with a known gap",
+        total.played, total.quirks, total.refused
+    );
     assert!(
-        played > 0 && refused > 0,
+        total.played > 0 && total.refused > 0,
         "a layer that never plays or never refuses tests nothing"
     );
+    if all.len() == SEEDS.len() && fuzz::iterations(CASES) == CASES {
+        assert_eq!(
+            (total.played, total.refused),
+            (ANY_PLAYED, ANY_REFUSED),
+            "layer b (any) counts changed: update the constants and the plan"
+        );
+    }
 }
 
 /// Graphs no gap matches: every one must play, and play right.
 #[test]
 fn random_graphs_no_gap_matches_all_play() {
     let mut played = 0;
-    for seed in SEEDS {
-        played += run_seed(seed, true).0;
+    let all = seeds();
+    for seed in &all {
+        played += run_seed(*seed, true).played;
     }
     println!("layer b (clean): {played} played");
-    assert_eq!(played, SEEDS.len() * fuzz::iterations(CASES));
+    assert_eq!(played, all.len() * fuzz::iterations(CASES));
+    let _ = (find, &CLEAN_PLAYED);
 }

@@ -15,7 +15,7 @@
 //! * A graph where nothing was judged fails.
 use std::collections::{BTreeMap, BTreeSet};
 
-use audiorouter_domain::Session;
+use audiorouter_domain::{NodeKind, Session};
 
 use crate::gaps::{allowed_kinds, entry_for, ENTRIES};
 use crate::graph::{find, is_generator, port_width, role, Role};
@@ -199,7 +199,7 @@ fn play_and_check(session: &Session) -> Play {
         for node in session
             .nodes
             .iter()
-            .filter(|n| role(n.kind) == Role::Source && !is_generator(n.kind) && n.enabled)
+            .filter(|n| role(n.kind) == Role::Source && n.kind != NodeKind::TestSignal && n.enabled)
         {
             let id = node.id.as_str();
             let constant_drive = drive_only(session, id, Signal::Constant);
@@ -296,6 +296,21 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
     let analysis = analyse(session);
     let entries = matching_entries(session);
     match play_and_check(session) {
+        // F26: a known failure while processing, on the path that has it.
+        Play::Failed(Failure::Processing(_))
+            if analysis
+                .components
+                .iter()
+                .any(|reasons| reasons.contains(&Reason::RecorderWidthMismatch)) =>
+        {
+            (
+                Judgement::Refused {
+                    entries,
+                    counts: Counts::default(),
+                },
+                None,
+            )
+        }
         Play::Failed(failure) => (Judgement::Failed(failure), None),
         Play::Played {
             counts,

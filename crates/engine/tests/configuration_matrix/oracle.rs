@@ -56,8 +56,9 @@ pub struct Rules {
     pub switch_inactive_silent: bool,
     /// W2 (Q2): a bypassed Recorder still records its input.
     pub recorder_bypass_records: bool,
-    /// W3 (Q5, F24): a Mixer declared mono keeps the left and right it gets.
-    pub mono_mixer_keeps_stereo: bool,
+    /// W5 (F29): in a path with two or more Mixers or switches, an input that
+    /// is off or bypassed still sounds when a Recorder follows it directly.
+    pub recorder_leaks_inactive_source: bool,
     /// W4 (Q1, single-chain compiler only): an off or bypassed Input or Output
     /// Switch passes whichever side is connected, not the selected one.
     pub input_switch_inactive_any_side: bool,
@@ -71,8 +72,8 @@ pub const QUIRKS: &[(&str, &str)] = &[
     ),
     ("W2", "a bypassed Recorder keeps recording (Q2: it stops)"),
     (
-        "W3",
-        "a Mixer declared mono keeps left and right (Q5: it mixes down by 0.5L + 0.5R)",
+        "W5",
+        "an off or bypassed input still sounds through a Recorder placed straight after it, with two or more Mixers or switches on the path (privacy)",
     ),
     (
         "W4",
@@ -85,8 +86,8 @@ impl Rules {
     pub const SPEC: Rules = Rules {
         switch_inactive_silent: false,
         recorder_bypass_records: false,
-        mono_mixer_keeps_stereo: false,
         input_switch_inactive_any_side: false,
+        recorder_leaks_inactive_source: false,
     };
 
     /// The quirk of the single-chain compiler.
@@ -118,9 +119,9 @@ impl Rules {
                 },
             ),
             (
-                "W3",
+                "W5",
                 Rules {
-                    mono_mixer_keeps_stereo: true,
+                    recorder_leaks_inactive_source: true,
                     ..Rules::SPEC
                 },
             ),
@@ -131,9 +132,10 @@ impl Rules {
         Rules {
             switch_inactive_silent: self.switch_inactive_silent || other.switch_inactive_silent,
             recorder_bypass_records: self.recorder_bypass_records || other.recorder_bypass_records,
-            mono_mixer_keeps_stereo: self.mono_mixer_keeps_stereo || other.mono_mixer_keeps_stereo,
             input_switch_inactive_any_side: self.input_switch_inactive_any_side
                 || other.input_switch_inactive_any_side,
+            recorder_leaks_inactive_source: self.recorder_leaks_inactive_source
+                || other.recorder_leaks_inactive_source,
         }
     }
 }
@@ -405,6 +407,12 @@ impl<'a> Model<'a> {
         let target = find(self.session, node);
         let width = width_of(target, port);
         let mut total = Sig::silent(width, self.columns.len());
+        // F24: a tool or Mixer declared narrower than what feeds it sometimes
+        // keeps the channels it gets and sometimes mixes down, depending on
+        // what follows it (the engine makes a chain one width, `harmonize_chain_widths`).
+        // Its rows are not predicted; the zero columns and the energy are
+        // still held, and `layer_f` pins the minimal examples exactly.
+        let unpredictable = matches!(role(target.kind), Role::Tool | Role::Mixer);
         let edges: Vec<Edge> = edges_into(self.session, node, port)
             .into_iter()
             .filter(|edge| edge.enabled)
@@ -412,13 +420,21 @@ impl<'a> Model<'a> {
             .collect();
         for edge in edges {
             let upstream = self.output(edge.source_node.as_str(), &edge.source_port);
-            let mapped = map_through(&upstream, &edge.matrix, width);
+            let mapped = if unpredictable && upstream.rows.len() > width {
+                opaque(&map_through(&upstream, &edge.matrix, width, false))
+            } else {
+                map_through(&upstream, &edge.matrix, width, false)
+            };
             // A Mixer scales each connection by its own volume.
             let mapped = if target.kind == NodeKind::Mixer {
                 mapped.scaled(mixer_volume(target, &edge.source_node))
             } else {
                 mapped
             };
+            if mapped.rows.len() > total.rows.len() {
+                let columns = self.columns.len();
+                total.rows.resize(mapped.rows.len(), vec![Coef::Zero; columns]);
+            }
             total.add(&mapped);
         }
         total
@@ -504,23 +520,7 @@ impl<'a> Model<'a> {
                 } else {
                     match behaviour(&node) {
                         Behaviour::Scale(factor) => dry.scaled(factor),
-                        Behaviour::Opaque => Sig {
-                            rows: dry
-                                .rows
-                                .iter()
-                                .map(|row| {
-                                    row.iter()
-                                        .map(|c| {
-                                            if c.is_zero() {
-                                                Coef::Zero
-                                            } else {
-                                                Coef::Unknown
-                                            }
-                                        })
-                                        .collect()
-                                })
-                                .collect(),
-                        },
+                        Behaviour::Opaque => opaque(&dry),
                     }
                 }
             }
@@ -536,7 +536,35 @@ impl<'a> Model<'a> {
             Role::Recorder => {
                 // A Recorder sits in the chain: it passes audio on whether or
                 // not it records (WP1: an off Recorder must not mute the mic).
-                self.input(node_id, "in")
+                let mut through = self.input(node_id, "in");
+                // W5: with two or more Mixers or switches on the path, it
+                // also brings back an off or bypassed input that feeds it.
+                if self.rules.recorder_leaks_inactive_source
+                    && convergence_nodes_in_path(self.session, node_id) >= 2
+                {
+                    let edges: Vec<Edge> = edges_into(self.session, node_id, "in")
+                        .into_iter()
+                        .filter(|edge| edge.enabled)
+                        .cloned()
+                        .collect();
+                    for edge in edges {
+                        let source = find(self.session, edge.source_node.as_str());
+                        // A bypassed input stays in the path; an off one stays
+                        // only when nothing is enabled and the session is kept whole.
+                        let nothing_on = kept_nodes(self.session).len() == self.session.nodes.len()
+                            && !self.session.nodes.iter().any(|n| role(n.kind) == Role::Source && n.enabled);
+                        if role(source.kind) == Role::Source
+                            && (source.bypass || (!source.enabled && nothing_on))
+                        {
+                            let mut copy = self.session.clone();
+                            set_active(&mut copy, source.id.as_str());
+                            let revived = Model::new(&copy, Rules::SPEC)
+                                .output(source.id.as_str(), &edge.source_port);
+                            through.add(&map_through(&revived, &edge.matrix, width_of(&node, "in"), false));
+                        }
+                    }
+                }
+                through
             }
             Role::InputSwitch => {
                 // Q1: off or bypassed, a switch still passes the selected side
@@ -568,9 +596,64 @@ impl<'a> Model<'a> {
     }
 }
 
-/// How many Mixers and Input Switches the path of node `id` holds: the nodes
-/// joined to it by enabled connections, in either direction.
+/// Turns a node on and takes its bypass off.
+fn set_active(session: &mut Session, id: &str) {
+    let node = session
+        .nodes
+        .iter_mut()
+        .find(|node| node.id.as_str() == id)
+        .expect("a node to revive");
+    node.enabled = true;
+    node.bypass = false;
+}
+
+/// The same signal with every contribution unpredictable (zero stays zero).
+fn opaque(sig: &Sig) -> Sig {
+    Sig {
+        rows: sig
+            .rows
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .map(|c| if c.is_zero() { Coef::Zero } else { Coef::Unknown })
+                    .collect()
+            })
+            .collect(),
+    }
+}
+
+/// The nodes the engine keeps: those an enabled input reaches over enabled
+/// connections (a bypassed input stays, it is only silenced). When no input
+/// is enabled at all, nothing would remain, so it keeps the session whole.
+fn kept_nodes(session: &Session) -> Vec<String> {
+    let mut kept: Vec<String> = session
+        .nodes
+        .iter()
+        .filter(|node| role(node.kind) == Role::Source && node.enabled)
+        .map(|node| node.id.as_str().to_owned())
+        .collect();
+    if kept.is_empty() {
+        return session.nodes.iter().map(|n| n.id.as_str().to_owned()).collect();
+    }
+    let mut next = 0;
+    while next < kept.len() {
+        let current = kept[next].clone();
+        next += 1;
+        for edge in session.edges.iter().filter(|e| e.enabled) {
+            if edge.source_node.as_str() == current
+                && !kept.iter().any(|k| k == edge.destination_node.as_str())
+            {
+                kept.push(edge.destination_node.as_str().to_owned());
+            }
+        }
+    }
+    kept
+}
+
+/// How many Mixers and Input Switches the path of node `id` holds: the kept
+/// nodes joined to it by enabled connections, in either direction.
 fn convergence_nodes_in_path(session: &Session, id: &str) -> usize {
+    let kept = kept_nodes(session);
     let mut seen = vec![id.to_owned()];
     let mut next = 0;
     while next < seen.len() {
@@ -584,7 +667,7 @@ fn convergence_nodes_in_path(session: &Session, id: &str) -> usize {
             } else {
                 continue;
             };
-            if !seen.iter().any(|known| known == other) {
+            if kept.iter().any(|k| k == other) && !seen.iter().any(|known| known == other) {
                 seen.push(other.to_owned());
             }
         }
@@ -613,8 +696,17 @@ fn selected_side(node: &Node) -> &'static str {
 /// `matrix` is destination-major: row `d` holds the weight of each source
 /// channel in destination channel `d` (domain validation: "destination ×
 /// source").
-fn map_through(source: &Sig, matrix: &[f32], destination_width: usize) -> Sig {
+fn map_through(source: &Sig, matrix: &[f32], destination_width: usize, tolerant: bool) -> Sig {
     let source_width = source.rows.len();
+    let fallback;
+    let matrix = if tolerant && matrix.len() != source_width * destination_width {
+        // W3: the signal is wider than the port it left; the connection's
+        // saved matrix no longer fits, and the default one stands in.
+        fallback = crate::graph::default_matrix(source_width, destination_width);
+        &fallback[..]
+    } else {
+        matrix
+    };
     assert_eq!(
         matrix.len(),
         source_width * destination_width,

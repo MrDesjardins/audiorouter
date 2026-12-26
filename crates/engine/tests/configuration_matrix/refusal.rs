@@ -61,8 +61,19 @@ pub enum Reason {
     /// A Recorder with something after it, on the single-Mixer path.
     RecorderInChain,
     /// F23: with no Mixer or switch, a generator (Test Signal, Audio File,
-    /// Soundboard, Instrument) reaches a Plugin card narrower than itself.
+    /// Soundboard, Instrument) reaches a tool (a Plugin card, or any tool
+    /// inserted after a mono device) narrower than itself.
     GeneratorIntoNarrowPlugin,
+    /// F28: on a path with one Mixer or Input Switch, an Output Switch sits in
+    /// front of one of its inputs.
+    OutputSwitchBeforeMixer,
+    /// F27: an Output Switch with nothing connected to either side, on a path
+    /// that has other work to do.
+    DanglingOutputSwitch,
+    /// F26: with two or more Mixers or switches on the path, a Recorder with
+    /// something after it whose width is not the width of what feeds it. Compiles, then fails while
+    /// processing ("ShapeMismatch").
+    RecorderWidthMismatch,
     /// F21: nothing in the session can sound, and a connection leaves an active
     /// Mixer or switch that nothing feeds.
     StartsAtUnfedNode,
@@ -323,6 +334,12 @@ pub fn analyse(session: &Session) -> Analysis {
             })
             .count();
         inputs += sources;
+        if members.iter().any(|member| {
+            member.kind == audiorouter_domain::NodeKind::OutputSwitch
+                && consumers(session, member.id.as_str()).is_empty()
+        }) {
+            found.insert(Reason::DanglingOutputSwitch);
+        }
         let sinks = members
             .iter()
             .filter(|member| is_sink(member) && member.enabled)
@@ -341,6 +358,20 @@ pub fn analyse(session: &Session) -> Analysis {
             }
             if sinks == 0 {
                 found.insert(Reason::NoEnabledOutput);
+            }
+            for recorder in members.iter().filter(|m| {
+                role(m.kind) == Role::Recorder && !consumers(session, m.id.as_str()).is_empty()
+            }) {
+                let width = recorder.ports.iter().map(|p| p.channels).max().unwrap_or(0);
+                if feeds(session, recorder.id.as_str()).iter().any(|edge| {
+                    node(session, edge.source_node.as_str())
+                        .ports
+                        .iter()
+                        .find(|port| port.name == edge.source_port)
+                        .is_some_and(|port| port.channels != width)
+                }) {
+                    found.insert(Reason::RecorderWidthMismatch);
+                }
             }
             // The general compiler takes every node nothing feeds as a source
             // and refuses one that is not an input kind. Pruning removes such
@@ -452,6 +483,20 @@ fn single_convergence(
                     });
                     break;
                 }
+                // F28: an Output Switch in front of the Mixer is refused.
+                if role(up.kind) == Role::OutputSwitch {
+                    found.insert(Reason::OutputSwitchBeforeMixer);
+                    // What feeds the switch is part of the same refusal, not a tap.
+                    let mut above = feeds(session, &current);
+                    while let Some(edge) = above.first() {
+                        let upper = edge.source_node.as_str().to_owned();
+                        if !visited.insert(upper.clone()) {
+                            break;
+                        }
+                        above = feeds(session, &upper);
+                    }
+                    break;
+                }
                 if role(up.kind) != Role::Tool {
                     break;
                 }
@@ -509,7 +554,7 @@ fn single_convergence(
                     Role::Mixer | Role::InputSwitch => continue,
                     _ => {}
                 }
-                if destination.kind == audiorouter_domain::NodeKind::Plugin
+                if role(destination.kind) == Role::Tool
                     && destination.ports.iter().any(|port| port.channels < width)
                 {
                     found.insert(Reason::GeneratorIntoNarrowPlugin);
@@ -539,7 +584,11 @@ fn single_convergence(
                     sink_count += 1;
                 }
                 // A Recorder ends the branch: what follows it is not visited.
-                if !consumers(session, id).is_empty() {
+                if consumers(session, id).iter().any(|edge| {
+                    let after = node(session, edge.destination_node.as_str());
+                    // An output that is off is left out; an off tool is not.
+                    after.enabled || role(after.kind) != Role::Sink
+                }) {
                     found.insert(Reason::RecorderInChain);
                 }
             }
@@ -563,7 +612,13 @@ fn single_convergence(
             .first()
             .map_or(0, |start| consumers(session, start).len())
     };
-    if first_hop == 0 || (region.is_empty() && sink_count == 0 && first_hop > 0) {
+    let output_in_region = region
+        .iter()
+        .any(|id| matches!(role(node(session, id).kind), Role::Sink | Role::Recorder));
+    if first_hop == 0
+        || (region.is_empty() && sink_count == 0 && first_hop > 0)
+        || !output_in_region
+    {
         found.insert(Reason::NoOutput);
     }
     if sink_count > MAX_PER_PATH {
@@ -604,7 +659,7 @@ fn single_convergence(
             }
             // An origin that feeds the chain from outside it, such as the input
             // of an Output Switch one side of which goes into the Mixer.
-            None if role(member.kind) == Role::Source => {
+            None if role(node(session, &up).kind) == Role::Source => {
                 found.insert(Reason::TapFromOrigin);
             }
             // Any other shape has no name, so a refusal that depends on it is

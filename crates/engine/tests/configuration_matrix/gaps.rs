@@ -53,8 +53,8 @@ pub fn build(
 }
 
 use NodeKind::{
-    Gain, InputSwitch, Meter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out, Plugin, Recorder,
-    Soundboard,
+    Gain, InputSwitch, Meter, Mixer, OutputSwitch, PhysicalInput as Mic, PhysicalOutput as Out,
+    Plugin, Recorder, Soundboard,
 };
 
 pub const ENTRIES: &[Entry] = &[
@@ -255,6 +255,60 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
+        id: "F26",
+        reason: Reason::RecorderWidthMismatch,
+        standing: Standing::Gap,
+        summary: "two or more Mixers or switches on the path, and a Recorder whose width is not the width of what feeds it: the route starts, then every block fails (ShapeMismatch)",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 1),
+                node("r", Recorder, 2),
+                node("m", Mixer, 2),
+                node("n", Mixer, 2),
+                node("o", Out, 2),
+            ]);
+            connect(&mut session, "s", "r");
+            connect(&mut session, "r", "m");
+            connect(&mut session, "m", "n");
+            connect(&mut session, "n", "o");
+            session
+        },
+    },
+    Entry {
+        id: "F27",
+        reason: Reason::DanglingOutputSwitch,
+        standing: Standing::Gap,
+        summary: "an Output Switch with nothing connected to either side, beside a route that plays",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("o", Out, 2),
+                node("x", OutputSwitch, 2),
+            ]);
+            connect(&mut session, "s", "o");
+            connect(&mut session, "s", "x");
+            session
+        },
+    },
+    Entry {
+        id: "F28",
+        reason: Reason::OutputSwitchBeforeMixer,
+        standing: Standing::Gap,
+        summary: "an Output Switch in front of a Mixer's input (input, Output Switch, Mixer, output)",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("x", OutputSwitch, 2),
+                node("m", Mixer, 2),
+                node("o", Out, 2),
+            ]);
+            connect(&mut session, "s", "x");
+            connect(&mut session, "x.a", "m");
+            connect(&mut session, "m", "o");
+            session
+        },
+    },
+    Entry {
         id: "I1",
         reason: Reason::NoOutputAlone,
         standing: Standing::Intended,
@@ -289,7 +343,11 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
         | Reason::NoOutput
         | Reason::NoEnabledOutput
         | Reason::RecorderInChain
+        | Reason::DanglingOutputSwitch
+        | Reason::OutputSwitchBeforeMixer
         | Reason::GeneratorIntoNarrowPlugin => &["UnsupportedPath", "UnsupportedTopology"],
+        // Compiles; fails while the audio runs.
+        Reason::RecorderWidthMismatch => &["Process"],
     }
 }
 
@@ -311,6 +369,9 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::RecorderInChain => "F19",
         Reason::StartsAtUnfedNode => "F21",
         Reason::GeneratorIntoNarrowPlugin => "F23",
+        Reason::RecorderWidthMismatch => "F26",
+        Reason::DanglingOutputSwitch => "F27",
+        Reason::OutputSwitchBeforeMixer => "F28",
         Reason::NoOutputAlone => "I1",
         Reason::NothingConnected => "I2",
         Reason::NoOutput => unreachable!("resolved into F6 or I1 by refusal::analyse"),
