@@ -192,7 +192,7 @@ impl ControlPlane {
             ));
         }
         // A new worker plays the saved graph: no refused save is pending for it.
-        self.silenced_kept_graphs.remove(&session_id);
+        self.note_playing_graph(&session_id);
         worker.set_privacy_muted(self.worker_mute_for(&session_id));
         let worker = audiorouter_windows_audio::NativeAudioWorker::Endpoint(worker);
         if self.native_endpoint_worker.is_none() {
@@ -227,7 +227,7 @@ impl ControlPlane {
             ));
         }
         // A new worker plays the saved graph: no refused save is pending for it.
-        self.silenced_kept_graphs.remove(&session_id);
+        self.note_playing_graph(&session_id);
         worker.set_privacy_muted(self.privacy_muted);
         self.native_multi_input_worker = Some(audio_thread::MultiInputWorkerHandle::attach(
             &self.audio_thread_shared,
@@ -868,7 +868,7 @@ impl ControlPlane {
             ));
         }
         // A new worker plays the saved graph: no refused save is pending for it.
-        self.silenced_kept_graphs.remove(&session_id);
+        self.note_playing_graph(&session_id);
         worker.set_privacy_muted(self.worker_mute_for(&session_id));
         self.native_duplex_worker = Some(worker);
         self.native_duplex_worker_session = Some(session_id);
@@ -926,7 +926,7 @@ impl ControlPlane {
             binding, render, bridge,
         );
         // A new worker plays the saved graph: no refused save is pending for it.
-        self.silenced_kept_graphs.remove(&session_id);
+        self.note_playing_graph(&session_id);
         worker.set_privacy_muted(self.worker_mute_for(&session_id));
         self.native_render_source_worker = Some(worker);
         self.native_render_source_worker_session = Some(session_id);

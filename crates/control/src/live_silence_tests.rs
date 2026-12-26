@@ -175,6 +175,9 @@ fn mic_mut(session: &mut Session) -> &mut Node {
 #[derive(Default)]
 struct LevelTap {
     peaks: [AtomicU32; 2],
+    /// Highest sample level since the last reset, as `f32` bits (levels are
+    /// never negative, so the bits order like the values).
+    highest: AtomicU32,
     blocks: AtomicU64,
 }
 
@@ -185,6 +188,7 @@ impl AudioTap for LevelTap {
                 samples.iter().fold(0.0_f32, |m, v| m.max(v.abs()))
             });
             peak.store(level.to_bits(), Ordering::Relaxed);
+            self.highest.fetch_max(level.to_bits(), Ordering::Relaxed);
         }
         self.blocks.fetch_add(1, Ordering::Relaxed);
     }
@@ -302,6 +306,34 @@ impl Playing {
         self.commit_session(candidate)
     }
 
+    /// Start watching for a leak: forget the highest level any output has had.
+    fn reset_highest(&self) {
+        for (_, tap) in &self.taps {
+            tap.highest.store(0, Ordering::Relaxed);
+        }
+    }
+
+    /// The highest sample level `output` has carried since `reset_highest`
+    /// (every commit resets it first), in any block, not only the latest.
+    fn highest_since_reset(&self, output: &str) -> f32 {
+        let (_, tap) = self
+            .taps
+            .iter()
+            .find(|(id, _)| id.as_str() == output)
+            .unwrap_or_else(|| panic!("no output {output}"));
+        f32::from_bits(tap.highest.load(Ordering::Relaxed))
+    }
+
+    /// The goal is silence from the save onward, so no block since the save may
+    /// have carried more than `limit`, not only the last one.
+    fn assert_never_above(&self, step: &str, output: &str, limit: f32) {
+        let highest = self.highest_since_reset(output);
+        assert!(
+            highest <= limit + 1e-4,
+            "{step}: {output} carried {highest} at some point since the save, above {limit}"
+        );
+    }
+
     /// One request through `ControlPlane::dispatch`, as a client sends it.
     fn rpc(&mut self, method: &str, params: Value) -> Value {
         let response = self.plane.dispatch(JsonRpcRequest {
@@ -318,6 +350,7 @@ impl Playing {
 
     /// Save a whole candidate through `graph.plan` and `graph.commit`.
     fn commit_session(&mut self, candidate: Session) -> String {
+        self.reset_highest();
         let revision = self.saved().revision;
         let plan = self.rpc(
             "graph.plan",
@@ -339,6 +372,7 @@ impl Playing {
     /// One small edit through a single-flag method (`nodes.set`), the path a
     /// switch in the window or a script takes.
     fn set_flag(&mut self, node: &str, flag: &str, value: bool) -> String {
+        self.reset_highest();
         self.commits += 1;
         let result = self.rpc(
             "nodes.set",
@@ -911,6 +945,7 @@ fn a_refused_save_still_silences_the_microphone_it_bypassed() {
         "the playing worker must stay attached"
     );
     assert_level("kept graph", &playing.heard(), GAME_LEVEL);
+    playing.assert_never_above("kept graph", "out", GAME_LEVEL);
     let warning = playing.warning();
     assert_eq!(
         warning,
@@ -936,12 +971,14 @@ fn a_hold_to_compare_restore_does_not_bring_back_a_microphone_a_refused_save_byp
     assert_eq!(state, "restartRequired");
     assert_level("save refused", &playing.heard(), GAME_LEVEL);
     // The service pass that restores the graph that was playing.
+    playing.reset_highest();
     playing.plane.expire_comparison(std::time::Instant::now());
     assert!(
         playing.plane.comparison.is_empty(),
         "the restore must have run, or this test proves nothing"
     );
     assert_level("restore published", &playing.heard(), GAME_LEVEL);
+    playing.assert_never_above("restore published", "out", GAME_LEVEL);
 }
 
 /// M2: a save that bypasses the microphone and changes its spatial mode, which
@@ -978,6 +1015,7 @@ fn refused_saves_keep_silencing_what_the_saved_graph_silences() {
     });
     assert_eq!(state, "restartRequired");
     assert_level("first refused save", &playing.heard(), GAME_LEVEL);
+    playing.assert_never_above("first refused save", "out", GAME_LEVEL);
     // Refused save 2: another change the worker cannot take; the microphone is
     // still bypassed in the saved graph.
     let state = playing.commit(|s| {
@@ -994,6 +1032,7 @@ fn refused_saves_keep_silencing_what_the_saved_graph_silences() {
     });
     assert_eq!(state, "restartRequired");
     assert_level("second refused save", &playing.heard(), GAME_LEVEL);
+    playing.assert_never_above("second refused save", "out", GAME_LEVEL);
     // Refused save 3: the microphone is turned back on in the saved graph, so
     // the old graph that still carries it plays it at its exact level again.
     let state = playing.commit(|s| mic_mut(s).bypass = false);
@@ -1015,6 +1054,7 @@ fn an_input_a_refused_save_removes_or_disconnects_is_silent_in_the_kept_graph() 
     });
     assert_eq!(state, "restartRequired");
     assert_level("game removed", &playing.heard(), MIC_LEVEL);
+    playing.assert_never_above("game removed", "out", MIC_LEVEL);
     // Disconnected: the node stays, nothing leaves it.
     let mut playing = Playing::new(connected_mixers());
     let state = playing.commit(|s| {
@@ -1023,6 +1063,7 @@ fn an_input_a_refused_save_removes_or_disconnects_is_silent_in_the_kept_graph() 
     });
     assert_eq!(state, "restartRequired");
     assert_level("game disconnected", &playing.heard(), MIC_LEVEL);
+    playing.assert_never_above("game disconnected", "out", MIC_LEVEL);
 }
 
 /// Saved versions and undo save through the same plan and commit, so a restore
@@ -1203,27 +1244,50 @@ fn every_source_kind_is_silent_on_the_running_worker_when_off_or_bypassed() {
     );
 }
 
-/// A worker with one input has no per-input gate. A refused save that silences
-/// its input holds it quiet as a whole, apart from the user's privacy mute:
-/// neither state clears the other, and the reported status stays the user's.
-#[test]
-fn a_refused_save_holds_a_one_input_worker_quiet_apart_from_the_privacy_mute() {
+/// A plane with a saved session and the record of the graph a worker plays
+/// (what attaching a worker writes). Saves go through `graph.plan` and
+/// `graph.commit` with nothing running, so they publish nothing, exactly as a
+/// refused save leaves the worker's graph alone.
+fn plane_playing(session: Session) -> (ControlPlane, EntityId) {
     let mut plane = ControlPlane::default();
-    let previous = connected_mixers();
-    plane.insert_session(previous.clone()).unwrap();
-    let id = previous.id.clone();
-    let mut saved = previous.clone();
-    mic_mut(&mut saved).bypass = true;
+    let id = session.id.clone();
+    plane.insert_session(session).unwrap();
+    plane.note_playing_graph(&id);
+    (plane, id)
+}
 
+fn save_without_publishing(
+    plane: &mut ControlPlane,
+    id: &EntityId,
+    edit: impl FnOnce(&mut Session),
+) {
+    let mut candidate = plane.get_session(id).unwrap().clone();
+    edit(&mut candidate);
+    let revision = candidate.revision;
+    let plan = plane.plan_graph(id, revision, candidate).unwrap();
+    plane
+        .commit_graph(&plan, revision, &format!("save-{revision}"))
+        .unwrap();
+}
+
+/// A worker with one input has no per-input gate. While the graph it plays
+/// carries a source the saved graph silences, it is held quiet as a whole,
+/// apart from the user's privacy mute: neither state clears the other, and the
+/// reported status stays the user's. The state follows the saved graph at once,
+/// before any publication outcome, so a failed or refused publish cannot leave
+/// the input live.
+#[test]
+fn a_one_input_worker_is_held_quiet_apart_from_the_privacy_mute() {
+    let (mut plane, id) = plane_playing(connected_mixers());
     assert!(!plane.worker_mute_for(&id));
-    assert_eq!(
-        plane.note_kept_graph(&id, Some(&previous), &saved),
-        vec!["mic".to_owned()]
+    save_without_publishing(&mut plane, &id, |s| mic_mut(s).bypass = true);
+    assert!(
+        plane.worker_mute_for(&id),
+        "held quiet from the save, before any publish"
     );
-    assert!(plane.worker_mute_for(&id), "held quiet by the refused save");
     assert!(!plane.privacy_muted, "the user's mute is not set by it");
 
-    // The user mutes and unmutes: the refused save still holds the worker.
+    // The user mutes and unmutes: the saved graph still holds the worker.
     let toggle = |plane: &mut ControlPlane, muted: bool, key: &str| {
         plane
             .dispatch(JsonRpcRequest {
@@ -1239,15 +1303,25 @@ fn a_refused_save_holds_a_one_input_worker_quiet_apart_from_the_privacy_mute() {
     assert!(plane.worker_mute_for(&id));
     assert_eq!(toggle(&mut plane, false, "off")["muted"], json!(false));
     assert!(!plane.privacy_muted);
-    assert!(plane.worker_mute_for(&id), "still held by the refused save");
+    assert!(plane.worker_mute_for(&id), "still held by the saved graph");
 
-    // A second refused save, with nothing new to silence, keeps the hold.
-    assert!(plane.note_kept_graph(&id, Some(&saved), &saved).is_empty());
+    // Several refused saves in a row keep the same answer.
+    save_without_publishing(&mut plane, &id, |s| set_gain_db(s, -6.0));
+    save_without_publishing(&mut plane, &id, |s| set_gain_db(s, -12.0));
     assert!(plane.worker_mute_for(&id));
+    assert_eq!(
+        plane
+            .silenced_in_playing_graph(&id)
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect::<Vec<_>>(),
+        vec!["mic".to_owned()]
+    );
 
-    // The saved graph plays: the hold goes, and the user's mute is untouched.
+    // A publish is confirmed: the worker plays the saved graph, which no
+    // longer carries the microphone, so nothing is held. The user's mute stays.
     assert_eq!(toggle(&mut plane, true, "on-again")["muted"], json!(true));
-    plane.clear_kept_graph(&id);
+    plane.note_playing_graph(&id);
     assert!(plane.privacy_muted);
     assert!(plane.worker_mute_for(&id), "the user's mute still holds");
     assert_eq!(
@@ -1255,6 +1329,45 @@ fn a_refused_save_holds_a_one_input_worker_quiet_apart_from_the_privacy_mute() {
         json!(false)
     );
     assert!(!plane.worker_mute_for(&id));
+}
+
+/// The playing graph is what the worker carries, not what the last save was.
+/// A source added in one refused save and bypassed in the next never played, so
+/// it must not mute the worker's active microphone; a microphone turned back on
+/// in a refused save is carried by the playing graph and must not stay muted.
+#[test]
+fn refused_saves_are_compared_with_the_playing_graph_not_the_last_save() {
+    let (mut plane, id) = plane_playing(connected_mixers());
+    // Save 1: a new input, on. Save 2: the new input is bypassed.
+    save_without_publishing(&mut plane, &id, |s| {
+        let mut extra = node("extra", NodeKind::PhysicalInput);
+        extra.bypass = false;
+        s.nodes.push(extra);
+        s.edges.push(Edge {
+            id: EntityId::new("extra->m1"),
+            source_node: EntityId::new("extra"),
+            source_port: "out".into(),
+            destination_node: EntityId::new("m1"),
+            destination_port: "in".into(),
+            matrix: vec![1.0, 0.0, 0.0, 1.0],
+            enabled: true,
+        });
+    });
+    save_without_publishing(&mut plane, &id, |s| node_mut(s, "extra").bypass = true);
+    assert!(
+        !plane.worker_mute_for(&id),
+        "a source that never played cannot silence the worker"
+    );
+    assert!(plane.silenced_in_playing_graph(&id).is_empty());
+
+    // The microphone is bypassed, then turned back on, both refused.
+    save_without_publishing(&mut plane, &id, |s| mic_mut(s).bypass = true);
+    assert!(plane.worker_mute_for(&id));
+    save_without_publishing(&mut plane, &id, |s| mic_mut(s).bypass = false);
+    assert!(
+        !plane.worker_mute_for(&id),
+        "the playing graph carries the microphone and the saved graph wants it"
+    );
 }
 
 /// A save that adds an input the worker never opened, bypassed. It cannot be
@@ -1368,13 +1481,13 @@ fn the_commit_warning_names_every_silenced_input_and_what_waits() {
     assert_eq!(state, "restartRequired");
     assert_eq!(
         playing.warning(),
-        "Some changes wait. \"mic\" and \"game\" are silent now. Play will not start with \"mic\" and \"game\" off or bypassed. Turn them back on or remove them to apply the rest."
+        "Some changes wait. \"game\" and \"mic\" are silent now. Play will not start with \"game\" and \"mic\" off or bypassed. Turn them back on or remove them to apply the rest."
     );
     // Nothing plays after the route stops: no message about a playing route.
     let mut idle = ControlPlane::default();
     idle.insert_session(connected_mixers()).unwrap();
     assert_eq!(
-        idle.kept_graph_warning(&EntityId::new("connected-mixers"), &["mic".to_owned()]),
+        idle.kept_graph_warning(&EntityId::new("connected-mixers")),
         None
     );
 }
@@ -1402,6 +1515,7 @@ fn a_hold_restore_is_checked_against_the_graph_it_republishes() {
         "the route keeps playing ({state})"
     );
     assert_level("save refused", &playing.heard(), GAME_LEVEL);
+    playing.reset_highest();
     playing.plane.expire_comparison(std::time::Instant::now());
     assert!(
         playing.plane.comparison.is_empty(),

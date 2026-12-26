@@ -553,7 +553,7 @@ impl ControlPlane {
             ));
         }
         // A new route plays the saved graph: no refused save is pending for it.
-        self.silenced_kept_graphs.remove(session_id);
+        self.note_playing_graph(session_id);
         let started = self.open_cable_route(session_id, session, generation);
         match &started {
             // Privacy mute is a latch; a new route starts in its state.
@@ -926,7 +926,7 @@ impl ControlPlane {
         let Some(mut previous) = self.cable_route.take() else {
             return false;
         };
-        self.silenced_kept_graphs.remove(&session_id);
+        self.note_playing_graph(&session_id);
         match self.open_cable_route(&session_id, &session, generation) {
             Ok(()) => {
                 if let Some(route) = self.cable_route.as_mut() {

@@ -148,7 +148,7 @@ graph put the microphone back.
 | M4 | A Duck keyed on an off or bypassed mic, and telemetry, followed the raw level (the meter observed before gains and matrices) | The mute clears the staged source block before any graph code; a generator is cleared inside its own stage, with its transport still running; the meter and Duck key read silence | engine `input_mute` (9 tests: exact zero on every output and both channels, drained and delivered unchanged, survives `replace_paths`, tail ends at once on a chain and on an output branch, generator audio/meter/key, Duck keyed on a muted input stays open, a muted file keeps playing) and `inactive_sources` (Duck and sidechain layouts) |
 | Stale key | A Duck keyed on a node the pruned graph lacks followed the last level an earlier graph left in the shared registry (flat 0.10 for ~100 ms) | `drop_keys_of_pruned_nodes` in the path compiler | engine `a_duck_keyed_on_a_pruned_input_does_not_read_a_level_left_by_another_graph` (0.10 without the fix, 0.31 with it) |
 | Never opened | A bypassed input or output the worker never opened blocked the rest of a save (restart) | `normalize_live_path_flags` treats it as off (pruned), generators included | control `a_bypassed_input_the_worker_never_opened_does_not_block_the_rest_of_the_save`, `graph::tests::a_bypassed_input_or_output_the_worker_never_opened_is_treated_as_off` |
-| Warnings | "Stop and Play" promised while Play refuses the input; a plugin warning overwritten; wrong grammar for several names; messages about a route that does not play | `input_silence::kept_graph_message`, `add_to_warning`, `kept_graph_warning` (only when a worker is attached to the session). A silenced input is stated, not alarmed; what waits and what to do are said. Example: "Some changes wait. "mic" is silent now. Play will not start with "mic" off or bypassed. Turn it back on or remove it to apply the rest." | `input_silence::tests`, control `the_commit_warning_names_every_silenced_input_and_what_waits`, `a_refused_save_still_silences_the_microphone_it_bypassed` |
+| Warnings | "Stop and Play" promised while Play refuses the input; a plugin warning overwritten; wrong grammar for several names; messages about a route that does not play; a whole-route mute described as one input | `input_silence::kept_graph_message`, `add_to_warning`, `kept_graph_warning` (only when a worker is attached to the session; a multi-input worker names only its own inputs, a one-input worker says the whole route is silent). A silenced input is stated, not alarmed; what waits and what to do are said. Example: "Some changes wait. "mic" is silent now. Play will not start with "mic" off or bypassed. Turn it back on or remove it to apply the rest." | `input_silence::tests`, control `the_commit_warning_names_every_silenced_input_and_what_waits`, `a_refused_save_still_silences_the_microphone_it_bypassed` |
 
 What guarantees the silence now, in order of authority: (1) a per-input mute in
 `RealtimeMixerFanout` (`set_input_muted_by_node`), applied where the input's
@@ -169,10 +169,10 @@ Worker kinds. `-` marks what was not run.
 | Worker | Silence of an input the save silences | Verified by |
 | --- | --- | --- |
 | Multi-input worker (`NativeMultiInputWorker`; REST/MCP/UI default) | Per-input mute from the saved session | Real worker graph, `ControlPlane::dispatch`, constant-level captures and an output tap (all control tests above) |
-| Endpoint worker, primary and secondary, process loopback | Effective privacy mute = the user's mute OR a latch set when a refused save silences an input the playing graph carries; sticky across refused saves, cleared by a publish or a new attach. The reported privacy status stays the user's | Decision tests only (`a_refused_save_holds_a_one_input_worker_quiet_apart_from_the_privacy_mute`); no endpoint worker without a device - not run |
-| Render-source worker, duplex worker | Same latch through `set_privacy_muted` | Same - not run on the worker |
-| Cable route (`cable_route.worker`, always refuses live edits) | Same latch through `set_cable_route_privacy_muted`; a worker that cannot be muted stops the route (fail closed) | Needs the driver - not run |
-| Single-chain worker with a microphone and a Test Signal | The whole worker is held quiet (the mic and the tone share one stream) | Decision tests only - not run |
+| Endpoint worker, primary and secondary, process loopback | Effective privacy mute = the user's mute OR the graph the worker plays carries a source the saved graph silences. The playing graph is recorded per session (`playing_sources`: set when a worker attaches and when a publish is confirmed `applied`/`restarted`, never by a refused save), so the state is derived from the saved graph at once, before any publish outcome, and any number of refused saves compare with the same graph. The reported privacy status stays the user's | Decision tests (`a_one_input_worker_is_held_quiet_apart_from_the_privacy_mute`, `refused_saves_are_compared_with_the_playing_graph_not_the_last_save`); no endpoint worker without a device - not run on the worker |
+| Render-source worker, duplex worker | Same, through `set_privacy_muted` | Same - not run on the worker |
+| Cable route (`cable_route.worker`, always refuses live edits) | Same, through `set_cable_route_privacy_muted`. `set_privacy_muted` returns no error on any worker kind, so no mute can fail and nothing here stops a route: the "stop the route if a worker cannot be muted" fallback is not implemented because no worker reports that it cannot | Needs the driver - not run |
+| Single-chain worker with a microphone and a Test Signal | The whole worker is held quiet while either source is silent in the saved graph (they share one stream); the commit says "The whole route is silent now, because ... off or bypassed" | Message unit-tested; the worker is not run |
 
 Generators (Test Signal, Audio File, Soundboard, Instrument) use the same mute,
 cleared inside the generator's stage; `silence_inputs_in_kept_graph` and the
@@ -187,10 +187,10 @@ Evidence.
 | Check | Result |
 | --- | --- |
 | New engine test `crates/engine/tests/inactive_sources.rs`, 5 tests (the fifth runs the single-chain compiler, and fails without `bypassed_sources_as_off`: "single chain PhysicalInput Bypassed: refused (UnsupportedTopology)"): 9 source kinds x off/bypassed/both x 19 layouts (direct, fan-out, tool, one Mixer, connected Mixers, source into two Mixers, Input Switch both sides, switch beside a Mixer), exactly zero output, live source exactly 0.2, back on is heard, identity unchanged | **Failed before the fix** (367 failures over 280 compiled checks, many of them refusals; leaks of 0.5 into connected Mixers for every native source, bypassed generators refused). Passes after |
-| New control tests `crates/control/src/live_silence_tests.rs` (20) and `input_silence::tests` (5), through `ControlPlane::dispatch` (`graph.plan`, `graph.commit`, `nodes.set`, `nodes.compare`) on a playing worker with constant-level captures; the output is heard from a tap on the worker's own graph, not from a second compile | Base (first review): **F1a reproduced**, bypass then slider: output 0.52, expected 0.02. After the review round: all pass; with the mutes disabled 6 refused-save/hold tests fail, with only the sync after the outcome disabled 8 fail |
-| Revert proofs (each fix undone alone, then restored) | C1 engine: 30 of 315 checks fail; C1 control: 0.35 instead of 0; M2 check: restore never publishes; mutes disabled: 6 control tests fail; staging clear off: 5 engine layout checks and 3 `input_mute` tests fail; chain clear off: tail test; output-branch clear off: branch-tail test; generator-stage clear off: generator test; unprepared-bypass off: 2 tests; stale key: 0.10 instead of 0.31 |
+| New control tests `crates/control/src/live_silence_tests.rs` (21) and `input_silence::tests` (5), through `ControlPlane::dispatch` (`graph.plan`, `graph.commit`, `nodes.set`, `nodes.compare`) on a playing worker with constant-level captures; the output is heard from a tap on the worker's own graph, not from a second compile | Base (first review): **F1a reproduced**, bypass then slider: output 0.52, expected 0.02. After the review round: all pass; with the mutes disabled 6 refused-save/hold tests fail, with only the sync after the outcome disabled 8 fail |
+| Revert proofs (each fix undone alone, then restored) | C1 engine: 30 of 315 checks fail; C1 control: 0.35 instead of 0; M2 check: restore never publishes; mutes disabled: 6 control tests fail; only the mute before the publish (`commit_graph_scoped`) removed: 3 refused-save tests fail because the real worker is pumped during the commit and the output carries 0.7 for a few quanta (`assert_never_above`, a running maximum since the save); staging clear off: 5 engine layout checks and 3 `input_mute` tests fail; chain clear off: tail test; output-branch clear off: branch-tail test; generator-stage clear off: generator test; unprepared-bypass off: 2 tests; stale key: 0.10 instead of 0.31 |
 | `cargo test -p audiorouter-engine` (final run after the last commit) | lib 191 passed 1 ignored; bounded_fuzz 5; cable_route 5; deterministic_audio 33; inactive_sources 6; input_mute 9; planar_kernels 7; source_combinations 7; tool_combinations 6; tool_routes 8; voice_changer 6; 0 failed |
-| `cargo test -p audiorouter-control` | 584 passed, 0 failed, 33 ignored |
+| `cargo test -p audiorouter-control` | 585 passed, 0 failed, 33 ignored |
 | `cargo test -p audiorouter-windows-audio --lib` | 172 passed, 4 ignored |
 | `cargo fmt --all -- --check` and `--manifest-path src-tauri/Cargo.toml` | clean |
 | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | clean (`src-tauri` not run) |
@@ -199,9 +199,18 @@ Not verified in the review round, and left open:
 
 - The one-input workers (endpoint, render-source, duplex, cable route) are
   covered by decision tests, not by a running worker: none can be built
-  without a device or the driver. The cable route's "stop the route when it
-  cannot be muted" is not implemented beyond the latch; a worker that cannot be
-  muted is still reported through its existing refusal of live edits.
+  without a device or the driver. A "stop the route when a worker cannot be
+  muted" fallback does not exist: no worker's `set_privacy_muted` can report a
+  failure.
+- Two calls in `republish_running_native_graph` (`mute_silent_inputs` before
+  the build, `sync_silent_inputs` after the swap) have no test that fails
+  without them: the commit-level calls and the mute surviving `replace_paths`
+  already cover every sequence tested (removing both republish calls left all
+  20 tests passing). The attach-time sync has no revert proof either. M1 is
+  proven by disabling the mutes entirely (6 tests fail), not by those calls.
+- The fixes were edited with Python scripts in several places, against the
+  brief's request to use the Edit/Write tools; the diffs were reviewed and the
+  suites rerun after each.
 - Recording while saving was not driven (needs a recorder tap in the harness).
   A Recorder sink is a branch of the mixer, so it receives the muted (silent)
   block; `inactive_sources` covers a Recorder sink layout.

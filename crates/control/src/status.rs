@@ -504,7 +504,8 @@ impl ControlPlane {
     /// that is bypassed, or the only input and off.
     #[cfg(windows)]
     pub(crate) fn inactive_inputs_held(&self, session_id: &EntityId) -> Vec<String> {
-        self.store
+        let mut names: Vec<String> = self
+            .store
             .session(session_id)
             .map(|saved| {
                 audiorouter_engine::prune_inactive_upstream(saved)
@@ -517,7 +518,10 @@ impl ControlPlane {
                     .map(|node| node.name.clone())
                     .collect()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // The same order as the names of the silenced inputs in one message.
+        names.sort();
+        names
     }
 
     /// Whether the saved graph still holds an input that Play would refuse.

@@ -505,10 +505,12 @@ pub struct ControlPlane {
     /// reuse its plugins or compare against the saved session as if they
     /// matched; a full preparation is attempted first.
     live_graph_stale: std::collections::HashSet<EntityId>,
-    /// Sessions whose last save could not be applied live and silences an input
-    /// the graph still playing carries. Their one-input workers stay muted
-    /// (with the user's privacy mute kept separate) until the route restarts.
-    silenced_kept_graphs: std::collections::HashSet<EntityId>,
+    /// The sources (ID and name) the graph each session's worker is playing
+    /// carries. Set when a worker attaches and when a publish is confirmed,
+    /// never by a refused save, so it stays the graph that really plays. A
+    /// one-input worker is muted while a source in it is silent in the saved
+    /// graph (see `input_silence`); the user's privacy mute is kept separate.
+    playing_sources: HashMap<EntityId, HashMap<EntityId, String>>,
     /// A control update that a reused plugin rejected after the new graph had
     /// already swapped in. The commit is still applied, but the next one must
     /// prepare that plugin again instead of trusting the stale template.
@@ -761,7 +763,7 @@ impl ControlPlane {
             audio_file_sources: HashMap::new(),
             audio_media_cache: HashMap::new(),
             live_graph_stale: std::collections::HashSet::new(),
-            silenced_kept_graphs: std::collections::HashSet::new(),
+            playing_sources: HashMap::new(),
             live_publication_warnings: HashMap::new(),
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),

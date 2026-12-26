@@ -826,15 +826,16 @@ impl ControlPlane {
             // The old graph keeps playing after a refused save. Whatever else
             // that save changed, an input it silences must not go on sounding
             // there: the worker's input mutes follow the saved graph, and a
-            // worker with one input is held quiet as a whole.
-            let kept_old_graph =
-                native.get("state").and_then(Value::as_str) == Some("restartRequired");
-            let silenced_names = if kept_old_graph {
-                self.note_kept_graph(&result.session_id, previous_session.as_ref(), &session)
-            } else {
-                self.clear_kept_graph(&result.session_id);
-                Vec::new()
-            };
+            // worker with one input is held quiet as a whole while the graph
+            // it plays carries a source the saved graph silences.
+            let state = native.get("state").and_then(Value::as_str);
+            let kept_old_graph = state == Some("restartRequired");
+            // Only a confirmed publish changes what the worker is known to
+            // play. A refused save, a failed publish or nothing published
+            // leaves the record of the playing graph as it was.
+            if matches!(state, Some("applied" | "restarted")) {
+                self.note_playing_graph(&result.session_id);
+            }
             // Open what the save turns on only now: the graph that plays it is.
             self.sync_silent_inputs(&result.session_id);
             // The comparison is done once the saved graph replaces the playing
@@ -858,7 +859,7 @@ impl ControlPlane {
             // Add to a reason the commit already has (a plugin that would not
             // load), never replace it.
             if kept_old_graph {
-                let kept = self.kept_graph_warning(&result.session_id, &silenced_names);
+                let kept = self.kept_graph_warning(&result.session_id);
                 warning = crate::input_silence::add_to_warning(warning, kept);
             }
             let still_running = self

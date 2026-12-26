@@ -1010,6 +1010,8 @@ impl ControlPlane {
         // publication warning no longer describes a route the user can hear.
         self.live_graph_stale.remove(id);
         self.live_publication_warnings.remove(id);
+        // Nothing plays, so no graph is known to carry a source.
+        self.playing_sources.remove(id);
         self.cancel_sleep_route_recovery(id);
         let native_attached = self.native_endpoint_session_is_attached(id) || {
             #[cfg(windows)]
