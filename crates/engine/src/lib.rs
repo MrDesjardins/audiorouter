@@ -2884,6 +2884,16 @@ impl TestSignalSource {
         self.meter.observe(block);
     }
 
+    /// Let the tone's transport advance by `frames` without adding anything
+    /// (the mixed-in tone is muted); its meter reports silence.
+    fn skip_stereo(&self, frames: usize) {
+        if self.playing.load(Ordering::Acquire) {
+            self.emitted_frames
+                .fetch_add(frames as u64, Ordering::AcqRel);
+        }
+        self.meter.reset();
+    }
+
     /// Add a prepared stereo signal to an existing capture block. The two
     /// gains already include both explicit edge matrices; no scratch block,
     /// allocation, or control-plane access occurs on the callback path.
@@ -6194,6 +6204,8 @@ fn compile_capture_test_signal_mixer(
     graph.stage_meters = (0..graph.stages.len())
         .map(|_| BlockMeter::default())
         .collect();
+    graph.capture_node = Some(capture.id.clone());
+    graph.generator_node = Some(signal.id.clone());
     Some(Ok(graph))
 }
 
@@ -7303,6 +7315,7 @@ pub fn compile_session_at_sample_rate_with_plugins_and_audio(
         stage_node_ids,
     );
     graph.link_node_levels(session.id.as_str());
+    graph.record_sources(session);
     graph.has_virtual_capture_sink = session
         .nodes
         .iter()
@@ -9073,6 +9086,53 @@ pub fn is_audio_source(kind: audiorouter_domain::NodeKind) -> bool {
     }
 }
 
+/// A source whose block enters from a device or the network, so a graph
+/// compiled for it has no stage of its own for it. Exhaustive on purpose: a
+/// new kind must be classified here.
+pub fn is_capture_source(kind: audiorouter_domain::NodeKind) -> bool {
+    use audiorouter_domain::NodeKind;
+    match kind {
+        NodeKind::PhysicalInput
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource
+        | NodeKind::NetworkReceive => true,
+        NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument
+        | NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => false,
+    }
+}
+
 /// An input that is turned off or bypassed is silent in every route layout
 /// (GRAPH-05, GRAPH-06, GRAPH-14), whichever compiler builds the route. It
 /// keeps its place in the compiled graph, so a live replacement still matches
@@ -9359,6 +9419,14 @@ pub struct RuntimeGraph {
     /// transport keeps advancing; what it rendered is cleared before its meter
     /// and everything after it see it.
     source_mute: Option<(usize, Arc<AtomicBool>)>,
+    /// The capture node a single-chain graph is fed from (the block enters
+    /// from the device, so it owns no stage), and its mute flag. A muted
+    /// capture clears the entering block ([`RuntimeProcessor::process`]).
+    capture_node: Option<audiorouter_domain::EntityId>,
+    capture_mute: Option<Arc<AtomicBool>>,
+    /// The generator node (Test Signal, Audio File, Soundboard, Instrument)
+    /// a single-chain graph renders; its flag is `source_mute`.
+    generator_node: Option<audiorouter_domain::EntityId>,
 }
 
 /// Per-stage processing-time counters (callback writes, diagnostics reads).
@@ -9454,12 +9522,62 @@ pub struct RuntimeProcessor {
     privacy_mute: PrivacyMute,
     metrics: CallbackMetrics,
     meter: BlockMeter,
+    /// Per-source mute flags by authored node ID, owned by the control thread
+    /// (the callback only reads the flags a graph already holds). Every
+    /// published graph is bound to them, so a mute outlives a graph
+    /// replacement and needs no republish of its own.
+    source_mutes:
+        std::sync::Mutex<std::collections::HashMap<audiorouter_domain::EntityId, Arc<AtomicBool>>>,
 }
 
 impl RuntimeProcessor {
-    pub fn publish(&self, graph: RuntimeGraph) {
+    pub fn publish(&self, mut graph: RuntimeGraph) {
         graph.reset_meters();
+        {
+            let mut flags = self
+                .source_mutes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            graph.bind_source_mutes(&mut flags);
+        }
         self.publication.publish(graph);
+    }
+
+    /// Say which sources of this one-source graph (a capture, or a generator
+    /// such as a Test Signal) are silent, by authored node ID. Every other
+    /// source is audible. Applies to the published graph at once and to every
+    /// graph published later: a muted capture clears the block that enters
+    /// the graph, and a muted generator renders exact silence at its own stage
+    /// while its transport keeps running. Control thread only.
+    pub fn set_muted_sources(&self, muted: &[audiorouter_domain::EntityId]) {
+        let mut flags = self
+            .source_mutes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (node_id, flag) in flags.iter() {
+            flag.store(muted.contains(node_id), Ordering::Release);
+        }
+        for node_id in muted {
+            flags
+                .entry(node_id.clone())
+                .or_default()
+                .store(true, Ordering::Release);
+        }
+    }
+
+    /// The sources currently muted through [`Self::set_muted_sources`].
+    pub fn muted_sources(&self) -> Vec<audiorouter_domain::EntityId> {
+        let flags = self
+            .source_mutes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut muted: Vec<_> = flags
+            .iter()
+            .filter(|(_, flag)| flag.load(Ordering::Acquire))
+            .map(|(node_id, _)| node_id.clone())
+            .collect();
+        muted.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        muted
     }
 
     /// Compile and atomically activate a supported session candidate.
@@ -9623,6 +9741,13 @@ impl RuntimeProcessor {
             return None;
         };
         self.privacy_mute.apply(block);
+        if graph
+            .capture_mute
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Acquire))
+        {
+            block.clear();
+        }
         graph.process_instrumented(block, &self.metrics);
         self.meter.observe(block);
         self.metrics.record_processing_time(started.elapsed());
@@ -10152,6 +10277,39 @@ impl RuntimeGraph {
                 .map(|_| StageTimingCounters::default())
                 .collect(),
             source_mute: None,
+            capture_node: None,
+            capture_mute: None,
+            generator_node: None,
+        }
+    }
+
+    /// Record which nodes feed a single-chain graph, for
+    /// [`RuntimeProcessor::set_muted_sources`]. Compile-time only.
+    fn record_sources(&mut self, session: &audiorouter_domain::Session) {
+        for node in session.nodes.iter().filter(|node| node.enabled) {
+            if is_capture_source(node.kind) {
+                self.capture_node = Some(node.id.clone());
+            } else if is_audio_source(node.kind) {
+                self.generator_node = Some(node.id.clone());
+            }
+        }
+    }
+
+    /// Adopt the processor's per-source mute flags (control time): the flag
+    /// of this graph's capture and generator, created when missing, so a flag
+    /// set later reaches the graph that is already playing.
+    fn bind_source_mutes(
+        &mut self,
+        flags: &mut std::collections::HashMap<audiorouter_domain::EntityId, Arc<AtomicBool>>,
+    ) {
+        if let Some(node_id) = self.capture_node.clone() {
+            let flag = flags.entry(node_id).or_default();
+            self.capture_mute = Some(Arc::clone(flag));
+        }
+        if let Some(node_id) = self.generator_node.clone() {
+            let flag = flags.entry(node_id.clone()).or_default();
+            let flag = Arc::clone(flag);
+            self.bind_source_mute(&node_id, &flag);
         }
     }
 
@@ -10476,8 +10634,7 @@ impl RuntimeGraph {
             .find_map(|(stage_index, candidate)| {
                 (candidate == node_id).then(|| match self.stages.get(stage_index) {
                     Some(ProcessingStage::Meter { index }) => self.meter_snapshot(*index),
-                    Some(ProcessingStage::TestSignal { source })
-                    | Some(ProcessingStage::MixTestSignal { source, .. }) => {
+                    Some(ProcessingStage::TestSignal { source }) => {
                         // The tone measures itself before the mute clears it;
                         // while muted, report what the stage really delivers.
                         let muted = self.source_mute.as_ref().is_some_and(|(index, flag)| {
@@ -10488,6 +10645,12 @@ impl RuntimeGraph {
                         } else {
                             source.meter.snapshot()
                         })
+                    }
+                    // A muted mixed-in tone adds nothing and resets its own
+                    // meter, so that meter is always the tone's real level
+                    // (the stage meter would show the capture it is added to).
+                    Some(ProcessingStage::MixTestSignal { source, .. }) => {
+                        Some(source.meter.snapshot())
                     }
                     _ => None,
                 })?
@@ -10865,7 +11028,15 @@ impl RuntimeGraph {
                     gains,
                     source_meter_gains,
                 } => {
-                    source.mix_into_stereo(block, *gains, *source_meter_gains);
+                    // Muted: the tone is not added (the capture it is added
+                    // to keeps its exact level) but its transport advances.
+                    if self.source_mute.as_ref().is_some_and(|(index, flag)| {
+                        *index == stage_index && flag.load(Ordering::Acquire)
+                    }) {
+                        source.skip_stereo(block.frames());
+                    } else {
+                        source.mix_into_stereo(block, *gains, *source_meter_gains);
+                    }
                 }
                 ProcessingStage::Gain { linear } => block.apply_gain(*linear),
                 ProcessingStage::Mute { muted: true } => block.clear(),
@@ -11151,7 +11322,10 @@ impl RuntimeGraph {
             }
             // After the stage ran and before its meter reads the block.
             if let Some((index, flag)) = &self.source_mute {
-                if *index == stage_index && flag.load(Ordering::Acquire) {
+                if *index == stage_index
+                    && !matches!(stage, ProcessingStage::MixTestSignal { .. })
+                    && flag.load(Ordering::Acquire)
+                {
                     block.clear();
                 }
             }
