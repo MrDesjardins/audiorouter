@@ -3121,6 +3121,10 @@ pub struct CompiledMixerFanoutGraph {
     /// output, observed once per quantum before the shared chain.
     mixer_node_id: Option<audiorouter_domain::EntityId>,
     mixer_meter: BlockMeter,
+    /// One mute flag per input, shared with the [`RealtimeMixerFanout`] that
+    /// owns this graph (empty for a graph used on its own). Bound when the
+    /// graph is adopted, so a recompiled graph never forgets a mute.
+    input_mutes: Vec<Arc<AtomicBool>>,
 }
 
 struct InputOutputBranch {
@@ -3959,6 +3963,37 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
+    fn input_is_muted(&self, index: usize) -> bool {
+        self.input_mutes
+            .get(index)
+            .is_some_and(|flag| flag.load(Ordering::Acquire))
+    }
+
+    /// Adopt the owner's per-input mute flags (control time). A generator's
+    /// stage gets its own flag so its meter, and a Duck keyed on it, also see
+    /// silence.
+    fn bind_input_mutes(&mut self, mutes: &[Arc<AtomicBool>]) {
+        self.input_mutes = mutes.to_vec();
+        for (index, flag) in mutes.iter().enumerate() {
+            let Some(node_id) = self.input_node_ids.get(index) else {
+                continue;
+            };
+            match self.input_meter_sources.get(index) {
+                Some(InputMeterSource::InputChain) => {
+                    if let Some(Some(chain)) = self.input_chains.get_mut(index) {
+                        chain.graph.bind_source_mute(node_id, flag);
+                    }
+                }
+                Some(InputMeterSource::OutputChain(chain)) => {
+                    if let Some(chain) = self.output_chains.get_mut(*chain) {
+                        chain.graph.bind_source_mute(node_id, flag);
+                    }
+                }
+                Some(InputMeterSource::Native) | None => {}
+            }
+        }
+    }
+
     fn capture_input_branches(&self, input_index: usize, source: &AudioBlock) {
         for branch in &self.input_output_branches {
             if branch.input_index == input_index {
@@ -4077,6 +4112,11 @@ impl CompiledMixerFanoutGraph {
                     }
                 } else {
                     chain.graph.process(block);
+                }
+                // A muted input's own tools (a Delay's tail) end here too.
+                if matches!(chain.source, OutputBranchSource::Input(index) if self.input_is_muted(index))
+                {
+                    block.clear();
                 }
                 if let Some(gate) = &chain.gate {
                     self.apply_switch_gate(gate, block);
@@ -4214,6 +4254,12 @@ impl CompiledMixerFanoutGraph {
                             .map_from(source, &chain.entry_matrix)
                             .map_err(MixerError::Block)?;
                         chain.graph.process(block);
+                        // A muted input ends here: no tail of its own tools
+                        // (a Delay) and no generator sound reaches a Mixer, an
+                        // output or a Recorder.
+                        if self.input_is_muted(index) {
+                            block.clear();
+                        }
                         self.capture_input_branches(index, block);
                         self.mixer.mix_input_ramped(
                             mixer_scratch,
@@ -4660,6 +4706,10 @@ pub struct RealtimeMixerFanout {
     inputs: Vec<AudioBlockRing>,
     pending_inputs: Vec<Option<AudioBlock>>,
     sources: Vec<AudioBlock>,
+    /// One flag per input: while set, the input delivers exact silence to
+    /// everything downstream (see [`Self::set_input_muted`]). Owned here, not
+    /// by a graph, so a recompiled or replaced graph cannot lose it.
+    input_mutes: Vec<Arc<AtomicBool>>,
     input_node_ids: Vec<audiorouter_domain::EntityId>,
     output_node_ids: Vec<audiorouter_domain::EntityId>,
     branch_count: usize,
@@ -4681,11 +4731,15 @@ struct RealtimePath {
 }
 
 /// Move one coherent quantum from every input of a path into its staged
-/// source blocks, or report that some input is not ready yet.
+/// source blocks, or report that some input is not ready yet. A muted input is
+/// drained like any other (timing and ring accounting do not change) and its
+/// staged block is cleared here, before any meter, Duck key, tap, plugin key
+/// or output can see it.
 fn stage_path_inputs(
     inputs: &[AudioBlockRing],
     pending_inputs: &mut [Option<AudioBlock>],
     sources: &mut [AudioBlock],
+    mutes: &[Arc<AtomicBool>],
     generation: u64,
 ) -> bool {
     for (ring, pending) in inputs.iter().zip(pending_inputs.iter_mut()) {
@@ -4706,6 +4760,11 @@ fn stage_path_inputs(
         };
         let previous = std::mem::replace(source, incoming);
         let _ = ring.try_recycle(previous);
+    }
+    for (source, mute) in sources.iter_mut().zip(mutes) {
+        if mute.load(Ordering::Acquire) {
+            source.clear();
+        }
     }
     true
 }
@@ -4742,6 +4801,9 @@ impl RealtimeMixerFanout {
         }
         let mut inputs = Vec::with_capacity(source_channels.len());
         let mut sources = Vec::with_capacity(source_channels.len());
+        let input_mutes = (0..source_channels.len())
+            .map(|_| Arc::new(AtomicBool::new(false)))
+            .collect::<Vec<_>>();
         for &channels in source_channels {
             inputs.push(AudioBlockRing::new(input_capacity, channels, frames)?);
             sources.push(AudioBlock::new(channels, frames).map_err(|_| QueueError::InvalidShape)?);
@@ -4750,7 +4812,7 @@ impl RealtimeMixerFanout {
         let branch_count = set.output_node_ids.len();
         let mut paths = Vec::with_capacity(set.paths.len());
         let mut next_input = 0;
-        for (graph, outputs) in set.paths.into_iter().zip(set.output_positions) {
+        for (mut graph, outputs) in set.paths.into_iter().zip(set.output_positions) {
             let count = graph.input_count();
             if outputs.is_empty()
                 || outputs.len() > MAX_FANOUT_BRANCHES
@@ -4760,6 +4822,9 @@ impl RealtimeMixerFanout {
             }
             let mixer_scratch = AudioBlock::new(graph.mixer_channels(), frames)
                 .map_err(|_| QueueError::InvalidShape)?;
+            if let Some(mutes) = input_mutes.get(next_input..next_input + count) {
+                graph.bind_input_mutes(mutes);
+            }
             paths.push(RealtimePath {
                 graph,
                 inputs: next_input..next_input + count,
@@ -4781,10 +4846,47 @@ impl RealtimeMixerFanout {
             inputs,
             pending_inputs,
             sources,
+            input_mutes,
             input_node_ids: set.input_node_ids,
             output_node_ids: set.output_node_ids,
             branch_count,
         })
+    }
+
+    /// Silence one input by position (the order of [`Self::input_node_ids`]).
+    /// While set, the input is still drained at its own pace, but its staged
+    /// block is cleared before any graph code runs, so its meter, a Duck keyed
+    /// on it, a Recorder tap, a plugin key and every output get exact silence.
+    /// A generator's rendered sound is cleared at its own stage and again at
+    /// the end of its chain. Only atomics are written; safe from the control
+    /// thread while audio runs, and kept across `replace_paths`.
+    pub fn set_input_muted(&self, index: usize, muted: bool) -> bool {
+        match self.input_mutes.get(index) {
+            Some(flag) => {
+                flag.store(muted, Ordering::Release);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// [`Self::set_input_muted`] by authored node ID. `false` for an ID that
+    /// is not one of this worker's inputs.
+    pub fn set_input_muted_by_node(
+        &self,
+        node_id: &audiorouter_domain::EntityId,
+        muted: bool,
+    ) -> bool {
+        match self.input_node_ids.iter().position(|id| id == node_id) {
+            Some(index) => self.set_input_muted(index, muted),
+            None => false,
+        }
+    }
+
+    /// Whether the input with this node ID is muted. `None` for an unknown ID.
+    pub fn input_muted_by_node(&self, node_id: &audiorouter_domain::EntityId) -> Option<bool> {
+        let index = self.input_node_ids.iter().position(|id| id == node_id)?;
+        Some(self.input_mutes[index].load(Ordering::Acquire))
     }
 
     /// Replace the prepared graph with a recompiled one of the same shape
@@ -4822,6 +4924,8 @@ impl RealtimeMixerFanout {
             return Err(MixerFanoutError::BranchCount);
         }
         for (mut graph, path) in set.paths.into_iter().zip(&mut self.paths) {
+            // The new graph adopts this worker's mutes before it can run.
+            graph.bind_input_mutes(&self.input_mutes[path.inputs.clone()]);
             graph.carry_voice_changers_from(&path.graph);
             graph
                 .privacy_mute
@@ -5088,6 +5192,7 @@ impl RealtimeMixerFanout {
             inputs,
             pending_inputs,
             sources,
+            input_mutes,
             ..
         } = self;
         let mut delivered = 0;
@@ -5097,6 +5202,7 @@ impl RealtimeMixerFanout {
                 &inputs[range.clone()],
                 &mut pending_inputs[range.clone()],
                 &mut sources[range.clone()],
+                &input_mutes[range.clone()],
                 generation,
             ) {
                 continue;
@@ -5145,6 +5251,7 @@ impl RealtimeMixerFanout {
             &self.inputs,
             &mut self.pending_inputs,
             &mut self.sources,
+            &self.input_mutes,
             generation,
         ))
     }
@@ -7831,6 +7938,7 @@ fn compile_path_graph(
             .collect(),
         mixer_node_id: mixer_id,
         mixer_meter: BlockMeter::default(),
+        input_mutes: Vec::new(),
         output_meters: (0..output_node_ids.len())
             .map(|_| BlockMeter::default())
             .collect(),
@@ -8446,10 +8554,16 @@ fn harmonize_chain_widths(
             continue;
         };
         if edge.matrix.len() != from * to {
+            // A connection that carries nothing (the control plane zeroes the
+            // matrices of an input that is off or bypassed) must still carry
+            // nothing at the new width: the default below would turn it back on.
+            let silent = !edge.matrix.is_empty() && edge.matrix.iter().all(|gain| *gain == 0.0);
             edge.matrix = (0..to * from)
                 .map(|index| {
                     let (destination, source) = (index / from, index % from);
-                    if from == 1 {
+                    if silent {
+                        0.0
+                    } else if from == 1 {
                         1.0
                     } else if to == 1 {
                         1.0 / from as f32
@@ -9197,6 +9311,11 @@ pub struct RuntimeGraph {
     /// Processing-time counters, one per stage, written by the callback with
     /// relaxed atomics and read only by diagnostics.
     stage_timings: Box<[StageTimingCounters]>,
+    /// A generator's own stage and the flag that silences it (see
+    /// [`RealtimeMixerFanout::set_input_muted`]). The stage still runs, so its
+    /// transport keeps advancing; what it rendered is cleared before its meter
+    /// and everything after it see it.
+    source_mute: Option<(usize, Arc<AtomicBool>)>,
 }
 
 /// Per-stage processing-time counters (callback writes, diagnostics reads).
@@ -9989,7 +10108,23 @@ impl RuntimeGraph {
             stage_timings: (0..stage_count)
                 .map(|_| StageTimingCounters::default())
                 .collect(),
+            source_mute: None,
         }
+    }
+
+    /// Attach the mute flag of the generator `node_id` renders. Control-time
+    /// only. Returns whether the graph holds a stage of that node.
+    fn bind_source_mute(
+        &mut self,
+        node_id: &audiorouter_domain::EntityId,
+        flag: &Arc<AtomicBool>,
+    ) -> bool {
+        // The node's last stage: where its audio is complete.
+        let Some(index) = self.stage_node_ids.iter().rposition(|id| id == node_id) else {
+            return false;
+        };
+        self.source_mute = Some((index, Arc::clone(flag)));
+        true
     }
 
     pub fn generation(&self) -> RuntimeGeneration {
@@ -10300,7 +10435,16 @@ impl RuntimeGraph {
                     Some(ProcessingStage::Meter { index }) => self.meter_snapshot(*index),
                     Some(ProcessingStage::TestSignal { source })
                     | Some(ProcessingStage::MixTestSignal { source, .. }) => {
-                        Some(source.meter.snapshot())
+                        // The tone measures itself before the mute clears it;
+                        // while muted, report what the stage really delivers.
+                        let muted = self.source_mute.as_ref().is_some_and(|(index, flag)| {
+                            *index == stage_index && flag.load(Ordering::Acquire)
+                        });
+                        Some(if muted {
+                            self.stage_meters[stage_index].snapshot()
+                        } else {
+                            source.meter.snapshot()
+                        })
                     }
                     _ => None,
                 })?
@@ -10960,6 +11104,12 @@ impl RuntimeGraph {
                 ProcessingStage::Plugin { processor } => processor.process(block),
                 ProcessingStage::SidechainPlugin { processor } => {
                     processor.process_with_sidechain(block, key)
+                }
+            }
+            // After the stage ran and before its meter reads the block.
+            if let Some((index, flag)) = &self.source_mute {
+                if *index == stage_index && flag.load(Ordering::Acquire) {
+                    block.clear();
                 }
             }
         }
