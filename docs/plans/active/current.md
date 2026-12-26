@@ -20,6 +20,31 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### Four-day driver campaign - 2026-12-20
+
+Owner authorizes unattended VirtualBox driver testing for at least four days.
+The [vacation campaign](driver-vacation-2026-12-20.md) owns its phase order,
+three-hour local continuation schedule, raw evidence and recovery policy.
+Start with a continuous 24-hour tagged memory run, then extended Verifier,
+lifecycle and quality testing. Only AR-DriverTest is in scope; host security,
+other VMs, signing and release gates remain unchanged. Results on 0.2.9 are
+rehearsal evidence and VM timing remains indicative.
+
+**Closed 2026-12-26 06:40 PST.** The VM is off and the schedule is disabled.
+The [campaign plan's](driver-vacation-2026-12-20.md) December 26 06:40 entry
+has the full table. Results:
+
+- VCAB-28: two clean 24 h pools (only Cable A streams).
+- Lifecycle matrix: three full covers, with no changed outcome.
+- 1-vCPU Verifier: 8 of 8 phases clean, 16 fuzz-hours.
+- SEC-08 stays failed: the verifier-02 bugcheck is attributed to VirtualBox
+  NEM event delivery, with no driver defect and no driver bytes changed. Planned
+  restarts also hang under NEM (a lost reboot NMI).
+- Not run: the quality and continuity phases.
+
+Owner decisions: a VirtualBox upstream report, SEC-08 on native VT-x or bare
+metal, and any further window.
+
 ### Dependabot #251 and #252 — 2026-12-15
 
 Owner authorized repairing checks and merging both existing PRs into main.
