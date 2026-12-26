@@ -7550,6 +7550,9 @@ impl AudioCaptureSource for BinauralCapture {
 #[derive(Debug)]
 pub struct SilentCapture {
     frames_per_packet: usize,
+    /// Zero for the real stand-in; a test sets a constant level to hear what
+    /// a running graph does with an input (see `constant_level`).
+    level: f32,
     started: std::sync::OnceLock<std::time::Instant>,
     delivered_frames: std::sync::atomic::AtomicU64,
 }
@@ -7562,8 +7565,20 @@ impl SilentCapture {
     pub fn new(frames_per_packet: usize) -> Self {
         Self {
             frames_per_packet: frames_per_packet.clamp(1, 4_096),
+            level: 0.0,
             started: std::sync::OnceLock::new(),
             delivered_frames: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+
+    /// A stand-in that delivers a constant sample value on every channel, for
+    /// tests of a running worker with no device: the control crate cannot see
+    /// this crate's `cfg(test)` items. Never used by the product.
+    #[doc(hidden)]
+    pub fn constant_level(frames_per_packet: usize, level: f32) -> Self {
+        Self {
+            level,
+            ..Self::new(frames_per_packet)
         }
     }
 
@@ -7582,7 +7597,7 @@ impl SilentCapture {
 impl Clone for SilentCapture {
     /// A clone restarts pacing, like reopening a capture stream.
     fn clone(&self) -> Self {
-        Self::new(self.frames_per_packet)
+        Self::constant_level(self.frames_per_packet, self.level)
     }
 }
 
@@ -7616,11 +7631,20 @@ impl AudioCaptureSource for SilentCapture {
             std::sync::atomic::Ordering::Relaxed,
         );
         let bytes = frames * bytes_per_frame;
-        destination[..bytes].fill(0);
+        let flags = if self.level == 0.0 {
+            destination[..bytes].fill(0);
+            0x2 // AUDCLNT_BUFFERFLAGS_SILENT
+        } else {
+            let sample = self.level.to_le_bytes();
+            for chunk in destination[..bytes].chunks_exact_mut(sample.len()) {
+                chunk.copy_from_slice(&sample);
+            }
+            0
+        };
         Ok(Some((
             CapturePacket {
                 frames: frames as u32,
-                flags: 0x2, // AUDCLNT_BUFFERFLAGS_SILENT
+                flags,
                 device_position: 0,
                 qpc_position: 0,
             },
@@ -8034,6 +8058,18 @@ impl NativeMultiInputWorker {
 
     pub fn set_privacy_muted(&self, muted: bool) {
         self.feeder.mixer().set_privacy_muted(muted);
+    }
+
+    /// Silence one input by node ID, whatever the compiled graph does with it
+    /// (see `RealtimeMixerFanout::set_input_muted`). `false` for an ID that is
+    /// not one of this worker's inputs.
+    pub fn set_input_muted(&self, node_id: &audiorouter_domain::EntityId, muted: bool) -> bool {
+        self.feeder.mixer().set_input_muted_by_node(node_id, muted)
+    }
+
+    /// Whether an input is muted. `None` for an ID that is not an input.
+    pub fn input_muted(&self, node_id: &audiorouter_domain::EntityId) -> Option<bool> {
+        self.feeder.mixer().input_muted_by_node(node_id)
     }
 
     pub fn start(&mut self) -> Result<(), NativeMultiInputWorkerError> {
