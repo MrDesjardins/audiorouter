@@ -9,7 +9,7 @@
 //!
 //! The widths are the ones the UI can produce: devices with 1 or 2 channels
 //! and a mono plugin card (`graph::ui_buildable`). A mono Mixer or Gain is
-//! API-only; see finding F22.
+//! reachable by the UI (it copies the source port width), and finding F24 pins it.
 use audiorouter_domain::{NodeKind, Session};
 
 use crate::gaps::build;
@@ -372,4 +372,114 @@ fn widths_matrices_channel_modes_and_disabled_connections() {
         refused.len()
     );
     assert_eq!(cases.len(), LAYER_F_GRAPHS);
+}
+
+/// Findings pinned to their exact numbers, today and as decided. Each fails
+/// both ways: when the engine changes (the test says which number moved) and
+/// when the decided value is reached (delete the pin, the matrix then judges
+/// the shape).
+mod pins {
+    use super::*;
+    use crate::harness::{drive_all, play_multi, play_single};
+
+    fn last(session: &Session, id: &str) -> Vec<f32> {
+        let drive = drive_all(session);
+        let run = play_multi(session, &drive).expect("plays");
+        run.last()[id].iter().map(|c| c[c.len() - 1]).collect()
+    }
+
+    fn two(session: &Session) -> (Vec<f32>, Vec<f32>) {
+        (drive_all(session).values, last(session, "o"))
+    }
+
+    fn assert_exactly(got: &[f32], want: &[f32], what: &str) {
+        assert_eq!(got.len(), want.len(), "{what}: channels");
+        for (index, (got, want)) in got.iter().zip(want).enumerate() {
+            assert!(
+                (got - want).abs() <= 1.0e-6,
+                "{what} ch{index}: got {got}, pinned {want}"
+            );
+        }
+    }
+
+    /// F24: a tool declared mono straight after a stereo one keeps the two
+    /// channels. Decided (GRAPH-03, Q5): both channels carry 0.5 L + 0.5 R.
+    /// Built in the UI by `insertDraftProcessor` (draft.ts:1517), which copies
+    /// the source port's width.
+    #[test]
+    fn f24_a_mono_tool_after_a_stereo_tool_keeps_both_channels() {
+        let mut session = new_session(vec![
+            node("s", Mic, 2),
+            node("g", Gain, 2),
+            node("h", Gain, 1),
+            node("o", Out, 2),
+        ]);
+        for (from, to) in [("s", "g"), ("g", "h"), ("h", "o")] {
+            connect(&mut session, from, to);
+        }
+        assert!(ui_buildable(&session));
+        let (levels, out) = two(&session);
+        let mixed = 0.5 * (levels[0] + levels[1]);
+        assert_exactly(&out, &levels, "F24 today (left and right kept)");
+        assert!((out[0] - mixed).abs() > 1.0e-3, "the decided value is reached: delete this pin");
+    }
+
+    /// F24, the Mixer form: a mono Mixer followed by a stereo tool.
+    #[test]
+    fn f24_a_mono_mixer_before_a_stereo_tool_keeps_both_channels() {
+        let mut session = new_session(vec![
+            node("s", Mic, 2),
+            node("m", Mixer, 1),
+            node("g", Gain, 2),
+            node("o", Out, 2),
+        ]);
+        for (from, to) in [("s", "m"), ("m", "g"), ("g", "o")] {
+            connect(&mut session, from, to);
+        }
+        assert!(ui_buildable(&session));
+        let (levels, out) = two(&session);
+        let mixed = 0.5 * (levels[0] + levels[1]);
+        assert_exactly(&out, &levels, "F24 Mixer today");
+        assert!((out[0] - mixed).abs() > 1.0e-3, "the decided value is reached: delete this pin");
+    }
+
+    /// F25: the single-chain compiler plays an input to an output that no
+    /// connection reaches. Decided (I2): no route, so no sound.
+    #[test]
+    fn f25_single_chain_plays_an_unconnected_input_to_an_unconnected_output() {
+        let session = new_session(vec![node("s", Mic, 2), node("o", Out, 2)]);
+        let drive = drive_all(&session);
+        let run = play_single(&session, &drive).expect("the single-chain compiler accepts it");
+        let out: Vec<f32> = run.last()["o"].iter().map(|c| c[c.len() - 1]).collect();
+        assert_exactly(&out, &drive.values, "F25 today (the input is audible)");
+    }
+
+    /// F29 (privacy): a bypassed input still sounds when a Recorder follows it
+    /// directly and two Mixers come after. Decided (GRAPH-05): silence. Without
+    /// the Recorder the bypass works.
+    #[test]
+    fn f29_a_bypassed_input_followed_by_a_recorder_still_sounds() {
+        let build_it = |recorder: bool| {
+            let mut nodes = vec![node("s", Mic, 2)];
+            if recorder {
+                nodes.push(node("r", NodeKind::Recorder, 2));
+            }
+            nodes.extend([node("m", Mixer, 2), node("n", Mixer, 2), node("o", Out, 2)]);
+            let mut session = new_session(nodes);
+            let chain: &[(&str, &str)] = if recorder {
+                &[("s", "r"), ("r", "m"), ("m", "n"), ("n", "o")]
+            } else {
+                &[("s", "m"), ("m", "n"), ("n", "o")]
+            };
+            for (from, to) in chain {
+                connect(&mut session, from, to);
+            }
+            set_flags(&mut session, "s", true, true);
+            session
+        };
+        let (levels, out) = two(&build_it(true));
+        assert_exactly(&out, &levels, "F29 today (the bypassed input is audible)");
+        let (_, silent) = two(&build_it(false));
+        assert_exactly(&silent, &[0.0, 0.0], "without the Recorder the bypass works");
+    }
 }
