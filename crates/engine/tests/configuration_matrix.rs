@@ -103,3 +103,6 @@ mod selftest;
 
 #[path = "configuration_matrix/effects.rs"]
 mod effects;
+
+#[path = "configuration_matrix/time.rs"]
+mod time;

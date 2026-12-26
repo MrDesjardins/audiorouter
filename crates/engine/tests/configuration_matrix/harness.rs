@@ -37,6 +37,16 @@ pub enum Signal {
     /// A voiced sound (140 Hz and five harmonics) at the column's level, 6 quanta on and 6 off. Tools that
     /// learn a steady sound (denoisers, spectral gates) cannot remove it.
     Burst,
+    /// The column's constant times a different factor in every quantum (see
+    /// [`counted`]), so a block that is repeated, dropped, reordered or late
+    /// shows as a wrong level in the quantum it lands in.
+    Counted,
+}
+
+/// The factor of quantum `quantum` in a [`Signal::Counted`] run: 24 distinct
+/// values (7 is coprime with 24), 1.0 to 2.15 in steps of 0.05.
+pub fn counted(quantum: usize) -> f32 {
+    1.0 + 0.05 * ((quantum * 7) % 24) as f32
 }
 
 /// What each source channel carries: one number per column of the session.
@@ -51,7 +61,7 @@ impl Drive {
     /// the first 24; a burst run shows several on/off periods.
     pub fn quanta(&self) -> usize {
         match self.signal {
-            Signal::Constant => SETTLE_QUANTA,
+            Signal::Constant | Signal::Counted => SETTLE_QUANTA,
             Signal::Burst => BURST_QUANTA,
         }
     }
@@ -420,6 +430,7 @@ fn capture_block(
             let samples = block.channel_mut(channel).unwrap();
             match drive.signal {
                 Signal::Constant => samples.fill(level),
+                Signal::Counted => samples.fill(level * counted(quantum)),
                 Signal::Burst => {
                     let on = (quantum / 6) % 2 == 0;
                     for (frame, sample) in samples.iter_mut().enumerate() {
