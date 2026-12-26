@@ -7371,6 +7371,8 @@ pub fn compile_mixer_fanout_session_with_plugins_and_audio(
     validate_for_engine(session)?;
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
+    let session = silence_inactive_sources(session);
+    let session = session.as_ref();
     let mixers = session
         .nodes
         .iter()
@@ -7968,11 +7970,17 @@ fn compile_mixer_entry<'s>(
         }
         let source = current;
         let source_port = output_port(source, &entry_edge.source_port)?;
-        if !source.enabled || source.bypass || !participants.insert(source.id.clone()) {
+        // An off or bypassed source keeps its input and carries silence: its
+        // connections were zeroed by `silence_inactive_sources`, and its
+        // volume is zero here as well, for a generator that renders inside
+        // this input's own chain.
+        if !participants.insert(source.id.clone()) {
             return Err(GraphCompileError::UnsupportedTopology);
         }
         input_node_ids.push(source.id.clone());
-        let input_volume = if is_switch {
+        let input_volume = if !source.enabled || source.bypass {
+            0.0
+        } else if is_switch {
             1.0
         } else {
             audiorouter_domain::mixer_input_volume(mixer, &upstream.id)
@@ -8064,7 +8072,9 @@ fn compile_direct_entry<'s>(
         .iter()
         .find(|port| port.direction == PortDirection::Output)
         .ok_or(GraphCompileError::UnsupportedTopology)?;
-    if !source.enabled || source.bypass || !participants.insert(source.id.clone()) {
+    // An off or bypassed source keeps its input and carries silence (its
+    // connections were zeroed by `silence_inactive_sources`).
+    if !participants.insert(source.id.clone()) {
         return Err(GraphCompileError::UnsupportedTopology);
     }
     let source_channels = usize::from(source_port.channels);
@@ -8471,6 +8481,9 @@ pub fn compile_native_paths_with_plugins_and_audio(
     let session = session.as_ref();
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
+    // After the steps above: they rebuild matrices and would undo the silence.
+    let session = silence_inactive_sources(session);
+    let session = session.as_ref();
     let components = independent_path_sessions(session);
     if components.is_empty() {
         return Err(GraphCompileError::UnsupportedTopology);
@@ -8652,6 +8665,12 @@ fn compile_processor_chain(
         // This synthetic chain carries main only. The connected schedule owns
         // the separate key edge and restores its explicit instruction below.
         node.ports.retain(|port| port.name != "sidechain");
+        // A bypassed generator has no dry signal to pass: it compiles as a
+        // muted one, like an off generator (GRAPH-06).
+        if node.bypass && renders_own_audio(node.kind) {
+            node.enabled = false;
+            node.bypass = false;
+        }
         node
     }));
     nodes.push(endpoint(
@@ -8890,6 +8909,85 @@ pub fn hosts_plugin_worker(kind: audiorouter_domain::NodeKind) -> bool {
         | NodeKind::FunVoiceChanger
         | NodeKind::Soundboard => false,
     }
+}
+
+/// Whether a node of this kind produces audio with no audio input: a native
+/// capture, a stream from the network, or a generator. These are the "inputs"
+/// a user turns off or bypasses to silence them. Exhaustive on purpose (no `_`
+/// arm), so a new kind has to decide here and cannot slip past
+/// [`silence_inactive_sources`].
+fn is_audio_source(kind: audiorouter_domain::NodeKind) -> bool {
+    use audiorouter_domain::NodeKind;
+    match kind {
+        NodeKind::PhysicalInput
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource
+        | NodeKind::NetworkReceive
+        | NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument => true,
+        NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => false,
+    }
+}
+
+/// An input that is turned off or bypassed is silent in every route layout
+/// (GRAPH-05, GRAPH-06, GRAPH-14), whichever compiler builds the route. It
+/// keeps its place in the compiled graph, so a live replacement still matches
+/// the playing inputs by identity and turning it back on needs no restart; its
+/// connections carry nothing. Every consumer of a source (a Mixer or Input
+/// Switch input, a chain's entry, an output, a key input) applies the matrix
+/// of the connection it hangs on, so zeroing the matrices silences all of
+/// them at once. Run it after any step that rebuilds matrices.
+fn silence_inactive_sources(
+    session: &audiorouter_domain::Session,
+) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    let inactive = |id: &audiorouter_domain::EntityId| {
+        session.nodes.iter().any(|node| {
+            &node.id == id && is_audio_source(node.kind) && (!node.enabled || node.bypass)
+        })
+    };
+    if !session.edges.iter().any(|edge| inactive(&edge.source_node)) {
+        return std::borrow::Cow::Borrowed(session);
+    }
+    let mut owned = session.clone();
+    for edge in owned
+        .edges
+        .iter_mut()
+        .filter(|edge| inactive(&edge.source_node))
+    {
+        edge.matrix.fill(0.0);
+    }
+    std::borrow::Cow::Owned(owned)
 }
 
 /// Disabled endpoints/generators and Mixers silence their route. A disabled
