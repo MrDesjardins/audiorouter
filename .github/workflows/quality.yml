@@ -276,7 +276,7 @@ jobs:
           $targets = @(
             @{ Name = 'protocol';    Arguments = @('-p', 'audiorouter-protocol', '--test', 'bounded_fuzz', '--test', 'network_fuzz') },
             @{ Name = 'plugin-host'; Arguments = @('-p', 'audiorouter-plugin-host', '--test', 'bounded_fuzz') },
-            @{ Name = 'engine';      Arguments = @('-p', 'audiorouter-engine', '--test', 'bounded_fuzz') },
+            @{ Name = 'engine';      Arguments = @('-p', 'audiorouter-engine', '--test', 'bounded_fuzz', '--test', 'configuration_matrix') },
             @{ Name = 'storage';     Arguments = @('-p', 'audiorouter-storage', '--test', 'bounded_fuzz') },
             @{ Name = 'recording';   Arguments = @('-p', 'audiorouter-recording', '--test', 'bounded_fuzz') },
             @{ Name = 'control';     Arguments = @('-p', 'audiorouter-control', '--lib', 'bounded_fuzz_tests') }
