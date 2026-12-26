@@ -133,6 +133,8 @@ type Media = HashMap<String, Arc<DecodedAudio>>;
 
 /// Frames of the stand-in audio file and Soundboard sound.
 pub const FILE_FRAMES: usize = 640;
+/// Frames of the stand-in Soundboard sound: longer than the longest run.
+pub const SOUND_FRAMES: usize = 6_400;
 
 fn column_level(columns: &[Column], drive: &Drive, node: &str, channel: usize) -> f32 {
     columns
@@ -163,10 +165,16 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
                 workers.insert(node.id.clone(), Arc::new(HeldNote(levels)));
             }
             NodeKind::AudioFile | NodeKind::Soundboard => {
-                // 640 frames (5 quanta): shorter than the run, so a file that does
-                // not loop falls silent before the last quantum.
-                let mut samples = Vec::with_capacity(width * FILE_FRAMES);
-                for _ in 0..FILE_FRAMES {
+                // A file loops, so it is made shorter than the run (5 quanta): one
+                // that does not loop falls silent before the last quantum. A
+                // Soundboard sound plays once, so it must outlast the run.
+                let frames = if node.kind == NodeKind::AudioFile {
+                    FILE_FRAMES
+                } else {
+                    SOUND_FRAMES
+                };
+                let mut samples = Vec::with_capacity(width * frames);
+                for _ in 0..frames {
                     for channel in 0..width {
                         samples.push(column_level(&columns, drive, node.id.as_str(), channel));
                     }
