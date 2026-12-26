@@ -297,3 +297,42 @@ fn f30_a_mute_with_no_saved_state_is_muted_though_the_catalog_says_it_is_not() {
     let got = level_at(&session, &[("s", 0.04)], "o");
     assert_level(got, 0.0, "F30 today: silent; the catalog default would pass 0.04");
 }
+
+/// An Input Switch passes the side it is set to, an Output Switch sends to the
+/// side it is set to. The layers that generate graphs leave `selected` on its
+/// default for most graphs, so a switch that ignored it would pass them.
+#[test]
+fn the_switches_follow_selected() {
+    for (selected, want_s, want_p) in [("a", 0.04, 0.0), ("b", 0.0, 0.07)] {
+        let mut input = new_session(vec![
+            node("s", Mic, 2),
+            node("p", Mic, 2),
+            node("w", NodeKind::InputSwitch, 2),
+            node("o", Out, 2),
+        ]);
+        for (from, to) in [("s", "w.a"), ("p", "w.b"), ("w", "o")] {
+            connect(&mut input, from, to);
+        }
+        find_mut(&mut input, "w")
+            .parameters
+            .insert("selected".into(), json!(selected));
+        let got = level_at(&input, &[("s", 0.04), ("p", 0.07)], "o");
+        assert_level(got, want_s + want_p, &format!("Input Switch on {selected}"));
+
+        let mut output = new_session(vec![
+            node("s", Mic, 2),
+            node("x", NodeKind::OutputSwitch, 2),
+            node("oa", Out, 2),
+            node("ob", Out, 2),
+        ]);
+        for (from, to) in [("s", "x"), ("x.a", "oa"), ("x.b", "ob")] {
+            connect(&mut output, from, to);
+        }
+        find_mut(&mut output, "x")
+            .parameters
+            .insert("selected".into(), json!(selected));
+        let (on, off) = if selected == "a" { ("oa", "ob") } else { ("ob", "oa") };
+        assert_level(level_at(&output, &[("s", 0.04)], on), 0.04, &format!("Output Switch on {selected}: its side"));
+        assert_level(level_at(&output, &[("s", 0.04)], off), 0.0, &format!("Output Switch on {selected}: the other side"));
+    }
+}
