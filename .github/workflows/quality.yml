@@ -281,7 +281,14 @@ jobs:
             @{ Name = 'recording';   Arguments = @('-p', 'audiorouter-recording', '--test', 'bounded_fuzz') },
             @{ Name = 'control';     Arguments = @('-p', 'audiorouter-control', '--lib', 'bounded_fuzz_tests') }
           )
-          $summary = @("## Bounded fuzzing at scale $scale", '', '| Target | Result |', '| --- | --- |')
+          # The configuration matrix adds one random seed to its fixed ones: the
+          # run date (UTC, yyyyMMdd), so each night explores new graphs and the
+          # number printed below replays the run (set it as AUDIOROUTER_MATRIX_SEED).
+          # The tests never read the clock.
+          if (-not $env:AUDIOROUTER_MATRIX_SEED) {
+            $env:AUDIOROUTER_MATRIX_SEED = [DateTime]::UtcNow.ToString('yyyyMMdd')
+          }
+          $summary = @("## Bounded fuzzing at scale $scale", '', "Configuration matrix seed: $($env:AUDIOROUTER_MATRIX_SEED)", '', '| Target | Result |', '| --- | --- |')
           $failed = @()
           foreach ($target in $targets) {
             $cargoArguments = $target.Arguments

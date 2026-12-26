@@ -22,7 +22,7 @@ use audiorouter_domain::{NodeKind, Session};
 
 use crate::fuzz::{self, Rng};
 use crate::graph::{
-    connect, describe, find, is_generator, new_session, node, role, set_flags, set_mixer_volume,
+    connect, describe, is_generator, new_session, node, role, set_flags, set_mixer_volume,
     sink_kinds, source_kinds, tool_kinds, ui_buildable, Role,
 };
 use crate::judge::{judge, matching_entries, Failure, Judgement};
@@ -348,7 +348,6 @@ fn run_seed(seed: u64, clean: bool) -> Batch {
 /// them and a plan can quote them.
 pub const ANY_PLAYED: usize = 402;
 pub const ANY_REFUSED: usize = 798;
-pub const CLEAN_PLAYED: usize = SEEDS.len() * CASES;
 
 /// Any buildable graph: it plays right, or a named gap explains the refusal.
 #[test]
@@ -388,5 +387,4 @@ fn random_graphs_no_gap_matches_all_play() {
     }
     println!("layer b (clean): {played} played");
     assert_eq!(played, all.len() * fuzz::iterations(CASES));
-    let _ = (find, &CLEAN_PLAYED);
 }
