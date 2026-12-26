@@ -251,6 +251,18 @@ fn required(kind: NodeKind) -> Vec<(String, Value)> {
     }
 }
 
+/// The smallest (`pick` 0) or largest (`pick` 1) of the values to try: a
+/// number's minimum or maximum, a switch off or on, a list's first or last
+/// choice.
+fn extreme(options: &[(&'static str, Value)], pick: usize) -> Value {
+    let which = if pick == 1 { "maximum" } else { "minimum" };
+    match options.iter().find(|(label, _)| *label == which) {
+        Some((_, value)) => value.clone(),
+        None if options.iter().any(|(label, _)| *label == "true") => json!(pick == 1),
+        None => options[if pick == 1 { options.len() - 1 } else { 0 }].1.clone(),
+    }
+}
+
 #[test]
 fn every_setting_of_every_tool_compiles_and_plays_finite_bounded_sound() {
     let mut tools = 0;
@@ -269,7 +281,12 @@ fn every_setting_of_every_tool_compiles_and_plays_finite_bounded_sound() {
             .filter_map(|parameter| Some((concrete_name(parameter)?, values(parameter))))
             .filter(|(_, v)| !v.is_empty())
             .collect();
-        let base = required(kind);
+        let mut base = required(kind);
+        // A section with its own switch (an EQ band) does nothing until it is
+        // on, so every other setting is varied with the sections on.
+        for (name, _) in entries.iter().filter(|(name, _)| name.ends_with("Enabled")) {
+            base.push((name.clone(), json!(true)));
+        }
         // Each parameter alone at each value.
         for (name, options) in &entries {
             for (label, value) in options {
@@ -289,14 +306,7 @@ fn every_setting_of_every_tool_compiles_and_plays_finite_bounded_sound() {
         for (which, pick) in [("minimum", 0usize), ("maximum", 1)] {
             let mut parameters = base.clone();
             for (name, options) in &entries {
-                let value = match options.iter().find(|(l, _)| *l == which) {
-                    Some((_, value)) => value.clone(),
-                    None => {
-                        let index = pick.min(options.len() - 1);
-                        options[index].1.clone()
-                    }
-                };
-                parameters.push((name.clone(), value));
+                parameters.push((name.clone(), extreme(options, pick)));
             }
             let session = route(kind, &parameters);
             let label = format!("{kind:?} with every setting at its {which}");
@@ -306,6 +316,26 @@ fn every_setting_of_every_tool_compiles_and_plays_finite_bounded_sound() {
             }
             play_and_check(&session, &label);
             runs += 1;
+        }
+        // Any two settings together, each at its smallest and its largest (the
+        // first PAIR_SETTINGS settings of a tool with more than that).
+        let few: Vec<_> = entries.iter().take(PAIR_SETTINGS).collect();
+        for (index, (first, first_options)) in few.iter().enumerate() {
+            for (second, second_options) in few.iter().skip(index + 1) {
+                for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                    let mut parameters = base.clone();
+                    parameters.push((first.clone(), extreme(first_options, a)));
+                    parameters.push((second.clone(), extreme(second_options, b)));
+                    let session = route(kind, &parameters);
+                    let label = format!("{kind:?}: {first} at {a} and {second} at {b}");
+                    if let Err(errors) = validate_session(&session) {
+                        skipped.push(format!("{label}: {errors:?}"));
+                        continue;
+                    }
+                    play_and_check(&session, &label);
+                    runs += 1;
+                }
+            }
         }
     }
     println!(
@@ -317,5 +347,63 @@ fn every_setting_of_every_tool_compiles_and_plays_finite_bounded_sound() {
     assert_eq!(runs, RUNS);
 }
 
+/// Settings of one tool combined pairwise (the rest are varied one at a time).
+const PAIR_SETTINGS: usize = 6;
 const TOOLS: usize = 21;
-const RUNS: usize = 650;
+const RUNS: usize = 1090;
+
+/// The RMS of the last 20 quanta of a 0.25 sine through `route(kind, setting)`.
+fn level_with(kind: NodeKind, parameters: &[(String, Value)]) -> f32 {
+    let session = route(kind, parameters);
+    validate_session(&session).expect("a valid route");
+    let set = compile_native_paths_with_plugins_and_audio(
+        &session,
+        RuntimeGeneration::new(1),
+        &HashMap::new(),
+        &HashMap::new(),
+    )
+    .expect("compiles");
+    let path = &set.paths()[0];
+    let (mut sum, mut count) = (0.0f64, 0usize);
+    for quantum in 0..QUANTA {
+        let mut input = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+        for channel in 0..2 {
+            for (frame, sample) in input.channel_mut(channel).unwrap().iter_mut().enumerate() {
+                *sample = 0.25 * ((quantum * PROCESSING_QUANTUM_FRAMES + frame) as f32 * 0.0575).sin();
+            }
+        }
+        let mut scratch = AudioBlock::new(path.mixer_channels(), PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut output = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+        path.process(&[input], &mut scratch, &mut [&mut output]).unwrap();
+        if quantum >= QUANTA - 20 {
+            for sample in output.channel(0).unwrap() {
+                sum += f64::from(*sample) * f64::from(*sample);
+                count += 1;
+            }
+        }
+    }
+    (sum / count as f64).sqrt() as f32
+}
+
+/// A setting that should move the level one way moves it that way, by a margin:
+/// a setting that does nothing, or the wrong thing, would pass the finite and
+/// bounded check above. (kind, setting, the low value, the high value); the high
+/// value must be louder.
+#[test]
+fn settings_that_raise_the_level_raise_it() {
+    let cases: [(NodeKind, &str, f64, f64); 4] = [
+        (NodeKind::Gain, "gainDb", -12.0, 12.0),
+        (NodeKind::Volume, "percent", 25.0, 150.0),
+        (NodeKind::Compressor, "makeupDb", 0.0, 12.0),
+        // The sine is near 440 Hz, below the 500 Hz shelf corner.
+        (NodeKind::BassTreble, "bassDb", -12.0, 12.0),
+    ];
+    for (kind, name, low, high) in cases {
+        let at = |value: f64| level_with(kind, &[(name.to_owned(), json!(value))]);
+        let (quiet, loud) = (at(low), at(high));
+        assert!(
+            loud > quiet * 1.5,
+            "{kind:?}.{name}: {low} gives {quiet}, {high} gives {loud}: the higher setting must be clearly louder"
+        );
+    }
+}
