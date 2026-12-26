@@ -185,7 +185,11 @@ sequence of refused saves, stops and starts can leave it stale.
 5. **What counts as silent** (`input_is_silent`): node missing, off, bypassed,
    or no enabled connection path from it to an active output or recording sink.
    A path runs through tools (a sidechain connection is a connection) and stops
-   at a Mixer, Input Switch, Output Switch or output that is off or bypassed.
+   at a Mixer or output that is off or bypassed. It first also stopped at an
+   off Recorder or switch, which would have muted a microphone the engine
+   plays through them (5 routes; found by the orchestrator's check after the
+   last review). `a_source_the_engine_plays_is_never_called_silent` now
+   compares the walk with both compilers for every inline kind.
    `role(kind)` is an exhaustive `match`.
 6. **Second layer and Play.** The compiled graph still silences the input
    (zeroed matrices, kept through resizing). Play still refuses a bypassed input
@@ -239,6 +243,8 @@ Known limits, left on purpose:
   calls it silent, and the compilers never open it (engine
   `an_input_used_only_as_a_duck_key_is_not_opened`).
 - An Input Switch's unselected side is not treated as silent.
+- An off Input or Output Switch plays its dry path on the single-chain worker
+  but is silent with several inputs. WP3 must make them agree.
 - A preview Start is judged by the candidate session, which is what the preview
   plays; the saved session may differ.
 - The user's privacy mute does not reach generators on a one-source worker; it

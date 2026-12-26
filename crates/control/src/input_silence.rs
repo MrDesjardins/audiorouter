@@ -33,10 +33,15 @@ enum Role {
     Source,
     /// Where audio is heard or recorded. Off or bypassed, it takes nothing.
     Sink,
-    /// Combines or routes inputs. Off or bypassed, it passes nothing.
+    /// Records what passes through it. Off or bypassed it still passes its
+    /// input on, so the walk goes on behind it.
+    Recorder,
+    /// A Mixer. Off or bypassed, every compiler makes it pass nothing.
     Gate,
-    /// A tool. Off or bypassed it still passes audio (a defined dry bypass),
-    /// or mutes it; either way the compiled graph decides, not this walk.
+    /// A tool or a switch. Off or bypassed it still passes audio (a defined dry
+    /// bypass), or mutes it, and for a switch that depends on the compiler: the
+    /// compiled graph decides, not this walk. Calling a played source silent
+    /// would leave a working microphone dead (`reach_tests`).
     Pass,
 }
 
@@ -51,12 +56,14 @@ fn role(kind: NodeKind) -> Role {
         | NodeKind::AudioFile
         | NodeKind::Soundboard
         | NodeKind::Instrument => Role::Source,
-        NodeKind::PhysicalOutput
-        | NodeKind::VirtualCaptureSink
-        | NodeKind::NetworkSend
-        | NodeKind::Recorder => Role::Sink,
-        NodeKind::Mixer | NodeKind::InputSwitch | NodeKind::OutputSwitch => Role::Gate,
-        NodeKind::Gain
+        NodeKind::PhysicalOutput | NodeKind::VirtualCaptureSink | NodeKind::NetworkSend => {
+            Role::Sink
+        }
+        NodeKind::Recorder => Role::Recorder,
+        NodeKind::Mixer => Role::Gate,
+        NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Gain
         | NodeKind::Mute
         | NodeKind::Meter
         | NodeKind::ParametricEq
@@ -84,8 +91,8 @@ fn role(kind: NodeKind) -> Role {
 /// Whether `id` can deliver nothing in `session`: it is not there, it is off or
 /// bypassed, or no enabled connection path leads from it to an output or a
 /// recording sink that is on. A path runs through tools (a sidechain
-/// connection is a connection like any other), and stops at a Mixer, Input
-/// Switch, Output Switch or output that is off or bypassed.
+/// connection is a connection like any other), and stops at a Mixer or output
+/// that is off or bypassed.
 ///
 /// Not covered, on purpose: an input that still reaches one output but no longer
 /// reaches another (a partial disconnect) is audible, and the compiled graph
@@ -117,10 +124,10 @@ pub(crate) fn input_is_silent(session: &Session, id: &EntityId) -> bool {
             };
             let active = next.enabled && !next.bypass;
             match role(next.kind) {
-                Role::Sink if active => return false,
+                Role::Sink | Role::Recorder if active => return false,
                 Role::Sink | Role::Source => {}
                 Role::Gate if !active => {}
-                Role::Gate | Role::Pass => {
+                Role::Gate | Role::Recorder | Role::Pass => {
                     if seen.insert(&next.id) {
                         pending.push(&next.id);
                     }
@@ -538,7 +545,7 @@ mod tests {
                 direction: PortDirection::Output,
                 channels: 2,
             }],
-            Role::Sink => vec![Port {
+            Role::Sink | Role::Recorder => vec![Port {
                 name: "in".into(),
                 direction: PortDirection::Input,
                 channels: 2,
@@ -679,7 +686,7 @@ mod tests {
             edge.source_node.as_str() != "gain" && edge.destination_node.as_str() != "gain"
         });
         assert!(input_is_silent(&gone, &id("mic")));
-        // A bypassed output and a bypassed Input Switch take nothing either.
+        // A bypassed output takes nothing either.
         let mut bypassed = chain(true, true, true);
         bypassed
             .nodes
@@ -688,15 +695,25 @@ mod tests {
             .unwrap()
             .bypass = true;
         assert!(input_is_silent(&bypassed, &id("mic")));
-        let mut switch = chain(true, true, true);
-        let gate = switch
-            .nodes
-            .iter_mut()
-            .find(|node| node.id.as_str() == "m1")
-            .unwrap();
-        gate.kind = NodeKind::InputSwitch;
-        gate.bypass = true;
-        assert!(input_is_silent(&switch, &id("mic")));
+        // An off Recorder records nothing: live only through what it feeds.
+        let recorder = |edges: &[(&str, &str, bool)]| {
+            session(
+                vec![
+                    input("mic", true, false),
+                    node("rec", NodeKind::Recorder, false, false),
+                    output("out"),
+                ],
+                edges,
+            )
+        };
+        assert!(input_is_silent(
+            &recorder(&[("mic", "rec", true)]),
+            &id("mic")
+        ));
+        assert!(!input_is_silent(
+            &recorder(&[("mic", "rec", true), ("rec", "out", true)]),
+            &id("mic")
+        ));
     }
 
     #[test]
@@ -872,3 +889,7 @@ mod tests {
         assert_eq!(add_to_warning(None, None), None);
     }
 }
+
+#[cfg(test)]
+#[path = "input_reach_tests.rs"]
+mod reach_tests;
