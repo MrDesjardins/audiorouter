@@ -596,6 +596,22 @@ const STATES: [(&str, bool, bool); 3] = [
     ("bypassed", true, true),
 ];
 
+/// Every graph of the layer with a name, in a fixed order.
+pub fn all_cases() -> Vec<(String, Session)> {
+    let mut cases = Vec::new();
+    for kind in NodeKind::ALL {
+        for (position, make) in templates(kind) {
+            for (state, enabled, bypass) in STATES {
+                cases.push((
+                    format!("{kind:?} / {position} / {state}"),
+                    with_state(make(kind), enabled, bypass),
+                ));
+            }
+        }
+    }
+    cases
+}
+
 fn with_state(mut session: Session, enabled: bool, bypass: bool) -> Session {
     crate::graph::set_flags(&mut session, "x", enabled, bypass);
     session

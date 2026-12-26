@@ -1,5 +1,5 @@
 //! The named list of known gaps: routes a user can build that the engine
-//! refuses today (configuration review findings F2 to F11, F18, F19, F21).
+//! refuses today (configuration review findings F2 to F11, F18, F19, F21, F23).
 //!
 //! An entry is a structural predicate (a [`Reason`], decided from the session
 //! alone by `refusal.rs`), the refusal it excuses, and one minimal example.
@@ -53,7 +53,8 @@ pub fn build(
 }
 
 use NodeKind::{
-    Gain, InputSwitch, Meter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out, Recorder,
+    Gain, InputSwitch, Meter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out, Plugin, Recorder,
+    Soundboard,
 };
 
 pub const ENTRIES: &[Entry] = &[
@@ -241,6 +242,23 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
+        id: "F23",
+        reason: Reason::GeneratorIntoNarrowPlugin,
+        standing: Standing::Gap,
+        summary: "a generated sound (Test Signal, file, Soundboard, instrument) straight into a mono plugin card, with no Mixer first",
+        example: || {
+            // Plugin cards are mono until their worker says otherwise.
+            let mut session = new_session(vec![
+                node("s", Soundboard, 2),
+                node("t", Plugin, 1),
+                node("o", Out, 2),
+            ]);
+            connect(&mut session, "s", "t");
+            connect(&mut session, "t", "o");
+            session
+        },
+    },
+    Entry {
         id: "I1",
         reason: Reason::NoOutputAlone,
         standing: Standing::Intended,
@@ -273,6 +291,7 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::NoEnabledOutput => "F18",
         Reason::RecorderInChain => "F19",
         Reason::StartsAtUnfedNode => "F21",
+        Reason::GeneratorIntoNarrowPlugin => "F23",
         Reason::NoOutputAlone => "I1",
         Reason::NothingConnected => "I2",
         Reason::NoOutput => unreachable!("resolved into F6 or I1 by refusal::analyse"),

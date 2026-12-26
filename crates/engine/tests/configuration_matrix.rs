@@ -94,3 +94,6 @@ mod layer_e;
 mod align;
 #[path = "configuration_matrix/layer_g.rs"]
 mod layer_g;
+
+#[path = "configuration_matrix/fixture.rs"]
+mod fixture;

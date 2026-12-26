@@ -23,6 +23,7 @@ use crate::fuzz;
 use crate::generate::{build, covering_rows, orderings, wiring_at, wiring_count, Shape};
 use crate::judge::Tally;
 use audiorouter_domain::NodeKind;
+use audiorouter_domain::Session;
 
 /// Graphs per unit in a default run.
 const UNIT_BUDGET: u64 = 500;
@@ -107,6 +108,13 @@ pub fn units(scale: u64) -> Vec<Unit> {
     units
 }
 
+/// Graph number `number` (`0 .. unit.graphs`) of `unit`.
+pub fn graph_at(unit: &Unit, rows: &[Vec<crate::generate::Flag>], number: u64) -> Session {
+    let index = number * unit.stride;
+    let wiring = wiring_at(unit.shape, &unit.order, unit.unfed, index / unit.rows);
+    build(&wiring, &rows[(index % unit.rows) as usize])
+}
+
 /// Runs the graphs of `unit` whose position in the whole layer is `shard`
 /// modulo `SHARDS`.
 fn run_unit(unit: &Unit, shard: usize, position: &mut usize, tally: &mut Tally) {
@@ -116,9 +124,7 @@ fn run_unit(unit: &Unit, shard: usize, position: &mut usize, tally: &mut Tally) 
         if *position % SHARDS != shard {
             continue;
         }
-        let index = number * unit.stride;
-        let wiring = wiring_at(unit.shape, &unit.order, unit.unfed, index / unit.rows);
-        let session = build(&wiring, &rows[(index % unit.rows) as usize]);
+        let session = graph_at(unit, &rows, number);
         assert!(
             crate::graph::ui_buildable(&session),
             "a generated graph is not buildable in the UI: {}",
@@ -192,10 +198,10 @@ fn every_entry_matches_a_graph_of_this_layer() {
         .map(|entry| entry.id)
         .filter(|id| !seen.contains(id))
         .collect();
-    // F10 needs an Input Switch and F19 a Recorder (layer c); F11 needs more nodes (layer e).
+    // F10 needs an Input Switch, F19 a Recorder and F23 a plugin (layers b and c); F11 needs more nodes (layer e).
     assert_eq!(
         missing,
-        vec!["F10", "F11", "F19"],
+        vec!["F10", "F11", "F19", "F23"],
         "entries this layer does not reach"
     );
 }

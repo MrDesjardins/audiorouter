@@ -60,6 +60,9 @@ pub enum Reason {
     NothingConnected,
     /// A Recorder with something after it, on the single-Mixer path.
     RecorderInChain,
+    /// F23: with no Mixer or switch, a generator (Test Signal, Audio File,
+    /// Soundboard, Instrument) reaches a Plugin card narrower than itself.
+    GeneratorIntoNarrowPlugin,
     /// F21: nothing in the session can sound, and a connection leaves an active
     /// Mixer or switch that nothing feeds.
     StartsAtUnfedNode,
@@ -448,6 +451,38 @@ fn single_convergence(
         for start in &start_ids {
             visited.insert(start.clone());
             region.extend(forward(session, start, gone));
+        }
+    }
+    // F23: a generated sound meets a mono plugin card before any Mixer.
+    for generator in members
+        .iter()
+        .filter(|member| crate::graph::is_generator(member.kind))
+    {
+        let width = generator
+            .ports
+            .iter()
+            .map(|port| port.channels)
+            .max()
+            .unwrap_or(0);
+        let mut stack = vec![generator.id.as_str().to_owned()];
+        let mut seen = BTreeSet::new();
+        while let Some(next) = stack.pop() {
+            for edge in consumers(session, &next) {
+                let destination = node(session, edge.destination_node.as_str());
+                if !seen.insert(destination.id.as_str().to_owned()) {
+                    continue;
+                }
+                match role(destination.kind) {
+                    Role::Mixer | Role::InputSwitch => continue,
+                    _ => {}
+                }
+                if destination.kind == audiorouter_domain::NodeKind::Plugin
+                    && destination.ports.iter().any(|port| port.channels < width)
+                {
+                    found.insert(Reason::GeneratorIntoNarrowPlugin);
+                }
+                stack.push(destination.id.as_str().to_owned());
+            }
         }
     }
     visited.extend(region.iter().cloned());
