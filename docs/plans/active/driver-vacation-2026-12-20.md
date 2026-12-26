@@ -136,6 +136,13 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
 
 - December 24 09:50 PST, **owner extension:** "You still have 48 hours without me needing the computer. Do the most of it." The window now runs to **2026-12-26 09:50 PST**. That replaces the December 24 11:00 close-out: do not disable the schedule or power off for close-out at the 11:01 wake. Same scope and limits as before: only AR-DriverTest, no host driver or security changes, no PR, and driver 0.2.9 results are rehearsal. The owner also asked to commit the plan and analysis. They are on branch `docs/driver-vacation-campaign` from `origin/main` (the old branch's PR #253 was already merged). verifier-07 (1 vCPU) is healthy in fuzz round 2 and is left running. The extension phase order is recorded in the next entry.
 
+- December 26 04:00 PST: **E4 verifier-12 (1 vCPU) PASS; verifier-13 launched (the last that fits the window).**
+  - Runner done 03:56:44, VM off, launcher 9648 exited. `host.log`: no kick or silent line; only the planned resets (controlled restart 02:42, end of run). `finished: stage-a-round2-20261226-035618.zip`.
+  - 19 PASS and 2 INFO, with the same content as verifier-10: both 3600 s rounds under active Verifier on 16 cables, no crash, no unexpected result, every cable leased; stall watches 5.0 s and 5.2 s; no bugcheck event or dump; removed. Host: 444 samples, mean non-VM CPU 3.2 % (peak 18 %), least available 8,563 MB.
+  - Harvested to `vacation-20261220\verifier-12\harvest`, `harvest-sha256.txt` 14 files, all OK and identical to the watcher folder. `host.log` 2243B779…AD60, `VBox.log` 289C51E1…852F, `round2-state-final.json` D68922CA…1852, zip DB2BEA6E…D691.
+  - **Tally (1 vCPU, reduced coverage):** seven clean 1-vCPU Verifier phases (-06 to -12), 14 fuzz-hours under Verifier.
+  - Before launch: manifest 79/79, VM off, disk 57 GiB free. **verifier-13** launched 03:58:00 (launcher PID 33140) with the same command. Deadline 08:58:00, before the 09:50 window end. Watcher `C:\VMs\ar-share\results-20261226-0358-verifier`, 1 vCPU, VM running. Expected end about 06:36, then close-out.
+
 - December 26 01:21 PST: **E4 verifier-11 (1 vCPU) PASS; verifier-12 launched.**
   - Runner done 01:17:53, VM off, launcher 34428 exited. `host.log`: no kick or silent line; only the two planned resets (00:03, 01:16). `finished: stage-a-round2-20261226-011746.zip`.
   - 19 PASS and 2 INFO, with the same content as verifier-10: both 3600 s rounds under active Verifier on 16 cables, no crash, no unexpected result, every cable leased; stall watches 5.2 s and 6.6 s; no bugcheck event or dump; removed. Host: 443 samples, mean non-VM CPU 3.0 % (peak 18 %), least available 8,839 MB.
