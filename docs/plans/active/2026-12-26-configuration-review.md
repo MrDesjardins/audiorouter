@@ -82,6 +82,19 @@ code, not run. **Suspected** = needs a test first.
 | F16 | Two application sources chosen by name (no process ID), or an application in connected Mixers, may hit UI refusals that the backend would not make | Suspected |
 | F17 | REST and MCP always use `nativePaths.prepare`; the desktop may use another worker, so the same session may play in one and not the other | Suspected |
 
+Found by the WP2 matrix (2026-12-26). Each has a minimal graph in the WP2
+progress section below and an entry in `crates/engine/tests/configuration_matrix/gaps.rs`.
+
+| ID | Finding | Status |
+| --- | --- | --- |
+| F18 | Two or more Mixers or switches with every output off: refused. With 0 or 1 Mixer the same route plays silence | Confirmed |
+| F19 | A Recorder with anything after it is refused, even `mic → Recorder → output` ("record and pass on") | Confirmed |
+| F20 | (Withdrawn: an Output Switch with one side unconnected plays.) | Withdrawn |
+| F21 | A session where every node would be pruned is compiled as written. An unfed Mixer or switch that is on is then refused; an unfed one that is off or bypassed plays silence | Confirmed |
+| F22 | GRAPH-10 latency compensation is not applied by any compiler (`calculate_latency_compensation` and `FixedDelay` are used only in tests). 22 of 56 alignment layouts arrive misaligned, for example a Limiter beside a dry input arrives at frames `[240, 0]` | Confirmed |
+| F23 | A generated sound (Test Signal, file, Soundboard, instrument) straight into a mono Plugin card with no Mixer first: refused | Confirmed |
+| F24 | A Mixer declared mono keeps the left and right it was given instead of mixing down. The UI cannot build one (all UI nodes are stereo), so it is API only | Confirmed, API only |
+
 ## Owner decision
 
 **Decided 2026-12-26: F2–F10 must all play**, not be refused with a message. The owner rule of 2026-10-29 says every tool works in every
@@ -299,6 +312,124 @@ proven in `crates/engine/tests/input_mute.rs` and `single_chain_mutes.rs`.
   nightly run. It lands with F2–F11 as a named list of known gaps, which
   WP4 and WP5 must empty.
 
+#### WP2 progress (2026-12-26, worker, branch `fix/configuration-review`, not pushed)
+
+**Built.** `crates/engine/tests/configuration_matrix.rs` plus modules in
+`crates/engine/tests/configuration_matrix/`: `graph` (UI-buildable generator,
+rules from `ui/src/draft.ts` and `validate_session`), `oracle` (independent
+model, no engine helper), `harness` (both compilers, constant distinct level per
+source, stubs for Plugin ×0.5, Instrument and AudioFile, 24-quantum settle),
+`verdict`, `refusal` (structural predicates), `gaps` (the known-gap table),
+`judge`, layers `layer_a`…`layer_g`, `align` and `fixture`. The settings layer
+is `crates/control/src/settings_matrix_tests.rs` (a deviation: it needs the
+control crate's `node_parameter_schema`). CI: the `fuzz` job in
+`.github/workflows/quality.yml` now also runs `--test configuration_matrix`.
+
+**Rule.** Every graph must (1) play the audio the oracle expects at every output
+in the multi-path compiler, (2) agree with the single-chain compiler where it
+accepts, or (3) be refused and match a known-gap entry by an exact predicate.
+It fails on an unexplained refusal, wrong audio, a gap entry whose example
+plays, an entry that matches nothing, or a refusal the predicates do not name.
+
+**Counts** (debug build, existing target folder).
+
+| Layer | What | Count |
+| --- | --- | --- |
+| a | Exhaustive small graphs: 272 units (15 complete, the rest stride-sampled) | 68,992 graphs run of 2,882,675,594 possible (41,551,494 wirings) |
+| a | Straight chains of 0–3 of {Gain, Mixer, Input Switch ×2} × 3ⁿ states, complete | 16,965; 10,086 played by multi-path, 4,920 by single-chain, 12,045 refused by single-chain (exactly the F7/F8 bypass predicate) |
+| b | Seeded random with shrinking, seeds `0x00C0FFEE`, `0x0A0D10FE`, `0x5EED0003`, 400 each | 1,200 any-graph (558 played, 642 refused with a known gap); 1,200 clean graphs, all played |
+| c | Every `NodeKind` (38) in every role position × on/off/bypassed | 1,110 graphs |
+| d | Every setting of 21 tools at minimum, maximum, default, enum values, booleans, all-min, all-max | 650 runs, all finite and ≤ 64 |
+| e | Limits at N and N+1 (Mixer inputs 8/9, outputs 8/9, routes 8/9, tools before a Mixer 16/17, nodes 64/65, edges 128/129, delay) | all N play, all N+1 refused (unnamed, F12) |
+| f | Widths, matrices, `channelMode`, disabled connections | 119 graphs: 115 played, 4 refused with named gaps (I2, F5, F6, F9) |
+| g | Impulse alignment (GRAPH-10) | 56 checks: 22 misaligned (F22) |
+| fixture | `ui/src/configurationMatrix.fixture.json` for WP3 | 117 cases, 217,122 bytes, drift test `the_ui_fixture_is_current` |
+
+Zero unexplained refusals, zero wrong audio and zero plays-despite-entry at scales
+1, 3 and 10. Time: `configuration_matrix` takes about 21 s at the default scale
+(23 tests, 4 layer-a shards, longest the straight chains at about 20 s), 60 s at
+`AUDIOROUTER_FUZZ_SCALE=3`, 192 s at 10. The full `cargo test -p audiorouter-engine`
+takes about 1 m 52 s.
+
+**Known-gap table.** Gaps are for WP4/WP5 to empty; intended entries stay.
+
+| Entry | Predicate (structural) | Example | Standing |
+| --- | --- | --- | --- |
+| F2 | One input reaches a Mixer on two paths (dry and through a tool) | mic → Mixer, mic → Gain → Mixer, Mixer → out | Gap |
+| F3 | Raw input also feeds a second output or Recorder while a processed copy feeds a Mixer | mic → Mixer → out, mic → Recorder | Gap |
+| F4 | A second output taken from the middle of a chain before a Mixer | mic → Gain → Mixer → out, Gain → out 2 | Gap |
+| F5 | A tool whose audio goes nowhere beside a route that plays | mic → out, mic → Meter | Gap |
+| F6 | An unfinished path (input into a Mixer with no output) beside a complete one | mic → out, mic 2 → Mixer | Gap |
+| F7 | The only Mixer or Input Switch on the route is off or bypassed | mic → Mixer (bypassed) → out | Gap |
+| F8 | An output or Recorder is bypassed (off is accepted) | mic → out (bypassed) | Gap |
+| F9 | The only connected input is off, beside an input nothing is connected to | mic (off) → out, mic 2 unconnected | Gap |
+| F10 | One input into both sides of an Input Switch, or both Output Switch sides into one Mixer | mic → A and B of a switch | Gap |
+| F11 | More than 8 outputs, inputs, Mixer inputs or 16 tools before a Mixer | 9 outputs | Intended (NFR-12), message is F12 |
+| F18 | Two or more Mixers or switches, every output off | mic → Mixer → Mixer → out (off) | Gap |
+| F19 | A Recorder with anything after it | mic → Recorder → out | Gap |
+| F21 | Nothing can sound and an unfed Mixer or switch that is on leads to an output | Mixer → out | Gap |
+| F23 | A generator straight into a Plugin card narrower than itself, before any Mixer | Soundboard → mono Plugin → out | Gap |
+| I1 | The only path has an input and nothing to receive it | mic alone | Intended |
+| I2 | No connection exists, so there is no route | two unconnected nodes | Intended |
+
+**New findings** (full rows in the findings table above). Minimal graphs:
+
+- **F18.** Two Mixers in a row and the only output off: `Mic → Mixer → Mixer → Out(off)` is refused; with one Mixer it plays silence. Expected: silence both ways.
+- **F19.** `Mic → Recorder → Out`: refused. The Recorder is a tap in the engine, not a pass-through.
+- **F21.** `Mixer → Out` with nothing connected to the Mixer: refused when the Mixer is on; the same with the Mixer off plays silence.
+- **F22.** `Mic → Limiter → Mixer` beside `Mic → Mixer`: the impulse arrives at frames `[240, 0]`. Measured peaks alone: Limiter 240, Pitch 896 (declared 1024), Declick 64, Denoise, Speech Denoise, Spectral Gate and Fun Voice Changer 1024, FIR Filter 0 (declared 512), Time Shift 0. The same-mic dry-plus-wet layout is also refused by F2/F3, so those 9 latency tools have 0 played alignments there. No mutation can test compensation because it does not exist.
+- **F23.** `Soundboard → Plugin(mono) → Out`: refused. A Test Signal or file does the same. A mixer placed first plays.
+- **F24.** API only: `stereo source → Mixer (mono) → stereo tool` keeps left and right unmixed. The UI cannot build a mono Mixer, Gain or generator, so the matrix does not generate one; this was seen once by hand in a probe and has no test yet (WP4 should add one).
+- Also observed: the single-chain compiler refuses a bypassed Mixer, Input Switch or output exactly as F7/F8; a delay of 251 ms compiles (Delay is not compensated, so the 250 ms budget never applies).
+
+**Spec questions** (listed in the oracle as disputed, not settled):
+
+1. **Q1** An off or bypassed Input or Output Switch: dry in the single-chain compiler, silent in the multi-path one. Which?
+2. **Q2** Does a bypassed Recorder record?
+3. **Q3** Is a deliberate Delay compensated at a Mixer?
+4. **Q4** Does a bypassed or off latency tool keep its delay? Today it arrives at frame 0.
+5. **Q5** What width does a Mixer declared mono produce (F24)?
+
+**Mutations.** Each applied to `crates/engine/src`, run through the matrix, then
+restored with `git checkout -- crates/engine/src` and `git diff --exit-code -- crates/engine/src` clean.
+
+| # | Mutation | Caught by |
+| --- | --- | --- |
+| M1 | Single-Mixer path ignores Mixer input volume (`lib.rs`) | a (all shards), b, e, fixture; "want 0.0025 got 0.005" |
+| M2 | Connected Mixers ignore volume (`connected_mixers.rs`) | a, b |
+| M3 | Bypassed source not silenced (3 sites in `lib.rs`, `connected_mixers.rs`) | a, b, c, f, straight chains, fixture |
+| M4 | L/R swapped in `scaled_matrix` for 4-coefficient matrices | a, b, c, e, f, straight chains, fixture |
+| M5 | Connected Mixers drop every output after the first | a, b, c |
+| M6 | Single-Mixer and direct paths drop every output after the first | a, b, c, e, f, fixture |
+| M7c | `independent_path_sessions` connectivity ignores `enabled` | layer f only (random and exhaustive layers have no disabled connections: a gap in the matrix) |
+| M8 | Single-chain compiler processes a bypassed tool | a, b, c, g, fixture |
+| M9 | `harmonize_chain_widths` does nothing | b (both tests), f |
+| M10 | `channelMode: left` takes the right channel | f |
+
+Two mutations were equivalent and not caught: M7 (connected-Mixer compiler
+ignores `edge.enabled`; disabled edges are removed upstream) and M7b (disabled
+edges kept in the `independent_path_sessions` edge filter). Latency compensation
+cannot be mutated because it is not implemented (F22).
+
+**Not covered by WP2.**
+
+- Layer a is stride-sampled (68,992 of 2.88 billion graphs; 15 of 272 units complete) and not symmetry-reduced; all its nodes are stereo.
+- The random layer does not generate disabled connections, or a mono Mixer (F24).
+- A silent output the engine drops is indistinguishable from one the prune removed, so a missing output is flagged only when the oracle expects audio.
+- Q1–Q4 behaviours are not asserted either way.
+- Plugin, Instrument and AudioFile are stubs; real plugins, devices, rates other than the test rate and live clock drift are not exercised.
+- The settings layer checks that audio stays finite and bounded, not that each setting sounds right.
+- REST, MCP and the UI worker choice (F14–F17) are WP3.
+
+**Checks run** (2026-12-26, `CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=8`):
+`cargo fmt --all -- --check` and `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` clean;
+`cargo clippy --workspace --all-targets --all-features -- -D warnings` clean and
+the same in `src-tauri`; `cargo test -p audiorouter-engine` all passing;
+`cargo test -p audiorouter-control --lib settings_matrix` 1 passed (650 runs);
+`AUDIOROUTER_FUZZ_SCALE=10` 23 passed in 192 s.
+The WP3 fixture is regenerated with
+`AUDIOROUTER_MATRIX_FIXTURE=1 cargo test -p audiorouter-engine --test configuration_matrix write_the_ui_fixture`.
+
 ### WP3 — Every gate gives the same answer (F14–F17)
 
 - Files: `ui/src/draft.ts`, `ui/src/App.tsx` (`startSession`),
@@ -386,4 +517,4 @@ or the owner.
 
 ## Next action
 
-WP2 (the configuration matrix). WP1 is finished locally on `fix/configuration-review` and not pushed; the final-round limits are listed under WP1 above. Opening a pull request needs separate approval.
+WP3 (every gate gives the same answer), starting from the WP2 fixture `ui/src/configurationMatrix.fixture.json`. WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; the WP1 final-round limits are listed under WP1 above and the WP2 results and open spec questions Q1–Q5 under WP2. Opening a pull request needs separate approval.
