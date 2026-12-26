@@ -20,8 +20,7 @@ use audiorouter_domain::Session;
 use serde_json::{json, Value};
 
 use crate::gaps::ENTRIES;
-use crate::harness::drive_all;
-use crate::judge::{judge_full, single_chain, Judgement, Single};
+use crate::judge::{judge_full, Judgement, Single};
 
 const PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -35,17 +34,17 @@ const STRIDE_C: usize = 20;
 
 fn case(name: String, mut session: Session, index: usize) -> Value {
     session.id = audiorouter_domain::EntityId::new(format!("matrix-{index}"));
-    let drive = drive_all(&session);
-    let (judgement, _) = judge_full(&session, &drive);
+    let (judgement, single) = judge_full(&session);
     let gaps = match &judgement {
         Judgement::Played { .. } => Vec::new(),
-        Judgement::Refused { entries } => entries.iter().copied().collect(),
+        Judgement::Refused { entries, .. } => entries.iter().copied().collect(),
         Judgement::Failed(failure) => panic!("{name}: {failure:?}"),
     };
-    let single = match single_chain(&session, &drive) {
-        Single::NotAChain => "notAChain",
-        Single::Played => "plays",
-        Single::Refused(_) => "refused",
+    let single = match single {
+        Single::NotApplicable => "notApplicable",
+        Single::Played { .. } => "plays",
+        Single::Gap(_) => "plays",
+        Single::Refused => "refused",
         Single::Wrong(error) => panic!("{name}: {error}"),
     };
     json!({

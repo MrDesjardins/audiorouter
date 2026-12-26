@@ -640,7 +640,7 @@ fn run_kinds(kinds: &[NodeKind]) -> Vec<(NodeKind, PerKind)> {
                 kind_results.graphs += 1;
                 match judge(&session) {
                     Judgement::Played { .. } => kind_results.played += 1,
-                    Judgement::Refused { entries } => {
+                    Judgement::Refused { entries, .. } => {
                         for id in entries {
                             *kind_results.refused.entry(id).or_default() += 1;
                         }

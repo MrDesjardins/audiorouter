@@ -11,59 +11,169 @@
 //! column with its own signal, so a leak, a swap or a missing input changes
 //! the output in a way that names its cause.
 //!
-//! Where the spec is silent the oracle does not guess. It marks the answer
-//! `disputed` with a question ID (see [`QUESTIONS`]) and the tests keep those
-//! graphs apart from the verdicts.
+//! Nothing is left disputed: the open questions were decided (see
+//! [`DECISIONS`]), and where the engine differs a named [`Rules`] quirk says
+//! exactly how, so a difference can never excuse anything else.
 use audiorouter_domain::{Edge, EntityId, Node, NodeKind, Session};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use crate::graph::{edges_into, find, role, Role};
 
-/// Open questions for the owner. Never settled by bending the oracle.
-pub const QUESTIONS: &[(&str, &str)] = &[
+/// The five spec questions of the first round, as the orchestrator decided
+/// them (2026-12-26, announced to the owner). The oracle asserts these; where
+/// the engine differs, a named quirk below records exactly how.
+pub const DECISIONS: &[(&str, &str)] = &[
     (
         "Q1",
-        "An Input Switch or Output Switch that is off or bypassed: dry (the single-chain \
-         compiler), or silent (the multi-path compilers)? GRAPH-05 says processors go dry and \
-         Mixers go silent; a switch is neither.",
+        "An Input Switch or Output Switch that is off or bypassed passes the selected side dry.",
     ),
     (
         "Q2",
-        "A bypassed Recorder: does it keep recording its input, or stop like an off one?",
+        "A bypassed Recorder stops recording and passes the audio on, like an off one.",
     ),
     (
         "Q3",
-        "A deliberate Delay (\"Sync\") before a Mixer input: is it compensated away to align \
-         the other inputs (GRAPH-10 says branches are aligned before they converge), or kept \
-         because the user asked for it?",
+        "A deliberate Delay is never compensated away (DSP-05); a Mixer keeps it.",
     ),
     (
         "Q4",
-        "A bypassed or off tool that adds latency (Limiter lookahead, Pitch, Denoise): does the \
-         dry path keep that delay, so toggling the tool does not shift the timing?",
+        "An off or bypassed tool that adds latency adds no delay (as today).",
+    ),
+    (
+        "Q5",
+        "A Mixer declared mono mixes its inputs down by 0.5L + 0.5R (GRAPH-03).",
     ),
 ];
 
-/// One source channel the signals are driven through.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// Ways the engine is known to differ from the decisions, each one named and
+/// exact. A quirk is on for a session only when it changes what that session
+/// should carry, and the engine must then match the model with the quirk on.
+/// A graph where it applies but the engine matches the decisions fails: the
+/// gap is closed and the entry must go.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct Rules {
+    /// W1 (Q1): an off or bypassed Input or Output Switch is silent, not dry.
+    pub switch_inactive_silent: bool,
+    /// W2 (Q2): a bypassed Recorder still records its input.
+    pub recorder_bypass_records: bool,
+    /// W3 (Q5, F24): a Mixer declared mono keeps the left and right it gets.
+    pub mono_mixer_keeps_stereo: bool,
+    /// W4 (Q1, single-chain compiler only): an off or bypassed Input or Output
+    /// Switch passes whichever side is connected, not the selected one.
+    pub input_switch_inactive_any_side: bool,
+}
+
+/// What each quirk is, in the order of [`Rules`], for messages and the plan.
+pub const QUIRKS: &[(&str, &str)] = &[
+    (
+        "W1",
+        "an off or bypassed Input/Output Switch is silent in the multi-path compiler (Q1: dry)",
+    ),
+    ("W2", "a bypassed Recorder keeps recording (Q2: it stops)"),
+    (
+        "W3",
+        "a Mixer declared mono keeps left and right (Q5: it mixes down by 0.5L + 0.5R)",
+    ),
+    (
+        "W4",
+        "the single-chain compiler passes either side of an off or bypassed Input Switch (Q1: the selected one)",
+    ),
+];
+
+impl Rules {
+    /// The decisions, with no quirk.
+    pub const SPEC: Rules = Rules {
+        switch_inactive_silent: false,
+        recorder_bypass_records: false,
+        mono_mixer_keeps_stereo: false,
+        input_switch_inactive_any_side: false,
+    };
+
+    /// The quirk of the single-chain compiler.
+    pub fn single() -> [(&'static str, Rules); 1] {
+        [(
+            "W4",
+            Rules {
+                input_switch_inactive_any_side: true,
+                ..Rules::SPEC
+            },
+        )]
+    }
+
+    /// Every single quirk of the multi-path compiler, with its ID.
+    pub fn each() -> [(&'static str, Rules); 3] {
+        [
+            (
+                "W1",
+                Rules {
+                    switch_inactive_silent: true,
+                    ..Rules::SPEC
+                },
+            ),
+            (
+                "W2",
+                Rules {
+                    recorder_bypass_records: true,
+                    ..Rules::SPEC
+                },
+            ),
+            (
+                "W3",
+                Rules {
+                    mono_mixer_keeps_stereo: true,
+                    ..Rules::SPEC
+                },
+            ),
+        ]
+    }
+
+    pub fn union(self, other: Rules) -> Rules {
+        Rules {
+            switch_inactive_silent: self.switch_inactive_silent || other.switch_inactive_silent,
+            recorder_bypass_records: self.recorder_bypass_records || other.recorder_bypass_records,
+            mono_mixer_keeps_stereo: self.mono_mixer_keeps_stereo || other.mono_mixer_keeps_stereo,
+            input_switch_inactive_any_side: self.input_switch_inactive_any_side
+                || other.input_switch_inactive_any_side,
+        }
+    }
+}
+
+/// One source channel the signals are driven through. A Test Signal is one
+/// column on every channel: it renders the same sine to all of them.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Column {
     pub node: EntityId,
     pub channel: usize,
+    /// For a Test Signal, the amplitude of its sine; `None` for a constant.
+    pub tone: Option<f32>,
 }
 
-/// Every channel of every source node, in node order.
+/// Every channel of every source node, in node order (one per Test Signal).
 pub fn columns(session: &Session) -> Vec<Column> {
-    session
+    let mut result = Vec::new();
+    for node in session
         .nodes
         .iter()
         .filter(|node| role(node.kind) == Role::Source)
-        .flat_map(|node| {
-            (0..width_of(node, "out")).map(|channel| Column {
+    {
+        if node.kind == NodeKind::TestSignal {
+            let level_db = number(node, "levelDb").unwrap_or(-18.0);
+            result.push(Column {
                 node: node.id.clone(),
-                channel,
-            })
-        })
-        .collect()
+                channel: 0,
+                tone: Some(10f64.powf(level_db / 20.0) as f32),
+            });
+        } else {
+            for channel in 0..width_of(node, "out") {
+                result.push(Column {
+                    node: node.id.clone(),
+                    channel,
+                    tone: None,
+                });
+            }
+        }
+    }
+    result
 }
 
 fn width_of(node: &Node, port: &str) -> usize {
@@ -109,15 +219,12 @@ impl Coef {
 #[derive(Clone, Debug)]
 pub struct Sig {
     pub rows: Vec<Vec<Coef>>,
-    /// Open questions this signal depends on; see [`QUESTIONS`].
-    pub disputed: BTreeSet<&'static str>,
 }
 
 impl Sig {
     fn silent(channels: usize, columns: usize) -> Self {
         Self {
             rows: vec![vec![Coef::Zero; columns]; channels],
-            disputed: BTreeSet::new(),
         }
     }
 
@@ -127,7 +234,6 @@ impl Sig {
                 *a = a.add(*b);
             }
         }
-        self.disputed.extend(other.disputed.iter().copied());
     }
 
     fn scaled(&self, factor: f32) -> Self {
@@ -137,7 +243,6 @@ impl Sig {
                 .iter()
                 .map(|row| row.iter().map(|c| c.scale(factor)).collect())
                 .collect(),
-            disputed: self.disputed.clone(),
         }
     }
 
@@ -229,12 +334,6 @@ pub fn is_opaque(node: &Node) -> bool {
     matches!(role(node.kind), Role::Tool) && matches!(behaviour(node), Behaviour::Opaque)
 }
 
-/// A generator whose level cannot be predicted: a sine with its own envelope,
-/// or a Soundboard slot.
-fn generator_is_unpredictable(kind: NodeKind) -> bool {
-    matches!(kind, NodeKind::TestSignal | NodeKind::Soundboard)
-}
-
 /// A Mixer's linear volume for one upstream node, from the saved percent
 /// (0 to 100); anything missing or out of range is unity.
 fn mixer_volume(mixer: &Node, upstream: &EntityId) -> f32 {
@@ -247,14 +346,16 @@ fn mixer_volume(mixer: &Node, upstream: &EntityId) -> f32 {
 pub struct Model<'a> {
     session: &'a Session,
     columns: Vec<Column>,
+    rules: Rules,
     memo: HashMap<(EntityId, String), Sig>,
 }
 
 impl<'a> Model<'a> {
-    pub fn new(session: &'a Session) -> Self {
+    pub fn new(session: &'a Session, rules: Rules) -> Self {
         Self {
             session,
             columns: columns(session),
+            rules,
             memo: HashMap::new(),
         }
     }
@@ -281,12 +382,17 @@ impl<'a> Model<'a> {
             Role::Recorder => {
                 if node.enabled && !node.bypass {
                     self.input(id, "in")
+                } else if node.bypass
+                    && node.enabled
+                    && self.rules.recorder_bypass_records
+                    && convergence_nodes_in_path(self.session, id) <= 1
+                {
+                    // W2: on a path with one Mixer or none, the engine keeps
+                    // recording a bypassed Recorder (connected Mixers do not).
+                    self.input(id, "in")
                 } else {
-                    let mut silent = Sig::silent(width, self.columns.len());
-                    if node.bypass && node.enabled {
-                        silent.disputed.insert("Q2");
-                    }
-                    silent
+                    // Q2: a bypassed Recorder stops recording, like an off one.
+                    Sig::silent(width, self.columns.len())
                 }
             }
             _ => panic!("{id} is not observed"),
@@ -337,12 +443,14 @@ impl<'a> Model<'a> {
                     let mut signal = silent;
                     for (index, column) in self.columns.iter().enumerate() {
                         if column.node == node.id {
-                            signal.rows[column.channel][index] =
-                                if generator_is_unpredictable(node.kind) {
-                                    Coef::Unknown
-                                } else {
-                                    Coef::Val(1.0)
-                                };
+                            if column.tone.is_some() {
+                                // One sine, on every channel.
+                                for row in &mut signal.rows {
+                                    row[index] = Coef::Val(1.0);
+                                }
+                            } else {
+                                signal.rows[column.channel][index] = Coef::Val(1.0);
+                            }
                         }
                     }
                     // CAP-03 (`channelMode`): a stereo device is sent as one
@@ -412,7 +520,6 @@ impl<'a> Model<'a> {
                                         .collect()
                                 })
                                 .collect(),
-                            disputed: dry.disputed,
                         },
                     }
                 }
@@ -432,30 +539,64 @@ impl<'a> Model<'a> {
                 self.input(node_id, "in")
             }
             Role::InputSwitch => {
-                let selected = selected_side(&node);
-                let mut signal = self.input(node_id, selected);
-                if inactive {
-                    signal.disputed.insert("Q1");
+                // Q1: off or bypassed, a switch still passes the selected side
+                // (W1: the multi-path compiler is silent instead).
+                if inactive && self.rules.switch_inactive_silent {
+                    silent
+                } else if inactive && self.rules.input_switch_inactive_any_side {
+                    let mut both = self.input(node_id, "a");
+                    both.add(&self.input(node_id, "b"));
+                    both
+                } else {
+                    self.input(node_id, selected_side(&node))
                 }
-                signal
             }
             Role::OutputSwitch => {
-                let selected = selected_side(&node);
-                let mut signal = if port == selected {
-                    self.input(node_id, "in")
-                } else {
-                    // GRAPH-17: the inactive side is silent; no fallback.
+                // GRAPH-17: the side that is not selected is silent; no fallback.
+                let any_side = inactive && self.rules.input_switch_inactive_any_side;
+                if (inactive && self.rules.switch_inactive_silent)
+                    || (port != selected_side(&node) && !any_side)
+                {
                     silent
-                };
-                if inactive {
-                    signal.disputed.insert("Q1");
+                } else {
+                    self.input(node_id, "in")
                 }
-                signal
             }
         };
         self.memo.insert(key, signal.clone());
         signal
     }
+}
+
+/// How many Mixers and Input Switches the path of node `id` holds: the nodes
+/// joined to it by enabled connections, in either direction.
+fn convergence_nodes_in_path(session: &Session, id: &str) -> usize {
+    let mut seen = vec![id.to_owned()];
+    let mut next = 0;
+    while next < seen.len() {
+        let current = seen[next].clone();
+        next += 1;
+        for edge in session.edges.iter().filter(|edge| edge.enabled) {
+            let other = if edge.source_node.as_str() == current {
+                edge.destination_node.as_str()
+            } else if edge.destination_node.as_str() == current {
+                edge.source_node.as_str()
+            } else {
+                continue;
+            };
+            if !seen.iter().any(|known| known == other) {
+                seen.push(other.to_owned());
+            }
+        }
+    }
+    seen.iter()
+        .filter(|node| {
+            matches!(
+                role(find(session, node).kind),
+                Role::Mixer | Role::InputSwitch
+            )
+        })
+        .count()
 }
 
 fn selected_side(node: &Node) -> &'static str {
@@ -481,7 +622,6 @@ fn map_through(source: &Sig, matrix: &[f32], destination_width: usize) -> Sig {
     );
     let columns = source.rows.first().map_or(0, Vec::len);
     let mut result = Sig::silent(destination_width, columns);
-    result.disputed = source.disputed.clone();
     for destination in 0..destination_width {
         for channel in 0..source_width {
             let weight = matrix[destination * source_width + channel];
@@ -494,16 +634,28 @@ fn map_through(source: &Sig, matrix: &[f32], destination_width: usize) -> Sig {
     result
 }
 
-/// The value a row should have when column `p` carries `values[p]`, or `None`
-/// when an unpredictable tool or generator contributes.
-pub fn evaluate(row: &[Coef], values: &[f32]) -> Option<f32> {
-    let mut total = 0.0;
-    for (coefficient, value) in row.iter().zip(values) {
+/// What a row carries: a constant level and the amplitude of the 375 Hz sine
+/// (every Test Signal is a coherent copy of it, so the amplitudes add).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Expect {
+    pub dc: f32,
+    pub ac: f32,
+}
+
+/// What a row should carry when column `p` carries `values[p]` (a constant,
+/// or the tone's amplitude for a Test Signal), or `None` when an unpredictable
+/// tool contributes.
+pub fn evaluate(row: &[Coef], columns: &[Column], values: &[f32]) -> Option<Expect> {
+    let mut expect = Expect { dc: 0.0, ac: 0.0 };
+    for ((coefficient, value), column) in row.iter().zip(values).zip(columns) {
         match coefficient {
             Coef::Zero => {}
-            Coef::Val(factor) => total += factor * value,
+            Coef::Val(factor) => match column.tone {
+                Some(amplitude) => expect.ac += factor * amplitude,
+                None => expect.dc += factor * value,
+            },
             Coef::Unknown => return None,
         }
     }
-    Some(total)
+    Some(expect)
 }

@@ -355,7 +355,9 @@ fn widths_matrices_channel_modes_and_disabled_connections() {
         );
         match judge(&case.session) {
             Judgement::Played { .. } => played += 1,
-            Judgement::Refused { entries } => refused.push(format!("{} -> {entries:?}", case.name)),
+            Judgement::Refused { entries, .. } => {
+                refused.push(format!("{} -> {entries:?}", case.name))
+            }
             Judgement::Failed(failure) => panic!(
                 "{}: {failure:?}\n   {}\n{}",
                 case.name,

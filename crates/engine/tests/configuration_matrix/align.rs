@@ -28,7 +28,7 @@ pub type Recording = BTreeMap<String, Vec<Vec<f32>>>;
 
 pub fn impulse(session: &Session, source: &str, channel: usize) -> Result<Recording, String> {
     let drive = drive_all(session);
-    let set = compile_multi(session, &drive)?;
+    let set = compile_multi(session, &drive).map_err(|error| error.to_string())?;
     let mut recording = Recording::new();
     for quantum in 0..QUANTA {
         for path in set.paths() {

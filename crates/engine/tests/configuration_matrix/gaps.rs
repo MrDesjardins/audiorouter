@@ -234,11 +234,7 @@ pub const ENTRIES: &[Entry] = &[
         summary:
             "nothing can sound, and a Mixer nothing feeds leads to an output (should be silence)",
         example: || {
-            build(
-                &[("m", Mixer), ("o", Out)],
-                &[("m", "o")],
-                &[("o", false, false)],
-            )
+            build(&[("m", Mixer), ("o", Out)], &[("m", "o")], &[])
         },
     },
     Entry {
@@ -273,6 +269,29 @@ pub const ENTRIES: &[Entry] = &[
         example: || build(&[("s", Mic), ("o", Out)], &[], &[]),
     },
 ];
+
+/// The compile errors a reason may produce. A refusal whose error is none of
+/// these for any reason found in the path it names is not explained by them.
+pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
+    match reason {
+        Reason::NothingConnected | Reason::NothingLeft => &["UnsupportedTopology"],
+        Reason::OverLimit => &["UnsupportedPath", "UnsupportedTopology", "InvalidGraph"],
+        Reason::StartsAtUnfedNode => &["UnsupportedPath", "UnsupportedTopology"],
+        Reason::InactiveConvergence
+        | Reason::SharedUpstreamMixer
+        | Reason::SharedUpstreamSwitch
+        | Reason::TapFromOrigin
+        | Reason::TapFromChain
+        | Reason::DanglingTool
+        | Reason::BypassedOutput
+        | Reason::NoOutputBesidePlayable
+        | Reason::NoOutputAlone
+        | Reason::NoOutput
+        | Reason::NoEnabledOutput
+        | Reason::RecorderInChain
+        | Reason::GeneratorIntoNarrowPlugin => &["UnsupportedPath", "UnsupportedTopology"],
+    }
+}
 
 /// The entry a reason belongs to. Every reason has one, and `NoOutput` is
 /// resolved before it gets here (see `refusal::analyse`).

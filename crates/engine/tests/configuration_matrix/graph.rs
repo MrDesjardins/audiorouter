@@ -236,6 +236,12 @@ pub fn neutral_settings(kind: NodeKind) -> Value {
         NodeKind::Mute => json!({ "muted": false }),
         NodeKind::Gain => json!({ "gainDb": 0.0 }),
         NodeKind::Volume => json!({ "percent": 100.0 }),
+        // 375 Hz is exactly 128 frames a period at 48 kHz, so every quantum
+        // holds whole periods: its mean is the constant part and its RMS the
+        // tone, whatever a latency tool does to the timing.
+        NodeKind::TestSignal => {
+            json!({ "frequencyHz": 375.0, "levelDb": -12.0, "durationMs": 600_000.0 })
+        }
         _ => json!({}),
     }
 }
@@ -345,15 +351,21 @@ pub fn ui_buildable(session: &Session) -> bool {
     if validate_session(session).is_err() {
         return false;
     }
-    // The UI adds every card stereo (`draft.ts` templates). Only a device
-    // (a source or output taking its channel count from the endpoint) and a
-    // plugin (mono until its worker reports otherwise) change width. A mono
-    // Mixer, Gain or generator can only come from an API client (see F22).
+    // The UI adds every card stereo (`draft.ts` templates), but a tool, Mixer
+    // or switch inserted into a connection takes the width of the port it
+    // follows (`insertDraftMixer`, `insertDraftProcessor` and
+    // `insertDraftPluginProcessor` copy `sourcePort.channels`), a device takes
+    // its width from the endpoint, and a Plugin card is created mono. Only a
+    // generator (Test Signal, file, Soundboard, instrument) is always stereo.
+    // Every port of a node has one width.
     let widths_ok = session.nodes.iter().all(|candidate| {
-        let stereo_only = !matches!(role(candidate.kind), Role::Source | Role::Sink)
-            && candidate.kind != NodeKind::Plugin
-            || is_generator(candidate.kind);
-        !stereo_only || candidate.ports.iter().all(|port| port.channels == 2)
+        let uniform = candidate
+            .ports
+            .iter()
+            .all(|port| port.channels == candidate.ports[0].channels);
+        let generator_stereo =
+            !is_generator(candidate.kind) || candidate.ports.iter().all(|port| port.channels == 2);
+        uniform && generator_stereo
     });
     if !widths_ok {
         return false;

@@ -13,9 +13,11 @@ use audiorouter_domain::{EntityId, Node, NodeKind, Session};
 use audiorouter_engine::{
     compile_native_paths_with_plugins_and_audio,
     compile_session_at_sample_rate_with_plugins_and_audio, AudioBlock, CompiledPathSet,
-    DecodedAudio, RealtimePluginProcessor, RuntimeGeneration, PROCESSING_QUANTUM_FRAMES,
+    DecodedAudio, GraphCompileError, RealtimePluginProcessor, RuntimeGeneration,
+    PROCESSING_QUANTUM_FRAMES,
 };
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use crate::graph::{find, is_generator, role, Role};
@@ -27,24 +29,45 @@ pub const RATE: u32 = 48_000;
 /// and every ramp of the neutral settings to settle.
 pub const SETTLE_QUANTA: usize = 24;
 
+/// How a capture source delivers its level.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Signal {
+    /// The column's constant, every sample.
+    Constant,
+    /// A voiced sound (140 Hz and five harmonics) at the column's level, 6 quanta on and 6 off. Tools that
+    /// learn a steady sound (denoisers, spectral gates) cannot remove it.
+    Burst,
+}
+
 /// What each source channel carries: one number per column of the session.
 #[derive(Clone, Debug)]
 pub struct Drive {
     pub values: Vec<f32>,
+    pub signal: Signal,
 }
 
-/// Levels that sum without ambiguity: each column is a distinct binary
-/// multiple of a base, so the output value names exactly which columns
-/// reached it. The largest sum of five columns stays well below the
-/// thresholds of the neutral compressor and limiter settings.
+impl Drive {
+    /// Quanta a run lasts: the Limiter lookahead and every ramp settle within
+    /// the first 24; a burst run shows several on/off periods.
+    pub fn quanta(&self) -> usize {
+        match self.signal {
+            Signal::Constant => SETTLE_QUANTA,
+            Signal::Burst => BURST_QUANTA,
+        }
+    }
+}
+
+pub const BURST_QUANTA: usize = 48;
+
+/// Levels with no accidental arithmetic between them: a golden-ratio spread
+/// between 0.004 and 0.016, so any two differ by far more than the tolerance
+/// and no gain, Mixer volume or matrix factor of the matrix (1, 0.5, 0.25,
+/// 0.75, 0.5012, 0.7079, 1.2589 ...) turns one column into another.
 pub fn distinct_levels(count: usize) -> Vec<f32> {
     (0..count)
         .map(|index| {
-            if count <= 5 {
-                0.005 * f32::from(1u16 << index)
-            } else {
-                0.01 + 0.0011 * index as f32
-            }
+            let spread = ((index + 1) as f64 * 0.618_033_988_749_894_9).fract();
+            (0.004 + 0.012 * spread) as f32
         })
         .collect()
 }
@@ -53,11 +76,12 @@ pub fn distinct_levels(count: usize) -> Vec<f32> {
 pub fn drive_all(session: &Session) -> Drive {
     Drive {
         values: distinct_levels(columns(session).len()),
+        signal: Signal::Constant,
     }
 }
 
 /// Drives only the columns of one source; the others stay silent.
-pub fn drive_only(session: &Session, source: &str) -> Drive {
+pub fn drive_only(session: &Session, source: &str, signal: Signal) -> Drive {
     let all = distinct_levels(columns(session).len());
     Drive {
         values: columns(session)
@@ -71,6 +95,7 @@ pub fn drive_only(session: &Session, source: &str) -> Drive {
                 }
             })
             .collect(),
+        signal,
     }
 }
 
@@ -156,21 +181,116 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
     (workers, media)
 }
 
-/// What an output carried in the last quantum: one slice of samples per channel.
+/// What an output carried in one quantum: one slice of samples per channel.
 pub type Block = Vec<Vec<f32>>;
 
-/// The last quantum of every output (sinks and Recorders), by node ID.
+/// The block of every output (sinks and Recorders) in one quantum, by node ID.
 pub type Outputs = BTreeMap<String, Block>;
 
-pub fn compile_multi(session: &Session, drive: &Drive) -> Result<CompiledPathSet, String> {
-    let (workers, media) = bindings(session, drive);
+/// What every quantum of a run delivered, oldest first.
+#[derive(Clone, Debug, Default)]
+pub struct Run {
+    pub quanta: Vec<Outputs>,
+}
+
+impl Run {
+    /// The last quantum: where every ramp has settled.
+    pub fn last(&self) -> &Outputs {
+        self.quanta.last().expect("a run has quanta")
+    }
+
+    /// One output's samples, one slice per channel, across the whole run.
+    pub fn stream(&self, id: &str) -> Option<Block> {
+        let first = self.quanta.first()?.get(id)?;
+        let mut stream = vec![Vec::new(); first.len()];
+        for quantum in &self.quanta {
+            for (channel, samples) in quantum.get(id)?.iter().enumerate() {
+                stream[channel].extend_from_slice(samples);
+            }
+        }
+        Some(stream)
+    }
+}
+
+/// Why a session did not play: the compiler said no, or the audio failed
+/// while it ran. Only the first can be a documented refusal.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RunError {
+    Compile {
+        /// The `GraphCompileError` variant.
+        kind: &'static str,
+        /// The first node of the path the engine names ("path 2 (starting at
+        /// "x")"), when it names one.
+        start: Option<String>,
+        text: String,
+    },
+    Process(String),
+}
+
+impl RunError {
+    pub fn is_compile(&self) -> bool {
+        matches!(self, RunError::Compile { .. })
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            RunError::Compile { kind, .. } => kind,
+            RunError::Process(_) => "Process",
+        }
+    }
+}
+
+impl std::fmt::Display for RunError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RunError::Compile { text, .. } => f.write_str(text),
+            RunError::Process(text) => write!(f, "process: {text}"),
+        }
+    }
+}
+
+fn compile_error(error: GraphCompileError) -> RunError {
+    let text = format!("{error:?}");
+    let (kind, start) = match &error {
+        GraphCompileError::InvalidGraph(_) => ("InvalidGraph", None),
+        GraphCompileError::UnsupportedTopology => ("UnsupportedTopology", None),
+        GraphCompileError::UnsupportedPath(message) => (
+            "UnsupportedPath",
+            message
+                .split_once("starting at \"")
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map(|(name, _)| name.to_owned()),
+        ),
+        GraphCompileError::InvalidSampleRate => ("InvalidSampleRate", None),
+        GraphCompileError::MissingAudioMedia(_) => ("MissingAudioMedia", None),
+    };
+    RunError::Compile { kind, start, text }
+}
+
+static RUN_SERIAL: AtomicUsize = AtomicUsize::new(0);
+
+/// A copy of `session` with an ID no earlier compile used. Duck levels and
+/// Time Shift buffers are shared by session ID, so a second compile of the
+/// same ID would hear the first one's state.
+pub fn fresh(session: &Session) -> Session {
+    let mut copy = session.clone();
+    copy.id = EntityId::new(format!(
+        "cmrun-{}",
+        RUN_SERIAL.fetch_add(1, Ordering::Relaxed)
+    ));
+    copy
+}
+
+pub fn compile_multi(session: &Session, drive: &Drive) -> Result<CompiledPathSet, RunError> {
+    let session = fresh(session);
+    let (workers, media) = bindings(&session, drive);
     compile_native_paths_with_plugins_and_audio(
-        session,
+        &session,
         RuntimeGeneration::new(1),
         &workers,
         &media,
     )
-    .map_err(|error| format!("{error:?}"))
+    .map_err(compile_error)
 }
 
 /// Presses Play on every generator, through the handles the control plane uses.
@@ -206,25 +326,23 @@ fn start_generators(set: &CompiledPathSet, session: &Session) {
 }
 
 /// Compiles `session` with the multi-path compiler and plays it.
-pub fn play_multi(session: &Session, drive: &Drive) -> Result<Outputs, String> {
-    let set = compile_multi(session, drive)?;
-    play_set(&set, session, drive)
+pub fn play_multi(session: &Session, drive: &Drive) -> Result<Run, RunError> {
+    let session = fresh(session);
+    let set = compile_multi(&session, drive)?;
+    play_set(&set, &session, drive)
 }
 
-pub fn play_set(
-    set: &CompiledPathSet,
-    session: &Session,
-    drive: &Drive,
-) -> Result<Outputs, String> {
+pub fn play_set(set: &CompiledPathSet, session: &Session, drive: &Drive) -> Result<Run, RunError> {
     start_generators(set, session);
     let columns = columns(session);
-    let mut last = Outputs::new();
-    for _ in 0..SETTLE_QUANTA {
+    let mut run = Run::default();
+    for quantum in 0..drive.quanta() {
+        let mut last = Outputs::new();
         for path in set.paths() {
             let inputs = path
                 .input_node_ids()
                 .iter()
-                .map(|id| capture_block(session, &columns, drive, id.as_str()))
+                .map(|id| capture_block(session, &columns, drive, id.as_str(), quantum))
                 .collect::<Vec<_>>();
             let mut scratch = AudioBlock::new(path.mixer_channels(), FRAMES).unwrap();
             let mut outputs = path
@@ -247,18 +365,26 @@ pub fn play_set(
                 &mut scratch,
                 &mut outputs.iter_mut().collect::<Vec<_>>(),
             )
-            .map_err(|error| format!("process: {error:?}"))?;
+            .map_err(|error| RunError::Process(format!("{error:?}")))?;
             for (id, block) in path.output_node_ids().iter().zip(&outputs) {
                 last.insert(id.as_str().to_owned(), read(block));
             }
         }
+        run.quanta.push(last);
     }
-    Ok(last)
+    Ok(run)
 }
 
-/// The block a device delivers for a source: its columns' constants. A
-/// generator gets silence; it renders its own sound.
-fn capture_block(session: &Session, columns: &[Column], drive: &Drive, id: &str) -> AudioBlock {
+/// The block a device delivers for a source in one quantum: its columns'
+/// constants, or the burst tone at their level. A generator gets silence; it
+/// renders its own sound.
+fn capture_block(
+    session: &Session,
+    columns: &[Column],
+    drive: &Drive,
+    id: &str,
+    quantum: usize,
+) -> AudioBlock {
     let node = find(session, id);
     let width = node
         .ports
@@ -268,10 +394,27 @@ fn capture_block(session: &Session, columns: &[Column], drive: &Drive, id: &str)
     let mut block = AudioBlock::new(width, FRAMES).unwrap();
     if !is_generator(node.kind) {
         for channel in 0..width {
-            block
-                .channel_mut(channel)
-                .unwrap()
-                .fill(column_level(columns, drive, id, channel));
+            let level = column_level(columns, drive, id, channel);
+            let samples = block.channel_mut(channel).unwrap();
+            match drive.signal {
+                Signal::Constant => samples.fill(level),
+                Signal::Burst => {
+                    let on = (quantum / 6) % 2 == 0;
+                    for (frame, sample) in samples.iter_mut().enumerate() {
+                        let n = (quantum * FRAMES + frame) as f64;
+                        *sample = if on {
+                            let phase = std::f64::consts::TAU * 140.0 * n / f64::from(RATE);
+                            let voiced: f64 = (1..=6)
+                                .map(|h| (phase * f64::from(h)).sin() / f64::from(h))
+                                .sum();
+                            // Louder than the constants: this run only asks for energy.
+                            level * (10.0 * voiced) as f32
+                        } else {
+                            0.0
+                        };
+                    }
+                }
+            }
         }
     }
     block
@@ -283,45 +426,61 @@ fn read(block: &AudioBlock) -> Block {
         .collect()
 }
 
-/// Plays `session` through the single-chain compiler: one capture source, fed
-/// with its constants, through one straight chain. The block it processes is
-/// the source's width, as the endpoint worker hands it. Returns what the
-/// chain delivers to its end, keyed by that node's ID.
-pub fn play_single(session: &Session, drive: &Drive) -> Result<Outputs, String> {
-    let (workers, media) = bindings(session, drive);
+/// The one capture source of a session that has exactly one device input and
+/// exactly one output, and that output: what the single-endpoint worker is
+/// handed. `None` for every other shape.
+pub fn single_endpoint_pair(session: &Session) -> Option<(&Node, &Node)> {
+    let mut sources = session
+        .nodes
+        .iter()
+        .filter(|node| role(node.kind) == Role::Source && !is_generator(node.kind));
+    let mut sinks = session
+        .nodes
+        .iter()
+        .filter(|node| role(node.kind) == Role::Sink);
+    let (source, sink) = (sources.next()?, sinks.next()?);
+    let others = session
+        .nodes
+        .iter()
+        .any(|node| role(node.kind) == Role::Source && is_generator(node.kind));
+    (sources.next().is_none() && sinks.next().is_none() && !others).then_some((source, sink))
+}
+
+/// Plays a session through the single-chain compiler: the one capture source
+/// fed with its constants, the block it processes the source's width, as the
+/// endpoint worker hands it. Returns what that block holds after the chain,
+/// keyed by the output's ID.
+pub fn play_single(session: &Session, drive: &Drive) -> Result<Run, RunError> {
+    let session = fresh(session);
+    let (workers, media) = bindings(&session, drive);
     let graph = compile_session_at_sample_rate_with_plugins_and_audio(
-        session,
+        &session,
         RuntimeGeneration::new(1),
         RATE,
         &workers,
         &media,
     )
-    .map_err(|error| format!("{error:?}"))?;
-    let columns = columns(session);
-    let source = session
-        .nodes
-        .iter()
-        .find(|node| role(node.kind) == Role::Source && !is_generator(node.kind))
-        .ok_or("single-chain run needs a capture source")?;
-    let end = chain_end(session).ok_or("single-chain run needs a chain end")?;
-    let mut last = None;
-    for _ in 0..SETTLE_QUANTA {
-        let mut block = capture_block(session, &columns, drive, source.id.as_str());
+    .map_err(compile_error)?;
+    let columns = columns(&session);
+    let (source, sink) = single_endpoint_pair(&session).ok_or_else(|| RunError::Compile {
+        kind: "NotSingle",
+        start: None,
+        text: "the single-chain run needs one device input and one output".to_owned(),
+    })?;
+    let mut run = Run::default();
+    for quantum in 0..drive.quanta() {
+        let mut block = capture_block(&session, &columns, drive, source.id.as_str(), quantum);
         graph.process(&mut block);
-        last = Some(read(&block));
+        let mut outputs = Outputs::new();
+        outputs.insert(sink.id.as_str().to_owned(), read(&block));
+        run.quanta.push(outputs);
     }
-    let mut outputs = Outputs::new();
-    outputs.insert(end.id.as_str().to_owned(), last.unwrap());
-    Ok(outputs)
+    Ok(run)
 }
 
-/// The node no enabled connection leaves, which a straight chain delivers to.
-fn chain_end(session: &Session) -> Option<&Node> {
-    session.nodes.iter().find(|node| {
-        matches!(role(node.kind), Role::Sink)
-            && !session
-                .edges
-                .iter()
-                .any(|edge| edge.enabled && edge.source_node == node.id)
-    })
+/// What the source delivers, as the block the single-chain compiler is given
+/// (its constants on every channel of its width).
+pub fn dry_block(session: &Session, drive: &Drive, source: &str) -> Block {
+    let columns = columns(session);
+    read(&capture_block(session, &columns, drive, source, 0))
 }

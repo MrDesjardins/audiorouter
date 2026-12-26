@@ -148,7 +148,7 @@ const LIMITS: &[Limit] = &[
 fn refusal_text(session: &Session) -> String {
     match compile_multi(session, &drive_all(session)) {
         Ok(_) => "compiled".to_owned(),
-        Err(error) => error,
+        Err(error) => error.to_string(),
     }
 }
 

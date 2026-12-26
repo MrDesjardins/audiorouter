@@ -216,7 +216,7 @@ fn run_seed(seed: u64, clean: bool) -> (usize, usize) {
         match judge(&session) {
             Judgement::Played { .. } => played += 1,
             Judgement::Refused { .. } if !clean => refused += 1,
-            Judgement::Refused { entries } => {
+            Judgement::Refused { entries, .. } => {
                 panic!(
                     "a clean graph was refused ({entries:?}): {}",
                     describe(&session)

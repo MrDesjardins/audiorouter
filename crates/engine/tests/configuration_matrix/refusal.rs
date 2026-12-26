@@ -261,9 +261,15 @@ pub struct Analysis {
     pub global: BTreeSet<Reason>,
     /// One set per path that remains after dropping what cannot carry audio.
     pub components: Vec<BTreeSet<Reason>>,
+    /// The node IDs of each path in `components`, in the same order.
+    pub groups: Vec<Vec<String>>,
+    /// Nothing would remain after pruning, so the compiler took the session
+    /// as written (and one path may hold nodes the pruning would have dropped).
+    pub as_written: bool,
 }
 
 pub fn analyse(session: &Session) -> Analysis {
+    let original = session;
     let mut analysis = Analysis::default();
     let found = &mut analysis.global;
     let connected = enabled_edges(session).next().is_some();
@@ -271,14 +277,16 @@ pub fn analyse(session: &Session) -> Analysis {
     // When nothing at all would remain, the compiler keeps the session whole
     // (it must still serve the processor-only API), so it is judged as written.
     let everything_dropped = gone.len() == session.nodes.len();
+    analysis.as_written = everything_dropped;
     if everything_dropped {
         // Judged as written. An unfed Mixer or switch that is off or bypassed
-        // then acts as a silent source; an active one is refused (F21).
+        // then acts as a silent source; an active one is refused (F21). The
+        // paths below are still examined, so no other reason is hidden.
         if starts_at_unfed_convergence(session) {
             analysis.global.insert(Reason::StartsAtUnfedNode);
-            return analysis;
         }
     }
+    let found = &mut analysis.global;
     let pruned = if everything_dropped {
         session.clone()
     } else {
@@ -345,6 +353,7 @@ pub fn analyse(session: &Session) -> Analysis {
                 found.insert(Reason::StartsAtUnfedNode);
             }
             analysis.components.push(found);
+            analysis.groups.push(group.clone());
             continue;
         }
         // Only an active Mixer or switch makes the single-convergence compiler
@@ -353,20 +362,44 @@ pub fn analyse(session: &Session) -> Analysis {
             convergence.iter().copied().filter(|n| active(n)).collect();
         single_convergence(session, &members, &active_convergence, &gone, &mut found);
         analysis.components.push(found);
+        analysis.groups.push(group.clone());
     }
     if inputs > MAX_PER_PATH || outputs > MAX_PER_PATH {
         analysis.global.insert(Reason::OverLimit);
     }
-    // "Nothing to receive it" is only a defect (F6) when it stops a path that
-    // would have played.
-    let another_plays = analysis.components.iter().any(BTreeSet::is_empty);
+    // One rule for "nothing receives this audio", whatever the shape:
+    // * no output or Recorder anywhere in the session: intended (I1);
+    // * outputs exist and every one is off: F18;
+    // * an enabled output exists, but not on this path: F6, because the
+    //   unfinished path stops the complete one.
+    let any_output = original
+        .nodes
+        .iter()
+        .any(|n| matches!(role(n.kind), Role::Sink | Role::Recorder));
+    let any_enabled_output = original
+        .nodes
+        .iter()
+        .any(|n| matches!(role(n.kind), Role::Sink | Role::Recorder) && n.enabled);
+    let mut nothing_receives = false;
     for component in &mut analysis.components {
-        if component.remove(&Reason::NoOutput) {
-            component.insert(if another_plays {
-                Reason::NoOutputBesidePlayable
-            } else {
+        let none_here =
+            component.remove(&Reason::NoOutput) | component.remove(&Reason::NoEnabledOutput);
+        if none_here {
+            component.insert(if !any_output {
+                nothing_receives = true;
                 Reason::NoOutputAlone
+            } else if !any_enabled_output {
+                Reason::NoEnabledOutput
+            } else {
+                Reason::NoOutputBesidePlayable
             });
+        }
+    }
+    if nothing_receives {
+        // Nothing can sound anywhere, so a tool that goes nowhere is no
+        // separate defect.
+        for component in &mut analysis.components {
+            component.remove(&Reason::DanglingTool);
         }
     }
     analysis
@@ -566,9 +599,17 @@ fn single_convergence(
             Some(anchor) if role(node(session, &anchor).kind) == Role::Tool => {
                 found.insert(Reason::TapFromChain);
             }
-            _ => {
+            Some(anchor) if role(node(session, &anchor).kind) == Role::Source => {
                 found.insert(Reason::TapFromOrigin);
             }
+            // An origin that feeds the chain from outside it, such as the input
+            // of an Output Switch one side of which goes into the Mixer.
+            None if role(member.kind) == Role::Source => {
+                found.insert(Reason::TapFromOrigin);
+            }
+            // Any other shape has no name, so a refusal that depends on it is
+            // unexplained and fails the matrix until someone names it.
+            _ => {}
         }
     }
 }

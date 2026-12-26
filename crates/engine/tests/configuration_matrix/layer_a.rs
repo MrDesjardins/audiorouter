@@ -168,7 +168,7 @@ fn shard_test(shard: usize) {
     let tally = run_shard(shard);
     println!(
         "layer a shard {shard}: {} graphs, {} played, {} judged channels, {} straight chains played by the single-chain compiler, {} refused (F7/F8), refused by {:?}",
-        tally.graphs, tally.played, tally.judged_channels, tally.single_chain, tally.single_refused, tally.refused
+        tally.graphs, tally.played, tally.counts.judged(), tally.single_played, tally.single_refused, tally.refused
     );
     tally.assert_clean(&format!("layer a shard {shard}"));
     assert!(
@@ -198,10 +198,10 @@ fn every_entry_matches_a_graph_of_this_layer() {
         .map(|entry| entry.id)
         .filter(|id| !seen.contains(id))
         .collect();
-    // F10 needs an Input Switch, F19 a Recorder and F23 a plugin (layers b and c); F11 needs more nodes (layer e).
+    // F10 needs an Input Switch, F19 a Recorder and F23 a plugin (layers b and c); F11 needs more nodes (layer e); I1 needs a session with no output at all (layers c and f).
     assert_eq!(
         missing,
-        vec!["F10", "F11", "F19", "F23"],
+        vec!["F10", "F11", "F19", "F23", "I1"],
         "entries this layer does not reach"
     );
 }
@@ -283,7 +283,7 @@ fn straight_chains_are_complete_and_agree_in_both_compilers() {
     }
     println!(
         "straight chains: {} graphs, {} played by both compilers or one, {} played by the single-chain compiler, {} refused by it (F7/F8)",
-        tally.graphs, tally.played, tally.single_chain, tally.single_refused
+        tally.graphs, tally.played, tally.single_played, tally.single_refused
     );
     assert_eq!(tally.graphs, STRAIGHT_CHAINS);
     tally.assert_clean("straight chains");
