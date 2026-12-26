@@ -6167,6 +6167,8 @@ pub fn compile_session_at_sample_rate_with_plugins_and_audio(
     let session = session.as_ref();
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
+    let session = bypassed_sources_as_off(session);
+    let session = session.as_ref();
     if let Some(result) =
         compile_capture_test_signal_mixer(session, generation, sample_rate_hz, plugins, audio_media)
     {
@@ -8665,12 +8667,6 @@ fn compile_processor_chain(
         // This synthetic chain carries main only. The connected schedule owns
         // the separate key edge and restores its explicit instruction below.
         node.ports.retain(|port| port.name != "sidechain");
-        // A bypassed generator has no dry signal to pass: it compiles as a
-        // muted one, like an off generator (GRAPH-06).
-        if node.bypass && renders_own_audio(node.kind) {
-            node.enabled = false;
-            node.bypass = false;
-        }
         node
     }));
     nodes.push(endpoint(
@@ -8915,8 +8911,9 @@ pub fn hosts_plugin_worker(kind: audiorouter_domain::NodeKind) -> bool {
 /// capture, a stream from the network, or a generator. These are the "inputs"
 /// a user turns off or bypasses to silence them. Exhaustive on purpose (no `_`
 /// arm), so a new kind has to decide here and cannot slip past
-/// [`silence_inactive_sources`].
-fn is_audio_source(kind: audiorouter_domain::NodeKind) -> bool {
+/// [`silence_inactive_sources`]. The control plane classifies live edits with
+/// it too, so the two cannot drift.
+pub fn is_audio_source(kind: audiorouter_domain::NodeKind) -> bool {
     use audiorouter_domain::NodeKind;
     match kind {
         NodeKind::PhysicalInput
@@ -8986,6 +8983,26 @@ fn silence_inactive_sources(
         .filter(|edge| inactive(&edge.source_node))
     {
         edge.matrix.fill(0.0);
+    }
+    std::borrow::Cow::Owned(owned)
+}
+
+/// The single-chain compiler silences a disabled source with a mute stage
+/// (`disabled_node_mutes`) but used to refuse a bypassed one, so a live
+/// bypass of the microphone of a plain route was never applied and the old
+/// graph went on playing it. A bypassed source compiles as a disabled one
+/// (GRAPH-06).
+fn bypassed_sources_as_off(
+    session: &audiorouter_domain::Session,
+) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    let bypassed = |node: &audiorouter_domain::Node| is_audio_source(node.kind) && node.bypass;
+    if !session.nodes.iter().any(bypassed) {
+        return std::borrow::Cow::Borrowed(session);
+    }
+    let mut owned = session.clone();
+    for node in owned.nodes.iter_mut().filter(|node| bypassed(node)) {
+        node.enabled = false;
+        node.bypass = false;
     }
     std::borrow::Cow::Owned(owned)
 }

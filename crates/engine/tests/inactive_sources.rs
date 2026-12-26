@@ -694,3 +694,49 @@ fn a_bypassed_source_keeps_its_place_in_the_compiled_graph() {
         }
     }
 }
+
+/// The single-chain compiler (the one plain "microphone -> tools -> output"
+/// route of the single-endpoint worker uses) silenced an off source with a mute
+/// stage but refused a bypassed one, so a live bypass was never applied and the
+/// old graph went on playing the microphone.
+#[test]
+fn the_single_chain_compiler_silences_an_off_or_bypassed_source() {
+    use audiorouter_engine::{compile_session, RuntimeProcessor};
+    for kind in sources() {
+        for how in SILENCES {
+            let label = format!("single chain {kind:?} {how:?}");
+            let s = silence(
+                session(
+                    &label,
+                    vec![
+                        source_node("a", kind),
+                        through("t1", NodeKind::Meter),
+                        output("o1"),
+                    ],
+                    &[("a", "t1"), ("t1", "o1")],
+                ),
+                how,
+            );
+            let graph = compile_session(&s, RuntimeGeneration::new(1))
+                .unwrap_or_else(|error| panic!("{label}: refused ({error:?})"));
+            let processor = RuntimeProcessor::default();
+            processor.publish(graph);
+            for _ in 0..4 {
+                let mut block = AudioBlock::new(2, FRAMES).unwrap();
+                for channel in 0..2 {
+                    block
+                        .channel_mut(channel)
+                        .unwrap()
+                        .fill(capture_level(&s, &EntityId::new("a")));
+                }
+                processor.process(&mut block);
+                for channel in 0..2 {
+                    assert!(
+                        is_exactly(block.channel(channel).unwrap(), 0.0),
+                        "{label}: channel {channel} is not silent"
+                    );
+                }
+            }
+        }
+    }
+}

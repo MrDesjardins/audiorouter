@@ -175,6 +175,8 @@ struct Playing {
     id: EntityId,
     generation: u64,
     commits: u32,
+    /// The `activation.native` object of the last commit.
+    last_native: Value,
 }
 
 impl Playing {
@@ -220,6 +222,7 @@ impl Playing {
             id,
             generation,
             commits: 0,
+            last_native: Value::Null,
         }
     }
 
@@ -242,7 +245,8 @@ impl Playing {
             .plane
             .commit_graph(&plan, revision, &format!("silence-{}", self.commits))
             .expect("commit");
-        let native = &result["activation"]["native"];
+        self.last_native = result["activation"]["native"].clone();
+        let native = &self.last_native;
         native["state"]
             .as_str()
             .map(str::to_owned)
@@ -574,4 +578,170 @@ fn run_only_input_sequence(label: &str, saved: Session) {
 fn the_only_input_stays_silent_when_off_or_bypassed_through_every_edit_class() {
     run_only_input_sequence("direct", only_input_direct());
     run_only_input_sequence("connected Mixers", only_input_connected_mixers());
+}
+
+fn node_mut<'a>(session: &'a mut Session, id: &str) -> &'a mut Node {
+    session
+        .nodes
+        .iter_mut()
+        .find(|node| node.id.as_str() == id)
+        .unwrap()
+}
+
+/// Microphone and game into a Mixer whose output goes through a Gain.
+fn mixer_then_gain() -> Session {
+    session(
+        "mixer-then-gain",
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("game", NodeKind::PhysicalInput),
+            node("m1", NodeKind::Mixer),
+            node("gain", NodeKind::Gain),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[
+            ("mic", "m1"),
+            ("game", "m1"),
+            ("m1", "gain"),
+            ("gain", "out"),
+        ],
+    )
+}
+
+/// A bypassed or off Mixer is silent for everything after it, also a tool
+/// that does not apply the connection's matrix (review item: Mixer bypass).
+#[test]
+fn a_bypassed_or_off_mixer_is_silent_through_every_edit_class() {
+    let mut playing = Playing::new(mixer_then_gain());
+    let full = MIC_LEVEL + GAME_LEVEL;
+    type MixerStep = (&'static str, fn(&mut Session), f32);
+    let steps: Vec<MixerStep> = vec![
+        ("bypass the Mixer", |s| node_mut(s, "m1").bypass = true, 0.0),
+        (
+            "move the slider while the Mixer is bypassed",
+            |s| set_gain_db(s, -20.0),
+            0.0,
+        ),
+        (
+            "un-bypass the Mixer",
+            |s| node_mut(s, "m1").bypass = false,
+            full * db(-20.0),
+        ),
+        (
+            "turn the Mixer off",
+            |s| node_mut(s, "m1").enabled = false,
+            0.0,
+        ),
+        (
+            "move the slider while the Mixer is off",
+            |s| set_gain_db(s, 0.0),
+            0.0,
+        ),
+        (
+            "turn the Mixer back on",
+            |s| node_mut(s, "m1").enabled = true,
+            full,
+        ),
+    ];
+    for (name, edit, expected) in steps {
+        let previous = playing.saved();
+        let state = playing.commit(edit);
+        assert_eq!(state, "applied", "{name}: not applied to the playing route");
+        let heard = playing.heard(&previous);
+        assert_level(name, &heard, expected);
+    }
+}
+
+/// Microphone and game into two connected Mixers, then a second output on
+/// the last Mixer.
+fn add_second_output(session: &mut Session) {
+    session.nodes.push(node("out2", NodeKind::PhysicalOutput));
+    session.edges.push(Edge {
+        id: EntityId::new("m2->out2"),
+        source_node: EntityId::new("m2"),
+        source_port: "out".into(),
+        destination_node: EntityId::new("out2"),
+        destination_port: "in".into(),
+        matrix: vec![1.0, 0.0, 0.0, 1.0],
+        enabled: true,
+    });
+}
+
+/// A save the playing worker cannot absorb (a new output) leaves the old graph
+/// playing. The microphone that same save bypassed must be silent in it, the
+/// commit must say so, and the route must not be stopped for a restart that
+/// Play would refuse.
+#[test]
+fn a_refused_save_still_silences_the_microphone_it_bypassed() {
+    let mut playing = Playing::new(connected_mixers());
+    let previous = playing.saved();
+    let state = playing.commit(|s| {
+        mic_mut(s).bypass = true;
+        add_second_output(s);
+    });
+    assert_eq!(state, "restartRequired", "a new output needs a new route");
+    let warning = playing.last_native["warning"].as_str().unwrap_or_default();
+    assert!(
+        warning.contains("mic is silent now"),
+        "the commit must say the microphone is silent: {warning:?}"
+    );
+    assert!(
+        playing.plane.runtimes[&playing.id].state() == RuntimeState::Running,
+        "the old route must keep playing"
+    );
+    assert!(
+        playing.plane.native_multi_input_worker.is_some(),
+        "the playing worker must stay attached"
+    );
+
+    // The overlay the commit published: the playing graph with the flag.
+    let saved = playing.saved();
+    let (overlay, names) = kept_graph_silencing_overlay(&previous, &saved)
+        .expect("a bypassed microphone is silenced in the kept graph");
+    assert_eq!(names, vec!["mic".to_owned()]);
+    assert!(overlay
+        .nodes
+        .iter()
+        .any(|n| n.id.as_str() == "mic" && n.bypass));
+    assert!(
+        overlay.nodes.iter().all(|n| n.id.as_str() != "out2"),
+        "the kept graph has no new output"
+    );
+    let (inputs, outputs) = {
+        let worker = playing.plane.native_multi_input_worker.as_ref().unwrap();
+        (worker.input_node_ids(), worker.output_node_ids())
+    };
+    let (set, _stages) = playing
+        .plane
+        .prepare_live_native_paths(
+            &playing.id,
+            playing.generation,
+            LiveEdit::FlagsOnly,
+            Some(&previous),
+            Some(&overlay),
+            &inputs,
+            &outputs,
+        )
+        .expect("the kept graph prepares for the playing worker");
+    assert_level("kept graph", &process(&set), GAME_LEVEL);
+}
+
+#[test]
+fn the_kept_graph_overlay_only_silences() {
+    let previous = connected_mixers();
+    let mut saved = previous.clone();
+    assert!(kept_graph_silencing_overlay(&previous, &saved).is_none());
+    // Turning an input on is not silencing: it waits for the restart.
+    mic_mut(&mut saved).enabled = false;
+    let (overlay, _) = kept_graph_silencing_overlay(&previous, &saved).unwrap();
+    assert!(overlay
+        .nodes
+        .iter()
+        .any(|n| n.id.as_str() == "mic" && n.bypass));
+    let (_, back_on) = (saved.clone(), previous.clone());
+    assert!(kept_graph_silencing_overlay(&saved, &back_on).is_none());
+    // A tool's flag is not an input's.
+    let mut tool_off = previous.clone();
+    node_mut(&mut tool_off, "gain").enabled = false;
+    assert!(kept_graph_silencing_overlay(&previous, &tool_off).is_none());
 }

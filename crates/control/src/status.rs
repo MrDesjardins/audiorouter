@@ -467,8 +467,12 @@ impl ControlPlane {
         {
             return None;
         }
+        // Play refuses an input that is bypassed (or the only input, off), so
+        // a restart would stop the route and not bring it back. The old graph
+        // keeps playing, with those inputs silenced, until Stop and Play.
         if self.session_is_recording(session_id)
             || self.active_device_restart_allowed == Some(false)
+            || self.saved_route_holds_inactive_input(session_id)
         {
             self.native_multi_input_applied_generation = Some(generation);
             return None;
@@ -483,6 +487,73 @@ impl ControlPlane {
                 .and_then(Value::as_u64)
                 .unwrap_or(generation))
         })())
+    }
+
+    /// Whether the saved graph still holds an input that Play would refuse:
+    /// one that is bypassed, or the only input and off.
+    #[cfg(windows)]
+    fn saved_route_holds_inactive_input(&self, session_id: &EntityId) -> bool {
+        self.store.session(session_id).is_some_and(|saved| {
+            audiorouter_engine::prune_inactive_upstream(saved)
+                .nodes
+                .iter()
+                .any(|node| {
+                    audiorouter_engine::is_audio_source(node.kind) && (!node.enabled || node.bypass)
+                })
+        })
+    }
+
+    /// A save that could not be applied leaves the old graph playing. Whatever
+    /// else the save changed, an input it turned off or bypassed is silent in
+    /// that graph from now on: the old graph is published again with only
+    /// those inputs' flags taken from the save. A reason the user can act on is
+    /// left as the commit's warning.
+    #[cfg(windows)]
+    pub(crate) fn silence_inputs_in_kept_graph(
+        &mut self,
+        session_id: &EntityId,
+        generation: u64,
+        previous: Option<&Session>,
+        saved: &Session,
+    ) {
+        let Some(previous) = previous else {
+            return;
+        };
+        let Some((overlay, names)) = kept_graph_silencing_overlay(previous, saved) else {
+            return;
+        };
+        let silenced = self
+            .republish_running_native_graph(
+                session_id,
+                generation,
+                LiveEdit::FlagsOnly,
+                Some(previous),
+                Some(&overlay),
+            )
+            .is_ok_and(|published| published.is_some());
+        let message = if silenced {
+            format!(
+                "Some changes wait for Stop and Play. {} is silent now.",
+                names.join(", ")
+            )
+        } else {
+            format!(
+                "Some changes could not be applied, and {} could not be silenced while playing. Press Stop.",
+                names.join(", ")
+            )
+        };
+        self.live_publication_warnings
+            .insert(session_id.clone(), message);
+    }
+
+    #[cfg(not(windows))]
+    pub(crate) fn silence_inputs_in_kept_graph(
+        &mut self,
+        _session_id: &EntityId,
+        _generation: u64,
+        _previous: Option<&Session>,
+        _saved: &Session,
+    ) {
     }
 
     #[cfg(not(windows))]
@@ -831,6 +902,35 @@ mod next_generation_tests {
             2
         );
     }
+}
+
+/// The graph that keeps playing after a save it could not apply, with the
+/// inputs that save turned off or bypassed marked so. Only that direction:
+/// a save that turns an input on waits for the restart it needs. `None` when
+/// the save silences no input the playing graph still carries; otherwise the
+/// graph and the names of the inputs.
+pub(crate) fn kept_graph_silencing_overlay(
+    previous: &Session,
+    saved: &Session,
+) -> Option<(Session, Vec<String>)> {
+    let mut overlay = previous.clone();
+    let mut names = Vec::new();
+    for node in overlay
+        .nodes
+        .iter_mut()
+        .filter(|node| audiorouter_engine::is_audio_source(node.kind))
+    {
+        let silenced = saved.nodes.iter().any(|candidate| {
+            candidate.id == node.id
+                && candidate.kind == node.kind
+                && (!candidate.enabled || candidate.bypass)
+        });
+        if silenced && node.enabled && !node.bypass {
+            node.bypass = true;
+            names.push(node.name.clone());
+        }
+    }
+    (!names.is_empty()).then_some((overlay, names))
 }
 
 #[cfg(test)]

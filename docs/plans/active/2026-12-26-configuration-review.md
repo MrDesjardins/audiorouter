@@ -117,22 +117,31 @@ and `compile_mixer_fanout_session_with_plugins_and_audio`, after the steps that
 rebuild matrices. The source keeps its place in the compiled graph (same input
 IDs), so `replace_paths` still matches and turning it back on needs no restart.
 `compile_mixer_entry` and `compile_direct_entry` no longer refuse an off or
-bypassed source (a generator behind a chain also gets volume 0), and
-`compile_processor_chain` compiles a bypassed generator as a muted one. The
-`keeps_nothing` case of `prune_unfed_nodes` is untouched (processor-only API).
+bypassed source (a mixer input also gets volume 0). The single-chain compiler
+(`compile_session...`, the single-endpoint worker) treats a bypassed source as
+off (`bypassed_sources_as_off`), so a live bypass applies there too, and a
+generator is muted in its chain. The `keeps_nothing` case of `prune_unfed_nodes`
+is untouched (processor-only API).
 In `control`, `prepare_live_native_paths` (extracted from
 `republish_running_native_graph`, which now calls it) normalizes input, output
 and Mixer flags for every `LiveEdit` class, not only `FlagsOnly`, on the
-unpruned saved session.
+unpruned saved session. Kinds outside the old PhysicalInput/ApplicationCapture
+list are handled through `is_audio_source`; an inactive Mixer or Input Switch
+also zeroes its incoming matrices (a tool after a Mixer ignores them).
+When a save cannot be applied live (`restartRequired`) the old graph keeps
+playing, so `silence_inputs_in_kept_graph` republishes it with the inputs that
+save turned off or bypassed silenced, and the commit warns "... is silent now".
+`restart_or_keep_multi_input_route` no longer stops a route whose saved graph
+holds an inactive input, because Play would refuse it and the route would die.
 
 Evidence.
 
 | Check | Result |
 | --- | --- |
-| New engine test `crates/engine/tests/inactive_sources.rs`, 4 tests: 9 source kinds x off/bypassed/both x 19 layouts (direct, fan-out, tool, one Mixer, connected Mixers, source into two Mixers, Input Switch both sides, switch beside a Mixer), exactly zero output, live source exactly 0.2, back on is heard, identity unchanged | **Failed before the fix** (367 failures over 280 compiled checks, many of them refusals; leaks of 0.5 into connected Mixers for every native source, bypassed generators refused). Passes after |
-| New control test `crates/control/src/live_silence_tests.rs`, 3 tests through `plan_graph` + `commit_graph` on a playing worker (silent captures, no device): bypass, off, slider, flag+slider, flag+connection, only input, back on | Base: **F1a reproduced**, connected Mixers, bypass then slider: output 0.52, expected 0.02, commit reports `applied`. One Mixer and direct: the commit reports `restartRequired`. After the engine fix alone: off mic then slider reports `restartRequired` (the worker's identity is pruned). After the control change: all pass |
-| `cargo test -p audiorouter-engine` | all suites ok |
-| `cargo test -p audiorouter-control` | 561 passed, 0 failed, 33 ignored |
+| New engine test `crates/engine/tests/inactive_sources.rs`, 5 tests (the fifth runs the single-chain compiler, and fails without `bypassed_sources_as_off`: "single chain PhysicalInput Bypassed: refused (UnsupportedTopology)"): 9 source kinds x off/bypassed/both x 19 layouts (direct, fan-out, tool, one Mixer, connected Mixers, source into two Mixers, Input Switch both sides, switch beside a Mixer), exactly zero output, live source exactly 0.2, back on is heard, identity unchanged | **Failed before the fix** (367 failures over 280 compiled checks, many of them refusals; leaks of 0.5 into connected Mixers for every native source, bypassed generators refused). Passes after |
+| New control test `crates/control/src/live_silence_tests.rs`, 6 tests (3 below, plus a bypassed or off Mixer before a Gain, a refused structural save that must keep the bypassed mic silent and warn, and the overlay unit test), through `plan_graph` + `commit_graph` on a playing worker (silent captures, no device): bypass, off, slider, flag+slider, flag+connection, only input, back on | Base: **F1a reproduced**, connected Mixers, bypass then slider: output 0.52, expected 0.02, commit reports `applied`. One Mixer and direct: the commit reports `restartRequired`. After the engine fix alone: off mic then slider reports `restartRequired` (the worker's identity is pruned). After the control change: all pass |
+| `cargo test -p audiorouter-engine` | lib 191 passed 1 ignored; bounded_fuzz 5; cable_route 5; deterministic_audio 33; inactive_sources 5; planar_kernels 7; source_combinations 7; tool_combinations 6; tool_routes 8; voice_changer 6; soundboard_saved_route and voice_tools 1 ignored each; 0 failed |
+| `cargo test -p audiorouter-control` | 564 passed, 0 failed, 33 ignored |
 | `cargo test -p audiorouter-windows-audio --lib` | 172 passed, 4 ignored |
 | `cargo fmt --all -- --check` | clean |
 | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | clean (`src-tauri` not run) |
@@ -145,9 +154,19 @@ that function, (2) a live un-bypass of an input that was never opened to ask
 for a restart (the worker would otherwise keep the stand-in and stay silent),
 and (3) the same in the UI's binding list. An off input that other inputs
 outlive is already dropped before binding, so its microphone is not opened.
-The single-chain compiler `compile_session...` and the legacy
-`compile_mixer_session` / `compile_fanout_session` still refuse a bypassed
-source (fail closed, not used by the multi-path worker).
+The legacy `compile_mixer_session` / `compile_fanout_session` still refuse a
+bypassed source (fail closed, not used by the multi-path worker), and
+`compile_session...` still refuses a bypassed output (F8, WP4).
+
+Not fixed, found while reviewing. (a) A Duck keyed on a bypassed or off input
+still follows that input's raw meter (`link_node_levels` publishes the
+pre-matrix capture level by node ID, and a bypassed input is still captured),
+so the microphone can duck the game while it is silent. Read from the code, not
+exercised by a test. The fix has to change what the input meter measures or
+clear the published level, which also changes the input's own meter in the UI,
+so it needs an owner decision. (b) The control tests cover PhysicalInput as the
+microphone; the other source kinds are covered by the engine test and share
+`is_audio_source`, but no control-level sequence runs them.
 
 ### WP2 — A matrix that treats a refusal as a failure
 

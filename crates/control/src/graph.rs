@@ -134,6 +134,17 @@ pub(crate) fn normalize_live_path_flags(
                 | NodeKind::Mixer
                 | NodeKind::InputSwitch
         ) {
+            // Every other source (a network stream, a loopback, a generator)
+            // is classified by the engine's exhaustive list, not here. One the
+            // worker prepared keeps its place as a bypassed input: the engine
+            // compiles it as silence, and a generator as a muted one.
+            if audiorouter_engine::is_audio_source(node.kind)
+                && inputs.contains(&node.id)
+                && (!node.enabled || node.bypass)
+            {
+                node.enabled = true;
+                node.bypass = true;
+            }
             continue;
         }
         let unprepared = match node.kind {
@@ -145,9 +156,14 @@ pub(crate) fn normalize_live_path_flags(
             continue;
         }
         if !node.enabled || node.bypass {
+            // A Mixer's or switch's own input matrices are always applied; a
+            // tool after it does not apply its input connection's matrix, so
+            // silence what the Mixer takes in as well as what it sends on.
+            let converges = matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch);
             for edge in &mut session.edges {
                 if edge.source_node == node.id
-                    || (node.kind == NodeKind::PhysicalOutput && edge.destination_node == node.id)
+                    || ((node.kind == NodeKind::PhysicalOutput || converges)
+                        && edge.destination_node == node.id)
                 {
                     edge.matrix.fill(0.0);
                 }
@@ -784,6 +800,17 @@ impl ControlPlane {
                     }
                 }
             };
+            // The old graph keeps playing after a refused save. Whatever else
+            // that save changed, an input it turned off or bypassed must not
+            // go on sounding there.
+            if native.get("state").and_then(Value::as_str) == Some("restartRequired") {
+                self.silence_inputs_in_kept_graph(
+                    &result.session_id,
+                    generation,
+                    previous_session.as_ref(),
+                    &session,
+                );
+            }
             // The comparison is done once the saved graph replaces the playing
             // one. If the live update was refused and the old graph keeps
             // playing, keep the released entry and restore the graph that was
