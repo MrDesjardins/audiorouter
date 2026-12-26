@@ -157,7 +157,7 @@ its tests and campaign launcher to undo harness changes. No worktree deletion.
     - [VirtualBox report draft](evidence/2026-12-26-virtualbox-nem-report-draft.md) written, not posted (the owner posts it);
     - [SEC-08 off-NEM plan](../future/sec-08-qualification-off-nem.md) written;
     - [quality and continuity window](../future/vm-quality-continuity-window.md) planned.
-  - **Next action:** none unattended. A new campaign needs owner authorization. The branch `docs/driver-vacation-campaign` carries the docs and tools. No PR without approval.
+  - **Next action:** none unattended. A new campaign needs owner authorization. The branch `docs/driver-vacation-campaign` carries the docs and tools in PR #259, opened with the owner's approval.
 
 - December 26 04:00 PST: **E4 verifier-12 (1 vCPU) PASS; verifier-13 launched (the last that fits the window).**
   - Runner done 03:56:44, VM off, launcher 9648 exited. `host.log`: no kick or silent line; only the planned resets (controlled restart 02:42, end of run). `finished: stage-a-round2-20261226-035618.zip`.
