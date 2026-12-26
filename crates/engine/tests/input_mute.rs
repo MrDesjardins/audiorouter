@@ -604,3 +604,107 @@ fn a_muted_audio_file_keeps_playing_to_its_end() {
     assert!(!file.is_playing(), "it ran to its end while muted");
     assert!(all(&heard["out"], 0.0));
 }
+
+/// Connected Mixers: the tools of a muted input end with the mute however many
+/// of them the input passes through before it reaches the first Mixer. Only a
+/// chain that reads the input itself used to be cleared, so a Delay behind a
+/// Gain kept up to its whole tail.
+#[test]
+fn a_tool_tail_behind_other_tools_into_connected_mixers_ends_at_once() {
+    let s = session(
+        "mute-connected-tail",
+        vec![
+            node("a", NodeKind::PhysicalInput, json!({})),
+            node("b", NodeKind::PhysicalInput, json!({})),
+            node("c", NodeKind::PhysicalInput, json!({})),
+            node("gain", NodeKind::Gain, json!({})),
+            node("delay", NodeKind::Delay, json!({ "delayMs": 20.0 })),
+            node("m1", NodeKind::Mixer, json!({})),
+            node("m2", NodeKind::Mixer, json!({})),
+            node("out", NodeKind::PhysicalOutput, json!({})),
+        ],
+        &[
+            ("a", "gain"),
+            ("gain", "delay"),
+            ("delay", "m1"),
+            ("b", "m1"),
+            ("m1", "m2"),
+            ("c", "m2"),
+            ("m2", "out"),
+        ],
+    );
+    let level = |id: &str| match id {
+        "a" => 0.5,
+        "b" => 0.2,
+        _ => 0.1,
+    };
+    let mut rig = Rig::new(s);
+    let before = rig.run(20, level);
+    assert!(
+        before["out"][0].iter().all(|sample| *sample > 0.75),
+        "control: all three sources are heard while `a` is open"
+    );
+    rig.mute("a", true);
+    // Every quantum after the mute, including the first, carries only b + c.
+    for quantum in 0..8 {
+        let (seen, _) = rig.pass(level);
+        assert!(
+            near(&seen["out"], 0.3),
+            "quantum {quantum}: the muted input's delayed copy is still heard ({:?})",
+            &seen["out"][0][..4]
+        );
+    }
+    // The other two keep their exact level when `a` comes back: nothing else
+    // was disturbed, and `a` itself returns.
+    rig.mute("a", false);
+    let (back, _) = rig.pass(level);
+    assert!(back["out"][0].iter().all(|sample| *sample >= 0.3 - 1e-5));
+}
+
+/// A chain that several inputs feed is silent only once all of them are muted;
+/// until then it still carries the others.
+#[test]
+fn a_tool_after_a_mixer_is_cleared_only_when_every_input_feeding_it_is_muted() {
+    let s = session(
+        "mute-shared-chain",
+        vec![
+            node("a", NodeKind::PhysicalInput, json!({})),
+            node("b", NodeKind::PhysicalInput, json!({})),
+            node("c", NodeKind::PhysicalInput, json!({})),
+            node("m1", NodeKind::Mixer, json!({})),
+            node("delay", NodeKind::Delay, json!({ "delayMs": 20.0 })),
+            node("m2", NodeKind::Mixer, json!({})),
+            node("out", NodeKind::PhysicalOutput, json!({})),
+        ],
+        &[
+            ("a", "m1"),
+            ("b", "m1"),
+            ("m1", "delay"),
+            ("delay", "m2"),
+            ("c", "m2"),
+            ("m2", "out"),
+        ],
+    );
+    let level = |id: &str| match id {
+        "a" => 0.4,
+        "b" => 0.2,
+        _ => 0.1,
+    };
+    let mut rig = Rig::new(s);
+    let before = rig.run(30, level);
+    assert!(near(&before["out"], 0.7), "control: a + b + c");
+    rig.mute("a", true);
+    let still = rig.run(30, level);
+    assert!(
+        near(&still["out"], 0.3),
+        "b still passes through the delay once a is muted ({:?})",
+        &still["out"][0][..4]
+    );
+    rig.mute("b", true);
+    let (first, _) = rig.pass(level);
+    assert!(
+        near(&first["out"], 0.1),
+        "with every input of the delay muted its tail ends at once ({:?})",
+        &first["out"][0][..4]
+    );
+}

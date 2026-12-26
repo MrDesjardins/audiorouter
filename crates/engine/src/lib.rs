@@ -3135,6 +3135,11 @@ pub struct CompiledMixerFanoutGraph {
     /// owns this graph (empty for a graph used on its own). Bound when the
     /// graph is adopted, so a recompiled graph never forgets a mute.
     input_mutes: Vec<Arc<AtomicBool>>,
+    /// For each shared output chain, the inputs that feed it through any
+    /// chain before it (empty when unknown). A chain whose inputs are all
+    /// muted is cleared, so a tool's tail ends with its last live source.
+    /// Computed when the mutes are bound; read without allocating.
+    chain_fed_by: Vec<Vec<usize>>,
 }
 
 struct InputOutputBranch {
@@ -3979,11 +3984,51 @@ impl CompiledMixerFanoutGraph {
             .is_some_and(|flag| flag.load(Ordering::Acquire))
     }
 
+    /// The inputs that feed each shared output chain. Chains are prepared in
+    /// dependency order, so every chain a chain reads comes before it. A chain
+    /// that reads the mixed output (or nothing) has no known feeds and is
+    /// never cleared.
+    fn compute_chain_feeds(&self) -> Vec<Vec<usize>> {
+        let mut feeds: Vec<Vec<usize>> = Vec::with_capacity(self.output_chains.len());
+        for chain in &self.output_chains {
+            let mut inputs = Vec::new();
+            let mut known = true;
+            let mut add = |source: OutputBranchSource, feeds: &[Vec<usize>]| match source {
+                OutputBranchSource::Input(index) => inputs.push(index),
+                OutputBranchSource::Chain(other) => match feeds.get(other) {
+                    Some(from) if !from.is_empty() => inputs.extend(from.iter().copied()),
+                    _ => known = false,
+                },
+                OutputBranchSource::Mixed => known = false,
+            };
+            match &chain.convergence {
+                Some(convergence) => {
+                    for source in &convergence.sources {
+                        add(*source, &feeds);
+                    }
+                }
+                None => add(chain.source, &feeds),
+            }
+            inputs.sort_unstable();
+            inputs.dedup();
+            feeds.push(if known { inputs } else { Vec::new() });
+        }
+        feeds
+    }
+
+    /// Whether every input that feeds output chain `index` is muted.
+    fn chain_is_silenced(&self, index: usize) -> bool {
+        self.chain_fed_by.get(index).is_some_and(|inputs| {
+            !inputs.is_empty() && inputs.iter().all(|i| self.input_is_muted(*i))
+        })
+    }
+
     /// Adopt the owner's per-input mute flags (control time). A generator's
     /// stage gets its own flag so its meter, and a Duck keyed on it, also see
     /// silence.
     fn bind_input_mutes(&mut self, mutes: &[Arc<AtomicBool>]) {
         self.input_mutes = mutes.to_vec();
+        self.chain_fed_by = self.compute_chain_feeds();
         for (index, flag) in mutes.iter().enumerate() {
             let Some(node_id) = self.input_node_ids.get(index) else {
                 continue;
@@ -4063,7 +4108,7 @@ impl CompiledMixerFanoutGraph {
         for chain in &self.output_chains {
             chain.ready.store(false, Ordering::Release);
         }
-        for chain in &self.output_chains {
+        for (chain_index, chain) in self.output_chains.iter().enumerate() {
             let processed = chain.block.try_with(|block| {
                 if let Some(convergence) = &chain.convergence {
                     block.clear();
@@ -4123,9 +4168,10 @@ impl CompiledMixerFanoutGraph {
                 } else {
                     chain.graph.process(block);
                 }
-                // A muted input's own tools (a Delay's tail) end here too.
-                if matches!(chain.source, OutputBranchSource::Input(index) if self.input_is_muted(index))
-                {
+                // The tools of a muted input (a Delay's tail, however many
+                // tools it passes through) end here too: a chain is silent
+                // once every input that feeds it is.
+                if self.chain_is_silenced(chain_index) {
                     block.clear();
                 }
                 if let Some(gate) = &chain.gate {
@@ -7952,6 +7998,7 @@ fn compile_path_graph(
         mixer_node_id: mixer_id,
         mixer_meter: BlockMeter::default(),
         input_mutes: Vec::new(),
+        chain_fed_by: Vec::new(),
         output_meters: (0..output_node_ids.len())
             .map(|_| BlockMeter::default())
             .collect(),

@@ -64,6 +64,7 @@ pub(super) fn compile(
         mixer_node_id: None,
         mixer_meter: BlockMeter::default(),
         input_mutes: Vec::new(),
+        chain_fed_by: Vec::new(),
     };
     let mut prepared = HashMap::<EntityId, OutputBranchSource>::new();
     let mut inherited_gates = HashMap::<EntityId, Vec<OutputSwitchGate>>::new();
