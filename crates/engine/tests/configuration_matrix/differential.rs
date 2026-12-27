@@ -1152,13 +1152,13 @@ fn the_differential_entry_points_are_unreachable_from_production_code() {
 
 /// A compiled session in a `RealtimeMixerFanout` with its rings and a looped
 /// second of noise, so a loop can pump quanta without building anything.
-struct Rig {
+pub struct Rig {
     fanout: RealtimeMixerFanout,
     rings: Vec<AudioBlockRing>,
     blocks: Vec<Vec<AudioBlock>>,
 }
 
-fn rig(session: &Session, connected: bool) -> Option<Rig> {
+pub fn rig(session: &Session, connected: bool) -> Option<Rig> {
     let drive = noise_drive(session);
     let compiled = compile_choosing(session, &drive, connected, false).ok()?;
     let session = compiled.session;
@@ -1197,7 +1197,7 @@ fn rig(session: &Session, connected: bool) -> Option<Rig> {
 impl Rig {
     /// Pumps `quanta` quanta: submit every input, process once, hand every
     /// finished block back to its ring. Allocation-free by construction.
-    fn pump(&mut self, quanta: usize) {
+    pub fn pump(&mut self, quanta: usize) {
         // A stack array, not a Vec: the pump itself must not allocate.
         assert!(!self.rings.is_empty() && self.rings.len() <= 8);
         let mut slots = [&self.rings[0]; 8];

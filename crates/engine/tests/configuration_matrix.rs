@@ -128,3 +128,6 @@ mod causes;
 
 #[path = "configuration_matrix/differential.rs"]
 mod differential;
+
+#[path = "configuration_matrix/alignment_runtime.rs"]
+mod alignment_runtime;

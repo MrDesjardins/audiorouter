@@ -9,6 +9,7 @@ pub(super) fn compile(
     generation: RuntimeGeneration,
     plugins: &HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>,
     audio_media: &HashMap<String, Arc<DecodedAudio>>,
+    alignment_rule: crate::alignment::AlignmentRule,
 ) -> Result<CompiledMixerFanoutGraph, GraphCompileError> {
     let unsupported = || GraphCompileError::UnsupportedTopology;
     let incoming = |id: &EntityId| {
@@ -26,6 +27,20 @@ pub(super) fn compile(
     if sources.is_empty() || sources.len() > MAX_MIXER_INPUTS {
         return Err(unsupported());
     }
+    // GRAPH-10: which feeds of a Mixer or Input Switch wait for which, planned
+    // from the session before anything is built.
+    let alignment = crate::alignment::plan_alignment(session, alignment_rule, &|node| {
+        crate::alignment::AlignmentFacts {
+            plugin_latency_samples: plugins
+                .get(&node.id)
+                .map_or(0, |plugin| plugin.latency_samples()),
+            media_loaded: node
+                .parameters
+                .get("mediaId")
+                .and_then(|value| value.as_str())
+                .is_some_and(|media_id| audio_media.contains_key(media_id)),
+        }
+    })?;
     let mut graph = CompiledMixerFanoutGraph {
         generation,
         // This staging stage captures each native source once. Authored
@@ -65,6 +80,7 @@ pub(super) fn compile(
         mixer_meter: BlockMeter::default(),
         input_mutes: Vec::new(),
         chain_fed_by: Vec::new(),
+        last_privacy: AtomicBool::new(false),
     };
     let mut prepared = HashMap::<EntityId, OutputBranchSource>::new();
     let mut inherited_gates = HashMap::<EntityId, Vec<OutputSwitchGate>>::new();
@@ -357,6 +373,24 @@ pub(super) fn compile(
             Some(CachedConvergence {
                 node_id: node.id.clone(),
                 sources: feeds.iter().map(|edge| source_of(edge)).collect(),
+                delays: feeds
+                    .iter()
+                    .map(|edge| {
+                        let Some(plan) =
+                            alignment.feeds.get(&edge.id).filter(|plan| plan.keeps_ring)
+                        else {
+                            return Ok(None);
+                        };
+                        let channels = match source_of(edge) {
+                            OutputBranchSource::Input(index) => {
+                                graph.input_output_branches[index].channels
+                            }
+                            OutputBranchSource::Chain(chain) => graph.output_chains[chain].channels,
+                            OutputBranchSource::Mixed => return Ok(None),
+                        };
+                        crate::feed_delay::FeedDelay::new(edge.id.clone(), channels, plan).map(Some)
+                    })
+                    .collect::<Result<Vec<_>, GraphCompileError>>()?,
                 mixer: MixerStage::new(
                     usize::from(output.channels),
                     feeds

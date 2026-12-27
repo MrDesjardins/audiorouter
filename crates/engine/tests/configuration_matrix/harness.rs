@@ -400,6 +400,24 @@ pub fn compile_multi(session: &Session, drive: &Drive) -> Result<CompiledPathSet
     .map_err(compile_error)
 }
 
+thread_local! {
+    static ALIGNMENT_RULE: std::cell::Cell<audiorouter_engine::AlignmentRule> =
+        const { std::cell::Cell::new(audiorouter_engine::DEFAULT_ALIGNMENT_RULE) };
+}
+
+/// Runs `run` with the connected-Mixer compiler (`compile_choosing` with
+/// `connected`) set to `rule`: the product's shared-source reading of GRAPH-10
+/// or the literal one. The setting is the thread's own and ends with `run`.
+pub fn with_alignment_rule<R>(
+    rule: audiorouter_engine::AlignmentRule,
+    run: impl FnOnce() -> R,
+) -> R {
+    let before = ALIGNMENT_RULE.with(|cell| cell.replace(rule));
+    let result = run();
+    ALIGNMENT_RULE.with(|cell| cell.set(before));
+    result
+}
+
 /// A session compiled by one of the two dispatches, with the copy it was
 /// compiled from (its ID is the one the shared Duck and Time Shift registries
 /// know it by).
@@ -426,8 +444,12 @@ pub fn compile_choosing(
     let (workers, media) = bindings(&session, drive);
     let generation = RuntimeGeneration::new(1);
     let set = if connected {
-        audiorouter_engine::compile_native_paths_always_connected_for_differential_tests(
-            &session, generation, &workers, &media,
+        audiorouter_engine::compile_native_paths_always_connected_with_rule_for_differential_tests(
+            &session,
+            generation,
+            &workers,
+            &media,
+            ALIGNMENT_RULE.with(std::cell::Cell::get),
         )
     } else {
         compile_native_paths_with_plugins_and_audio(&session, generation, &workers, &media)

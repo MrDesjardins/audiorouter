@@ -22,6 +22,12 @@ const FS_M1_F32: f32 = (FS - 1) as f32;
 
 const IN_LAST_HOP: usize = FS - IN_HOP;
 
+/// Frames by which the shifted output lags the input at a neutral setting:
+/// the analysis window less one input hop (measured by the configuration
+/// matrix, layer g; it moves by up to about 100 frames at the extremes of the
+/// shift range).
+pub const LATENCY_FRAMES: usize = IN_LAST_HOP;
+
 const HAMMING_FS_IN: [f32; FS] = const_hamming::gen_hamming_fs_in();
 const HAMMING_FS_OUT: [f32; FS] = const_hamming::gen_hamming_fs_out();
 

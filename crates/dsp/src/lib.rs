@@ -72,6 +72,9 @@ impl std::fmt::Debug for StreamingPitchShifter {
 
 impl StreamingPitchShifter {
     pub const BLOCK_FRAMES: usize = 128;
+    /// How far the output lags the input at a neutral setting (see
+    /// `pitch_shift::LATENCY_FRAMES`); a route aligns by it.
+    pub const LATENCY_FRAMES: usize = pitch_shift::LATENCY_FRAMES;
 
     pub fn new(params: PitchShiftParams) -> Result<Self, PitchShiftError> {
         let validated = PitchShifter::new(params)?;

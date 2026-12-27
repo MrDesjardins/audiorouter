@@ -223,10 +223,14 @@ fn every_layout_arrives_exactly_where_it_does_today() {
     assert_eq!(apart.len(), EXPECTED_APART, "{apart:#?}");
 }
 
-/// A tool's declared latency against where its sound really arrives alone.
-/// Each difference is a finding: the compensation WP4 adds would be wrong by it.
+/// The number alignment uses for a tool against where its sound really arrives
+/// alone (WP4 4b): they must be equal for every tool, so a new or changed tool
+/// cannot drift. A deliberate Delay and Time Shift are the two exceptions (Q3):
+/// the Delay really arrives at its setting and alignment counts 0 for it. The
+/// domain's declared figure (`node_latency_samples`, shown on route
+/// inspection) is held against the measurement too.
 #[test]
-fn declared_latency_against_the_real_arrival() {
+fn alignment_uses_the_real_arrival_of_every_tool() {
     let mut differences = Vec::new();
     for kind in latency_tools() {
         let session = tool_session(
@@ -235,18 +239,111 @@ fn declared_latency_against_the_real_arrival() {
             &[("s", "t"), ("t", "o")],
         );
         let real = arrival(&session, "s");
+        let facts = audiorouter_engine::AlignmentFacts {
+            plugin_latency_samples: 0,
+            media_loaded: kind == FirFilter,
+        };
+        let used =
+            audiorouter_engine::alignment_latency_samples(find(&session, "t"), facts) as usize;
+        let deliberate = matches!(kind, Delay | NodeKind::TimeShift);
+        let expected = if deliberate { 0 } else { real };
+        if used != expected {
+            differences.push(format!(
+                "{kind:?}: arrives at {real}, alignment uses {used}"
+            ));
+        }
         let declared = node_latency_samples(find(&session, "t")) as usize;
-        if real != declared {
-            differences.push(format!("{kind:?}: arrives at {real}, declares {declared}"));
+        if declared != real {
+            differences.push(format!(
+                "{kind:?}: arrives at {real}, route inspection declares {declared}"
+            ));
         }
     }
-    println!("layer g declared-vs-real: {differences:?}");
-    assert_eq!(differences, EXPECTED_DECLARED_DIFFERENCES);
+    // A FIR Filter with no impulse response loaded passes the audio through.
+    let bare = build(
+        &[("s", Mic), ("t", FirFilter), ("o", Out)],
+        &[("s", "t"), ("t", "o")],
+        &[],
+    );
+    let used = audiorouter_engine::alignment_latency_samples(
+        find(&bare, "t"),
+        audiorouter_engine::AlignmentFacts::default(),
+    );
+    if used != 0 {
+        differences.push(format!("FirFilter without a file: alignment uses {used}"));
+    }
+    println!("layer g alignment-vs-real: {differences:?}");
+    assert_eq!(differences, Vec::<String>::new());
 }
+
+/// A tool's latency must not move with its settings, or alignment would be
+/// right for the neutral ones only: a Pitch shifted up and down, and a Limiter
+/// with every lookahead its range allows, including fractions of a millisecond.
+#[test]
+fn alignment_follows_the_settings_that_move_a_latency() {
+    let facts = audiorouter_engine::AlignmentFacts::default();
+    let mut differences = Vec::new();
+    for (semitones, cents) in [
+        (0.0, 0.0),
+        (7.0, 0.0),
+        (-12.0, 0.0),
+        (12.0, 0.0),
+        (0.0, 50.0),
+        (-3.0, -100.0),
+    ] {
+        let mut session = tool_session(
+            NodeKind::Pitch,
+            &[("s", Mic), ("t", NodeKind::Pitch), ("o", Out)],
+            &[("s", "t"), ("t", "o")],
+        );
+        let parameters = &mut find_mut(&mut session, "t").parameters;
+        parameters.insert("semitones".into(), serde_json::json!(semitones));
+        parameters.insert("cents".into(), serde_json::json!(cents));
+        let real = arrival(&session, "s");
+        let used =
+            audiorouter_engine::alignment_latency_samples(find(&session, "t"), facts) as usize;
+        // The vocoder's delay moves a little with the shift (about 100 frames at an
+        // octave); neutral must be exact, the rest within the smear tolerance.
+        let tolerance = if semitones == 0.0 && cents == 0.0 {
+            0
+        } else {
+            PITCH_SHIFT_TOLERANCE
+        };
+        if real.abs_diff(used) > tolerance {
+            differences.push(format!(
+                "Pitch {semitones} st {cents} ct: arrives at {real}, alignment uses {used}"
+            ));
+        }
+    }
+    for lookahead in [0.0, 0.01, 0.25, 0.5, 1.25, 2.5, 5.0, 7.3, 9.99, 10.0] {
+        let mut session = tool_session(
+            Limiter,
+            &[("s", Mic), ("t", Limiter), ("o", Out)],
+            &[("s", "t"), ("t", "o")],
+        );
+        find_mut(&mut session, "t")
+            .parameters
+            .insert("lookaheadMs".into(), serde_json::json!(lookahead));
+        let used =
+            audiorouter_engine::alignment_latency_samples(find(&session, "t"), facts) as usize;
+        let real = send(&session, "s", 0, Stimulus::Noise)
+            .ok()
+            .and_then(|recording| lag(&recording["o"][0]));
+        if real != Some(used) {
+            differences.push(format!(
+                "Limiter {lookahead} ms: arrives at {real:?}, alignment uses {used}"
+            ));
+        }
+    }
+    println!("layer g settings: {differences:?}");
+    assert_eq!(differences, Vec::<String>::new());
+}
+
+/// How far a shifted Pitch's measured arrival may be from the neutral 896 frames.
+const PITCH_SHIFT_TOLERANCE: usize = 128;
 
 pub const EXPECTED_LAYOUTS: usize = 69;
 pub const EXPECTED_APART: usize = 24;
-pub const EXPECTED_DECLARED_DIFFERENCES: [&str; 1] = ["Pitch: arrives at 896, declares 1024"];
 
 /// Tools whose response to the noise burst is spread over many frames (a
 /// pitch shifter, the denoisers, a spectral gate, a voice changer, a FIR with

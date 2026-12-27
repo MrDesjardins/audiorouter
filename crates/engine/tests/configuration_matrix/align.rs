@@ -15,7 +15,7 @@ use audiorouter_engine::AudioBlock;
 use std::collections::BTreeMap;
 
 use crate::graph::{find, role, Role};
-use crate::harness::{compile_multi, drive_all, FRAMES};
+use crate::harness::{compile_choosing, drive_all, FRAMES};
 
 pub const QUANTA: usize = 48;
 /// How far, in frames, the peak of a smeared response may sit from the delta
@@ -177,8 +177,22 @@ pub fn send(
     channel: usize,
     stimulus: Stimulus,
 ) -> Result<Recording, String> {
+    send_with(session, source, channel, stimulus, false)
+}
+
+/// As [`send`], with every path given to the connected-Mixer compiler when
+/// `connected` is set (under the alignment rule of [`crate::harness::with_alignment_rule`]).
+pub fn send_with(
+    session: &Session,
+    source: &str,
+    channel: usize,
+    stimulus: Stimulus,
+    connected: bool,
+) -> Result<Recording, String> {
     let drive = drive_all(session);
-    let set = compile_multi(session, &drive).map_err(|error| error.to_string())?;
+    let set = compile_choosing(session, &drive, connected, false)
+        .map_err(|error| error.to_string())?
+        .set;
     let mut recording = Recording::new();
     for quantum in 0..QUANTA {
         for path in set.paths() {

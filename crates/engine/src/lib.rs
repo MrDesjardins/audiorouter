@@ -41,9 +41,14 @@ pub const MAX_DRIFT_CORRECTION_PPM: f64 = 999_999.0;
 /// This matches the DSP meter's ten-second configurable upper bound.
 pub const MAX_RMS_WINDOW_SAMPLES: usize = INTERNAL_SAMPLE_RATE_HZ as usize * 10;
 
+mod alignment;
 mod audio_file_source;
 mod connected_mixers;
+mod feed_delay;
 mod latency_compensation;
+pub use alignment::{
+    alignment_latency_samples, AlignmentFacts, AlignmentRule, DEFAULT_ALIGNMENT_RULE,
+};
 pub use latency_compensation::{
     calculate_latency_compensation, FixedDelay, FixedDelayError, LatencyCompensationError,
 };
@@ -3140,6 +3145,10 @@ pub struct CompiledMixerFanoutGraph {
     /// muted is cleared, so a tool's tail ends with its last live source.
     /// Computed when the mutes are bound; read without allocating.
     chain_fed_by: Vec<Vec<usize>>,
+    /// Whether the privacy latch was on at the last quantum, so a change either
+    /// way empties every feed delay line (what was recorded while it changed
+    /// must not play after it).
+    last_privacy: AtomicBool,
 }
 
 struct InputOutputBranch {
@@ -3348,6 +3357,9 @@ struct CachedSidechain {
 struct CachedConvergence {
     node_id: audiorouter_domain::EntityId,
     sources: Vec<OutputBranchSource>,
+    /// The delay line of each feed that is aligned with another, parallel to
+    /// `sources` (GRAPH-10, `alignment`). `None` is a feed left as it is.
+    delays: Vec<Option<feed_delay::FeedDelay>>,
     mixer: MixerStage,
     switch: Option<InputSwitchState>,
     meter: BlockMeter,
@@ -4023,12 +4035,43 @@ impl CompiledMixerFanoutGraph {
         })
     }
 
+    /// Tells each feed delay line which inputs reach it (control time), so a
+    /// mute of one of them empties the line.
+    fn bind_feed_delays(&mut self) {
+        let mut fed_by: Vec<Vec<Vec<usize>>> = Vec::with_capacity(self.output_chains.len());
+        for chain in &self.output_chains {
+            let mut per_feed = Vec::new();
+            if let Some(convergence) = &chain.convergence {
+                for source in &convergence.sources {
+                    per_feed.push(match source {
+                        OutputBranchSource::Input(index) => vec![*index],
+                        OutputBranchSource::Chain(other) => {
+                            self.chain_fed_by.get(*other).cloned().unwrap_or_default()
+                        }
+                        OutputBranchSource::Mixed => Vec::new(),
+                    });
+                }
+            }
+            fed_by.push(per_feed);
+        }
+        for (chain, per_feed) in self.output_chains.iter_mut().zip(fed_by) {
+            if let Some(convergence) = &mut chain.convergence {
+                for (delay, inputs) in convergence.delays.iter_mut().zip(per_feed) {
+                    if let Some(delay) = delay {
+                        delay.set_fed_by(&inputs);
+                    }
+                }
+            }
+        }
+    }
+
     /// Adopt the owner's per-input mute flags (control time). A generator's
     /// stage gets its own flag so its meter, and a Duck keyed on it, also see
     /// silence.
     fn bind_input_mutes(&mut self, mutes: &[Arc<AtomicBool>]) {
         self.input_mutes = mutes.to_vec();
         self.chain_fed_by = self.compute_chain_feeds();
+        self.bind_feed_delays();
         for (index, flag) in mutes.iter().enumerate() {
             let Some(node_id) = self.input_node_ids.get(index) else {
                 continue;
@@ -4108,6 +4151,13 @@ impl CompiledMixerFanoutGraph {
         for chain in &self.output_chains {
             chain.ready.store(false, Ordering::Release);
         }
+        // A feed delay line holds sound from before a mute or a privacy change:
+        // it is told which inputs are muted now, and whether the latch moved.
+        let privacy = self.privacy_mute.is_muted();
+        let flush_delays = self.last_privacy.swap(privacy, Ordering::AcqRel) != privacy;
+        let muted_inputs = (0..self.input_mutes.len().min(32))
+            .filter(|index| self.input_is_muted(*index))
+            .fold(0_u32, |mask, index| mask | (1 << index));
         for (chain_index, chain) in self.output_chains.iter().enumerate() {
             let processed = chain.block.try_with(|block| {
                 if let Some(convergence) = &chain.convergence {
@@ -4124,6 +4174,30 @@ impl CompiledMixerFanoutGraph {
                             ),
                             _ => (1.0, 1.0),
                         };
+                        if let Some(Some(delay)) = convergence.delays.get(index) {
+                            // An aligned feed waits in its own line; a parent
+                            // that is not there is a quantum of silence in it.
+                            let mut source_block = |source: Option<&AudioBlock>| {
+                                delay.mix(
+                                    &convergence.mixer,
+                                    block,
+                                    index,
+                                    source,
+                                    (start, end),
+                                    muted_inputs,
+                                    flush_delays,
+                                )
+                            };
+                            let result = self
+                                .with_output_source(*source, mixed, |source| {
+                                    source_block(Some(source))
+                                })
+                                .unwrap_or_else(|| source_block(None));
+                            if result.is_err() {
+                                return Some(Err(BlockError::ShapeMismatch));
+                            }
+                            continue;
+                        }
                         // Unavailable parents contribute silence for this quantum.
                         if let Some(result) = self.with_output_source(*source, mixed, |source| {
                             convergence
@@ -4560,6 +4634,37 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
+    /// Take over the sound the feed delay lines of the graph this one replaces
+    /// were holding, by Mixer and edge, so a live edit (a slider, a latency
+    /// tool turned off and on, an unrelated branch) does not open a gap. A line
+    /// whose sources are no longer all audible starts empty (see
+    /// `FeedDelay::adopt_history_from`).
+    fn carry_feed_delays_from(&mut self, previous: &Self) {
+        for chain in &mut self.output_chains {
+            let Some(next) = chain.convergence.as_mut() else {
+                continue;
+            };
+            let Some(before) = previous
+                .output_chains
+                .iter()
+                .filter_map(|chain| chain.convergence.as_ref())
+                .find(|before| before.node_id == next.node_id)
+            else {
+                continue;
+            };
+            for delay in next.delays.iter_mut().flatten() {
+                if let Some(old) = before
+                    .delays
+                    .iter()
+                    .flatten()
+                    .find(|old| old.edge_id == delay.edge_id)
+                {
+                    delay.adopt_history_from(old);
+                }
+            }
+        }
+    }
+
     /// Learned noise profile of a learning Denoise node in any chain.
     pub fn noise_profile_for_node(&self, node_id: &audiorouter_domain::EntityId) -> Option<String> {
         self.processing_graph
@@ -4983,9 +5088,14 @@ impl RealtimeMixerFanout {
             // The new graph adopts this worker's mutes before it can run.
             graph.bind_input_mutes(&self.input_mutes[path.inputs.clone()]);
             graph.carry_voice_changers_from(&path.graph);
+            graph.carry_feed_delays_from(&path.graph);
             graph
                 .privacy_mute
                 .set_muted(path.graph.privacy_mute.is_muted());
+            graph.last_privacy.store(
+                path.graph.last_privacy.load(Ordering::Acquire),
+                Ordering::Release,
+            );
             if let (Some(next), Some(previous)) = (&graph.input_switch, &path.graph.input_switch) {
                 next.position
                     .store(previous.position.load(Ordering::Relaxed), Ordering::Relaxed);
@@ -7999,6 +8109,7 @@ fn compile_path_graph(
         mixer_meter: BlockMeter::default(),
         input_mutes: Vec::new(),
         chain_fed_by: Vec::new(),
+        last_privacy: AtomicBool::new(false),
         output_meters: (0..output_node_ids.len())
             .map(|_| BlockMeter::default())
             .collect(),
@@ -8654,6 +8765,7 @@ pub fn compile_native_paths_with_plugins_and_audio(
         plugins,
         audio_media,
         PathCompiler::Shipped,
+        DEFAULT_ALIGNMENT_RULE,
     )
 }
 
@@ -8727,6 +8839,31 @@ pub fn compile_native_paths_always_connected_for_differential_tests(
         plugins,
         audio_media,
         PathCompiler::Connected,
+        DEFAULT_ALIGNMENT_RULE,
+    )
+}
+
+/// As above, with the alignment rule chosen: the literal reading of GRAPH-10
+/// (`AlignmentRule::EveryFeed`) against the one the product uses. Differential
+/// testing only.
+#[doc(hidden)]
+pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    rule: AlignmentRule,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        PathCompiler::Connected,
+        rule,
     )
 }
 
@@ -8774,6 +8911,7 @@ fn compile_native_paths_choosing(
     >,
     audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
     compiler: PathCompiler,
+    alignment_rule: AlignmentRule,
 ) -> Result<CompiledPathSet, GraphCompileError> {
     use audiorouter_domain::NodeKind;
 
@@ -8795,12 +8933,17 @@ fn compile_native_paths_choosing(
         };
         if compiler == PathCompiler::Connected || shipped_compiler_is_connected(component) {
             paths.push(
-                connected_mixers::compile(component, generation, plugins, audio_media).map_err(
-                    |error| match error {
-                        GraphCompileError::UnsupportedTopology => unsupported(),
-                        other => other,
-                    },
-                )?,
+                connected_mixers::compile(
+                    component,
+                    generation,
+                    plugins,
+                    audio_media,
+                    alignment_rule,
+                )
+                .map_err(|error| match error {
+                    GraphCompileError::UnsupportedTopology => unsupported(),
+                    other => other,
+                })?,
             );
             continue;
         }
@@ -11562,7 +11705,7 @@ mod tests {
     fn domain_latency_constants_match_the_dsp() {
         assert_eq!(
             audiorouter_domain::PITCH_LATENCY_SAMPLES as usize,
-            audiorouter_dsp::PitchShifter::GRAIN_FRAMES
+            audiorouter_dsp::StreamingPitchShifter::LATENCY_FRAMES
         );
         assert_eq!(
             audiorouter_domain::VOICE_CHANGER_LATENCY_SAMPLES as usize,
