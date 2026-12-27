@@ -66,6 +66,7 @@ import type { MethodParams, MethodResult } from "@audiorouter/contracts";
 import { demoSession, demoSessions } from "./fixtures";
 import { errorMessage, type UiMessage } from "./actionMessage";
 import { tm } from "./actionText";
+import { refusalReasons, refusalSummary } from "./refusalReasons";
 
 export type ApplicationRow = ApplicationInfo;
 export type ProcessorResponseParams = NonNullable<MethodParams["processors.response"]>;
@@ -136,6 +137,9 @@ export function formatUiError(error: unknown, fallback: string): string {
   // Tauri rejects with strings as well as Error objects.
   if (typeof error === "string" && error.trim()) error = new Error(error);
   if (!(error instanceof Error)) return fallback;
+  // A session that cannot play: the backend's reasons, in this window's language.
+  const refusal = refusalSummary(refusalReasons(error));
+  if (refusal) return refusal;
   if (
     /native (?:worker|render-source worker|output fan-out) (?:is )?already (?:attached|connected)/i.test(error.message)
   ) {

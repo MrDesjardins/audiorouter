@@ -200,9 +200,12 @@ pub(crate) fn reject_endpoint_feedback(
                     && render == capture)
                     || returns.iter().any(|(r, c)| r == render && c == capture)
                 {
-                    return Err(ControlError::InvalidRequest(format!(
-                        "Audio feedback loop: \"{}\" feeds \"{}\", whose output returns to that input. You may keep this selection, but playback is blocked until you choose a different output cable or remove the return connection. Use separate cables for source audio and the mixed/recording feed.", source.name, node.name
-                    )));
+                    return Err(ControlError::Refused {
+                        reasons: vec![crate::refusals::feedback_loop(session, &source.id, &node.id)],
+                        message: format!(
+                            "Audio feedback loop: \"{}\" feeds \"{}\", whose output returns to that input. You may keep this selection, but playback is blocked until you choose a different output cable or remove the return connection. Use separate cables for source audio and the mixed/recording feed.", source.name, node.name
+                        ),
+                    });
                 }
             }
         }
@@ -295,8 +298,10 @@ impl ControlPlane {
     ) -> Result<Vec<String>, ControlError> {
         match self.validate_endpoint_feedback(session) {
             Ok(()) => Ok(Vec::new()),
-            Err(ControlError::InvalidRequest(message))
-                if message.starts_with("Audio feedback loop:") =>
+            Err(ControlError::Refused { message, reasons })
+                if reasons.iter().any(|reason| {
+                    reason.code == audiorouter_engine::refusal_reason::RefusalCode::FeedbackLoop
+                }) =>
             {
                 Ok(vec![message])
             }

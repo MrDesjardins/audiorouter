@@ -259,8 +259,8 @@ impl RealtimePluginProcessor for HeldNote {
     }
 }
 
-type Workers = HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>;
-type Media = HashMap<String, Arc<DecodedAudio>>;
+pub type Workers = HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>;
+pub type Media = HashMap<String, Arc<DecodedAudio>>;
 
 /// Frames of the stand-in audio file and Soundboard sound.
 pub const FILE_FRAMES: usize = 640;
@@ -276,7 +276,7 @@ fn column_level(columns: &[Column], drive: &Drive, node: &str, channel: usize) -
 
 /// The stand-in workers and decoded files a session needs, so every source
 /// kind and the Plugin tool can compile with no device and no installed plugin.
-fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
+pub fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
     let columns = columns(session);
     let mut workers = Workers::new();
     let mut media = Media::new();

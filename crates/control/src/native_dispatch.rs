@@ -667,10 +667,9 @@ impl ControlPlane {
                 .get("endpointId")
                 .and_then(Value::as_str)
                 .ok_or_else(|| {
-                    ControlError::InvalidRequest(format!(
-                        "choose the device for {} in its Properties",
-                        node.name
-                    ))
+                    crate::refusals::refused(vec![crate::refusals::device_not_chosen(
+                        &session, &node.id,
+                    )])
                 })?;
             endpoints
                 .iter()
@@ -775,10 +774,9 @@ impl ControlPlane {
                     }
                 }
                 NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource => {
-                    return Err(ControlError::InvalidRequest(format!(
-                        "{} cannot feed a multi-path session yet",
-                        node.name
-                    )));
+                    return Err(crate::refusals::refused(vec![
+                        crate::refusals::unusable_source(&session, &node.id),
+                    ]));
                 }
                 // Exhaustive on purpose (no `_` arm): a new kind must say here
                 // whether it is a source. The generators were bound above.

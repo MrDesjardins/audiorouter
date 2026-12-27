@@ -2350,18 +2350,14 @@ impl ControlPlane {
                 );
                 continue;
             }
-            let path = node
-                .parameters
-                .get("path")
-                .and_then(Value::as_str)
-                .ok_or_else(|| ControlError::InvalidRequest("plugin path is missing".into()))?;
-            let fingerprint = node
-                .parameters
-                .get("fingerprint")
-                .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest("plugin fingerprint is missing".into())
-                })?;
+            let (Some(path), Some(fingerprint)) = (
+                node.parameters.get("path").and_then(Value::as_str),
+                node.parameters.get("fingerprint").and_then(Value::as_str),
+            ) else {
+                return Err(crate::refusals::refused(vec![
+                    audiorouter_engine::refusal_reason::plugin_not_chosen(node),
+                ]));
+            };
             let (entry, root) = self
                 .matching_plugin_inventory(path, fingerprint)
                 .ok_or_else(|| {

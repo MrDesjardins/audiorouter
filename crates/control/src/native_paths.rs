@@ -394,11 +394,24 @@ impl ControlPlane {
             &media,
             &inactive_plugins,
         )
-        .map_err(|error| match error {
-            audiorouter_engine::GraphCompileError::UnsupportedPath(path) => ControlError::InvalidRequest(format!(
-                "{path} is not supported: a path needs one source or one Mixer, then a single chain, then its outputs"
-            )),
-            error => ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}")),
+        .map_err(|error| {
+            // Explained against the session the user saved, not the pruned copy.
+            let saved = self
+                .get_session(&session_id)
+                .map_or_else(|_| session.clone(), Clone::clone);
+            crate::refusals::compile_refusal(
+                &saved,
+                audiorouter_engine::refusal_reason::RefusalTarget::NativePaths,
+                &audiorouter_engine::refusal_reason::RefusalFacts {
+                    plugins: Some(&plugin_stages.stages),
+                    inactive_plugins: Some(&inactive_plugins),
+                    audio_media: Some(&media),
+                },
+                error,
+                |error| {
+                    ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))
+                },
+            )
         })?;
         let source_node_ids = compiled.input_node_ids().to_vec();
         let bindings = match bindings {
@@ -415,14 +428,9 @@ impl ControlPlane {
                 .iter()
                 .map(|node_id| {
                     map.get(node_id).ok_or_else(|| {
-                        let name = session
-                            .nodes
-                            .iter()
-                            .find(|node| node.id == *node_id)
-                            .map_or(node_id.as_str(), |node| node.name.as_str());
-                        ControlError::InvalidRequest(format!(
-                            "no device or application is chosen for {name}"
-                        ))
+                        crate::refusals::refused(vec![crate::refusals::device_not_chosen(
+                            &session, node_id,
+                        )])
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
@@ -439,9 +447,9 @@ impl ControlPlane {
                     ControlError::InvalidRequest("prepared source node is missing".into())
                 })?;
             if !node.enabled || node.bypass {
-                return Err(ControlError::InvalidRequest(
-                    "multi-input capture sources must be enabled and not bypassed".into(),
-                ));
+                return Err(crate::refusals::refused(vec![crate::refusals::input_off(
+                    &session, node_id,
+                )]));
             }
             let channels = node
                 .ports
@@ -543,6 +551,11 @@ impl ControlPlane {
                             "application capture binding does not match the enabled node's identity".into(),
                         ));
                     }
+                }
+                (NodeKind::EndpointLoopback, _) => {
+                    return Err(crate::refusals::refused(vec![
+                        crate::refusals::unusable_source(&session, node_id),
+                    ]));
                 }
                 _ => {
                     return Err(ControlError::InvalidRequest(

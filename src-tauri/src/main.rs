@@ -264,17 +264,9 @@ fn write_shell_rpc_log_with(
                     let mut detail = audiorouter_transport::rpc_failure_log_summary(
                         &serde_json::to_value(error).unwrap_or_default(),
                     );
-                    detail["reason"] = serde_json::json!(if matches!(
-                        request.method.as_str(),
-                        "session.start" | "sessions.start" | "sessions.play"
-                    ) && error
-                        .message
-                        .contains("native graph rejected: UnsupportedTopology")
-                    {
-                        Some("UnsupportedTopology")
-                    } else {
-                        None
-                    });
+                    // The first refusal reason's stable code (the summary already
+                    // keeps only codes and numbers, never sentences or card names).
+                    detail["reason"] = detail["refusals"][0]["code"].clone();
                     detail
                 })
             } else {
@@ -4445,14 +4437,17 @@ mod tests {
             result: None,
             error: Some(audiorouter_protocol::JsonRpcError {
                 code: -32602,
-                message: "native graph rejected: UnsupportedTopology private-path".into(),
-                data: Some(serde_json::json!({"code":"invalidRequest"})),
+                message: "\"private-path\" leads nowhere".into(),
+                data: Some(serde_json::json!({
+                    "code":"invalidRequest",
+                    "reasons":[{"code":"unfinishedPath","nodeIds":["private-path"],"message":"private-path"}]
+                })),
             }),
         });
         write_shell_rpc_log(&directory, &request, &response);
         let log = std::fs::read_to_string(directory.join("shell.jsonl")).unwrap();
         let entry: serde_json::Value = serde_json::from_str(log.trim()).unwrap();
-        assert_eq!(entry["detail"]["reason"], "UnsupportedTopology");
+        assert_eq!(entry["detail"]["reason"], "unfinishedPath");
         assert_eq!(entry["detail"]["kind"], "invalidRequest");
         assert!(!log.contains("private-path"));
         std::fs::remove_dir_all(directory).unwrap();

@@ -7,6 +7,18 @@ import { tx } from "./i18n";
 import { useMessages } from "./i18n/useMessages";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 import { useSetupCheck, type SetupCheckState } from "./useSetupCheck";
+import { describeRefusal, isRefusalCode } from "./refusalReasons";
+
+/**
+ * The sentence and fix of a finding. A reason Play would also give is written
+ * in the window's language from its code; the device checks and the loop
+ * finding (which names a cable) keep the backend's sentence.
+ */
+export function findingText(finding: SetupFinding): { message: string; fix: string } {
+  return isRefusalCode(finding.code) && finding.code !== "feedbackLoop"
+    ? describeRefusal(finding)
+    : { message: finding.message, fix: finding.fix };
+}
 
 const SEVERITY_LABEL: Record<SetupFinding["severity"], MessageKey> = {
   problem: "g1.setupProblem",
@@ -96,34 +108,37 @@ export function SetupCheckPanel({
       <div className="setup-check-findings" tabIndex={0} aria-label={tr("g1.setupFindingsLabel")}>
         {result && result.findings.length > 0 ? (
           <ul className="setup-status-list">
-            {result.findings.map((finding, index) => (
-              <li
-                key={`${finding.code}-${finding.sessionId}-${finding.nodeId ?? finding.otherSessionId ?? index}`}
-                className={`is-${finding.severity}`}
-              >
-                <span className="setup-status-dot" aria-hidden="true" />
-                <span>
+            {result.findings.map((finding, index) => {
+              const text = findingText(finding);
+              return (
+                <li
+                  key={`${finding.code}-${finding.sessionId}-${finding.nodeId ?? finding.otherSessionId ?? index}`}
+                  className={`is-${finding.severity}`}
+                >
+                  <span className="setup-status-dot" aria-hidden="true" />
                   <span>
-                    <strong>{tr(SEVERITY_LABEL[finding.severity])}:</strong> {finding.message}
+                    <span>
+                      <strong>{tr(SEVERITY_LABEL[finding.severity])}:</strong> {text.message}
+                    </span>
+                    <small>{text.fix}</small>
+                    <small className="muted">
+                      {tr("g1.setupSession", { name: finding.sessionName })}
+                      {finding.nodeName ? ` · ${finding.nodeName}` : ""}
+                    </small>
+                    {onOpenFinding && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={!connected}
+                        onClick={() => onOpenFinding(finding)}
+                      >
+                        {finding.nodeId ? tr("g1.setupOpenTool") : tr("g1.setupInspectRoute")}
+                      </button>
+                    )}
                   </span>
-                  <small>{finding.fix}</small>
-                  <small className="muted">
-                    {tr("g1.setupSession", { name: finding.sessionName })}
-                    {finding.nodeName ? ` · ${finding.nodeName}` : ""}
-                  </small>
-                  {onOpenFinding && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={!connected}
-                      onClick={() => onOpenFinding(finding)}
-                    >
-                      {finding.nodeId ? tr("g1.setupOpenTool") : tr("g1.setupInspectRoute")}
-                    </button>
-                  )}
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="muted">
