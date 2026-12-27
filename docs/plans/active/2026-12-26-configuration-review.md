@@ -1327,7 +1327,9 @@ The WP3 fixture is regenerated with
         differences found against the connected compiler (stereo through a
         mono tool mid-chain, quirk W4: an off Input Switch) are exactly the
         shapes that rule sends to the multi-path worker, so a preview sounds
-        like the saved route; no code change was needed.
+        like the saved route. This is read from `worker_choice`, not measured by a
+        test that plays a preview against the saved route; no code change was
+        made.
 - **4d. Runtime parity:** state carried over a live replacement, mutes for one
   microphone feeding several places, no allocation, processor load on
   11 to 12 node sessions.
