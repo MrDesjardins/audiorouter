@@ -581,13 +581,39 @@ The WP3 fixture is regenerated with
 ### WP4 — Make sensible routes play (F2–F10)
 
 - Files: `crates/engine/src/lib.rs`, `crates/engine/src/connected_mixers.rs`.
-- Likely approach: compile every path that is not a plain chain with the
-  connected compiler, and drop unused branches and unfinished paths with a
-  visible note. Confirm by impulse tests first; the probe did not check delay.
+- **Design (decided 2026-12-26):** one compiler for everything
+  `compile_native_paths_with_plugins_and_audio` builds. Every path goes through
+  `connected_mixers::compile`, which works node by node, instead of
+  `compile_path_graph`. Not "try the old one, then fall back": W6 and F32
+  compile and then play wrong or fail. A compiler is never chosen from
+  `enabled` or `bypass`, because a live flag edit would then change the shape
+  of the running graph. The single-chain compiler and the cable route stay.
+- **4a. Differential test, no behaviour change.** Compile every matrix graph
+  that plays today both ways; compare samples, arrival, widths, inputs,
+  outputs and meters, with tools at audible settings. List every difference.
+  The list decides whether the old compiler can go.
+- **4b. Alignment (F22) before F2 opens.** A preallocated delay on each
+  convergence feed, from real latencies (Pitch 896), without a deliberate
+  Delay (Q3) and without off or bypassed tools (Q4). A live edit must not
+  empty the delay and drop the dry path.
+- **4c. Switch over, and fix the preparation steps:** widths
+  (`harmonize_chain_widths`: F24, F36, F37), unfed nodes (F21, F34), dangling
+  tools stay (a Meter reads, a Duck may listen), an unfinished path is skipped
+  only when another plays and is reported (F6), all outputs off plays silence
+  (F18), off switches pass the selected side (Q1) in Play and live edits.
+- **4d. Runtime parity:** state carried over a live replacement, mutes for one
+  microphone feeding several places, no allocation, processor load on
+  11 to 12 node sessions.
 - Must not regress: live replacement (`replace_paths`), switch positions,
   meters, privacy mute, sidechain keys, no allocation while processing,
   protected-path silence (GRAPH-14), and the 8-input and 8-output limits.
-- Done when WP2's known-gap list has no F2–F10 entry.
+- Each stage is reviewed on its own. A changed number in `counts.rs` needs a
+  stated reason; no graph may go from playing to refused.
+- Done when F2–F10, F18, F19, F21, F23, F24, F27, F28, F32–F34, F36 and F37
+  are deleted (not narrowed), the ten open random seeds pass, and one test per
+  F2–F10 shape prepares through `ControlPlane::dispatch`
+  (`nativePaths.prepare`). A shape control still refuses goes to WP3 and its
+  finding stays open.
 
 ### WP5 — Refusals a user can act on (F9, F11–F13)
 
