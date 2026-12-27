@@ -557,7 +557,7 @@ fn the_layer_reaches_the_recorder_and_switch_gaps() {
             seen.extend(crate::judge::matching_entries(&session));
         }
     }
-    for id in ["F10", "F19", "F27", "F28", "F33"] {
+    for id in ["F10", "F19", "F27", "F28"] {
         assert!(seen.contains(id), "{id} is not reached by layer i");
     }
 }
@@ -570,8 +570,21 @@ fn the_layer_reaches_the_recorder_and_switch_gaps() {
 fn survey() {
     use crate::judge::{judge_full, Judgement};
     let mut groups: std::collections::BTreeMap<String, (usize, String, usize)> = Default::default();
+    let mut all = Vec::new();
     for unit in units() {
         for session in graphs_of(&unit) {
+            if let Some(want) = std::env::var_os("SURVEY_QUIRK") {
+                if let (Judgement::Played { quirks, .. }, _) = judge_full(&session) {
+                    if quirks.contains(want.to_str().unwrap()) {
+                        all.push(format!(
+                            "{} {}",
+                            session.nodes.len() + session.edges.len(),
+                            crate::graph::describe(&session)
+                        ));
+                    }
+                }
+                continue;
+            }
             if let (Judgement::Failed(failure), _) = judge_full(&session) {
                 let key = match &failure {
                     crate::judge::Failure::PlaysDespiteEntry(ids) => {
@@ -582,6 +595,7 @@ fn survey() {
                         .take(60)
                         .collect(),
                 };
+                all.push(format!("{key} {}", crate::graph::describe(&session)));
                 let size = session.nodes.len() + session.edges.len();
                 let entry = groups.entry(key).or_insert((0, String::new(), usize::MAX));
                 entry.0 += 1;
@@ -591,6 +605,9 @@ fn survey() {
                 }
             }
         }
+    }
+    if let Some(path) = std::env::var_os("SURVEY_OUT") {
+        std::fs::write(path, all.join("\n")).unwrap();
     }
     for (key, (count, example, _)) in groups {
         println!("SURVEY {count}x {key}\n   {example}");

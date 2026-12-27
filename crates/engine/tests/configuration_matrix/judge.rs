@@ -175,7 +175,7 @@ fn path_session(session: &Session, group: &[String]) -> Session {
     copy
 }
 
-enum Play {
+pub(crate) enum Play {
     Played {
         counts: Counts,
         quirks: BTreeSet<&'static str>,
@@ -237,7 +237,7 @@ fn alone(id: &str, error: RunError) -> RunError {
 }
 
 /// Plays `session` fully and holds the result to the model.
-fn play_and_check(session: &Session) -> Play {
+pub(crate) fn play_and_check(session: &Session) -> Play {
     let runs = match gather_runs(session) {
         Ok(runs) => runs,
         Err(error) if error.is_compile() => return Play::Refused(error),
@@ -319,21 +319,13 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
     let analysis = analyse(session);
     let entries = matching_entries(session);
     match play_and_check(session) {
-        // F32: a known failure while processing, on the path that has it.
-        Play::Failed(Failure::Processing(_))
-            if analysis.global.contains(&Reason::UnfedNarrowSwitch)
-                || analysis
-                    .components
-                    .iter()
-                    .any(|reasons| reasons.contains(&Reason::RecorderIntoNarrowSwitch)) =>
-        {
-            (
-                Judgement::Refused {
-                    entries,
-                    counts: Counts::default(),
-                },
-                None,
-            )
+        // F32, F34: a known failure while processing, on the path that has
+        // it and nowhere else.
+        Play::Failed(Failure::Processing(text)) => {
+            match excuse_processing(session, &analysis, &text, &play_and_check) {
+                Ok(counts) => (Judgement::Refused { entries, counts }, None),
+                Err(failure) => (Judgement::Failed(failure), None),
+            }
         }
         Play::Failed(failure) => (Judgement::Failed(failure), None),
         Play::Played {
@@ -341,14 +333,7 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
             quirks,
             runs,
         } => {
-            // F33 is undecided: with it matched, a route that plays is fine
-            // (its audio is still checked against W6), and so are the entries
-            // that describe the same walk (F2, F10, F19, F28).
-            let undecided = entries.contains("F33")
-                && entries
-                    .iter()
-                    .all(|id| ["F2", "F10", "F19", "F28", "F33"].contains(id));
-            if !entries.is_empty() && !undecided {
+            if !entries.is_empty() {
                 return (
                     Judgement::Failed(Failure::PlaysDespiteEntry(entries.into_iter().collect())),
                     None,
@@ -357,6 +342,54 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
             (Judgement::Played { counts, quirks }, Some(runs))
         }
         Play::Refused(error) => (judge_refusal(session, &analysis, entries, &error), None),
+    }
+}
+
+/// Whether a failure while processing is the documented one (F32, F34): the
+/// error must be a `ShapeMismatch`, it must come from a path that carries the
+/// reason (played alone it fails the same way), and every other path must
+/// play, alone, exactly. Returns what those other paths were judged as.
+pub(crate) fn excuse_processing(
+    session: &Session,
+    analysis: &Analysis,
+    text: &str,
+    play: &dyn Fn(&Session) -> Play,
+) -> Result<Counts, Failure> {
+    let failure = |why: &str| Failure::Processing(format!("{text} ({why})"));
+    if !text.contains("ShapeMismatch") {
+        return Err(failure("only a ShapeMismatch is documented"));
+    }
+    let unfed_switch = |group: &[String]| {
+        group.iter().any(|id| {
+            let node = find(session, id);
+            role(node.kind) == Role::OutputSwitch
+                && !session
+                    .edges
+                    .iter()
+                    .any(|e| e.enabled && e.destination_node.as_str() == id)
+        })
+    };
+    let mut counts = Counts::default();
+    let mut found = false;
+    for (group, reasons) in analysis.groups.iter().zip(&analysis.components) {
+        let carries = reasons.contains(&Reason::RecorderIntoNarrowSwitch)
+            || (analysis.global.contains(&Reason::UnfedNarrowSwitch) && unfed_switch(group));
+        match (carries, play(&path_session(session, group))) {
+            (true, Play::Failed(Failure::Processing(again))) if again.contains("ShapeMismatch") => {
+                found = true;
+            }
+            (true, _) => return Err(failure("the path with the reason does not fail alone")),
+            (false, Play::Played { counts: c, .. }) => counts.add(c),
+            (false, Play::Failed(other)) => return Err(other),
+            (false, Play::Refused(error)) => {
+                return Err(failure(&format!("another path is refused alone: {error}")))
+            }
+        }
+    }
+    if found {
+        Ok(counts)
+    } else {
+        Err(failure("no path carries a reason for it"))
     }
 }
 

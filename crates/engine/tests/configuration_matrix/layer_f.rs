@@ -514,4 +514,83 @@ mod pins {
             "without the Recorder the bypass works",
         );
     }
+
+    /// F19, F28, W6 (root cause: `compile_path_entry`, lib.rs ~8118): a Recorder
+    /// or Output Switch that ends a Mixer's input chain is taken for a capture
+    /// input. Probed outcomes, pinned so a change in either direction fails:
+    /// it plays with that feed dropped (quirk W6) when the Recorder is off, or
+    /// when another feed already walks up to everything above the switch, and
+    /// is refused when a Recorder that is on, or a switch, shares its source
+    /// with a plain feed.
+    #[test]
+    fn f33_a_recorder_or_switch_ending_an_input_chain_plays_dropped_or_is_refused() {
+        use crate::judge::judge;
+        let plays_dropped = |name: &str, session: &Session| match judge(session) {
+            Judgement::Played { quirks, .. } => {
+                assert!(
+                    quirks.contains("W6"),
+                    "{name}: plays, dropped (W6): {quirks:?}"
+                )
+            }
+            other => panic!("{name}: {other:?}"),
+        };
+        let refused_by = |name: &str, session: &Session, entry: &str| match judge(session) {
+            Judgement::Refused { entries, .. } => {
+                assert!(
+                    entries.contains(entry),
+                    "{name}: {entry} expected: {entries:?}"
+                )
+            }
+            other => panic!("{name}: {other:?}"),
+        };
+        let shared = |kind: NodeKind, on: bool, covered: bool| {
+            let mut nodes = vec![
+                node("s", Mic, 2),
+                node("x", kind, 2),
+                node("m", Mixer, 2),
+                node("o", Out, 2),
+            ];
+            if covered {
+                nodes.push(node("g", NodeKind::Gain, 2));
+            }
+            let mut session = new_session(nodes);
+            connect(&mut session, "s", "x");
+            connect(
+                &mut session,
+                if kind == NodeKind::OutputSwitch {
+                    "x.a"
+                } else {
+                    "x"
+                },
+                "m",
+            );
+            if covered {
+                connect(&mut session, "s", "g");
+                connect(&mut session, "g", "m");
+            } else {
+                connect(&mut session, "s", "m");
+            }
+            connect(&mut session, "m", "o");
+            set_flags(&mut session, "x", on, false);
+            session
+        };
+        plays_dropped(
+            "off Recorder, shared source",
+            &shared(NodeKind::Recorder, false, false),
+        );
+        plays_dropped(
+            "Output Switch covered by a Gain feed",
+            &shared(NodeKind::OutputSwitch, true, true),
+        );
+        refused_by(
+            "Recorder on, shared source",
+            &shared(NodeKind::Recorder, true, false),
+            "F19",
+        );
+        refused_by(
+            "Output Switch, shared source",
+            &shared(NodeKind::OutputSwitch, true, false),
+            "F28",
+        );
+    }
 }

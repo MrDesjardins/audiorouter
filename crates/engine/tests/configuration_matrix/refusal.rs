@@ -71,12 +71,6 @@ pub enum Reason {
     /// the switch is narrower than the Recorder. The route compiles and then
     /// fails while processing (`Mixer(Block(ShapeMismatch))`).
     RecorderIntoNarrowSwitch,
-    /// F33: on a path with one Mixer or Input Switch, one of its input chains
-    /// stops at a Recorder or an Output Switch. The compiler takes whatever the
-    /// walk stops at for a capture input (lib.rs `compile_path_entry`), so the
-    /// route is refused or plays with that feed silent, depending on what else
-    /// covers the nodes above it. The outcome is undecided until WP4.
-    NonInputFeed,
     /// F34: nothing in the session can sound, and an Output Switch that nothing
     /// feeds is narrower than the node it feeds. Judged as written, the switch
     /// is a silent source, and the route fails while processing.
@@ -84,6 +78,10 @@ pub enum Reason {
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
     DanglingOutputSwitch,
+    /// F35: nothing in the session can sound (judged as written), a Mixer or
+    /// Input Switch is on the path, and a Recorder feeds an Output Switch and
+    /// something else too: refused (three layer-i shapes; cause not found).
+    RecorderSplitToSwitch,
     /// F21: nothing in the session can sound, and a connection leaves an active
     /// Mixer or switch that nothing feeds.
     StartsAtUnfedNode,
@@ -335,6 +333,22 @@ pub fn analyse(session: &Session) -> Analysis {
         if starts_at_unfed_convergence(session) {
             analysis.global.insert(Reason::StartsAtUnfedNode);
         }
+        if session.nodes.iter().any(|candidate| {
+            role(candidate.kind) == Role::Recorder && {
+                let after = consumers(session, candidate.id.as_str());
+                after.len() >= 2
+                    && after.iter().any(|edge| {
+                        role(node(session, edge.destination_node.as_str()).kind)
+                            == Role::OutputSwitch
+                    })
+            }
+        }) && session
+            .nodes
+            .iter()
+            .any(|n| matches!(role(n.kind), Role::Mixer | Role::InputSwitch))
+        {
+            analysis.global.insert(Reason::RecorderSplitToSwitch);
+        }
         let width = |node: &Node| {
             node.ports
                 .iter()
@@ -461,7 +475,15 @@ pub fn analyse(session: &Session) -> Analysis {
                     .map(|feed| node(session, feed.source_node.as_str()))
                     .find(|feed| role(feed.kind) == Role::Recorder);
                 if role(switch.kind) == Role::OutputSwitch {
-                    if let Some(recorder) = recorder {
+                    // (Not when the Recorder also feeds the Mixer itself: that
+                    // is a shared source again, refused; probed in layer i.)
+                    // Nor when it feeds anything besides the switch (probed).
+                    if let Some(recorder) = recorder.filter(|recorder| {
+                        consumers(session, recorder.id.as_str()).len() == 1
+                            && !feeds(session, mixer.id.as_str())
+                                .iter()
+                                .any(|other| other.source_node == recorder.id)
+                    }) {
                         for reason in [
                             Reason::SharedUpstreamMixer,
                             Reason::RecorderInChain,
@@ -525,18 +547,34 @@ pub fn analyse(session: &Session) -> Analysis {
         }
     }
     // Judged as written (an off source, or nothing fed): the engine plays an
-    // Output Switch in front of a Mixer (probed with an off source).
-    // Probed: with several feeds the engine plays the switch; as the Mixer's
-    // only feed, or when the switch is off itself, it is refused (layer i).
+    // Output Switch in front of a Mixer when the switch is fed by an input
+    // directly (probed with an off source). It is still refused when it is
+    // off, fed through a tool or Recorder, or bypassed with side b connected
+    // (layer i).
     if analysis.as_written {
         for (component, group) in analysis.components.iter_mut().zip(&analysis.groups) {
             let refused_anyway = group.iter().any(|id| {
                 let member = node(original, id);
+                let into_a_mixer = consumers(original, id).iter().any(|edge| {
+                    node(original, edge.destination_node.as_str()).kind
+                        == audiorouter_domain::NodeKind::Mixer
+                });
                 role(member.kind) == Role::OutputSwitch
+                    // An off switch beside a Mixer is refused; one before an
+                    // Input Switch plays (probed once, layer i).
+                    && into_a_mixer
                     && (!member.enabled
-                        || consumers(original, id)
-                            .iter()
-                            .any(|edge| feeds(original, edge.destination_node.as_str()).len() < 2))
+                        // A bypassed switch whose side b is connected too is
+                        // refused (probed once, layer i); one side plays.
+                        || (member.bypass
+                            && consumers(original, id)
+                                .iter()
+                                .any(|edge| edge.source_port == "b"))
+                        || (!member.bypass
+                            && feeds(original, id).iter().any(|edge| {
+                                role(node(original, edge.source_node.as_str()).kind)
+                                    != Role::Source
+                            })))
             });
             if !refused_anyway {
                 component.remove(&Reason::OutputSwitchBeforeMixer);
@@ -561,6 +599,52 @@ fn upward_nodes(session: &Session, start: &str) -> BTreeSet<String> {
             _ => return nodes,
         }
     }
+}
+
+/// The Recorders a Mixer's inputs tap: from the node next to the Mixer on each
+/// input, forward through tools to the first Recorder (a Recorder ends the walk).
+fn tapped_recorders(session: &Session, mixer: &Node) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    for feed in feeds(session, mixer.id.as_str()) {
+        let adjacent = feed.source_node.as_str();
+        let mut stack: Vec<String> = consumers(session, adjacent)
+            .iter()
+            .filter(|edge| edge.destination_node != mixer.id)
+            .map(|edge| edge.destination_node.as_str().to_owned())
+            .collect();
+        let mut seen = BTreeSet::new();
+        while let Some(next) = stack.pop() {
+            if !seen.insert(next.clone()) {
+                continue;
+            }
+            match role(node(session, &next).kind) {
+                Role::Recorder => {
+                    found.insert(next);
+                }
+                Role::Tool | Role::OutputSwitch => stack.extend(
+                    consumers(session, &next)
+                        .iter()
+                        .map(|edge| edge.destination_node.as_str().to_owned()),
+                ),
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
+/// The node an input chain of a Mixer stops at: `start`, or the first node
+/// above it that is not a tool with exactly one feed.
+fn walk_end(session: &Session, start: &str) -> String {
+    let mut current = start.to_owned();
+    let mut seen = BTreeSet::new();
+    while seen.insert(current.clone()) && role(node(session, &current).kind) == Role::Tool {
+        match feeds(session, &current).as_slice() {
+            [single] => current = single.source_node.as_str().to_owned(),
+            _ => break,
+        }
+    }
+    current
 }
 
 /// Every node that feeds `id`, directly or not.
@@ -660,9 +744,6 @@ fn single_convergence(
                     break;
                 }
                 // F28: an Output Switch in front of the Mixer is refused.
-                if matches!(role(up.kind), Role::OutputSwitch | Role::Recorder) {
-                    found.insert(Reason::NonInputFeed);
-                }
                 if role(up.kind) == Role::OutputSwitch {
                     // The engine takes the switch for an input of its own and
                     // refuses the route only when what feeds the switch is not
@@ -796,20 +877,16 @@ fn single_convergence(
                     .collect();
                 // Probed in layer i: a Recorder that leads to the Mixer plays,
                 // unless it is on and the Mixer is its very next node.
-                // The source it taps must also be one of the Mixer's own feeds.
-                let shares_a_feed = |mixer: &Node| {
-                    feeds(session, id).iter().any(|edge| {
-                        feeds(session, mixer.id.as_str())
-                            .iter()
-                            .any(|other| other.source_node == edge.source_node)
-                    })
-                };
-                let next_is_the_mixer = member.enabled
-                    && after_nodes.iter().any(|after| {
-                        convergence
-                            .iter()
-                            .any(|mixer| mixer.id == after.id && shares_a_feed(mixer))
-                    });
+                // A Recorder met here is a tap of a node next to the Mixer; if the
+                // walk of a Mixer input also ends at it, it is refused (probed).
+                // (The engine's own walk: up through tools with one feed.)
+                let ends_a_feed = convergence.iter().any(|mixer| {
+                    feeds(session, mixer.id.as_str())
+                        .iter()
+                        .any(|edge| walk_end(session, edge.source_node.as_str()) == id.as_str())
+                        && tapped_recorders(session, mixer).contains(id.as_str())
+                });
+                let next_is_the_mixer = member.enabled && ends_a_feed;
                 if (next_is_the_mixer
                     || !after_nodes
                         .iter()

@@ -289,25 +289,6 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
-        id: "F33",
-        reason: Reason::NonInputFeed,
-        standing: Standing::Gap,
-        summary: "a Recorder or an Output Switch ends one of a Mixer's input chains: the compiler takes it for a capture input, so the route is refused or the feed plays silent, by what else covers the nodes above it (undecided until WP4)",
-        example: || {
-            let mut session = new_session(vec![
-                node("s", Mic, 2),
-                node("r", Recorder, 2),
-                node("m", Mixer, 2),
-                node("o", Out, 2),
-            ]);
-            connect(&mut session, "s", "r");
-            connect(&mut session, "s", "m");
-            connect(&mut session, "r", "m");
-            connect(&mut session, "m", "o");
-            session
-        },
-    },
-    Entry {
         id: "F34",
         reason: Reason::UnfedNarrowSwitch,
         standing: Standing::Gap,
@@ -316,6 +297,25 @@ pub const ENTRIES: &[Entry] = &[
             let mut session = new_session(vec![node("x", OutputSwitch, 1), node("o", Out, 2)]);
             connect(&mut session, "x.a", "o");
             session
+        },
+    },
+    Entry {
+        id: "F35",
+        reason: Reason::RecorderSplitToSwitch,
+        standing: Standing::Gap,
+        summary: "nothing can sound (every input off), a Mixer is on the path, and a Recorder feeds both an Output Switch and another node: refused, though the same shape with a live input is judged by F2, F19 and F28 (cause not found; start at lib.rs `compile_path_entry` ~8118)",
+        example: || {
+            build(
+                &[
+                    ("s", Mic),
+                    ("r", Recorder),
+                    ("x", OutputSwitch),
+                    ("m", Mixer),
+                    ("o", Out),
+                ],
+                &[("s", "r"), ("r", "m"), ("r", "x"), ("m", "o")],
+                &[("s", false, false), ("r", false, false), ("x", false, false)],
+            )
         },
     },
     Entry {
@@ -361,7 +361,9 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
     match reason {
         Reason::NothingConnected | Reason::NothingLeft => &["UnsupportedTopology"],
         Reason::OverLimit => &["UnsupportedPath", "UnsupportedTopology", "InvalidGraph"],
-        Reason::StartsAtUnfedNode => &["UnsupportedPath", "UnsupportedTopology"],
+        Reason::StartsAtUnfedNode | Reason::RecorderSplitToSwitch => {
+            &["UnsupportedPath", "UnsupportedTopology"]
+        }
         Reason::InactiveConvergence
         | Reason::SharedUpstreamMixer
         | Reason::SharedUpstreamSwitch
@@ -376,7 +378,6 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
         | Reason::RecorderInChain
         | Reason::DanglingOutputSwitch
         | Reason::OutputSwitchBeforeMixer
-        | Reason::NonInputFeed
         | Reason::GeneratorIntoNarrowPlugin => &["UnsupportedPath", "UnsupportedTopology"],
         // Compiles; fails while the audio runs.
         Reason::RecorderIntoNarrowSwitch | Reason::UnfedNarrowSwitch => &["Process"],
@@ -400,11 +401,11 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::NoEnabledOutput => "F18",
         Reason::RecorderInChain => "F19",
         Reason::StartsAtUnfedNode => "F21",
+        Reason::RecorderSplitToSwitch => "F35",
         Reason::GeneratorIntoNarrowPlugin => "F23",
         Reason::DanglingOutputSwitch => "F27",
         Reason::OutputSwitchBeforeMixer => "F28",
         Reason::RecorderIntoNarrowSwitch => "F32",
-        Reason::NonInputFeed => "F33",
         Reason::UnfedNarrowSwitch => "F34",
         Reason::NoOutputAlone => "I1",
         Reason::NothingConnected => "I2",
