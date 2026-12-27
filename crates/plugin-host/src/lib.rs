@@ -2111,7 +2111,7 @@ impl SupervisedBusWorkerLoop {
     /// does not wait out its poll (a coarse Windows timer stretches the poll
     /// to a whole tick, which a one-quantum side-chain pipeline cannot
     /// absorb). Never blocks.
-    pub(crate) fn wake(&self) {
+    pub fn wake(&self) {
         if !WAKE_WORKER_FROM_CALLBACK {
             return;
         }
