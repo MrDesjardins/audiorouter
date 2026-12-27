@@ -6683,6 +6683,24 @@ impl audiorouter_engine::RealtimePluginProcessor for PluginRuntimeBridge {
             .saturating_add(own)
     }
 
+    /// What the route is lined up by: the plugin's own delay and the one
+    /// quantum a pipeline holds when its worker answers in time. The live
+    /// depth (`latency_samples`) is one more for every late answer, up to the
+    /// slots there are, and never drains; it is read when the telemetry asks,
+    /// not when a route is planned.
+    fn alignment_latency_samples(&self) -> u32 {
+        let own = self
+            .plugin_latency
+            .get(self.instance_index)
+            .map_or(0, |samples| samples.load(Ordering::Acquire));
+        if self.instance_index != 0 {
+            return own;
+        }
+        u32::try_from(self.quantum_frames)
+            .unwrap_or(u32::MAX)
+            .saturating_add(own)
+    }
+
     fn process(&self, block: &mut audiorouter_engine::AudioBlock) {
         if self.failed.load(Ordering::Acquire) {
             block.clear();

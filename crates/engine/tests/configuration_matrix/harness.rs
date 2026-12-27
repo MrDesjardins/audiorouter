@@ -194,6 +194,45 @@ impl RealtimePluginProcessor for LatentPlugin {
     }
 }
 
+/// A plugin like the runtime bridge: each block comes out one quantum late,
+/// the live read of its delay is zero until the first block has gone in (and
+/// grows with every late answer on a real bridge), while the figure to line a
+/// route up by is always the quantum its pipeline holds.
+#[derive(Debug, Default)]
+struct PipelinedPlugin {
+    held: std::sync::Mutex<Vec<Vec<f32>>>,
+    started: std::sync::atomic::AtomicBool,
+}
+
+impl RealtimePluginProcessor for PipelinedPlugin {
+    fn process(&self, block: &mut AudioBlock) {
+        self.started
+            .store(true, std::sync::atomic::Ordering::Release);
+        let mut held = self.held.lock().unwrap();
+        if held.is_empty() {
+            *held = vec![vec![0.0; FRAMES]; block.channels()];
+        }
+        for channel in 0..block.channels() {
+            let samples = block.channel_mut(channel).unwrap();
+            let current = samples.to_vec();
+            samples.copy_from_slice(&held[channel]);
+            held[channel] = current;
+        }
+    }
+
+    fn latency_samples(&self) -> u32 {
+        if self.started.load(std::sync::atomic::Ordering::Acquire) {
+            FRAMES as u32
+        } else {
+            0
+        }
+    }
+
+    fn alignment_latency_samples(&self) -> u32 {
+        FRAMES as u32
+    }
+}
+
 /// Stands in for an instrument worker holding a note: ignores its silent
 /// input and plays a constant per channel.
 #[derive(Debug)]
@@ -239,6 +278,7 @@ fn bindings(session: &Session, drive: &Drive) -> (Workers, Media) {
                 let worker: Arc<dyn RealtimePluginProcessor> = match node.id.as_str() {
                     "keyed" => Arc::new(KeyedPlugin),
                     "latent" => Arc::new(LatentPlugin::default()),
+                    "pipelined" => Arc::new(PipelinedPlugin::default()),
                     _ => Arc::new(HalvingPlugin),
                 };
                 workers.insert(node.id.clone(), worker);

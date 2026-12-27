@@ -1079,6 +1079,17 @@ pub trait RealtimePluginProcessor: Send + Sync + std::fmt::Debug {
     fn latency_samples(&self) -> u32 {
         0
     }
+
+    /// The delay to line this plugin up by (GRAPH-10), which must not change
+    /// while the route plays: a graph is compiled once, with this figure, and
+    /// nothing recompiles when a live read moves. By default the live figure;
+    /// an asynchronous worker pipeline answers with the plugin's own latency
+    /// plus the depth it keeps when the worker answers in time, not the depth
+    /// it has at the moment of the call (zero before the first quantum, deeper
+    /// after a late answer).
+    fn alignment_latency_samples(&self) -> u32 {
+        self.latency_samples()
+    }
 }
 
 /// Isolated-worker lifecycle state surfaced to diagnostics for a `plugin`

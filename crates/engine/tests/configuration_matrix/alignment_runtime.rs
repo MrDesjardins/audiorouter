@@ -1236,3 +1236,36 @@ fn a_switch_side_that_carries_two_sources_is_lined_up_on_the_shared_one() {
         .unwrap();
     }
 }
+
+// ---- Review round 1, F: a plugin is lined up by a figure that does not move ----
+
+/// A plugin whose live delay read is zero when the route is compiled (a bridge
+/// before its first quantum) but that really holds one quantum: the route is
+/// lined up by the stable figure, so the dry copy waits for exactly that.
+#[test]
+fn a_plugin_is_lined_up_by_its_stable_figure_not_its_live_read() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("pipelined", NodeKind::Plugin),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "m"),
+            ("s", "pipelined"),
+            ("pipelined", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    let s = source_stream(&session, "s");
+    let output = run(&session, AlignmentRule::SharedSource, &[]);
+    first_difference(
+        "stable figure",
+        &output,
+        |n| 2.0 * at(&s, n, FRAMES),
+        0..output.len(),
+    )
+    .unwrap();
+}

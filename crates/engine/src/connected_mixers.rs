@@ -33,7 +33,7 @@ pub(super) fn compile(
         crate::alignment::AlignmentFacts {
             plugin_latency_samples: plugins
                 .get(&node.id)
-                .map_or(0, |plugin| plugin.latency_samples()),
+                .map_or(0, |plugin| plugin.alignment_latency_samples()),
             media_loaded: node
                 .parameters
                 .get("mediaId")
