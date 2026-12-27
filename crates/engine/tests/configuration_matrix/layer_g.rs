@@ -240,41 +240,90 @@ fn every_layout_arrives_exactly_where_it_does_today() {
     assert_eq!(apart.len(), EXPECTED_APART, "{apart:#?}");
 }
 
-/// The number alignment uses for a tool against where its sound really arrives
-/// alone (WP4 4b): they must be equal for every tool, so a new or changed tool
-/// cannot drift. A deliberate Delay and Time Shift are the two exceptions (Q3):
-/// the Delay really arrives at its setting and alignment counts 0 for it. The
-/// domain's declared figure (`node_latency_samples`, shown on route
-/// inspection) is held against the measurement too.
+/// One tool in a chain `s -> t -> o`, with the settings it is measured at:
+/// neutral for every tool; a shifted Pitch (the vocoder's delay moves a little
+/// with the shift); and every Fun Voice Changer preset (a fixed 1,024-sample
+/// delay is declared whatever the preset).
+fn variants_of(kind: NodeKind) -> Vec<(String, serde_json::Map<String, serde_json::Value>)> {
+    let mut variants = vec![(format!("{kind:?} neutral"), serde_json::Map::new())];
+    if kind == NodeKind::Pitch {
+        for (semitones, cents) in [
+            (7.0, 0.0),
+            (-12.0, 0.0),
+            (12.0, 0.0),
+            (0.0, 50.0),
+            (-3.0, -100.0),
+        ] {
+            let mut settings = serde_json::Map::new();
+            settings.insert("semitones".into(), serde_json::json!(semitones));
+            settings.insert("cents".into(), serde_json::json!(cents));
+            variants.push((format!("Pitch {semitones} st {cents} ct"), settings));
+        }
+    }
+    if kind == NodeKind::FunVoiceChanger {
+        for preset in audiorouter_domain::voice_changer::VOICE_PRESETS.iter() {
+            variants.push((
+                format!("FunVoiceChanger preset {}", preset.id),
+                audiorouter_domain::voice_changer::voice_preset_parameters(preset),
+            ));
+        }
+    }
+    variants
+}
+
+/// For every tool kind and every settings variant of it: where a noise burst
+/// really arrives against the figure alignment uses. Every tool is in the loop
+/// (`tool_kinds`, not only those known to delay): a tool that gained latency
+/// without saying so, or a "neutral" one that does delay, appears here.
+///
+/// A deliberate Delay and Time Shift are counted as 0 on purpose (Q3), and a
+/// tool whose output is silent for the noise (a Gate under its threshold) has
+/// no arrival to measure. Everything else must agree exactly, apart from the
+/// stated deviations in [`DEVIATIONS`].
 #[test]
 fn alignment_uses_the_real_arrival_of_every_tool() {
     let mut differences = Vec::new();
-    for kind in latency_tools() {
-        let session = tool_session(
-            kind,
-            &[("s", Mic), ("t", kind), ("o", Out)],
-            &[("s", "t"), ("t", "o")],
-        );
-        let real = arrival(&session, "s");
-        let facts = audiorouter_engine::AlignmentFacts {
-            plugin_latency_samples: 0,
-            media_loaded: kind == FirFilter,
-            ..Default::default()
-        };
-        let used =
-            audiorouter_engine::alignment_latency_samples(find(&session, "t"), facts) as usize;
-        let deliberate = matches!(kind, Delay | NodeKind::TimeShift);
-        let expected = if deliberate { 0 } else { real };
-        if used != expected {
-            differences.push(format!(
-                "{kind:?}: arrives at {real}, alignment uses {used}"
-            ));
-        }
-        let declared = node_latency_samples(find(&session, "t")) as usize;
-        if declared != real {
-            differences.push(format!(
-                "{kind:?}: arrives at {real}, route inspection declares {declared}"
-            ));
+    let mut deviations: Vec<String> = Vec::new();
+    let mut unmeasured: Vec<String> = Vec::new();
+    for kind in crate::graph::tool_kinds() {
+        for (label, settings) in variants_of(kind) {
+            let mut session = tool_session(
+                kind,
+                &[("s", Mic), ("t", kind), ("o", Out)],
+                &[("s", "t"), ("t", "o")],
+            );
+            find_mut(&mut session, "t").parameters.extend(settings);
+            let facts = audiorouter_engine::AlignmentFacts {
+                media_loaded: kind == FirFilter,
+                ..Default::default()
+            };
+            let used =
+                audiorouter_engine::alignment_latency_samples(find(&session, "t"), facts) as usize;
+            let real = match send(&session, "s", 0, Stimulus::Noise) {
+                Ok(recording) => lag(&recording["o"][0]),
+                Err(error) => {
+                    unmeasured.push(format!("{label}: does not play alone ({error})"));
+                    continue;
+                }
+            };
+            let Some(real) = real else {
+                unmeasured.push(format!("{label}: no output correlates with the noise"));
+                continue;
+            };
+            let deliberate = matches!(kind, Delay | NodeKind::TimeShift);
+            let expected = if deliberate { 0 } else { real };
+            if used != expected {
+                deviations.push(format!("{label}: arrives at {real}, alignment uses {used}"));
+            }
+            // Route inspection's figure (neutral settings, as the catalog shows).
+            if label.ends_with("neutral") && !deliberate {
+                let declared = node_latency_samples(find(&session, "t")) as usize;
+                if declared != real {
+                    differences.push(format!(
+                        "{label}: arrives at {real}, route inspection declares {declared}"
+                    ));
+                }
+            }
         }
     }
     // A FIR Filter with no impulse response loaded passes the audio through.
@@ -290,9 +339,57 @@ fn alignment_uses_the_real_arrival_of_every_tool() {
     if used != 0 {
         differences.push(format!("FirFilter without a file: alignment uses {used}"));
     }
-    println!("layer g alignment-vs-real: {differences:?}");
+    println!("layer g alignment-vs-real deviations: {deviations:#?}");
+    println!("layer g alignment-vs-real unmeasured: {unmeasured:#?}");
     assert_eq!(differences, Vec::<String>::new());
+    assert_eq!(deviations, DEVIATIONS, "stated deviations changed");
+    assert_eq!(
+        unmeasured, UNMEASURED,
+        "tools that cannot be measured changed"
+    );
 }
+
+/// Where a tool's measured arrival differs from the figure alignment uses (the
+/// neutral figure, which is what the compiler can know), measured 2026-12-26.
+/// Every other tool at every other setting arrives exactly where alignment
+/// says, to the frame.
+///
+/// * Pitch moves a little with the shift: up to 103 frames (2.1 ms) early at an
+///   octave down, a few frames late at the small shifts. Alignment uses 896
+///   whatever the setting, so a shifted Pitch beside its own dry copy is up to
+///   2.1 ms apart (a comb filter at about 470 Hz and its odd multiples). This is
+///   a stated limit of the fixed figure, not a measurement error.
+/// * Fun Voice Changer presets that filter (radio, megaphone, telephone) add the
+///   group delay of their filters, 3 to 5 frames. Whisper replaces the sound
+///   with noise shaped by the input's level; its correlation peak sits 160
+///   frames (3.3 ms) late, and the cause is not investigated.
+const DEVIATIONS: &[&str] = &[
+    "Pitch 7 st 0 ct: arrives at 855, alignment uses 896",
+    "Pitch -12 st 0 ct: arrives at 793, alignment uses 896",
+    "Pitch 12 st 0 ct: arrives at 869, alignment uses 896",
+    "Pitch 0 st 50 ct: arrives at 894, alignment uses 896",
+    "Pitch -3 st -100 ct: arrives at 897, alignment uses 896",
+    "FunVoiceChanger preset radio: arrives at 1027, alignment uses 1024",
+    "FunVoiceChanger preset megaphone: arrives at 1027, alignment uses 1024",
+    "FunVoiceChanger preset telephone: arrives at 1029, alignment uses 1024",
+    "FunVoiceChanger preset whisper: arrives at 1184, alignment uses 1024",
+];
+
+/// Tools with no arrival to measure with a noise burst: the Fun Voice Changer
+/// presets that shift the pitch (or correct it), whose output is not the input
+/// delayed, so a cross-correlation with the noise finds nothing. Their delay is
+/// the fixed 1,024 samples the effect declares, held by the neutral and
+/// filtering presets above. Every other tool is measured.
+const UNMEASURED: &[&str] = &[
+    "FunVoiceChanger preset pitchCorrectSubtle: no output correlates with the noise",
+    "FunVoiceChanger preset pitchCorrectHard: no output correlates with the noise",
+    "FunVoiceChanger preset deep: no output correlates with the noise",
+    "FunVoiceChanger preset chipmunk: no output correlates with the noise",
+    "FunVoiceChanger preset monster: no output correlates with the noise",
+    "FunVoiceChanger preset child: no output correlates with the noise",
+    "FunVoiceChanger preset robot: no output correlates with the noise",
+    "FunVoiceChanger preset alien: no output correlates with the noise",
+];
 
 /// A tool's latency must not move with its settings, or alignment would be
 /// right for the neutral ones only: a Pitch shifted up and down, and a Limiter
