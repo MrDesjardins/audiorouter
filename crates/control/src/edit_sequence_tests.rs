@@ -512,6 +512,8 @@ struct Stats {
     edit_refused: usize,
     stale: usize,
     stopped_by_edit: usize,
+    undone: usize,
+    plays: usize,
 }
 
 struct Lab {
@@ -732,6 +734,7 @@ impl Lab {
             Op::Undo => {
                 let revision = saved.revision;
                 let plan = self
+                    .rig
                     .call(
                         "graph.undoPlan",
                         json!({ "sessionId": cur, "baseRevision": revision }),
@@ -826,6 +829,12 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
         let before_saved = lab.saved(lab.current);
         reset_highest(&lab.rig);
         let outcome = lab.apply(*op);
+        if matches!((op, &outcome), (Op::Undo, Ok(state)) if state != "noop") {
+            stats.undone += 1;
+        }
+        if matches!((op, &outcome), (Op::Play, Ok(state)) if state == "played") {
+            stats.plays += 1;
+        }
         if let Ok(state) = &outcome {
             if let Some(reason) = state.strip_prefix("stopped: ") {
                 // The product stopped the route and said so; the user presses
@@ -1011,10 +1020,10 @@ fn shrink(name: &str, template: &Session, ops: Vec<Op>, budget: usize) -> Vec<Op
 }
 
 /// Run every seed over one template. `(judged, oracle_refused, steps)`.
-fn run_template(index: usize) -> (usize, usize, usize) {
+fn run_template(index: usize) -> (usize, usize, usize, usize) {
     let (name, template) = templates().swap_remove(index);
     let scale = fuzz::iterations(1);
-    let mut totals = (0, 0, 0);
+    let mut totals = (0, 0, 0, 0);
     let mut seeds_to_run = seeds(&SEEDS);
     // Scaled runs (nightly) add derived seeds.
     if std::env::var("AUDIOROUTER_EDIT_SEQ_SEED").is_err() {
@@ -1030,6 +1039,7 @@ fn run_template(index: usize) -> (usize, usize, usize) {
                 totals.0 += stats.judged;
                 totals.1 += stats.oracle_refused;
                 totals.2 += stats.steps;
+                totals.3 += stats.undone;
                 for (reason, count) in &stats.refusals {
                     println!("{name} seed {seed:#x}: fresh Play refused {count}x: {reason}");
                 }
@@ -1048,9 +1058,13 @@ fn run_template(index: usize) -> (usize, usize, usize) {
 }
 
 fn check_template(index: usize) {
-    let (judged, refused, steps) = run_template(index);
+    let (judged, refused, steps, undone) = run_template(index);
     println!(
         "template {index}: {steps} steps, {judged} judged, {refused} with the fresh Play refused"
+    );
+    assert!(
+        undone > 0 || std::env::var("AUDIOROUTER_EDIT_SEQ_SEED").is_ok(),
+        "template {index}: no Undo was applied in {steps} steps, so undo was not exercised"
     );
     assert!(
         refused * 10 <= judged * 4 + 4,
