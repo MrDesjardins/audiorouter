@@ -9,8 +9,9 @@ use audiorouter_domain::{NodeKind, Session};
 use serde_json::{json, Value};
 
 use crate::gaps::build;
-use crate::graph::{find_mut, tool_kinds};
-use crate::harness::{play_multi, Drive, Signal, FRAMES};
+use crate::graph::{find_mut, set_flags, tool_kinds};
+use crate::harness::{play_multi, play_single, Drive, Run, Signal, FRAMES};
+use crate::oracle::columns;
 
 use NodeKind::{PhysicalInput as Mic, PhysicalOutput as Out};
 
@@ -299,3 +300,173 @@ fn whole_periods(hz: f32) -> usize {
         })
         .expect("a window of whole periods fits in the run")
 }
+
+/// One layout for the off/bypass check: the tool `x` between source `m` and
+/// the rest, and the same layout without the tool.
+struct Layout {
+    name: &'static str,
+    nodes: &'static [(&'static str, NodeKind)],
+    with_tool: &'static [(&'static str, &'static str)],
+    without_tool: &'static [(&'static str, &'static str)],
+    single_chain: bool,
+}
+
+use NodeKind::{Mixer, PhysicalInput as Mic2};
+
+const LAYOUTS: [Layout; 3] = [
+    Layout {
+        name: "single chain",
+        nodes: &[("x", NodeKind::Gain), ("m", Mic), ("o", Out)],
+        with_tool: &[("m", "x"), ("x", "o")],
+        without_tool: &[("m", "o")],
+        single_chain: true,
+    },
+    Layout {
+        name: "one Mixer",
+        nodes: &[
+            ("x", NodeKind::Gain),
+            ("m", Mic),
+            ("p", Mic2),
+            ("a", Mixer),
+            ("o", Out),
+        ],
+        with_tool: &[("m", "x"), ("x", "a"), ("p", "a"), ("a", "o")],
+        without_tool: &[("m", "a"), ("p", "a"), ("a", "o")],
+        single_chain: false,
+    },
+    Layout {
+        name: "connected Mixers",
+        nodes: &[
+            ("x", NodeKind::Gain),
+            ("m", Mic),
+            ("p", Mic2),
+            ("q", Mic2),
+            ("a", Mixer),
+            ("b", Mixer),
+            ("o", Out),
+        ],
+        with_tool: &[
+            ("m", "x"),
+            ("x", "a"),
+            ("p", "a"),
+            ("a", "b"),
+            ("q", "b"),
+            ("b", "o"),
+        ],
+        without_tool: &[("m", "a"), ("p", "a"), ("a", "b"), ("q", "b"), ("b", "o")],
+        single_chain: false,
+    },
+];
+
+/// A tool with an audible, non-neutral setting that is switched off or
+/// bypassed passes its input unchanged (Q1 to Q4 in the oracle: off and
+/// bypass are dry). Layers a to c only run tools at neutral settings, so a
+/// tool that kept acting while off would pass them; here each tool that has a
+/// stated effect above is set to it, then switched off, bypassed and both, in
+/// the single-chain, one-Mixer and connected-Mixer compilers, and the output
+/// must equal the same route with the tool removed.
+#[test]
+fn an_off_or_bypassed_tool_with_an_audible_setting_is_dry_in_every_compiler() {
+    let mut checked = 0;
+    for case in cases() {
+        let tone = match &case.how {
+            How::Level { .. } => None,
+            How::Tone { hz, .. } => Some(*hz),
+            How::Elsewhere(_) => continue,
+        };
+        for layout in &LAYOUTS {
+            let mut nodes = layout.nodes.to_vec();
+            nodes[0].1 = case.kind;
+            let make = |links: &[(&str, &str)], keep_tool: bool| {
+                let kept: Vec<_> = nodes
+                    .iter()
+                    .copied()
+                    .filter(|(id, _)| keep_tool || *id != "x")
+                    .collect();
+                let mut session = build(&kept, links, &[]);
+                if let (true, Value::Object(map)) = (keep_tool, &case.settings) {
+                    let node = find_mut(&mut session, "x");
+                    for (name, value) in map {
+                        node.parameters.insert(name.clone(), value.clone());
+                    }
+                }
+                // The single-chain compiler needs a device input, so it keeps
+                // the Mic and a voiced burst there.
+                if let (Some(hz), false) = (tone, layout.single_chain) {
+                    let source = find_mut(&mut session, "m");
+                    source.kind = NodeKind::TestSignal;
+                    source.parameters.insert("frequencyHz".into(), json!(hz));
+                    source.parameters.insert("levelDb".into(), json!(-20.0));
+                    source
+                        .parameters
+                        .insert("durationMs".into(), json!(600_000.0));
+                }
+                session
+            };
+            let reference = make(layout.without_tool, false);
+            let drive_for = |session: &Session| match (&case.how, tone) {
+                (How::Level { level, .. }, _) => Drive {
+                    values: vec![*level; columns(session).len()],
+                    signal: Signal::Constant,
+                },
+                _ => Drive {
+                    signal: Signal::Burst,
+                    ..crate::harness::drive_all(session)
+                },
+            };
+            let drive = drive_for(&reference);
+            let play = |session: &Session| -> Result<Run, _> {
+                if layout.single_chain {
+                    play_single(session, &drive)
+                } else {
+                    play_multi(session, &drive)
+                }
+            };
+            let dry = play(&reference).unwrap_or_else(|e| {
+                panic!(
+                    "{:?} in {}: the route without the tool: {e}",
+                    case.kind, layout.name
+                )
+            });
+            let dry_stream = dry.stream("o").expect("the output plays");
+            for (enabled, bypass, label) in [
+                (false, false, "off"),
+                (true, true, "bypassed"),
+                (false, true, "off and bypassed"),
+            ] {
+                let mut session = make(layout.with_tool, true);
+                set_flags(&mut session, "x", enabled, bypass);
+                let run = play(&session)
+                    .unwrap_or_else(|e| panic!("{:?} {label} in {}: {e}", case.kind, layout.name));
+                let stream = run.stream("o").expect("the output plays");
+                assert_eq!(stream.len(), dry_stream.len());
+                let mut worst = 0.0f32;
+                let mut energy = 0.0f32;
+                for (got, want) in stream.iter().zip(&dry_stream) {
+                    assert_eq!(got.len(), want.len());
+                    for (a, b) in got.iter().zip(want) {
+                        worst = worst.max((a - b).abs());
+                        energy = energy.max(b.abs());
+                    }
+                }
+                assert!(
+                    energy > 1.0e-4,
+                    "{:?} {label} in {}: the dry route is silent, nothing is shown",
+                    case.kind,
+                    layout.name
+                );
+                assert!(
+                    worst <= 1.0e-5 + 1.0e-4 * energy,
+                    "{:?} {label} in {}: differs from dry by {worst} (dry peak {energy})",
+                    case.kind,
+                    layout.name
+                );
+                checked += 1;
+            }
+        }
+    }
+    println!("effects: {checked} off/bypass runs equal dry");
+    assert_eq!(checked, OFF_BYPASS_RUNS);
+}
+
+pub const OFF_BYPASS_RUNS: usize = 99;
