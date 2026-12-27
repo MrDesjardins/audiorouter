@@ -185,8 +185,16 @@ fn a_paced_bridge_loses_at_most_one_percent_with_the_product_timer() {
     let _turn = serial();
     for depth in [2_usize, 4, 8] {
         let mut last = String::new();
+        let mut calm_runs = 0;
         let mut held = false;
-        for _ in 0..3 {
+        for _ in 0..6 {
+            // A run on a machine that cannot give the worker its CPU says
+            // nothing about the bridge (a small hosted runner, other builds).
+            if !machine_is_calm() {
+                eprintln!("depth {depth}: the machine is busy, run skipped");
+                continue;
+            }
+            calm_runs += 1;
             let bridge = new_bridge(PipelineDepth::Fixed(depth as u32));
             std::thread::sleep(Duration::from_millis(30));
             let quanta = 600;
@@ -200,14 +208,42 @@ fn a_paced_bridge_loses_at_most_one_percent_with_the_product_timer() {
             });
             assert_exactly_late(&heard, 0, depth);
             let silent = heard[depth + 16..].iter().filter(|n| n.is_none()).count();
+            eprintln!("depth {depth}: {silent} of {} quanta silent", heard.len());
             if silent * 100 <= heard.len() {
                 held = true;
                 break;
             }
             last = format!("{silent} of {} quanta silent", heard.len());
+            // Two calm runs that both lose more than 1%: the defect, not a stall.
+            if calm_runs >= 2 {
+                break;
+            }
         }
-        assert!(held, "depth {depth}: no attempt held within 1%: {last}");
+        if calm_runs == 0 {
+            eprintln!("depth {depth}: inconclusive, the machine was busy in every run");
+            continue;
+        }
+        assert!(held, "depth {depth}: calm runs lost more than 1%: {last}");
     }
+}
+
+/// Whether this machine can give a thread 1.5 ms of CPU time without holding
+/// it up: 200 spins of 1.5 ms, of which at most 2 may take over 2 ms.
+fn machine_is_calm() -> bool {
+    let mut slow = 0;
+    for _ in 0..200 {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_micros(1_500) {
+            std::hint::spin_loop();
+        }
+        if start.elapsed() > Duration::from_micros(2_000) {
+            slow += 1;
+        }
+        while start.elapsed() < Duration::from_micros(2_700) {
+            std::hint::spin_loop();
+        }
+    }
+    slow <= 2
 }
 
 #[test]

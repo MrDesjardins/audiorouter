@@ -220,7 +220,15 @@ fn sidechain_bridge(depth: usize) -> std::sync::Arc<SidechainRuntimeBridge> {
     .expect("bridge")
 }
 
-fn best_of_attempts(label: &str, mut attempt: impl FnMut() -> Run) {
+/// The cases spin to pace a device, so they take turns: seven of them racing
+/// for the cores of a small runner would make each other late.
+fn best_of_attempts(label: &str, attempt: impl FnMut() -> Run) {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    best_of_attempts_in_turn(label, attempt);
+}
+
+fn best_of_attempts_in_turn(label: &str, mut attempt: impl FnMut() -> Run) {
     let mut failures = Vec::new();
     let mut calm_runs = 0;
     for _ in 0..ATTEMPTS {
