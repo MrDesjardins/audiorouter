@@ -107,6 +107,7 @@ pub(crate) fn input_off(session: &Session, id: &EntityId) -> RefusalReason {
         ),
         "Turn it on, or delete the card, then press Play.".into(),
     )
+    .with_names(session)
 }
 
 /// An input with no device or application chosen.
@@ -120,6 +121,7 @@ pub(crate) fn device_not_chosen(session: &Session, id: &EntityId) -> RefusalReas
         ),
         "Open its Properties and choose one, or turn the card off.".into(),
     )
+    .with_names(session)
 }
 
 /// A source kind that cannot take part in a route yet.
@@ -133,6 +135,7 @@ pub(crate) fn unusable_source(session: &Session, id: &EntityId) -> RefusalReason
         ),
         "Use an Input device or an Application input instead, or delete the card.".into(),
     )
+    .with_names(session)
 }
 
 /// Audio that would loop from an output back into an input.
@@ -152,6 +155,7 @@ pub(crate) fn feedback_loop(
         "Choose a different output cable, or remove the return connection. Use separate cables for the source audio and the mixed or recording feed."
             .into(),
     )
+    .with_names(session)
 }
 
 /// The reasons `session` cannot play on the multi-path worker, judged from the

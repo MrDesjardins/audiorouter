@@ -854,6 +854,8 @@ export interface RefusalReason {
   severity: RefusalSeverity;
   /** The cards at fault (node IDs), never empty for a card problem. */
   nodeIds: EntityId[];
+  /** Their names, in the same order, so a client can write the sentence itself. */
+  nodeNames?: string[];
   /** The most the engine allows, for a limit. */
   limit?: number;
   /** What the session has, for a limit. */
@@ -889,6 +891,7 @@ export interface SetupFinding {
   otherSessionId?: string;
   /** Every card a refusal code names (the first is also `nodeId`). */
   nodeIds?: EntityId[];
+  nodeNames?: string[];
   /** The limit and the count of a limit refusal. */
   limit?: number;
   actual?: number;

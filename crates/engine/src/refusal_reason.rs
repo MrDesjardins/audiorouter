@@ -157,6 +157,9 @@ pub struct RefusalReason {
     pub code: RefusalCode,
     /// The cards at fault, to mark. Never empty except for session-wide codes.
     pub node_ids: Vec<EntityId>,
+    /// The names of those cards, in the same order, so a client can write the
+    /// sentence in its own language without the session at hand.
+    pub node_names: Vec<String>,
     /// The limit that was passed (a count, or milliseconds), when there is one.
     pub limit: Option<u64>,
     /// What the session has, in the same unit as `limit`.
@@ -176,11 +179,22 @@ impl RefusalReason {
         Self {
             code,
             node_ids,
+            node_names: Vec::new(),
             limit: None,
             actual: None,
             message,
             fix,
         }
+    }
+
+    /// Fill `node_names` from the session the IDs belong to.
+    pub fn with_names(mut self, session: &Session) -> Self {
+        self.node_names = self
+            .node_ids
+            .iter()
+            .map(|id| find(session, id).map_or_else(String::new, |node| node.name.clone()))
+            .collect();
+        self
     }
 
     pub fn with_numbers(mut self, limit: usize, actual: usize) -> Self {
@@ -201,6 +215,9 @@ impl RefusalReason {
             "message": self.message,
             "fix": self.fix,
         });
+        if !self.node_names.is_empty() {
+            value["nodeNames"] = json!(self.node_names);
+        }
         if let Some(limit) = self.limit {
             value["limit"] = json!(limit);
         }
@@ -254,12 +271,14 @@ const PLUGIN_NOT_CHOSEN_FIX: &str =
 /// A plugin card that has no plugin chosen, for callers that find it before
 /// the compiler runs (the control plane prepares plugins first).
 pub fn plugin_not_chosen(node: &Node) -> RefusalReason {
-    RefusalReason::new(
+    let mut reason = RefusalReason::new(
         RefusalCode::PluginNotChosen,
         vec![node.id.clone()],
         format!("{} has no plugin chosen.", quoted(node)),
         PLUGIN_NOT_CHOSEN_FIX.to_owned(),
-    )
+    );
+    reason.node_names = vec![node.name.clone()];
+    reason
 }
 
 fn quoted(node: &Node) -> String {
@@ -407,6 +426,10 @@ pub fn diagnose(
         plugin_reasons(session, &components, facts, &mut found);
         alignment_reasons(&components, facts, &mut found);
     }
+    let mut found: Vec<RefusalReason> = found
+        .into_iter()
+        .map(|reason| reason.with_names(session))
+        .collect();
     found.sort_by_key(|reason| {
         (
             reason.code,

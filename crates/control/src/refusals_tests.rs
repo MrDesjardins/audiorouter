@@ -162,6 +162,8 @@ fn a_route_with_nowhere_to_play_names_the_card() {
     assert_eq!(codes_of(&data), ["noOutput"]);
     assert_eq!(data["resourceIds"], json!(["fx"]));
     assert_eq!(data["fieldPath"], "nodes/fx");
+    // The names travel with the IDs, so a client writes the sentence itself.
+    assert_eq!(reasons_of(&data)[0]["nodeNames"], json!(["fx"]));
 }
 
 #[test]
@@ -254,6 +256,7 @@ fn an_input_with_no_device_chosen_is_named_before_any_device_is_opened() {
     );
     let (_, data) = prepare(session);
     assert_eq!(codes_of(&data), ["deviceNotChosen"]);
+    assert_eq!(reasons_of(&data)[0]["nodeNames"], json!(["mic"]));
     assert_eq!(data["resourceIds"], json!(["mic"]));
 }
 

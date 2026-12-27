@@ -343,6 +343,7 @@ fn method_output_schema_impl(name: &str) -> Value {
                                 "suggestedEndpointName": optional_text,
                                 "otherSessionId": text,
                                 "nodeIds": { "type": "array", "items": text, "maxItems": 64 },
+                                "nodeNames": { "type": "array", "items": { "type": "string" }, "maxItems": 64 },
                                 "limit": { "type": "integer", "minimum": 0 },
                                 "actual": { "type": "integer", "minimum": 0 },
                                 "message": text,

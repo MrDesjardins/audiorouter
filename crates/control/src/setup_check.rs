@@ -69,6 +69,9 @@ pub(crate) struct SetupFinding {
     /// Every card a refusal reason names (the first is `nodeId`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub node_ids: Vec<String>,
+    /// Their names, in the same order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub node_names: Vec<String>,
     /// The limit that was passed and what the session has, for limit reasons.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u64>,
@@ -245,6 +248,7 @@ fn check_session_devices(
                     suggested_endpoint_name: None,
                     other_session_id: None,
                     node_ids: Vec::new(),
+                    node_names: Vec::new(),
                     limit: None,
                     actual: None,
                     message,
@@ -482,6 +486,7 @@ fn cross_session_loops(
                 suggested_endpoint_name: None,
                 other_session_id: Some(session_b.id.as_str().to_owned()),
                 node_ids: Vec::new(),
+                node_names: Vec::new(),
                 limit: None,
                 actual: None,
                 message,
@@ -562,7 +567,8 @@ fn cross_session_loops(
                         node_id: None, node_name: None, device_id: None, device_name: None,
                         suggested_endpoint_id: None, suggested_endpoint_name: None,
                         other_session_id: Some(sessions[cycle[(position + 1) % cycle.len()]].0.id.as_str().to_owned()),
-                        node_ids: Vec::new(), limit: None, actual: None,
+                        node_ids: Vec::new(),
+ node_names: Vec::new(), limit: None, actual: None,
                         message: message.clone(),
                         fix: "Stop a route in this loop, or change a return connection so these routes cannot feed back into each other.".into(),
                     });
@@ -789,6 +795,7 @@ fn refusal_finding(
             .iter()
             .map(|id| id.as_str().to_owned())
             .collect(),
+        node_names: reason.node_names.clone(),
         limit: reason.limit,
         actual: reason.actual,
         message: reason.message.clone(),
