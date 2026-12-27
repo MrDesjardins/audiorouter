@@ -1596,17 +1596,28 @@ export function removeSinglePathDraftMixer(session: Session, mixerId: EntityId):
   ) {
     throw new Error("Mixer removal requires valid channel matrices");
   }
-  const composedMatrix = Array.from({ length: destinationPort.channels * sourcePort.channels }, (_, index) => {
-    const destinationChannel = Math.floor(index / sourcePort.channels);
-    const sourceChannel = index % sourcePort.channels;
-    let value = 0;
-    for (let mixerChannel = 0; mixerChannel < mixerInput.channels; mixerChannel += 1) {
-      value +=
-        (outgoing[0].matrix[destinationChannel * mixerOutput.channels + mixerChannel] ?? 0) *
-        (incoming[0].matrix[mixerChannel * sourcePort.channels + sourceChannel] ?? 0);
-    }
-    return value;
-  });
+  const sameMatrix = (left: readonly number[], right: readonly number[]) =>
+    left.length === right.length && left.every((value, index) => value === right[index]);
+  // Both connections still carry the plain channel map of their ports (nothing
+  // the user drew), so the route did not choose to narrow anything: a mono
+  // Mixer between two stereo tools must give back a stereo connection, not the
+  // 0.5/0.5 sum of its mono input. Matrices the user changed are composed.
+  const plainMap =
+    sameMatrix(incoming[0].matrix, defaultChannelMatrix(sourcePort.channels, mixerInput.channels)) &&
+    sameMatrix(outgoing[0].matrix, defaultChannelMatrix(mixerOutput.channels, destinationPort.channels));
+  const composedMatrix = plainMap
+    ? defaultChannelMatrix(sourcePort.channels, destinationPort.channels)
+    : Array.from({ length: destinationPort.channels * sourcePort.channels }, (_, index) => {
+        const destinationChannel = Math.floor(index / sourcePort.channels);
+        const sourceChannel = index % sourcePort.channels;
+        let value = 0;
+        for (let mixerChannel = 0; mixerChannel < mixerInput.channels; mixerChannel += 1) {
+          value +=
+            (outgoing[0].matrix[destinationChannel * mixerOutput.channels + mixerChannel] ?? 0) *
+            (incoming[0].matrix[mixerChannel * sourcePort.channels + sourceChannel] ?? 0);
+        }
+        return value;
+      });
   const reduced = removeDraftNode(session, mixerId);
   const reconnected = appendDraftConnection(
     reduced,
