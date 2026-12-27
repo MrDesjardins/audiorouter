@@ -278,7 +278,8 @@ fn two_input_two_output_mixer() -> audiorouter_engine::RealtimeMixerFanout {
         audiorouter_engine::RuntimeGeneration::new(GENERATION),
     )
     .unwrap();
-    audiorouter_engine::RealtimeMixerFanout::new(graph, 4, &[1, 1], 1, QUANTUM).unwrap()
+    let channels = graph.mixer_channels();
+    audiorouter_engine::RealtimeMixerFanout::new(graph, 4, &[1, 1], channels, QUANTUM).unwrap()
 }
 
 struct Sim {
