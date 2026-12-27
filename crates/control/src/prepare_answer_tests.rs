@@ -263,3 +263,117 @@ fn an_unsaved_cable_edit_is_not_prepared_and_a_saved_cable_route_judges_the_edit
     assert_eq!(answer["worker"], "endpoint");
     assert_eq!(answer["prepared"], true);
 }
+
+/// A route through a Mixer: it plays on the multi-path worker, of which there
+/// is one, so a second session cannot play beside it.
+fn named_route(id: &str, name: &str) -> Session {
+    let (_, ports, _) = crate::simple::node_template(NodeKind::Mixer).expect("a Mixer template");
+    let mixer = audiorouter_domain::Node {
+        id: EntityId::new("mix"),
+        kind: NodeKind::Mixer,
+        type_version: 1,
+        name: "mix".into(),
+        enabled: true,
+        bypass: false,
+        parameters: crate::simple::default_parameters(NodeKind::Mixer),
+        ports,
+    };
+    let mut session = session_of(
+        id,
+        vec![
+            device_node("mic", NodeKind::PhysicalInput, Some("mic-ok"), 2),
+            device_node("game", NodeKind::PhysicalInput, Some("mic-ok"), 2),
+            mixer,
+            device_node("out", NodeKind::PhysicalOutput, Some("spk-ok"), 2),
+        ],
+        vec![
+            edge("mic", "mix", 2, 2),
+            edge("game", "mix", 2, 2),
+            edge("mix", "out", 2, 2),
+        ],
+    );
+    session.name = name.into();
+    session
+}
+
+fn stop(rig: &mut Rig, id: &str) {
+    rig.call(
+        "sessions.stop",
+        json!({ "sessionId": id, "idempotencyKey": format!("stop-{id}") }),
+    )
+    .expect("Stop works");
+}
+
+fn attached_session(rig: &Rig) -> Option<String> {
+    rig.plane
+        .native_multi_input_worker_session
+        .clone()
+        .or_else(|| rig.plane.native_endpoint_session.clone())
+        .map(|id| id.as_str().to_owned())
+}
+
+#[test]
+fn play_after_another_session_was_stopped_releases_its_worker() {
+    let mut rig = Rig::new(standard_fake());
+    rig.plane
+        .insert_session(named_route("a", "Stream mix"))
+        .unwrap();
+    rig.plane
+        .insert_session(named_route("b", "Podcast"))
+        .unwrap();
+    rig.play("a").expect("A plays");
+    stop(&mut rig, "a");
+    assert_eq!(attached_session(&rig).as_deref(), Some("a"));
+    rig.play("b").expect("B plays after A was stopped");
+    assert_eq!(attached_session(&rig).as_deref(), Some("b"));
+}
+
+#[test]
+fn play_while_another_session_runs_names_it_and_leaves_it_running() {
+    let mut rig = Rig::new(standard_fake());
+    rig.plane
+        .insert_session(named_route("a", "Stream mix"))
+        .unwrap();
+    rig.plane
+        .insert_session(named_route("b", "Podcast"))
+        .unwrap();
+    rig.play("a").expect("A plays");
+    let refusal = rig.play("b").expect_err("B must wait for A");
+    assert!(refusal.contains("Stream mix"), "{refusal}");
+    assert!(refusal.contains("playing"), "{refusal}");
+    assert!(!refusal.contains("already attached"), "{refusal}");
+    assert_eq!(attached_session(&rig).as_deref(), Some("a"));
+    assert_eq!(
+        rig.plane
+            .runtimes
+            .get(&EntityId::new("a"))
+            .map(|r| r.state()),
+        Some(RuntimeState::Running)
+    );
+}
+
+#[test]
+fn a_stopped_session_whose_recorder_is_still_finishing_keeps_its_worker() {
+    let mut rig = Rig::new(standard_fake());
+    rig.plane
+        .insert_session(named_route("a", "Stream mix"))
+        .unwrap();
+    rig.plane
+        .insert_session(named_route("b", "Podcast"))
+        .unwrap();
+    rig.play("a").expect("A plays");
+    stop(&mut rig, "a");
+    // A's Recorder is still writing its file.
+    let mut recorder = audiorouter_recording::RecorderController::new();
+    recorder.arm().unwrap();
+    recorder.start(0).unwrap();
+    recorder.request_stop(10).unwrap();
+    rig.plane.recorder_node_states.insert(
+        crate::RecorderNodeKey::new(&EntityId::new("a"), &EntityId::new("rec")),
+        recorder,
+    );
+    let refusal = rig.play("b").expect_err("A's file is not finished");
+    assert!(refusal.contains("Stream mix"), "{refusal}");
+    assert!(refusal.contains("recording"), "{refusal}");
+    assert_eq!(attached_session(&rig).as_deref(), Some("a"));
+}

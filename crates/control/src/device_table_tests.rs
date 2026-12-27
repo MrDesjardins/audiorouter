@@ -598,7 +598,10 @@ fn a_refused_prepare_of_another_session_does_not_change_the_playing_route() {
     let refused = rig
         .call("nativePaths.prepare", json!({ "sessionId": "b" }))
         .expect_err("a second route is refused while one plays");
-    assert!(refused.contains("already attached"), "{refused}");
+    assert!(
+        refused.contains("Another session is playing: \"a\""),
+        "{refused}"
+    );
     let committed = rig
         .call(
             "nodes.set",

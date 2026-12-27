@@ -690,6 +690,7 @@ impl ControlPlane {
                 }));
             }
             self.release_stopped_worker_of(&session_id)?;
+            self.release_other_stopped_workers(&session_id, true)?;
             return self.prepare_cable_route(&session_id, generation, &shape);
         }
         let endpoints = self.active_endpoint_inventory()?;
@@ -741,6 +742,10 @@ impl ControlPlane {
         // replaced: REST and MCP Play must work a second time exactly as the
         // desktop's Play does.
         self.release_stopped_worker_of(&session_id)?;
+        self.release_other_stopped_workers(
+            &session_id,
+            choice.worker != NativeWorker::SingleEndpoint,
+        )?;
         if choice.worker == NativeWorker::SingleEndpoint {
             let (capture_node, render_node) = single_endpoint_devices(target).ok_or(
                 ControlError::Internal("the endpoint worker was chosen without both devices"),
