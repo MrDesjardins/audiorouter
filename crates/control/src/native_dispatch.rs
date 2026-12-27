@@ -641,6 +641,26 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
+        let answer = self.prepare_native_paths_answer(params)?;
+        // Every answer any test receives must satisfy the published schema:
+        // the desktop reads `prepared` and `worker` from it, and a cable
+        // route once answered without them.
+        #[cfg(test)]
+        if let Err(mismatch) = crate::prepare_answer_tests::conforms(
+            &answer,
+            &crate::api_output_schema::method_output_schema("nativePaths.prepare"),
+            "result",
+        ) {
+            panic!("nativePaths.prepare answered {answer} against its schema: {mismatch}");
+        }
+        Ok(answer)
+    }
+
+    #[cfg(windows)]
+    fn prepare_native_paths_answer(
+        &mut self,
+        params: Option<Value>,
+    ) -> Result<Value, ControlError> {
         let params =
             params.ok_or_else(|| ControlError::InvalidRequest("sessionId is required".into()))?;
         let session_id = params

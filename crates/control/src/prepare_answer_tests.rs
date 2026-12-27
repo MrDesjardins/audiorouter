@@ -296,12 +296,27 @@ fn named_route(id: &str, name: &str) -> Session {
     session
 }
 
+/// A new idempotency key each time: a repeated key replays the first answer
+/// and does nothing, which would make a second Stop or Play look like it worked.
+fn fresh_key(what: &str, id: &str) -> String {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    format!("{what}-{id}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
 fn stop(rig: &mut Rig, id: &str) {
     rig.call(
         "sessions.stop",
-        json!({ "sessionId": id, "idempotencyKey": format!("stop-{id}") }),
+        json!({ "sessionId": id, "idempotencyKey": fresh_key("stop", id) }),
     )
     .expect("Stop works");
+}
+
+fn play_again(rig: &mut Rig, id: &str) -> Result<Value, String> {
+    rig.call(
+        "sessions.play",
+        json!({ "sessionId": id, "idempotencyKey": fresh_key("play", id) }),
+    )
 }
 
 fn attached_session(rig: &Rig) -> Option<String> {
@@ -395,4 +410,83 @@ fn a_chosen_device_that_is_not_connected_is_a_typed_reason_naming_the_card() {
     assert_eq!(data["reasons"][0]["code"], "deviceNotConnected", "{data}");
     assert_eq!(data["reasons"][0]["nodeIds"], json!(["mic"]));
     assert_eq!(data["reasons"][0]["nodeNames"], json!(["Studio mic"]));
+}
+
+/// The four situations the first harness and the old three-door test hid,
+/// started for real on fake devices: an unsaved edit, a second session, a
+/// cable route, and Play after Stop. Every `nativePaths.prepare` answer is
+/// checked against the output schema by `Rig::prepare`.
+#[test]
+fn candidate_second_session_cable_route_and_play_after_stop_really_start_on_the_fakes() {
+    use crate::device_table_tests::Attached;
+    let mut rig = Rig::new(standard_fake());
+    rig.plane.insert_session(plain_route("plain")).unwrap();
+    rig.plane
+        .insert_session(named_route("mixed", "Stream mix"))
+        .unwrap();
+    rig.plane.insert_session(cable_to_cable()).unwrap();
+
+    // 1. An unsaved edit: one microphone to one output previews; a Mixer does not.
+    let revision = rig
+        .plane
+        .get_session(&EntityId::new("plain"))
+        .unwrap()
+        .revision;
+    let mut edit = plain_route("plain");
+    edit.revision = revision;
+    let answer = rig.prepare("plain", Some(&edit)).expect("the edit answers");
+    assert_eq!(
+        (answer["worker"].as_str(), answer["prepared"].as_bool()),
+        (Some("endpoint"), Some(true))
+    );
+    rig.call(
+        "session.start",
+        json!({ "sessionId": "plain", "idempotencyKey": "preview", "candidate": edit }),
+    )
+    .expect("the preview starts");
+    assert_eq!(rig.attached(), Some(Attached::Endpoint));
+    stop(&mut rig, "plain");
+    let mut mixed_edit = named_route("plain", "plain");
+    mixed_edit.revision = revision;
+    let answer = rig
+        .prepare("plain", Some(&mixed_edit))
+        .expect("the edit answers");
+    assert_eq!(
+        (answer["worker"].as_str(), answer["prepared"].as_bool()),
+        (Some("paths"), Some(false))
+    );
+
+    // 2. A second session: refused by name while the first plays, played
+    // once the first has stopped.
+    play_again(&mut rig, "mixed").expect("the Mixer route plays");
+    assert_eq!(rig.attached(), Some(Attached::Paths));
+    rig.pump_once().expect("the worker pumps");
+    let refused = rig
+        .play("plain")
+        .expect_err("the first session still plays");
+    assert!(
+        refused.contains("Another session is playing: \"Stream mix\""),
+        "{refused}"
+    );
+    stop(&mut rig, "mixed");
+    play_again(&mut rig, "plain").expect("the plain route plays after Stop");
+    assert_eq!(rig.attached(), Some(Attached::Endpoint));
+
+    // 3. Play after Stop: the same session plays again.
+    stop(&mut rig, "plain");
+    play_again(&mut rig, "plain").expect("Play after Stop");
+    rig.pump_once().expect("the worker pumps again");
+    stop(&mut rig, "plain");
+
+    // 4. A cable route answers as a cable worker, and its unsaved edit is not
+    // prepared. (Starting it needs the cable driver, which no fake provides.)
+    let answer = rig.prepare("cables", None).expect("a cable route prepares");
+    assert_eq!(answer["worker"], "cable");
+    let answer = rig
+        .prepare("cables", Some(&cable_to_cable()))
+        .expect("the cable edit answers");
+    assert_eq!(
+        (answer["worker"].as_str(), answer["prepared"].as_bool()),
+        (Some("cable"), Some(false))
+    );
 }
