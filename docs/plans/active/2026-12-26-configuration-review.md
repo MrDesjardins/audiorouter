@@ -107,6 +107,8 @@ progress section below and an entry in `crates/engine/tests/configuration_matrix
 | F35 | (Withdrawn in round 4: three layer-i shapes that were refused with "cause not found" are an off tool or Output Switch left dangling beside a Recorder that has another branch, in a session kept as written. F5 and F27 now cover them; `off_end_after_recorder` no longer exempts that end.) | Withdrawn |
 | F36 | A Mixer input chain of two or more tools of two widths (a mono Gain then a stereo Gain) with a tool or Recorder that is off hanging from one of them: refused, while the chain without the off branch plays. **Root cause:** `harmonize_chain_widths`, `crates/engine/src/lib.rs` ~8541 and ~8549, counts the off branch's edge, so it does not join the run to one width; `compile_path_entry` ~8173 then refuses the entry matrix (the first tool's width is not the width of the last). Seed `0xdeadbeef` | Confirmed, entry F36 (engine fix is WP4) |
 | F37 | With one Mixer or none, two Plugin cards of different widths in one run of tools (a stereo card then a mono one, also through a Gain, off or bypassed): refused. A tap between them splits the run and it plays; with two Mixers it plays. **Root cause:** `harmonize_chain_widths` ~8561 sizes a run by its first plugin, so the other card's worker no longer fits. Seed `0xc0ffee`, case 1525 at scale 10 | Confirmed, entry F37 (engine fix is WP4) |
+| F38 | Found by the 4a differential: a route with a live output also has a feed that ends at an Output Switch that is off (nothing after it, for example `Mic → Recorder → Output Switch (off)` beside `Mic → Out`). `compile_path_graph` plays it; `connected_mixers::compile` refuses the whole route, and the error does not come from its own checks (the line trace showed none). Shipped behaviour is unchanged; matters when WP4 switches over. Entry `off-output-switch-ends-a-feed`, 68 graphs. |
+| F39 | Found by the 4a differential: `compile_processor_chain` joins the tools of a chain with identity, so a matrix authored on a connection into a tool (tool to tool, or from a generator or a Mixer into a tool) is ignored by `compile_path_graph` and applied by `connected_mixers::compile`. The saved routing data and the matrix oracle say it applies; the matrix corpus never authored one there. Entry `tool-connection-matrix`, 330 graphs. |
 
 ## Owner decision
 
@@ -592,6 +594,84 @@ The WP3 fixture is regenerated with
   that plays today both ways; compare samples, arrival, widths, inputs,
   outputs and meters, with tools at audible settings. List every difference.
   The list decides whether the old compiler can go.
+- **4a results (2026-12-26, done).** The test is
+  `crates/engine/tests/configuration_matrix/differential.rs` (compare) and
+  `causes.rs` (the named list of intended differences). Nothing in production
+  changed: `compile_native_paths_choosing(.., PathCompiler::Shipped)` is the
+  old function body, and two `#[doc(hidden)]` functions let the test send every
+  path to `connected_mixers::compile` (a test fails if another crate names
+  them). Of 141,273 graphs (layers a, b, i, straight chains, c–f, h, 5 audible-
+  tool layouts × on/off/bypass × identity/skewed matrices, each also reversed)
+  61,282 never use `compile_path_graph`, 68,832 are refused by it, and 11,159
+  play through it: 7,695 are identical to the bit from the first quantum, 3,464
+  differ. 748 of them also ran the worker (mutes, privacy mute, live edits with
+  `replace_paths`): 289 identical, 368 differ, no `BFailsWhileProcessing`, no
+  A-fails-while-processing. Every difference falls under one entry; the
+  residue after removing the cause matches to the bit. Graphs per entry:
+
+  | Entry | Graphs | Right | What |
+  | --- | ---: | --- | --- |
+  | no-live-output | 2102 | **A** | all outputs off, or fed only by an off source: A plays silence, B refuses (F18) |
+  | unfed-root | 330 | **A** | an unfed Mixer, Recorder or tool: A plays silence, B refuses (F21) |
+  | off-output-switch-ends-a-feed | 68 | **A** | an off Output Switch with nothing after it: B refuses the whole route, a live output included; error is not from `connected_mixers`' own checks (new, **F38**) |
+  | output-order, input-order | 757, 32 | neither | same IDs, other order (see the audit) |
+  | mixer-channels | 73 | B | A reports 1 for a mono path, B always 2 |
+  | recorder-in-chain | 635 | B | F33/W6: A lists a Recorder as an input or drops it |
+  | output-switch-feeds-convergence | 33 | B (plan, W6) | same root cause for an Output Switch feeding a Mixer; B's audio not oracle-judged here |
+  | output-switch-after-off-source | 24 | B | same root cause, source off, silent either way |
+  | tool-connection-matrix | 330 | B | A ignores a matrix authored on a connection into a tool (`compile_processor_chain` joins tools with identity); B applies it, as the oracle does (new, **F39**) |
+  | duck-key-order | 14 | B | A reads a Duck's key in edge order, one quantum stale when the key input comes later (`mix_inputs`, `lib.rs` ~4285); B reads every source meter first. 2.7e-2 at q0, decays in 24 quanta |
+  | muted-tail | 66 | B | A runs tools behind its first stage or Mixer on silence (`processing_graph.process`, ~4613), so an EQ or Denoise rings after a mute (a Limiter's lookahead passes 2 quanta); B clears (`chain_is_silenced`, ~4174) |
+  | dangling-node-meter | 364 | B | an off or bypassed node beside a route: A publishes no meter or level, B does (F5) |
+  | only-switch-off | 326 | B | live edit turning the only Mixer or Input Switch off: A refuses `replace_paths` (F7), B accepts |
+
+  Off and bypassed Output Switches, and the arrival frame, agree. 187 static
+  and 3 worker residue checks could not run (the neutralised session is
+  refused by A) and are counted as `unchecked` in the table in the test.
+  **Position audit** (`crates/control`, `windows-audio`, `engine`): every
+  consumer of `input_node_ids()` and `output_node_ids()` outside tests looks a
+  node up by ID in the worker's own list and then indexes parallel per-worker
+  arrays (`native_workers.rs` 1195/1287/1320, `network.rs` 205/247/319/352,
+  `status.rs` 260, `audio_service.rs` 281/307, `input_silence.rs` 354/475,
+  `audio_thread.rs` 681): an order change is invisible to them. Three places
+  depend on position and must be kept true: (1) physical outputs first, taps
+  after (`native_bindings.rs` 72–85, 175; `native_dispatch.rs` 837): B keeps
+  the set-level grouping; (2) `nativeEndpoints` multi-input preparation with
+  positional `sources` (`native_dispatch.rs` 455–620, `native_paths.rs`
+  263–420, `MultiInputBindings::Ordered`): the order is A's edge order today
+  and B's node order after, so an external script binding by position changes
+  meaning (the UI and Play use `ByNode`); (3) `replace_paths` (`lib.rs` ~4968)
+  needs the same ID order and `mixer_channels()` on both sides, so B is
+  steadier (node order never changes on a live edit; A's depends on the
+  Mixer's edges). `mixer_node_id`, `mixer_meter`, `processing_graph`,
+  `input_switch`, `input_chains` are engine-private and used only by A's
+  accessors (`meter_snapshot_for_node` etc. found no Mixer difference in
+  4a). `normalize_live_path_flags` (`control/src/graph.rs` 123) zeroes the
+  matrices around an off node and its comment describes A's "a tool after
+  does not apply its input matrix": still silent under B, comment goes stale.
+  `compile_mixer_fanout_session*` (public, skips prune and harmonize) is
+  called by `windows-audio` (`lib.rs` ~10900, `drift_sim_tests.rs` 276) and
+  engine tests: it needs its own answer in 4c. `carry_voice_changers_from`,
+  `retain_unchanged_source_transports`, mutes, privacy latch and switch
+  positions are by node ID and path-independent. Soundboard, test signal and
+  audio-file transports are found by ID across paths (differential covers
+  carry-over).
+  **Cost** (release, 31 layer h sessions both compile, 9 alternating rounds,
+  mean per 128-frame quantum): A 9,985 ns (min 9,876, max 11,454), B 12,026 ns
+  (min 11,945, max 12,317), +20% or about 2 µs of a 2,667 µs quantum; the two
+  as-saved sessions: 10.9 vs 13.1 µs and 11.3 vs 13.8 µs. Processing a
+  connected layer h graph allocates nothing (48 quanta from the first, 40+
+  sessions). Run: `AUDIOROUTER_DIFF_TIMING=1 cargo test --release -p
+  audiorouter-engine --test configuration_matrix layer_h_cost -- --nocapture`.
+  **Verdict:** `compile_path_graph` can go, with no structural shape that
+  needs it, but only after 4c makes B play what A plays today in the three
+  entries marked A (no graph may go from playing to refused: 2,500 graphs
+  now do) and gives the public single-path function a home. Not checked: B on
+  the 68,832 graphs A refuses (the matrix judge does that in 4c), the
+  position of a switch moved by the user across `replace_paths` (the code
+  carries it; no test compares it), plugin side-chain keys other than the
+  Duck, the real devices and the running app, the oracle's verdict on the
+  Output Switch entry, and the residue of the 190 unchecked sessions.
 - **4b. Alignment (F22) before F2 opens.** A preallocated delay on each
   convergence feed, from real latencies (Pitch 896), without a deliberate
   Delay (Q3) and without off or bypassed tools (Q4). A live edit must not
@@ -682,3 +762,5 @@ or the owner.
 ## Next action
 
 WP4 (engine) before WP3, because WP3's shared rule depends on what the engine accepts after WP4. WP4 should start from the F33 root cause (`crates/engine/src/lib.rs` ~8118–8150, a non-input kind taken for a capture input; the open failures above are its other faces), F36 and F37 (`harmonize_chain_widths` ~8541–8561), F23 (`compile_direct_entry`, `lib.rs` ~8258, `[edge] if !generator`), the F24 family (mono Mixer and switches keeping left and right, mono Output Switch failing at run time, F32 and F34), F22 (latency compensation) and the rest of the gap table; each fix deletes its entry, and the layer g arrival check wakes up when F2 closes. Name the open failures first if a random seed is to return to the nightly. The WP2 fixture is `ui/src/configurationMatrix.fixture.json` (57 named cases, both compilers' answers). WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; F29 is fixed. Decisions Q1–Q5 are recorded under WP2. Opening a pull request needs separate approval.
+
+**WP4 stage 4a is done locally (not pushed).** Next: 4b, then 4c. 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.
