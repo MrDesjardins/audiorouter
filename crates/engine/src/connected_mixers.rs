@@ -4,6 +4,21 @@
 use super::*;
 use audiorouter_domain::{EntityId, NodeKind, PortDirection, Session};
 
+/// Whether anything in `session` can receive sound: an output, a virtual
+/// capture sink, a Recorder or a network send. A path without one has no way
+/// to play (F6: left out beside a path that plays, refused alone).
+pub(super) fn has_receiver(session: &Session) -> bool {
+    session.nodes.iter().any(|node| {
+        matches!(
+            node.kind,
+            NodeKind::PhysicalOutput
+                | NodeKind::VirtualCaptureSink
+                | NodeKind::Recorder
+                | NodeKind::NetworkSend
+        )
+    })
+}
+
 pub(super) fn compile(
     session: &Session,
     generation: RuntimeGeneration,
@@ -27,6 +42,41 @@ pub(super) fn compile(
         .collect::<Vec<_>>();
     if sources.is_empty() || sources.len() > MAX_MIXER_INPUTS {
         return Err(unsupported());
+    }
+    // NFR-12: at most 16 tools in a row in front of a Mixer or Input Switch
+    // input (`MAX_MIXER_INPUT_CHAIN_NODES`), as the shipped single-path
+    // compiler enforced. A row is the tools with one input each that lead
+    // straight into the convergence node.
+    for convergence in session
+        .nodes
+        .iter()
+        .filter(|node| matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch))
+    {
+        for feed in incoming(&convergence.id) {
+            let mut tools = 0;
+            let mut current = &feed.source_node;
+            while let Some(node) = session.nodes.iter().find(|node| &node.id == current) {
+                let has = |direction| node.ports.iter().any(|port| port.direction == direction);
+                let feeds = incoming(&node.id);
+                let is_tool = has(PortDirection::Input)
+                    && has(PortDirection::Output)
+                    && !matches!(
+                        node.kind,
+                        NodeKind::Mixer
+                            | NodeKind::InputSwitch
+                            | NodeKind::OutputSwitch
+                            | NodeKind::Recorder
+                    );
+                if !is_tool || feeds.len() != 1 {
+                    break;
+                }
+                tools += 1;
+                if tools > MAX_MIXER_INPUT_CHAIN_NODES {
+                    return Err(unsupported());
+                }
+                current = &feeds[0].source_node;
+            }
+        }
     }
     // GRAPH-10: which feeds of a Mixer or Input Switch wait for which, planned
     // from the session before anything is built.
@@ -359,8 +409,14 @@ pub(super) fn compile(
             inherited_gates.insert(node.id.clone(), gates);
             continue;
         }
-        let output = output_ports.first().copied().ok_or_else(unsupported)?;
-        if input.channels != output.channels {
+        // A tool a version ago saved without an output port (a Meter) is a leaf
+        // that reads: it keeps its input's width, and nothing follows it.
+        let output_channels = match output_ports.first() {
+            Some(port) => port.channels,
+            None if is_chain_processor(node.kind) => input.channels,
+            None => return Err(unsupported()),
+        };
+        if input.channels != output_channels {
             return Err(unsupported());
         }
         let index = graph.output_chains.len();
@@ -411,7 +467,7 @@ pub(super) fn compile(
                     })
                     .collect::<Result<Vec<_>, GraphCompileError>>()?,
                 mixer: MixerStage::new(
-                    usize::from(output.channels),
+                    usize::from(output_channels),
                     feeds
                         .iter()
                         .map(|edge| {
@@ -447,14 +503,27 @@ pub(super) fn compile(
             }
             None
         };
+        let with_output;
+        let chain_nodes: &[audiorouter_domain::Node] = if convergence.is_some() {
+            &[]
+        } else if output_ports.is_empty() {
+            // The chain wires its tools port to port, so a leaf saved without an
+            // output port gets one of its input's width in the copy it compiles.
+            let mut copy = node.clone();
+            copy.ports.push(audiorouter_domain::Port {
+                name: "out".into(),
+                direction: PortDirection::Output,
+                channels: input.channels,
+            });
+            with_output = copy;
+            std::slice::from_ref(&with_output)
+        } else {
+            std::slice::from_ref(node)
+        };
         let runtime = compile_processor_chain(
             session.id.as_str(),
             &format!("cache_{index}"),
-            if convergence.is_some() {
-                &[]
-            } else {
-                std::slice::from_ref(node)
-            },
+            chain_nodes,
             input.channels,
             generation,
             plugins,
@@ -478,9 +547,9 @@ pub(super) fn compile(
             source: source_of(feeds[0]),
             entry_matrix: feeds[0].matrix.clone(),
             graph: runtime,
-            channels: usize::from(output.channels),
+            channels: usize::from(output_channels),
             block: RealtimeDsp::new(
-                AudioBlock::new(usize::from(output.channels), PROCESSING_QUANTUM_FRAMES)
+                AudioBlock::new(usize::from(output_channels), PROCESSING_QUANTUM_FRAMES)
                     .map_err(|_| unsupported())?,
             ),
             ready: AtomicBool::new(false),
@@ -493,17 +562,7 @@ pub(super) fn compile(
     // Every output off (or fed only by silence) is silence, as it is with one
     // Mixer (GRAPH-05, F18). A route with nothing at all to receive its audio
     // is another thing: no output, Recorder or sink exists to play it.
-    if graph.output_node_ids.is_empty()
-        && !session.nodes.iter().any(|node| {
-            matches!(
-                node.kind,
-                NodeKind::PhysicalOutput
-                    | NodeKind::VirtualCaptureSink
-                    | NodeKind::Recorder
-                    | NodeKind::NetworkSend
-            )
-        })
-    {
+    if graph.output_node_ids.is_empty() && !has_receiver(session) {
         return Err(unsupported());
     }
     graph.link_node_levels(session.id.as_str());
@@ -1579,6 +1638,31 @@ mod tests {
             });
             assert_eq!(levels["out"], 0.5);
         }
+    }
+
+    // A Meter saved by an older version has no output port. It is a leaf that
+    // reads, so it hangs off a route that plays like any unused tool.
+    #[test]
+    fn a_meter_saved_without_an_output_port_hangs_off_a_route_that_plays() {
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("meter", NodeKind::Meter),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "out"), ("mic", "meter")],
+            &[],
+        );
+        session
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == "meter")
+            .unwrap()
+            .ports
+            .retain(|port| port.direction == PortDirection::Input);
+        let levels = play_small(&session)
+            .unwrap_or_else(|error| panic!("a legacy Meter refuses the route: {error:?}"));
+        assert_eq!(levels["out"], 0.5);
     }
 
     // Q1: an Input Switch that is off or bypassed passes its selected side dry
