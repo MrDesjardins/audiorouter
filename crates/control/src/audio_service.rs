@@ -28,6 +28,13 @@ pub(crate) fn run_while_servicing<T: Send>(
 pub(crate) fn audio_pump_error_category(error: &ControlError) -> String {
     let text = match error {
         ControlError::Audio { code, .. } => return (*code).to_owned(),
+        // A stable code, never the sentence that names the user's cards.
+        ControlError::Refused { reasons, .. } => {
+            return reasons
+                .first()
+                .map_or("refused", |reason| reason.code.as_str())
+                .to_owned()
+        }
         ControlError::InvalidRequest(message) => message.as_str(),
         _ => return "other".to_owned(),
     };

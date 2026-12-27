@@ -642,7 +642,15 @@ impl ControlPlane {
                     audiorouter_engine::RuntimeGeneration::new(generation),
                     rate,
                 )
-                .map_err(|error| bridge_error("cable route compile", &error))?;
+                .map_err(|error| {
+                    crate::refusals::compile_refusal(
+                        &session,
+                        audiorouter_engine::refusal_reason::RefusalTarget::Cable,
+                        &audiorouter_engine::refusal_reason::RefusalFacts::default(),
+                        error,
+                        |error| bridge_error("cable route compile", &error),
+                    )
+                })?;
                 CableRouteStage::Engine(Box::new(
                     CableRouteProcessor::new(
                         usize::from(CABLE_ROUTE_CHANNELS),

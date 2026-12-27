@@ -92,6 +92,9 @@ mod recorder_play_tests;
 mod recorder_workers;
 mod recording;
 mod recording_library;
+mod refusals;
+#[cfg(test)]
+mod refusals_tests;
 mod safety;
 #[cfg(test)]
 mod service_timing_tests;
@@ -106,6 +109,7 @@ mod status;
 mod test_support;
 mod virtual_cable;
 mod virtual_devices;
+mod worker_choice;
 
 use api_output_schema::*;
 pub use api_schema::*;
@@ -255,6 +259,14 @@ pub enum ControlError {
         node_id: String,
         message: String,
     },
+    /// The session cannot play, for reasons that name the cards at fault
+    /// (`refusals.rs`). `message` is the sentence a script or assistant reads;
+    /// the reasons travel in `error.data.reasons`. Reported like an invalid
+    /// request, with the existing `invalidRequest` code.
+    Refused {
+        reasons: Vec<audiorouter_engine::refusal_reason::RefusalReason>,
+        message: String,
+    },
     /// The saved change cannot be applied to the playing graph without a
     /// Stop and Play. The old route is still playing and intact; distinct
     /// from a failed preparation, which must never stop it.
@@ -288,7 +300,8 @@ impl std::fmt::Display for ControlError {
             Self::InvalidRequest(message)
             | Self::RestartRequired(message)
             | Self::Audio { message, .. }
-            | Self::NodeNotReady { message, .. } => write!(f, "{message}"),
+            | Self::NodeNotReady { message, .. }
+            | Self::Refused { message, .. } => write!(f, "{message}"),
             Self::SessionNotStopped => {
                 write!(f, "This graph commit requires its session to be stopped.")
             }
@@ -473,6 +486,9 @@ pub struct ControlPlane {
     recorder_shutdown_budget: Option<Duration>,
     #[cfg(test)]
     fail_next_session_activation: bool,
+    /// Test only: the endpoint list `nativePaths.prepare` sees.
+    #[cfg(all(test, windows))]
+    test_endpoint_inventory: Option<Vec<audiorouter_windows_audio::EndpointInfo>>,
     recorder_node_workers: HashMap<RecorderNodeKey, Box<dyn RecorderWorker>>,
     /// Stable realtime inlet per Recorder node. Playback binds the inlet, so
     /// a route with a Recorder always plays; Record attaches a file worker
@@ -759,6 +775,8 @@ impl ControlPlane {
             recorder_shutdown_budget: None,
             #[cfg(test)]
             fail_next_session_activation: false,
+            #[cfg(all(test, windows))]
+            test_endpoint_inventory: None,
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
@@ -1306,6 +1324,7 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         ControlError::Audio { code, .. } => code,
         ControlError::PluginScan(error) => error.code(),
         ControlError::NodeNotReady { .. } => "nodeNotReady",
+        ControlError::Refused { .. } => "invalidRequest",
     };
     // Plain text, never Rust debug syntax such as
     // `Store(RevisionConflict { .. })`: REST scripts and assistants read it.
@@ -1331,9 +1350,16 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         ControlError::NodeNotReady { node_id, .. } => Some(node_id.clone()),
         _ => None,
     };
+    let refusal_reasons = match &error {
+        ControlError::Refused { reasons, .. } => Some(reasons.clone()),
+        _ => None,
+    };
     let enrollment_conflict = matches!(error, ControlError::EnrollmentVersionConflict);
     let mut response = JsonRpcResponse::failure(id, -32000, message);
-    if matches!(error, ControlError::SessionNotStopped) {
+    if matches!(
+        error,
+        ControlError::SessionNotStopped | ControlError::Refused { .. }
+    ) {
         // Invalid input, as this refusal was before it gained a stable code.
         if let Some(error) = response.error.as_mut() {
             error.code = -32602;
@@ -1355,6 +1381,9 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         if let Some(node_id) = &failed_node {
             data["fieldPath"] = json!(format!("nodes/{node_id}"));
             data["resourceIds"] = json!([node_id]);
+        }
+        if let Some(reasons) = &refusal_reasons {
+            refusals::add_to_error_data(&mut data, reasons);
         }
         error.data = Some(data);
     }

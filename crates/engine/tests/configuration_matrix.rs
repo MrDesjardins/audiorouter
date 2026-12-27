@@ -140,5 +140,7 @@ mod edit_gap;
 mod plugin_flags;
 #[path = "configuration_matrix/privacy_tails.rs"]
 mod privacy_tails;
+#[path = "configuration_matrix/refusal_reasons.rs"]
+mod refusal_reasons;
 #[path = "configuration_matrix/silencing_edits.rs"]
 mod silencing_edits;

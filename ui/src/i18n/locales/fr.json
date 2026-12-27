@@ -1616,9 +1616,9 @@
       "neTitle": "Liaison des points de terminaison",
       "neRunning": "en cours",
       "neStopped": "arrêté",
-      "neStep1": "L'enregistrement est facultatif pour un aperçu temporaire. N'enregistrez la route que si vous voulez la conserver.",
-      "neStep2": "Sélectionnez ci-dessous les points de terminaison de capture et de rendu. L'adaptateur actuel a besoin des deux, y compris pour le signal de test ; aucun microphone n'est choisi automatiquement.",
-      "neStep3": "Cliquez sur Préparer les points de terminaison natifs, puis sur Lecture pour écouter la route actuelle. Enregistrez-la dans Session seulement si vous voulez conserver ces modifications.",
+      "neStep1": "Les périphériques d'une route se choisissent sur ses cartes Périphérique d'entrée et Périphérique de sortie, dans Propriétés. Lecture utilise ceux-là, pas les choix de cette page.",
+      "neStep2": "Cette page sert à essayer à la main une paire capture/rendu, par exemple pour vérifier un câble. Elle ne modifie pas la route.",
+      "neStep3": "Cliquez sur Préparer les points de terminaison natifs pour ouvrir la paire, et sur Dissocier le worker arrêté pour la libérer. Lecture prépare lui-même les périphériques de la route.",
       "neMissingCapture": "Le point de terminaison de capture enregistré n'est pas disponible. Choisissez-en un autre délibérément.",
       "neMissingRender": "Le point de terminaison de rendu enregistré n'est pas disponible. Choisissez-en un autre délibérément.",
       "neTitleVbCapture": "Sélectionner le point de terminaison de capture VB-Cable actif exact",
@@ -1635,7 +1635,6 @@
       "neRenderAria": "Point de terminaison de rendu natif",
       "neSelectRender": "Sélectionner un point de terminaison de rendu",
       "neNeedRenderLoopback": "Sélectionnez un point de terminaison de rendu actif exact avant d'ajouter une source de bouclage.",
-      "neAddLoopback": "Ajouter une source de bouclage au graphe",
       "nePrepare": "Préparer les points de terminaison natifs",
       "neRebind": "Relier à nouveau les points de terminaison exacts",
       "neDetach": "Dissocier le worker arrêté",
@@ -2055,11 +2054,9 @@
       "appOtherPlayingNamed": "Aucun audio démarré. « {{name}} » est en lecture. Arrêtez-la d’abord, puis appuyez sur Lecture.",
       "appOtherPlaying": "Aucun audio démarré. Une autre session est en lecture. Arrêtez-la d’abord, puis appuyez sur Lecture.",
       "appReleasingDevices": "Libération des périphériques audio de la session précédente...",
-      "appChooseDevice": "Choisissez un périphérique",
       "appNoAudioPickOutput": "Aucun audio démarré. Choisissez les haut-parleurs ou le casque pour votre sortie dans Propriétés, puis appuyez sur Lecture.",
       "appNoAudioSaveGenerated": "Aucun audio démarré. Enregistrez la route, puis appuyez sur Lecture : une route avec Signal de test ou Fichier audio joue sa version enregistrée, sans périphérique d’entrée.",
       "appNoAudioSaveMulti": "Aucun audio démarré. Enregistrez la route, puis appuyez sur Lecture : une session à plusieurs chemins joue sa route enregistrée.",
-      "appNoAudioPickDevices": "Aucun audio démarré. Choisissez le périphérique de {{names}} dans Propriétés, enregistrez, puis appuyez sur Lecture.",
       "appNoAudioNoMulti": "Aucun audio démarré. Ce backend ne peut pas préparer une session à plusieurs chemins.",
       "appPreparingPaths": "Préparation de tous les chemins de cette session...",
       "appNoAudioMixerUnsupported": "Aucun audio démarré. Un mélangeur incluant une application peut combiner des applications, des signaux de test, des fichiers audio et un périphérique d’entrée. Désactivez {{names}}, enregistrez, puis appuyez sur Lecture.",
@@ -2105,8 +2102,6 @@
       "appSwitchStopped": "Arrêtées : {{names}}. Consultez Enregistrements pour les résultats de finalisation. Appuyez sur Lecture pour démarrer « {{name}} ».",
       "appReconnectEdit": "Reconnectez-vous à AudioRouter avant de modifier la route.",
       "appAddedSave": "{{name}} ajouté. Enregistrez pour le conserver.",
-      "appEndpointLoopback": "Bouclage de point de terminaison",
-      "appEndpointLoopbackFail": "Impossible d’ajouter le bouclage de point de terminaison.",
       "appVirtualBus": "Bus virtuel",
       "appVirtualBusFail": "Impossible d’ajouter le bus virtuel.",
       "appPassThroughAdded": "{{from}} → {{to}} ajouté. Enregistrez, puis lancez la lecture ; les applications qui jouent vers {{input}} sont entendues sur {{output}}.",
@@ -4092,6 +4087,83 @@
     },
     "svgHandle": {
       "hint": "{{label}} : {{value}} {{unit}}. Faites glisser, ou utilisez les flèches (Maj pour des pas plus grands)."
+    },
+    "refusals": {
+      "nothingConnected": {
+        "message": "Rien n’est relié, il n’y a donc rien à lire.",
+        "fix": "Faites glisser depuis le point de sortie d’une entrée jusqu’à une sortie pour créer une route, puis appuyez sur Lecture."
+      },
+      "noOutput": {
+        "message": "{{names}} n’a nulle part où jouer : cette session n’a ni sortie ni enregistreur.",
+        "fix": "Ajoutez une sortie ou un enregistreur et reliez-le après la carte, puis appuyez sur Lecture."
+      },
+      "unfinishedPath": {
+        "message": "{{names}} ne mène nulle part : rien après cette carte ne joue ni n’enregistre, et ce chemin inachevé empêche le reste de la session de jouer.",
+        "fix": "Reliez-la à une sortie ou à un enregistreur, ou déconnectez-la ou supprimez-la. Le reste jouera alors."
+      },
+      "skippedPath": {
+        "message": "{{names}} ne mène nulle part et a donc été laissé de côté. Le reste de la session joue.",
+        "fix": "Reliez-le à une sortie ou à un enregistreur, ou supprimez-le."
+      },
+      "tooManyInputs": {
+        "message": "Cette session joue {{actual}} entrées à la fois, et AudioRouter en gère jusqu’à {{limit}}.",
+        "fix": "Désactivez ou supprimez au moins {{extra}} des entrées que vous n’utilisez pas."
+      },
+      "tooManyOutputs": {
+        "message": "Cette session compte {{actual}} sorties et enregistreurs, et AudioRouter en gère jusqu’à {{limit}}.",
+        "fix": "Désactivez ou supprimez au moins {{extra}} des sorties ou enregistreurs que vous n’utilisez pas."
+      },
+      "tooManyMixerInputs": {
+        "message": "{{name}} a {{actual}} entrées, et un mélangeur en accepte jusqu’à {{limit}}.",
+        "fix": "Déconnectez-en au moins {{extra}}, ou regroupez-en d’abord quelques-unes dans un second mélangeur que vous reliez à celui-ci."
+      },
+      "tooManyTools": {
+        "message": "Une entrée de {{name}} traverse {{actual}} outils à la suite, et {{limit}} au maximum tiennent avant un mélangeur.",
+        "fix": "Retirez les outils dont vous n’avez pas besoin, ou placez un mélangeur au milieu de la chaîne."
+      },
+      "tooManyChannels": {
+        "message": "{{name}} a {{actual}} canaux, et AudioRouter traite le mono et le stéréo.",
+        "fix": "Réglez le périphérique sur mono ou stéréo dans les paramètres de son de Windows, ou choisissez un autre périphérique."
+      },
+      "cannotLineUp": {
+        "message": "Le même son arrive à {{name}} par des routes qui n’ont pas la même durée, et AudioRouter ne peut pas les aligner.",
+        "fix": "Alimentez le mélangeur par une seule de ces routes, par exemple la copie directe ou la copie passée par le plugin, pas les deux."
+      },
+      "latencyTooLong": {
+        "message": "Aligner les entrées de {{name}} demanderait {{actual}} ms de retard, et le maximum est {{limit}} ms.",
+        "fix": "Retirez ou désactivez l’outil au long retard (un plugin, Pitch ou un filtre FIR) sur l’une de ses entrées."
+      },
+      "pluginNotChosen": {
+        "message": "Aucun plugin n’est choisi pour {{name}}.",
+        "fix": "Ouvrez ses propriétés et choisissez un plugin, ou désactivez la carte."
+      },
+      "pluginNotReady": {
+        "message": "Le plugin de {{name}} n’est pas chargé.",
+        "fix": "Ouvrez ses propriétés et vérifiez que le plugin est toujours installé, puis appuyez de nouveau sur Lecture."
+      },
+      "inputOff": {
+        "message": "{{name}} est désactivé ou contourné, donc Lecture ne peut pas l’ouvrir.",
+        "fix": "Activez-le, ou supprimez la carte, puis appuyez sur Lecture."
+      },
+      "deviceNotChosen": {
+        "message": "Aucun périphérique ni aucune application n’est choisi pour {{name}}.",
+        "fix": "Ouvrez ses propriétés et choisissez-en un, ou désactivez la carte."
+      },
+      "unusableSource": {
+        "message": "{{name}} ne peut pas encore servir d’entrée dans une route comportant d’autres cartes.",
+        "fix": "Utilisez plutôt un périphérique d’entrée ou une entrée d’application, ou supprimez la carte."
+      },
+      "feedbackLoop": {
+        "message": "{{input}} alimente {{output}}, dont la sortie revient vers cette entrée : le son bouclerait.",
+        "fix": "Choisissez un autre câble de sortie, ou retirez la connexion de retour. Utilisez des câbles distincts pour le son source et pour le flux mixé ou enregistré."
+      },
+      "unsupportedRoute": {
+        "message": "Cette route est câblée d’une façon que AudioRouter ne sait pas encore lire.",
+        "fix": "Déconnectez ou désactivez les cartes dont vous n’avez pas besoin jusqu’à ce que la lecture fonctionne, puis ajoutez-les une à une. La vérification de la configuration liste les problèmes qu’elle sait nommer."
+      },
+      "summary": "{{message}} {{fix}}",
+      "summaryOneMore": "{{message}} {{fix}} (1 autre problème empêche aussi la lecture.)",
+      "summaryMore": "{{message}} {{fix}} ({{count}} autres problèmes empêchent aussi la lecture.)"
     },
     "backendErrors": {
       "lostBackend": "AudioRouter ne peut pas joindre son moteur audio. Patientez quelques secondes, puis réessayez. Si le problème persiste, fermez et rouvrez AudioRouter.",

@@ -3,7 +3,6 @@
 //! This crate intentionally does not load or execute plugin code. Discovery
 //! produces identity evidence for a later disposable worker boundary.
 
-use crossbeam_queue::ArrayQueue;
 use memmap2::{MmapOptions, MmapRaw};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -25,9 +24,13 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub mod bus_discovery;
+mod pipeline;
 pub mod sidechain_bridge;
 pub mod vst2;
 pub mod vst2_preset;
+
+use pipeline::PluginPipeline;
+pub use pipeline::{PipelineDepth, PipelineError, LEARN_CALLS};
 
 pub const MAX_PLUGIN_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_PLUGIN_METADATA_BYTES: u64 = 1024 * 1024;
@@ -2102,6 +2105,19 @@ impl SupervisedBusWorkerLoop {
 
     pub fn scheduler(&self) -> &Arc<audiorouter_engine::RuntimeBusScheduler> {
         &self.scheduler
+    }
+
+    /// Wake the owner thread after the callback submitted an input, so it
+    /// does not wait out its poll (a coarse Windows timer stretches the poll
+    /// to a whole tick, which a one-quantum side-chain pipeline cannot
+    /// absorb). Never blocks.
+    pub(crate) fn wake(&self) {
+        if !WAKE_WORKER_FROM_CALLBACK {
+            return;
+        }
+        if let Some(join) = &self.join {
+            join.thread().unpark();
+        }
     }
 
     pub fn has_failed(&self) -> bool {
@@ -5327,6 +5343,18 @@ impl SupervisedWorkerProcess {
 
 const MAX_PLUGIN_PIPELINE_SLOTS: usize = 8;
 
+/// Whether the audio callback wakes a bridge's worker thread (`Thread::unpark`)
+/// after handing it an input. The thread otherwise polls every 100 us, which
+/// the Windows timer tick stretches to about 1 ms (15.6 ms at the default
+/// resolution): with the wake a quantum is back within tens of microseconds
+/// and a one-quantum pipeline holds; without it the same pipeline drops
+/// quanta far more often (see the evidence record, "Wake or no wake"). The
+/// price is about 2.5 us per call and, on a loaded machine, an occasional
+/// callback of a millisecond or two when the woken thread preempts it.
+/// The owner's decision: set this to `false` to take the syscall out of the
+/// callback altogether.
+const WAKE_WORKER_FROM_CALLBACK: bool = true;
+
 /// How often the runtime thread re-reads each plugin's delay: every half
 /// second of audio at the worker's rate. One short worker exchange between
 /// frames; the VST3 worker answers it without waiting for its UI thread.
@@ -5336,17 +5364,14 @@ fn plugin_latency_poll_frames(sample_rate_hz: u32) -> usize {
         .max(1)
 }
 
-struct PluginQuantum {
-    block: audiorouter_engine::AudioBlock,
-}
-
 /// Nonblocking realtime handoff for one isolated plugin worker.
 ///
 /// The engine callback only copies into or out of preallocated slots and
-/// touches bounded lock-free queues. A dedicated thread owns the blocking
-/// `SupervisedWorkerProcess` exchange. The one-quantum pipeline is
-/// fail-closed: a late result, full queue, or worker failure produces silence
-/// for that callback and never waits for recovery.
+/// touches bounded lock-free queues (`pipeline::PluginPipeline`). A dedicated
+/// thread owns the blocking `SupervisedWorkerProcess` exchange. The pipeline
+/// has a constant depth and is fail-closed: a late result, full queue, or
+/// worker failure produces silence for that callback and never waits for
+/// recovery.
 /// MIDI waiting for an instrument's next block. The producers are the control
 /// plane and MIDI input threads; the consumer is the bridge's own runtime
 /// thread, never the audio callback, so a short lock is fine. Overflow discards
@@ -5719,9 +5744,13 @@ mod midi_queue_tests {
 }
 
 pub struct PluginRuntimeBridge {
-    free: Arc<ArrayQueue<PluginQuantum>>,
-    input: Arc<ArrayQueue<PluginQuantum>>,
-    output: Arc<ArrayQueue<PluginQuantum>>,
+    /// The callback's handoff to the runtime thread, shared by the members of
+    /// a VST2 chain (only the first performs it).
+    pipeline: Arc<PluginPipeline>,
+    /// Wakes the runtime thread when the callback hands it an input, so it
+    /// does not wait out its poll (which a coarse Windows timer stretches to
+    /// a whole tick, a few quanta). Waking never blocks.
+    wake: std::thread::Thread,
     running: Arc<AtomicBool>,
     failed: Arc<AtomicBool>,
     health_state: Arc<AtomicU8>,
@@ -5733,8 +5762,6 @@ pub struct PluginRuntimeBridge {
     failure_reason: Arc<Mutex<Option<String>>>,
     parameters: Arc<Mutex<Vec<Vec<ParameterEvent>>>>,
     active: Arc<Vec<AtomicBool>>,
-    output_misses: Arc<AtomicU32>,
-    input_drops: Arc<AtomicU32>,
     requests: Arc<Mutex<std::collections::VecDeque<(usize, BridgeRequest)>>>,
     /// Each member plugin's own reported delay, in samples, read when the
     /// bridge starts and again after its editor closes.
@@ -5958,10 +5985,26 @@ impl PluginRuntimeBridge {
         frames: usize,
         depth: usize,
     ) -> Result<Arc<Self>, PluginRuntimeBridgeError> {
+        Self::start_with_pipeline(worker, channels, frames, depth, PipelineDepth::Learn)
+    }
+
+    /// [`PluginRuntimeBridge::start`] with the pipeline depth stated: how
+    /// many quanta the route's device hands over per pass (a 10 ms packet at
+    /// 48 kHz is four). A fixed depth is what the route is lined up by from
+    /// the first call; `Learn` finds it during the first calls and then keeps
+    /// it. `slots` is the number of preallocated quanta and must be at least
+    /// the depth (one more keeps a miss from also dropping an input).
+    pub fn start_with_pipeline(
+        worker: SupervisedWorkerProcess,
+        channels: usize,
+        frames: usize,
+        slots: usize,
+        pipeline: PipelineDepth,
+    ) -> Result<Arc<Self>, PluginRuntimeBridgeError> {
         if worker.process.chain_members > 0 {
             return Err(PluginRuntimeBridgeError::InvalidDepth);
         }
-        Self::start_internal(worker, channels, frames, depth, 1)
+        Self::start_internal(worker, channels, frames, slots, 1, pipeline)
     }
 
     /// Start the bridge for an instrument worker (spawned with
@@ -5977,7 +6020,7 @@ impl PluginRuntimeBridge {
         if worker.process.chain_members > 0 || !worker.instrument {
             return Err(PluginRuntimeBridgeError::InvalidDepth);
         }
-        Self::start_internal(worker, channels, frames, depth, 1)
+        Self::start_internal(worker, channels, frames, depth, 1, PipelineDepth::Learn)
     }
 
     /// The MIDI queue of this bridge (used by instruments).
@@ -5997,13 +6040,19 @@ impl PluginRuntimeBridge {
         {
             return Err(PluginRuntimeBridgeError::InvalidDepth);
         }
-        let head = Self::start_internal(worker, channels, frames, depth, members)?;
+        let head = Self::start_internal(
+            worker,
+            channels,
+            frames,
+            depth,
+            members,
+            PipelineDepth::Learn,
+        )?;
         let mut bridges = vec![Arc::clone(&head)];
         for instance_index in 1..members {
             bridges.push(Arc::new(Self {
-                free: Arc::clone(&head.free),
-                input: Arc::clone(&head.input),
-                output: Arc::clone(&head.output),
+                pipeline: Arc::clone(&head.pipeline),
+                wake: head.wake.clone(),
                 running: Arc::clone(&head.running),
                 failed: Arc::clone(&head.failed),
                 health_state: Arc::clone(&head.health_state),
@@ -6011,8 +6060,6 @@ impl PluginRuntimeBridge {
                 failure_reason: Arc::clone(&head.failure_reason),
                 parameters: Arc::clone(&head.parameters),
                 active: Arc::clone(&head.active),
-                output_misses: Arc::clone(&head.output_misses),
-                input_drops: Arc::clone(&head.input_drops),
                 requests: Arc::clone(&head.requests),
                 plugin_latency: Arc::clone(&head.plugin_latency),
                 unchanged_audio: Arc::clone(&head.unchanged_audio),
@@ -6036,6 +6083,7 @@ impl PluginRuntimeBridge {
         frames: usize,
         depth: usize,
         members: usize,
+        pipeline_depth: PipelineDepth,
     ) -> Result<Arc<Self>, PluginRuntimeBridgeError> {
         if !matches!(channels, 1 | 2) {
             return Err(PluginRuntimeBridgeError::InvalidChannels);
@@ -6046,16 +6094,16 @@ impl PluginRuntimeBridge {
         if !(1..=MAX_PLUGIN_PIPELINE_SLOTS).contains(&depth) {
             return Err(PluginRuntimeBridgeError::InvalidDepth);
         }
-        let free = Arc::new(ArrayQueue::<PluginQuantum>::new(depth));
-        let input = Arc::new(ArrayQueue::<PluginQuantum>::new(depth));
-        let output = Arc::new(ArrayQueue::<PluginQuantum>::new(depth));
-        for _ in 0..depth {
-            free.push(PluginQuantum {
-                block: audiorouter_engine::AudioBlock::new(channels, frames)
-                    .map_err(|_| PluginRuntimeBridgeError::InvalidFrames)?,
-            })
-            .map_err(|_| PluginRuntimeBridgeError::InvalidDepth)?;
-        }
+        let pipeline = Arc::new(
+            PluginPipeline::new(depth, channels, frames, pipeline_depth).map_err(|error| {
+                match error {
+                    PipelineError::InvalidShape => PluginRuntimeBridgeError::InvalidFrames,
+                    PipelineError::InvalidSlots | PipelineError::InvalidDepth => {
+                        PluginRuntimeBridgeError::InvalidDepth
+                    }
+                }
+            })?,
+        );
         let running = Arc::new(AtomicBool::new(true));
         let failed = Arc::new(AtomicBool::new(false));
         let health_state = Arc::new(AtomicU8::new(encode_worker_state(worker.state())));
@@ -6111,9 +6159,7 @@ impl PluginRuntimeBridge {
                 }
             }
         };
-        let thread_free = Arc::clone(&free);
-        let thread_input = Arc::clone(&input);
-        let thread_output = Arc::clone(&output);
+        let thread_pipeline = Arc::clone(&pipeline);
         let thread_parameters = Arc::clone(&parameters);
         let instrument = worker.instrument;
         let vst2 = worker.identity.format == PluginFormat::Vst2;
@@ -6276,7 +6322,7 @@ impl PluginRuntimeBridge {
                         }
                         continue;
                     }
-                    let Some(mut quantum) = thread_input.pop() else {
+                    let Some(mut quantum) = thread_pipeline.take_input() else {
                         // This is the background owner, not the callback.
                         // Avoid burning a CPU core while no graph is feeding it.
                         std::thread::park_timeout(Duration::from_micros(100));
@@ -6285,9 +6331,7 @@ impl PluginRuntimeBridge {
                     if quantum.block.copy_to_interleaved(&mut samples).is_err() {
                         quantum.block.clear();
                         thread_failed.store(true, Ordering::Release);
-                        if let Err(quantum) = thread_output.push(quantum) {
-                            let _ = thread_free.push(quantum);
-                        }
+                        thread_pipeline.complete(quantum);
                         continue;
                     }
                     for sample in &mut samples {
@@ -6303,9 +6347,7 @@ impl PluginRuntimeBridge {
                             Err(_) => {
                                 quantum.block.clear();
                                 thread_failed.store(true, Ordering::Release);
-                                if let Err(quantum) = thread_output.push(quantum) {
-                                    let _ = thread_free.push(quantum);
-                                }
+                                thread_pipeline.complete(quantum);
                                 samples = vec![0.0; channels * frames];
                                 continue;
                             }
@@ -6378,9 +6420,7 @@ impl PluginRuntimeBridge {
                             if processing && thread_silenced_unchanged.load(Ordering::Acquire) {
                                 quantum.block.clear();
                             }
-                            if let Err(quantum) = thread_output.push(quantum) {
-                                let _ = thread_free.push(quantum);
-                            }
+                            thread_pipeline.complete(quantum);
                             samples = result.samples;
                         }
                         Ok(result) => {
@@ -6391,18 +6431,14 @@ impl PluginRuntimeBridge {
                             ));
                             quantum.block.clear();
                             thread_failed.store(true, Ordering::Release);
-                            if let Err(quantum) = thread_output.push(quantum) {
-                                let _ = thread_free.push(quantum);
-                            }
+                            thread_pipeline.complete(quantum);
                             samples = result.samples;
                         }
                         Err(error) => {
                             note_failure(format!("processing audio failed: {error:?}"));
                             quantum.block.clear();
                             thread_failed.store(true, Ordering::Release);
-                            if let Err(quantum) = thread_output.push(quantum) {
-                                let _ = thread_free.push(quantum);
-                            }
+                            thread_pipeline.complete(quantum);
                             samples = vec![0.0; channels * frames];
                             should_stop = true;
                         }
@@ -6453,10 +6489,10 @@ impl PluginRuntimeBridge {
                 }
             })
             .map_err(|_| PluginRuntimeBridgeError::ThreadStart)?;
+        let wake = worker_thread.thread().clone();
         Ok(Arc::new(Self {
-            free,
-            input,
-            output,
+            pipeline,
+            wake,
             running,
             failed,
             health_state,
@@ -6464,8 +6500,6 @@ impl PluginRuntimeBridge {
             failure_reason,
             parameters,
             active,
-            output_misses: Arc::new(AtomicU32::new(0)),
-            input_drops: Arc::new(AtomicU32::new(0)),
             requests,
             plugin_latency,
             unchanged_audio,
@@ -6554,10 +6588,20 @@ impl PluginRuntimeBridge {
 
     /// Bounded callback counters; output misses include startup warm-up.
     pub fn continuity_counts(&self) -> (u32, u32) {
-        (
-            self.output_misses.load(Ordering::Relaxed),
-            self.input_drops.load(Ordering::Relaxed),
-        )
+        let (output_misses, input_drops, _) = self.pipeline.counts();
+        (output_misses, input_drops)
+    }
+
+    /// Results that came back after their turn and were dropped unplayed
+    /// (the audio they would have carried was already silence).
+    pub fn late_results(&self) -> u32 {
+        self.pipeline.counts().2
+    }
+
+    /// Quanta between a quantum entering this stage and leaving it: constant
+    /// once the route runs (see [`PipelineDepth`]).
+    pub fn pipeline_depth_quanta(&self) -> u32 {
+        self.pipeline.depth()
     }
 
     /// Control-plane identity of the shared queue/process, without IPC.
@@ -6634,11 +6678,11 @@ impl PluginRuntimeBridge {
     }
 
     pub fn queued_input(&self) -> usize {
-        self.input.len()
+        self.pipeline.queued_input()
     }
 
     pub fn queued_output(&self) -> usize {
-        self.output.len()
+        self.pipeline.queued_output()
     }
 
     /// Replace the bounded control-plane parameter template. This is never
@@ -6666,9 +6710,11 @@ impl PluginRuntimeBridge {
 }
 
 impl audiorouter_engine::RealtimePluginProcessor for PluginRuntimeBridge {
-    /// Quanta handed to the worker and not yet returned (the audio leaving
-    /// this stage is that many quanta older than the audio entering it), plus
-    /// the delay the plugin reports for itself.
+    /// The delay of this stage: the pipeline's constant depth in quanta (the
+    /// audio leaving it is that many quanta older than the audio entering
+    /// it), plus the delay the plugin reports for itself. It is what the
+    /// stage really delays by, from the first call on, and it does not move
+    /// after a late answer (see [`PipelineDepth`]).
     fn latency_samples(&self) -> u32 {
         let own = self
             .plugin_latency
@@ -6677,39 +6723,27 @@ impl audiorouter_engine::RealtimePluginProcessor for PluginRuntimeBridge {
         if self.instance_index != 0 {
             return own;
         }
-        let in_flight = self.free.capacity().saturating_sub(self.free.len());
-        u32::try_from(in_flight * self.quantum_frames)
-            .unwrap_or(u32::MAX)
-            .saturating_add(own)
+        self.alignment_pipeline_samples().saturating_add(own)
     }
 
-    /// What the route is lined up by: the plugin's own delay and the one
-    /// quantum a pipeline holds when its worker answers in time. The live
-    /// depth (`latency_samples`) is one more for every late answer, up to the
-    /// slots there are, and never drains; it is read when the telemetry asks,
-    /// not when a route is planned.
+    /// What the route is lined up by. The same figure as `latency_samples`,
+    /// because the depth no longer drifts: a fixed depth from the start, or a
+    /// learned one that is frozen after the first [`LEARN_CALLS`] calls.
     fn alignment_latency_samples(&self) -> u32 {
-        let own = self
-            .plugin_latency
-            .get(self.instance_index)
-            .map_or(0, |samples| samples.load(Ordering::Acquire));
-        if self.instance_index != 0 {
-            return own;
-        }
-        u32::try_from(self.quantum_frames)
-            .unwrap_or(u32::MAX)
-            .saturating_add(own)
+        self.latency_samples()
     }
 
     /// A plugin that is off or bypassed still runs in the graph, passing the
-    /// audio dry through the same queue: the first instance of a run is one
-    /// quantum late, the plugin's own latency is not added, later instances
-    /// add nothing.
+    /// audio dry through the same queue: the first instance of a run is
+    /// `depth` quanta late, the plugin's own latency is not added, later
+    /// instances add nothing.
     fn alignment_pipeline_samples(&self) -> u32 {
         if self.instance_index != 0 {
             return 0;
         }
-        u32::try_from(self.quantum_frames).unwrap_or(u32::MAX)
+        self.pipeline
+            .depth()
+            .saturating_mul(u32::try_from(self.quantum_frames).unwrap_or(u32::MAX))
     }
 
     fn process(&self, block: &mut audiorouter_engine::AudioBlock) {
@@ -6722,59 +6756,26 @@ impl audiorouter_engine::RealtimePluginProcessor for PluginRuntimeBridge {
         if self.instance_index != 0 {
             return;
         }
-        // A completed block is also reusable storage for the next input.
-        // Reuse it before consulting the free pool: a full pipeline may hold
-        // every slot in output, which must not discard the current input.
-        if let Some(mut quantum) = self.output.pop() {
-            if quantum.block.channels() != block.channels()
-                || quantum.block.frames() != block.frames()
-            {
-                let _ = self.free.push(quantum);
-                block.clear();
-                return;
-            }
-            std::mem::swap(&mut quantum.block, block);
-            if let Err(quantum) = self.input.push(quantum) {
-                let _ = self.free.push(quantum);
-                block.clear();
-            }
-        } else if let Some(mut quantum) = self.free.pop() {
-            let _ = self
-                .output_misses
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                    Some(n.saturating_add(1))
-                });
-            if quantum.block.copy_from(block).is_ok() {
-                if let Err(quantum) = self.input.push(quantum) {
-                    let _ = self.free.push(quantum);
-                    block.clear();
-                }
-            } else {
-                let _ = self.free.push(quantum);
-                block.clear();
-            }
-            // No completed result was available for this quantum.
-            block.clear();
-        } else {
-            let _ = self
-                .output_misses
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                    Some(n.saturating_add(1))
-                });
-            let _ = self
-                .input_drops
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-                    Some(n.saturating_add(1))
-                });
-            block.clear();
+        // Plays the result due now (silence when it is not back) and hands
+        // this input over; never waits. Waking the runtime thread is an
+        // unpark: no lock, no allocation, no wait (and no OS call at all
+        // when the thread is not parked).
+        if self.pipeline.exchange(block) && WAKE_WORKER_FROM_CALLBACK {
+            self.wake.unpark();
         }
         if self.failed.load(Ordering::Acquire) {
             block.clear();
         }
     }
 
+    /// A stream boundary: nothing handed to the worker before it is played
+    /// after it (the next `depth` quanta are silent).
     fn reset(&self) -> bool {
-        !self.failed()
+        if self.failed() {
+            return false;
+        }
+        self.pipeline.invalidate();
+        true
     }
 
     fn health(&self) -> audiorouter_engine::PluginWorkerHealth {

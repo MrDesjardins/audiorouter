@@ -303,6 +303,25 @@ enum PlanError {
         sources: Vec<String>,
     },
     Refused(GraphCompileError),
+    /// One feed would have to wait longer than the most there is.
+    TooLong {
+        at: EntityId,
+        frames: usize,
+    },
+}
+
+/// Why the planner refused, with the Mixer it names (`refusal_reason`).
+pub(crate) enum AlignmentRefusal {
+    /// `at` would need `milliseconds` of delay to line up its inputs.
+    TooLong {
+        at: EntityId,
+        milliseconds: u32,
+    },
+    /// The feeds of `at` reach it by routes that cannot be matched.
+    CannotLineUp {
+        at: EntityId,
+    },
+    Other(GraphCompileError),
 }
 
 /// What a connected Mixer or Input Switch does to one feed: the gain the mixer
@@ -326,6 +345,29 @@ pub(crate) fn plan_alignment(
     rule: AlignmentRule,
     facts_of: &dyn Fn(&Node) -> AlignmentFacts,
 ) -> Result<AlignmentPlan, GraphCompileError> {
+    plan_alignment_typed(session, rule, facts_of).map_err(|refusal| match refusal {
+        AlignmentRefusal::TooLong { at, milliseconds } => {
+            GraphCompileError::UnsupportedPath(format!(
+                "{} would need {} ms of delay to line up its inputs; the most is {} ms",
+                name_of(session, &at),
+                milliseconds,
+                MAX_EXTRA_COMPENSATION_MS
+            ))
+        }
+        AlignmentRefusal::CannotLineUp { .. } => {
+            GraphCompileError::UnsupportedPath("the inputs of a Mixer cannot be lined up".into())
+        }
+        AlignmentRefusal::Other(error) => error,
+    })
+}
+
+/// [`plan_alignment`] with the refusal typed, so the diagnosis can name the
+/// Mixer and the delay.
+pub(crate) fn plan_alignment_typed(
+    session: &Session,
+    rule: AlignmentRule,
+    facts_of: &dyn Fn(&Node) -> AlignmentFacts,
+) -> Result<AlignmentPlan, AlignmentRefusal> {
     let mut sources: Vec<String> = session
         .nodes
         .iter()
@@ -337,13 +379,18 @@ pub(crate) fn plan_alignment(
     loop {
         match plan_with(session, &classes, facts_of) {
             Ok(plan) => return Ok(plan),
-            Err(PlanError::Refused(error)) => return Err(error),
+            Err(PlanError::Refused(error)) => return Err(AlignmentRefusal::Other(error)),
+            Err(PlanError::TooLong { at, frames }) => {
+                return Err(AlignmentRefusal::TooLong {
+                    at,
+                    milliseconds: (frames * 1_000).div_ceil(INTERNAL_SAMPLE_RATE_HZ as usize)
+                        as u32,
+                });
+            }
             Err(PlanError::Conflict { at, sources }) => {
                 let scope = conflict_scope(session, &at, &sources);
                 if !classes.merge(&sources, scope) {
-                    return Err(GraphCompileError::UnsupportedPath(
-                        "the inputs of a Mixer cannot be lined up".into(),
-                    ));
+                    return Err(AlignmentRefusal::CannotLineUp { at });
                 }
             }
         }
@@ -545,7 +592,7 @@ fn plan_with(
             })
             .collect();
         let view = classes.view(&node.id);
-        let solved = solve(node, &feed_arrivals, &view, session)?;
+        let solved = solve(node, &feed_arrivals, &view)?;
         // Which feeds share a source class, whether or not it is audible now.
         let structural_classes: Vec<BTreeSet<usize>> = feeds
             .iter()
@@ -599,7 +646,6 @@ fn solve(
     node: &Node,
     feeds: &[Arrival],
     classes: &ClassView<'_>,
-    session: &Session,
 ) -> Result<Vec<FeedDelaySolution>, PlanError> {
     // The latest arrival of each class of source on each feed.
     let by_class: Vec<BTreeMap<usize, i64>> = feeds
@@ -693,14 +739,10 @@ fn solve(
             .unwrap_or(0);
         let frames = (potential[feed].unwrap_or(0) - floor) as usize;
         if frames > MAX_ALIGNMENT_FRAMES {
-            return Err(PlanError::Refused(GraphCompileError::UnsupportedPath(
-                format!(
-                    "{} would need {} ms of delay to line up its inputs; the most is {} ms",
-                    name_of(session, &node.id),
-                    (frames * 1_000).div_ceil(INTERNAL_SAMPLE_RATE_HZ as usize),
-                    MAX_EXTRA_COMPENSATION_MS
-                ),
-            )));
+            return Err(PlanError::TooLong {
+                at: node.id.clone(),
+                frames,
+            });
         }
         solutions.push(FeedDelaySolution {
             frames,

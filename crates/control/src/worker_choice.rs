@@ -1,0 +1,447 @@
+//! Which native worker plays a saved session. One rule, kept here and nowhere
+//! else: the desktop Play button, `sessions.play` (REST and MCP) and
+//! `nativePaths.prepare` all ask `choose_native_worker`.
+//!
+//! The multi-path worker (`Paths`) plays every shape the connected compiler
+//! accepts: any number of sources, outputs, Mixers, switches and recorders.
+//! The single-endpoint worker (`SingleEndpoint`) is kept for exactly one
+//! shape, because it is the worker the owner's everyday microphone route has
+//! always used and because it is the only one that can preview an unsaved edit
+//! (`session.start` with a `candidate`, spec API-10): one microphone, one
+//! output device, and between them a straight chain of tools whose
+//! connections all carry the same channel count. Every other shape goes to
+//! `Paths`, so a session that plays on one door plays on all of them.
+//!
+//! The rule reads only what is saved on the nodes and connections. It never
+//! looks at a device inventory, a running worker or a UI preference, so the
+//! three doors cannot disagree about it, and it does not change when a live
+//! edit turns something on or off (a route keeps its worker until Stop).
+
+use audiorouter_domain::{EntityId, Node, NodeKind, Session};
+use std::collections::HashSet;
+
+/// The worker a session plays on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum NativeWorker {
+    /// The multi-path worker (`nativePaths`).
+    Paths,
+    /// The single-endpoint worker: one capture device, one render device.
+    SingleEndpoint,
+}
+
+/// Why a session is not on the single-endpoint worker (or `None` when it is).
+/// A code for tests and diagnostics, not text for a person.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PathsReason {
+    /// A source that is not a microphone or line input: an application, a
+    /// loopback or cable source, a network feed or generated sound.
+    OtherSource,
+    /// A sink that is not an output device: a cable output or a network send.
+    OtherSink,
+    /// A Recorder or an Output Switch that takes audio in.
+    RecorderOrSwitch,
+    /// Two or more connected input devices, or two or more output devices.
+    SeveralDevices,
+    /// A connection joins ports of different channel counts (a mono
+    /// microphone into stereo headphones, a mono tool between stereo ones).
+    ChannelMismatch,
+    /// Several independent paths in one session.
+    SeveralPaths,
+    /// No input device is connected, so there is nothing for the endpoint
+    /// worker to capture.
+    NoCapture,
+    /// No output device is connected.
+    NoRender,
+    /// A connected input or output device that is off or bypassed. The
+    /// multi-path worker keeps each device's place in the route and silences
+    /// it; the endpoint worker would open it.
+    DeviceOff,
+    /// An input that renders surround to two ears. It may capture a playback
+    /// device, which only the multi-path worker can open.
+    Surround,
+    /// A Mixer or Input Switch that is off or bypassed. GRAPH-05 says it
+    /// passes nothing; the endpoint compiler passes the audio on dry.
+    GateOff,
+}
+
+/// The choice and, for `Paths`, the reason.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct WorkerChoice {
+    pub(crate) worker: NativeWorker,
+    pub(crate) reason: Option<PathsReason>,
+}
+
+impl WorkerChoice {
+    fn paths(reason: PathsReason) -> Self {
+        Self {
+            worker: NativeWorker::Paths,
+            reason: Some(reason),
+        }
+    }
+}
+
+/// What a kind is to this rule. Exhaustive on purpose (no `_` arm): a new
+/// `NodeKind` must say here which worker may carry it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Part {
+    /// The microphone or line input the endpoint worker captures.
+    CaptureDevice,
+    /// The output device the endpoint worker renders to.
+    RenderDevice,
+    /// A source only the multi-path worker can open.
+    OtherSource,
+    /// A sink only the multi-path worker can open.
+    OtherSink,
+    /// A Recorder or an Output Switch (it branches or records).
+    Branching,
+    /// A tool, Mixer or Input Switch in the straight chain.
+    Chain,
+}
+
+fn part(kind: NodeKind) -> Part {
+    match kind {
+        NodeKind::PhysicalInput => Part::CaptureDevice,
+        NodeKind::PhysicalOutput => Part::RenderDevice,
+        NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource
+        | NodeKind::NetworkReceive
+        | NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument => Part::OtherSource,
+        NodeKind::VirtualCaptureSink | NodeKind::NetworkSend => Part::OtherSink,
+        NodeKind::Recorder | NodeKind::OutputSwitch => Part::Branching,
+        NodeKind::Mixer
+        | NodeKind::InputSwitch
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => Part::Chain,
+    }
+}
+
+fn channels(session: &Session, node: &EntityId, port: &str) -> Option<u8> {
+    session
+        .nodes
+        .iter()
+        .find(|candidate| candidate.id == *node)
+        .and_then(|node| node.ports.iter().find(|candidate| candidate.name == port))
+        .map(|port| port.channels)
+}
+
+/// The groups of nodes joined by enabled connections (GRAPH-15), after
+/// sources that cannot sound were pruned. Unconnected nodes are in none.
+fn independent_paths(session: &Session) -> Vec<Vec<&Node>> {
+    let mut groups: Vec<HashSet<&EntityId>> = Vec::new();
+    for edge in session.edges.iter().filter(|edge| edge.enabled) {
+        let a = groups
+            .iter()
+            .position(|group| group.contains(&edge.source_node));
+        let b = groups
+            .iter()
+            .position(|group| group.contains(&edge.destination_node));
+        match (a, b) {
+            (None, None) => {
+                groups.push(HashSet::from([&edge.source_node, &edge.destination_node]));
+            }
+            (Some(index), None) => {
+                groups[index].insert(&edge.destination_node);
+            }
+            (None, Some(index)) => {
+                groups[index].insert(&edge.source_node);
+            }
+            (Some(a), Some(b)) if a != b => {
+                let moved = std::mem::take(&mut groups[b]);
+                groups[a].extend(moved);
+            }
+            (Some(_), Some(_)) => {}
+        }
+    }
+    groups
+        .into_iter()
+        .filter(|group| !group.is_empty())
+        .map(|group| {
+            session
+                .nodes
+                .iter()
+                .filter(|node| group.contains(&node.id))
+                .collect()
+        })
+        .collect()
+}
+
+/// Decide the worker for a saved session (or a candidate, for a preview).
+pub(crate) fn choose_native_worker(session: &Session) -> WorkerChoice {
+    let connected = |node: &Node| {
+        session.edges.iter().any(|edge| {
+            edge.enabled && (edge.source_node == node.id || edge.destination_node == node.id)
+        })
+    };
+    if session
+        .nodes
+        .iter()
+        .any(|node| node.enabled && connected(node) && crate::graph::node_spatial_headphones(node))
+    {
+        return WorkerChoice::paths(PathsReason::Surround);
+    }
+    // A connection that is switched off still ties the device to this route.
+    let has_connection = |node: &Node| {
+        session
+            .edges
+            .iter()
+            .any(|edge| edge.source_node == node.id || edge.destination_node == node.id)
+    };
+    let fed = |node: &Node| {
+        session
+            .edges
+            .iter()
+            .any(|edge| edge.enabled && edge.destination_node == node.id)
+    };
+    for node in session.nodes.iter().filter(|node| node.enabled) {
+        match part(node.kind) {
+            Part::OtherSource if connected(node) => {
+                return WorkerChoice::paths(PathsReason::OtherSource)
+            }
+            Part::OtherSink if connected(node) => {
+                return WorkerChoice::paths(PathsReason::OtherSink)
+            }
+            Part::Branching if fed(node) => {
+                return WorkerChoice::paths(PathsReason::RecorderOrSwitch)
+            }
+            Part::CaptureDevice
+            | Part::RenderDevice
+            | Part::OtherSource
+            | Part::OtherSink
+            | Part::Branching
+            | Part::Chain => {}
+        }
+    }
+    if session.nodes.iter().any(|node| {
+        matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch)
+            && (!node.enabled || node.bypass)
+            && connected(node)
+    }) {
+        return WorkerChoice::paths(PathsReason::GateOff);
+    }
+    if session.nodes.iter().any(|node| {
+        matches!(part(node.kind), Part::CaptureDevice | Part::RenderDevice)
+            && (!node.enabled || node.bypass)
+            && connected(node)
+    }) {
+        return WorkerChoice::paths(PathsReason::DeviceOff);
+    }
+    let count = |wanted: Part| {
+        session
+            .nodes
+            .iter()
+            .filter(|node| part(node.kind) == wanted && has_connection(node))
+            .count()
+    };
+    let (captures, renders) = (count(Part::CaptureDevice), count(Part::RenderDevice));
+    if captures > 1 || renders > 1 {
+        return WorkerChoice::paths(PathsReason::SeveralDevices);
+    }
+    if session
+        .edges
+        .iter()
+        .filter(|edge| edge.enabled)
+        .any(|edge| {
+            channels(session, &edge.source_node, &edge.source_port)
+                != channels(session, &edge.destination_node, &edge.destination_port)
+                || channels(session, &edge.source_node, &edge.source_port).is_none()
+        })
+    {
+        return WorkerChoice::paths(PathsReason::ChannelMismatch);
+    }
+    // Several paths are counted after sources that cannot sound are pruned,
+    // but a device that is off still counts above: its endpoint stays its own.
+    if independent_paths(&audiorouter_engine::prune_inactive_upstream(session)).len() > 1 {
+        return WorkerChoice::paths(PathsReason::SeveralPaths);
+    }
+    // Both devices must be reached by an enabled connection. An output whose
+    // connection is off is F25: the single-chain compiler would still play the
+    // input into it, and the decision is silence, which the multi-path
+    // worker's gates give.
+    let reached = |wanted: Part| {
+        session
+            .nodes
+            .iter()
+            .any(|node| part(node.kind) == wanted && connected(node))
+    };
+    if !reached(Part::CaptureDevice) {
+        return WorkerChoice::paths(PathsReason::NoCapture);
+    }
+    if !reached(Part::RenderDevice) {
+        return WorkerChoice::paths(PathsReason::NoRender);
+    }
+    WorkerChoice {
+        worker: NativeWorker::SingleEndpoint,
+        reason: None,
+    }
+}
+
+/// The capture and render device nodes of a session `choose_native_worker`
+/// gave to the endpoint worker: the ones an enabled connection reaches.
+pub(crate) fn single_endpoint_devices(session: &Session) -> Option<(&Node, &Node)> {
+    let reached = |wanted: Part| {
+        session.nodes.iter().find(|node| {
+            part(node.kind) == wanted
+                && node.enabled
+                && session.edges.iter().any(|edge| {
+                    edge.enabled
+                        && (edge.source_node == node.id || edge.destination_node == node.id)
+                })
+        })
+    };
+    Some((reached(Part::CaptureDevice)?, reached(Part::RenderDevice)?))
+}
+
+/// One named session of the engine's configuration matrix, with what the
+/// single-chain compiler and the multi-path compiler said about it.
+#[cfg(test)]
+pub(crate) struct FixtureCase {
+    pub(crate) name: String,
+    pub(crate) session: Session,
+    /// `plays`, `refused` or `notApplicable`.
+    pub(crate) single: String,
+    /// `plays` or `refused`.
+    pub(crate) multi: String,
+}
+
+/// The fixture the engine's configuration matrix writes (WP2): named sessions
+/// with both compilers' answers.
+#[cfg(test)]
+pub(crate) fn fixture_cases() -> Vec<FixtureCase> {
+    let text = include_str!("../../../ui/src/configurationMatrix.fixture.json");
+    let value: serde_json::Value = serde_json::from_str(text).unwrap();
+    value["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| FixtureCase {
+            name: case["name"].as_str().unwrap().to_owned(),
+            session: serde_json::from_value(case["session"].clone()).unwrap(),
+            single: case["singleChain"].as_str().unwrap().to_owned(),
+            multi: case["multiPath"]["result"].as_str().unwrap().to_owned(),
+        })
+        .collect()
+}
+
+#[cfg(all(test, windows))]
+#[path = "worker_parity_tests.rs"]
+mod parity;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture() -> Vec<(String, Session, String, String)> {
+        fixture_cases()
+            .into_iter()
+            .map(|case| (case.name, case.session, case.single, case.multi))
+            .collect()
+    }
+
+    #[test]
+    fn the_endpoint_worker_is_chosen_only_where_both_compilers_agree() {
+        let mut checked = 0;
+        for (name, session, single, multi) in fixture() {
+            if choose_native_worker(&session).worker == NativeWorker::SingleEndpoint {
+                checked += 1;
+                assert_eq!(
+                    single, multi,
+                    "{name}: the endpoint worker and the multi-path worker disagree"
+                );
+            }
+        }
+        assert!(
+            checked >= 8,
+            "only {checked} fixture cases use the endpoint worker"
+        );
+    }
+
+    #[test]
+    fn every_session_the_endpoint_compiler_refuses_for_width_goes_to_paths() {
+        for (name, session, single, multi) in fixture() {
+            if single == "refused" && multi == "plays" {
+                assert_eq!(
+                    choose_native_worker(&session).worker,
+                    NativeWorker::Paths,
+                    "{name}: refused by the endpoint compiler but played by the multi-path one"
+                );
+            }
+        }
+    }
+
+    /// The named sessions that stay on the endpoint worker. Every other
+    /// named session (the "gap" cases are checked by the agreement test) goes
+    /// to the multi-path worker.
+    const ON_THE_ENDPOINT_WORKER: [&str; 9] = [
+        "bound devices",
+        "mono input to mono output",
+        "chain: a tool",
+        "chain: a Mixer",
+        "chain: an Input Switch fed on side a",
+        "chain: an Input Switch fed on side a, side b selected",
+        "chain: a bypassed tool",
+        "kind: PhysicalInput / alone / on",
+        "kind: PhysicalOutput / alone / on",
+    ];
+
+    #[test]
+    fn only_one_input_one_output_and_a_straight_chain_stay_on_the_endpoint_worker() {
+        for (name, session, _, _) in fixture() {
+            if name.starts_with("gap ") {
+                continue;
+            }
+            let worker = choose_native_worker(&session).worker;
+            let expected = if ON_THE_ENDPOINT_WORKER.contains(&name.as_str()) {
+                NativeWorker::SingleEndpoint
+            } else {
+                NativeWorker::Paths
+            };
+            assert_eq!(worker, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_connection_to_the_output_that_is_off_is_silent_on_the_input() {
+        // F25: the single-chain compiler would play this input into an output
+        // no enabled connection reaches. The route is on the multi-path worker,
+        // and the input is silenced by the control plane as well, for a live
+        // edit that turns the connection off while the endpoint worker plays.
+        let (_, session, _, _) = fixture()
+            .into_iter()
+            .find(|case| case.0 == "the connection to the output disabled")
+            .unwrap();
+        let mic = session
+            .nodes
+            .iter()
+            .find(|node| node.kind == NodeKind::PhysicalInput)
+            .unwrap();
+        assert!(crate::input_silence::input_is_silent(&session, &mic.id));
+        assert_eq!(
+            choose_native_worker(&session).reason,
+            Some(PathsReason::NoRender)
+        );
+    }
+}

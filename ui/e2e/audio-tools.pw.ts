@@ -1,6 +1,7 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./browser-test";
 import { fitCanvas } from "./workbench";
-import { openConnectionForm, openDeviceTroubleshooting, setColorTheme, openSettings, openPage } from "./workbench";
+import { openConnectionForm, setColorTheme, openSettings, openPage } from "./workbench";
 
 test("top-bar audio status stays visible without privacy mute or Route status in all themes", async ({
   page,
@@ -603,10 +604,6 @@ test("the workspace plans and commits a connected multi-input processing route",
   await page.locator(".tool-card").filter({ hasText: "Application source" }).click();
   await page.getByRole("button", { name: "Add running app" }).click();
   await expect(page.getByTestId("rf__node-application-capture-1")).toBeVisible();
-  await openDeviceTroubleshooting(page);
-  await page.locator(".right-workbench").getByLabel("Native render endpoint").selectOption("render-preview");
-  await page.locator(".right-workbench").getByRole("button", { name: "Add loopback source to graph" }).click();
-  await expect(page.getByTestId("rf__node-endpoint-loopback-1")).toBeVisible();
   await page.getByRole("tab", { name: "Session" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText(/Preview planner: connect an input to an output/);
@@ -623,7 +620,6 @@ test("the workspace plans and commits a connected multi-input processing route",
   await connect("Input device 1 · out · 2ch", "Mixer 1 · in · 2ch");
   await connect("Audio file 1 · out · 2ch", "Mixer 1 · in · 2ch");
   await connect("Music.exe capture 1 · out · 2ch", "Mixer 1 · in · 2ch");
-  await connect("Endpoint loopback 1 · out · 2ch", "Mixer 1 · in · 2ch");
   await connect("Mixer 1 · out · 2ch", "Gain 1 · in · 2ch");
   await connect("Gain 1 · out · 2ch", "Advanced EQ 1 · in · 2ch");
   await connect("Advanced EQ 1 · out · 2ch", "Compressor 1 · in · 2ch");
@@ -632,7 +628,7 @@ test("the workspace plans and commits a connected multi-input processing route",
   await connect("Mute 1 · out · 2ch", "Meter 1 · in · 2ch");
   await connect("Mute 1 · out · 2ch", "Recorder 1 · in · 2ch");
   await connect("Mute 1 · out · 2ch", "Output device 1 · in · 2ch");
-  await expect(page.locator(".react-flow__edges .react-flow__edge")).toHaveCount(13);
+  await expect(page.locator(".react-flow__edges .react-flow__edge")).toHaveCount(12);
   await page.screenshot({
     path: `${process.env.TEMP}/audiorouter-designer-review/workspace-complex-route.png`,
     fullPage: false,
@@ -664,6 +660,23 @@ test("a simple Test Signal to Output Device route can be planned and committed",
   await expect(page.locator(".global-action-message")).toContainText(/Route saved \(revision 8\)/);
 });
 
+/** Choose a device in the Properties of the selected card, as a user does. */
+async function chooseCardDevice(page: Page, label: string, endpointId: string) {
+  await page.getByLabel(label).selectOption(endpointId);
+}
+
+/**
+ * Play refused a connected card with no device: the message names the card,
+ * the card is marked, and Properties opens on it.
+ */
+async function expectNoDeviceOnCard(page: Page, cardName: string) {
+  await expect(page.locator(".global-action-message")).toContainText(
+    `No device or application is chosen for \u201c${cardName}\u201d. Open its Properties and choose one, or turn the card off.`,
+  );
+  await expect(page.getByRole("tab", { name: "Properties", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".node-issue-tag")).toHaveText("! Cannot play");
+}
+
 test("an unsaved Test Signal route can be auditioned without changing the saved revision", async ({ page }) => {
   await page.goto("/route-harness.html");
   for (const name of ["Test Signal", "Output device"]) {
@@ -687,10 +700,8 @@ test("an unsaved Test Signal route can be auditioned without changing the saved 
     expect(fits, name).toBe(true);
   }
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
-  await expect(page.locator(".global-action-message")).toContainText(/Choose the speaker or headphones/);
-  await openDeviceTroubleshooting(page);
-  await page.locator(".right-workbench").getByLabel("Native capture endpoint").selectOption("capture-preview");
-  await page.locator(".right-workbench").getByLabel("Native render endpoint").selectOption("render-preview");
+  await expectNoDeviceOnCard(page, "Output device 1");
+  await chooseCardDevice(page, "Output device endpoint", "render-preview");
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText(/Test Signal 1 playing/);
   await page.getByRole("tab", { name: "Session" }).click();
@@ -726,15 +737,15 @@ test("Test Signal lifecycle refreshes preserve the committed route and explain m
   expect(ids).toHaveLength(5);
   await fitCanvas(page);
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
-  await expect(page.locator(".global-action-message")).toContainText(/Choose the speaker or headphones/);
-  await expect(page.getByRole("tab", { name: "Session" })).toHaveAttribute("aria-selected", "true");
-  await openDeviceTroubleshooting(page);
+  await expectNoDeviceOnCard(page, "Output device 1");
   await page.screenshot({
     path: `${process.env.TEMP}/audiorouter-designer-review/playback-setup-guidance.png`,
     fullPage: false,
   });
-  await page.locator(".right-workbench").getByLabel("Native capture endpoint").selectOption("capture-preview");
-  await page.locator(".right-workbench").getByLabel("Native render endpoint").selectOption("render-preview");
+  await chooseCardDevice(page, "Output device endpoint", "render-preview");
+  // The device is part of the route: save it, so the run is the committed route.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".global-action-message")).toContainText(/Route saved \(revision 9\)/);
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText(/Test Signal 1 playing/);
   await expect(page.getByRole("button", { name: "Stop tone", exact: true })).toBeEnabled();
@@ -789,9 +800,8 @@ test("top Play runs the canvas route without starting the Test Signal tone", asy
   await sidebar.getByLabel("Source output port").selectOption({ label: "Test Signal 1 · out · 2ch" });
   await sidebar.getByLabel("Destination input port").selectOption({ label: "Output device 1 · in · 2ch" });
   await sidebar.getByRole("button", { name: "Add connection", exact: true }).click();
-  await openDeviceTroubleshooting(page);
-  await page.locator(".right-workbench").getByLabel("Native capture endpoint").selectOption("capture-preview");
-  await page.locator(".right-workbench").getByLabel("Native render endpoint").selectOption("render-preview");
+  await page.getByTestId("rf__node-physicalOutput-1").click();
+  await chooseCardDevice(page, "Output device endpoint", "render-preview");
   await page.locator(".topbar").getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".audio-run-state")).toContainText("Audio running");
   await expect(page.locator(".react-flow__edges .flow-edge-active")).toHaveCount(0);

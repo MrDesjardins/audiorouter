@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { createDisconnectedBackend, type UiBackend, type CableManagementRequest } from "./backend";
 import { AudioRouterRpcError } from "@audiorouter/contracts";
+import type { RefusalReason } from "@audiorouter/contracts";
 import { demoSession } from "./fixtures";
 import type {
   ApplicationInfo,
@@ -561,6 +562,63 @@ const previewBackend: UiBackend = {
     prepared = true;
     sequence += 1;
     return { sessionId, captureEndpointId, renderEndpointId, state: "configured-stopped" };
+  },
+  // The backend picks the worker and refuses a device node with no device; the
+  // fixture answers like the one-microphone, one-output worker.
+  async prepareNativePaths(sessionId, candidate) {
+    if (!deviceAccess)
+      throw new AudioRouterRpcError({
+        code: -32001,
+        message: "permission denied: DeviceAdministration",
+        data: {
+          code: "permissionDenied",
+          fieldPath: null,
+          resourceIds: [],
+          retryable: false,
+          remediation: "request the required permission scope for the target operation",
+          permissionScope: "deviceAdministration",
+        },
+      });
+    const target = candidate ?? committed;
+    // The backend's rule (crates/control/src/refusals.rs `route_reasons`): a
+    // card that is on and connected needs a device. A card connected to
+    // nothing, like the default Microphone card, does not stop Play.
+    const unbound = target.nodes.filter(
+      (node) =>
+        node.enabled &&
+        !node.bypass &&
+        (node.kind === "physicalInput" || node.kind === "physicalOutput") &&
+        target.edges.some(
+          (edge) => edge.enabled && (edge.sourceNode === node.id || edge.destinationNode === node.id),
+        ) &&
+        !(typeof node.parameters.endpointId === "string" && node.parameters.endpointId !== ""),
+    );
+    if (unbound.length > 0) {
+      const first = unbound[0]!;
+      const reasons = unbound.map((node): RefusalReason => ({
+        code: "deviceNotChosen",
+        severity: "refusal",
+        nodeIds: [node.id],
+        nodeNames: [node.name],
+        message: `No device or application is chosen for "${node.name}".`,
+        fix: "Open its Properties and choose one, or turn the card off.",
+      }));
+      throw new AudioRouterRpcError({
+        code: -32602,
+        message: `${reasons[0]!.message} ${reasons[0]!.fix}`,
+        data: {
+          code: "invalidRequest",
+          fieldPath: `nodes/${first.id}`,
+          resourceIds: unbound.map((node) => node.id),
+          retryable: false,
+          remediation: reasons[0]!.fix,
+          reasons,
+        },
+      });
+    }
+    prepared = true;
+    sequence += 1;
+    return { sessionId, state: "configured-stopped", worker: "endpoint", prepared: true };
   },
   async startSession(sessionId, _idempotencyKey, candidate) {
     lifecycleCalls.push("start");

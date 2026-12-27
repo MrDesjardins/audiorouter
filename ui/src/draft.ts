@@ -663,71 +663,6 @@ export function rendersOwnAudio(kind: NodeKind): boolean {
   }
 }
 
-/**
- * Sources the native application Mixer route accepts beside an application:
- * input devices, applications and Test Signal / Audio File / Soundboard sound.
- * Endpoint loopback, virtual and Instrument sources are not supported there.
- */
-export function supportsApplicationMixerRoute(kind: NodeKind): boolean {
-  const type = routeSourceType(kind);
-  return type === "generated" || type === "physical" || type === "application";
-}
-
-/**
- * Whether the engine accepts this kind in a linear chain before a Mixer input
- * (mirrors `is_chain_processor`). Exhaustive on purpose: a hand-kept set
- * missed Duck, so Firefox → Duck → Mixer was refused at Play (issue #123),
- * and a new kind now fails typecheck until it is classified here.
- */
-function isChainProcessor(kind: NodeKind): boolean {
-  switch (kind) {
-    case "gain":
-    case "volume":
-    case "bassTreble":
-    case "dehum":
-    case "declick":
-    case "denoise":
-    case "speechDenoise":
-    case "spectralGate":
-    case "funVoiceChanger":
-    case "firFilter":
-    case "timeShift":
-    case "mute":
-    case "meter":
-    case "parametricEq":
-    case "compressor":
-    case "gate":
-    case "limiter":
-    case "delay":
-    case "graphicEq":
-    case "pitch":
-    case "plugin":
-    case "duck":
-      return true;
-    case "physicalInput":
-    case "applicationCapture":
-    case "endpointLoopback":
-    case "physicalOutput":
-    case "virtualRenderSource":
-    case "virtualCaptureSink":
-    case "testSignal":
-    case "mixer":
-    case "recorder":
-    case "audioFile":
-    case "soundboard":
-    case "instrument":
-    case "inputSwitch":
-    case "outputSwitch":
-    case "networkSend":
-    case "networkReceive":
-      return false;
-    default: {
-      const unclassified: never = kind;
-      return unclassified;
-    }
-  }
-}
-
 /** Exclude silent sources and source-less input chains from runtime only. */
 export function pruneInactiveUpstream(session: Session): Session {
   const removed = new Set<string>();
@@ -763,37 +698,6 @@ export function unfedRouteNodes(session: Session): Session["nodes"] {
 }
 
 /**
- * The real sources of a single-Mixer route, in the engine's input order
- * (enabled Mixer connections in session order, each walked upstream through
- * processor chains), after disabled sources are pruned. Null when the route
- * has no single enabled Mixer or an input is fed ambiguously.
- */
-export function mixerRouteSources(session: Session): Session["nodes"] | null {
-  const pruned = pruneInactiveUpstream(session);
-  const mixers = pruned.nodes.filter(
-    (node) => (node.kind === "mixer" || node.kind === "inputSwitch") && node.enabled && !node.bypass,
-  );
-  if (mixers.length !== 1) return null;
-  const byId = new Map(pruned.nodes.map((node) => [node.id, node]));
-  const sources: Session["nodes"] = [];
-  for (const edge of pruned.edges.filter(
-    (candidate) => candidate.enabled && candidate.destinationNode === mixers[0].id,
-  )) {
-    let current = byId.get(edge.sourceNode);
-    for (let depth = 0; current && isChainProcessor(current.kind); depth += 1) {
-      const node: Session["nodes"][number] = current;
-      const feeds = pruned.edges.filter((candidate) => candidate.enabled && candidate.destinationNode === node.id);
-      if (feeds.length === 0) break;
-      if (feeds.length > 1 || depth >= 16) return null;
-      current = byId.get(feeds[0].sourceNode);
-    }
-    if (!current) return null;
-    sources.push(current);
-  }
-  return sources;
-}
-
-/**
  * The independent paths of a route (GRAPH-15): groups of nodes joined by
  * enabled connections, after disabled sources are pruned, in the order their
  * first node appears. Unconnected nodes belong to no path.
@@ -826,136 +730,6 @@ export function independentPaths(session: Session): Session["nodes"][] {
     .filter((members) => members.size > 0)
     .map((members) => pruned.nodes.filter((node) => members.has(node.id)))
     .sort((left, right) => pruned.nodes.indexOf(left[0]) - pruned.nodes.indexOf(right[0]));
-}
-
-/**
- * Whether Play runs this route on the multi-path worker: it has several
- * independent paths, or one path reads or writes several devices. The backend
- * resolves every device from the node's own saved endpoint.
- */
-export function needsNativePaths(session: Session): boolean {
-  // These sources have no physical capture binding, even on a single path.
-  if (session.nodes.some((node) => node.enabled && routeSourceType(node.kind) === "native")) return true;
-  // Network Send/Receive run only on the multi-path worker.
-  if (session.nodes.some((node) => node.enabled && (node.kind === "networkSend" || node.kind === "networkReceive")))
-    return true;
-  // An Output Switch is compiled only by the multi-path worker; the
-  // single-endpoint chain rejects it even with one connected output.
-  if (
-    session.nodes.some(
-      (node) =>
-        node.kind === "outputSwitch" && session.edges.some((edge) => edge.enabled && edge.destinationNode === node.id),
-    )
-  )
-    return true;
-  // A Recorder is a fan-out branch; the single-endpoint worker compiles only
-  // a linear chain and rejects it, while the multi-path worker records it.
-  if (
-    session.nodes.some(
-      (node) =>
-        node.enabled &&
-        node.kind === "recorder" &&
-        session.edges.some((edge) => edge.enabled && edge.destinationNode === node.id),
-    )
-  )
-    return true;
-  // Preserve per-node endpoint ownership when a source or branch is off.
-  const connectedDevices = session.nodes.filter((node) =>
-    session.edges.some((edge) => edge.enabled && (edge.sourceNode === node.id || edge.destinationNode === node.id)),
-  );
-  if (
-    connectedDevices.filter((node) => node.kind === "physicalInput").length > 1 ||
-    connectedDevices.filter((node) => node.kind === "physicalOutput").length > 1
-  )
-    return true;
-  // The single-endpoint worker compiles only a chain of one channel width; a
-  // connection between ports of different widths (a mono microphone into
-  // stereo headphones, a stereo source into a mono plugin) plays on the
-  // multi-path worker.
-  const channelsOf = (nodeId: string, portName: string) =>
-    session.nodes.find((node) => node.id === nodeId)?.ports.find((port) => port.name === portName)?.channels;
-  if (
-    session.edges.some(
-      (edge) =>
-        edge.enabled &&
-        channelsOf(edge.sourceNode, edge.sourcePort) !== channelsOf(edge.destinationNode, edge.destinationPort),
-    )
-  )
-    return true;
-  const paths = independentPaths(session);
-  if (paths.length > 1) return true;
-  return paths.some(
-    (nodes) =>
-      nodes.filter((node) => node.enabled && node.kind === "physicalOutput").length > 1 ||
-      nodes.filter((node) => node.enabled && node.kind === "physicalInput").length > 1 ||
-      mixesFileOrBoardWithAnotherSource(nodes),
-  );
-}
-
-/**
- * The single-endpoint chain mixes only a Test Signal with one input device. An
- * Audio File or Soundboard sharing a Mixer with any other source plays on the
- * multi-path worker, which accepts every source in every layout.
- */
-function mixesFileOrBoardWithAnotherSource(nodes: Session["nodes"]): boolean {
-  const sources = nodes.filter((node) => node.enabled && routeSourceType(node.kind) !== null);
-  return (
-    sources.length > 1 &&
-    sources.some((node) => node.kind === "audioFile" || node.kind === "soundboard" || node.kind === "instrument")
-  );
-}
-
-/**
- * A single route whose only sources are generated sound (Test Signal, Audio
- * File) ending in an Output Device. It needs no input device: the multi-path
- * worker plays its saved version without opening any microphone.
- */
-export function generatedOnlyRoute(session: Session): boolean {
-  const paths = independentPaths(session);
-  return (
-    paths.length === 1 &&
-    (() => {
-      const sources = paths[0].filter((node) => node.enabled && routeSourceType(node.kind) !== null);
-      return (
-        sources.length > 0 &&
-        sources.every((node) => routeSourceType(node.kind) === "generated" || node.kind === "instrument") &&
-        paths[0].some((node) => node.enabled && node.kind === "physicalOutput")
-      );
-    })()
-  );
-}
-
-/** Enabled device nodes of a route that have no saved endpoint yet. */
-export function unboundDeviceNodes(session: Session): Session["nodes"] {
-  return independentPaths(session)
-    .flat()
-    .filter(
-      (node) =>
-        node.enabled &&
-        (node.kind === "physicalInput" || node.kind === "physicalOutput") &&
-        typeof node.parameters.endpointId !== "string",
-    );
-}
-
-/** Enabled sources other than the given application node that keep an application route from running on Play. */
-export function mixedApplicationRouteOtherSources(session: Session, applicationNodeId: string): Session["nodes"] {
-  return session.nodes.filter(
-    (node) => node.enabled && node.id !== applicationNodeId && routeSourceType(node.kind) !== null,
-  );
-}
-
-export function applicationOnlyRouteSource(session: Session): Session["nodes"][number] | null {
-  const sources = session.nodes.filter((node) => node.enabled && routeSourceType(node.kind) !== null);
-  const [source] = sources;
-  if (sources.length !== 1 || source.kind !== "applicationCapture") return null;
-  if (
-    source.parameters.processPolicy !== "selectedInstance" ||
-    typeof source.parameters.processId !== "number" ||
-    typeof source.parameters.creationTime100ns !== "string" ||
-    typeof source.parameters.executable !== "string"
-  )
-    return null;
-  return source;
 }
 
 /** Rebinds an application-capture node to another running process, keeping the node and its connections. */
@@ -1596,17 +1370,28 @@ export function removeSinglePathDraftMixer(session: Session, mixerId: EntityId):
   ) {
     throw new Error("Mixer removal requires valid channel matrices");
   }
-  const composedMatrix = Array.from({ length: destinationPort.channels * sourcePort.channels }, (_, index) => {
-    const destinationChannel = Math.floor(index / sourcePort.channels);
-    const sourceChannel = index % sourcePort.channels;
-    let value = 0;
-    for (let mixerChannel = 0; mixerChannel < mixerInput.channels; mixerChannel += 1) {
-      value +=
-        (outgoing[0].matrix[destinationChannel * mixerOutput.channels + mixerChannel] ?? 0) *
-        (incoming[0].matrix[mixerChannel * sourcePort.channels + sourceChannel] ?? 0);
-    }
-    return value;
-  });
+  const sameMatrix = (left: readonly number[], right: readonly number[]) =>
+    left.length === right.length && left.every((value, index) => value === right[index]);
+  // Both connections still carry the plain channel map of their ports (nothing
+  // the user drew), so the route did not choose to narrow anything: a mono
+  // Mixer between two stereo tools must give back a stereo connection, not the
+  // 0.5/0.5 sum of its mono input. Matrices the user changed are composed.
+  const plainMap =
+    sameMatrix(incoming[0].matrix, defaultChannelMatrix(sourcePort.channels, mixerInput.channels)) &&
+    sameMatrix(outgoing[0].matrix, defaultChannelMatrix(mixerOutput.channels, destinationPort.channels));
+  const composedMatrix = plainMap
+    ? defaultChannelMatrix(sourcePort.channels, destinationPort.channels)
+    : Array.from({ length: destinationPort.channels * sourcePort.channels }, (_, index) => {
+        const destinationChannel = Math.floor(index / sourcePort.channels);
+        const sourceChannel = index % sourcePort.channels;
+        let value = 0;
+        for (let mixerChannel = 0; mixerChannel < mixerInput.channels; mixerChannel += 1) {
+          value +=
+            (outgoing[0].matrix[destinationChannel * mixerOutput.channels + mixerChannel] ?? 0) *
+            (incoming[0].matrix[mixerChannel * sourcePort.channels + sourceChannel] ?? 0);
+        }
+        return value;
+      });
   const reduced = removeDraftNode(session, mixerId);
   const reconnected = appendDraftConnection(
     reduced,

@@ -450,7 +450,24 @@ impl ControlPlane {
             &inactive_plugins,
         )
         .map_err(|error| {
-            ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))
+            // Explained against the session the user saved, not the pruned copy.
+            let saved = candidate
+                .map(|candidate| (*candidate).clone())
+                .or_else(|| self.get_session(session_id).ok().cloned())
+                .unwrap_or_else(|| session.clone());
+            crate::refusals::compile_refusal(
+                &saved,
+                audiorouter_engine::refusal_reason::RefusalTarget::NativePaths,
+                &audiorouter_engine::refusal_reason::RefusalFacts {
+                    plugins: Some(&plugin_stages.stages),
+                    inactive_plugins: Some(&inactive_plugins),
+                    audio_media: Some(&media),
+                },
+                error,
+                |error| {
+                    ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))
+                },
+            )
         })?;
         if let Some(handles) =
             self.reusable_source_transports(&session, source_retention(live, previous))

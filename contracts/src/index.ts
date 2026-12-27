@@ -399,15 +399,23 @@ export interface NativeMultiInputPrepareResult {
 /** Every independent path of a session, prepared from the devices stored on its nodes. */
 export interface NativePathsPrepareResult {
   sessionId: EntityId;
-  generation: number;
-  state: "configured-stopped";
-  pathCount: number;
+  /** The state of the prepared worker, or "not-prepared" when a `candidate` needs the multi-path worker. */
+  state: "configured-stopped" | "not-prepared";
+  /**
+   * The worker the backend chose for the route: "endpoint" (one microphone to one output through a straight
+   * chain) or "paths" (everything else). The choice is made in the backend, once, for the desktop, REST and MCP.
+   */
+  worker: "paths" | "endpoint";
+  /** False only for a `candidate` that cannot be previewed: save the route, then press Play. */
+  prepared: boolean;
+  generation?: number;
+  pathCount?: number;
   /** Source nodes in native input order, path by path. */
-  sourceNodeIds: EntityId[];
+  sourceNodeIds?: EntityId[];
   /** Output nodes in native output order, physical outputs first. */
-  branchNodeIds: EntityId[];
+  branchNodeIds?: EntityId[];
   /** Exact render endpoints of the physical outputs, in branch order. */
-  renderEndpointIds: string[];
+  renderEndpointIds?: string[];
 }
 
 export interface NativeBridgePrepareResult {
@@ -814,9 +822,68 @@ export interface StatusSnapshot {
   eventCursor: { backendEpoch: number; latestSequence: number };
 }
 
+/**
+ * Why AudioRouter cannot play a session (configuration review, WP5). The
+ * same codes appear in `error.data.reasons` when Play, Start or any prepare
+ * method refuses, and as `system.checkSetup` finding codes before Play.
+ * `crates/control/src/refusals_tests.rs` fails if this list and the engine's
+ * `RefusalCode::ALL` differ.
+ */
+export const REFUSAL_CODES = [
+  "nothingConnected",
+  "noOutput",
+  "unfinishedPath",
+  "skippedPath",
+  "tooManyInputs",
+  "tooManyOutputs",
+  "tooManyMixerInputs",
+  "tooManyTools",
+  "tooManyChannels",
+  "cannotLineUp",
+  "latencyTooLong",
+  "pluginNotChosen",
+  "pluginNotReady",
+  "inputOff",
+  "deviceNotChosen",
+  "unusableSource",
+  "feedbackLoop",
+  "unsupportedRoute",
+] as const;
+
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+
+/** A refusal blocks Play; a note only tells what was left out. */
+export type RefusalSeverity = "refusal" | "note";
+
+/** One reason a session cannot play, with the cards, numbers and fix. */
+export interface RefusalReason {
+  /** Stable; a client that does not know it shows `message` and `fix`. */
+  code: RefusalCode | (string & {});
+  severity: RefusalSeverity;
+  /** The cards at fault (node IDs), never empty for a card problem. */
+  nodeIds: EntityId[];
+  /** Their names, in the same order, so a client can write the sentence itself. */
+  nodeNames?: string[];
+  /** The most the engine allows, for a limit. */
+  limit?: number;
+  /** What the session has, for a limit. */
+  actual?: number;
+  /** English sentence naming the cards. */
+  message: string;
+  /** English sentence saying what to do. */
+  fix: string;
+}
+
 /** One `system.checkSetup` finding (UI-27). */
 export interface SetupFinding {
-  code: "outputFormat" | "surroundDevice" | "deviceMissing" | "feedbackLoop" | "crossSessionLoop" | "cableRate";
+  code:
+    | "outputFormat"
+    | "surroundDevice"
+    | "deviceMissing"
+    | "feedbackLoop"
+    | "crossSessionLoop"
+    | "cableRate"
+    | RefusalCode;
   /** problem: Play is refused or audio loops; warning: likely wrong; tip: optional. */
   severity: "problem" | "warning" | "tip";
   sessionId: string;
@@ -830,6 +897,12 @@ export interface SetupFinding {
   suggestedEndpointName?: string;
   /** The other session of a loop across sessions. */
   otherSessionId?: string;
+  /** Every card a refusal code names (the first is also `nodeId`). */
+  nodeIds?: EntityId[];
+  nodeNames?: string[];
+  /** The limit and the count of a limit refusal. */
+  limit?: number;
+  actual?: number;
   message: string;
   fix: string;
 }
@@ -1503,6 +1576,11 @@ export interface ApplicationErrorData {
   /** Unsigned Windows HRESULT when the failure originated in the audio API. */
   hresult?: number;
   retryAfterMs?: number;
+  /**
+   * Set when a session cannot play: every problem found, the cards to mark
+   * (also in `resourceIds`) and the fix (also in `remediation`).
+   */
+  reasons?: RefusalReason[];
 }
 
 export type JsonRpcResponse<Result = unknown> =
@@ -1979,7 +2057,7 @@ export type MethodParams = {
   "nativeEndpoints.prepare": { sessionId: EntityId; captureEndpointId: string; renderEndpointId: string };
   "nativeOutputs.prepare": { sessionId: EntityId; generation?: number; renderEndpointIds: string[] };
   "nativeMultiInputs.prepare": { sessionId: EntityId; generation?: number; sources: NativeMultiInputSourceBinding[] };
-  "nativePaths.prepare": { sessionId: EntityId; generation?: number };
+  "nativePaths.prepare": { sessionId: EntityId; generation?: number; candidate?: Session };
   "nativeBridges.prepare": { busId: EntityId; generation: number; devicePath: string; renderMappingPath: string; captureMappingPath: string; leaseMs?: number };
   "nativeBridges.detach": { busId: EntityId };
   "nativeBridges.heartbeat": undefined;

@@ -1,4 +1,4 @@
-import { openStatusView } from "./workbench";
+import { openStatusView, stereoDemoSession } from "./workbench";
 import { expect, test } from "./browser-test";
 
 for (const theme of ["dark", "light", "high-contrast"]) {
@@ -65,15 +65,33 @@ for (const theme of ["dark", "light", "high-contrast"]) {
   });
 
   test(`Play failure remains visible with a collapsed legend in ${theme}`, async ({ page }, info) => {
-    await page.addInitScript((theme) => {
-      localStorage.setItem("audiorouter.ui.theme", theme);
-    }, theme);
+    // A connected route whose cards have no device: Play refuses and says so.
+    const edge = (id: string, sourceNode: string, destinationNode: string) => ({
+      id,
+      sourceNode,
+      sourcePort: "out",
+      destinationNode,
+      destinationPort: "in",
+      enabled: true,
+      matrix: [1, 0, 0, 1],
+    });
+    const session = {
+      ...stereoDemoSession,
+      edges: [edge("mic-voice", "mic", "voice"), edge("voice-headphones", "voice", "headphones")],
+    };
+    await page.addInitScript(
+      ({ theme, session }) => {
+        localStorage.setItem("audiorouter.ui.theme", theme);
+        Object.assign(window, { __routeFixtureSession: session });
+      },
+      { theme, session },
+    );
     await page.goto("/route-harness.html");
     const canvas = page.getByLabel("Signal-flow graph");
     const before = (await canvas.boundingBox())!;
     await page.locator(".topbar").getByRole("button", { name: "Play", exact: true }).click();
     const notice = page.locator(".global-action-message");
-    await expect(notice).toContainText("No audio started.");
+    await expect(notice).toContainText("No device or application is chosen for");
     await expect(notice).toBeVisible();
     expect((await canvas.boundingBox())!.y).toBe(before.y);
     await page.screenshot({ path: info.outputPath(`${theme}-play-failure.png`) });

@@ -298,7 +298,11 @@ fn a_playback_device_is_not_a_recording_device_without_surround() {
 fn disabled_or_unconnected_nodes_are_not_judged() {
     let mut route = route("test", "gone", false, "cable-b-in");
     route.edges[0].enabled = false;
-    assert!(check_setup(&[(&route, false)], &devices()).is_empty());
+    // No device finding; the route is only unfinished.
+    assert_eq!(
+        codes(&check_setup(&[(&route, false)], &devices())),
+        ["nothingConnected"]
+    );
     route.edges[0].enabled = true;
     route.nodes[0].enabled = false;
     route.nodes[1].enabled = false;
@@ -311,7 +315,11 @@ fn bypassed_devices_do_not_produce_format_or_missing_device_findings() {
     for node in &mut route.nodes {
         node.bypass = true;
     }
-    assert!(check_setup(&[(&route, false)], &devices()).is_empty());
+    // Only the refusal Play gives for a bypassed input, no device finding.
+    assert_eq!(
+        codes(&check_setup(&[(&route, false)], &devices())),
+        ["inputOff"]
+    );
 }
 
 #[test]

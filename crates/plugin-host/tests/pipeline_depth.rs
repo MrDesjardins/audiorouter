@@ -1,28 +1,30 @@
-//! How many quanta the plugin bridge keeps in flight (review round 1, F).
+//! The plugin bridge's pipeline depth through the real worker process
+//! (review round 2, F42).
 //!
-//! The bridge hands each quantum to a worker thread and plays back the one
-//! that came back before. A quantum that finds no completed result takes a
-//! free slot (a "miss") and plays silence; nothing ever gives a slot back. So
-//! the audio leaves the stage `depth` quanta late, where `depth` is one when
-//! the worker always answers in time and one more for every miss, up to the
-//! eight slots the control plane allocates. `latency_samples` reports that
-//! live depth, which is right for telemetry and wrong as the figure to
-//! align a route by: it is zero before the first quantum and different
-//! after. The alignment figure is `alignment_latency_samples`.
+//! The bridge hands each quantum to a worker process and plays back, `depth`
+//! calls later, the one it handed over then. A late answer used to take a
+//! free slot for good, so the delay grew by a quantum per miss and never
+//! came back. Now the depth is constant, a late answer costs one quantum of
+//! silence, and the figure a route is lined up by is that depth. These tests
+//! hold whatever the timing is, because they assert what an audible output
+//! can be, not how often the worker is on time. The sample-exact schedules
+//! (thousands of quanta, injected misses, mutations) are the unit tests in
+//! `src/pipeline.rs`; the timed measurements are in `pipeline_delay.rs`.
 #![cfg(windows)]
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use audiorouter_engine::RealtimePluginProcessor;
+use audiorouter_engine::{AudioBlock, RealtimePluginProcessor};
 use audiorouter_plugin_host::{
-    PeArchitecture, PluginFormat, PluginIdentity, PluginRuntimeBridge, SupervisedWorkerProcess,
+    PeArchitecture, PipelineDepth, PluginFormat, PluginIdentity, PluginRuntimeBridge,
+    SupervisedWorkerProcess, LEARN_CALLS,
 };
 
 const QUANTUM: usize = 128;
 const SLOTS: usize = 8;
 
-fn new_bridge() -> std::sync::Arc<PluginRuntimeBridge> {
+fn new_bridge(depth: PipelineDepth) -> std::sync::Arc<PluginRuntimeBridge> {
     let identity = PluginIdentity {
         path: PathBuf::from("fixture.vst3"),
         binary_path: PathBuf::from("fixture.vst3"),
@@ -45,121 +47,183 @@ fn new_bridge() -> std::sync::Arc<PluginRuntimeBridge> {
         });
     let worker =
         SupervisedWorkerProcess::spawn(worker_path, &identity, 1, Instant::now()).expect("worker");
-    PluginRuntimeBridge::start(worker, 1, QUANTUM, SLOTS).expect("bridge")
+    PluginRuntimeBridge::start_with_pipeline(worker, 1, QUANTUM, SLOTS, depth).expect("bridge")
 }
 
-/// Runs `quanta` quanta in groups of `burst` back to back, `pause` apart, and
-/// returns the live depth (in quanta) after each group.
-fn pump(bridge: &PluginRuntimeBridge, quanta: usize, burst: usize, pause: Duration) -> Vec<u32> {
-    let mut seen = Vec::new();
-    let mut block = audiorouter_engine::AudioBlock::new(1, QUANTUM).unwrap();
-    let mut done = 0;
-    while done < quanta {
-        for _ in 0..burst {
-            block.channel_mut(0).unwrap().fill(0.25);
-            bridge.process(&mut block);
-            done += 1;
-        }
-        seen.push(bridge.latency_samples() / QUANTUM as u32);
-        std::thread::sleep(pause);
-    }
-    seen
-}
-
-#[test]
-fn the_alignment_figure_is_one_quantum_before_and_after_the_pipeline_moves() {
-    let bridge = new_bridge();
-    // Before any audio: the live read says nothing is in flight, the
-    // alignment figure counts the one quantum a bridge at rest always holds.
-    assert_eq!(bridge.latency_samples(), 0);
-    assert_eq!(bridge.alignment_latency_samples(), QUANTUM as u32);
-    // Misses (a burst the worker cannot answer within) raise the live depth,
-    // and the figure used for alignment does not follow it.
-    pump(&bridge, 64, 8, Duration::from_millis(10));
-    assert!(
-        bridge.latency_samples() >= 4 * QUANTUM as u32,
-        "a burst of eight quanta leaves the pipeline at least four deep, got {}",
-        bridge.latency_samples()
-    );
-    // What an off or bypassed plugin still holds: the same quantum, whatever
-    // latency the plugin reports for itself.
-    assert_eq!(bridge.alignment_pipeline_samples(), QUANTUM as u32);
-    assert_eq!(bridge.alignment_latency_samples(), QUANTUM as u32);
-}
-
-/// Pumps like a device callback: one quantum every 128 / 48000 s, on a spin
-/// clock (a sleep rounds to the timer tick), and returns the live depth, in
-/// quanta, every 100 quanta.
-fn pump_on_the_clock(bridge: &PluginRuntimeBridge, quanta: usize) -> Vec<u32> {
-    let period = Duration::from_secs_f64(QUANTUM as f64 / 48_000.0);
-    let start = Instant::now();
-    let mut block = audiorouter_engine::AudioBlock::new(1, QUANTUM).unwrap();
-    let mut seen = Vec::new();
-    for quantum in 0..quanta {
-        while start.elapsed() < period * quantum as u32 {
-            std::hint::spin_loop();
-        }
-        block.channel_mut(0).unwrap().fill(0.25);
+/// Calls whose input is the call's own number, with `between(call)` run
+/// before each one (a pause, a mute, a reset). Returns, per call, which input
+/// came out (1-based) or `None` for silence.
+fn pump(
+    bridge: &PluginRuntimeBridge,
+    first: usize,
+    calls: usize,
+    mut between: impl FnMut(usize),
+) -> Vec<Option<usize>> {
+    let mut block = AudioBlock::new(1, QUANTUM).unwrap();
+    let mut heard = Vec::with_capacity(calls);
+    for call in first..first + calls {
+        between(call);
+        block
+            .channel_mut(0)
+            .unwrap()
+            .fill((call + 1) as f32 / 4096.0);
         bridge.process(&mut block);
-        if quantum % 100 == 99 {
-            seen.push(bridge.latency_samples() / QUANTUM as u32);
+        let n = (block.channel(0).unwrap()[0] * 4096.0).round() as usize;
+        heard.push((n != 0).then_some(n));
+    }
+    heard
+}
+
+fn spin(duration: Duration) {
+    let until = Instant::now() + duration;
+    while Instant::now() < until {
+        std::hint::spin_loop();
+    }
+}
+
+/// Every audible output is the input handed over exactly `depth` calls
+/// before, in order, once each.
+fn assert_exactly_late(heard: &[Option<usize>], first: usize, depth: usize) {
+    let mut previous = 0;
+    for (offset, n) in heard.iter().enumerate() {
+        if let Some(n) = n {
+            let call = first + offset;
+            assert_eq!(
+                *n,
+                call + 1 - depth,
+                "call {call} played input {n}, which is not {depth} quanta back"
+            );
+            assert!(*n > previous, "call {call} replayed or reordered input {n}");
+            previous = *n;
         }
     }
-    seen
 }
 
-/// The numbers for the plan (run with `-- --nocapture`): how deep the pipeline
-/// gets when the pump runs on a device clock, when it is paced by sleeps, and
-/// when it catches up in bursts.
 #[test]
-fn how_deep_the_pipeline_gets_on_a_clock_paced_and_in_bursts() {
-    let bridge = new_bridge();
-    std::thread::sleep(Duration::from_millis(50));
-    let seen = pump_on_the_clock(&bridge, 1_500);
-    println!("DEPTH on a 2.67 ms clock, every 100 quanta: {seen:?}");
-    for (name, burst, pause_ms) in [
-        ("paced by sleeps of 3 ms", 1, 3),
-        ("bursts of 2 every 6 ms", 2, 6),
-        ("bursts of 4 every 12 ms", 4, 12),
-        ("bursts of 8 every 24 ms", 8, 24),
-    ] {
-        let bridge = new_bridge();
-        std::thread::sleep(Duration::from_millis(50));
-        let seen = pump(&bridge, 400, burst, Duration::from_millis(pause_ms));
-        println!(
-            "DEPTH {name}: first {:?} .. last {:?}, max {}",
-            &seen[..seen.len().min(8)],
-            &seen[seen.len().saturating_sub(4)..],
-            seen.iter().max().unwrap()
-        );
-        assert!(seen.iter().all(|depth| *depth as usize <= SLOTS));
-    }
+fn the_figure_a_route_is_lined_up_by_is_the_depth_from_before_the_first_quantum() {
+    let bridge = new_bridge(PipelineDepth::Fixed(4));
+    let figure = 4 * QUANTUM as u32;
+    assert_eq!(bridge.latency_samples(), figure);
+    assert_eq!(bridge.alignment_latency_samples(), figure);
+    assert_eq!(bridge.alignment_pipeline_samples(), figure);
+    // Late passes (a burst the worker cannot answer within, then a stall)
+    // change nothing about it.
+    pump(&bridge, 0, 64, |call| {
+        if call % 16 == 15 {
+            spin(Duration::from_millis(8));
+        }
+    });
+    assert_eq!(bridge.latency_samples(), figure);
+    assert_eq!(bridge.alignment_latency_samples(), figure);
+    assert_eq!(bridge.pipeline_depth_quanta(), 4);
 }
 
-#[link(name = "winmm")]
-unsafe extern "system" {
-    fn timeBeginPeriod(milliseconds: u32) -> u32;
-    fn timeEndPeriod(milliseconds: u32) -> u32;
-}
-
-/// The same clock run in a process that asked Windows for 1 ms timers, as an
-/// audio application normally has. The runtime thread parks for 100 microseconds
-/// between checks of its queue, which rounds up to the timer tick: at the
-/// default 15.6 ms a worker round trip is about six quanta, at 1 ms it is
-/// one or two.
 #[test]
-fn how_deep_the_pipeline_gets_with_one_millisecond_timers() {
-    // SAFETY: timeBeginPeriod/timeEndPeriod take a plain integer and are
-    // balanced below; they change only this process's timer resolution.
-    unsafe {
-        timeBeginPeriod(1);
+fn whatever_the_timing_an_audible_quantum_is_exactly_the_depth_late() {
+    // Passes of 1 to 4 quanta, short spins and the odd long stall, from a
+    // fixed pseudo-random sequence.
+    let bridge = new_bridge(PipelineDepth::Fixed(3));
+    std::thread::sleep(Duration::from_millis(30));
+    let mut state = 0x9e37_79b9_u64;
+    let heard = pump(&bridge, 0, 1_500, |call| {
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        if (state >> 33) % 2 == 0 {
+            // A new pass: the device delivered, so wait a little.
+            spin(Duration::from_micros(300 + (state >> 40) % 2_500));
+        }
+        if call % 400 == 399 {
+            spin(Duration::from_millis(20));
+        }
+    });
+    assert_exactly_late(&heard, 0, 3);
+    let audible = heard.iter().flatten().count();
+    assert!(
+        audible > 20,
+        "most quanta still play ({audible} of {})",
+        heard.len()
+    );
+    assert_eq!(bridge.pipeline_depth_quanta(), 3);
+    assert_eq!(bridge.latency_samples(), 3 * QUANTUM as u32);
+}
+
+#[test]
+fn bypassing_the_plugin_and_back_keeps_the_delay() {
+    let bridge = new_bridge(PipelineDepth::Fixed(2));
+    std::thread::sleep(Duration::from_millis(30));
+    let heard = pump(&bridge, 0, 900, |call| {
+        match call {
+            300 => bridge.set_processing_active(false),
+            600 => bridge.set_processing_active(true),
+            _ => {}
+        }
+        spin(Duration::from_micros(700));
+    });
+    assert_exactly_late(&heard, 0, 2);
+    assert!(heard[100..300].iter().flatten().count() > 10);
+    assert!(
+        heard[320..600].iter().flatten().count() > 10,
+        "a bypassed plugin still passes its audio through the pipeline"
+    );
+    assert!(heard[650..900].iter().flatten().count() > 10);
+}
+
+#[test]
+fn a_reset_never_lets_audio_from_before_it_out() {
+    let bridge = new_bridge(PipelineDepth::Fixed(3));
+    std::thread::sleep(Duration::from_millis(30));
+    let mut heard = pump(&bridge, 0, 300, |_| spin(Duration::from_micros(700)));
+    assert!(heard[100..].iter().flatten().count() > 10);
+    // A stream boundary: what is in flight is stale.
+    assert!(bridge.reset());
+    heard.extend(pump(&bridge, 300, 300, |_| {
+        spin(Duration::from_micros(700))
+    }));
+    // Inputs 298 to 300 were in flight; the first three calls after the reset
+    // are silent and nothing numbered below the reset is ever heard again.
+    assert!(heard[300..303].iter().all(|n| n.is_none()));
+    assert!(heard[300..].iter().flatten().all(|n| *n > 300));
+    assert_exactly_late(&heard, 0, 3);
+    assert!(heard[400..].iter().flatten().count() > 10);
+}
+
+#[test]
+fn a_learned_depth_is_frozen_after_the_first_calls() {
+    // Passes of four quanta back to back every few ms, as a 480-frame device
+    // delivers: depth one cannot work, so the bridge learns about four (a
+    // scheduling hiccup while learning may add one), and then keeps it
+    // through stalls.
+    let bridge = new_bridge(PipelineDepth::Learn);
+    std::thread::sleep(Duration::from_millis(30));
+    assert_eq!(bridge.pipeline_depth_quanta(), 1);
+    let learning = LEARN_CALLS as usize;
+    let learned = std::cell::Cell::new(0_u32);
+    let heard = pump(&bridge, 0, 800, |call| {
+        if call == learning {
+            learned.set(bridge.pipeline_depth_quanta());
+        }
+        if call % 4 == 0 {
+            spin(Duration::from_millis(4));
+        }
+        if call == 500 {
+            spin(Duration::from_millis(25));
+        }
+    });
+    let learned = learned.get();
+    assert!(learned >= 1, "learned {learned}");
+    let last = bridge.pipeline_depth_quanta();
+    assert_eq!(
+        bridge.alignment_latency_samples(),
+        last * QUANTUM as u32,
+        "the figure follows the depth"
+    );
+    // Machine load can add a late window and a quantum of depth after the
+    // learning calls (the unit tests in `src/pipeline.rs` pin when it may);
+    // when it did not, every audible output is exactly that late.
+    assert!(last >= learned);
+    if last == learned {
+        assert_exactly_late(&heard[learning..], learning, learned as usize);
     }
-    let bridge = new_bridge();
-    std::thread::sleep(Duration::from_millis(50));
-    let seen = pump_on_the_clock(&bridge, 1_500);
-    println!("DEPTH with 1 ms timers, every 100 quanta: {seen:?}");
-    // SAFETY: balances the call above.
-    unsafe {
-        timeEndPeriod(1);
-    }
+    assert!(heard[learning..].iter().flatten().count() > 20);
 }

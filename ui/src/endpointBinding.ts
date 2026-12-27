@@ -148,31 +148,6 @@ export function readEndpointBindingHint(sessionId: string): { captureEndpointId?
   }
 }
 
-/**
- * Devices for a single-device route: the endpoints chosen in the connected
- * Input and Output nodes' Properties, else the last choice made on this PC.
- * Never a default device.
- */
-export function routeEndpointBinding(
-  route: import("@audiorouter/contracts").Session,
-  sessionId: string,
-): { captureEndpointId?: string; renderEndpointId?: string } {
-  const hint = readEndpointBindingHint(sessionId);
-  const connected = (nodeId: string) =>
-    route.edges.some((edge) => edge.enabled && (edge.sourceNode === nodeId || edge.destinationNode === nodeId));
-  const bound = (kind: string) => {
-    const value = route.nodes.find(
-      (node) =>
-        node.enabled && node.kind === kind && connected(node.id) && typeof node.parameters.endpointId === "string",
-    )?.parameters.endpointId;
-    return typeof value === "string" ? value : undefined;
-  };
-  return {
-    captureEndpointId: bound("physicalInput") ?? hint.captureEndpointId,
-    renderEndpointId: bound("physicalOutput") ?? hint.renderEndpointId,
-  };
-}
-
 export function writeEndpointBindingHint(sessionId: string, captureEndpointId: string, renderEndpointId: string) {
   try {
     window.localStorage.setItem(

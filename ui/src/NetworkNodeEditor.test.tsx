@@ -3,8 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { Session } from "@audiorouter/contracts";
-import { appendDraftConnection, appendLibraryNode, needsNativePaths } from "./draft";
+import { appendLibraryNode } from "./draft";
 import { demoSession } from "./fixtures";
 import {
   generatePairingKey,
@@ -84,16 +83,6 @@ describe("network nodes in a draft", () => {
     const receive = appendLibraryNode(withSend, "networkReceive").nodes.at(-1)!;
     expect(receive.parameters).toEqual({ port: 47800, bufferMs: 40 });
     expect(receive.ports).toEqual([{ name: "out", direction: "output", channels: 2 }]);
-  });
-
-  it("always plays network routes on the multi-path worker", () => {
-    const empty: Session = { ...demoSession, nodes: [], edges: [] };
-    let session = appendLibraryNode(empty, "physicalInput");
-    session = appendLibraryNode(session, "physicalOutput");
-    const [input, output] = session.nodes;
-    session = appendDraftConnection(session, input.id, "out", output.id, "in");
-    expect(needsNativePaths(session)).toBe(false);
-    expect(needsNativePaths(appendLibraryNode(session, "networkSend"))).toBe(true);
   });
 });
 

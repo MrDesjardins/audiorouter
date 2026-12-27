@@ -66,6 +66,17 @@ pub(crate) struct SetupFinding {
     /// The other session of a loop across sessions.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub other_session_id: Option<String>,
+    /// Every card a refusal reason names (the first is `nodeId`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub node_ids: Vec<String>,
+    /// Their names, in the same order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub node_names: Vec<String>,
+    /// The limit that was passed and what the session has, for limit reasons.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual: Option<u64>,
     pub message: String,
     pub fix: String,
 }
@@ -175,24 +186,17 @@ pub(crate) fn check_setup(
     let mut findings = Vec::new();
     for &(session, running) in sessions {
         check_session_devices(session, running, devices, &mut findings);
-        if let Err(ControlError::InvalidRequest(message)) =
+        if let Err(ControlError::Refused { message, reasons }) =
             reject_endpoint_feedback(session, &returns)
         {
-            findings.push(SetupFinding {
-                code: "feedbackLoop",
-                severity: Severity::Problem,
-                session_id: session.id.as_str().to_owned(),
-                session_name: session.name.clone(),
-                node_id: None,
-                node_name: None,
-                device_id: None,
-                device_name: None,
-                suggested_endpoint_id: None,
-                suggested_endpoint_name: None,
-                other_session_id: None,
-                message,
-                fix: "Send the output to a different cable, or remove the connection that returns to the input.".into(),
-            });
+            let mut finding = refusal_finding(session, &reasons[0]);
+            finding.message = message;
+            finding.fix = "Send the output to a different cable, or remove the connection that returns to the input.".into();
+            findings.push(finding);
+        }
+        // The reasons Play would refuse the route for, from the same function.
+        for reason in crate::refusals::route_reasons(session) {
+            findings.push(refusal_finding(session, &reason));
         }
     }
     cross_session_loops(sessions, devices, &returns, &mut findings);
@@ -243,6 +247,10 @@ fn check_session_devices(
                     suggested_endpoint_id: None,
                     suggested_endpoint_name: None,
                     other_session_id: None,
+                    node_ids: Vec::new(),
+                    node_names: Vec::new(),
+                    limit: None,
+                    actual: None,
                     message,
                     fix,
                 }
@@ -477,6 +485,10 @@ fn cross_session_loops(
                 suggested_endpoint_id: None,
                 suggested_endpoint_name: None,
                 other_session_id: Some(session_b.id.as_str().to_owned()),
+                node_ids: Vec::new(),
+                node_names: Vec::new(),
+                limit: None,
+                actual: None,
                 message,
                 fix,
             });
@@ -555,6 +567,8 @@ fn cross_session_loops(
                         node_id: None, node_name: None, device_id: None, device_name: None,
                         suggested_endpoint_id: None, suggested_endpoint_name: None,
                         other_session_id: Some(sessions[cycle[(position + 1) % cycle.len()]].0.id.as_str().to_owned()),
+                        node_ids: Vec::new(),
+ node_names: Vec::new(), limit: None, actual: None,
                         message: message.clone(),
                         fix: "Stop a route in this loop, or change a return connection so these routes cannot feed back into each other.".into(),
                     });
@@ -732,3 +746,59 @@ fn setup_devices() -> Result<Vec<DeviceFacts>, ControlError> {
 #[cfg(test)]
 #[path = "setup_check_tests.rs"]
 mod tests;
+
+/// A Setup check finding for one refusal reason. The code is the reason's own,
+/// so a client that knows a reason's text shows it here too.
+fn refusal_finding(
+    session: &Session,
+    reason: &audiorouter_engine::refusal_reason::RefusalReason,
+) -> SetupFinding {
+    use audiorouter_engine::refusal_reason::RefusalCode;
+    let node = reason
+        .node_ids
+        .first()
+        .and_then(|id| session.nodes.iter().find(|node| node.id == *id));
+    SetupFinding {
+        code: reason.code.as_str(),
+        severity: match reason.code {
+            RefusalCode::SkippedPath => Severity::Tip,
+            // A session still being wired is not broken, only unfinished.
+            RefusalCode::NothingConnected => Severity::Warning,
+            RefusalCode::NoOutput
+            | RefusalCode::UnfinishedPath
+            | RefusalCode::TooManyInputs
+            | RefusalCode::TooManyOutputs
+            | RefusalCode::TooManyMixerInputs
+            | RefusalCode::TooManyTools
+            | RefusalCode::TooManyChannels
+            | RefusalCode::CannotLineUp
+            | RefusalCode::LatencyTooLong
+            | RefusalCode::PluginNotChosen
+            | RefusalCode::PluginNotReady
+            | RefusalCode::InputOff
+            | RefusalCode::DeviceNotChosen
+            | RefusalCode::UnusableSource
+            | RefusalCode::FeedbackLoop
+            | RefusalCode::UnsupportedRoute => Severity::Problem,
+        },
+        session_id: session.id.as_str().to_owned(),
+        session_name: session.name.clone(),
+        node_id: node.map(|node| node.id.as_str().to_owned()),
+        node_name: node.map(|node| node.name.clone()),
+        device_id: None,
+        device_name: None,
+        suggested_endpoint_id: None,
+        suggested_endpoint_name: None,
+        other_session_id: None,
+        node_ids: reason
+            .node_ids
+            .iter()
+            .map(|id| id.as_str().to_owned())
+            .collect(),
+        node_names: reason.node_names.clone(),
+        limit: reason.limit,
+        actual: reason.actual,
+        message: reason.message.clone(),
+        fix: reason.fix.clone(),
+    }
+}

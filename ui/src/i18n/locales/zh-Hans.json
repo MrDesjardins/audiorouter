@@ -1592,9 +1592,9 @@
       "neTitle": "端点绑定",
       "neRunning": "运行中",
       "neStopped": "已停止",
-      "neStep1": "临时预览无需保存。只有想保留路由时才需要保存。",
-      "neStep2": "请在下方选择捕获端点和渲染端点。当前适配器两者都需要，测试信号也不例外；不会自动选择任何麦克风。",
-      "neStep3": "点击“准备原生端点”，再点击“播放”预览当前路由。只有想保留这些修改时，才在“会话”中保存。",
+      "neStep1": "路由的设备在其“输入设备”和“输出设备”卡片的“属性”中选择。“播放”使用这些设备，而不是本页的选择。",
+      "neStep2": "本页用于手动试用一对捕获和渲染端点，例如检查线缆。它不会更改路由。",
+      "neStep3": "点击“准备原生端点”打开这对端点，点击“分离已停止的工作进程”释放它。“播放”会自行准备路由自己的设备。",
       "neMissingCapture": "已保存的捕获端点不可用。请主动选择替代端点。",
       "neMissingRender": "已保存的渲染端点不可用。请主动选择替代端点。",
       "neTitleVbCapture": "选择确切的活动 VB-Cable 捕获端点",
@@ -1611,7 +1611,6 @@
       "neRenderAria": "原生渲染端点",
       "neSelectRender": "选择渲染端点",
       "neNeedRenderLoopback": "添加端点回环来源前，请先选择确切的活动渲染端点。",
-      "neAddLoopback": "将回环来源添加到图",
       "nePrepare": "准备原生端点",
       "neRebind": "重新绑定确切端点",
       "neDetach": "分离已停止的工作进程",
@@ -2031,11 +2030,9 @@
       "appOtherPlayingNamed": "未启动音频。“{{name}}”正在播放。请先停止它，再按“播放”。",
       "appOtherPlaying": "未启动音频。另一个会话正在播放。请先停止它，再按“播放”。",
       "appReleasingDevices": "正在释放上一个会话的音频设备...",
-      "appChooseDevice": "请选择设备",
       "appNoAudioPickOutput": "未启动音频。请在“属性”中为输出选择扬声器或耳机，然后按“播放”。",
       "appNoAudioSaveGenerated": "未启动音频。请先保存路由，再按“播放”：包含测试信号或音频文件的路由会播放其已保存的版本，无需任何输入设备。",
       "appNoAudioSaveMulti": "未启动音频。请先保存路由，再按“播放”：包含多条路径的会话会播放其已保存的路由。",
-      "appNoAudioPickDevices": "未启动音频。请在“属性”中为 {{names}} 选择设备，保存后按“播放”。",
       "appNoAudioNoMulti": "未启动音频。此后端无法准备包含多条路径的会话。",
       "appPreparingPaths": "正在准备此会话的所有路径...",
       "appNoAudioMixerUnsupported": "未启动音频。包含应用的混音器可以组合应用、测试信号、音频文件和一个输入设备。请关闭 {{names}}，保存后按“播放”。",
@@ -2081,8 +2078,6 @@
       "appSwitchStopped": "已停止：{{names}}。请在“录音”中查看完成结果。按“播放”以启动“{{name}}”。",
       "appReconnectEdit": "编辑路由前请先重新连接 AudioRouter。",
       "appAddedSave": "已添加 {{name}}。保存即可保留。",
-      "appEndpointLoopback": "端点回环",
-      "appEndpointLoopbackFail": "无法添加端点回环。",
       "appVirtualBus": "虚拟总线",
       "appVirtualBusFail": "无法添加虚拟总线。",
       "appPassThroughAdded": "已添加 {{from}} → {{to}}。请保存后播放；向 {{input}} 播放的应用将在 {{output}} 上听到。",
@@ -4062,6 +4057,83 @@
     },
     "svgHandle": {
       "hint": "{{label}}：{{value}} {{unit}}。可拖动，或使用方向键（按住 Shift 以加大步进）。"
+    },
+    "refusals": {
+      "nothingConnected": {
+        "message": "没有连接任何内容，所以没有可播放的声音。",
+        "fix": "从输入的输出点拖到输出设备以建立路线，然后点击播放。"
+      },
+      "noOutput": {
+        "message": "{{names}} 无处可播放：此会话没有输出或录音机。",
+        "fix": "添加输出设备或录音机，并将其连接到该卡片之后，然后点击播放。"
+      },
+      "unfinishedPath": {
+        "message": "{{names}} 没有通向任何地方：它之后没有任何内容播放或录音，这条未完成的路径使会话的其余部分无法播放。",
+        "fix": "将它连接到输出设备或录音机，或断开、删除它。其余部分随后即可播放。"
+      },
+      "skippedPath": {
+        "message": "{{names}} 没有通向任何地方，因此被略过。会话的其余部分正常播放。",
+        "fix": "将它连接到输出设备或录音机，或删除它。"
+      },
+      "tooManyInputs": {
+        "message": "此会话同时播放 {{actual}} 个输入，而 AudioRouter 最多支持 {{limit}} 个。",
+        "fix": "请关闭或删除至少 {{extra}} 个不用的输入。"
+      },
+      "tooManyOutputs": {
+        "message": "此会话有 {{actual}} 个输出和录音机，而 AudioRouter 最多支持 {{limit}} 个。",
+        "fix": "请关闭或删除至少 {{extra}} 个不用的输出或录音机。"
+      },
+      "tooManyMixerInputs": {
+        "message": "{{name}} 有 {{actual}} 个输入，而混音器最多接受 {{limit}} 个。",
+        "fix": "请断开其中至少 {{extra}} 个，或先在第二个混音器中合并一部分，再把该混音器连接到这个混音器。"
+      },
+      "tooManyTools": {
+        "message": "{{name}} 的一个输入连续经过 {{actual}} 个工具，混音器之前最多可放 {{limit}} 个。",
+        "fix": "请移除不需要的工具，或在链条中间加入一个混音器。"
+      },
+      "tooManyChannels": {
+        "message": "{{name}} 有 {{actual}} 个声道，而 AudioRouter 处理单声道和立体声。",
+        "fix": "请在 Windows 声音设置中将设备设为单声道或立体声，或选择其他设备。"
+      },
+      "cannotLineUp": {
+        "message": "同一个声音经由耗时不同的路线到达 {{name}}，AudioRouter 无法将它们对齐。",
+        "fix": "混音器只从其中一条路线取音，例如只用未处理的副本或只用插件处理的副本，不要两者都用。"
+      },
+      "latencyTooLong": {
+        "message": "对齐 {{name}} 的各个输入需要 {{actual}} 毫秒的延迟，而上限是 {{limit}} 毫秒。",
+        "fix": "请移除或关闭其某个输入上延迟很长的工具（插件、变调或 FIR 滤波器）。"
+      },
+      "pluginNotChosen": {
+        "message": "{{name}} 尚未选择插件。",
+        "fix": "打开其属性并选择一个插件，或关闭该卡片。"
+      },
+      "pluginNotReady": {
+        "message": "{{name}} 的插件尚未加载。",
+        "fix": "打开其属性，检查该插件是否仍已安装，然后再次点击播放。"
+      },
+      "inputOff": {
+        "message": "{{name}} 已关闭或被旁路，因此播放无法打开它。",
+        "fix": "请将它打开，或删除该卡片，然后点击播放。"
+      },
+      "deviceNotChosen": {
+        "message": "尚未为 {{name}} 选择设备或应用程序。",
+        "fix": "打开其属性并选择一个，或关闭该卡片。"
+      },
+      "unusableSource": {
+        "message": "{{name}} 目前还不能在包含其他卡片的路线中用作输入。",
+        "fix": "请改用输入设备或应用程序输入，或删除该卡片。"
+      },
+      "feedbackLoop": {
+        "message": "{{input}} 输入到 {{output}}，而 {{output}} 的输出又回到该输入，声音会形成回路。",
+        "fix": "请选择其他输出线缆，或移除返回的连接。源音频与混音或录音的输出请使用不同的线缆。"
+      },
+      "unsupportedRoute": {
+        "message": "此路线的连接方式 AudioRouter 目前还无法播放。",
+        "fix": "请断开或关闭不需要的卡片，直到可以播放，然后逐个重新添加。设置检查会列出它能指出的问题。"
+      },
+      "summary": "{{message}} {{fix}}",
+      "summaryOneMore": "{{message}} {{fix}}（还有 1 个问题同样会阻止播放。）",
+      "summaryMore": "{{message}} {{fix}}（还有 {{count}} 个问题同样会阻止播放。）"
     },
     "backendErrors": {
       "lostBackend": "AudioRouter 目前无法连接音频引擎。请稍等几秒后重试。如果问题持续，请关闭并重新打开 AudioRouter。",
