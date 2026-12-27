@@ -82,7 +82,6 @@ import {
   isParameterOnlyChange,
   rebindApplicationCaptureNode,
   appendDraftConnection,
-  appendEndpointLoopbackNode,
   appendEqPresetNode,
   appendLibraryNode,
   appendPluginPlaceholderNode,
@@ -2583,24 +2582,6 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     setActionMessage(say("g1.appAddedSave", { name: inserted.name }));
     return inserted.id;
   };
-  const addEndpointLoopback = (endpointId: string) => {
-    if (!backend.connected) {
-      setActionMessage(say("g1.appReconnectEdit"));
-      return;
-    }
-    try {
-      const next = appendEndpointLoopbackNode(draft, endpointId);
-      const inserted = next.nodes.at(-1);
-      recordDraftChange(next);
-      if (inserted) {
-        setSelectedNodeId(inserted.id);
-        setSelectedNodeIds([inserted.id]);
-      }
-      setActionMessage(say("g1.appAddedSave", { name: inserted?.name ?? tm("g1.appEndpointLoopback") }));
-    } catch (error) {
-      setActionMessage(uiError(error, tm("g1.appEndpointLoopbackFail")));
-    }
-  };
   const addVirtualBusNode = (busId: string, direction: "renderSource" | "captureSink") => {
     if (!backend.connected) {
       setActionMessage(say("g1.appReconnectEdit"));
@@ -3592,7 +3573,6 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       sessionRunning={sessionRunning}
       startSession={startSession}
       stopSession={stopSession}
-      addEndpointLoopback={addEndpointLoopback}
       captureEndpointId={captureEndpointId}
       setCaptureEndpointId={setCaptureEndpointId}
       renderEndpointId={renderEndpointId}

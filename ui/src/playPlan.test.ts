@@ -40,3 +40,13 @@ describe("Play sends every configuration-matrix session to the backend", () => {
     expect(body).toContain("prepareNativePaths");
   });
 });
+
+describe("Endpoint Loopback (F14)", () => {
+  it("is not offered for new cards, because Play cannot yet open it", () => {
+    for (const file of ["./NativeDevicePanels.tsx", "./DeviceTroubleshooting.tsx", "./App.tsx"]) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      expect(source, file).not.toContain("neAddLoopback");
+      expect(source, file).not.toContain("appendEndpointLoopbackNode");
+    }
+  });
+});

@@ -603,10 +603,6 @@ test("the workspace plans and commits a connected multi-input processing route",
   await page.locator(".tool-card").filter({ hasText: "Application source" }).click();
   await page.getByRole("button", { name: "Add running app" }).click();
   await expect(page.getByTestId("rf__node-application-capture-1")).toBeVisible();
-  await openDeviceTroubleshooting(page);
-  await page.locator(".right-workbench").getByLabel("Native render endpoint").selectOption("render-preview");
-  await page.locator(".right-workbench").getByRole("button", { name: "Add loopback source to graph" }).click();
-  await expect(page.getByTestId("rf__node-endpoint-loopback-1")).toBeVisible();
   await page.getByRole("tab", { name: "Session" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText(/Preview planner: connect an input to an output/);
@@ -623,7 +619,6 @@ test("the workspace plans and commits a connected multi-input processing route",
   await connect("Input device 1 · out · 2ch", "Mixer 1 · in · 2ch");
   await connect("Audio file 1 · out · 2ch", "Mixer 1 · in · 2ch");
   await connect("Music.exe capture 1 · out · 2ch", "Mixer 1 · in · 2ch");
-  await connect("Endpoint loopback 1 · out · 2ch", "Mixer 1 · in · 2ch");
   await connect("Mixer 1 · out · 2ch", "Gain 1 · in · 2ch");
   await connect("Gain 1 · out · 2ch", "Advanced EQ 1 · in · 2ch");
   await connect("Advanced EQ 1 · out · 2ch", "Compressor 1 · in · 2ch");
@@ -632,7 +627,7 @@ test("the workspace plans and commits a connected multi-input processing route",
   await connect("Mute 1 · out · 2ch", "Meter 1 · in · 2ch");
   await connect("Mute 1 · out · 2ch", "Recorder 1 · in · 2ch");
   await connect("Mute 1 · out · 2ch", "Output device 1 · in · 2ch");
-  await expect(page.locator(".react-flow__edges .react-flow__edge")).toHaveCount(13);
+  await expect(page.locator(".react-flow__edges .react-flow__edge")).toHaveCount(12);
   await page.screenshot({
     path: `${process.env.TEMP}/audiorouter-designer-review/workspace-complex-route.png`,
     fullPage: false,
