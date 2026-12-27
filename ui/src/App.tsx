@@ -31,6 +31,7 @@ import {
 import type { CanvasRect, LayoutAction } from "./canvasGeometry";
 import { emptyEditOrder, nextEditKind, recordEdit, recordRestore } from "./editOrder";
 import type { Node, PluginParametersResult, Session } from "@audiorouter/contracts";
+import { nodeIssueKey, refusalMarks } from "./refusalReasons";
 import { LIBRARY_DROP_SOURCE, SessionFlowCanvas, type CanvasLayoutHistoryControls } from "./SessionFlowCanvas";
 import {
   SETTINGS_PAGE_ICONS,
@@ -2204,8 +2205,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     recordUiDiagnostic("Released the stopped audio adapter of another session");
     return backend.refreshDiagnostics();
   };
-  // Nodes the last Play refused (`nodeNotReady`), with the node's parameters
-  // at that moment: the mark stays until the node is changed or Play works.
+  // Nodes the last Play refused (`nodeNotReady`, or a reason from `refusalReasons`),
+  // with the node's state at that moment: the mark stays until the node is
+  // changed (its settings, switches or connections) or Play works.
   const [nodeIssues, setNodeIssues] = useState<{
     sessionId: string;
     issues: Record<string, { message: string; parameters: string }>;
@@ -2214,7 +2216,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   if (nodeIssues?.sessionId === draft.id)
     for (const [nodeId, issue] of Object.entries(nodeIssues.issues)) {
       const node = draft.nodes.find((candidate) => candidate.id === nodeId);
-      if (node && JSON.stringify(node.parameters) === issue.parameters) visibleNodeIssues[nodeId] = issue.message;
+      if (node && nodeIssueKey(node, draft.edges) === issue.parameters) visibleNodeIssues[nodeId] = issue.message;
     }
   const firstIssueNode = draft.nodes.find((node) => Object.hasOwn(visibleNodeIssues, node.id));
   // Messages offering a button stay until they change; the same conditions
@@ -2242,7 +2244,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     setNodeIssues({
       sessionId: draftRef.current.id,
       issues: Object.fromEntries(
-        nodes.map((node) => [node.id, { message, parameters: JSON.stringify(node.parameters) }]),
+        nodes.map((node) => [node.id, { message, parameters: nodeIssueKey(node, draftRef.current.edges) }]),
       ),
     });
   const startSession = async (): Promise<boolean> => {
@@ -2554,11 +2556,21 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         setNodeIssues({
           sessionId: draftRef.current.id,
           issues: {
-            [refused.nodeId]: { message: refused.message, parameters: JSON.stringify(refusedNode.parameters) },
+            [refused.nodeId]: {
+              message: refused.message,
+              parameters: nodeIssueKey(refusedNode, draftRef.current.edges),
+            },
           },
         });
         // Show which tool to fix: select it and open its Properties.
         selectNodeProperties(refused.nodeId);
+      }
+      // A session that cannot play: mark every card the reasons name, each
+      // with its own sentence, and open the first one.
+      const marks = refusalMarks(error, draftRef.current);
+      if (marks) {
+        setNodeIssues({ sessionId: draftRef.current.id, issues: marks.issues });
+        selectNodeProperties(marks.first);
       }
       recordUiDiagnostic("Session start failed; review the current error and backend activity.");
       return false;
