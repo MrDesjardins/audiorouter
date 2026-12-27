@@ -923,15 +923,14 @@ fn an_input_switch_delays_only_a_source_it_carries_on_both_sides() {
         .parameters
         .insert("selected".into(), serde_json::json!("b"));
     let s = source_stream(&session, "s");
-    for rule in [AlignmentRule::SharedSource] {
-        let drive = drive(&session);
-        let trace =
-            with_alignment_rule(rule, || fanout_trace(&session, &drive, true, &[])).expect("plays");
-        let o = trace.run.stream("o").unwrap().remove(0);
-        first_difference("switch output", &o, |n| at(&s, n, 0), 0..o.len()).unwrap();
-        let p = trace.run.stream("p").unwrap().remove(0);
-        first_difference("beside the source", &p, |n| 2.0 * at(&s, n, 0), 0..p.len()).unwrap();
-    }
+    let rule = AlignmentRule::SharedSource;
+    let drive = drive(&session);
+    let trace =
+        with_alignment_rule(rule, || fanout_trace(&session, &drive, true, &[])).expect("plays");
+    let o = trace.run.stream("o").unwrap().remove(0);
+    first_difference("switch output", &o, |n| at(&s, n, 0), 0..o.len()).unwrap();
+    let p = trace.run.stream("p").unwrap().remove(0);
+    first_difference("beside the source", &p, |n| 2.0 * at(&s, n, 0), 0..p.len()).unwrap();
 }
 
 /// A feed that carries nothing audible (its Mixer is off) must not make a live
@@ -951,10 +950,8 @@ fn a_silent_branch_does_not_delay_a_live_feed() {
     );
     set_flags(&mut session, "x", false, false);
     let s = source_stream(&session, "s");
-    for rule in [AlignmentRule::SharedSource] {
-        let output = run(&session, rule, &[]);
-        first_difference("live feed", &output, |n| at(&s, n, 0), 0..output.len()).unwrap();
-    }
+    let output = run(&session, AlignmentRule::SharedSource, &[]);
+    first_difference("live feed", &output, |n| at(&s, n, 0), 0..output.len()).unwrap();
 }
 
 // ---- Review round 1, C and D: a mute that comes and goes between two quanta,
