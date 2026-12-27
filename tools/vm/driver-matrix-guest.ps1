@@ -48,6 +48,8 @@
                (A->B ... O->P) or reverse (B->A ... P->O), 60 minutes;
                cont16q is the 2-minute forward trial
     cables2    set-cables 2 (restores the snapshot's count)
+    bitexactab run-cable-bitexact.ps1 A->B and B->A three times each at the
+               current cable count (2026-12-27 control: 2 cables vs 16)
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -58,7 +60,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2', 'bitexactab')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -599,23 +601,25 @@ try {
             if ($code -eq 0 -and $count -eq 16) { Assert-SixteenCables }
             Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables $count exit $code" })
         }
-        'bitexact16' {
+        { $_ -in 'bitexact16', 'bitexactab' } {
             Assert-Identity
-            Assert-SixteenCables
+            if ($Phase -eq 'bitexact16') { Assert-SixteenCables }
             $rows = @()
-            foreach ($i in 0..7) {
+            $groups = if ($Phase -eq 'bitexact16') { 0..7 } else { 0, 0, 0 }
+            foreach ($i in $groups) {
                 $first = [string][char](65 + 2 * $i); $second = [string][char](66 + 2 * $i)
                 foreach ($pair in @(@($first, $second), @($second, $first))) {
                     $r = Invoke-BundleRunner 'run-cable-bitexact.ps1' @('-Channels', '2', '-Seconds', '10', '-Render', $pair[0], '-Capture', $pair[1]) "bitexact-$($pair[0])-to-$($pair[1])" 5
                     $verdict = ([regex]::Match($r.Text, '(?m)^2 channels, float32: (PASS|FAIL)')).Groups[1].Value
                     $samples = ([regex]::Match($r.Text, '(?m)^  samples: .*$')).Value.Trim()
                     $rows += [pscustomobject]@{ Render = $pair[0]; Capture = $pair[1]; Exit = $r.Code; Verdict = $verdict; Samples = $samples; Zips = $r.Zips }
-                    Save-Json 'bitexact16.json' $rows
+                    Save-Json "$Phase-progress.json" $rows
                 }
             }
             $passed = @($rows | Where-Object { $_.Exit -eq 0 -and $_.Verdict -eq 'PASS' }).Count
-            Log "bitexact16: $passed of $($rows.Count) routes bit-exact"
-            Set-Content $marker $(if ($passed -eq 16) { 'ok' } else { "error: bitexact16 $passed of 16 passed" })
+            Log "${Phase}: $passed of $($rows.Count) routes bit-exact"
+            Save-Json "$Phase.json" $rows
+            Set-Content $marker $(if ($passed -eq $rows.Count) { 'ok' } else { "error: $Phase $passed of $($rows.Count) passed" })
         }
         { $_ -in 'iso16', 'iso16q' } {
             Assert-Identity

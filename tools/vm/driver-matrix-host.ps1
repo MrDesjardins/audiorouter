@@ -26,7 +26,11 @@ param(
     [string] $OutName = 'matrix',
     # run-stage-a.ps1 arguments for the verifier block (2026-12-02: '-FuzzSeconds 1800 -FuzzCables 16').
     [string] $VerifierExtra = '-FuzzSeconds 1800',
-    [switch] $ContinueOnError
+    [switch] $ContinueOnError,
+    # vCPUs to set after the snapshot restore, which brings back the
+    # snapshot's 4 (2026-12-27: both 16-cable trials ran on 4 and the second
+    # wedged under NEM). 0 keeps the restored count.
+    [ValidateRange(0, 8)][int] $Cpus = 0
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -72,7 +76,10 @@ function Start-AdminJob([string] $body) {
     for ($i = 1; $i -le 8; $i++) {
         $r = Invoke-Guest @('schtasks', '/run', '/tn', 'ArAdmin')
         Log "ArAdmin start try $i exit $($r.Code) $(($r.Text -replace '\s+', ' ').Trim())"
-        if ($r.Code -eq 0) { return }
+        # 2026-12-27: a start 2 s after a marker met the previous phase's task
+        # still finishing; schtasks said 'currently running' with exit 0 and
+        # dropped the start. That is not a start: wait and try again.
+        if ($r.Code -eq 0 -and $r.Text -notmatch 'currently running') { return }
         if ($i -eq 4) { $q = Invoke-Guest @('schtasks', '/query', '/tn', 'ArAdmin', '/v', '/fo', 'list'); Log ('ArAdmin state: ' + (($q.Text -split "`n" | Select-String 'Status|Last Result') -join ' | ')); $null = Invoke-Guest @('schtasks', '/end', '/tn', 'ArAdmin') }
         Start-Sleep 30
     }
@@ -136,6 +143,7 @@ try {
     if ($Skip -notmatch 'matrix') {
         Log (VB controlvm $vm poweroff); Start-Sleep 8
         Log (VB snapshot $vm restore '04-signed-in')
+        if ($Cpus -gt 0) { Log (VB modifyvm $vm --cpus $Cpus); Log ("vCPUs requested $Cpus : " + [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus=')) }
         Log (VB startvm $vm --type headless)
         if (-not (Wait-Guest 15)) { Keep-Evidence 'guest never ready' }
         else {
