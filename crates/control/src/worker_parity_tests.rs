@@ -86,28 +86,86 @@ fn answer(plane: &mut ControlPlane, method: &str, params: Value) -> Option<(i64,
         .map(|error| (i64::from(error.code), error.message))
 }
 
+/// Fake devices that list every endpoint the bound session names.
+fn fake_listing(inventory: &[EndpointInfo]) -> std::sync::Arc<crate::fake_devices::FakeDevices> {
+    let fake = crate::fake_devices::FakeDevices::new();
+    for info in inventory {
+        fake.add(info.clone(), &info.id);
+    }
+    fake
+}
+
+/// What a door did, really: the answer of the call and the worker it left
+/// attached. The workers open fake devices, so Play really prepares and starts.
+#[derive(Debug, PartialEq)]
+struct Outcome {
+    answer: Result<(), String>,
+    attached: Option<crate::device_table_tests::Attached>,
+}
+
+fn started_by_the_desktop(session: &Session, inventory: &[EndpointInfo]) -> Outcome {
+    let mut rig = crate::device_table_tests::Rig::new(fake_listing(inventory));
+    rig.plane.insert_session(session.clone()).unwrap();
+    let id = session.id.as_str();
+    let answer = rig
+        .call("nativePaths.prepare", json!({ "sessionId": id }))
+        .and_then(|_| {
+            rig.call(
+                "session.start",
+                json!({ "sessionId": id, "idempotencyKey": "start-1" }),
+            )
+        })
+        .map(|_| ());
+    Outcome {
+        answer,
+        attached: rig.attached(),
+    }
+}
+
+fn started_by_rest_and_mcp(session: &Session, inventory: &[EndpointInfo]) -> Outcome {
+    let mut rig = crate::device_table_tests::Rig::new(fake_listing(inventory));
+    rig.plane.insert_session(session.clone()).unwrap();
+    let answer = rig.play(session.id.as_str()).map(|_| ());
+    Outcome {
+        answer,
+        attached: rig.attached(),
+    }
+}
+
+/// Every matrix session is really started on fake devices through the
+/// desktop's two calls and through `sessions.play`: the answers are the same,
+/// and a session that plays is on the worker the one rule chose.
 #[test]
-fn the_desktop_rest_and_mcp_doors_give_the_same_answer_for_every_matrix_session() {
-    let mut worked = 0;
+fn the_desktop_and_sessions_play_really_start_the_chosen_worker_for_every_matrix_session() {
+    use crate::device_table_tests::Attached;
+    let (mut on_endpoint, mut on_paths) = (0, 0);
     for case in fixture_cases() {
         let (session, inventory) = bound(&case);
-        let id: EntityId = session.id.clone();
-        // The desktop calls `nativePaths.prepare`; REST and MCP call
-        // `sessions.play`, which prepares through the same handler.
-        let desktop = answer(
-            &mut plane_with(&session, inventory.clone()),
-            "nativePaths.prepare",
-            json!({ "sessionId": id }),
-        );
-        let rest_and_mcp = answer(
-            &mut plane_with(&session, inventory),
-            "sessions.play",
-            json!({ "sessionId": id, "idempotencyKey": "play-1" }),
-        );
-        assert_eq!(desktop, rest_and_mcp, "{}", case.name);
-        worked += 1;
+        let desktop = started_by_the_desktop(&session, &inventory);
+        let play = started_by_rest_and_mcp(&session, &inventory);
+        assert_eq!(desktop, play, "{}", case.name);
+        if desktop.answer.is_ok() && desktop.attached.is_some() {
+            let expected = match choose_native_worker(&session).worker {
+                NativeWorker::SingleEndpoint => {
+                    on_endpoint += 1;
+                    Attached::Endpoint
+                }
+                NativeWorker::Paths => {
+                    on_paths += 1;
+                    Attached::Paths
+                }
+            };
+            assert_eq!(desktop.attached, Some(expected), "{}", case.name);
+        }
     }
-    assert_eq!(worked, fixture_cases().len());
+    assert!(
+        on_endpoint >= 8,
+        "{on_endpoint} sessions played on the endpoint worker"
+    );
+    assert!(
+        on_paths >= 10,
+        "{on_paths} sessions played on the multi-path worker"
+    );
 }
 
 #[test]

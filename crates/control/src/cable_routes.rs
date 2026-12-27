@@ -262,10 +262,12 @@ fn cable_label(bus: &str) -> String {
 }
 
 /// `None` when the session has no enabled cable source (not a cable route).
-/// Otherwise the route's cables, or why this shape is not supported yet.
-pub(crate) fn cable_route_shape(
+/// Otherwise the route's cables, or why this shape is not supported yet, as
+/// typed reasons naming the cards (Setup check shows the same reasons).
+pub(crate) fn cable_route_check(
     session: &Session,
-) -> Option<Result<CableRouteShape, ControlError>> {
+) -> Option<Result<CableRouteShape, Vec<audiorouter_engine::refusal_reason::RefusalReason>>> {
+    use crate::refusals as reason;
     let enabled = |kind: NodeKind| {
         session
             .nodes
@@ -276,35 +278,46 @@ pub(crate) fn cable_route_shape(
     if sources.is_empty() {
         return None;
     }
-    let refuse = |reason: String| Some(Err(ControlError::InvalidRequest(reason)));
     let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink).collect();
     if sources.len() != 1 || sinks.len() != 1 {
-        return refuse(
-            "a cable route needs exactly one Cable input and one Cable output; mixing several cables is not supported yet".into(),
-        );
+        let ids = sources
+            .iter()
+            .chain(sinks.iter())
+            .map(|node| node.id.clone())
+            .collect();
+        return Some(Err(vec![reason::cable_count(session, ids)]));
     }
-    if let Some(other) = session.nodes.iter().find(|node| {
-        node.enabled
-            && !matches!(
-                node.kind,
-                NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
-            )
-            && !CABLE_ROUTE_TOOLS.contains(&node.kind)
-    }) {
-        return refuse(format!(
-            "{} cannot be used in a cable-to-cable route yet; use built-in tools only",
-            other.name
-        ));
+    let others: Vec<&Node> = session
+        .nodes
+        .iter()
+        .filter(|node| {
+            node.enabled
+                && !matches!(
+                    node.kind,
+                    NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
+                )
+                && !CABLE_ROUTE_TOOLS.contains(&node.kind)
+        })
+        .collect();
+    if !others.is_empty() {
+        return Some(Err(others
+            .iter()
+            .map(|node| reason::cable_tool(session, &node.id))
+            .collect()));
     }
     let (source, sink) = (sources[0], sinks[0]);
     let (Some(render_bus), Some(capture_bus)) = (cable_bus(source), cable_bus(sink)) else {
-        return refuse("choose the cable for each cable node in its Properties".into());
+        let unchosen = [source, sink]
+            .into_iter()
+            .filter(|node| cable_bus(node).is_none())
+            .map(|node| node.id.clone())
+            .collect();
+        return Some(Err(vec![reason::cable_not_chosen(session, unchosen)]));
     };
     if render_bus == capture_bus {
-        return refuse(format!(
-            "{} cannot feed itself; choose a different cable for the output",
-            cable_label(&render_bus)
-        ));
+        return Some(Err(vec![reason::cable_feeds_itself(
+            session, &source.id, &sink.id,
+        )]));
     }
     let channels = |node: &Node, direction| {
         node.ports
@@ -316,7 +329,15 @@ pub(crate) fn cable_route_shape(
         channels(source, PortDirection::Output),
         channels(sink, PortDirection::Input),
     ) else {
-        return refuse("each cable node needs its audio port".into());
+        return Some(Err(vec![
+            audiorouter_engine::refusal_reason::RefusalReason::new(
+                audiorouter_engine::refusal_reason::RefusalCode::UnsupportedRoute,
+                vec![source.id.clone(), sink.id.clone()],
+                "A Cable card has no audio port.".into(),
+                "Delete the Cable card and add it again.".into(),
+            )
+            .with_names(session),
+        ]));
     };
     if render_channels == CABLE_ROUTE_CHANNELS && capture_channels == CABLE_ROUTE_CHANNELS {
         return Some(Ok(CableRouteShape {
@@ -329,25 +350,36 @@ pub(crate) fn cable_route_shape(
     }
     // Multichannel: the cables are connected directly and the edge's matrix
     // maps the channels (pass-through, up- or downmix); tools are stereo.
-    if session.nodes.iter().any(|node| {
-        node.enabled
-            && !matches!(
-                node.kind,
-                NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
-            )
-    }) {
-        return refuse(format!(
-            "tools work on stereo cable routes only; connect the {}-channel and {}-channel cables directly, or set both to 2 channels",
-            render_channels, capture_channels
-        ));
+    let tools: Vec<&Node> = session
+        .nodes
+        .iter()
+        .filter(|node| {
+            node.enabled
+                && !matches!(
+                    node.kind,
+                    NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
+                )
+        })
+        .collect();
+    if !tools.is_empty() {
+        return Some(Err(tools
+            .iter()
+            .map(|node| reason::cable_stereo_only(session, &node.id))
+            .collect()));
     }
     let links: Vec<&audiorouter_domain::Edge> =
         session.edges.iter().filter(|edge| edge.enabled).collect();
     let [link] = links.as_slice() else {
-        return refuse("connect the two cables with one direct connection".into());
+        return Some(Err(vec![reason::cable_direct_link(
+            session,
+            vec![source.id.clone(), sink.id.clone()],
+        )]));
     };
     if link.source_node != source.id || link.destination_node != sink.id {
-        return refuse("connect the two cables with one direct connection".into());
+        return Some(Err(vec![reason::cable_direct_link(
+            session,
+            vec![source.id.clone(), sink.id.clone()],
+        )]));
     }
     Some(Ok(CableRouteShape {
         render_bus,
@@ -356,6 +388,13 @@ pub(crate) fn cable_route_shape(
         capture_channels,
         direct_matrix: Some(link.matrix.clone()),
     }))
+}
+
+/// [`cable_route_check`] as the error the control plane returns.
+pub(crate) fn cable_route_shape(
+    session: &Session,
+) -> Option<Result<CableRouteShape, ControlError>> {
+    cable_route_check(session).map(|result| result.map_err(crate::refusals::refused))
 }
 
 #[cfg(windows)]
@@ -528,6 +567,9 @@ impl ControlPlane {
         Ok(json!({
             "sessionId": session_id,
             "generation": generation,
+            "state": "configured-stopped",
+            "worker": "cable",
+            "prepared": true,
             "adapter": "cable-route",
             "renderBus": shape.render_bus,
             "captureBus": shape.capture_bus,
@@ -1137,7 +1179,7 @@ mod tests {
 
     fn reason(session: &Session) -> String {
         match cable_route_shape(session) {
-            Some(Err(ControlError::InvalidRequest(reason))) => reason,
+            Some(Err(ControlError::Refused { message, .. })) => message,
             other => panic!("expected a refusal, got {other:?}"),
         }
     }
@@ -1328,7 +1370,7 @@ mod tests {
             a(),
             cable("out", NodeKind::VirtualCaptureSink, "cable-a", 2)
         ]))
-        .contains("Cable A cannot feed itself"));
+        .contains("use the same cable"));
         assert!(reason(&session(vec![
             a(),
             cable("out", NodeKind::VirtualCaptureSink, "cable-q", 2)
@@ -1345,7 +1387,7 @@ mod tests {
             b(),
             tool(NodeKind::Compressor)
         ]))
-        .contains("tools work on stereo cable routes only"));
+        .contains("works on stereo cable routes only"));
     }
 
     fn link(matrix: Vec<f32>) -> audiorouter_domain::Edge {

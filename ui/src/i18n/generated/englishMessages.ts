@@ -2041,7 +2041,7 @@ export const ENGLISH_MESSAGES = {
     "appReleasingDevices": "Releasing the audio devices of the previous session...",
     "appNoAudioPickOutput": "No audio started. Choose the speaker or headphones for your output in Properties, then press Play.",
     "appNoAudioSaveGenerated": "No audio started. Save the route, then press Play: a Test Signal or Audio File route plays its saved version, without any input device.",
-    "appNoAudioSaveMulti": "No audio started. Save the route, then press Play: a session with several paths plays its saved route.",
+    "appNoAudioSaveMulti": "No audio started. This route can only play once it is saved. Save the route, then press Play.",
     "appNoAudioNoMulti": "No audio started. This backend cannot prepare a session with several paths.",
     "appPreparingPaths": "Preparing every path of this session...",
     "appNoAudioMixerUnsupported": "No audio started. A Mixer that includes an application can combine applications, Test Signals, audio files, and one input device. Turn off {{names}}, save, then press Play.",
@@ -4142,6 +4142,42 @@ export const ENGLISH_MESSAGES = {
     "unsupportedRoute": {
       "message": "This route is wired in a way AudioRouter cannot play yet.",
       "fix": "Disconnect or turn off the cards you do not need until Play works, then add them back one at a time. Setup check lists the problems it can name."
+    },
+    "applicationNotRunning": {
+      "message": "{{name}} captures an application that is not running.",
+      "fix": "Start the application, then press Play."
+    },
+    "applicationSeveralCopies": {
+      "message": "More than one copy of the application for {{name}} is running.",
+      "fix": "Open its Properties and choose which one."
+    },
+    "deviceNotConnected": {
+      "message": "The device chosen for {{name}} is not connected.",
+      "fix": "Plug it in, or choose another device in its Properties."
+    },
+    "cableCount": {
+      "message": "A cable route needs exactly one Cable input and one Cable output.",
+      "fix": "Keep one of each and remove the other Cable cards, then press Play."
+    },
+    "cableTool": {
+      "message": "{{name}} cannot be used in a cable-to-cable route yet.",
+      "fix": "Remove it, or use only built-in tools between the cables."
+    },
+    "cableNotChosen": {
+      "message": "No cable is chosen for {{names}}.",
+      "fix": "Open its Properties and choose the cable."
+    },
+    "cableFeedsItself": {
+      "message": "{{input}} and {{output}} use the same cable, so the audio would loop.",
+      "fix": "Choose a different cable for the output."
+    },
+    "cableStereoOnly": {
+      "message": "{{name}} works on stereo cable routes only.",
+      "fix": "Connect the two cables directly, or set both to 2 channels."
+    },
+    "cableDirectLink": {
+      "message": "The cables of this multichannel route must be joined by one direct connection.",
+      "fix": "Connect the Cable input to the Cable output with one connection, then press Play."
     },
     "summary": "{{message}} {{fix}}",
     "summaryOneMore": "{{message}} {{fix}} (1 more problem also stops it from playing.)",

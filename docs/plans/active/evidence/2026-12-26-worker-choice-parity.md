@@ -130,3 +130,62 @@ checked on the base).
   live-controls, slow-lifecycle, ui-round-20-fixes, unfed-processors); fixed. Second run:
   shards 2, 3, 4 clean; shard 1 had one failure, `contrast-states` high-contrast hover (150 s
   timeout, browser closed); it passes alone in 45 s. Not compared with base `99a09a74e`.
+
+## Defect list from the independent review (2026-12-27)
+
+Items 3, 9 and 10 belong to WP4c (`refusal_reason.rs`) and are not done here. Item 2 is stopped
+for a decision (below). Everything else is committed on `fix/cfgrev-wp3`, each with a test that
+failed first.
+
+- **1 Cable to Cable no longer stopped at Play.** `nativePaths.prepare` for a cable route now
+  answers `{ state: "configured-stopped", worker: "cable", prepared: true }`; contract and output
+  schema list `worker: "cable"`. An unsaved edit that is a cable route answers
+  `prepared: false, worker: "cable"` (Save first). The candidate is judged, not the saved route.
+  The session's own stopped worker is released before the cable route prepares
+  (`a_cable_route_replaces_the_stopped_worker_the_same_session_left_attached`).
+- **4, 6 Every card without a device, at once, by its name in the route being judged**, in both
+  worker shapes (`missing_device_reasons`).
+- **5 Play after another session was stopped.** A stopped session's worker, and its cable
+  preparation, are released; the refusal now exists only while that session plays ("Another
+  session is playing: <name>. Stop it first, then press Play.") or its recorder is still finishing
+  ("Another session is still saving its recording: <name>. ..."). Both checked before anything is
+  detached. WP6's tests that pinned "already attached" now pin the new sentences.
+- **7 Typed, translated reasons** (en, fr, zh-Hans): `applicationNotRunning`,
+  `applicationSeveralCopies`, `deviceNotConnected`, and one code per cable shape error
+  (`cableCount`, `cableTool`, `cableNotChosen`, `cableFeedsItself`, `cableStereoOnly`,
+  `cableDirectLink`). Setup check and Play take them from the same `cable_route_check`, so they
+  name the same cards with the same sentence
+  (`every_cable_route_refusal_is_typed_and_setup_check_says_the_same`).
+- **8** "(1 more problem also stops it from playing.)".
+- **11 Marks.** A refusal now replaces the earlier marks, so one that names no card clears them. A
+  reason about the whole route (too many inputs, a loop, a Mixer over its limit, ...) keeps its
+  mark only until anything in the route changes, because the fix is on another card.
+- **12** "No audio started. This route can only play once it is saved. Save the route, then press
+  Play." for every route Play cannot preview (one-path routes included), in all three languages.
+- **13 Harness and tests.** `routeHarnessWorker.ts` copies the worker rule and is checked against
+  `workerChoice.fixture.json`, which `worker_choice.rs` writes for every matrix session (cable,
+  paths or endpoint). The harness answers not-prepared, cable and all missing cards like the
+  backend. The three-door test (two callers of one function on failing opens) is replaced by a test
+  that really prepares and starts every matrix session on fake devices through the desktop's calls
+  and through `sessions.play`, and by one that starts a candidate, a second session, a cable route
+  and Play after Stop. Every `nativePaths.prepare` answer inside the control crate's tests is
+  checked against its output schema (`dispatch_native_paths_prepare` asserts it under `cfg(test)`).
+
+### Item 2 (recovery for the simple route) is not switched
+
+The decision asked for saved sessions to use the multi-path worker from every door, and to stop and
+report the numbers first if that worker is slower or loses a feature. It adds delay, so nothing was
+switched. From the code (no device clock exists in the fakes, so nothing was measured):
+
+- Endpoint worker: one capture packet goes through the graph straight to the render buffer.
+  No cushion in AudioRouter; the delay is the two device buffers.
+- Multi-path worker: the output pump holds `RENDER_JITTER_CUSHION_FRAMES = 480` (10 ms at 48 kHz),
+  grows it by 240 frames (5 ms) for each underrun up to 1920 (40 ms), trims backlog above 960 frames
+  (20 ms) over the cushion, and lets it decay after about five quiet minutes. The 2026-11-11 latency
+  repair measured simulated queues up to 28 ms, with cushions settling at 15-20 ms.
+- So the switch adds about 10 ms in the steady state, 15-28 ms typically, up to 40 ms after
+  underruns. Automatic recovery (`arm_device_loss_recovery`, `sleep_route_recovery`) exists only for
+  the multi-path worker; the endpoint route is stopped by `session_stop` when its device goes.
+
+Awaiting a decision: accept the added delay for saved simple routes, or give the endpoint worker
+its own recovery.

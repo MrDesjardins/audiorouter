@@ -2032,7 +2032,7 @@
       "appReleasingDevices": "正在释放上一个会话的音频设备...",
       "appNoAudioPickOutput": "未启动音频。请在“属性”中为输出选择扬声器或耳机，然后按“播放”。",
       "appNoAudioSaveGenerated": "未启动音频。请先保存路由，再按“播放”：包含测试信号或音频文件的路由会播放其已保存的版本，无需任何输入设备。",
-      "appNoAudioSaveMulti": "未启动音频。请先保存路由，再按“播放”：包含多条路径的会话会播放其已保存的路由。",
+      "appNoAudioSaveMulti": "未启动音频。这条路由保存后才能播放。请先保存路由，再按“播放”。",
       "appNoAudioNoMulti": "未启动音频。此后端无法准备包含多条路径的会话。",
       "appPreparingPaths": "正在准备此会话的所有路径...",
       "appNoAudioMixerUnsupported": "未启动音频。包含应用的混音器可以组合应用、测试信号、音频文件和一个输入设备。请关闭 {{names}}，保存后按“播放”。",
@@ -4130,6 +4130,42 @@
       "unsupportedRoute": {
         "message": "此路线的连接方式 AudioRouter 目前还无法播放。",
         "fix": "请断开或关闭不需要的卡片，直到可以播放，然后逐个重新添加。设置检查会列出它能指出的问题。"
+      },
+      "applicationNotRunning": {
+        "message": "{{name}} 要捕获的应用程序没有在运行。",
+        "fix": "请先启动该应用程序，然后按播放。"
+      },
+      "applicationSeveralCopies": {
+        "message": "{{name}} 对应的应用程序正在运行多个副本。",
+        "fix": "请打开其属性，选择其中一个。"
+      },
+      "deviceNotConnected": {
+        "message": "为 {{name}} 选择的设备未连接。",
+        "fix": "请接上该设备，或在其属性中选择其他设备。"
+      },
+      "cableCount": {
+        "message": "线缆路由需要恰好一个线缆输入和一个线缆输出。",
+        "fix": "请各保留一个并移除其他线缆卡片，然后按播放。"
+      },
+      "cableTool": {
+        "message": "{{name}} 暂时不能用在线缆到线缆的路由中。",
+        "fix": "请移除它，或在两条线缆之间只使用内置工具。"
+      },
+      "cableNotChosen": {
+        "message": "尚未为 {{names}} 选择线缆。",
+        "fix": "请打开其属性并选择线缆。"
+      },
+      "cableFeedsItself": {
+        "message": "{{input}} 与 {{output}} 使用同一条线缆，声音会形成回路。",
+        "fix": "请为输出选择另一条线缆。"
+      },
+      "cableStereoOnly": {
+        "message": "{{name}} 只能用在立体声线缆路由中。",
+        "fix": "请将两条线缆直接连接，或都设为 2 声道。"
+      },
+      "cableDirectLink": {
+        "message": "这条多声道路由的两条线缆必须用一个直接连接相连。",
+        "fix": "请用一个连接把线缆输入连到线缆输出，然后按播放。"
       },
       "summary": "{{message}} {{fix}}",
       "summaryOneMore": "{{message}} {{fix}}（还有 1 个问题同样会阻止播放。）",

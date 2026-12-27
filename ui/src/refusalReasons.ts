@@ -35,6 +35,21 @@ export const REFUSAL_TEXT: Record<RefusalCode, { message: MessageKey; fix: Messa
   unusableSource: { message: "refusals.unusableSource.message", fix: "refusals.unusableSource.fix" },
   feedbackLoop: { message: "refusals.feedbackLoop.message", fix: "refusals.feedbackLoop.fix" },
   unsupportedRoute: { message: "refusals.unsupportedRoute.message", fix: "refusals.unsupportedRoute.fix" },
+  applicationNotRunning: {
+    message: "refusals.applicationNotRunning.message",
+    fix: "refusals.applicationNotRunning.fix",
+  },
+  applicationSeveralCopies: {
+    message: "refusals.applicationSeveralCopies.message",
+    fix: "refusals.applicationSeveralCopies.fix",
+  },
+  deviceNotConnected: { message: "refusals.deviceNotConnected.message", fix: "refusals.deviceNotConnected.fix" },
+  cableCount: { message: "refusals.cableCount.message", fix: "refusals.cableCount.fix" },
+  cableTool: { message: "refusals.cableTool.message", fix: "refusals.cableTool.fix" },
+  cableNotChosen: { message: "refusals.cableNotChosen.message", fix: "refusals.cableNotChosen.fix" },
+  cableFeedsItself: { message: "refusals.cableFeedsItself.message", fix: "refusals.cableFeedsItself.fix" },
+  cableStereoOnly: { message: "refusals.cableStereoOnly.message", fix: "refusals.cableStereoOnly.fix" },
+  cableDirectLink: { message: "refusals.cableDirectLink.message", fix: "refusals.cableDirectLink.fix" },
 };
 
 /** What a sentence needs from a reason or a Setup check finding. */
@@ -152,6 +167,56 @@ export function nodeIssueKey(node: Node, edges: readonly Edge[]): string {
 }
 
 /**
+ * Reasons that depend on the whole route, not on the card they mark: deleting
+ * an input elsewhere fixes "too many inputs" and cutting the return wire fixes
+ * a loop without touching the marked card. Their marks stay until anything in
+ * the route changes. Every other reason is about the card itself and stays
+ * until the card is changed.
+ */
+const ROUTE_WIDE_CODES: ReadonlySet<string> = new Set<RefusalCode>([
+  "tooManyInputs",
+  "tooManyOutputs",
+  "tooManyMixerInputs",
+  "tooManyTools",
+  "cannotLineUp",
+  "latencyTooLong",
+  "feedbackLoop",
+  "unsupportedRoute",
+  "cableCount",
+  "cableFeedsItself",
+  "cableStereoOnly",
+  "cableDirectLink",
+]);
+
+/** A mark on a card: its sentence and what the card or route looked like. */
+export interface NodeIssue {
+  message: string;
+  /** The card's key, or the whole route's when `scope` is `route`. */
+  parameters: string;
+  scope?: "route";
+}
+
+/** Everything in a route that decides whether it plays: all cards and wires. */
+export function routeIssueKey(session: Pick<Session, "nodes" | "edges">): string {
+  return JSON.stringify([
+    session.nodes.map((node) => [node.id, node.kind, node.parameters, node.enabled, node.bypass]),
+    session.edges.map((edge) => [
+      edge.id,
+      edge.sourceNode,
+      edge.sourcePort,
+      edge.destinationNode,
+      edge.destinationPort,
+      edge.enabled,
+    ]),
+  ]);
+}
+
+/** Whether a mark still describes `node` in `session`: nothing it depends on changed. */
+export function issueApplies(issue: NodeIssue, node: Node, session: Pick<Session, "nodes" | "edges">): boolean {
+  return issue.parameters === (issue.scope === "route" ? routeIssueKey(session) : nodeIssueKey(node, session.edges));
+}
+
+/**
  * The cards to mark after a refused Play, each with the sentence of the first
  * reason that names it, and the card to open. `null` when the error carries
  * no reason that names a card of this session.
@@ -159,17 +224,19 @@ export function nodeIssueKey(node: Node, edges: readonly Edge[]): string {
 export function refusalMarks(
   error: unknown,
   session: Pick<Session, "nodes" | "edges">,
-): { issues: Record<string, { message: string; parameters: string }>; first: string } | null {
+): { issues: Record<string, NodeIssue>; first: string } | null {
   const resolveName = (id: string) => session.nodes.find((node) => node.id === id)?.name;
-  const issues: Record<string, { message: string; parameters: string }> = {};
+  const issues: Record<string, NodeIssue> = {};
   let first: string | null = null;
   for (const reason of refusalReasons(error).filter(stopsPlay)) {
     for (const id of reason.nodeIds) {
       const node = session.nodes.find((candidate) => candidate.id === id);
       if (!node || Object.hasOwn(issues, id)) continue;
+      const wide = ROUTE_WIDE_CODES.has(reason.code);
       issues[id] = {
         message: describeRefusal(reason, resolveName).message,
-        parameters: nodeIssueKey(node, session.edges),
+        parameters: wide ? routeIssueKey(session) : nodeIssueKey(node, session.edges),
+        ...(wide ? { scope: "route" as const } : {}),
       };
       first ??= id;
     }

@@ -2056,7 +2056,7 @@
       "appReleasingDevices": "Libération des périphériques audio de la session précédente...",
       "appNoAudioPickOutput": "Aucun audio démarré. Choisissez les haut-parleurs ou le casque pour votre sortie dans Propriétés, puis appuyez sur Lecture.",
       "appNoAudioSaveGenerated": "Aucun audio démarré. Enregistrez la route, puis appuyez sur Lecture : une route avec Signal de test ou Fichier audio joue sa version enregistrée, sans périphérique d’entrée.",
-      "appNoAudioSaveMulti": "Aucun audio démarré. Enregistrez la route, puis appuyez sur Lecture : une session à plusieurs chemins joue sa route enregistrée.",
+      "appNoAudioSaveMulti": "Aucun audio démarré. Cette route ne peut jouer qu’une fois enregistrée. Enregistrez la route, puis appuyez sur Lecture.",
       "appNoAudioNoMulti": "Aucun audio démarré. Ce backend ne peut pas préparer une session à plusieurs chemins.",
       "appPreparingPaths": "Préparation de tous les chemins de cette session...",
       "appNoAudioMixerUnsupported": "Aucun audio démarré. Un mélangeur incluant une application peut combiner des applications, des signaux de test, des fichiers audio et un périphérique d’entrée. Désactivez {{names}}, enregistrez, puis appuyez sur Lecture.",
@@ -4160,6 +4160,42 @@
       "unsupportedRoute": {
         "message": "Cette route est câblée d’une façon que AudioRouter ne sait pas encore lire.",
         "fix": "Déconnectez ou désactivez les cartes dont vous n’avez pas besoin jusqu’à ce que la lecture fonctionne, puis ajoutez-les une à une. La vérification de la configuration liste les problèmes qu’elle sait nommer."
+      },
+      "applicationNotRunning": {
+        "message": "{{name}} capture une application qui n’est pas en cours d’exécution.",
+        "fix": "Lancez l’application, puis appuyez sur Lecture."
+      },
+      "applicationSeveralCopies": {
+        "message": "Plusieurs copies de l’application de {{name}} sont en cours d’exécution.",
+        "fix": "Ouvrez ses propriétés et choisissez laquelle."
+      },
+      "deviceNotConnected": {
+        "message": "Le périphérique choisi pour {{name}} n’est pas connecté.",
+        "fix": "Branchez-le, ou choisissez un autre périphérique dans ses propriétés."
+      },
+      "cableCount": {
+        "message": "Une route par câbles demande exactement une entrée Câble et une sortie Câble.",
+        "fix": "Gardez-en une de chaque et retirez les autres cartes Câble, puis appuyez sur Lecture."
+      },
+      "cableTool": {
+        "message": "{{name}} ne peut pas encore servir dans une route de câble à câble.",
+        "fix": "Retirez-le, ou n’utilisez que des outils intégrés entre les câbles."
+      },
+      "cableNotChosen": {
+        "message": "Aucun câble n’est choisi pour {{names}}.",
+        "fix": "Ouvrez ses propriétés et choisissez le câble."
+      },
+      "cableFeedsItself": {
+        "message": "{{input}} et {{output}} utilisent le même câble : le son bouclerait.",
+        "fix": "Choisissez un autre câble pour la sortie."
+      },
+      "cableStereoOnly": {
+        "message": "{{name}} ne fonctionne que sur les routes de câbles stéréo.",
+        "fix": "Reliez directement les deux câbles, ou réglez-les tous deux sur 2 canaux."
+      },
+      "cableDirectLink": {
+        "message": "Les câbles de cette route multicanal doivent être reliés par une seule connexion directe.",
+        "fix": "Reliez l’entrée Câble à la sortie Câble par une seule connexion, puis appuyez sur Lecture."
       },
       "summary": "{{message}} {{fix}}",
       "summaryOneMore": "{{message}} {{fix}} (1 autre problème empêche aussi la lecture.)",

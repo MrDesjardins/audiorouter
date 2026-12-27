@@ -1,0 +1,233 @@
+{
+  "cases": [
+    {
+      "name": "gap F2: the same input reaches one Mixer twice (dry and through a tool)",
+      "worker": "endpoint"
+    },
+    {
+      "name": "gap F3: the raw input also goes to a second output while a processed copy feeds a Mixer",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F4: a second output taken from the middle of a chain before a Mixer",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F5: a tool whose audio goes nowhere beside a route that plays",
+      "worker": "endpoint"
+    },
+    {
+      "name": "gap F6: an unfinished path (input into a Mixer with no output) stops a complete one",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F7: the only Mixer or Input Switch is off or bypassed (GRAPH-05: silence)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F8: an output or Recorder is bypassed (an off one is accepted)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F9: the only connected input is off, beside an input nothing is connected to",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F10: one input into both sides of an Input Switch (A/B of one source)",
+      "worker": "endpoint"
+    },
+    {
+      "name": "gap F11: more than 8 outputs, 8 inputs, 8 Mixer inputs or 16 tools in a chain (NFR-12)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F18: two or more Mixers or switches, and every output off (one Mixer plays silence)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F19: a Recorder with something after it (record and pass the audio on)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F21: nothing can sound, and a Mixer nothing feeds leads to an output (should be silence)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F23: a generated sound (Test Signal, file, Soundboard, instrument) straight into a mono plugin card, with no Mixer first",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F27: an Output Switch with nothing connected to either side, beside a route that plays",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F28: an Output Switch in front of a Mixer's input (input, Output Switch, Mixer, output)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F34: a mono Output Switch that nothing feeds, in a session where nothing can sound: it starts, then every block fails (ShapeMismatch), whatever it feeds (its silent stand-in is stereo)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F36: a Mixer input chain of tools of two widths (mono Gain, then a stereo Gain) with a tool that is off, or a Recorder that is off, hanging from one of them: refused, while the same chain without the off branch plays (the off branch stops `harmonize_chain_widths` joining the run, lib.rs ~8541 and ~8549 count its edge, then `compile_path_entry` ~8173 refuses the entry matrix)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F37: with one Mixer or none, two Plugin cards of different widths in one run of tools (a stereo card then a mono one, even through a Gain, off or bypassed): refused; a tap between them, or two Mixers, and it plays (`harmonize_chain_widths` lib.rs ~8561 sizes the run by its first plugin; the other card's worker no longer fits)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap F32: an Output Switch narrower than the Mixer it feeds, on a route that compiles (a Recorder in front of the switch, or a source shared with another Mixer feed): the route starts, then every block fails (ShapeMismatch)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap I1: the only path has an input and nothing to receive it",
+      "worker": "paths"
+    },
+    {
+      "name": "gap I2: no connection exists, so there is no route",
+      "worker": "paths"
+    },
+    {
+      "name": "bound devices",
+      "worker": "endpoint"
+    },
+    {
+      "name": "same input device on two nodes",
+      "worker": "paths"
+    },
+    {
+      "name": "same output device on two nodes",
+      "worker": "paths"
+    },
+    {
+      "name": "application with process ID and start time",
+      "worker": "paths"
+    },
+    {
+      "name": "two applications by name in a Mixer",
+      "worker": "paths"
+    },
+    {
+      "name": "application and microphone in a Mixer",
+      "worker": "paths"
+    },
+    {
+      "name": "application in connected Mixers",
+      "worker": "paths"
+    },
+    {
+      "name": "endpoint loopback",
+      "worker": "paths"
+    },
+    {
+      "name": "network receive to network send with a pairing key",
+      "worker": "paths"
+    },
+    {
+      "name": "cable to cable",
+      "worker": "cable"
+    },
+    {
+      "name": "one Mixer input disabled",
+      "worker": "paths"
+    },
+    {
+      "name": "every connection disabled",
+      "worker": "paths"
+    },
+    {
+      "name": "the connection to the output disabled",
+      "worker": "paths"
+    },
+    {
+      "name": "mono input to mono output",
+      "worker": "endpoint"
+    },
+    {
+      "name": "mono input to stereo output",
+      "worker": "paths"
+    },
+    {
+      "name": "stereo input to mono output",
+      "worker": "paths"
+    },
+    {
+      "name": "a mono tool between stereo devices (F24)",
+      "worker": "paths"
+    },
+    {
+      "name": "chain: a tool",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: a Mixer",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: an Input Switch fed on side a",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: an Input Switch fed on side a, side b selected",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: a bypassed tool",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: the input off",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: PhysicalInput / alone / on",
+      "worker": "endpoint"
+    },
+    {
+      "name": "kind: ApplicationCapture / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: EndpointLoopback / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: PhysicalOutput / alone / on",
+      "worker": "endpoint"
+    },
+    {
+      "name": "kind: VirtualRenderSource / alone / on",
+      "worker": "cable"
+    },
+    {
+      "name": "kind: VirtualCaptureSink / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: TestSignal / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: AudioFile / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: NetworkSend / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: NetworkReceive / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: Soundboard / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: Instrument / alone / on",
+      "worker": "paths"
+    }
+  ],
+  "source": "crates/control/src/worker_choice.rs (tests::write_the_ui_worker_fixture); do not edit by hand"
+}

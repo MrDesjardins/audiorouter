@@ -641,6 +641,26 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
+        let answer = self.prepare_native_paths_answer(params)?;
+        // Every answer any test receives must satisfy the published schema:
+        // the desktop reads `prepared` and `worker` from it, and a cable
+        // route once answered without them.
+        #[cfg(test)]
+        if let Err(mismatch) = crate::prepare_answer_tests::conforms(
+            &answer,
+            &crate::api_output_schema::method_output_schema("nativePaths.prepare"),
+            "result",
+        ) {
+            panic!("nativePaths.prepare answered {answer} against its schema: {mismatch}");
+        }
+        Ok(answer)
+    }
+
+    #[cfg(windows)]
+    fn prepare_native_paths_answer(
+        &mut self,
+        params: Option<Value>,
+    ) -> Result<Value, ControlError> {
         let params =
             params.ok_or_else(|| ControlError::InvalidRequest("sessionId is required".into()))?;
         let session_id = params
@@ -652,42 +672,9 @@ impl ControlPlane {
         let generation = self.requested_or_next_generation(&params, &session_id)?;
         let session = audiorouter_engine::prune_inactive_upstream(self.get_session(&session_id)?)
             .into_owned();
-        // A cable-to-cable route needs no endpoint: its leases open at start.
-        // Any earlier cable preparation is replaced by this one.
-        if self.cable_route_session() == Some(&session_id) && !self.cable_route_running() {
-            self.cable_route_prepared = None;
-        }
-        if let Some(shape) = cable_route_shape(&session) {
-            return self.prepare_cable_route(&session_id, generation, &shape?);
-        }
-        let endpoints = self.active_endpoint_inventory()?;
-        // A device the node has not chosen, or that is unplugged, is reported
-        // against that node, so the desktop marks it and REST/MCP name it.
-        let endpoint_for = |node: &audiorouter_domain::Node, direction| {
-            let endpoint_id = node
-                .parameters
-                .get("endpointId")
-                .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    crate::refusals::refused(vec![crate::refusals::device_not_chosen(
-                        &session, &node.id,
-                    )])
-                })?;
-            endpoints
-                .iter()
-                .find(|endpoint| endpoint.id == endpoint_id && endpoint.direction == direction)
-                .ok_or_else(|| ControlError::NodeNotReady {
-                    node_id: node.id.as_str().to_owned(),
-                    message: format!(
-                        "the device chosen for {} is not connected; choose it again in its Properties",
-                        node.name
-                    ),
-                })
-        };
-        // The one rule for which worker plays a session; the desktop, REST and
-        // MCP all arrive here. An unsaved edit (`candidate`) can only be
-        // previewed on the endpoint worker: for any other shape nothing is
-        // prepared and the caller is told to save the route first.
+        // The route to judge: the unsaved edit the desktop is about to preview
+        // (`candidate`), or the saved session. The shape, the worker and the
+        // cards named in a refusal all come from this one session.
         let saved = self.get_session(&session_id)?.clone();
         let candidate = match params.get("candidate") {
             None | Some(Value::Null) => None,
@@ -705,6 +692,53 @@ impl ControlPlane {
             }
         };
         let target = candidate.as_ref().unwrap_or(&saved);
+        // A cable-to-cable route needs no endpoint: its leases open at start.
+        // Any earlier cable preparation is replaced by this one. Only a saved
+        // route is prepared: a cable route cannot play an unsaved edit.
+        if self.cable_route_session() == Some(&session_id) && !self.cable_route_running() {
+            self.cable_route_prepared = None;
+        }
+        if let Some(shape) = cable_route_shape(&audiorouter_engine::prune_inactive_upstream(target))
+        {
+            let shape = shape?;
+            if candidate.is_some() {
+                return Ok(json!({
+                    "sessionId": session_id,
+                    "state": "not-prepared",
+                    "worker": "cable",
+                    "prepared": false,
+                }));
+            }
+            self.release_stopped_worker_of(&session_id)?;
+            self.release_other_stopped_workers(&session_id, true)?;
+            return self.prepare_cable_route(&session_id, generation, &shape);
+        }
+        let endpoints = self.active_endpoint_inventory()?;
+        // A device the node has not chosen, or that is unplugged, is reported
+        // against that node, so the desktop marks it and REST/MCP name it.
+        let endpoint_for = |node: &audiorouter_domain::Node, direction| {
+            let endpoint_id = node
+                .parameters
+                .get("endpointId")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    crate::refusals::refused(vec![crate::refusals::device_not_chosen(
+                        target, &node.id,
+                    )])
+                })?;
+            endpoints
+                .iter()
+                .find(|endpoint| endpoint.id == endpoint_id && endpoint.direction == direction)
+                .ok_or_else(|| {
+                    crate::refusals::refused(vec![crate::refusals::device_not_connected(
+                        target, &node.id,
+                    )])
+                })
+        };
+        // The one rule for which worker plays a session; the desktop, REST and
+        // MCP all arrive here. An unsaved edit (`candidate`) can only be
+        // previewed on the endpoint worker: for any other shape nothing is
+        // prepared and the caller is told to save the route first.
         let choice = choose_native_worker(target);
         if candidate.is_some() && choice.worker != NativeWorker::SingleEndpoint {
             return Ok(json!({
@@ -714,10 +748,22 @@ impl ControlPlane {
                 "prepared": false,
             }));
         }
+        // Every card without a device, at once and by the name it has in the
+        // route being judged (an unsaved card is not in the saved session).
+        let missing = crate::refusals::missing_device_reasons(
+            &audiorouter_engine::prune_inactive_upstream(target),
+        );
+        if !missing.is_empty() {
+            return Err(crate::refusals::refused(missing));
+        }
         // This session's own earlier preparation, left attached by Stop, is
         // replaced: REST and MCP Play must work a second time exactly as the
         // desktop's Play does.
         self.release_stopped_worker_of(&session_id)?;
+        self.release_other_stopped_workers(
+            &session_id,
+            choice.worker != NativeWorker::SingleEndpoint,
+        )?;
         if choice.worker == NativeWorker::SingleEndpoint {
             let (capture_node, render_node) = single_endpoint_devices(target).ok_or(
                 ControlError::Internal("the endpoint worker was chosen without both devices"),
@@ -823,21 +869,32 @@ impl ControlPlane {
                         // not a process: bind to its one running root now. The
                         // process-tree loopback then captures its helpers too.
                         (Some(executable), true) => resolve_running_application(
-                            &node.name,
                             executable,
                             node.parameters
                                 .get("executablePath")
                                 .and_then(Value::as_str),
-                        )?,
+                        )?
+                        .map_err(|problem| {
+                            crate::refusals::refused(vec![match problem {
+                                AppChoiceError::NotRunning => {
+                                    crate::refusals::application_not_running(&session, &node.id)
+                                }
+                                AppChoiceError::SeveralCopies => {
+                                    crate::refusals::application_several_copies(&session, &node.id)
+                                }
+                                AppChoiceError::Unidentified => {
+                                    crate::refusals::device_not_chosen(&session, &node.id)
+                                }
+                            }])
+                        })?,
                         _ => (process_id, creation_time),
                     };
                     let (Some(process_id), Some(executable), Some(creation_time)) =
                         (process_id, executable, creation_time)
                     else {
-                        return Err(ControlError::InvalidRequest(format!(
-                            "Select a running application for {} in its Properties.",
-                            node.name
-                        )));
+                        return Err(crate::refusals::refused(vec![
+                            crate::refusals::device_not_chosen(&session, &node.id),
+                        ]));
                     };
                     NativeMultiInputSourceBinding::Application {
                         process_id,
@@ -1616,24 +1673,39 @@ impl ControlPlane {
 /// one running root process, using the same full-path rule as a restart.
 #[cfg(windows)]
 fn resolve_running_application(
-    node_name: &str,
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), ControlError> {
+) -> Result<AppChoice, ControlError> {
     let applications =
         audiorouter_windows_audio::enumerate_applications().map_err(audio_control_error)?;
-    choose_running_application(&applications, node_name, executable, executable_path)
+    Ok(choose_running_application(
+        &applications,
+        executable,
+        executable_path,
+    ))
+}
+
+/// The process and start time a named application is bound to, or why not.
+#[cfg(windows)]
+pub(crate) type AppChoice = Result<(Option<u32>, Option<u64>), AppChoiceError>;
+
+/// Why a named application could not be bound to one running process.
+#[cfg(windows)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum AppChoiceError {
+    NotRunning,
+    SeveralCopies,
+    Unidentified,
 }
 
 /// The choice behind [`resolve_running_application`], separated so it can be
-/// tested with a fixed process list. Errors name the source and say what to do.
+/// tested with a fixed process list.
 #[cfg(windows)]
 pub(crate) fn choose_running_application(
     applications: &[audiorouter_windows_audio::ApplicationInfo],
-    node_name: &str,
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), ControlError> {
+) -> AppChoice {
     use audiorouter_windows_audio::AudioError;
     match audiorouter_windows_audio::resolve_application_restart_with_path(
         applications,
@@ -1644,19 +1716,9 @@ pub(crate) fn choose_running_application(
             Some(application.process_id),
             application.creation_time_100ns,
         )),
-        Err(AudioError::ApplicationRestartNotFound { .. }) => {
-            Err(ControlError::InvalidRequest(format!(
-                "{executable} is not running. Start it, then press Play again (source: {node_name})."
-            )))
-        }
-        Err(AudioError::ApplicationRestartAmbiguous { .. }) => {
-            Err(ControlError::InvalidRequest(format!(
-                "More than one copy of {executable} is running. Choose which one in the Properties of {node_name}."
-            )))
-        }
-        Err(_) => Err(ControlError::InvalidRequest(format!(
-            "AudioRouter cannot identify {executable}. Choose it again in the Properties of {node_name}."
-        ))),
+        Err(AudioError::ApplicationRestartNotFound { .. }) => Err(AppChoiceError::NotRunning),
+        Err(AudioError::ApplicationRestartAmbiguous { .. }) => Err(AppChoiceError::SeveralCopies),
+        Err(_) => Err(AppChoiceError::Unidentified),
     }
 }
 

@@ -276,12 +276,8 @@ const KNOWN_REFUSED_SHAPES: &[(&str, &str)] = &[];
 /// fails when an entry no longer occurs.
 const KNOWN_REASONS: &[(&str, &str)] = &[
     (
-        "native worker is already attached",
+        "Another session is playing:",
         "a second session's Play, after an edit made it a multi-path shape, while one route plays",
-    ),
-    (
-        "native endpoint worker limit reached or session is already attached",
-        "the same refusal when the second session is a plain chain: the endpoint worker's own jargon, not the sentence of the multi-path worker (reported)",
     ),
     (
         "is off or bypassed, so Play cannot open it",

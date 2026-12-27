@@ -361,6 +361,61 @@ mod tests {
             .collect()
     }
 
+    /// The worker each matrix session plays on, as the browser harness
+    /// (`ui/src/routeHarness.tsx`) must answer it: the same rule as
+    /// `dispatch_native_paths_prepare`, cable routes first.
+    fn ui_worker_fixture() -> String {
+        let cases: Vec<serde_json::Value> = fixture_cases()
+            .into_iter()
+            .map(|case| {
+                let pruned = audiorouter_engine::prune_inactive_upstream(&case.session);
+                let worker = if crate::cable_routes::cable_route_check(&pruned).is_some() {
+                    "cable"
+                } else if choose_native_worker(&case.session).worker == NativeWorker::SingleEndpoint
+                {
+                    "endpoint"
+                } else {
+                    "paths"
+                };
+                serde_json::json!({ "name": case.name, "worker": worker })
+            })
+            .collect();
+        let mut text = serde_json::to_string_pretty(&serde_json::json!({
+            "source": "crates/control/src/worker_choice.rs (tests::write_the_ui_worker_fixture); do not edit by hand",
+            "cases": cases,
+        }))
+        .unwrap();
+        text.push('\n');
+        text
+    }
+
+    /// Regenerate with
+    /// `AUDIOROUTER_WORKER_FIXTURE=1 cargo test -p audiorouter-control write_the_ui_worker_fixture`.
+    #[test]
+    fn write_the_ui_worker_fixture() {
+        if std::env::var_os("AUDIOROUTER_WORKER_FIXTURE").is_none() {
+            return;
+        }
+        std::fs::write(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../ui/src/workerChoice.fixture.json"
+            ),
+            ui_worker_fixture(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn the_ui_worker_fixture_is_current() {
+        let committed = include_str!("../../../ui/src/workerChoice.fixture.json");
+        assert_eq!(
+            committed.replace("\r\n", "\n"),
+            ui_worker_fixture(),
+            "regenerate ui/src/workerChoice.fixture.json (see write_the_ui_worker_fixture)"
+        );
+    }
+
     #[test]
     fn the_endpoint_worker_is_chosen_only_where_both_compilers_agree() {
         let mut checked = 0;

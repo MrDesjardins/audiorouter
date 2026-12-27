@@ -146,6 +146,109 @@ impl ControlPlane {
         Ok(())
     }
 
+    /// Whether `id` still has a Recorder writing or finishing its file. A
+    /// stopped session in that state keeps its worker until the file is done.
+    #[cfg(windows)]
+    fn session_recorder_unfinished(&self, id: &EntityId) -> bool {
+        let writing = |state: RecorderState| {
+            matches!(
+                state,
+                RecorderState::Recording | RecorderState::Paused | RecorderState::Stopping
+            )
+        };
+        self.recorder_node_states
+            .iter()
+            .any(|(key, controller)| key.session == *id && writing(controller.state()))
+            || self
+                .recorders
+                .get(id)
+                .is_some_and(|controller| writing(controller.state()))
+    }
+
+    /// Make room for `keep` by releasing the stopped workers of other sessions,
+    /// as the desktop's Play always did. `exclusive` is true for the
+    /// multi-path and cable workers (nothing else may be attached); an endpoint
+    /// preview needs only the multi-path slot and a free endpoint slot. A
+    /// worker that is playing, or whose Recorder is still finishing a file, is
+    /// never released: the refusal names the session. Nothing is released
+    /// unless every blocking worker can be.
+    #[cfg(windows)]
+    pub(crate) fn release_other_stopped_workers(
+        &mut self,
+        keep: &EntityId,
+        exclusive: bool,
+    ) -> Result<(), ControlError> {
+        let primary = self
+            .native_endpoint_worker
+            .as_ref()
+            .and(self.native_endpoint_session.clone());
+        let secondary = self
+            .native_endpoint_worker_secondary
+            .as_ref()
+            .and(self.native_endpoint_session_secondary.clone());
+        let multi = self
+            .native_multi_input_worker
+            .as_ref()
+            .and(self.native_multi_input_worker_session.clone());
+        let endpoint_slots_full_of_others = primary.as_ref().is_some_and(|id| id != keep)
+            && secondary.as_ref().is_some_and(|id| id != keep);
+        let mut blocking: Vec<(EntityId, bool)> = Vec::new();
+        let mut add = |id: &Option<EntityId>, is_multi: bool, blocks: bool| {
+            if let Some(id) = id.as_ref().filter(|id| *id != keep && blocks) {
+                if !blocking.iter().any(|(seen, _)| seen == id) || is_multi {
+                    blocking.push((id.clone(), is_multi));
+                }
+            }
+        };
+        add(&multi, true, true);
+        add(&primary, false, exclusive || endpoint_slots_full_of_others);
+        add(
+            &secondary,
+            false,
+            exclusive || endpoint_slots_full_of_others,
+        );
+        let name_of = |plane: &Self, id: &EntityId| {
+            plane
+                .get_session(id)
+                .map_or_else(|_| id.as_str().to_owned(), |session| session.name.clone())
+        };
+        for (other, _) in &blocking {
+            let running = self
+                .runtimes
+                .get(other)
+                .is_some_and(|runtime| runtime.state() == RuntimeState::Running);
+            if running {
+                return Err(ControlError::InvalidRequest(format!(
+                    "Another session is playing: \"{}\". Stop it first, then press Play.",
+                    name_of(self, other)
+                )));
+            }
+            if self.session_recorder_unfinished(other) {
+                return Err(ControlError::InvalidRequest(format!(
+                    "Another session is still saving its recording: \"{}\". Wait for the recording to finish, then press Play.",
+                    name_of(self, other)
+                )));
+            }
+        }
+        for (other, is_multi) in blocking {
+            if is_multi {
+                self.detach_native_multi_input_worker()?;
+            } else if self.native_endpoint_session_is_attached(&other) {
+                self.detach_native_endpoint_worker_for_session(&other)?;
+            }
+        }
+        // A cable route another session prepared and never started.
+        if self
+            .cable_route_prepared
+            .as_ref()
+            .is_some_and(|(prepared, _)| prepared != keep)
+            && exclusive
+        {
+            self.cable_route_prepared = None;
+        }
+        Ok(())
+    }
+
     /// The active audio endpoints. A test replaces the system's list, so the
     /// gate that picks and binds a worker runs without a sound card.
     #[cfg(windows)]
