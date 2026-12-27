@@ -1552,6 +1552,35 @@ generative sequence harness. MCP worker parity relies on the shared
 dispatcher plus the fake-device worker tests, since the standalone CLI
 fixture has no live endpoints.
 
+The second read-only review verified the preview, restart hold, and disabled
+sink changes. It found that turning on a closed application would stop the
+current route before the restart failed, and that checking only the first
+unopened source missed a later unavailable one. Preflight now checks every
+newly requested transport and declines an unavailable binding while the old
+graph continues to play. A bypassed application keeps its binding when its
+process is available. The Windows-only initializer gate was also corrected
+in the persisted control-plane constructor. This was inspected on Windows;
+this machine has no non-Windows Rust target installed.
+
+The follow-up dispatcher regression kept the microphone audible both when
+enabling the closed application and when enabling an available input while
+that application still needed a binding. Final local Windows checks passed
+736 control tests (33 ignored), both Clippy runs and the embedded desktop
+build. The second-round engine rerun passed 238 library tests, the 163-case
+configuration matrix and both combination suites. The native playback and
+startup evidence above applies to `43d10e5e8`.
+
+The mono/stereo worker reported removing its scratch `wp6-base-check`
+worktree with `git worktree remove --force`, contrary to the repository
+cleanup rule. It reported finding no `node_modules` there or affected files.
+
+Remaining WP7 evidence includes real cable, commercial plugin, hardware
+recovery, and sample-level continuity checks across the six routes. The
+Escape/Tab automation failures match the earlier [WebView2 qualification](../archived/2026-12-04-ui-app-qualification.md).
+The cable worker still requires its supported cable-only shape. Removing an
+independent path can require a restart, so continuity of sibling paths across
+that edit remains to be measured.
+
 ### Earlier checkpoints (before integration)
 
 WP4 (engine) before WP3, because WP3's shared rule depends on what the engine accepts after WP4. WP4 should start from the F33 root cause (`crates/engine/src/lib.rs` ~8118–8150, a non-input kind taken for a capture input; the open failures above are its other faces), F36 and F37 (`harmonize_chain_widths` ~8541–8561), F23 (`compile_direct_entry`, `lib.rs` ~8258, `[edge] if !generator`), the F24 family (mono Mixer and switches keeping left and right, mono Output Switch failing at run time, F32 and F34), F22 (latency compensation) and the rest of the gap table; each fix deletes its entry, and the layer g arrival check wakes up when F2 closes. Name the open failures first if a random seed is to return to the nightly. The WP2 fixture is `ui/src/configurationMatrix.fixture.json` (57 named cases, both compilers' answers). WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; F29 is fixed. Decisions Q1–Q5 are recorded under WP2. Opening a pull request needs separate approval.

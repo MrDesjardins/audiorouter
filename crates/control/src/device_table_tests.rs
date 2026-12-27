@@ -634,12 +634,80 @@ fn a_bypassed_closed_application_can_play_silence() {
     app.kind = NodeKind::ApplicationCapture;
     app.bypass = true;
     app.parameters = serde_json::from_value(json!({
-        "executable": "AudioRouterTestClosedApplication.exe", "processPolicy": "allVerifiedInstances"
+        "executable": "AudioRouterTestClosedApplication.exe", "processPolicy": "allVerifiedInstances",
+        "executablePath": "C:\\AudioRouterTestClosedApplication.exe"
     })).unwrap();
     let verdict = rig.judge(session);
     assert!(verdict.agrees() && verdict.play.is_none(), "{verdict:?}");
     rig.play("table").unwrap();
     assert_eq!(rig.heard("spk-ok"), [0.0, 0.0]);
+}
+
+#[test]
+fn an_unavailable_source_keeps_the_working_route_even_when_another_can_open() {
+    let fake = standard_fake();
+    fake.feed("mic-ok").set(0.4, 0.2);
+    fake.add(endpoint_info("extra", Render, 2, 32, true, 48_000), "Extra");
+    fake.add(
+        endpoint_info("returning", Capture, 2, 32, true, 48_000),
+        "Returning input",
+    );
+    fake.set_active("returning", false);
+    let mut rig = Rig::new(fake.clone());
+    let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+    let mut app = device_node("app", NodeKind::PhysicalInput, None, 2);
+    app.kind = NodeKind::ApplicationCapture;
+    app.bypass = true;
+    app.parameters = serde_json::from_value(json!({
+        "executable": "AudioRouterTestClosedApplication.exe", "processPolicy": "allVerifiedInstances",
+        "executablePath": "C:\\AudioRouterTestClosedApplication.exe"
+    })).unwrap();
+    let mut returning = device_node("returning", NodeKind::PhysicalInput, Some("returning"), 2);
+    returning.bypass = true;
+    session.nodes.push(returning);
+    session.nodes.push(device_node(
+        "out3",
+        NodeKind::PhysicalOutput,
+        Some("extra"),
+        2,
+    ));
+    session.edges.push(edge("returning", "out3", 2, 2));
+    session.nodes.push(app);
+    session.nodes.push(device_node(
+        "out2",
+        NodeKind::PhysicalOutput,
+        Some("extra"),
+        2,
+    ));
+    session.edges.push(edge("app", "out2", 2, 2));
+    rig.plane.insert_session(session).unwrap();
+    rig.play("table").unwrap();
+    let edit = rig.call("nodes.toggle", json!({
+        "sessionId":"table", "node":"app", "target":"bypass", "idempotencyKey":"enable-closed-app"
+    })).unwrap();
+    assert_eq!(
+        edit["activation"]["native"]["state"], "restartRequired",
+        "{edit}"
+    );
+    assert!(
+        edit["activation"]["native"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("is not running")),
+        "{edit}"
+    );
+    let [left, right] = rig.heard("spk-ok");
+    assert!((left - 0.4).abs() < 1e-4 && (right - 0.2).abs() < 1e-4);
+    fake.set_active("returning", true);
+    let edit = rig.call("nodes.toggle", json!({
+        "sessionId":"table", "node":"returning", "target":"bypass", "idempotencyKey":"enable-returning-input"
+    })).unwrap();
+    assert_eq!(
+        edit["activation"]["native"]["state"], "restartRequired",
+        "{edit}"
+    );
+    assert!(!fake.opened().iter().any(|id| id == "returning"));
+    let [left, right] = rig.heard("spk-ok");
+    assert!((left - 0.4).abs() < 1e-4 && (right - 0.2).abs() < 1e-4);
 }
 
 #[test]

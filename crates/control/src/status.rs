@@ -293,37 +293,36 @@ impl ControlPlane {
                 Some(candidate) => candidate,
                 None => self.get_session(session_id)?,
             };
-            let opens_endpoint = current.nodes.iter().find(|node| {
-                node.enabled
-                    && !node.bypass
-                    && (worker.unavailable_bypassed_endpoints.contains(&node.id)
-                        || (worker.unopened_capture_nodes.contains(&node.id)
-                            && current
-                                .edges
-                                .iter()
-                                .any(|edge| edge.enabled && edge.source_node == node.id)))
-            });
-            let endpoint_change = opens_endpoint.map(|node| {
-                if node.kind != NodeKind::PhysicalInput && node.kind != NodeKind::PhysicalOutput
-                    || self.active_endpoint_inventory().is_ok_and(|endpoints| {
-                        crate::native_paths::physical_endpoint_available(node, &endpoints)
+            let mut unopened = current
+                .nodes
+                .iter()
+                .filter(|node| {
+                    node.enabled
+                        && !node.bypass
+                        && (worker.unavailable_bypassed_endpoints.contains(&node.id)
+                            || worker.unopened_capture_nodes.contains(&node.id))
+                        && current.edges.iter().any(|edge| {
+                            edge.enabled
+                                && (edge.source_node == node.id || edge.destination_node == node.id)
+                        })
+                })
+                .peekable();
+            let endpoint_change = if unopened.peek().is_some() {
+                Some(unopened.find_map(|node| self.preflight_unopened_source(current, node).err())
+                    .unwrap_or_else(|| ControlError::RestartRequired(
+                        "an audio source or output must be opened; stop and press Play to apply".into(),
+                    )))
+            } else {
+                None
+            };
+            for (index, node_id) in worker.input_node_ids().iter().enumerate() {
+                if endpoint_change.is_none()
+                    && current.nodes.iter().any(|node| {
+                        node.id == *node_id
+                            && node.kind == NodeKind::PhysicalInput
+                            && node_spatial_options(node) != worker.capture_spatial_options(index)
                     })
                 {
-                    ControlError::RestartRequired(
-                        "an audio device must be opened; stop and press Play to apply".into(),
-                    )
-                } else {
-                    crate::refusals::refused(vec![crate::refusals::device_not_connected(
-                        current, &node.id,
-                    )])
-                }
-            });
-            for (index, node_id) in worker.input_node_ids().iter().enumerate() {
-                if current.nodes.iter().any(|node| {
-                    node.id == *node_id
-                        && node.kind == NodeKind::PhysicalInput
-                        && node_spatial_options(node) != worker.capture_spatial_options(index)
-                }) {
                     return Err(ControlError::RestartRequired(
                         "surround settings changed; stop and press Play to apply".into(),
                     ));
@@ -392,6 +391,46 @@ impl ControlPlane {
             return Ok(Some(("multi-input", timing)));
         }
         Ok(None)
+    }
+
+    #[cfg(windows)]
+    fn preflight_unopened_source(
+        &self,
+        session: &Session,
+        node: &audiorouter_domain::Node,
+    ) -> Result<(), ControlError> {
+        use crate::refusals::{
+            application_not_running, device_not_chosen, device_not_connected, refused,
+            unusable_source,
+        };
+
+        match node.kind {
+            NodeKind::PhysicalInput | NodeKind::PhysicalOutput => {
+                if node
+                    .parameters
+                    .get("endpointId")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+                {
+                    return Err(refused(vec![device_not_chosen(session, &node.id)]));
+                }
+                let endpoints = self.active_endpoint_inventory()?;
+                if !crate::native_paths::physical_endpoint_available(node, &endpoints) {
+                    return Err(refused(vec![device_not_connected(session, &node.id)]));
+                }
+            }
+            NodeKind::ApplicationCapture => {
+                let binding = crate::native_dispatch::application_path_binding(session, node)?;
+                if !crate::native_dispatch::application_path_is_available(binding) {
+                    return Err(refused(vec![application_not_running(session, &node.id)]));
+                }
+            }
+            NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource => {
+                return Err(refused(vec![unusable_source(session, &node.id)]));
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     /// The compiled paths a live publication swaps into the playing multi-path

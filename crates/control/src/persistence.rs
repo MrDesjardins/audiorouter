@@ -343,8 +343,8 @@ impl ControlPlane {
             os_suspended_native_sessions: Vec::new(),
             #[cfg(windows)]
             route_recoveries: Vec::new(),
-            #[cfg(windows)]
             preview_sessions: HashMap::new(),
+            #[cfg(windows)]
             device_lost_sessions: Vec::new(),
             #[cfg(windows)]
             device_recovery_arms: std::collections::VecDeque::new(),

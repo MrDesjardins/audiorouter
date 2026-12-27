@@ -866,65 +866,14 @@ impl ControlPlane {
                     NativeMultiInputSourceBinding::Physical(endpoint)
                 }
                 NodeKind::NetworkReceive => NativeMultiInputSourceBinding::Network(node),
-                NodeKind::ApplicationCapture if node.bypass => continue,
-                NodeKind::ApplicationCapture => {
-                    let process_id = node
-                        .parameters
-                        .get("processId")
-                        .and_then(Value::as_u64)
-                        .and_then(|id| u32::try_from(id).ok());
-                    let executable = node.parameters.get("executable").and_then(Value::as_str);
-                    let creation_time = node
-                        .parameters
-                        .get("creationTime100ns")
-                        .and_then(Value::as_str)
-                        .and_then(|value| value.parse::<u64>().ok());
-                    let all_instances =
-                        node.parameters.get("processPolicy").and_then(Value::as_str)
-                            == Some("allVerifiedInstances");
-                    let (process_id, creation_time) = match (executable, all_instances) {
-                        // A PID-free source (goals, a chosen .exe) names an app,
-                        // not a process: bind to its one running root now. The
-                        // process-tree loopback then captures its helpers too.
-                        (Some(executable), true) => resolve_running_application(
-                            executable,
-                            node.parameters
-                                .get("executablePath")
-                                .and_then(Value::as_str),
-                        )?
-                        .map_err(|problem| {
-                            crate::refusals::refused(vec![match problem {
-                                AppChoiceError::NotRunning => {
-                                    crate::refusals::application_not_running(&session, &node.id)
-                                }
-                                AppChoiceError::SeveralCopies => {
-                                    crate::refusals::application_several_copies(&session, &node.id)
-                                }
-                                AppChoiceError::Unidentified => {
-                                    crate::refusals::device_not_chosen(&session, &node.id)
-                                }
-                            }])
-                        })?,
-                        _ => (process_id, creation_time),
-                    };
-                    let (Some(process_id), Some(executable), Some(creation_time)) =
-                        (process_id, executable, creation_time)
-                    else {
-                        return Err(crate::refusals::refused(vec![
-                            crate::refusals::device_not_chosen(&session, &node.id),
-                        ]));
-                    };
-                    NativeMultiInputSourceBinding::Application {
-                        process_id,
-                        expected_executable: executable,
-                        expected_executable_path: node
-                            .parameters
-                            .get("executablePath")
-                            .and_then(Value::as_str),
-                        expected_creation_time_100ns: creation_time,
-                        mode: audiorouter_windows_audio::ProcessLoopbackMode::IncludeTargetTree,
+                NodeKind::ApplicationCapture => match application_path_binding(&session, node) {
+                    Ok(binding) if node.bypass && !application_path_is_available(binding) => {
+                        continue
                     }
-                }
+                    Ok(binding) => binding,
+                    Err(_) if node.bypass => continue,
+                    Err(error) => return Err(error),
+                },
                 NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource => {
                     return Err(crate::refusals::refused(vec![
                         crate::refusals::unusable_source(&session, &node.id),
@@ -1743,6 +1692,89 @@ impl ControlPlane {
 
 /// Bind a PID-free Application source (`allVerifiedInstances`) to the app's
 /// one running root process, using the same full-path rule as a restart.
+#[cfg(windows)]
+pub(crate) fn application_path_binding<'a>(
+    session: &Session,
+    node: &'a audiorouter_domain::Node,
+) -> Result<NativeMultiInputSourceBinding<'a>, ControlError> {
+    let process_id = node
+        .parameters
+        .get("processId")
+        .and_then(Value::as_u64)
+        .and_then(|id| u32::try_from(id).ok());
+    let executable = node.parameters.get("executable").and_then(Value::as_str);
+    let creation_time = node
+        .parameters
+        .get("creationTime100ns")
+        .and_then(Value::as_str)
+        .and_then(|value| value.parse::<u64>().ok());
+    let all_instances = node.parameters.get("processPolicy").and_then(Value::as_str)
+        == Some("allVerifiedInstances");
+    let (process_id, creation_time) = match (executable, all_instances) {
+        // A PID-free source (goals, a chosen .exe) names an app,
+        // not a process: bind to its one running root now. The
+        // process-tree loopback then captures its helpers too.
+        (Some(executable), true) => resolve_running_application(
+            executable,
+            node.parameters
+                .get("executablePath")
+                .and_then(Value::as_str),
+        )?
+        .map_err(|problem| {
+            crate::refusals::refused(vec![match problem {
+                AppChoiceError::NotRunning => {
+                    crate::refusals::application_not_running(session, &node.id)
+                }
+                AppChoiceError::SeveralCopies => {
+                    crate::refusals::application_several_copies(session, &node.id)
+                }
+                AppChoiceError::Unidentified => {
+                    crate::refusals::device_not_chosen(session, &node.id)
+                }
+            }])
+        })?,
+        _ => (process_id, creation_time),
+    };
+    let (Some(process_id), Some(executable), Some(creation_time)) =
+        (process_id, executable, creation_time)
+    else {
+        return Err(crate::refusals::refused(vec![
+            crate::refusals::device_not_chosen(session, &node.id),
+        ]));
+    };
+    Ok(NativeMultiInputSourceBinding::Application {
+        process_id,
+        expected_executable: executable,
+        expected_executable_path: node
+            .parameters
+            .get("executablePath")
+            .and_then(Value::as_str),
+        expected_creation_time_100ns: creation_time,
+        mode: audiorouter_windows_audio::ProcessLoopbackMode::IncludeTargetTree,
+    })
+}
+
+#[cfg(windows)]
+pub(crate) fn application_path_is_available(binding: NativeMultiInputSourceBinding<'_>) -> bool {
+    let NativeMultiInputSourceBinding::Application {
+        process_id,
+        expected_executable,
+        expected_executable_path,
+        expected_creation_time_100ns,
+        ..
+    } = binding
+    else {
+        return false;
+    };
+    audiorouter_windows_audio::bind_application_or_restarted(
+        process_id,
+        expected_executable,
+        expected_executable_path,
+        expected_creation_time_100ns,
+    )
+    .is_ok()
+}
+
 #[cfg(windows)]
 fn resolve_running_application(
     executable: &str,
