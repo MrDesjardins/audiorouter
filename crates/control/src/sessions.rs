@@ -803,6 +803,11 @@ impl ControlPlane {
         }) {
             self.last_audio_pump_error = None;
         }
+        if candidate.is_some() {
+            self.preview_sessions.insert(id.clone(), saved_revision);
+        } else {
+            self.preview_sessions.remove(id);
+        }
         self.events
             .append(session.revision, None, "runtime.started", Some(id.clone()));
         Ok(json!({
@@ -1017,6 +1022,7 @@ impl ControlPlane {
         // publication warning no longer describes a route the user can hear.
         self.live_graph_stale.remove(id);
         self.live_publication_warnings.remove(id);
+        self.preview_sessions.remove(id);
         self.cancel_sleep_route_recovery(id);
         let native_attached = self.native_endpoint_session_is_attached(id) || {
             #[cfg(windows)]
@@ -1219,6 +1225,14 @@ impl ControlPlane {
                 && self.native_output_fanout.is_some())
             || self.cable_route_prepared_for(id);
         attached
+    }
+
+    /// Whether the audio playing for `id` is an unsaved edit that no saved
+    /// revision holds: a preview started with a candidate, not yet saved.
+    pub(crate) fn session_is_unsaved_preview(&self, id: &EntityId) -> bool {
+        self.preview_sessions
+            .get(id)
+            .is_some_and(|revision| self.get_session(id).is_ok_and(|s| s.revision == *revision))
     }
 
     /// All Play/Start entry points share the interrupted-runtime refusal.

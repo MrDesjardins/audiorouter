@@ -1544,11 +1544,7 @@ impl ControlPlane {
                     worker.endpoint_bindings_affected_by(changes) && worker.is_running()
                 });
             if affected {
-                // These simple routes have no automatic recovery offer. Retire
-                // the session as well as its worker, including recorder
-                // finalization and runtime.stopped, so status/REST/MCP and the
-                // desktop cannot report silent, interrupted audio as running.
-                self.session_stop(&session_id)?;
+                self.endpoint_route_lost_device(&session_id)?;
                 invalidated = true;
             }
         }
@@ -1581,9 +1577,48 @@ impl ControlPlane {
     /// device change, which must not restart what the user stopped.
     #[cfg(windows)]
     pub(crate) fn arm_device_loss_recovery(&mut self) {
-        let Some(id) = self.native_multi_input_worker_session.clone() else {
-            return;
-        };
+        if let Some(id) = self.native_multi_input_worker_session.clone() {
+            self.arm_device_loss_recovery_for(&id);
+        }
+    }
+
+    /// A route on the single-endpoint worker lost a device it is bound to.
+    /// It recovers like a multi-path route (same limits, same events): the
+    /// worker is silenced at once and the exact saved route restarts through
+    /// Play's own prepare and start when the exact device is back. A route
+    /// that must not come back by itself (an unsaved preview, a recording, a
+    /// failed plugin, a device that keeps dropping) is retired as before, so
+    /// no status reports silent, interrupted audio as playing.
+    #[cfg(windows)]
+    fn endpoint_route_lost_device(&mut self, id: &EntityId) -> Result<(), ControlError> {
+        let playing = self
+            .runtimes
+            .get(id)
+            .is_some_and(|runtime| runtime.state() == RuntimeState::Running);
+        if playing && !self.session_is_recording(id) && !self.session_has_failed_plugin(id) {
+            let silenced = self
+                .native_endpoint_worker_for_session_mut(id)
+                .map(audiorouter_windows_audio::NativeAudioWorker::stop)
+                .is_none_or(|stopped| stopped.is_ok());
+            if silenced && self.arm_device_loss_recovery_for(id) {
+                return Ok(());
+            }
+        }
+        self.session_stop(id)?;
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn endpoint_route_lost_device(&mut self, id: &EntityId) -> Result<(), ControlError> {
+        self.session_stop(id)?;
+        Ok(())
+    }
+
+    /// Arm the bounded restart of `id` after a device it plays on changed.
+    /// Returns whether a restart is now pending.
+    #[cfg(windows)]
+    pub(crate) fn arm_device_loss_recovery_for(&mut self, id: &EntityId) -> bool {
+        let id = id.clone();
         let playing = self
             .runtimes
             .get(&id)
@@ -1591,11 +1626,19 @@ impl ControlPlane {
         if playing && !self.device_lost_sessions.contains(&id) {
             self.device_lost_sessions.push(id.clone());
         }
+        if playing && self.session_is_unsaved_preview(&id) {
+            // The saved route is older than what was playing: restarting it
+            // would silently swap the user's preview for another route.
+            self.device_lost_sessions.retain(|lost| lost != &id);
+            let _ = self.session_stop(&id);
+            self.announce_stopped_previews(std::slice::from_ref(&id));
+            return false;
+        }
         if !playing || self.session_is_recording(&id) || self.session_has_failed_plugin(&id) {
-            return;
+            return false;
         }
         let Ok(revision) = self.get_session(&id).map(|session| session.revision) else {
-            return;
+            return false;
         };
         let now = Instant::now();
         let window = std::time::Duration::from_secs(10 * 60);
@@ -1604,12 +1647,16 @@ impl ControlPlane {
         if self.device_recovery_arms.len() >= MAX_DEVICE_RECOVERY_ARMS {
             // The device keeps dropping out: leave the route stopped and
             // let the user restart it, as before automatic recovery.
-            return;
+            return false;
         }
         self.device_recovery_arms.push_back(now);
-        self.sleep_route_recovery = Some(super::safety::SleepRouteRecovery::after_device_loss(
-            id, revision, now,
-        ));
+        self.route_recoveries
+            .retain(|pending| pending.session_id != id);
+        self.route_recoveries
+            .push(super::safety::SleepRouteRecovery::after_device_loss(
+                id, revision, now,
+            ));
+        true
     }
 
     /// Whether a plugin worker of this session has stopped.

@@ -1206,7 +1206,11 @@ impl ControlPlane {
             let microphone = fake.open_silent_capture(&capture.id)?;
             let speaker = fake.open_render(&render.id)?;
             let worker = audiorouter_windows_audio::WasapiEndpointWorker::new_with_fakes(
-                microphone, speaker, bridge,
+                microphone,
+                &capture.id,
+                speaker,
+                &render.id,
+                bridge,
             );
             return self.attach_native_endpoint_worker(session_id, worker);
         }

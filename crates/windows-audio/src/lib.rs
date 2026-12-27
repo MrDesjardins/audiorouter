@@ -3275,6 +3275,8 @@ pub trait FakeRender: Send + Sync {
 #[cfg(feature = "test-fakes")]
 struct FakeEndpointIo {
     capture: SilentCapture,
+    capture_id: String,
+    render_id: String,
     render: FakeRenderSink,
 }
 
@@ -3432,7 +3434,9 @@ impl WasapiEndpointWorker {
     #[doc(hidden)]
     pub fn new_with_fakes(
         capture: SilentCapture,
+        capture_id: &str,
         render: Arc<dyn FakeRender>,
+        render_id: &str,
         bridge: WasapiSchedulerBridge,
     ) -> Self {
         Self {
@@ -3443,6 +3447,8 @@ impl WasapiEndpointWorker {
             telemetry: WasapiEndpointWorkerTelemetry::default(),
             fake: Some(FakeEndpointIo {
                 capture,
+                capture_id: capture_id.to_owned(),
+                render_id: render_id.to_owned(),
                 render: FakeRenderSink(render),
             }),
         }
@@ -3474,8 +3480,8 @@ impl WasapiEndpointWorker {
     /// deliberately rebind after validating the new format.
     pub fn bindings_affected_by(&self, changes: &[EndpointChange]) -> bool {
         #[cfg(feature = "test-fakes")]
-        if self.fake.is_some() {
-            return false;
+        if let Some(fake) = self.fake.as_ref() {
+            return endpoint_changes_affect_bindings(changes, &fake.capture_id, &fake.render_id);
         }
         let Some(capture) = self.capture.as_ref() else {
             return true;
@@ -7666,6 +7672,9 @@ pub struct SilentCapture {
     /// plays (see `with_feed`). `None` in the product.
     feed: Option<Arc<CaptureFeed>>,
     started: std::sync::OnceLock<std::time::Instant>,
+    /// The device a test stand-in pretends to be, so an unplug of it is seen
+    /// like an unplug of a real capture. `None` in the product.
+    pretends_to_be: Option<String>,
     delivered_frames: std::sync::atomic::AtomicU64,
 }
 
@@ -7712,6 +7721,7 @@ impl SilentCapture {
             frames_per_packet: frames_per_packet.clamp(1, 4_096),
             level: 0.0,
             feed: None,
+            pretends_to_be: None,
             started: std::sync::OnceLock::new(),
             delivered_frames: std::sync::atomic::AtomicU64::new(0),
         }
@@ -7726,6 +7736,14 @@ impl SilentCapture {
             feed: Some(feed),
             ..Self::new(frames_per_packet)
         }
+    }
+
+    /// Name the device this stand-in pretends to be (tests only), so an
+    /// `EndpointChange` for it invalidates the worker as it would a real one.
+    #[doc(hidden)]
+    pub fn pretending_to_be(mut self, endpoint_id: &str) -> Self {
+        self.pretends_to_be = Some(endpoint_id.to_owned());
+        self
     }
 
     /// A stand-in that delivers a constant sample value on every channel, for
@@ -7756,6 +7774,7 @@ impl Clone for SilentCapture {
     fn clone(&self) -> Self {
         Self {
             feed: self.feed.clone(),
+            pretends_to_be: self.pretends_to_be.clone(),
             ..Self::constant_level(self.frames_per_packet, self.level)
         }
     }
@@ -7834,7 +7853,8 @@ impl MultiInputCaptureSource {
         match self {
             Self::Physical(capture) => Some(capture.endpoint_id()),
             Self::Binaural(capture) => Some(capture.capture.endpoint_id()),
-            Self::ApplicationLoopback(_) | Self::Silence(_) | Self::Network(_) => None,
+            Self::Silence(capture) => capture.pretends_to_be.as_deref(),
+            Self::ApplicationLoopback(_) | Self::Network(_) => None,
         }
     }
 }

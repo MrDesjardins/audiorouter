@@ -1401,6 +1401,7 @@ export type StateEventCategory =
   | "application.captureStateChanged"
   | "runtime.recovered"
   | "runtime.recoveryFailed"
+  | "runtime.previewStopped"
   | "comparison.restoreFailed";
 
 export interface StateEvent {
