@@ -245,7 +245,7 @@ fn every_entry_matches_a_graph_of_this_layer() {
     // F10 needs an Input Switch, F19 a Recorder, F27 and F28 an Output Switch, and F23 a plugin (layers b and c); F11 needs more nodes (layer e); I1 needs a session with no output at all (layers c and f).
     assert_eq!(
         missing,
-        vec!["F10", "F11", "F19", "F23", "F27", "F28", "I1"],
+        vec!["F10", "F11", "F19", "F23", "F27", "F28", "F33", "F32", "I1"],
         "entries this layer does not reach"
     );
 }

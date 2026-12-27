@@ -289,6 +289,46 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
+        id: "F33",
+        reason: Reason::NonInputFeed,
+        standing: Standing::Gap,
+        summary: "a Recorder or an Output Switch ends one of a Mixer's input chains: the compiler takes it for a capture input, so the route is refused or the feed plays silent, by what else covers the nodes above it (undecided until WP4)",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("r", Recorder, 2),
+                node("m", Mixer, 2),
+                node("o", Out, 2),
+            ]);
+            connect(&mut session, "s", "r");
+            connect(&mut session, "s", "m");
+            connect(&mut session, "r", "m");
+            connect(&mut session, "m", "o");
+            session
+        },
+    },
+    Entry {
+        id: "F32",
+        reason: Reason::RecorderIntoNarrowSwitch,
+        standing: Standing::Gap,
+        summary: "a Recorder feeds an Output Switch narrower than itself that feeds the one Mixer: the route starts, then every block fails (ShapeMismatch)",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("r", Recorder, 2),
+                node("x", OutputSwitch, 1),
+                node("m", Mixer, 2),
+                node("o", Out, 2),
+            ]);
+            connect(&mut session, "s", "m");
+            connect(&mut session, "s", "r");
+            connect(&mut session, "r", "x");
+            connect(&mut session, "x.a", "m");
+            connect(&mut session, "m", "o");
+            session
+        },
+    },
+    Entry {
         id: "I1",
         reason: Reason::NoOutputAlone,
         standing: Standing::Intended,
@@ -325,7 +365,10 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
         | Reason::RecorderInChain
         | Reason::DanglingOutputSwitch
         | Reason::OutputSwitchBeforeMixer
+        | Reason::NonInputFeed
         | Reason::GeneratorIntoNarrowPlugin => &["UnsupportedPath", "UnsupportedTopology"],
+        // Compiles; fails while the audio runs.
+        Reason::RecorderIntoNarrowSwitch => &["Process"],
     }
 }
 
@@ -349,6 +392,8 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::GeneratorIntoNarrowPlugin => "F23",
         Reason::DanglingOutputSwitch => "F27",
         Reason::OutputSwitchBeforeMixer => "F28",
+        Reason::RecorderIntoNarrowSwitch => "F32",
+        Reason::NonInputFeed => "F33",
         Reason::NoOutputAlone => "I1",
         Reason::NothingConnected => "I2",
         Reason::NoOutput => unreachable!("resolved into F6 or I1 by refusal::analyse"),

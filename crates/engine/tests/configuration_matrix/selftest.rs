@@ -162,13 +162,13 @@ fn the_decision_quirk_and_gap_tables_are_the_documented_size() {
     let decisions: Vec<_> = DECISIONS.iter().map(|(id, _)| *id).collect();
     assert_eq!(decisions, ["Q1", "Q2", "Q3", "Q4", "Q5"]);
     let quirks: Vec<_> = QUIRKS.iter().map(|(id, _)| *id).collect();
-    assert_eq!(quirks, ["W1", "W2", "W4"]);
+    assert_eq!(quirks, ["W1", "W2", "W6", "W4"]);
     let ids: Vec<_> = ENTRIES.iter().map(|entry| entry.id).collect();
     assert_eq!(
         ids,
         [
             "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F18", "F19", "F21",
-            "F23", "F27", "F28", "I1", "I2"
+            "F23", "F27", "F28", "F33", "F32", "I1", "I2"
         ]
     );
     let intended = ENTRIES

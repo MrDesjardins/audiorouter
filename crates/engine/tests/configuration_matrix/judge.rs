@@ -301,13 +301,35 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
     let analysis = analyse(session);
     let entries = matching_entries(session);
     match play_and_check(session) {
+        // F32: a known failure while processing, on the path that has it.
+        Play::Failed(Failure::Processing(_))
+            if analysis
+                .components
+                .iter()
+                .any(|reasons| reasons.contains(&Reason::RecorderIntoNarrowSwitch)) =>
+        {
+            (
+                Judgement::Refused {
+                    entries,
+                    counts: Counts::default(),
+                },
+                None,
+            )
+        }
         Play::Failed(failure) => (Judgement::Failed(failure), None),
         Play::Played {
             counts,
             quirks,
             runs,
         } => {
-            if !entries.is_empty() {
+            // F33 is undecided: with it matched, a route that plays is fine
+            // (its audio is still checked against W6), and so are the entries
+            // that describe the same walk (F2, F10, F19, F28).
+            let undecided = entries.contains("F33")
+                && entries
+                    .iter()
+                    .all(|id| ["F2", "F10", "F19", "F28", "F33"].contains(id));
+            if !entries.is_empty() && !undecided {
                 return (
                     Judgement::Failed(Failure::PlaysDespiteEntry(entries.into_iter().collect())),
                     None,

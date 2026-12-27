@@ -427,6 +427,28 @@ mod pins {
         );
     }
 
+    /// F24, the Input Switch form (seed 33): a mono switch with a stereo input,
+    /// then a stereo tool, keeps left and right.
+    #[test]
+    fn f24_a_mono_input_switch_before_a_stereo_tool_keeps_both_channels() {
+        let mut session = new_session(vec![
+            node("s", Mic, 2),
+            node("w", NodeKind::InputSwitch, 1),
+            node("g", Gain, 2),
+            node("o", Out, 2),
+        ]);
+        for (from, to) in [("s", "w.a"), ("w", "g"), ("g", "o")] {
+            connect(&mut session, from, to);
+        }
+        let (levels, out) = two(&session);
+        let mixed = 0.5 * (levels[0] + levels[1]);
+        assert_exactly(&out, &levels, "F24 Input Switch today");
+        assert!(
+            (out[0] - mixed).abs() > 1.0e-3,
+            "the decided value is reached: delete this pin"
+        );
+    }
+
     /// F24, the Mixer form: a mono Mixer followed by a stereo tool.
     #[test]
     fn f24_a_mono_mixer_before_a_stereo_tool_keeps_both_channels() {
