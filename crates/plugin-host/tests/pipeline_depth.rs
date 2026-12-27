@@ -1,8 +1,4 @@
-    assert!(
-        bridge.latency_samples() >= 4 * QUANTUM as u32,
-        "a burst of eight quanta leaves the pipeline at least four deep, got {}",
-        bridge.latency_samples()
-    );//! How many quanta the plugin bridge keeps in flight (review round 1, F).
+//! How many quanta the plugin bridge keeps in flight (review round 1, F).
 //!
 //! The bridge hands each quantum to a worker thread and plays back the one
 //! that came back before. A quantum that finds no completed result takes a
@@ -80,7 +76,11 @@ fn the_alignment_figure_is_one_quantum_before_and_after_the_pipeline_moves() {
     // Misses (a burst the worker cannot answer within) raise the live depth,
     // and the figure used for alignment does not follow it.
     pump(&bridge, 64, 8, Duration::from_millis(10));
-    assert!(bridge.latency_samples() > QUANTUM as u32 || bridge.latency_samples() == 0);
+    assert!(
+        bridge.latency_samples() >= 4 * QUANTUM as u32,
+        "a burst of eight quanta leaves the pipeline at least four deep, got {}",
+        bridge.latency_samples()
+    );
     assert_eq!(bridge.alignment_latency_samples(), QUANTUM as u32);
 }
 
@@ -130,5 +130,33 @@ fn how_deep_the_pipeline_gets_on_a_clock_paced_and_in_bursts() {
             seen.iter().max().unwrap()
         );
         assert!(seen.iter().all(|depth| *depth as usize <= SLOTS));
+    }
+}
+
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn timeBeginPeriod(milliseconds: u32) -> u32;
+    fn timeEndPeriod(milliseconds: u32) -> u32;
+}
+
+/// The same clock run in a process that asked Windows for 1 ms timers, as an
+/// audio application normally has. The runtime thread parks for 100 microseconds
+/// between checks of its queue, which rounds up to the timer tick: at the
+/// default 15.6 ms a worker round trip is about six quanta, at 1 ms it is
+/// one or two.
+#[test]
+fn how_deep_the_pipeline_gets_with_one_millisecond_timers() {
+    // SAFETY: timeBeginPeriod/timeEndPeriod take a plain integer and are
+    // balanced below; they change only this process's timer resolution.
+    unsafe {
+        timeBeginPeriod(1);
+    }
+    let bridge = new_bridge();
+    std::thread::sleep(Duration::from_millis(50));
+    let seen = pump_on_the_clock(&bridge, 1_500);
+    println!("DEPTH with 1 ms timers, every 100 quanta: {seen:?}");
+    // SAFETY: balances the call above.
+    unsafe {
+        timeEndPeriod(1);
     }
 }
