@@ -90,8 +90,8 @@ mod native_workers;
 mod network;
 mod network_paths;
 mod persistence;
-#[allow(dead_code)] // wired in the next commit
 mod pipeline_watch;
+mod pipeline_watch_service;
 mod plugin_depth;
 mod plugins;
 #[cfg(test)]
@@ -595,6 +595,14 @@ pub struct ControlPlane {
     /// Set when the worker is prepared, read by every plugin start of the
     /// route, cleared when the worker detaches (see `plugin_depth`).
     plugin_routes: HashMap<EntityId, crate::plugin_depth::RoutePipeline>,
+    /// What watching each playing route's plugin pipelines decided: the
+    /// quanta added above its packet's depth, and a verdict when it stopped
+    /// adding them (see `pipeline_watch`). Kept while the route plays.
+    pipeline_watches: HashMap<EntityId, crate::pipeline_watch::PipelineWatch>,
+    pipeline_watch_sampled_at: Option<Instant>,
+    /// More than 0 while a service pass runs inside a request handler
+    /// (`while_servicing_audio`): the watch only looks there, never acts.
+    audio_service_nesting: u32,
     /// Live plugin runtime bridges by (session, node), for state capture and
     /// the native editor. Weak: a bridge lives only as long as its graph.
     plugin_bridges: std::sync::Mutex<
@@ -857,6 +865,9 @@ impl ControlPlane {
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
             plugin_routes: HashMap::new(),
+            pipeline_watches: HashMap::new(),
+            pipeline_watch_sampled_at: None,
+            audio_service_nesting: 0,
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),

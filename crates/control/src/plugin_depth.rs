@@ -123,7 +123,13 @@ impl crate::ControlPlane {
 
     /// Quanta every plugin bridge of the route holds in flight.
     pub(crate) fn route_depth(&self, session_id: &audiorouter_domain::EntityId) -> u32 {
-        self.route_pipeline(session_id).depth()
+        // The steps the watch added while the route played (see
+        // `pipeline_watch`) are part of the figure every later start reads.
+        let extra = self
+            .pipeline_watches
+            .get(session_id)
+            .map_or(0, |watch| watch.extra());
+        (self.route_pipeline(session_id).depth() + extra).min(MAX_ROUTE_PIPELINE_DEPTH)
     }
 
     /// Fix the route's pipeline when its worker is prepared.

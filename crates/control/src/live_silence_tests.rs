@@ -2281,3 +2281,151 @@ fn a_microphone_through_a_recorder_and_connected_mixers_is_silent_when_bypassed(
     assert_eq!(playing.commit(|s| mic_mut(s).bypass = false), "applied");
     assert_level("back on", &playing.heard(), MIC_LEVEL);
 }
+
+/// The pipeline watch (item 3 of the plugin-delay review): late windows on a
+/// playing route deepen its plugin pipelines through the live republish, with
+/// no commit behind it, and every state in which that would lose something is
+/// left alone.
+mod pipeline_watch_plane {
+    use super::*;
+    use crate::pipeline_watch::{Counters, Verdict, WINDOW};
+    use std::time::Instant;
+
+    /// Counters of one route read once a second, late by a share.
+    struct Reading {
+        now: Instant,
+        counters: Counters,
+    }
+
+    impl Reading {
+        fn new() -> Self {
+            Self {
+                now: Instant::now(),
+                counters: Counters {
+                    bridges: 1,
+                    ..Counters::default()
+                },
+            }
+        }
+
+        fn judge(&mut self, playing: &mut Playing, late_per_mille: u64, blocked: bool) {
+            self.counters.due_calls += 375;
+            self.counters.due_misses += 375 * late_per_mille / 1000;
+            self.counters.round_trip_micros = 4_000;
+            self.now += WINDOW;
+            let id = playing.id.clone();
+            playing
+                .plane
+                .judge_route(&id, self.now, self.counters, vec!["plugin".into()], blocked);
+        }
+
+        /// The first reading opens the window; three late ones make a step.
+        fn three_late_windows(&mut self, playing: &mut Playing, blocked: bool) {
+            self.judge(playing, 0, blocked);
+            for _ in 0..3 {
+                self.judge(playing, 300, blocked);
+            }
+        }
+    }
+
+    fn revision_and_generation(playing: &Playing) -> (u64, u64) {
+        (
+            playing.saved().revision,
+            playing.plane.runtimes[&playing.id].generation(),
+        )
+    }
+
+    #[test]
+    fn late_windows_deepen_the_route_by_a_republish_that_commits_nothing() {
+        let mut playing = Playing::new(connected_mixers());
+        let id = playing.id.clone();
+        let before = revision_and_generation(&playing);
+        let base = playing.plane.route_depth(&id);
+        let mut reading = Reading::new();
+        reading.three_late_windows(&mut playing, false);
+        assert_eq!(playing.plane.route_depth(&id), base + 1);
+        let report = playing.plane.pipeline_report(&id);
+        assert_eq!((report.added_quanta, report.state()), (1, "deepened"));
+        // No save happened: the same revision, the same generation, and the
+        // route plays what it played.
+        assert_eq!(revision_and_generation(&playing), before);
+        assert_level("deepened", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+        // Every later bridge start reads the deeper figure (an edit, a
+        // Hold-to-compare): it is part of the route, not of the step.
+        assert_eq!(playing.plane.route_depth(&id), base + 1);
+        // Stopping the route takes what the watch learned with it.
+        playing.plane.runtimes.get_mut(&id).unwrap().stop();
+        playing.plane.service_pipeline_watch(reading.now);
+        assert_eq!(playing.plane.route_depth(&id), base);
+    }
+
+    #[test]
+    fn a_refused_deeper_route_keeps_the_old_graph_and_ends_in_a_verdict() {
+        let mut playing = Playing::new(connected_mixers());
+        let id = playing.id.clone();
+        let base = playing.plane.route_depth(&id);
+        playing.plane.live_publication_refused = true;
+        let mut reading = Reading::new();
+        reading.three_late_windows(&mut playing, false);
+        assert_eq!(playing.plane.route_depth(&id), base, "the step is undone");
+        assert_eq!(
+            playing.plane.pipeline_report(&id).state(),
+            Verdict::CouldNotDeepen.label()
+        );
+        assert_level("old graph", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
+        // No loop: the verdict holds however late the route stays.
+        let before = revision_and_generation(&playing);
+        for _ in 0..30 {
+            reading.judge(&mut playing, 900, false);
+        }
+        assert_eq!(playing.plane.route_depth(&id), base);
+        assert_eq!(revision_and_generation(&playing), before);
+    }
+
+    #[test]
+    fn nothing_is_replaced_while_muted_compared_stale_or_a_plugin_is_down() {
+        for gate in [
+            "privacy mute",
+            "held comparison",
+            "stale graph",
+            "plugin down",
+        ] {
+            let mut playing = Playing::new(connected_mixers());
+            let id = playing.id.clone();
+            let base = playing.plane.route_depth(&id);
+            match gate {
+                "privacy mute" => playing.plane.privacy_muted = true,
+                "stale graph" => {
+                    playing.plane.live_graph_stale.insert(id.clone());
+                }
+                "held comparison" => {
+                    playing.plane.comparison.insert(
+                        id.clone(),
+                        crate::compare::Comparison::held(
+                            Vec::new(),
+                            Instant::now() + std::time::Duration::from_secs(30),
+                        ),
+                    );
+                }
+                _ => {}
+            }
+            let mut reading = Reading::new();
+            for _ in 0..3 {
+                reading.three_late_windows(&mut playing, gate == "plugin down");
+            }
+            assert_eq!(playing.plane.route_depth(&id), base, "{gate}");
+            assert_eq!(playing.plane.pipeline_report(&id).state(), "ok", "{gate}");
+        }
+    }
+
+    #[test]
+    fn a_pass_nested_in_a_request_only_looks() {
+        let mut playing = Playing::new(connected_mixers());
+        playing.plane.audio_service_nesting = 1;
+        playing.plane.service_pipeline_watch(Instant::now());
+        assert!(playing.plane.pipeline_watch_sampled_at.is_none());
+        playing.plane.audio_service_nesting = 0;
+        playing.plane.service_pipeline_watch(Instant::now());
+        assert!(playing.plane.pipeline_watch_sampled_at.is_some());
+    }
+}

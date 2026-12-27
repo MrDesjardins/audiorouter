@@ -55,6 +55,10 @@ pub(crate) enum Verdict {
     /// Every step was taken and results still arrive late, with a plugin
     /// that is fast on average: the machine or the device is the cause.
     StillLate,
+    /// A deeper route could not be built (the longest delay the engine lines
+    /// paths up by, or a plugin that would not start again): the route keeps
+    /// playing as it was.
+    CouldNotDeepen,
 }
 
 impl Verdict {
@@ -62,6 +66,7 @@ impl Verdict {
         match self {
             Verdict::PluginTooSlow => "pluginTooSlow",
             Verdict::StillLate => "stillLate",
+            Verdict::CouldNotDeepen => "couldNotDeepen",
         }
     }
 }
@@ -109,6 +114,8 @@ pub(crate) struct PipelineWatch {
     settle_until: Option<Instant>,
     /// Steps taken in all (a step that was refused is not one).
     steps_taken: u32,
+    /// The plugins the route plays, by identity; a change starts over.
+    plugins: Vec<String>,
 }
 
 impl PipelineWatch {
@@ -123,13 +130,25 @@ impl PipelineWatch {
             late_round_trips: Vec::new(),
             settle_until: None,
             steps_taken: 0,
+            plugins: Vec::new(),
         }
+    }
+
+    /// The route's plugins as they are now. A different set (a plugin added,
+    /// removed or replaced) is a different route: the steps and any verdict
+    /// belonged to the old one.
+    pub(crate) fn note_plugins(&mut self, plugins: Vec<String>, start_depth: u32) {
+        if !self.plugins.is_empty() && self.plugins != plugins {
+            self.reset(start_depth);
+        }
+        self.plugins = plugins;
     }
 
     pub(crate) fn extra(&self) -> u32 {
         self.extra
     }
 
+    #[cfg(test)]
     pub(crate) fn steps_taken(&self) -> u32 {
         self.steps_taken
     }
@@ -488,6 +507,21 @@ mod tests {
             Action::Conclude(Verdict::StillLate)
         );
         assert_eq!(watch.depth(), 12);
+    }
+
+    #[test]
+    fn another_set_of_plugins_starts_the_watch_over() {
+        let mut watch = PipelineWatch::new(4);
+        watch.note_plugins(vec!["a".into()], 4);
+        watch.extra = 2;
+        watch.conclude(Verdict::StillLate);
+        watch.note_plugins(vec!["a".into()], 4);
+        assert_eq!(
+            (watch.extra(), watch.verdict()),
+            (2, Some(Verdict::StillLate))
+        );
+        watch.note_plugins(vec!["a".into(), "b".into()], 4);
+        assert_eq!((watch.extra(), watch.verdict()), (0, None));
     }
 
     #[test]

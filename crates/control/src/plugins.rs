@@ -648,6 +648,34 @@ impl LivePluginBridge {
             Self::Sidechain(bridge) => bridge.failure_reason(),
         }
     }
+
+    /// How the bridge's pipeline is doing: its depth, the results that were
+    /// due and the ones that were late, and its worker's round trip.
+    pub(crate) fn pipeline_health(&self) -> audiorouter_plugin_host::PipelineHealth {
+        match self {
+            Self::Standard(bridge) => bridge.pipeline_health(),
+            #[cfg(windows)]
+            Self::Sidechain(bridge) => bridge.pipeline_health(),
+        }
+    }
+
+    pub(crate) fn worker_state(&self) -> audiorouter_plugin_host::WorkerState {
+        match self {
+            Self::Standard(bridge) => bridge.health_state(),
+            #[cfg(windows)]
+            Self::Sidechain(bridge) => bridge.health_state(),
+        }
+    }
+
+    /// One figure per bridge object, so a bridge shared by several nodes (a
+    /// VST2 chain) is counted once.
+    pub(crate) fn identity(&self) -> usize {
+        match self {
+            Self::Standard(bridge) => Arc::as_ptr(bridge) as *const () as usize,
+            #[cfg(windows)]
+            Self::Sidechain(bridge) => Arc::as_ptr(bridge) as *const () as usize,
+        }
+    }
 }
 
 /// Re-hash each plugin binary, start its worker process (one per exclusive

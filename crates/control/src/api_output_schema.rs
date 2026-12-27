@@ -2208,7 +2208,21 @@ pub(crate) fn diagnostics_output_schema() -> Value {
                                 "inputDrops": { "type": "integer", "minimum": 0 },
                                 "unchangedAudio": { "type": "boolean" },
                                 "silencedUnchanged": { "type": "boolean" },
-                                "failureReason": { "type": ["string", "null"], "maxLength": 300 }
+                                "failureReason": { "type": ["string", "null"], "maxLength": 300 },
+                                "pipeline": {
+                                    "type": ["object", "null"],
+                                    "description": "How late this plugin's audio arrives and what the route did about it. depthQuanta is the delay the route holds for plugins, in 128-frame quanta; addedQuanta is the part of it added because results arrived late.",
+                                    "properties": {
+                                        "state": { "enum": ["ok", "deepened", "pluginTooSlow", "stillLate", "couldNotDeepen"] },
+                                        "depthQuanta": { "type": "integer", "minimum": 1 },
+                                        "addedQuanta": { "type": "integer", "minimum": 0 },
+                                        "dueResults": { "type": "integer", "minimum": 0 },
+                                        "lateResults": { "type": "integer", "minimum": 0 },
+                                        "roundTripMs": { "type": "number", "minimum": 0 }
+                                    },
+                                    "required": ["state", "depthQuanta", "addedQuanta", "dueResults", "lateResults", "roundTripMs"],
+                                    "additionalProperties": false
+                                }
                             },
                             "required": ["state", "failureCount"],
                             "additionalProperties": false
