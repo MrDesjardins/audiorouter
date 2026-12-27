@@ -503,9 +503,119 @@ fn an_edit_on_an_unrelated_branch_does_not_disturb_the_line() {
 /// Processing a quantum with delay lines in the graph never allocates.
 #[test]
 fn processing_with_delay_lines_never_allocates() {
-    for session in [dry_and_wet()] {
+    let switch = build(
+        &[
+            ("s", Mic),
+            ("t", Limiter),
+            ("sw", NodeKind::InputSwitch),
+            ("o", Out),
+        ],
+        &[("s", "sw.a"), ("s", "t"), ("t", "sw.b"), ("sw", "o")],
+        &[],
+    );
+    let connected = build(
+        &[
+            ("s", Mic),
+            ("u", Mic),
+            ("t", Limiter),
+            ("m1", Mixer),
+            ("m2", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "m1"),
+            ("s", "t"),
+            ("t", "m1"),
+            ("m1", "m2"),
+            ("u", "m2"),
+            ("m2", "o"),
+        ],
+        &[],
+    );
+    for session in [dry_and_wet(), switch, connected] {
         let mut rig = crate::differential::rig(&session, true).expect("it plays");
         let ((), largest) = crate::fuzz::measure_allocation(|| rig.pump(48));
         assert_eq!(largest, 0, "processing allocated {largest} bytes");
+    }
+}
+
+/// A plugin reports the delay its worker really adds: one input dry and
+/// through it arrive together, whatever the worker says (here: the harness's
+/// stand-in, which holds each block for one quantum).
+#[test]
+fn a_plugins_reported_latency_is_compensated() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("latent", NodeKind::Plugin),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[("s", "m"), ("s", "latent"), ("latent", "m"), ("m", "o")],
+        &[],
+    );
+    let s = source_stream(&session, "s");
+    for rule in [AlignmentRule::SharedSource, AlignmentRule::EveryFeed] {
+        let output = run(&session, rule, &[]);
+        first_difference(
+            &format!("{rule:?}"),
+            &output,
+            |n| 2.0 * at(&s, n, FRAMES),
+            0..output.len(),
+        )
+        .unwrap();
+    }
+}
+
+/// More than 250 ms of compensation is refused, naming the Mixer and what it
+/// would need (WP5 will word it for people); exactly 250 ms plays. The plugin
+/// here only reports its latency, which is what the compiler reads.
+#[test]
+fn more_than_250_ms_of_compensation_is_refused_naming_the_mixer() {
+    #[derive(Debug)]
+    struct Reports(u32);
+    impl audiorouter_engine::RealtimePluginProcessor for Reports {
+        fn process(&self, _block: &mut audiorouter_engine::AudioBlock) {}
+        fn latency_samples(&self) -> u32 {
+            self.0
+        }
+    }
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("p", NodeKind::Plugin),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[("s", "m"), ("s", "p"), ("p", "m"), ("m", "o")],
+        &[],
+    );
+    find_mut(&mut session, "m").name = "Main mix".into();
+    let compile = |latency: u32, rule: AlignmentRule| {
+        let session = crate::harness::fresh(&session);
+        let plugins: std::collections::HashMap<
+            audiorouter_domain::EntityId,
+            std::sync::Arc<dyn audiorouter_engine::RealtimePluginProcessor>,
+        > = std::iter::once((
+            audiorouter_domain::EntityId::new("p"),
+            std::sync::Arc::new(Reports(latency)) as _,
+        ))
+        .collect();
+        audiorouter_engine::compile_native_paths_always_connected_with_rule_for_differential_tests(
+            &session,
+            audiorouter_engine::RuntimeGeneration::new(1),
+            &plugins,
+            &std::collections::HashMap::new(),
+            rule,
+        )
+    };
+    for rule in [AlignmentRule::SharedSource, AlignmentRule::EveryFeed] {
+        assert!(compile(12_000, rule).is_ok(), "250 ms is the most there is");
+        let error = compile(12_001, rule).err().expect("251 ms is refused");
+        let text = format!("{error:?}");
+        assert!(
+            text.contains("Main mix") && text.contains("251 ms"),
+            "the refusal names the Mixer and what it needs: {text}"
+        );
     }
 }

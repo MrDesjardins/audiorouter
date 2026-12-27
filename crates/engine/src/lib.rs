@@ -4158,6 +4158,10 @@ impl CompiledMixerFanoutGraph {
         let muted_inputs = (0..self.input_mutes.len().min(32))
             .filter(|index| self.input_is_muted(*index))
             .fold(0_u32, |mask, index| mask | (1 << index));
+        let delay_quantum = feed_delay::DelayQuantum {
+            muted_inputs,
+            flush: flush_delays,
+        };
         for (chain_index, chain) in self.output_chains.iter().enumerate() {
             let processed = chain.block.try_with(|block| {
                 if let Some(convergence) = &chain.convergence {
@@ -4184,8 +4188,7 @@ impl CompiledMixerFanoutGraph {
                                     index,
                                     source,
                                     (start, end),
-                                    muted_inputs,
-                                    flush_delays,
+                                    delay_quantum,
                                 )
                             };
                             let result = self
@@ -8513,6 +8516,19 @@ impl CompiledPathSet {
     /// offline qualification to process blocks without devices).
     pub fn paths(&self) -> &[CompiledMixerFanoutGraph] {
         &self.paths
+    }
+
+    /// The delay, in frames, of every feed that has a delay line (GRAPH-10
+    /// alignment), path by path. Differential testing only.
+    #[doc(hidden)]
+    pub fn feed_delays_for_differential_tests(&self) -> Vec<usize> {
+        self.paths
+            .iter()
+            .flat_map(|path| path.output_chains.iter())
+            .filter_map(|chain| chain.convergence.as_ref())
+            .flat_map(|convergence| convergence.delays.iter().flatten())
+            .map(feed_delay::FeedDelay::delay_frames)
+            .collect()
     }
 
     /// Source nodes in native input order (path by path).

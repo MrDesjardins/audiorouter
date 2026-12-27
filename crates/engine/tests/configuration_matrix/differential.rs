@@ -358,6 +358,63 @@ pub fn compare_static(session: &Session) -> Outcome {
     }
 }
 
+/// Per corpus: the sessions the shipped dispatch plays, how many of them have
+/// feed delay lines (feeds aligned with another, GRAPH-10), and how many of those
+/// really wait. Only layer b has any that wait: sixteen routes with an Input
+/// Switch or the same source reaching two converging Mixers at different
+/// latencies; every other corpus plays on time, so the shipped timing of those
+/// is unchanged (stage 4b, plan).
+const CENSUS_EXPECTED: &[(&str, usize, usize, usize)] = &[
+    ("layer a shard 0", 7487, 4649, 0),
+    ("layer a shard 1", 7438, 4576, 0),
+    ("layer a shard 2", 7498, 4650, 0),
+    ("layer a shard 3", 7389, 4598, 0),
+    ("layer b", 440, 187, 16),
+    ("layer i shard 0", 3060, 1407, 0),
+    ("layer i shard 1", 3084, 1416, 0),
+    ("layer i shard 2", 3087, 1380, 0),
+    ("layer i shard 3", 3023, 1381, 0),
+    ("named sessions", 3790, 40, 0),
+    ("straight chains shard 0", 2076, 0, 0),
+    ("straight chains shard 1", 2670, 0, 0),
+    ("straight chains shard 2", 2670, 0, 0),
+    ("straight chains shard 3", 2670, 0, 0),
+];
+
+/// What the product's own dispatch gives the sessions it plays: how many have
+/// delay lines (feeds aligned with another), and how many of those wait at
+/// all. A route that plays today and gets a delay changes its timing (stage 4b).
+#[derive(Default)]
+pub struct Census {
+    pub played: usize,
+    pub with_lines: usize,
+    pub delayed: Vec<String>,
+}
+
+thread_local! {
+    pub static CENSUS: std::cell::RefCell<Census> = std::cell::RefCell::new(Census::default());
+}
+
+fn census(session: &Session) {
+    let drive = noise_drive(session);
+    let Ok(shipped) = compile_choosing(session, &drive, false, false) else {
+        return;
+    };
+    let delays = shipped.set.feed_delays_for_differential_tests();
+    CENSUS.with(|census| {
+        let mut census = census.borrow_mut();
+        census.played += 1;
+        if !delays.is_empty() {
+            census.with_lines += 1;
+        }
+        if delays.iter().any(|frames| *frames > 0) {
+            census
+                .delayed
+                .push(format!("{} {:?}", describe(session), delays));
+        }
+    });
+}
+
 // ---------------------------------------------------------------------------
 // The product's worker: mutes, privacy mute, live edits.
 // ---------------------------------------------------------------------------
@@ -851,9 +908,11 @@ const NAMED_WORKER_EVERY: usize = 8;
 fn run_corpus(name: &str, worker_every: usize, each: impl FnOnce(&mut dyn FnMut(Session))) {
     let mut statics = Survey::default();
     let mut workers = Survey::default();
+    CENSUS.with(|census| *census.borrow_mut() = Census::default());
     let mut number = 0usize;
     each(&mut |session| {
         number += 1;
+        census(&session);
         let outcome = compare_static(&session);
         let played = !matches!(outcome, Outcome::Skipped(_));
         statics.record(&session, outcome, &compare_static);
@@ -871,6 +930,27 @@ fn run_corpus(name: &str, worker_every: usize, each: impl FnOnce(&mut dyn FnMut(
             summary(&workers)
         );
     }
+    CENSUS.with(|census| {
+        let census = census.borrow();
+        if std::env::var_os("AUDIOROUTER_DIFF_PRINT").is_some() {
+            println!(
+                "CENSUS (\"{name}\", {}, {}, {}), {:?}",
+                census.played,
+                census.with_lines,
+                census.delayed.len(),
+                census.delayed
+            );
+        }
+        let expected = CENSUS_EXPECTED
+            .iter()
+            .find(|(corpus, ..)| *corpus == name)
+            .unwrap_or_else(|| panic!("no expected census for {name}"));
+        assert_eq!(
+            (census.played, census.with_lines, census.delayed.len()),
+            (expected.1, expected.2, expected.3),
+            "{name}: sessions that play today, that have feed delay lines, and that wait"
+        );
+    });
     check(name, &statics, &workers);
 }
 
@@ -1318,4 +1398,36 @@ fn layer_h_cost_per_quantum_of_both_compilers() {
         println!("TIMING   A {}", describe(&mut sides[0]));
         println!("TIMING   B {}", describe(&mut sides[1]));
     }
+}
+
+/// What one feed delay line costs per quantum (a copy of the source block and
+/// a stereo 128-frame pass through a ring of the full 250 ms): the price every
+/// aligned feed pays, whatever its delay. Not pass/fail; same switch as
+/// `layer_h_cost_per_quantum_of_both_compilers`.
+#[test]
+fn feed_delay_line_cost_per_quantum() {
+    if std::env::var_os("AUDIOROUTER_DIFF_TIMING").is_none() {
+        return;
+    }
+    use audiorouter_engine::FixedDelay;
+    let mut ring = FixedDelay::new(2, 12_000).unwrap();
+    ring.set_delay_frames(240).unwrap();
+    let source = AudioBlock::new(2, FRAMES).unwrap();
+    let mut scratch = AudioBlock::new(2, FRAMES).unwrap();
+    const QUANTA: usize = 200_000;
+    let mut rounds = Vec::new();
+    for _ in 0..9 {
+        let start = std::time::Instant::now();
+        for _ in 0..QUANTA {
+            scratch.copy_from(&source).unwrap();
+            ring.process(&mut scratch).unwrap();
+            std::hint::black_box(&scratch);
+        }
+        rounds.push(start.elapsed().as_nanos() as f64 / QUANTA as f64);
+    }
+    rounds.sort_by(f64::total_cmp);
+    println!(
+        "TIMING one feed delay line: median {:.0} ns per quantum (min {:.0}, max {:.0})",
+        rounds[4], rounds[0], rounds[8]
+    );
 }

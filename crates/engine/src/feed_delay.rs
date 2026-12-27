@@ -8,6 +8,15 @@
 use super::*;
 use crate::alignment::{FeedPlan, MAX_ALIGNMENT_FRAMES};
 
+/// What every feed delay line is told at the start of a quantum.
+#[derive(Clone, Copy)]
+pub(crate) struct DelayQuantum {
+    /// The inputs muted now, a bit per input index.
+    pub(crate) muted_inputs: u32,
+    /// The privacy latch changed since the last quantum.
+    pub(crate) flush: bool,
+}
+
 /// What a feed's delay line holds while it runs.
 pub(crate) struct FeedDelayState {
     ring: FixedDelay,
@@ -56,6 +65,13 @@ impl FeedDelay {
         })
     }
 
+    /// The frames this feed waits.
+    pub(crate) fn delay_frames(&self) -> usize {
+        self.state
+            .try_with(|state| state.ring.delay_frames())
+            .unwrap_or(0)
+    }
+
     /// The inputs that feed this edge, so a mute of one can empty the line.
     pub(crate) fn set_fed_by(&mut self, inputs: &[usize]) {
         self.fed_mask = inputs
@@ -86,10 +102,10 @@ impl FeedDelay {
         });
     }
 
-    /// Mixes `source` into `block` at `index` after the feed's delay.
-    /// `muted_inputs` is the set of inputs muted now (a bit per index) and
-    /// `flush` is set when the privacy latch changed: either empties the line
-    /// first, so sound recorded before the change never comes out after it.
+    /// Mixes `source` into `block` at `index` after the feed's delay. `quantum`
+    /// says which inputs are muted now and whether the privacy latch changed:
+    /// either empties the line first, so sound recorded before the change never
+    /// comes out after it.
     /// A source that is not there this quantum is a quantum of silence.
     pub(crate) fn mix(
         &self,
@@ -98,13 +114,12 @@ impl FeedDelay {
         index: usize,
         source: Option<&AudioBlock>,
         (start, end): (f32, f32),
-        muted_inputs: u32,
-        flush: bool,
+        quantum: DelayQuantum,
     ) -> Result<(), MixerError> {
         let Some(result) = self.state.try_with(|state| {
-            let newly_muted = muted_inputs & self.fed_mask & !state.muted_before;
-            state.muted_before = muted_inputs & self.fed_mask;
-            if flush || newly_muted != 0 {
+            let newly_muted = quantum.muted_inputs & self.fed_mask & !state.muted_before;
+            state.muted_before = quantum.muted_inputs & self.fed_mask;
+            if quantum.flush || newly_muted != 0 {
                 state.ring.reset();
             }
             // A feed whose sources are all silenced (turned off, bypassed, or

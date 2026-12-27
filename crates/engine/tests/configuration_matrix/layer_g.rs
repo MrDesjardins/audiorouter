@@ -1,10 +1,13 @@
 //! Layer (g) tests: GRAPH-10 alignment. See `align.rs` for the method.
 //!
 //! GRAPH-10 asks the engine to align the paths of a Mixer before they
-//! converge. Today it does not (finding F22): `calculate_latency_compensation`
-//! and `FixedDelay` exist but no compiler uses them, so a wet path with 240
-//! frames of Limiter lookahead arrives 240 frames after the dry path beside
-//! it.
+//! converge (finding F22). Since WP4 stage 4b the connected-Mixer compiler does
+//! it for feeds that carry the same source (`alignment.rs`), so a Limiter's
+//! 240 frames no longer separate the dry and the processed copy of one input;
+//! the shipped dispatch (`compile_path_graph`) still does not, until stage 4c
+//! moves it. Feeds that share no source are left on time: the open question
+//! whether GRAPH-10 means every feed is one setting, and `layer_g_literal_pins.txt`
+//! records what the literal reading gives.
 //!
 //! A burst of deterministic noise goes in at one source and the frame where
 //! its cross-correlation with the output peaks is where that source's sound
@@ -21,7 +24,8 @@
 use audiorouter_domain::{node_latency_samples, NodeKind, Session};
 
 use crate::align::{
-    echo_ratio, lag, latency_tools, one_copy_arrives, send, Stimulus, QUANTA, SMEAR_TOLERANCE,
+    echo_ratio, lag, latency_tools, one_copy_arrives, send, send_with, Stimulus, QUANTA,
+    SMEAR_TOLERANCE,
 };
 use crate::gaps::build;
 use crate::graph::{find, find_mut, set_flags};
@@ -47,14 +51,20 @@ fn tool_session(kind: NodeKind, nodes: &[(&str, NodeKind)], links: &[(&str, &str
 
 /// Where the sound of `source` arrives at output `o`, in frames.
 fn arrival(session: &Session, source: &str) -> usize {
-    let recording = send(session, source, 0, Stimulus::Noise).unwrap();
+    arrival_via(session, source, false)
+}
+
+/// As [`arrival`], with every path given to the connected-Mixer compiler when
+/// `connected` is set.
+fn arrival_via(session: &Session, source: &str, connected: bool) -> usize {
+    let recording = send_with(session, source, 0, Stimulus::Noise, connected).unwrap();
     lag(&recording["o"][0]).unwrap_or_else(|| panic!("{source}: nothing correlates with the noise"))
 }
 
-fn arrivals(session: &Session, sources: &[&str]) -> Vec<usize> {
+fn arrivals_via(session: &Session, sources: &[&str], connected: bool) -> Vec<usize> {
     sources
         .iter()
-        .map(|source| arrival(session, source))
+        .map(|source| arrival_via(session, source, connected))
         .collect()
 }
 
@@ -72,6 +82,13 @@ pub fn after_wp4(label: &str, today: &[usize]) -> Vec<usize> {
 }
 
 fn layouts() -> Vec<(String, Vec<usize>)> {
+    layouts_via(false)
+}
+
+/// Every layout with its arrivals, as the product dispatches it (`connected`
+/// false) or with every path given to the connected-Mixer compiler.
+fn layouts_via(connected: bool) -> Vec<(String, Vec<usize>)> {
+    let arrivals = |session: &Session, sources: &[&str]| arrivals_via(session, sources, connected);
     let mut found = Vec::new();
     for kind in latency_tools() {
         let alone = tool_session(
@@ -360,54 +377,105 @@ fn smears(kind: NodeKind) -> bool {
     )
 }
 
-/// F2 and F3 are refused today (the same input dry and processed in one
-/// Mixer). When WP4 lets them play, both copies of the sound must arrive
-/// together (GRAPH-10): the burst comes out of the Mixer as **one** copy, at
-/// the latest of the two paths' own arrivals (each measured alone), with no
-/// second copy anywhere, and never as silence. The judgement is
-/// [`one_copy_arrives`], proved on synthetic outputs below (a dry copy at 0
-/// beside an equal one at 240, and silence, both fail).
+/// F2 and F3: the same input dry and processed in one Mixer. The shipped
+/// dispatch still refuses them (stage 4c moves the dispatch); the connected-Mixer
+/// compiler plays them since stage 4b, and both copies must arrive together
+/// (GRAPH-10): the burst comes out as **one** copy, at the latest of the two
+/// paths' own arrivals (each measured alone), with no second copy anywhere, and
+/// never as silence. The judgement is [`one_copy_arrives`], proved on synthetic
+/// outputs below (a dry copy at 0 beside an equal one at 240, and silence, both
+/// fail). Every latency tool is run in one Mixer, in connected Mixers and in an
+/// Input Switch, under both readings of the rule: the aligned pair is the same
+/// source in all of them.
 #[test]
 fn same_input_dry_and_processed_must_arrive_together_once_it_plays() {
-    let mut refused = 0;
+    use audiorouter_engine::AlignmentRule::{EveryFeed, SharedSource};
     let mut played = 0;
-    for kind in latency_tools() {
-        if kind == Delay {
-            continue; // Q3
-        }
-        let session = tool_session(
-            kind,
-            &[("s", Mic), ("t", kind), ("m", Mixer), ("o", Out)],
-            &[("s", "m"), ("s", "t"), ("t", "m"), ("m", "o")],
-        );
-        match send(&session, "s", 0, Stimulus::Noise) {
-            Err(_) => refused += 1,
-            Ok(recording) => {
+    for rule in [SharedSource, EveryFeed] {
+        for kind in latency_tools() {
+            if kind == Delay {
+                continue; // Q3: a deliberate delay stays an echo, by design.
+            }
+            let dry = build(
+                &[("s", Mic), ("m", Mixer), ("o", Out)],
+                &[("s", "m"), ("m", "o")],
+                &[],
+            );
+            let wet = tool_session(
+                kind,
+                &[("s", Mic), ("t", kind), ("m", Mixer), ("o", Out)],
+                &[("s", "t"), ("t", "m"), ("m", "o")],
+            );
+            let expected = arrival(&dry, "s").max(arrival(&wet, "s"));
+            let tolerance = if smears(kind) { SMEAR_TOLERANCE } else { 0 };
+            let allowed = recording_echo(&wet, tolerance).max(0.3) * 1.5;
+            let mut layouts: Vec<(String, Session)> = vec![
+                (
+                    "one Mixer".into(),
+                    tool_session(
+                        kind,
+                        &[("s", Mic), ("t", kind), ("m", Mixer), ("o", Out)],
+                        &[("s", "m"), ("s", "t"), ("t", "m"), ("m", "o")],
+                    ),
+                ),
+                (
+                    "connected Mixers".into(),
+                    tool_session(
+                        kind,
+                        &[
+                            ("s", Mic),
+                            ("q", Mic),
+                            ("t", kind),
+                            ("m", Mixer),
+                            ("n", Mixer),
+                            ("o", Out),
+                        ],
+                        &[
+                            ("s", "m"),
+                            ("s", "t"),
+                            ("t", "m"),
+                            ("m", "n"),
+                            ("q", "n"),
+                            ("n", "o"),
+                        ],
+                    ),
+                ),
+            ];
+            for selected in ["a", "b"] {
+                let mut session = tool_session(
+                    kind,
+                    &[
+                        ("s", Mic),
+                        ("t", kind),
+                        ("w", NodeKind::InputSwitch),
+                        ("o", Out),
+                    ],
+                    &[("s", "w.a"), ("s", "t"), ("t", "w.b"), ("w", "o")],
+                );
+                find_mut(&mut session, "w")
+                    .parameters
+                    .insert("selected".into(), serde_json::json!(selected));
+                layouts.push((format!("Input Switch on {selected}"), session));
+            }
+            for (layout, session) in layouts {
+                let recording = crate::harness::with_alignment_rule(rule, || {
+                    send_with(&session, "s", 0, Stimulus::Noise, true)
+                })
+                .unwrap_or_else(|why| panic!("{kind:?} in {layout} did not play: {why}"));
                 played += 1;
-                let dry = tool_session(
-                    kind,
-                    &[("s", Mic), ("m", Mixer), ("o", Out)],
-                    &[("s", "m"), ("m", "o")],
-                );
-                let wet = tool_session(
-                    kind,
-                    &[("s", Mic), ("t", kind), ("m", Mixer), ("o", Out)],
-                    &[("s", "t"), ("t", "m"), ("m", "o")],
-                );
-                let expected = arrival(&dry, "s").max(arrival(&wet, "s"));
-                let tolerance = if smears(kind) { SMEAR_TOLERANCE } else { 0 };
-                let allowed = recording_echo(&wet, tolerance).max(0.3) * 1.5;
                 if let Err(why) = one_copy_arrives(&recording["o"][0], expected, tolerance, allowed)
                 {
-                    panic!("{kind:?}: the dry and processed copies do not arrive together: {why}");
+                    panic!(
+                        "{kind:?} in {layout} ({rule:?}): the dry and processed copies do not arrive together: {why}"
+                    );
                 }
             }
         }
     }
     println!(
-        "layer g: same input dry and processed in a Mixer: {refused} refused today (F2), {played} played"
+        "layer g: same input dry and processed, through the connected compiler: {played} runs"
     );
-    assert_eq!(refused + played, latency_tools().len() - 1);
+    assert_eq!(played, 2 * (latency_tools().len() - 1) * 4);
 }
 
 /// What the tool does to the burst by itself (the echo ratio of its own run).
@@ -445,3 +513,47 @@ fn one_copy_arrives_rejects_a_split_silence_and_a_wrong_frame() {
     // One copy, in the wrong place.
     assert!(one_copy_arrives(&burst_at(&[(0, 0.5)]), 240, 0, 0.3).is_err());
 }
+
+/// Sources that share nothing keep the arrivals they have today under the
+/// connected compiler too (the shared-source rule leaves them alone), and the
+/// literal reading of GRAPH-10 puts every source of a Mixer at its latest
+/// arrival. The literal rule's exact arrivals are pinned in
+/// `layer_g_literal_pins.txt`: each line differs from `layer_g_pins.txt` only
+/// where sources meet in a Mixer, and a Delay's deliberate 10 ms is added on
+/// top of the aligned arrival of the others (Q3).
+#[test]
+fn the_connected_compiler_keeps_unshared_arrivals_and_the_literal_rule_aligns_them() {
+    use audiorouter_engine::AlignmentRule::{EveryFeed, SharedSource};
+    let today = render(&layouts());
+    let shared = render(&crate::harness::with_alignment_rule(SharedSource, || {
+        layouts_via(true)
+    }));
+    assert_eq!(
+        shared.replace("\r\n", "\n"),
+        today.replace("\r\n", "\n"),
+        "feeds that share no source must keep their arrivals through the connected compiler"
+    );
+    let literal = crate::harness::with_alignment_rule(EveryFeed, || layouts_via(true));
+    let rendered = render(&literal);
+    if std::env::var_os("AUDIOROUTER_MATRIX_PRINT_PINS").is_some() {
+        println!("{rendered}");
+    }
+    assert_eq!(
+        rendered.replace("\r\n", "\n"),
+        LITERAL_PINS.replace("\r\n", "\n"),
+        "an arrival under the literal rule moved"
+    );
+    for (label, frames) in &literal {
+        if label.starts_with("Delay ") || label.ends_with(" alone") {
+            continue;
+        }
+        assert!(
+            frames.iter().all(|frame| *frame == frames[0]),
+            "{label}: {frames:?}: every feed of a Mixer must arrive together under the literal rule"
+        );
+    }
+}
+
+/// The exact arrivals of every layout with every path on the connected
+/// compiler under `AlignmentRule::EveryFeed`, `label|a,b,c`.
+const LITERAL_PINS: &str = include_str!("layer_g_literal_pins.txt");
