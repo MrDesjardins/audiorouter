@@ -270,10 +270,12 @@ fn an_output_switch_moved_by_a_replacement_plays_one_gap_and_no_recorded_sound()
     // After it the dry copy plays on, and the processed copy fades out with
     // the switch (the switch keeps its position across the replacement): the
     // sound is between one copy and two, never louder, never anything else.
-    for n in at_quantum * FRAMES + LIMITER..back * FRAMES {
+    let from = at_quantum * FRAMES + LIMITER;
+    for (offset, heard) in o[from..back * FRAMES].iter().enumerate() {
+        let n = from + offset;
         let dry = at(&s, n, LIMITER);
         if dry.abs() > 1e-4 {
-            let copies = o[n] / dry;
+            let copies = heard / dry;
             assert!(
                 (1.0 - 1e-3..=2.0 + 1e-3).contains(&copies),
                 "frame {n}: {copies} copies of the dry sound"
