@@ -356,3 +356,80 @@ fn the_switches_follow_selected() {
         );
     }
 }
+
+/// Found by the scale-3 run: an *off* tool that only ends a Recorder branch is
+/// left out and the route plays, while the same tool hanging off a source, or
+/// a Recorder with an on tool or an output after it, is refused (F5, F19).
+/// The predicates name exactly this difference (`off_end_after_recorder`).
+#[test]
+fn an_off_tool_ending_a_recorder_branch_plays_but_the_same_tool_elsewhere_is_refused() {
+    use crate::judge::gather_runs;
+    use NodeKind::{Gain, Mixer, Recorder, TimeShift};
+    let off = [("t", false, false)];
+    let plays = |name: &str, session: Session| {
+        assert!(gather_runs(&session).is_ok(), "{name} should play");
+        assert!(
+            crate::refusal::reasons(&session).is_empty(),
+            "{name}: no reason for a route that plays"
+        );
+    };
+    let refused = |name: &str, session: Session| {
+        assert!(gather_runs(&session).is_err(), "{name} should be refused");
+        assert!(
+            !crate::refusal::reasons(&session).is_empty(),
+            "{name}: a refusal needs a named reason"
+        );
+    };
+    plays(
+        "Mixer, Recorder, off TimeShift at the end",
+        build(
+            &[
+                ("s", Mic),
+                ("m", Mixer),
+                ("r", Recorder),
+                ("t", TimeShift),
+                ("o", Out),
+            ],
+            &[("s", "m"), ("s", "r"), ("r", "t"), ("m", "o")],
+            &off,
+        ),
+    );
+    plays(
+        "Recorder, off Gain at the end, direct output",
+        build(
+            &[("s", Mic), ("r", Recorder), ("t", Gain), ("o", Out)],
+            &[("s", "r"), ("r", "t"), ("s", "o")],
+            &off,
+        ),
+    );
+    refused(
+        "an off Meter off a source",
+        build(
+            &[("s", Mic), ("t", Meter), ("o", Out)],
+            &[("s", "t"), ("s", "o")],
+            &off,
+        ),
+    );
+    refused(
+        "an off Gain with an output after the Recorder",
+        build(
+            &[
+                ("s", Mic),
+                ("r", Recorder),
+                ("t", Gain),
+                ("o", Out),
+                ("p", Out),
+            ],
+            &[("s", "r"), ("r", "t"), ("t", "p"), ("s", "o")],
+            &off,
+        ),
+    );
+    refused(
+        "an on Gain at the end of a Recorder branch",
+        build(
+            &[("s", Mic), ("r", Recorder), ("t", Gain), ("o", Out)],
+            &[("s", "r"), ("r", "t"), ("s", "o")],
+            &[],
+        ),
+    );
+}

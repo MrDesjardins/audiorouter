@@ -563,7 +563,12 @@ impl<'a> Model<'a> {
                                 .nodes
                                 .iter()
                                 .any(|n| role(n.kind) == Role::Source && n.enabled);
+                        // Only a capture input leaks. A bypassed file, test
+                        // signal, Soundboard or instrument stays silent (seen
+                        // with seeds 11 to 66: engine silent where it was
+                        // predicted to leak).
                         if role(source.kind) == Role::Source
+                            && !crate::graph::is_generator(source.kind)
                             && (source.bypass || (!source.enabled && nothing_on))
                         {
                             let mut copy = self.session.clone();

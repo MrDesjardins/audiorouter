@@ -107,6 +107,20 @@ fn consumers<'a>(session: &'a Session, id: &str) -> Vec<&'a Edge> {
         .collect()
 }
 
+/// A tool that is off and has nothing after it, fed only by Recorders. The
+/// engine leaves it out and plays the route (probed: Recorder → off tool, with
+/// and without a Mixer on the path), unlike the same tool hanging off a source
+/// (F5) or a Recorder with an on tool or an output after it (F19).
+fn off_end_after_recorder(session: &Session, node: &Node) -> bool {
+    role(node.kind) == Role::Tool
+        && !node.enabled
+        && consumers(session, node.id.as_str()).is_empty()
+        && !feeds(session, node.id.as_str()).is_empty()
+        && feeds(session, node.id.as_str())
+            .iter()
+            .all(|edge| role(self::node(session, edge.source_node.as_str()).kind) == Role::Recorder)
+}
+
 fn has_input_port(node: &Node) -> bool {
     node.ports
         .iter()
@@ -358,8 +372,14 @@ pub fn analyse(session: &Session) -> Analysis {
             if sinks == 0 {
                 found.insert(Reason::NoEnabledOutput);
             }
+            // An output that is off after the Recorder is left out, so it is
+            // not "something after it" (seed 22 at scale 3).
             for recorder in members.iter().filter(|m| {
-                role(m.kind) == Role::Recorder && !consumers(session, m.id.as_str()).is_empty()
+                role(m.kind) == Role::Recorder
+                    && consumers(session, m.id.as_str()).iter().any(|edge| {
+                        let after = node(session, edge.destination_node.as_str());
+                        after.enabled || role(after.kind) != Role::Sink
+                    })
             }) {
                 let width = recorder.ports.iter().map(|p| p.channels).max().unwrap_or(0);
                 if feeds(session, recorder.id.as_str()).iter().any(|edge| {
@@ -585,14 +605,16 @@ fn single_convergence(
                 // A Recorder ends the branch: what follows it is not visited.
                 if consumers(session, id).iter().any(|edge| {
                     let after = node(session, edge.destination_node.as_str());
-                    // An output that is off is left out; an off tool is not.
-                    after.enabled || role(after.kind) != Role::Sink
+                    // An output that is off is left out; an off tool is not,
+                    // unless it ends the branch (probed).
+                    (after.enabled || role(after.kind) != Role::Sink)
+                        && !off_end_after_recorder(session, after)
                 }) {
                     found.insert(Reason::RecorderInChain);
                 }
             }
             Role::Tool => {
-                if !reaches_a_sink(session, id, gone) {
+                if !reaches_a_sink(session, id, gone) && !off_end_after_recorder(session, member) {
                     found.insert(Reason::DanglingTool);
                 }
             }
