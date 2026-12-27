@@ -300,25 +300,6 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
-        id: "F35",
-        reason: Reason::RecorderSplitToSwitch,
-        standing: Standing::Gap,
-        summary: "nothing can sound (every input off), a Mixer is on the path, and a Recorder feeds both an Output Switch and another node: refused, though the same shape with a live input is judged by F2, F19 and F28 (cause not found; start at lib.rs `compile_path_entry` ~8118)",
-        example: || {
-            build(
-                &[
-                    ("s", Mic),
-                    ("r", Recorder),
-                    ("x", OutputSwitch),
-                    ("m", Mixer),
-                    ("o", Out),
-                ],
-                &[("s", "r"), ("r", "m"), ("r", "x"), ("m", "o")],
-                &[("s", false, false), ("r", false, false), ("x", false, false)],
-            )
-        },
-    },
-    Entry {
         id: "F32",
         reason: Reason::RecorderIntoNarrowSwitch,
         standing: Standing::Gap,
@@ -361,9 +342,7 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
     match reason {
         Reason::NothingConnected | Reason::NothingLeft => &["UnsupportedTopology"],
         Reason::OverLimit => &["UnsupportedPath", "UnsupportedTopology", "InvalidGraph"],
-        Reason::StartsAtUnfedNode | Reason::RecorderSplitToSwitch => {
-            &["UnsupportedPath", "UnsupportedTopology"]
-        }
+        Reason::StartsAtUnfedNode => &["UnsupportedPath", "UnsupportedTopology"],
         Reason::InactiveConvergence
         | Reason::SharedUpstreamMixer
         | Reason::SharedUpstreamSwitch
@@ -401,7 +380,6 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::NoEnabledOutput => "F18",
         Reason::RecorderInChain => "F19",
         Reason::StartsAtUnfedNode => "F21",
-        Reason::RecorderSplitToSwitch => "F35",
         Reason::GeneratorIntoNarrowPlugin => "F23",
         Reason::DanglingOutputSwitch => "F27",
         Reason::OutputSwitchBeforeMixer => "F28",

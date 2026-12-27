@@ -593,4 +593,67 @@ mod pins {
             "F28",
         );
     }
+    /// Seeds 20261231, 65537 and 13 (round 4). Nothing in the session can
+    /// sound, so the compiler keeps it as written. An unfed Recorder with two
+    /// or more branches plays (the old F21 predicate refused it); an unfed
+    /// Output Switch whose side b goes only to an output that is off plays too;
+    /// an off tool or Output Switch left dangling on a Recorder that has
+    /// another branch is refused (F5, F27), while the same off end on a
+    /// Recorder with one branch plays.
+    #[test]
+    fn unfed_recorders_and_switches_in_a_session_that_cannot_sound() {
+        use crate::judge::judge;
+        use NodeKind::{OutputSwitch, Pitch, Recorder};
+        let played = |name: &str, session: &Session| match judge(session) {
+            Judgement::Played { .. } => {}
+            other => panic!("{name}: should play: {other:?}"),
+        };
+        let refused_by = |name: &str, session: &Session, entry: &str| match judge(session) {
+            Judgement::Refused { entries, .. } => {
+                assert!(entries.contains(entry), "{name}: {entry}: {entries:?}")
+            }
+            other => panic!("{name}: should be refused by {entry}: {other:?}"),
+        };
+        for on in [true, false] {
+            let mut two = build(
+                &[("r", Recorder), ("o", Out), ("p", Out)],
+                &[("r", "o"), ("r", "p")],
+                &[],
+            );
+            set_flags(&mut two, "r", on, false);
+            played("unfed Recorder, two outputs", &two);
+        }
+        let mut switch = build(
+            &[("x", OutputSwitch), ("o", Out)],
+            &[("x.b", "o")],
+            &[("o", false, false)],
+        );
+        played("unfed Output Switch, side b into an off output", &switch);
+        set_flags(&mut switch, "o", true, false);
+        refused_by("unfed Output Switch, side b into an output", &switch, "F21");
+        let mut tool = build(
+            &[("r", Recorder), ("y", Out), ("p", Pitch)],
+            &[("r", "y"), ("r", "p")],
+            &[("p", false, false)],
+        );
+        refused_by("unfed Recorder, an output and an off tool", &tool, "F5");
+        tool = build(
+            &[("r", Recorder), ("p", Pitch), ("y", Out)],
+            &[("r", "p"), ("p", "y")],
+            &[("p", false, false)],
+        );
+        played("unfed Recorder, an off tool before the output", &tool);
+        let lone = build(
+            &[
+                ("s", Mic),
+                ("r", Recorder),
+                ("x", OutputSwitch),
+                ("n", NodeKind::InputSwitch),
+                ("o", Out),
+            ],
+            &[("s", "r"), ("r", "x"), ("s", "n.a"), ("n", "o")],
+            &[("s", false, false), ("x", false, false)],
+        );
+        played("a Recorder with one branch, an off Output Switch", &lone);
+    }
 }

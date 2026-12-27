@@ -78,10 +78,6 @@ pub enum Reason {
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
     DanglingOutputSwitch,
-    /// F35: nothing in the session can sound (judged as written), a Mixer or
-    /// Input Switch is on the path, and a Recorder feeds an Output Switch and
-    /// something else too: refused (three layer-i shapes; cause not found).
-    RecorderSplitToSwitch,
     /// F21: nothing in the session can sound, and a connection leaves an active
     /// Mixer or switch that nothing feeds.
     StartsAtUnfedNode,
@@ -120,11 +116,22 @@ fn consumers<'a>(session: &'a Session, id: &str) -> Vec<&'a Edge> {
 /// and without a Mixer on the path), unlike the same tool hanging off a source
 /// (F5) or a Recorder with an on tool or an output after it (F19).
 fn off_end_after_recorder(session: &Session, node: &Node) -> bool {
-    matches!(role(node.kind), Role::Tool | Role::OutputSwitch)
+    let recorders: Vec<&Edge> = feeds(session, node.id.as_str());
+    // Where nothing would remain after pruning, the compiler keeps everything
+    // as written, and an off end beside another branch of its Recorder is an
+    // ordinary dangling node again (probed, seeds 13 and 20261231: an unfed
+    // Recorder with an output and an off tool, or an off Output Switch, on two
+    // branches). With one branch the route still plays (layer i, shard 2).
+    let as_written = dropped(session).len() == session.nodes.len();
+    let split = recorders
+        .iter()
+        .any(|edge| consumers(session, edge.source_node.as_str()).len() >= 2);
+    !(as_written && split)
+        && matches!(role(node.kind), Role::Tool | Role::OutputSwitch)
         && !node.enabled
         && consumers(session, node.id.as_str()).is_empty()
-        && !feeds(session, node.id.as_str()).is_empty()
-        && feeds(session, node.id.as_str())
+        && !recorders.is_empty()
+        && recorders
             .iter()
             .all(|edge| role(self::node(session, edge.source_node.as_str()).kind) == Role::Recorder)
 }
@@ -267,8 +274,14 @@ fn forward(session: &Session, start: &str, gone: &BTreeSet<String>) -> BTreeSet<
 /// connection leaving it.
 ///
 /// Also an Output Switch nothing feeds with a connection leaving its **b**
-/// side, whatever its flags (probed: side a plays silence, side b is refused,
-/// on, off or bypassed; seed 55).
+/// side to something that can be heard (probed: side a plays silence, side b
+/// is refused, on, off or bypassed; seed 55; side b into an output that is off
+/// plays, seed 65537).
+///
+/// Not an unfed Recorder: with two or more branches it plays as well (probed
+/// with 1 to 3 outputs, on, off, bypassed, mono and stereo, seeds 20261231
+/// and 13; the refusal seed 13 showed was an off tool left dangling beside it,
+/// see `off_end_after_recorder`).
 fn starts_at_unfed_convergence(session: &Session) -> bool {
     session.nodes.iter().any(|candidate| {
         let unfed = feeds(session, candidate.id.as_str()).is_empty();
@@ -280,13 +293,11 @@ fn starts_at_unfed_convergence(session: &Session) -> bool {
             && unfed
             && consumers(session, candidate.id.as_str())
                 .iter()
-                .any(|edge| edge.source_port == "b");
-        // A Recorder nothing feeds is not an input either, once it has two
-        // branches (probed, seed 13; with one branch the route plays, silent).
-        let unfed_recorder = role(candidate.kind) == Role::Recorder
-            && unfed
-            && consumers(session, candidate.id.as_str()).len() >= 2;
-        mixer_or_switch || output_switch_b || unfed_recorder
+                .any(|edge| {
+                    edge.source_port == "b"
+                        && !dead_end(session, node(session, edge.destination_node.as_str()))
+                });
+        mixer_or_switch || output_switch_b
     })
 }
 
@@ -332,22 +343,6 @@ pub fn analyse(session: &Session) -> Analysis {
         // paths below are still examined, so no other reason is hidden.
         if starts_at_unfed_convergence(session) {
             analysis.global.insert(Reason::StartsAtUnfedNode);
-        }
-        if session.nodes.iter().any(|candidate| {
-            role(candidate.kind) == Role::Recorder && {
-                let after = consumers(session, candidate.id.as_str());
-                after.len() >= 2
-                    && after.iter().any(|edge| {
-                        role(node(session, edge.destination_node.as_str()).kind)
-                            == Role::OutputSwitch
-                    })
-            }
-        }) && session
-            .nodes
-            .iter()
-            .any(|n| matches!(role(n.kind), Role::Mixer | Role::InputSwitch))
-        {
-            analysis.global.insert(Reason::RecorderSplitToSwitch);
         }
         let width = |node: &Node| {
             node.ports

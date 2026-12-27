@@ -30,19 +30,19 @@ pub const TABLE: &[(&str, &str)] = &[
     ),
     (
         "layer i shard 0",
-        "graphs=12553 played=3060 refused=[F10:675,F18:761,F19:2132,F2:475,F27:2482,F28:465,F3:463,F35:13,F4:4,F5:2606,F6:2210,F7:2293,F8:2030,F9:253] quirks=[W1:134,W6:16] single_played=96 single_refused=5301 single_gaps=[]",
+        "graphs=12553 played=3060 refused=[F10:675,F18:761,F19:2132,F2:475,F27:2486,F28:465,F3:463,F4:4,F5:2607,F6:2210,F7:2293,F8:2030,F9:253] quirks=[W1:134,W6:16] single_played=96 single_refused=5301 single_gaps=[]",
     ),
     (
         "layer i shard 1",
-        "graphs=12554 played=3084 refused=[F10:704,F18:685,F19:2095,F2:428,F27:2446,F28:459,F3:420,F35:38,F4:3,F5:2536,F6:2189,F7:2428,F8:2070,F9:295] quirks=[W1:172,W6:16] single_played=86 single_refused=5316 single_gaps=[]",
+        "graphs=12554 played=3084 refused=[F10:704,F18:685,F19:2095,F2:428,F27:2448,F28:459,F3:420,F4:3,F5:2536,F6:2189,F7:2428,F8:2070,F9:295] quirks=[W1:172,W6:16] single_played=86 single_refused=5316 single_gaps=[]",
     ),
     (
         "layer i shard 2",
-        "graphs=12553 played=3087 refused=[F10:650,F18:728,F19:2180,F2:450,F27:2488,F28:480,F3:445,F35:9,F4:3,F5:2482,F6:2221,F7:2274,F8:2012,F9:287] quirks=[W1:132,W6:8] single_played=95 single_refused=5317 single_gaps=[]",
+        "graphs=12553 played=3087 refused=[F10:650,F18:728,F19:2180,F2:450,F27:2493,F28:480,F3:445,F4:3,F5:2483,F6:2221,F7:2274,F8:2012,F9:287] quirks=[W1:132,W6:8] single_played=95 single_refused=5317 single_gaps=[]",
     ),
     (
         "layer i shard 3",
-        "graphs=12553 played=3023 refused=[F10:652,F18:764,F19:2125,F2:460,F27:2497,F28:468,F3:443,F35:18,F4:2,F5:2537,F6:2275,F7:2377,F8:2051,F9:232] quirks=[W1:151,W6:14] single_played=95 single_refused=5310 single_gaps=[]",
+        "graphs=12553 played=3023 refused=[F10:652,F18:764,F19:2125,F2:460,F27:2503,F28:468,F3:443,F4:2,F5:2537,F6:2275,F7:2377,F8:2051,F9:232] quirks=[W1:151,W6:14] single_played=95 single_refused=5310 single_gaps=[]",
     ),
     (
         "straight chains shard 0",
