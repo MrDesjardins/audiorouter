@@ -433,6 +433,9 @@ fn census(session: &Session) {
 pub enum Event {
     MuteInput(String, bool),
     Privacy(bool),
+    /// The named input delivers nothing before this quantum's pass, so the
+    /// path waits and this quantum has no output.
+    Withhold(String),
     /// Recompile this session (same ID) and `replace_paths` it in.
     Replace(Session),
 }
@@ -477,12 +480,14 @@ pub fn fanout_trace(
     let columns = columns(&session);
     let mut trace = Trace::default();
     for quantum in 0..drive.quanta() {
+        let mut withheld: Vec<&str> = Vec::new();
         for (_, event) in events.iter().filter(|(at, _)| *at == quantum) {
             match event {
                 Event::MuteInput(id, muted) => {
                     fanout.set_input_muted_by_node(&audiorouter_domain::EntityId::new(id), *muted);
                 }
                 Event::Privacy(muted) => fanout.set_privacy_muted(*muted),
+                Event::Withhold(id) => withheld.push(id),
                 Event::Replace(edited) => {
                     let next = compile_choosing(edited, drive, connected, true);
                     let outcome = match next {
@@ -520,6 +525,9 @@ pub fn fanout_trace(
             }
         }
         for (index, id) in input_ids.iter().enumerate() {
+            if withheld.contains(&id.as_str()) {
+                continue;
+            }
             let block = capture_block(&session, &columns, drive, id, quantum);
             fanout
                 .try_submit_input(index, fanout.generation(), &block)

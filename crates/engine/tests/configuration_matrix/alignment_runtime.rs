@@ -956,3 +956,125 @@ fn a_silent_branch_does_not_delay_a_live_feed() {
         first_difference("live feed", &output, |n| at(&s, n, 0), 0..output.len()).unwrap();
     }
 }
+
+// ---- Review round 1, C and D: a mute that comes and goes between two quanta,
+// ---- a path that waits, and a quantum the line misses ----
+
+/// What a pulse (on, then off, between two quanta) leaves on `dry_and_wet`:
+/// the source was never muted when a quantum ran, so the processed copy plays
+/// on, but the line behind the dry copy was told the sound before the pulse
+/// must not come out after it, and plays silence for its delay.
+fn after_a_pulse(s: &[f32], n: usize, first_quantum: usize) -> f32 {
+    let wet = at(s, n, LIMITER);
+    let dry = if n < first_quantum * FRAMES + LIMITER {
+        0.0
+    } else {
+        at(s, n, LIMITER)
+    };
+    wet + dry
+}
+
+#[test]
+fn an_input_mute_that_comes_and_goes_between_two_quanta_empties_the_line() {
+    let session = dry_and_wet();
+    let s = source_stream(&session, "s");
+    let pulse = 8;
+    let output = run(
+        &session,
+        AlignmentRule::SharedSource,
+        &[
+            (pulse, Event::MuteInput("s".into(), true)),
+            (pulse, Event::MuteInput("s".into(), false)),
+        ],
+    );
+    first_difference(
+        "before",
+        &output,
+        |n| 2.0 * at(&s, n, LIMITER),
+        0..pulse * FRAMES,
+    )
+    .unwrap();
+    first_difference(
+        "after the pulse",
+        &output,
+        |n| after_a_pulse(&s, n, pulse),
+        pulse * FRAMES..output.len(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_privacy_latch_coming_and_going_between_two_quanta_empties_the_line() {
+    let session = dry_and_wet();
+    let s = source_stream(&session, "s");
+    let pulse = 8;
+    let output = run(
+        &session,
+        AlignmentRule::SharedSource,
+        &[
+            (pulse, Event::Privacy(true)),
+            (pulse, Event::Privacy(false)),
+        ],
+    );
+    first_difference(
+        "after the pulse",
+        &output,
+        |n| after_a_pulse(&s, n, pulse),
+        pulse * FRAMES..output.len(),
+    )
+    .unwrap();
+}
+
+/// The path waits for an input at the quantum the mute (or the latch) comes
+/// and goes in, so no line runs then; the next quantum that does run empties
+/// it. The wait removes that quantum from the stream both copies see.
+#[test]
+fn a_pulse_while_the_path_waits_still_empties_the_line() {
+    for privacy in [false, true] {
+        let session = dry_and_wet();
+        let s = source_stream(&session, "s");
+        let wait = 8;
+        let mut events = vec![(wait, Event::Withhold("s".into()))];
+        if privacy {
+            events.push((wait, Event::Privacy(true)));
+            events.push((wait, Event::Privacy(false)));
+        } else {
+            events.push((wait, Event::MuteInput("s".into(), true)));
+            events.push((wait, Event::MuteInput("s".into(), false)));
+        }
+        let trace = with_alignment_rule(AlignmentRule::SharedSource, || {
+            fanout_trace(&session, &drive(&session), true, &events)
+        })
+        .expect("plays");
+        // The quanta that delivered, in order; the waiting one delivered none.
+        let delivered: Vec<f32> = trace
+            .run
+            .quanta
+            .iter()
+            .filter_map(|quantum| quantum.get("o"))
+            .flat_map(|block| block[0].iter().copied())
+            .collect();
+        assert_eq!(delivered.len(), trace.run.quanta.len() * FRAMES - FRAMES);
+        // The source as the worker saw it: the waiting quantum never arrived.
+        let seen: Vec<f32> = s
+            .iter()
+            .enumerate()
+            .filter(|(n, _)| n / FRAMES != wait)
+            .map(|(_, sample)| *sample)
+            .collect();
+        first_difference(
+            &format!("privacy: {privacy}, before"),
+            &delivered,
+            |n| 2.0 * at(&seen, n, LIMITER),
+            0..wait * FRAMES,
+        )
+        .unwrap();
+        first_difference(
+            &format!("privacy: {privacy}, after"),
+            &delivered,
+            |n| after_a_pulse(&seen, n, wait),
+            wait * FRAMES..delivered.len(),
+        )
+        .unwrap();
+    }
+}

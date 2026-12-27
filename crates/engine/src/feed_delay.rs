@@ -201,3 +201,213 @@ impl FeedDelay {
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DELAY: usize = 200;
+
+    fn plan(upstream: &str, gain_live: bool, records: bool) -> FeedPlan {
+        FeedPlan {
+            delay_frames: DELAY,
+            keeps_ring: true,
+            gain_live,
+            records,
+            upstream: upstream.to_owned(),
+        }
+    }
+
+    /// A mono feed delayed by `DELAY` frames, fed by input 0 only.
+    fn line(plan: &FeedPlan) -> FeedDelay {
+        let mut delay = FeedDelay::new(audiorouter_domain::EntityId::new("e1"), 1, plan).unwrap();
+        delay.set_fed_by(&[0], 1);
+        delay
+    }
+
+    fn mixer() -> MixerStage {
+        MixerStage::new(1, vec![vec![1.0]]).unwrap()
+    }
+
+    /// Runs one quantum whose source is `first, first + 1, ...` (frame numbers
+    /// from 1, so a silent frame is never a real one) and returns the output.
+    fn quantum(
+        delay: &FeedDelay,
+        input: &Arc<MuteStamp>,
+        privacy: &PrivacyMute,
+        first: usize,
+        sequence: u64,
+    ) -> Vec<f32> {
+        let mutes = QuantumMutes::take(std::slice::from_ref(input), privacy);
+        let mut source = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        for (offset, sample) in source.channel_mut(0).unwrap().iter_mut().enumerate() {
+            *sample = (first + offset + 1) as f32;
+        }
+        let mut out = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        delay
+            .mix(
+                &mixer(),
+                &mut out,
+                0,
+                Some(&source),
+                (1.0, 1.0),
+                DelayQuantum {
+                    mutes: &mutes,
+                    sequence,
+                },
+            )
+            .unwrap();
+        out.channel(0).unwrap().to_vec()
+    }
+
+    /// What the line gives at global frame `n` when it was emptied at frame
+    /// `emptied`: silence for `DELAY` frames, then the source `DELAY` ago.
+    fn expected(n: usize, emptied: usize) -> f32 {
+        if n < emptied + DELAY {
+            0.0
+        } else {
+            (n - DELAY + 1) as f32
+        }
+    }
+
+    fn check(out: &[f32], first: usize, emptied: usize, what: &str) {
+        for (offset, got) in out.iter().enumerate() {
+            let want = expected(first + offset, emptied);
+            assert_eq!(*got, want, "{what}: frame {}", first + offset);
+        }
+    }
+
+    const Q: usize = PROCESSING_QUANTUM_FRAMES;
+
+    #[test]
+    fn a_mute_that_came_and_went_between_two_quanta_empties_the_line() {
+        let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
+        let delay = line(&plan("u", true, true));
+        for q in 0..3 {
+            quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+        }
+        // On and off between two quanta: both readings say "not muted".
+        input.set(true);
+        input.set(false);
+        for q in 3..6 {
+            let out = quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+            check(&out, q * Q, 3 * Q, "input mute pulse");
+        }
+        // The privacy latch counts the same way.
+        privacy.set_muted(true);
+        privacy.set_muted(false);
+        for q in 6..9 {
+            let out = quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+            check(&out, q * Q, 6 * Q, "privacy pulse");
+        }
+    }
+
+    #[test]
+    fn a_mute_outside_the_inputs_that_feed_the_line_leaves_it_alone() {
+        let (input, other) = (
+            Arc::new(MuteStamp::default()),
+            Arc::new(MuteStamp::default()),
+        );
+        let privacy = PrivacyMute::default();
+        let delay = line(&plan("u", true, true));
+        let stamps = [Arc::clone(&input), Arc::clone(&other)];
+        let run = |q: usize| {
+            let mutes = QuantumMutes::take(&stamps, &privacy);
+            let mut source = AudioBlock::new(1, Q).unwrap();
+            for (offset, sample) in source.channel_mut(0).unwrap().iter_mut().enumerate() {
+                *sample = ((q * Q) + offset + 1) as f32;
+            }
+            let mut out = AudioBlock::new(1, Q).unwrap();
+            delay
+                .mix(
+                    &mixer(),
+                    &mut out,
+                    0,
+                    Some(&source),
+                    (1.0, 1.0),
+                    DelayQuantum {
+                        mutes: &mutes,
+                        sequence: q as u64 + 1,
+                    },
+                )
+                .unwrap();
+            out.channel(0).unwrap().to_vec()
+        };
+        for q in 0..3 {
+            run(q);
+        }
+        other.set(true);
+        other.set(false);
+        let out = run(3);
+        // Not emptied at all: the history of the first quanta plays on.
+        check(&out, 3 * Q, 0, "an unrelated input's mute");
+    }
+
+    /// A quantum in which the path waits (an input was not ready) never reaches
+    /// the line, so a mute that came and went meanwhile must still empty it at
+    /// the next quantum that does. Comparing "muted now" with "muted then"
+    /// cannot see it.
+    #[test]
+    fn a_quantum_the_line_did_not_run_in_does_not_lose_the_flush() {
+        let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
+        let delay = line(&plan("u", true, true));
+        for q in 0..3 {
+            quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+        }
+        input.set(true);
+        input.set(false);
+        // The waiting quantum does not run the line and uses no sequence
+        // number; the next one is sequence 4 and its input is frame 3 * Q.
+        let out = quantum(&delay, &input, &privacy, 3 * Q, 4);
+        check(&out, 3 * Q, 3 * Q, "after a waiting quantum");
+    }
+
+    /// A quantum that fails before the line is reached (the graph still counts
+    /// it) leaves one delay of silence and no lasting lateness: from then on
+    /// the line is exactly `DELAY` frames behind its source again.
+    #[test]
+    fn a_missed_quantum_costs_one_delay_of_silence_and_never_a_late_line() {
+        let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
+        let delay = line(&plan("u", true, true));
+        for q in 0..3 {
+            quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+        }
+        // Quantum 3 failed elsewhere: its source never reached the line.
+        for q in 4..9 {
+            let out = quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+            check(&out, q * Q, 4 * Q, "after a missed quantum");
+        }
+    }
+
+    #[test]
+    fn a_line_carries_over_only_when_nothing_upstream_changed_and_it_stays_audible() {
+        let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
+        let old = line(&plan("u", true, true));
+        for q in 0..3 {
+            quantum(&old, &input, &privacy, q * Q, q as u64 + 1);
+        }
+        let carried_into = |plan: FeedPlan| {
+            let mut new = line(&plan);
+            new.adopt_history_from(&old);
+            let out = quantum(&new, &input, &privacy, 3 * Q, 4);
+            out.iter().any(|sample| *sample != 0.0) && out[0] != 0.0
+        };
+        // Same upstream, still audible: the history plays on (frame 3Q-200).
+        assert!(carried_into(plan("u", true, true)));
+        // Something upstream changed: the new line starts empty.
+        assert!(!carried_into(plan("edited", true, true)));
+        // The feed is silenced now: nothing carries.
+        assert!(!carried_into(plan("u", false, false)));
+    }
+
+    /// A line with no gain must not keep the raw sound of its source.
+    #[test]
+    fn a_line_that_lets_nothing_through_records_silence() {
+        let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
+        let delay = line(&plan("u", false, false));
+        for q in 0..4 {
+            let out = quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
+            assert!(out.iter().all(|sample| *sample == 0.0), "quantum {q}");
+        }
+    }
+}
