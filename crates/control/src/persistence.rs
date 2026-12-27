@@ -323,7 +323,10 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
-            plugin_route_packet_frames: HashMap::new(),
+            plugin_routes: HashMap::new(),
+            pipeline_watches: HashMap::new(),
+            pipeline_watch_sampled_at: None,
+            audio_service_nesting: 0,
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),

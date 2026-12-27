@@ -3618,6 +3618,11 @@
       "why": "Raison : {{reason}}",
       "healthOnly": "L'état n'est observable que pendant l'exécution de la session avec ce worker lié.",
       "continuity": "Continuité audio : {{misses}} blocs de sortie manquants (démarrage inclus), {{drops}} blocs d'entrée perdus. Ces compteurs sont partagés par les plugins du même worker.",
+      "pipelineOk": "Retard ajouté pour ce plugin : {{ms}} ms.",
+      "pipelineDeepened": "Retard porté à {{ms}} ms parce que le son de ce plugin arrivait en retard.",
+      "pipelineTooSlow": "Ce plugin est trop lent pour l’audio en direct sur cet ordinateur, donc son signal saute. Contournez-le ou retirez-le.",
+      "pipelineStillLate": "Le son de ce plugin arrive toujours en retard, même avec le retard maximal autorisé. Fermez les autres programmes gourmands.",
+      "pipelineCouldNot": "Le chemin n’a pas pu accepter plus de retard pour les plugins ; le son de ce plugin peut encore sauter.",
       "removePlugin": "Retirer le plugin",
       "footnote": "Cet outil n'exécute que ce fichier de plugin précis. Si le fichier change, analysez-le et ajoutez-le de nouveau depuis « Analyse des plugins ». Le retirer supprime l'outil et ses connexions du routage ; enregistrez pour le conserver. Pendant la lecture du routage, « Ouvrir la fenêtre du plugin » affiche la fenêtre propre au plugin ; les curseurs ci-dessus fonctionnent aussi."
     },

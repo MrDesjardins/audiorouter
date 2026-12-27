@@ -322,7 +322,10 @@ fn packet_after_prepare(case_name: &str, periods_100ns: &[i64]) -> (NativeWorker
         "nativePaths.prepare",
         json!({ "sessionId": id }),
     );
-    let recorded = plane.plugin_route_packet_frames.get(&id).copied();
+    let recorded = plane
+        .plugin_routes
+        .get(&id)
+        .map(|route| route.packet_frames);
     (worker, recorded)
 }
 
@@ -351,4 +354,27 @@ fn the_prepared_route_records_the_packet_its_devices_hand_over() {
             "periods {periods:?}"
         );
     }
+}
+
+/// `nativeEndpoints.rebind` swaps the capture device under a prepared
+/// worker. The new device's period, not the old one's, lines the route's
+/// plugin bridges up from then on. (The rebind itself needs a live endpoint
+/// monitor; this is the step it takes on success.)
+#[cfg(windows)]
+#[test]
+fn a_rebound_capture_device_records_its_own_packet() {
+    let mut plane = ControlPlane::default();
+    let id = EntityId::new("route");
+    plane.set_route_packet_frames(&id, 480);
+    assert_eq!(plane.route_depth(&id), 4);
+    let mut capture = endpoint("mic-2", EndpointDirection::Capture, 2);
+    // 20 ms: the new device hands over twice the packet.
+    capture.default_period_100ns = 200_000;
+    plane.note_rebound_capture_period(&id, &capture);
+    assert_eq!(plane.route_pipeline(&id).packet_frames, 960);
+    assert_eq!(plane.route_depth(&id), 8);
+    // A device that reports no period falls back to the 10 ms packet.
+    capture.default_period_100ns = 0;
+    plane.note_rebound_capture_period(&id, &capture);
+    assert_eq!(plane.route_depth(&id), 4);
 }

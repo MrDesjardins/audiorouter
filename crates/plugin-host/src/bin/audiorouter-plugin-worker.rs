@@ -582,6 +582,8 @@ fn run() -> Result<(), String> {
                     }
                 }
                 #[cfg(feature = "test-fixtures")]
+                fixture_cost(_fixture_mode.as_deref());
+                #[cfg(feature = "test-fixtures")]
                 if _fixture_mode.as_deref() == Some("invalid-output") {
                     let payload = br#"{"Processed":{"frame":{"sequence":1,"deadline_tick":1,"channels":1,"samples":[null]}}}"#;
                     writer
@@ -999,6 +1001,8 @@ fn run_multi_bus(
                     .cloned()
                     .collect();
                 #[cfg(feature = "test-fixtures")]
+                fixture_cost(_fixture_mode);
+                #[cfg(feature = "test-fixtures")]
                 if _fixture_mode == Some("echo-parameters") {
                     if let Some(frame) = output_frames.first_mut() {
                         if let Some(sample) = frame.samples.first_mut() {
@@ -1041,6 +1045,29 @@ fn run_multi_bus(
                 .map_err(|error| format!("multi-bus failure write failed: {error:?}"))?;
                 return Err("multi-bus worker rejected message".into());
             }
+        }
+    }
+}
+
+/// The fixture mode `cost-<n>us`: the fixture spends about `n` microseconds
+/// of CPU on every quantum, like a plugin that takes half of a 2.67 ms
+/// quantum or more.
+#[cfg(feature = "test-fixtures")]
+fn fixture_cost_us(mode: Option<&str>) -> Option<u64> {
+    mode?
+        .strip_prefix("cost-")?
+        .strip_suffix("us")?
+        .parse::<u64>()
+        .ok()
+        .filter(|micros| *micros <= 5_000)
+}
+
+#[cfg(feature = "test-fixtures")]
+fn fixture_cost(mode: Option<&str>) {
+    if let Some(micros) = fixture_cost_us(mode) {
+        let until = std::time::Instant::now() + std::time::Duration::from_micros(micros);
+        while std::time::Instant::now() < until {
+            std::hint::spin_loop();
         }
     }
 }
@@ -1108,19 +1135,21 @@ fn parse_arguments() -> Result<WorkerArguments, String> {
                     let mode = arguments
                         .next()
                         .ok_or_else(|| "--fixture-mode requires a value".to_string())?;
-                    if !matches!(
-                        mode.as_str(),
-                        "crash"
-                            | "hang"
-                            | "invalid-output"
-                            | "descriptors"
-                            | "latency"
-                            | "latency-steps"
-                            | "echo-parameters"
-                            | "stale-identity"
-                            | "slow-load"
-                            | "state-refused"
-                    ) {
+                    if fixture_cost_us(Some(mode.as_str())).is_none()
+                        && !matches!(
+                            mode.as_str(),
+                            "crash"
+                                | "hang"
+                                | "invalid-output"
+                                | "descriptors"
+                                | "latency"
+                                | "latency-steps"
+                                | "echo-parameters"
+                                | "stale-identity"
+                                | "slow-load"
+                                | "state-refused"
+                        )
+                    {
                         return Err("unsupported --fixture-mode".into());
                     }
                     fixture_mode = Some(mode);

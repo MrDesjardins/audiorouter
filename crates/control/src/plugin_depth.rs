@@ -23,6 +23,19 @@ use audiorouter_engine::{INTERNAL_SAMPLE_RATE_HZ, PROCESSING_QUANTUM_FRAMES};
 /// AudioRouter cable driver. It gives a depth of four.
 pub(crate) const FALLBACK_PACKET_FRAMES: u32 = 480;
 
+/// The least depth of a route whose quanta are paced by the audio service
+/// thread's clock (a generator, a Network Receive): it wakes every 1 to 2 ms
+/// and delivers what is due, so passes of zero, one or two quanta reach the
+/// plugin, and a result is due one quantum-time (2.67 ms) after its input.
+/// A plugin that takes half a quantum, or one that works in blocks, cannot
+/// always do that. The simulation in `audiorouter_plugin_host`'s
+/// `pipeline.rs` (`generated_sources_need_a_depth_of_three_...`): at depth 1 a
+/// 1.5 ms plugin loses 22% of the quanta, a 2 ms one 35%, a block-based one
+/// (4 ms every fourth quantum) 28%; at depth 2 a block-based one still loses
+/// 3% to 12%; at depth 3 none loses a quantum. The price is 8 ms of delay
+/// instead of 2.7 ms, which is also the delay of an Instrument played live.
+pub(crate) const SERVICE_PACED_MIN_DEPTH: u32 = 3;
+
 /// The largest depth a route asks for: 12 quanta, a 32 ms packet at 48 kHz.
 /// A longer packet is answered late in its last quanta (they play silence
 /// for that pass) instead of delaying every plugin further.
@@ -58,42 +71,100 @@ pub(crate) fn slots_for_depth(depth: u32) -> usize {
     (depth as usize + SLOT_HEADROOM).min(audiorouter_plugin_host::MAX_PLUGIN_PIPELINE_SLOTS)
 }
 
-/// The depth and slots a bridge of a route with this packet starts with.
-pub(crate) fn pipeline_for_packet_frames(
-    packet_frames: u32,
-) -> (usize, audiorouter_plugin_host::PipelineDepth) {
-    let depth = depth_for_packet_frames(packet_frames);
+/// The depth and slots a bridge of this depth starts with.
+pub(crate) fn pipeline_for_depth(depth: u32) -> (usize, audiorouter_plugin_host::PipelineDepth) {
+    let depth = depth.clamp(1, MAX_ROUTE_PIPELINE_DEPTH);
     (
         slots_for_depth(depth),
         audiorouter_plugin_host::PipelineDepth::Fixed(depth),
     )
 }
 
+/// What decides the depth of a route's plugin bridges: one figure for the
+/// whole route, set when its worker is prepared and read by every bridge
+/// start after that (live edit, Hold-to-compare, plugin reload, restart).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct RoutePipeline {
+    /// The largest packet a source hands the worker per pass, in 48 kHz frames.
+    pub(crate) packet_frames: u32,
+    /// The least depth the sources' pacing allows (see
+    /// [`SERVICE_PACED_MIN_DEPTH`]); 1 for a device-paced route.
+    pub(crate) floor: u32,
+}
+
+impl RoutePipeline {
+    /// The fallback of a route whose worker was never prepared (an editor on
+    /// a stopped session, a worker attached directly): a 10 ms packet.
+    pub(crate) const UNKNOWN: Self = Self {
+        packet_frames: FALLBACK_PACKET_FRAMES,
+        floor: 1,
+    };
+
+    /// Quanta the route's bridges hold in flight.
+    pub(crate) fn depth(self) -> u32 {
+        depth_for_packet_frames(self.packet_frames)
+            .max(self.floor)
+            .clamp(1, MAX_ROUTE_PIPELINE_DEPTH)
+    }
+}
+
 impl crate::ControlPlane {
-    /// The source packet, in 48 kHz frames, the route of `session_id` was
-    /// prepared with, or the documented fallback when none was recorded
-    /// (an editor opened on a stopped session, a worker attached directly).
-    pub(crate) fn route_packet_frames(&self, session_id: &audiorouter_domain::EntityId) -> u32 {
-        self.plugin_route_packet_frames
+    /// The pipeline of the route of `session_id` as prepared, or the
+    /// documented fallback when none was recorded.
+    pub(crate) fn route_pipeline(
+        &self,
+        session_id: &audiorouter_domain::EntityId,
+    ) -> RoutePipeline {
+        self.plugin_routes
             .get(session_id)
             .copied()
-            .unwrap_or(FALLBACK_PACKET_FRAMES)
+            .unwrap_or(RoutePipeline::UNKNOWN)
     }
 
-    /// Fix the route's packet when its worker is prepared. Every plugin
-    /// bridge the route starts afterwards, for any reason, uses it.
+    /// Quanta every plugin bridge of the route holds in flight.
+    pub(crate) fn route_depth(&self, session_id: &audiorouter_domain::EntityId) -> u32 {
+        // The steps the watch added while the route played (see
+        // `pipeline_watch`) are part of the figure every later start reads.
+        let extra = self
+            .pipeline_watches
+            .get(session_id)
+            .map_or(0, |watch| watch.extra());
+        (self.route_pipeline(session_id).depth() + extra).min(MAX_ROUTE_PIPELINE_DEPTH)
+    }
+
+    /// Fix the route's pipeline when its worker is prepared.
+    pub(crate) fn set_route_pipeline(
+        &mut self,
+        session_id: &audiorouter_domain::EntityId,
+        pipeline: RoutePipeline,
+    ) {
+        self.plugin_routes.insert(
+            session_id.clone(),
+            RoutePipeline {
+                packet_frames: pipeline.packet_frames.max(1),
+                floor: pipeline.floor.clamp(1, MAX_ROUTE_PIPELINE_DEPTH),
+            },
+        );
+    }
+
+    /// A device-paced route: its packet alone decides the depth.
     pub(crate) fn set_route_packet_frames(
         &mut self,
         session_id: &audiorouter_domain::EntityId,
         frames: u32,
     ) {
-        self.plugin_route_packet_frames
-            .insert(session_id.clone(), frames.max(1));
+        self.set_route_pipeline(
+            session_id,
+            RoutePipeline {
+                packet_frames: frames,
+                floor: 1,
+            },
+        );
     }
 
-    /// Forget a route's packet when its worker detaches.
+    /// Forget a route's pipeline when its worker detaches.
     pub(crate) fn clear_route_packet_frames(&mut self, session_id: &audiorouter_domain::EntityId) {
-        self.plugin_route_packet_frames.remove(session_id);
+        self.plugin_routes.remove(session_id);
     }
 }
 
@@ -119,6 +190,36 @@ pub(crate) fn source_packet_frames(
         Binding::Application { .. } => FALLBACK_PACKET_FRAMES,
         Binding::Generated => PROCESSING_QUANTUM_FRAMES as u32,
         Binding::Network(_) => audiorouter_windows_audio::MAX_NETWORK_PACKET_FRAMES as u32,
+    }
+}
+
+/// The least depth one source allows: a generator and a network stream are
+/// paced by the audio service thread's clock, not by a device.
+#[cfg(windows)]
+pub(crate) fn source_min_depth(
+    binding: &crate::native_paths::NativeMultiInputSourceBinding<'_>,
+) -> u32 {
+    use crate::native_paths::NativeMultiInputSourceBinding as Binding;
+    match binding {
+        Binding::Generated | Binding::Network(_) => SERVICE_PACED_MIN_DEPTH,
+        Binding::Physical(_) | Binding::Application { .. } => 1,
+    }
+}
+
+/// A route's pipeline from its sources: the largest packet, and the largest
+/// minimum depth.
+#[cfg(windows)]
+pub(crate) fn route_pipeline_of<'b, 'a: 'b>(
+    bindings: impl IntoIterator<Item = &'b crate::native_paths::NativeMultiInputSourceBinding<'a>>
+        + Clone,
+) -> RoutePipeline {
+    RoutePipeline {
+        packet_frames: route_packet_frames_of(bindings.clone()),
+        floor: bindings
+            .into_iter()
+            .map(source_min_depth)
+            .max()
+            .unwrap_or(1),
     }
 }
 
@@ -241,6 +342,45 @@ mod tests {
         );
         assert_eq!(packet(&[application]), FALLBACK_PACKET_FRAMES);
         assert_eq!(packet(&[]), FALLBACK_PACKET_FRAMES);
+    }
+
+    /// A generated source or a network stream is paced by the audio service
+    /// thread's clock, so its route holds at least three quanta; a device
+    /// route holds what its packet makes, and the deeper of the two wins.
+    #[cfg(windows)]
+    #[test]
+    fn service_paced_sources_get_at_least_three_quanta() {
+        use crate::native_paths::NativeMultiInputSourceBinding as Binding;
+        let endpoint = |period_100ns| audiorouter_windows_audio::EndpointInfo {
+            id: "mic".into(),
+            direction: audiorouter_windows_audio::EndpointDirection::Capture,
+            default_period_100ns: period_100ns,
+            minimum_period_100ns: 30_000,
+            sample_rate_hz: 48_000,
+            channels: 2,
+            bits_per_sample: 32,
+            format_tag: 3,
+            channel_mask: 0,
+            subformat_guid: String::new(),
+        };
+        let short = endpoint(50_000);
+        let long = endpoint(200_000);
+        let depth = |bindings: &[Binding<'_>]| route_pipeline_of(bindings).depth();
+        // Before: a generated route held one quantum.
+        assert_eq!(depth(&[Binding::Generated]), SERVICE_PACED_MIN_DEPTH);
+        assert_eq!(SERVICE_PACED_MIN_DEPTH, 3);
+        // A 5 ms device is two quanta; with a generator beside it, three.
+        assert_eq!(depth(&[Binding::Physical(&short)]), 2);
+        assert_eq!(depth(&[Binding::Generated, Binding::Physical(&short)]), 3);
+        // A 20 ms device is eight, which the generator does not lower.
+        assert_eq!(depth(&[Binding::Generated, Binding::Physical(&long)]), 8);
+        // A 256-frame network packet is two quanta and gets the margin too.
+        assert_eq!(
+            audiorouter_windows_audio::MAX_NETWORK_PACKET_FRAMES as u32,
+            256
+        );
+        // A route that never recorded anything keeps the 10 ms fallback.
+        assert_eq!(RoutePipeline::UNKNOWN.depth(), 4);
     }
 
     #[test]

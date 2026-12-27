@@ -1147,6 +1147,7 @@ impl ControlPlane {
                         "unchangedAudio": unchanged,
                         "silencedUnchanged": silenced,
                         "failureReason": reason,
+                        "pipeline": self.plugin_pipeline_json(session_id, &node.id),
                     })
                 });
                 let noise_profile = processor.noise_profile_for_node(&node.id);
@@ -1294,6 +1295,7 @@ impl ControlPlane {
                         "unchangedAudio": unchanged,
                         "silencedUnchanged": silenced,
                         "failureReason": reason,
+                        "pipeline": self.plugin_pipeline_json(session_id, &node.id),
                     })
                 });
                 let network = worker

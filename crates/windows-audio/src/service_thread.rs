@@ -54,6 +54,9 @@ impl AudioServiceThreadGuard {
                 )
                 .ok()
                 .filter(|handle| !handle.is_invalid());
+                // A hidden process may be denied the finer timer unless it
+                // opted out at startup; make sure it did (a no-op after that).
+                let _ = crate::opt_out_of_timer_throttling();
                 let timer_period = windows::Win32::Media::timeBeginPeriod(1) == 0;
                 let capabilities = AudioServiceThreadCapabilities {
                     com_multithreaded: com,

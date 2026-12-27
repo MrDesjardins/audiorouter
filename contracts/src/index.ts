@@ -1032,6 +1032,23 @@ export interface DiagnosticsSnapshot {
       silencedUnchanged?: boolean;
       /** Why the plugin's worker stopped (one bounded line), once it has failed. */
       failureReason?: string | null;
+      /**
+       * How late this plugin's audio arrives and what the route did about it.
+       * `depthQuanta` is the delay the route holds for plugins, in 128-frame
+       * (2.67 ms) quanta; `addedQuanta` is the part added because results
+       * arrived late. `state`: `ok`, `deepened` (the route added delay),
+       * `pluginTooSlow` (no delay can hide this plugin: bypass or remove it),
+       * `stillLate` (every step was taken and results still arrive late) or
+       * `couldNotDeepen` (the route could not take more delay).
+       */
+      pipeline?: {
+        state: "ok" | "deepened" | "pluginTooSlow" | "stillLate" | "couldNotDeepen";
+        depthQuanta: number;
+        addedQuanta: number;
+        dueResults: number;
+        lateResults: number;
+        roundTripMs: number;
+      } | null;
     } | null;
     /** Present while a Denoise or FIR Filter Hz node is learning: its current noise profile. */
     noiseProfile?: string;

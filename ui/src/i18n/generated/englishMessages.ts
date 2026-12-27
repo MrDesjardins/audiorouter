@@ -3600,6 +3600,11 @@ export const ENGLISH_MESSAGES = {
     "why": "Why: {{reason}}",
     "healthOnly": "Health is only observable while the session is running with this worker bound.",
     "continuity": "Audio continuity: {{misses}} missing output blocks (includes startup), {{drops}} dropped input blocks. These counts are shared by plugins in the same worker.",
+    "pipelineOk": "Delay added for this plugin: {{ms}} ms.",
+    "pipelineDeepened": "Delay raised to {{ms}} ms because this plugin's audio was arriving late.",
+    "pipelineTooSlow": "This plugin is too slow for live audio on this computer, so its sound drops out. Bypass or remove it.",
+    "pipelineStillLate": "This plugin's audio still arrives late, even with the longest delay allowed. Close other busy programs.",
+    "pipelineCouldNot": "The route could not take more plugin delay, so some of this plugin's sound may still drop out.",
     "removePlugin": "Remove plugin",
     "footnote": "This tool runs only this exact plugin file. If the file changes, scan and add it again from Plugin scan. Removing takes it and its connections out of the route; save to keep that. While the route plays, Open plugin window shows the plugin's own window; the sliders above work too."
   },
