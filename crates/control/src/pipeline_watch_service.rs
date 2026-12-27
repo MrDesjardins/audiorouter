@@ -196,6 +196,8 @@ impl ControlPlane {
         // replacement then would apply what was refused or lose the mute.
         let gated = blocked
             || self.privacy_muted
+            || self.session_is_unsaved_preview(session_id)
+            || self.session_is_recording(session_id)
             || self.comparison.contains_key(session_id)
             || self.live_graph_stale.contains(session_id);
         let watch = self

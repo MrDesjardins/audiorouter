@@ -600,6 +600,87 @@ fn a_route_with_no_available_outputs_starts_and_pumps_silently() {
     }
 }
 
+#[test]
+fn enabling_the_only_input_opens_it_and_restarts_the_silent_route() {
+    let fake = standard_fake();
+    fake.feed("mic-ok").set(0.4, 0.2);
+    let mut rig = Rig::new(fake.clone());
+    let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+    session.nodes[0].enabled = false;
+    rig.plane.insert_session(session).unwrap();
+    rig.play("table").unwrap();
+    assert_eq!(rig.heard("spk-ok"), [0.0, 0.0]);
+    assert_eq!(fake.opened(), ["spk-ok"]);
+
+    let edit = rig
+        .call(
+            "nodes.toggle",
+            json!({
+                "sessionId": "table", "node": "mic", "target": "enabled",
+                "idempotencyKey": "enable-silent-input"
+            }),
+        )
+        .unwrap();
+    assert_eq!(edit["activation"]["native"]["state"], "restarted", "{edit}");
+    let [left, right] = rig.heard("spk-ok");
+    assert!((left - 0.4).abs() < 1e-4 && (right - 0.2).abs() < 1e-4);
+}
+
+#[test]
+fn a_bypassed_closed_application_can_play_silence() {
+    let mut rig = Rig::new(standard_fake());
+    let mut session = mic_to_out(None, Some("spk-ok"), 2, 2);
+    let app = &mut session.nodes[0];
+    app.kind = NodeKind::ApplicationCapture;
+    app.bypass = true;
+    app.parameters = serde_json::from_value(json!({
+        "executable": "AudioRouterTestClosedApplication.exe", "processPolicy": "allVerifiedInstances"
+    })).unwrap();
+    let verdict = rig.judge(session);
+    assert!(verdict.agrees() && verdict.play.is_none(), "{verdict:?}");
+    rig.play("table").unwrap();
+    assert_eq!(rig.heard("spk-ok"), [0.0, 0.0]);
+}
+
+#[test]
+fn a_bypassed_output_does_not_hide_a_second_output_added_during_play() {
+    let fake = standard_fake();
+    fake.feed("mic-ok").set(0.4, 0.2);
+    fake.add(endpoint_info("extra", Render, 2, 32, true, 48_000), "Extra");
+    let mut rig = Rig::new(fake);
+    let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+    session.nodes.push(device_node(
+        "out2",
+        NodeKind::PhysicalOutput,
+        Some("extra"),
+        2,
+    ));
+    rig.plane.insert_session(session).unwrap();
+    rig.play("table").unwrap();
+    assert_eq!(rig.attached(), Some(Attached::Endpoint));
+    rig.call(
+        "nodes.toggle",
+        json!({
+            "sessionId":"table", "node":"out", "target":"bypass", "idempotencyKey":"bypass-out"
+        }),
+    )
+    .unwrap();
+    let edit = rig
+        .call(
+            "connections.add",
+            json!({
+                "sessionId":"table", "from":"mic", "to":"out2",
+                "fromOutput":"out", "toInput":"in", "idempotencyKey":"second-output"
+            }),
+        )
+        .unwrap();
+    assert_eq!(edit["activation"]["native"]["state"], "restarted", "{edit}");
+    assert_eq!(rig.attached(), Some(Attached::Paths));
+    assert_eq!(rig.heard("spk-ok"), [0.0, 0.0]);
+    let [left, right] = rig.heard("extra");
+    assert!((left - 0.4).abs() < 1e-4 && (right - 0.2).abs() < 1e-4);
+}
+
 /// `(node id, endpoint id)` of a Physical Output node of `session`.
 pub(crate) fn output_endpoint(session: &Session, id: &str) -> Option<(String, String)> {
     let node = session.nodes.iter().find(|node| node.id.as_str() == id)?;

@@ -226,9 +226,8 @@ fn is_or_are(count: usize) -> &'static str {
 
 /// What the commit tells the user when the old graph keeps playing. The
 /// silence of an input needs no alarm; what the user can act on is that the
-/// other changes wait, and how to apply them. `held` names the inputs of the
-/// saved graph that Play refuses (bypassed, or the only input and off).
-pub(crate) fn kept_graph_message(silenced: &[String], held: &[String]) -> Option<String> {
+/// other changes wait, and how to apply them.
+pub(crate) fn kept_graph_message(silenced: &[String]) -> Option<String> {
     let now_silent = if silenced.is_empty() {
         String::new()
     } else {
@@ -238,14 +237,7 @@ pub(crate) fn kept_graph_message(silenced: &[String], held: &[String]) -> Option
             is_or_are(silenced.len())
         )
     };
-    if !held.is_empty() {
-        // Stop and Play would refuse these, so they cannot apply the rest.
-        let them = if held.len() == 1 { "it" } else { "them" };
-        Some(format!(
-            "Some changes wait.{now_silent} Play will not start with {} off or bypassed. Turn {them} back on or remove {them} to apply the rest.",
-            join_names(held)
-        ))
-    } else if silenced.is_empty() {
+    if silenced.is_empty() {
         None
     } else {
         Some(format!("Some changes wait for Stop and Play.{now_silent}"))
@@ -395,7 +387,7 @@ impl ControlPlane {
             .map(|id| name_of(&id))
             .collect();
         names.sort();
-        kept_graph_message(&names, &self.inactive_inputs_held(session_id))
+        kept_graph_message(&names)
     }
 
     /// Put every one-source worker into the state the saved graph gives it.
@@ -853,27 +845,14 @@ mod tests {
     fn the_kept_graph_message_is_true_and_short() {
         // A silenced input alone is no alarm, but the wait is explained.
         assert_eq!(
-            kept_graph_message(&names(&["mic"]), &[]).unwrap(),
+            kept_graph_message(&names(&["mic"])).unwrap(),
             "Some changes wait for Stop and Play. \"mic\" is silent now."
         );
         assert_eq!(
-            kept_graph_message(&names(&["mic", "game"]), &[]).unwrap(),
+            kept_graph_message(&names(&["mic", "game"])).unwrap(),
             "Some changes wait for Stop and Play. \"mic\" and \"game\" are silent now."
         );
-        // Play refuses the held input, so Stop and Play is not promised.
-        let held = kept_graph_message(&names(&["mic"]), &names(&["mic"])).unwrap();
-        assert!(!held.contains("Stop and Play"), "{held}");
-        assert_eq!(
-            held,
-            "Some changes wait. \"mic\" is silent now. Play will not start with \"mic\" off or bypassed. Turn it back on or remove it to apply the rest."
-        );
-        let several = kept_graph_message(&[], &names(&["mic", "game"])).unwrap();
-        assert_eq!(
-            several,
-            "Some changes wait. Play will not start with \"mic\" and \"game\" off or bypassed. Turn them back on or remove them to apply the rest."
-        );
-        // Nothing silenced and nothing held: nothing to say.
-        assert_eq!(kept_graph_message(&[], &[]), None);
+        assert_eq!(kept_graph_message(&[]), None);
     }
 
     #[test]

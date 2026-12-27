@@ -129,6 +129,7 @@ fn is_silent_stand_in(session: &Session, node: &audiorouter_domain::Node) -> boo
     };
     !captures
         || !node.enabled
+        || (node.kind == NodeKind::ApplicationCapture && node.bypass)
         || !session
             .edges
             .iter()
@@ -757,6 +758,7 @@ impl ControlPlane {
                 .collect::<Result<Vec<_>, _>>()?,
         };
         let mut source_channels = Vec::with_capacity(source_node_ids.len());
+        let mut unopened_capture_nodes = HashSet::new();
         // Per source: render a 5.1/7.1 capture to two ears (headphones or speakers).
         let mut binaural_sources = Vec::with_capacity(source_node_ids.len());
         for (node_id, binding) in source_node_ids.iter().zip(bindings.iter().copied()) {
@@ -788,7 +790,12 @@ impl ControlPlane {
                     if audiorouter_engine::renders_own_audio(kind) => {}
                 // The silent stand-in of a root that has nothing to open.
                 (_, NativeMultiInputSourceBinding::Generated)
-                    if by_node && is_silent_stand_in(&session, node) => {}
+                    if by_node && is_silent_stand_in(&session, node) =>
+                {
+                    if audiorouter_engine::is_audio_source(node.kind) {
+                        unopened_capture_nodes.insert(node.id.clone());
+                    }
+                }
                 (NodeKind::NetworkReceive, NativeMultiInputSourceBinding::Network(_)) => {
                     if !(1..=audiorouter_windows_audio::MAX_NETWORK_CHANNELS).contains(&channels) {
                         return Err(ControlError::InvalidRequest(
@@ -1081,13 +1088,13 @@ impl ControlPlane {
                     ))
                 })?;
         self.attach_native_multi_input_worker(session_id.clone(), generation, worker)?;
-        if let (Some(unavailable_bypassed_endpoints), Some(worker)) = (
-            unavailable_bypassed_endpoints,
-            self.native_multi_input_worker.as_mut(),
-        ) {
-            worker
-                .unavailable_bypassed_endpoints
-                .clone_from(unavailable_bypassed_endpoints);
+        if let Some(worker) = self.native_multi_input_worker.as_mut() {
+            worker.unopened_capture_nodes = unopened_capture_nodes;
+            if let Some(unavailable_bypassed_endpoints) = unavailable_bypassed_endpoints {
+                worker
+                    .unavailable_bypassed_endpoints
+                    .clone_from(unavailable_bypassed_endpoints);
+            }
         }
         plugin_stages.publish(self, &session_id)?;
         self.live_graph_stale.remove(&session_id);

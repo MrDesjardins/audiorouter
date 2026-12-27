@@ -973,7 +973,7 @@ fn a_refused_save_still_silences_the_microphone_it_bypassed() {
     let warning = playing.warning();
     assert_eq!(
         warning,
-        "Some changes wait. \"mic\" is silent now. Play will not start with \"mic\" off or bypassed. Turn it back on or remove it to apply the rest."
+        "Some changes wait for Stop and Play. \"mic\" is silent now."
     );
 }
 
@@ -1294,8 +1294,6 @@ fn a_bypassed_input_the_worker_never_opened_does_not_block_the_rest_of_the_save(
         &playing.heard(),
         MIC_LEVEL + GAME_LEVEL * db(-6.0),
     );
-    // Play still refuses the bypassed input, and the commit says what to do.
-    assert!(playing.plane.saved_route_holds_inactive_input(&playing.id));
 }
 
 /// Replacing a capture (a device change) keeps the input's mute, which lives in
@@ -1325,46 +1323,6 @@ fn replacing_a_capture_keeps_a_silenced_input_silent() {
     assert_level("back on", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
 }
 
-/// Play still refuses a bypassed input (WP4 changes that), and the commit
-/// warning leans on this answer, so it has its own test.
-#[test]
-fn the_saved_route_holds_an_inactive_input_when_play_would_refuse_it() {
-    let mut plane = ControlPlane::default();
-    let all_on = connected_mixers();
-    let id = all_on.id.clone();
-    plane.insert_session(all_on.clone()).unwrap();
-    assert!(!plane.saved_route_holds_inactive_input(&id));
-    assert!(plane.inactive_inputs_held(&id).is_empty());
-
-    let held = |plane: &mut ControlPlane, edit: fn(&mut Session)| {
-        let mut candidate = plane.get_session(&id).unwrap().clone();
-        edit(&mut candidate);
-        let revision = candidate.revision;
-        let plan = plane.plan_graph(&id, revision, candidate).unwrap();
-        plane.commit_graph(&plan, revision, "held").unwrap();
-        plane.inactive_inputs_held(&id)
-    };
-    // Bypassed: Play refuses it.
-    assert_eq!(
-        held(&mut plane, |s| mic_mut(s).bypass = true),
-        vec!["mic".to_owned()]
-    );
-    // Off, with another input still on: it is pruned, Play accepts the rest.
-    let mut plane = ControlPlane::default();
-    plane.insert_session(all_on).unwrap();
-    assert!(held(&mut plane, |s| mic_mut(s).enabled = false).is_empty());
-    // Off and the only input: nothing would play.
-    let mut plane = ControlPlane::default();
-    let only = only_input_direct();
-    let only_id = only.id.clone();
-    plane.insert_session(only).unwrap();
-    let mut candidate = plane.get_session(&only_id).unwrap().clone();
-    mic_mut(&mut candidate).enabled = false;
-    let plan = plane.plan_graph(&only_id, 0, candidate).unwrap();
-    plane.commit_graph(&plan, 0, "only").unwrap();
-    assert!(plane.saved_route_holds_inactive_input(&only_id));
-}
-
 /// The commit tells the user only what they can act on, in short plain words,
 /// and says "are" for several names.
 #[test]
@@ -1379,7 +1337,7 @@ fn the_commit_warning_names_every_silenced_input_and_what_waits() {
     assert_eq!(state, "restartRequired");
     assert_eq!(
         playing.warning(),
-        "Some changes wait. \"game\" and \"mic\" are silent now. Play will not start with \"game\" and \"mic\" off or bypassed. Turn them back on or remove them to apply the rest."
+        "Some changes wait for Stop and Play. \"game\" and \"mic\" are silent now."
     );
     // Nothing plays after the route stops: no message about a playing route.
     let mut idle = ControlPlane::default();
@@ -2203,48 +2161,15 @@ fn the_republish_puts_the_gates_right_before_and_after_the_swap() {
     assert_level("republished", &playing.heard(), MIC_LEVEL + GAME_LEVEL);
 }
 
-/// A refused save that bypasses the microphone must never restart the route:
-/// the restart would stop it and Play would refuse the bypassed input. The
-/// decision does not depend on the owner's device-restart setting, and the
-/// route, its worker and the silence stay as they were.
+/// Play supports bypassed inputs, so this flag alone cannot hold a restart.
 #[test]
-fn a_save_bypassing_the_microphone_never_restarts_the_route_whatever_the_setting() {
-    for allowed in [None, Some(true), Some(false)] {
-        let mut playing = Playing::new(connected_mixers());
-        playing.plane.active_device_restart_allowed = allowed;
-        let state = playing.commit(|s| {
-            mic_mut(s).bypass = true;
-            add_second_output(s);
-        });
-        assert_eq!(state, "restartRequired", "setting {allowed:?}");
-        assert!(
-            playing.plane.runtimes[&playing.id].state() == RuntimeState::Running,
-            "setting {allowed:?}: the route keeps playing"
-        );
-        assert!(
-            playing.plane.native_multi_input_worker.is_some(),
-            "setting {allowed:?}: the worker stays attached"
-        );
-        assert_level(
-            &format!("setting {allowed:?}"),
-            &playing.heard(),
-            GAME_LEVEL,
-        );
-    }
-}
-
-/// The restart decision on its own, which opens nothing: held for a refused
-/// input or the owner's veto, free to restart only when nothing is held. (The
-/// test above never reaches a restart, so it cannot open a device; this one
-/// is the proof of why.)
-#[test]
-fn the_restart_is_held_for_an_input_play_would_refuse_or_the_owners_veto() {
+fn the_owners_veto_holds_a_restart_even_with_an_input_bypassed() {
     for (allowed, bypass, held) in [
         (None, false, false),
         (Some(true), false, false),
         (Some(false), false, true),
-        (None, true, true),
-        (Some(true), true, true),
+        (None, true, false),
+        (Some(true), true, false),
         (Some(false), true, true),
     ] {
         let mut saved = connected_mixers();

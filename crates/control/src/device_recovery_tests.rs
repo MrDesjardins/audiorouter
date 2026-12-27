@@ -384,6 +384,45 @@ fn a_preview_of_an_unsaved_edit_is_stopped_and_said_so_never_swapped_for_the_sav
 }
 
 #[test]
+fn late_plugin_results_do_not_replace_a_silent_preview_with_the_saved_route() {
+    use crate::pipeline_watch::{Counters, WINDOW};
+
+    let mut rig = rig_with(NativeWorker::SingleEndpoint);
+    let id = EntityId::new("route");
+    let mut draft = rig.plane.get_session(&id).unwrap().clone();
+    draft.edges[0].matrix.fill(0.0);
+    feed_loud(&rig);
+    let prepared = rig.prepare("route", Some(&draft)).unwrap();
+    assert_eq!(prepared["prepared"], true);
+    rig.call(
+        "session.start",
+        json!({ "sessionId": id, "idempotencyKey": "silent-preview", "candidate": draft }),
+    )
+    .unwrap();
+    assert!(rig.plane.session_is_unsaved_preview(&id));
+    assert!(hear(&mut rig) < 1e-4);
+
+    let start = Instant::now();
+    let depth = rig.plane.route_depth(&id);
+    for window in 0..=4 {
+        rig.plane.judge_route(
+            &id,
+            start + WINDOW * window,
+            Counters {
+                due_calls: 375 * u64::from(window),
+                due_misses: 100 * u64::from(window),
+                round_trip_micros: 1_500,
+                bridges: 1,
+            },
+            vec!["fixture-plugin".into()],
+            false,
+        );
+    }
+    assert_eq!(rig.plane.route_depth(&id), depth);
+    assert!(hear(&mut rig) < 1e-4, "the saved microphone became audible");
+}
+
+#[test]
 fn a_preview_is_not_restarted_after_sleep_either() {
     let mut rig = Rig::new(two_mics());
     rig.plane.insert_session(plain_route("route")).unwrap();

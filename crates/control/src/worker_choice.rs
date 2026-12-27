@@ -203,13 +203,6 @@ pub(crate) fn choose_native_worker(session: &Session) -> WorkerChoice {
             edge.enabled && (edge.source_node == node.id || edge.destination_node == node.id)
         })
     };
-    if session
-        .nodes
-        .iter()
-        .any(|node| node.enabled && connected(node) && crate::graph::node_spatial_headphones(node))
-    {
-        return WorkerChoice::paths(PathsReason::Surround);
-    }
     // A connection that is switched off still ties the device to this route.
     let has_connection = |node: &Node| {
         session
@@ -241,20 +234,6 @@ pub(crate) fn choose_native_worker(session: &Session) -> WorkerChoice {
             | Part::Branching
             | Part::Chain => {}
         }
-    }
-    if session.nodes.iter().any(|node| {
-        matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch)
-            && (!node.enabled || node.bypass)
-            && connected(node)
-    }) {
-        return WorkerChoice::paths(PathsReason::GateOff);
-    }
-    if session.nodes.iter().any(|node| {
-        matches!(part(node.kind), Part::CaptureDevice | Part::RenderDevice)
-            && (!node.enabled || node.bypass)
-            && connected(node)
-    }) {
-        return WorkerChoice::paths(PathsReason::DeviceOff);
     }
     let count = |wanted: Part| {
         session
@@ -314,6 +293,29 @@ pub(crate) fn choose_native_worker(session: &Session) -> WorkerChoice {
         .any(|node| !connected(node))
     {
         return WorkerChoice::paths(PathsReason::SpareCard);
+    }
+    // Shape changes win over flag-only restrictions: the endpoint worker
+    // can keep some flags live, but it cannot add an output or change shape.
+    if session
+        .nodes
+        .iter()
+        .any(|node| node.enabled && connected(node) && crate::graph::node_spatial_headphones(node))
+    {
+        return WorkerChoice::paths(PathsReason::Surround);
+    }
+    if session.nodes.iter().any(|node| {
+        matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch)
+            && (!node.enabled || node.bypass)
+            && connected(node)
+    }) {
+        return WorkerChoice::paths(PathsReason::GateOff);
+    }
+    if session.nodes.iter().any(|node| {
+        matches!(part(node.kind), Part::CaptureDevice | Part::RenderDevice)
+            && (!node.enabled || node.bypass)
+            && connected(node)
+    }) {
+        return WorkerChoice::paths(PathsReason::DeviceOff);
     }
     WorkerChoice {
         worker: NativeWorker::SingleEndpoint,

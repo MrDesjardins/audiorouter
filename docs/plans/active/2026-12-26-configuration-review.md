@@ -1500,6 +1500,60 @@ debug desktop smoke detected the owner's running instance on the default
 control pipe and exited. Continue with independent review, exact-candidate
 checks and native WP7 once the active instance can be closed.
 
+Candidate `43d10e5e8` includes a regression for enabling a disconnected
+output while another output plays. The edit names the disconnected card and
+the other output continues at the same level. The all-outputs-silent case
+starts and pumps through the real control-plane entry point with fake devices.
+The mono/stereo port follows Q5 and GRAPH-03: a saved mono Mixer or switch
+folds stereo to mono before an output duplicates it to both channels. The
+older path could preserve stereo through those mono cards.
+
+Windows verification on this candidate: 733 control tests passed with 33
+ignored hardware or fixture cases. Two OBS tests failed with the shared temp
+directory and passed with unique `TEMP` and `TMP`, consistent with stale
+per-PID test settings. Edge
+passed all 29 route/audio-tool browser tests and all 9 plugin Properties
+checks across dark, light and high contrast. Format, UI lint, contract drift
+(159 methods, 38 node kinds, 20 processor kinds and 26 event categories),
+workspace and shell Clippy, isolated CLI/control doctest compilation and
+documentation link checks passed. The shell was built after the current
+embedded UI. The native smoke guard still requires the live instance to
+release the default pipe. The hardware and owner's copied-session cases
+remain outstanding.
+
+### Native check and independent findings (2026-12-27)
+
+The Windows suite on `43d10e5e8` passed 1,755 tests with 88 ignored. After
+the owner closed the running desktop, the packaged startup smoke and the
+fresh-install device and folder consent test passed on the debug shell with
+the embedded production UI. The extended WebView2 accessibility run failed
+two CDP picker probes (Escape retained an unsaved value, Tab stayed in the
+picker). The documented attended keyboard check still needs evidence.
+
+From a read-only SQLite snapshot, the owner's saved Test Signal → Gain →
+Output route returned `deviceNotChosen` for the unconfigured output. On the
+disposable copy, select the Windows multimedia default output and use a short
+test tone at −38 dBFS. Two Play/Stop cycles and a Gain bypass/on edit succeeded
+through the built desktop's Tauri RPC bridge. The output meter reported
+−38.001 and −38.000 dBFS. This exercises actual Windows render, not a measured
+loopback or the six-route hardware matrix.
+
+Both reviewers found automatic plugin timing can replace an unsaved preview.
+The watch now holds while a preview or recording is active. Other confirmed
+findings: enabling a source whose prepared slot is a silent stand-in must
+open it, Play's former bypass restriction must no longer veto automatic
+restart, shape changes must take precedence when a device is also bypassed,
+and an off sink takes no output slot. An app deliberately bypassed needs no
+process binding. Correct the non-Windows initializer gate. Verify these with
+focused tests, the isolated Windows control suite and follow-up read-only
+review. Lower-level coverage limits remain for hardware recovery, app
+identity changes, secondary endpoint monitoring, and stale steps in the
+generative sequence harness. MCP worker parity relies on the shared
+dispatcher plus the fake-device worker tests, since the standalone CLI
+fixture has no live endpoints.
+
+### Earlier checkpoints (before integration)
+
 WP4 (engine) before WP3, because WP3's shared rule depends on what the engine accepts after WP4. WP4 should start from the F33 root cause (`crates/engine/src/lib.rs` ~8118–8150, a non-input kind taken for a capture input; the open failures above are its other faces), F36 and F37 (`harmonize_chain_widths` ~8541–8561), F23 (`compile_direct_entry`, `lib.rs` ~8258, `[edge] if !generator`), the F24 family (mono Mixer and switches keeping left and right, mono Output Switch failing at run time, F32 and F34), F22 (latency compensation) and the rest of the gap table; each fix deletes its entry, and the layer g arrival check wakes up when F2 closes. Name the open failures first if a random seed is to return to the nightly. The WP2 fixture is `ui/src/configurationMatrix.fixture.json` (57 named cases, both compilers' answers). WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; F29 is fixed. Decisions Q1–Q5 are recorded under WP2. Opening a pull request needs separate approval.
 
 **WP4 stages 4a and 4b (with review round 1 fixes A to N and review round 3, items 1 to 8) are done locally (not pushed).** Next: 4c (4b is in the connected compiler only: the shipped dispatch does not align until it moves). 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Also decide in 4c: routes needing more than 250 ms of compensation (refused by the connected compiler since 4b), the off or bypassed Output Switch delay (item 5, with Q1), the all-0.5 composed matrix of hazard N, F41 and F42 (routes with a dry copy beside a plugin stay refused until the pipeline depth is fixed). Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.

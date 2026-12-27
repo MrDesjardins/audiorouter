@@ -296,10 +296,13 @@ pub(super) fn compile(
                 | NodeKind::NetworkSend
         );
         if sink {
-            if feeds.len() != 1 || graph.output_node_ids.len() >= MAX_FANOUT_BRANCHES {
+            if feeds.len() != 1 {
                 return Err(unsupported());
             }
             if node.enabled {
+                if graph.output_node_ids.len() >= MAX_FANOUT_BRANCHES {
+                    return Err(unsupported());
+                }
                 graph.output_sources.push(source_of(feeds[0]));
                 graph.output_matrices.push(scaled_matrix(
                     &feeds[0].matrix,
@@ -1615,6 +1618,27 @@ mod tests {
         let mut on = session;
         on.nodes.iter_mut().for_each(|node| node.enabled = true);
         assert_eq!(play_small(&on).unwrap()["out"], 0.5);
+    }
+
+    #[test]
+    fn an_off_receiver_does_not_count_toward_the_output_limit() {
+        let outputs = [
+            "out-1", "out-2", "out-3", "out-4", "out-5", "out-6", "out-7", "out-8",
+        ];
+        let nodes: Vec<_> = std::iter::once(("mic", NodeKind::PhysicalInput))
+            .chain(outputs.map(|id| (id, NodeKind::PhysicalOutput)))
+            .chain([("unused-recorder", NodeKind::Recorder)])
+            .collect();
+        let edges: Vec<_> = outputs
+            .map(|id| ("mic", id))
+            .into_iter()
+            .chain([("mic", "unused-recorder")])
+            .collect();
+        let mut session = small(&nodes, &edges, &[("unused-recorder", false, false)]);
+        let levels = play_small(&session).expect("an off receiver takes no output slot");
+        assert_eq!(levels.len(), outputs.len());
+        session.nodes.last_mut().unwrap().enabled = true;
+        assert!(play_small(&session).is_err());
     }
 
     // F21: an unfed Mixer, Recorder or tool has nothing to say; with nothing

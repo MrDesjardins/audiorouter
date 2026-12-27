@@ -866,6 +866,7 @@ impl ControlPlane {
                     NativeMultiInputSourceBinding::Physical(endpoint)
                 }
                 NodeKind::NetworkReceive => NativeMultiInputSourceBinding::Network(node),
+                NodeKind::ApplicationCapture if node.bypass => continue,
                 NodeKind::ApplicationCapture => {
                     let process_id = node
                         .parameters

@@ -296,12 +296,19 @@ impl ControlPlane {
             let opens_endpoint = current.nodes.iter().find(|node| {
                 node.enabled
                     && !node.bypass
-                    && worker.unavailable_bypassed_endpoints.contains(&node.id)
+                    && (worker.unavailable_bypassed_endpoints.contains(&node.id)
+                        || (worker.unopened_capture_nodes.contains(&node.id)
+                            && current
+                                .edges
+                                .iter()
+                                .any(|edge| edge.enabled && edge.source_node == node.id)))
             });
             let endpoint_change = opens_endpoint.map(|node| {
-                if self.active_endpoint_inventory().is_ok_and(|endpoints| {
-                    crate::native_paths::physical_endpoint_available(node, &endpoints)
-                }) {
+                if node.kind != NodeKind::PhysicalInput && node.kind != NodeKind::PhysicalOutput
+                    || self.active_endpoint_inventory().is_ok_and(|endpoints| {
+                        crate::native_paths::physical_endpoint_available(node, &endpoints)
+                    })
+                {
                     ControlError::RestartRequired(
                         "an audio device must be opened; stop and press Play to apply".into(),
                     )
@@ -554,9 +561,7 @@ impl ControlPlane {
         if !on_paths && !on_endpoint {
             return None;
         }
-        // Play refuses an input that is bypassed (or the only input, off), so
-        // a restart would stop the route and not bring it back. The old graph
-        // keeps playing, with those inputs silenced, until Stop and Play.
+        // Keep the current audio when the take or the caller requires it.
         if self.multi_input_restart_held(session_id) {
             if on_paths {
                 self.native_multi_input_applied_generation = Some(generation);
@@ -580,44 +585,10 @@ impl ControlPlane {
     }
 
     /// Whether the route must keep playing as it is instead of restarting:
-    /// a recording would be split, the owner forbade opening devices, or the
-    /// saved graph holds an input Play refuses (the restart would stop the
-    /// route and not bring it back). The decision only; it opens nothing.
+    /// a recording would be split or the owner forbade opening devices.
     #[cfg(windows)]
     pub(crate) fn multi_input_restart_held(&self, session_id: &EntityId) -> bool {
-        self.session_is_recording(session_id)
-            || self.active_device_restart_allowed == Some(false)
-            || self.saved_route_holds_inactive_input(session_id)
-    }
-
-    /// Names of the inputs of the saved graph that Play would refuse: one
-    /// that is bypassed, or the only input and off.
-    #[cfg(windows)]
-    pub(crate) fn inactive_inputs_held(&self, session_id: &EntityId) -> Vec<String> {
-        let mut names: Vec<String> = self
-            .store
-            .session(session_id)
-            .map(|saved| {
-                audiorouter_engine::prune_inactive_upstream(saved)
-                    .nodes
-                    .iter()
-                    .filter(|node| {
-                        audiorouter_engine::is_audio_source(node.kind)
-                            && (!node.enabled || node.bypass)
-                    })
-                    .map(|node| node.name.clone())
-                    .collect()
-            })
-            .unwrap_or_default();
-        // The same order as the names of the silenced inputs in one message.
-        names.sort();
-        names
-    }
-
-    /// Whether the saved graph still holds an input that Play would refuse.
-    #[cfg(windows)]
-    pub(crate) fn saved_route_holds_inactive_input(&self, session_id: &EntityId) -> bool {
-        !self.inactive_inputs_held(session_id).is_empty()
+        self.session_is_recording(session_id) || self.active_device_restart_allowed == Some(false)
     }
 
     #[cfg(not(windows))]
