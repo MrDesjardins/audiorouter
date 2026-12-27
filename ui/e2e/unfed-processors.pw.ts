@@ -11,6 +11,17 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     const gate = session.nodes.find((node) => node.kind === "spectralGate")!;
     const eq = session.nodes.find((node) => node.kind === "parametricEq")!;
     session = appendDraftConnection(session, "mic", "out", "headphones", "in");
+    // The two device cards have their devices, so Play can start.
+    session = {
+      ...session,
+      nodes: session.nodes.map((node) =>
+        node.kind === "physicalInput"
+          ? { ...node, parameters: { ...node.parameters, endpointId: "capture-preview" } }
+          : node.kind === "physicalOutput"
+            ? { ...node, parameters: { ...node.parameters, endpointId: "render-preview" } }
+            : node,
+      ),
+    };
     session = appendDraftConnection(session, gate.id, "out", eq.id, "in");
     await page.addInitScript(
       (session) => Object.assign(window, { __routeFixtureSession: session, __routeFixtureRunning: true }),

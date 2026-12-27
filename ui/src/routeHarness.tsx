@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { createDisconnectedBackend, type UiBackend, type CableManagementRequest } from "./backend";
 import { AudioRouterRpcError } from "@audiorouter/contracts";
+import type { RefusalReason } from "@audiorouter/contracts";
 import { demoSession } from "./fixtures";
 import type {
   ApplicationInfo,
@@ -579,24 +580,42 @@ const previewBackend: UiBackend = {
         },
       });
     const target = candidate ?? committed;
-    const unbound = target.nodes.find(
+    // The backend's rule (crates/control/src/refusals.rs `route_reasons`): a
+    // card that is on and connected needs a device. A card connected to
+    // nothing, like the default Microphone card, does not stop Play.
+    const unbound = target.nodes.filter(
       (node) =>
         node.enabled &&
+        !node.bypass &&
         (node.kind === "physicalInput" || node.kind === "physicalOutput") &&
-        typeof node.parameters.endpointId !== "string",
+        target.edges.some(
+          (edge) => edge.enabled && (edge.sourceNode === node.id || edge.destinationNode === node.id),
+        ) &&
+        !(typeof node.parameters.endpointId === "string" && node.parameters.endpointId !== ""),
     );
-    if (unbound)
+    if (unbound.length > 0) {
+      const first = unbound[0]!;
+      const reasons = unbound.map((node): RefusalReason => ({
+        code: "deviceNotChosen",
+        severity: "refusal",
+        nodeIds: [node.id],
+        nodeNames: [node.name],
+        message: `No device or application is chosen for "${node.name}".`,
+        fix: "Open its Properties and choose one, or turn the card off.",
+      }));
       throw new AudioRouterRpcError({
-        code: -32000,
-        message: `choose the device for ${unbound.name} in its Properties`,
+        code: -32602,
+        message: `${reasons[0]!.message} ${reasons[0]!.fix}`,
         data: {
-          code: "nodeNotReady",
-          fieldPath: null,
-          resourceIds: [unbound.id],
+          code: "invalidRequest",
+          fieldPath: `nodes/${first.id}`,
+          resourceIds: unbound.map((node) => node.id),
           retryable: false,
-          remediation: "choose the device",
+          remediation: reasons[0]!.fix,
+          reasons,
         },
       });
+    }
     prepared = true;
     sequence += 1;
     return { sessionId, state: "configured-stopped", worker: "endpoint", prepared: true };

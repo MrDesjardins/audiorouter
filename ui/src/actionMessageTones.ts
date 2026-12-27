@@ -82,7 +82,6 @@ export const MESSAGE_TONES = {
   "g1.appNoAudioOneInput": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioOnlySource": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickApp": { tone: "error", actions: ["goToIssueNode"] },
-  "g1.appNoAudioPickDevices": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickExe": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickInput": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickOutput": { tone: "error", actions: ["goToIssueNode"] },
