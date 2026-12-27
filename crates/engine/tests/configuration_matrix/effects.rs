@@ -194,6 +194,15 @@ fn cases() -> Vec<Case> {
     cases
 }
 
+/// Every tool kind with the settings that make it change the sound (empty
+/// where the catalog's own defaults already do, or where none can be stated).
+pub fn audible_settings() -> Vec<(NodeKind, Value)> {
+    cases()
+        .into_iter()
+        .map(|case| (case.kind, case.settings))
+        .collect()
+}
+
 fn session_with(case: &Case) -> Session {
     let mut session = build(
         &[("x", case.kind), ("m", Mic), ("o", Out)],

@@ -180,6 +180,21 @@ fn run_unit(unit: &Unit, shard: usize, position: &mut usize, tally: &mut Tally) 
     }
 }
 
+/// Every graph of the sampled layer that shard `shard` (of 4) of a default
+/// run plays, in order.
+pub fn for_each_graph(shard: usize, mut each: impl FnMut(Session)) {
+    let mut position = 0;
+    for unit in units(fuzz::iterations(1) as u64) {
+        let rows = rows_of(unit.shape.nodes());
+        for number in 0..unit.graphs {
+            position += 1;
+            if position % SHARDS == shard {
+                each(graph_at(&unit, &rows, number));
+            }
+        }
+    }
+}
+
 fn run_shard(shard: usize) -> Tally {
     let scale = fuzz::iterations(1) as u64;
     let mut tally = Tally::default();
@@ -304,8 +319,8 @@ fn the_straight_chain_shards_add_up() {
     );
 }
 
-fn straight_chain_shard(shard: usize) {
-    let mut tally = Tally::default();
+/// Every graph straight-chain shard `shard` runs, in order.
+pub fn for_each_straight_chain(shard: usize, mut each: impl FnMut(Session)) {
     for middle in 0..=3usize {
         for variant in 0..CHAIN_LINKS.len().pow(middle as u32) {
             if variant % CHAIN_SHARDS != shard {
@@ -348,10 +363,15 @@ fn straight_chain_shard(shard: usize) {
                     }
                 }
                 assert!(crate::graph::ui_buildable(&session));
-                tally.record(&session);
+                each(session);
             }
         }
     }
+}
+
+fn straight_chain_shard(shard: usize) {
+    let mut tally = Tally::default();
+    for_each_straight_chain(shard, |session| tally.record(&session));
     println!(
         "straight chains: {} graphs, {} played by both compilers or one, {} played by the single-chain compiler, {} refused by it (F7/F8)",
         tally.graphs, tally.played, tally.single_played, tally.single_refused

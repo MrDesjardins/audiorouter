@@ -137,6 +137,18 @@ fn a_duck_follows_exactly_the_node_that_keys_it() {
     );
 }
 
+/// The sessions of this layer's tests that stand on their own, named: a Duck
+/// keyed by a source of another path, by a tool, by a node that is missing.
+pub fn sessions() -> Vec<(String, Session)> {
+    let mut found = Vec::new();
+    for key in ["k", "kg", "g", "x", "nobody"] {
+        found.push((format!("Duck keyed by {key}"), ducked(key)));
+    }
+    found.push(("plugin side-chain".into(), keyed_plugin(true)));
+    found.push(("plugin without a key".into(), keyed_plugin(false)));
+    found
+}
+
 /// A plugin card with a side-chain input, as a plugin with an auxiliary bus
 /// is saved: main in, `sidechain` in, `out`.
 fn keyed_plugin(connect_key: bool) -> Session {

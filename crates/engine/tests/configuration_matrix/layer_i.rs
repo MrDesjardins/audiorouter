@@ -527,8 +527,8 @@ pub fn plan() -> (usize, usize, u64, u64, u64) {
 /// Units, units with triples, graphs, covering rows, extra rows.
 pub const PLAN: (usize, usize, u64, u64, u64) = (620, 76, 50_213, 26_096, 24_117);
 
-fn run_shard(shard: usize) -> Tally {
-    let mut tally = Tally::default();
+/// Every graph shard `shard` (of 4) of the layer plays, in order.
+pub fn for_each_graph(shard: usize, mut each: impl FnMut(Session)) {
     let mut position = 0usize;
     for unit in units() {
         for session in graphs_of(&unit) {
@@ -541,9 +541,14 @@ fn run_shard(shard: usize) -> Tally {
                 "a generated graph is not buildable in the UI: {}",
                 serde_json::to_string(&session).unwrap()
             );
-            tally.record(&session);
+            each(session);
         }
     }
+}
+
+fn run_shard(shard: usize) -> Tally {
+    let mut tally = Tally::default();
+    for_each_graph(shard, |session| tally.record(&session));
     tally
 }
 

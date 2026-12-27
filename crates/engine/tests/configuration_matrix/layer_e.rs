@@ -108,6 +108,22 @@ fn delay_beside_dry(milliseconds: f64) -> Session {
     session
 }
 
+/// The sessions at each limit's N (all of them play), and the Delay beside a
+/// dry path, named.
+pub fn sessions() -> Vec<(String, Session)> {
+    let mut found: Vec<(String, Session)> = LIMITS
+        .iter()
+        .map(|limit| {
+            (
+                format!("{} at {}", limit.name, limit.n),
+                (limit.make)(limit.n),
+            )
+        })
+        .collect();
+    found.push(("Delay beside a dry path".into(), delay_beside_dry(10.0)));
+    found
+}
+
 struct Limit {
     name: &'static str,
     /// The largest accepted size, and the session at a given size.

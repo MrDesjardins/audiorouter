@@ -1,0 +1,1321 @@
+//! Differential test (configuration review, WP4 stage 4a).
+//!
+//! WP4 wants every path of a session to go through the connected-Mixer
+//! compiler (`connected_mixers::compile`), because `compile_path_graph` refuses
+//! many sensible routes. This file measures what that would change, without
+//! changing anything: every graph of the matrix that plays today through
+//! `compile_path_graph` ("A", as shipped) is compiled again with every path
+//! forced to the connected compiler ("B"), driven with the same input, and
+//! compared.
+//!
+//! Compared, for each graph that A plays:
+//!
+//! * whether B compiles, and whether it then processes;
+//! * the input and output node IDs of the set and of every path, as a set and
+//!   in order (the control plane binds devices by that order);
+//! * `mixer_channels()` of every path;
+//! * every sample of every output in every quantum, from the first, bit for bit;
+//! * the meter of every node (`meter_snapshot_for_node`), the levels published
+//!   for Duck triggers (`link_node_levels`) and the dynamics telemetry;
+//! * through `RealtimeMixerFanout`, which the product uses: an input muted, the
+//!   privacy mute, and a live edit (`replace_paths`) of a source, a tool and a
+//!   Mixer, with the audio before and after it.
+//!
+//! Every difference is classified by the named list in [`KNOWN`]. A difference
+//! that no entry explains fails the test, and so does an entry that no longer
+//! matches, a changed count and an example that no longer differs.
+use audiorouter_domain::{NodeKind, Session};
+use audiorouter_engine::{
+    shipped_compiler_split_for_differential_tests, AudioBlock, AudioBlockRing, CompiledPathSet,
+    RealtimeMixerFanout, SourceTransport,
+};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use crate::graph::{describe, find, role, Role};
+use crate::harness::{
+    capture_block, compile_choosing, play_set, read, start_generators, Block, Compiled, Drive,
+    Outputs, Run, RunError, Signal, FRAMES,
+};
+use crate::oracle::columns;
+
+/// What kind of thing differed.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Hash)]
+pub enum Kind {
+    /// A plays, B does not compile.
+    BRefuses,
+    /// A plays, B compiles and then fails while processing.
+    BFailsWhileProcessing,
+    PathCount,
+    /// The set of input (or output) node IDs, of the set or of a path.
+    InputIds,
+    OutputIds,
+    /// The same IDs in another order.
+    InputOrder,
+    OutputOrder,
+    /// `mixer_channels()` of a path.
+    MixerChannels,
+    /// A sample of an output.
+    Samples,
+    /// A node's meter reads another value, or exists in one only.
+    Meter,
+    /// The level a node publishes for a Duck.
+    PublishedLevel,
+    /// Dynamics telemetry of a tool.
+    Telemetry,
+    /// Audio while an input is muted (`RealtimeMixerFanout`).
+    MuteSamples,
+    /// Audio under the privacy mute.
+    PrivacySamples,
+    /// `replace_paths` accepts in one and refuses in the other.
+    ReplaceOutcome,
+    /// Audio around a live edit that both accept.
+    LiveSamples,
+}
+
+/// One difference: its kind and the words that say how.
+#[derive(Clone, Debug)]
+pub struct Difference {
+    pub kind: Kind,
+    pub detail: String,
+}
+
+fn difference(kind: Kind, detail: impl Into<String>) -> Difference {
+    Difference {
+        kind,
+        detail: detail.into(),
+    }
+}
+
+/// What the whole comparison of one graph found.
+#[derive(Clone, Debug)]
+pub enum Outcome {
+    /// Not compared: no path goes through `compile_path_graph`, or A refuses
+    /// or fails (counted separately).
+    Skipped(Skip),
+    /// Compared, nothing differed.
+    Same,
+    Differs(Vec<Difference>),
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum Skip {
+    /// No path of the session goes through `compile_path_graph`.
+    OnlyConnected,
+    /// A refuses the session.
+    ARefuses,
+    /// A compiles and then fails while processing (F32, F34).
+    AFailsWhileProcessing,
+}
+
+/// The drive of the differential runs.
+pub fn noise_drive(session: &Session) -> Drive {
+    Drive {
+        values: crate::harness::distinct_levels(columns(session).len()),
+        signal: Signal::Noise,
+    }
+}
+
+fn ids(list: &[audiorouter_domain::EntityId]) -> Vec<String> {
+    list.iter().map(|id| id.as_str().to_owned()).collect()
+}
+
+fn compare_ids(
+    what: &str,
+    a: &[String],
+    b: &[String],
+    set: Kind,
+    order: Kind,
+    found: &mut Vec<Difference>,
+) {
+    let (sa, sb): (BTreeSet<_>, BTreeSet<_>) = (a.iter().collect(), b.iter().collect());
+    if sa != sb {
+        found.push(difference(set, format!("{what}: A {a:?}, B {b:?}")));
+    } else if a != b {
+        found.push(difference(order, format!("{what}: A {a:?}, B {b:?}")));
+    }
+}
+
+/// The IDs, widths and mixer width of two compiled sets.
+fn compare_shape(a: &CompiledPathSet, b: &CompiledPathSet, found: &mut Vec<Difference>) {
+    if a.path_count() != b.path_count() {
+        found.push(difference(
+            Kind::PathCount,
+            format!("A {} paths, B {}", a.path_count(), b.path_count()),
+        ));
+        return;
+    }
+    compare_ids(
+        "set inputs",
+        &ids(a.input_node_ids()),
+        &ids(b.input_node_ids()),
+        Kind::InputIds,
+        Kind::InputOrder,
+        found,
+    );
+    compare_ids(
+        "set outputs",
+        &ids(a.output_node_ids()),
+        &ids(b.output_node_ids()),
+        Kind::OutputIds,
+        Kind::OutputOrder,
+        found,
+    );
+    for (index, (pa, pb)) in a.paths().iter().zip(b.paths()).enumerate() {
+        compare_ids(
+            &format!("path {index} inputs"),
+            &ids(pa.input_node_ids()),
+            &ids(pb.input_node_ids()),
+            Kind::InputIds,
+            Kind::InputOrder,
+            found,
+        );
+        compare_ids(
+            &format!("path {index} outputs"),
+            &ids(pa.output_node_ids()),
+            &ids(pb.output_node_ids()),
+            Kind::OutputIds,
+            Kind::OutputOrder,
+            found,
+        );
+        if pa.mixer_channels() != pb.mixer_channels() {
+            found.push(difference(
+                Kind::MixerChannels,
+                format!(
+                    "path {index}: A {}, B {}",
+                    pa.mixer_channels(),
+                    pb.mixer_channels()
+                ),
+            ));
+        }
+    }
+}
+
+/// How two blocks differ: `None` when every sample is bit-identical.
+fn block_difference(a: &Block, b: &Block) -> Option<String> {
+    if a.len() != b.len() {
+        return Some(format!("{} channels against {}", a.len(), b.len()));
+    }
+    for (channel, (ca, cb)) in a.iter().zip(b).enumerate() {
+        if ca.len() != cb.len() {
+            return Some(format!(
+                "channel {channel}: {} frames against {}",
+                ca.len(),
+                cb.len()
+            ));
+        }
+        let mut worst = (0usize, 0.0f32);
+        for (frame, (x, y)) in ca.iter().zip(cb).enumerate() {
+            if x.to_bits() != y.to_bits() {
+                let gap = (x - y).abs();
+                if gap > worst.1 || worst.1 == 0.0 {
+                    worst = (frame, gap);
+                }
+            }
+        }
+        if worst.1 > 0.0 || ca.iter().zip(cb).any(|(x, y)| x.to_bits() != y.to_bits()) {
+            return Some(format!(
+                "channel {channel}: largest gap {:e} at frame {}",
+                worst.1, worst.0
+            ));
+        }
+    }
+    None
+}
+
+/// The first quantum and output where two runs differ, and how.
+fn compare_runs(what: &str, kind: Kind, a: &Run, b: &Run, found: &mut Vec<Difference>) {
+    if a.quanta.len() != b.quanta.len() {
+        found.push(difference(
+            kind,
+            format!(
+                "{what}: {} quanta against {}",
+                a.quanta.len(),
+                b.quanta.len()
+            ),
+        ));
+        return;
+    }
+    for (quantum, (qa, qb)) in a.quanta.iter().zip(&b.quanta).enumerate() {
+        let keys_a: Vec<_> = qa.keys().collect();
+        let keys_b: Vec<_> = qb.keys().collect();
+        if keys_a != keys_b {
+            found.push(difference(
+                kind,
+                format!("{what}: quantum {quantum} outputs A {keys_a:?}, B {keys_b:?}"),
+            ));
+            return;
+        }
+        for (id, block) in qa {
+            if let Some(how) = block_difference(block, &qb[id]) {
+                found.push(difference(
+                    kind,
+                    format!("{what}: quantum {quantum}, output {id}: {how}"),
+                ));
+                return;
+            }
+        }
+    }
+}
+
+/// Meters, published levels and telemetry after both sets have played the
+/// same input.
+fn compare_observers(a: &Compiled, b: &Compiled, found: &mut Vec<Difference>) {
+    let snapshot = |compiled: &Compiled, id: &audiorouter_domain::EntityId| {
+        compiled
+            .set
+            .paths()
+            .iter()
+            .find_map(|path| path.meter_snapshot_for_node(id))
+    };
+    let telemetry = |compiled: &Compiled, id: &audiorouter_domain::EntityId| {
+        compiled
+            .set
+            .paths()
+            .iter()
+            .find_map(|path| path.processor_telemetry_for_node(id))
+    };
+    let mut meters = Vec::new();
+    let mut telemetries = Vec::new();
+    for node in &a.session.nodes {
+        let (ma, mb) = (snapshot(a, &node.id), snapshot(b, &node.id));
+        if ma != mb {
+            meters.push(format!(
+                "{}: A {}, B {}",
+                node.id.as_str(),
+                ma.map_or("none".to_owned(), |m| format!(
+                    "peak {} rms {}",
+                    m.peak_abs, m.channel_rms[0]
+                )),
+                mb.map_or("none".to_owned(), |m| format!(
+                    "peak {} rms {}",
+                    m.peak_abs, m.channel_rms[0]
+                )),
+            ));
+        }
+        let (ta, tb) = (telemetry(a, &node.id), telemetry(b, &node.id));
+        if ta != tb {
+            telemetries.push(format!("{}: A {ta:?}, B {tb:?}", node.id.as_str()));
+        }
+    }
+    if !meters.is_empty() {
+        found.push(difference(Kind::Meter, meters.join("; ")));
+    }
+    if !telemetries.is_empty() {
+        found.push(difference(Kind::Telemetry, telemetries.join("; ")));
+    }
+    let levels_a =
+        audiorouter_engine::published_node_levels_for_differential_tests(a.session.id.as_str());
+    let levels_b =
+        audiorouter_engine::published_node_levels_for_differential_tests(b.session.id.as_str());
+    if levels_a != levels_b {
+        let names = |levels: &[(String, f32)]| {
+            levels
+                .iter()
+                .map(|(node, level)| format!("{node}={level}"))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        found.push(difference(
+            Kind::PublishedLevel,
+            format!("A [{}], B [{}]", names(&levels_a), names(&levels_b)),
+        ));
+    }
+}
+
+/// Compares the two dispatches on one session, played statically.
+pub fn compare_static(session: &Session) -> Outcome {
+    match shipped_compiler_split_for_differential_tests(session) {
+        None | Some((0, 0)) => return Outcome::Skipped(Skip::ARefuses),
+        Some((0, _)) => return Outcome::Skipped(Skip::OnlyConnected),
+        Some(_) => {}
+    }
+    let drive = noise_drive(session);
+    let Ok(a) = compile_choosing(session, &drive, false, false) else {
+        return Outcome::Skipped(Skip::ARefuses);
+    };
+    let Ok(run_a) = play_set(&a.set, &a.session, &drive) else {
+        return Outcome::Skipped(Skip::AFailsWhileProcessing);
+    };
+    let mut found = Vec::new();
+    let b = match compile_choosing(session, &drive, true, false) {
+        Ok(b) => b,
+        Err(error) => {
+            return Outcome::Differs(vec![difference(Kind::BRefuses, error.to_string())]);
+        }
+    };
+    compare_shape(&a.set, &b.set, &mut found);
+    match play_set(&b.set, &b.session, &drive) {
+        Ok(run_b) => {
+            compare_runs("static run", Kind::Samples, &run_a, &run_b, &mut found);
+            compare_observers(&a, &b, &mut found);
+        }
+        Err(error) => found.push(difference(Kind::BFailsWhileProcessing, error.to_string())),
+    }
+    if found.is_empty() {
+        Outcome::Same
+    } else {
+        Outcome::Differs(found)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The product's worker: mutes, privacy mute, live edits.
+// ---------------------------------------------------------------------------
+
+/// One thing done to a running worker between two quanta.
+#[derive(Clone, Debug)]
+pub enum Event {
+    MuteInput(String, bool),
+    Privacy(bool),
+    /// Recompile this session (same ID) and `replace_paths` it in.
+    Replace(Session),
+}
+
+/// What the worker delivered, and what each replacement did.
+#[derive(Debug, Default)]
+pub struct Trace {
+    pub run: Run,
+    /// `Ok` or the error of each `Replace`, in order.
+    pub replaced: Vec<Result<(), String>>,
+}
+
+/// Plays `session` in a `RealtimeMixerFanout`, through the input and output
+/// rings the native workers use, applying `events` before the quantum they are
+/// listed for.
+pub fn fanout_trace(
+    session: &Session,
+    drive: &Drive,
+    connected: bool,
+    events: &[(usize, Event)],
+) -> Result<Trace, RunError> {
+    let compiled = compile_choosing(session, drive, connected, false)?;
+    let session = compiled.session;
+    start_generators(&compiled.set, &session);
+    let input_ids = ids(compiled.set.input_node_ids());
+    let output_ids = ids(compiled.set.output_node_ids());
+    let width = |id: &str, port: &str| {
+        find(&session, id)
+            .ports
+            .iter()
+            .find(|candidate| candidate.name == port)
+            .map_or(2, |candidate| usize::from(candidate.channels))
+    };
+    let source_channels: Vec<usize> = input_ids.iter().map(|id| width(id, "out")).collect();
+    let mut fanout = RealtimeMixerFanout::from_paths(compiled.set, 4, &source_channels, FRAMES)
+        .map_err(|error| RunError::Process(format!("worker: {error:?}")))?;
+    let rings: Vec<AudioBlockRing> = output_ids
+        .iter()
+        .map(|id| AudioBlockRing::new(4, width(id, "in"), FRAMES).expect("a ring"))
+        .collect();
+    let destinations: Vec<&AudioBlockRing> = rings.iter().collect();
+    let columns = columns(&session);
+    let mut trace = Trace::default();
+    for quantum in 0..drive.quanta() {
+        for (_, event) in events.iter().filter(|(at, _)| *at == quantum) {
+            match event {
+                Event::MuteInput(id, muted) => {
+                    fanout.set_input_muted_by_node(&audiorouter_domain::EntityId::new(id), *muted);
+                }
+                Event::Privacy(muted) => fanout.set_privacy_muted(*muted),
+                Event::Replace(edited) => {
+                    let next = compile_choosing(edited, drive, connected, true);
+                    let outcome = match next {
+                        Err(error) => Err(format!("compile: {error}")),
+                        Ok(mut next) => {
+                            let mut handles = HashMap::new();
+                            for node in &session.nodes {
+                                if let Some(source) = fanout.test_signal_source_for_node(&node.id) {
+                                    handles.insert(
+                                        node.id.clone(),
+                                        SourceTransport::TestSignal(source),
+                                    );
+                                }
+                                if let Some(source) = fanout.audio_file_source_for_node(&node.id) {
+                                    handles.insert(
+                                        node.id.clone(),
+                                        SourceTransport::AudioFile(source),
+                                    );
+                                }
+                                if let Some(source) = fanout.soundboard_for_node(&node.id) {
+                                    handles.insert(
+                                        node.id.clone(),
+                                        SourceTransport::Soundboard(source),
+                                    );
+                                }
+                            }
+                            next.set.retain_unchanged_source_transports(&handles);
+                            fanout
+                                .replace_paths(next.set)
+                                .map_err(|error| format!("replace: {error:?}"))
+                        }
+                    };
+                    trace.replaced.push(outcome);
+                }
+            }
+        }
+        for (index, id) in input_ids.iter().enumerate() {
+            let block = capture_block(&session, &columns, drive, id, quantum);
+            fanout
+                .try_submit_input(index, fanout.generation(), &block)
+                .map_err(|error| RunError::Process(format!("submit: {error:?}")))?;
+        }
+        fanout
+            .process_once(&destinations)
+            .map_err(|error| RunError::Process(format!("process: {error:?}")))?;
+        let mut outputs = Outputs::new();
+        for (id, ring) in output_ids.iter().zip(&rings) {
+            let mut block: Option<AudioBlock> = None;
+            while let Some(next) = ring.try_receive() {
+                if let Some(old) = block.replace(next) {
+                    let _ = ring.try_recycle(old);
+                }
+            }
+            if let Some(block) = block {
+                outputs.insert(id.clone(), read(&block));
+                let _ = ring.try_recycle(block);
+            }
+        }
+        trace.run.quanta.push(outputs);
+    }
+    Ok(trace)
+}
+
+/// The scenarios run on a session: each input muted for a while, the privacy
+/// mute, and a live edit of a source, a tool and a Mixer.
+/// A scenario: the kind of difference it can show, its name and its events.
+type Scenario = (Kind, String, Vec<(usize, Event)>);
+
+fn scenarios(session: &Session) -> Vec<Scenario> {
+    let mut found = Vec::new();
+    for node in session
+        .nodes
+        .iter()
+        .filter(|n| role(n.kind) == Role::Source)
+    {
+        let id = node.id.as_str().to_owned();
+        found.push((
+            Kind::MuteSamples,
+            format!("{id} muted"),
+            vec![
+                (6, Event::MuteInput(id.clone(), true)),
+                (14, Event::MuteInput(id, false)),
+            ],
+        ));
+    }
+    found.push((
+        Kind::PrivacySamples,
+        "privacy mute".into(),
+        vec![(8, Event::Privacy(true)), (16, Event::Privacy(false))],
+    ));
+    let edit = |role_wanted: &[Role], change: &dyn Fn(&mut audiorouter_domain::Node)| {
+        let mut edited = session.clone();
+        let node = edited
+            .nodes
+            .iter_mut()
+            .find(|node| role_wanted.contains(&role(node.kind)))?;
+        change(node);
+        let name = node.id.as_str().to_owned();
+        Some((name, edited))
+    };
+    if let Some((name, edited)) = edit(&[Role::Source], &|n| n.enabled = false) {
+        found.push((
+            Kind::LiveSamples,
+            format!("{name} turned off"),
+            vec![(10, Event::Replace(edited))],
+        ));
+    }
+    if let Some((name, edited)) = edit(&[Role::Tool], &|n| n.bypass = true) {
+        found.push((
+            Kind::LiveSamples,
+            format!("{name} bypassed"),
+            vec![(10, Event::Replace(edited))],
+        ));
+    }
+    if let Some((name, edited)) = edit(&[Role::Mixer, Role::InputSwitch], &|n| n.enabled = false) {
+        found.push((
+            Kind::LiveSamples,
+            format!("{name} turned off"),
+            vec![(10, Event::Replace(edited))],
+        ));
+    }
+    found
+}
+
+/// Compares the two dispatches in the product's worker under every scenario.
+pub fn compare_worker(session: &Session) -> Outcome {
+    match shipped_compiler_split_for_differential_tests(session) {
+        None | Some((0, 0)) => return Outcome::Skipped(Skip::ARefuses),
+        Some((0, _)) => return Outcome::Skipped(Skip::OnlyConnected),
+        Some(_) => {}
+    }
+    let drive = noise_drive(session);
+    let mut found = Vec::new();
+    let mut compared = false;
+    for (kind, name, events) in scenarios(session) {
+        let Ok(a) = fanout_trace(session, &drive, false, &events) else {
+            continue;
+        };
+        let b = match fanout_trace(session, &drive, true, &events) {
+            Ok(b) => b,
+            Err(error) => {
+                found.push(difference(
+                    Kind::BFailsWhileProcessing,
+                    format!("{name}: {error}"),
+                ));
+                continue;
+            }
+        };
+        compared = true;
+        if a.replaced.iter().map(Result::is_ok).collect::<Vec<_>>()
+            != b.replaced.iter().map(Result::is_ok).collect::<Vec<_>>()
+        {
+            found.push(difference(
+                Kind::ReplaceOutcome,
+                format!("{name}: A {:?}, B {:?}", a.replaced, b.replaced),
+            ));
+            continue;
+        }
+        let samples = if kind == Kind::LiveSamples {
+            Kind::LiveSamples
+        } else {
+            kind
+        };
+        compare_runs(&name, samples, &a.run, &b.run, &mut found);
+    }
+    if !compared {
+        return Outcome::Skipped(Skip::ARefuses);
+    }
+    if found.is_empty() {
+        Outcome::Same
+    } else {
+        Outcome::Differs(found)
+    }
+}
+
+/// A short structural fingerprint of a session, for grouping a survey.
+pub fn shape(session: &Session) -> String {
+    let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
+    for node in &session.nodes {
+        let name = format!("{:?}", node.kind);
+        *kinds.entry(name).or_default() += 1;
+    }
+    kinds
+        .into_iter()
+        .map(|(kind, count)| {
+            if count > 1 {
+                format!("{kind}x{count}")
+            } else {
+                kind
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+/// What a survey of a corpus found: a count per difference kind and, for each
+/// kind, the smallest few graphs of different shapes that show it.
+#[derive(Default)]
+pub struct Survey {
+    pub graphs: usize,
+    pub skipped: BTreeMap<Skip, usize>,
+    pub same: usize,
+    pub kinds: BTreeMap<Kind, usize>,
+    pub smallest: BTreeMap<Kind, Vec<(Session, String)>>,
+    /// Graphs each entry of the named list explained.
+    pub causes: BTreeMap<&'static str, usize>,
+    /// Differences nothing explained, with the graph.
+    pub unexplained: Vec<(String, Session, Difference)>,
+    pub unchecked: usize,
+}
+
+const EXAMPLES_PER_KIND: usize = 6;
+
+impl Survey {
+    pub fn record(
+        &mut self,
+        session: &Session,
+        outcome: Outcome,
+        rerun: &dyn Fn(&Session) -> Outcome,
+    ) {
+        self.graphs += 1;
+        let verdict = crate::causes::classify(session, &outcome, rerun);
+        for cause in &verdict.causes {
+            *self.causes.entry(cause).or_default() += 1;
+        }
+        self.unchecked += verdict.unchecked;
+        for difference in verdict.unexplained {
+            self.unexplained
+                .push((shape(session), session.clone(), difference));
+        }
+        match outcome {
+            Outcome::Skipped(skip) => *self.skipped.entry(skip).or_default() += 1,
+            Outcome::Same => self.same += 1,
+            Outcome::Differs(found) => {
+                let mut seen = BTreeSet::new();
+                for item in found {
+                    if !seen.insert(item.kind) {
+                        continue;
+                    }
+                    *self.kinds.entry(item.kind).or_default() += 1;
+                    if std::env::var("AUDIOROUTER_DIFF_KIND")
+                        .is_ok_and(|k| k == format!("{:?}", item.kind))
+                    {
+                        println!(
+                            "KIND {:?} <{}> {}",
+                            item.kind,
+                            session.name,
+                            item.detail.chars().take(200).collect::<String>()
+                        );
+                    }
+                    let examples = self.smallest.entry(item.kind).or_default();
+                    let fingerprint = shape(session);
+                    if examples
+                        .iter()
+                        .any(|(other, _)| shape(other) == fingerprint)
+                    {
+                        continue;
+                    }
+                    examples.push((session.clone(), item.detail));
+                    examples.sort_by_key(|(session, _)| session.nodes.len() + session.edges.len());
+                    examples.truncate(EXAMPLES_PER_KIND);
+                }
+            }
+        }
+    }
+
+    pub fn print(&self, name: &str) {
+        println!(
+            "DIFF {name}: {} graphs, {} same, skipped {:?}, differing kinds {:?}",
+            self.graphs, self.same, self.skipped, self.kinds
+        );
+        println!("DIFF {name} causes {:?}", self.causes);
+        for (fingerprint, session, difference) in self.unexplained.iter().take(12) {
+            println!(
+                "DIFF   UNEXPLAINED {:?} {fingerprint} <{}>\n         {}\n         {}",
+                difference.kind,
+                session.name,
+                describe(session),
+                difference.detail.chars().take(300).collect::<String>()
+            );
+        }
+        println!(
+            "DIFF {name} unexplained {} unchecked residue {}",
+            self.unexplained.len(),
+            self.unchecked
+        );
+        for (kind, examples) in &self.smallest {
+            for (session, detail) in examples {
+                println!(
+                    "DIFF   {kind:?} {} <{}>\n         {}\n         {detail}",
+                    shape(session),
+                    session.name,
+                    describe(session)
+                );
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Corpora.
+// ---------------------------------------------------------------------------
+
+/// A session with its nodes and edges in the opposite order: the same route,
+/// saved as another UI session could have saved it.
+pub fn reversed(session: &Session) -> Session {
+    let mut copy = session.clone();
+    copy.nodes.reverse();
+    copy.edges.reverse();
+    copy
+}
+
+/// Every tool at its audible setting, in the four places a tool can sit (the
+/// first processor of a lone source, in front of a Mixer, behind it, on an
+/// output branch of it), on, off and bypassed, with identity and with a
+/// non-identity connection matrix between the stereo ports.
+/// A layout of the audible-tool sessions: a name, its nodes and its connections.
+type Layout<'a> = (&'a str, &'a [(&'a str, NodeKind)], &'a [(&'a str, &'a str)]);
+
+pub fn audible_tool_sessions() -> Vec<(String, Session)> {
+    use crate::gaps::build;
+    use crate::graph::find_mut;
+    use NodeKind::{Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
+
+    let layouts: [Layout; 5] = [
+        (
+            "alone",
+            &[("m", Mic), ("o", Out)],
+            &[("m", "x"), ("x", "o")],
+        ),
+        (
+            "before a Mixer",
+            &[("m", Mic), ("p", Mic), ("mx", Mixer), ("o", Out)],
+            &[("m", "x"), ("x", "mx"), ("p", "mx"), ("mx", "o")],
+        ),
+        (
+            "behind a Mixer",
+            &[("m", Mic), ("p", Mic), ("mx", Mixer), ("o", Out)],
+            &[("m", "mx"), ("p", "mx"), ("mx", "x"), ("x", "o")],
+        ),
+        (
+            "on an output branch",
+            &[
+                ("m", Mic),
+                ("p", Mic),
+                ("mx", Mixer),
+                ("o", Out),
+                ("o2", Out),
+            ],
+            &[
+                ("m", "mx"),
+                ("p", "mx"),
+                ("mx", "o"),
+                ("mx", "x"),
+                ("x", "o2"),
+            ],
+        ),
+        (
+            "behind another tool",
+            &[("m", Mic), ("g", NodeKind::Gain), ("o", Out)],
+            &[("m", "g"), ("g", "x"), ("x", "o")],
+        ),
+    ];
+    let mut found = Vec::new();
+    for (kind, settings) in crate::effects::audible_settings() {
+        for (layout, nodes, links) in layouts {
+            for (state, enabled, bypass) in [
+                ("on", true, false),
+                ("off", false, false),
+                ("bypassed", true, true),
+            ] {
+                for skew in [false, true] {
+                    let mut all = nodes.to_vec();
+                    all.push(("x", kind));
+                    let mut session = build(&all, links, &[("x", enabled, bypass)]);
+                    if let serde_json::Value::Object(map) = &settings {
+                        let node = find_mut(&mut session, "x");
+                        for (name, value) in map {
+                            node.parameters.insert(name.clone(), value.clone());
+                        }
+                    }
+                    if skew {
+                        for edge in &mut session.edges {
+                            if edge.matrix.len() == 4 {
+                                edge.matrix = vec![0.9, 0.3, 0.2, 0.7];
+                            }
+                        }
+                    }
+                    found.push((
+                        format!(
+                            "{kind:?} {layout} {state}{}",
+                            if skew { " skewed" } else { "" }
+                        ),
+                        session,
+                    ));
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Every small named session of the layers that list them, and the same
+/// again with nodes and edges in the opposite order.
+pub fn named_sessions() -> Vec<(String, Session)> {
+    let mut found: Vec<(String, Session)> = Vec::new();
+    found.extend(crate::layer_c::all_cases());
+    found.extend(crate::layer_d::sessions());
+    found.extend(crate::layer_e::sessions());
+    found.extend(crate::layer_f::sessions());
+    found.extend(crate::layer_h::variants());
+    found.extend(audible_tool_sessions());
+    let again = found
+        .iter()
+        .map(|(name, session)| (format!("{name} (reversed)"), reversed(session)))
+        .collect::<Vec<_>>();
+    found.extend(again);
+    for (name, session) in &mut found {
+        session.name = name.clone();
+    }
+    found
+}
+
+/// Whether graph number `number` of a large corpus is also run through the
+/// worker scenarios (mutes, privacy mute, live edits), which cost ten times
+/// as much as a static run.
+const WORKER_EVERY: usize = 24;
+
+/// The named corpus is small; its stride is shorter.
+const NAMED_WORKER_EVERY: usize = 8;
+
+fn run_corpus(name: &str, worker_every: usize, each: impl FnOnce(&mut dyn FnMut(Session))) {
+    let mut statics = Survey::default();
+    let mut workers = Survey::default();
+    let mut number = 0usize;
+    each(&mut |session| {
+        number += 1;
+        let outcome = compare_static(&session);
+        let played = !matches!(outcome, Outcome::Skipped(_));
+        statics.record(&session, outcome, &compare_static);
+        if played && number % worker_every == 0 {
+            let outcome = compare_worker(&session);
+            workers.record(&session, outcome, &compare_worker);
+        }
+    });
+    if std::env::var_os("AUDIOROUTER_DIFF_PRINT").is_some() {
+        statics.print(&format!("{name} (static)"));
+        workers.print(&format!("{name} (worker)"));
+        println!(
+            "EXPECT (\"{name}\", \"{}\", \"{}\"),",
+            summary(&statics),
+            summary(&workers)
+        );
+    }
+    check(name, &statics, &workers);
+}
+
+/// Prints how one named session differs, quantum by quantum. Exploration aid:
+/// `AUDIOROUTER_DIFF_EXPLORE=<name substring>`.
+#[test]
+fn explore() {
+    let Some(wanted) = std::env::var("AUDIOROUTER_DIFF_EXPLORE").ok() else {
+        return;
+    };
+    for (name, session) in named_sessions() {
+        if !name.contains(&wanted) {
+            continue;
+        }
+        println!("EXPLORE {name}\n  {}", describe(&session));
+        for node in &session.nodes {
+            println!("  {} {:?}", node.id.as_str(), node.parameters);
+        }
+        let drive = noise_drive(&session);
+        let (Ok(a), Ok(b)) = (
+            compile_choosing(&session, &drive, false, false),
+            compile_choosing(&session, &drive, true, false),
+        ) else {
+            println!("  one side refuses");
+            continue;
+        };
+        let (Ok(ra), Ok(rb)) = (
+            play_set(&a.set, &a.session, &drive),
+            play_set(&b.set, &b.session, &drive),
+        ) else {
+            println!("  one side fails");
+            continue;
+        };
+        for (quantum, (qa, qb)) in ra.quanta.iter().zip(&rb.quanta).enumerate() {
+            for (id, block) in qa {
+                let other = &qb[id];
+                let mut worst = 0.0f32;
+                let mut first = None;
+                for (channel, samples) in block.iter().enumerate() {
+                    for (frame, sample) in samples.iter().enumerate() {
+                        let gap = (sample - other[channel][frame]).abs();
+                        if gap > 0.0 && first.is_none() {
+                            first = Some((channel, frame));
+                        }
+                        worst = worst.max(gap);
+                    }
+                }
+                println!(
+                    "  q{quantum} {id}: worst {worst:e} first {first:?}; A[0..3] {:?} B[0..3] {:?}",
+                    &block[0][..3],
+                    &other[0][..3]
+                );
+            }
+        }
+    }
+}
+
+/// Prints the peak of every output per quantum for both dispatches under the
+/// worker scenarios of one named session. Exploration aid:
+/// `AUDIOROUTER_DIFF_EXPLORE_WORKER=<exact name> cargo test ... explore_worker -- --nocapture`.
+#[test]
+fn explore_worker() {
+    let Some(wanted) = std::env::var("AUDIOROUTER_DIFF_EXPLORE_WORKER").ok() else {
+        return;
+    };
+    for (name, session) in named_sessions() {
+        if name != wanted {
+            continue;
+        }
+        println!("EXPLORE {name}\n  {}", describe(&session));
+        let drive = noise_drive(&session);
+        for (_, label, events) in scenarios(&session) {
+            let a = fanout_trace(&session, &drive, false, &events);
+            let b = fanout_trace(&session, &drive, true, &events);
+            let (Ok(a), Ok(b)) = (a, b) else {
+                println!("  {label}: one side fails");
+                continue;
+            };
+            println!("  scenario {label}");
+            for (quantum, (qa, qb)) in a.run.quanta.iter().zip(&b.run.quanta).enumerate() {
+                for (id, block) in qa {
+                    let peak = |block: &Block| {
+                        block
+                            .iter()
+                            .flatten()
+                            .fold(0.0f32, |peak, sample| peak.max(sample.abs()))
+                    };
+                    println!(
+                        "    q{quantum} {id}: A peak {:e} B peak {:e}",
+                        peak(block),
+                        peak(&qb[id])
+                    );
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The corpus tests: every difference explained, every count pinned.
+// ---------------------------------------------------------------------------
+
+/// The counts of one survey, in the words the table below uses.
+fn summary(survey: &Survey) -> String {
+    let skipped = |skip: Skip| survey.skipped.get(&skip).copied().unwrap_or(0);
+    let causes = survey
+        .causes
+        .iter()
+        .map(|(id, count)| format!("{id}={count}"))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        "graphs={} same={} onlyConnected={} aRefuses={} aFails={} unchecked={} causes[{causes}]",
+        survey.graphs,
+        survey.same,
+        skipped(Skip::OnlyConnected),
+        skipped(Skip::ARefuses),
+        skipped(Skip::AFailsWhileProcessing),
+        survey.unchecked,
+    )
+}
+
+/// Every corpus with its static and its worker summary. A changed number means
+/// the matrix, a compiler or a named entry changed: review the difference,
+/// then print the new line with `AUDIOROUTER_DIFF_PRINT=1`.
+const EXPECTED: &[(&str, &str, &str)] = &[
+    ("layer a shard 0", "graphs=17241 same=376 onlyConnected=8991 aRefuses=7591 aFails=0 unchecked=0 causes[dangling-node-meter=2,input-order=1,no-live-output=244,output-order=36,unfed-root=79]", "graphs=27 same=11 onlyConnected=0 aRefuses=12 aFails=0 unchecked=0 causes[only-switch-off=4]"),
+    ("layer a shard 1", "graphs=17242 same=390 onlyConnected=9011 aRefuses=7555 aFails=0 unchecked=0 causes[dangling-node-meter=1,input-order=2,no-live-output=262,output-order=21,unfed-root=92]", "graphs=27 same=18 onlyConnected=0 aRefuses=5 aFails=0 unchecked=0 causes[only-switch-off=4]"),
+    ("layer a shard 2", "graphs=17242 same=369 onlyConnected=9004 aRefuses=7585 aFails=0 unchecked=0 causes[dangling-node-meter=2,input-order=3,no-live-output=248,output-order=33,unfed-root=86]", "graphs=29 same=16 onlyConnected=0 aRefuses=10 aFails=0 unchecked=0 causes[only-switch-off=3]"),
+    ("layer a shard 3", "graphs=17242 same=389 onlyConnected=8995 aRefuses=7604 aFails=0 unchecked=0 causes[dangling-node-meter=1,no-live-output=224,output-order=29,unfed-root=66]", "graphs=22 same=10 onlyConnected=0 aRefuses=9 aFails=0 unchecked=0 causes[only-switch-off=3]"),
+    ("layer b", "graphs=1200 same=127 onlyConnected=277 aRefuses=706 aFails=0 unchecked=0 causes[input-order=5,mixer-channels=53,no-live-output=20,output-order=20,recorder-in-chain=4,unfed-root=7]", "graphs=6 same=6 onlyConnected=0 aRefuses=0 aFails=0 unchecked=0 causes[]"),
+    ("layer i shard 0", "graphs=12553 same=690 onlyConnected=2648 aRefuses=8852 aFails=0 unchecked=41 causes[dangling-node-meter=41,input-order=2,no-live-output=161,off-output-switch-ends-a-feed=15,output-order=147,output-switch-after-off-source=4,output-switch-feeds-convergence=6,recorder-in-chain=148]", "graphs=44 same=20 onlyConnected=0 aRefuses=5 aFails=0 unchecked=1 causes[only-switch-off=19,recorder-in-chain=1]"),
+    ("layer i shard 1", "graphs=12554 same=681 onlyConnected=2635 aRefuses=8853 aFails=0 unchecked=49 causes[dangling-node-meter=45,input-order=2,no-live-output=168,off-output-switch-ends-a-feed=18,output-order=154,output-switch-after-off-source=5,output-switch-feeds-convergence=8,recorder-in-chain=160]", "graphs=59 same=27 onlyConnected=0 aRefuses=14 aFails=0 unchecked=1 causes[only-switch-off=18,recorder-in-chain=1]"),
+    ("layer i shard 2", "graphs=12553 same=678 onlyConnected=2652 aRefuses=8821 aFails=0 unchecked=43 causes[dangling-node-meter=42,input-order=12,no-live-output=173,off-output-switch-ends-a-feed=17,output-order=164,output-switch-after-off-source=9,output-switch-feeds-convergence=9,recorder-in-chain=159]", "graphs=47 same=24 onlyConnected=0 aRefuses=5 aFails=0 unchecked=0 causes[only-switch-off=18,recorder-in-chain=1]"),
+    ("layer i shard 3", "graphs=12553 same=659 onlyConnected=2646 aRefuses=8871 aFails=0 unchecked=54 causes[dangling-node-meter=48,input-order=5,no-live-output=154,off-output-switch-ends-a-feed=18,output-order=153,output-switch-after-off-source=6,output-switch-feeds-convergence=10,recorder-in-chain=160]", "graphs=46 same=24 onlyConnected=0 aRefuses=7 aFails=0 unchecked=1 causes[only-switch-off=15,recorder-in-chain=1]"),
+    ("named sessions", "graphs=3928 same=2910 onlyConnected=572 aRefuses=132 aFails=0 unchecked=0 causes[dangling-node-meter=182,duck-key-order=12,mixer-channels=20,no-live-output=22,tool-connection-matrix=260]", "graphs=404 same=129 onlyConnected=0 aRefuses=3 aFails=0 unchecked=0 causes[duck-key-order=2,muted-tail=66,only-switch-off=230,tool-connection-matrix=70]"),
+    ("straight chains shard 0", "graphs=4248 same=309 onlyConnected=2187 aRefuses=1443 aFails=0 unchecked=0 causes[no-live-output=309]", "graphs=28 same=4 onlyConnected=0 aRefuses=18 aFails=0 unchecked=0 causes[only-switch-off=6]"),
+    ("straight chains shard 1", "graphs=4239 same=39 onlyConnected=3888 aRefuses=273 aFails=0 unchecked=0 causes[no-live-output=39]", "graphs=3 same=0 onlyConnected=0 aRefuses=1 aFails=0 unchecked=0 causes[only-switch-off=2]"),
+    ("straight chains shard 2", "graphs=4239 same=39 onlyConnected=3888 aRefuses=273 aFails=0 unchecked=0 causes[no-live-output=39]", "graphs=3 same=0 onlyConnected=0 aRefuses=1 aFails=0 unchecked=0 causes[only-switch-off=2]"),
+    ("straight chains shard 3", "graphs=4239 same=39 onlyConnected=3888 aRefuses=273 aFails=0 unchecked=0 causes[no-live-output=39]", "graphs=3 same=0 onlyConnected=0 aRefuses=1 aFails=0 unchecked=0 causes[only-switch-off=2]"),
+];
+
+fn check(corpus: &str, statics: &Survey, workers: &Survey) {
+    for (what, survey) in [("static", statics), ("worker", workers)] {
+        assert!(
+            survey.unexplained.is_empty(),
+            "{corpus} ({what}): {} differences no entry of the named list explains, for example:\n{}",
+            survey.unexplained.len(),
+            survey
+                .unexplained
+                .iter()
+                .take(5)
+                .map(|(fingerprint, session, difference)| format!(
+                    "  {:?} {fingerprint} <{}>\n    {}\n    {}",
+                    difference.kind,
+                    session.name,
+                    describe(session),
+                    difference.detail.chars().take(300).collect::<String>()
+                ))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+    }
+    let (_, expected_static, expected_worker) = EXPECTED
+        .iter()
+        .find(|(name, _, _)| *name == corpus)
+        .unwrap_or_else(|| panic!("no expected counts for {corpus}"));
+    assert_eq!(&summary(statics), expected_static, "{corpus} (static)");
+    assert_eq!(&summary(workers), expected_worker, "{corpus} (worker)");
+}
+
+#[test]
+fn named_sessions_differ_only_as_listed() {
+    run_corpus("named sessions", NAMED_WORKER_EVERY, |each| {
+        for (_, session) in named_sessions() {
+            each(session);
+        }
+    });
+}
+
+#[test]
+fn layer_b_fixed_seeds_differ_only_as_listed() {
+    run_corpus("layer b", WORKER_EVERY, |each| {
+        crate::layer_b::for_each_graph(each);
+    });
+}
+
+macro_rules! shard_tests {
+    ($($test:ident: $name:literal, $shard:literal, $walk:path;)*) => {$(
+        #[test]
+        fn $test() {
+            run_corpus(concat!($name, " shard ", $shard), WORKER_EVERY, |each| {
+                $walk($shard, each);
+            });
+        }
+    )*};
+}
+
+shard_tests! {
+    layer_a_shard_0_differs_only_as_listed: "layer a", 0, crate::layer_a::for_each_graph;
+    layer_a_shard_1_differs_only_as_listed: "layer a", 1, crate::layer_a::for_each_graph;
+    layer_a_shard_2_differs_only_as_listed: "layer a", 2, crate::layer_a::for_each_graph;
+    layer_a_shard_3_differs_only_as_listed: "layer a", 3, crate::layer_a::for_each_graph;
+    straight_chains_shard_0_differ_only_as_listed: "straight chains", 0, crate::layer_a::for_each_straight_chain;
+    straight_chains_shard_1_differ_only_as_listed: "straight chains", 1, crate::layer_a::for_each_straight_chain;
+    straight_chains_shard_2_differ_only_as_listed: "straight chains", 2, crate::layer_a::for_each_straight_chain;
+    straight_chains_shard_3_differ_only_as_listed: "straight chains", 3, crate::layer_a::for_each_straight_chain;
+    layer_i_shard_0_differs_only_as_listed: "layer i", 0, crate::layer_i::for_each_graph;
+    layer_i_shard_1_differs_only_as_listed: "layer i", 1, crate::layer_i::for_each_graph;
+    layer_i_shard_2_differs_only_as_listed: "layer i", 2, crate::layer_i::for_each_graph;
+    layer_i_shard_3_differs_only_as_listed: "layer i", 3, crate::layer_i::for_each_graph;
+}
+
+/// An entry of the named list that explains no graph of any corpus is not true
+/// any more and must go.
+#[test]
+fn every_entry_of_the_named_list_explains_a_graph() {
+    let counted: String = EXPECTED
+        .iter()
+        .flat_map(|(_, statics, workers)| [*statics, *workers])
+        .collect::<Vec<_>>()
+        .join(" ");
+    for cause in crate::causes::CAUSES {
+        assert!(!cause.why.is_empty(), "entry {} says why", cause.id);
+        if std::env::var_os("AUDIOROUTER_DIFF_PRINT").is_some() {
+            println!("CAUSE {} right: {:?}: {}", cause.id, cause.right, cause.why);
+        }
+        assert!(
+            counted.contains(&format!("{}=", cause.id)),
+            "entry {} explains no graph of any corpus",
+            cause.id
+        );
+    }
+    let ids: BTreeSet<_> = crate::causes::CAUSES.iter().map(|cause| cause.id).collect();
+    assert_eq!(
+        ids.len(),
+        crate::causes::CAUSES.len(),
+        "entry ids are unique"
+    );
+}
+
+/// The forced-connected entry points are for this test only: no production
+/// source file may mention them.
+#[test]
+fn the_differential_entry_points_are_unreachable_from_production_code() {
+    fn scan(dir: &std::path::Path, found: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                scan(&path, found);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                if text.contains("_for_differential_tests") {
+                    found.push(path.display().to_string());
+                }
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found = Vec::new();
+    for crate_dir in std::fs::read_dir(root.join("crates")).unwrap().flatten() {
+        if crate_dir.file_name() != "engine" {
+            scan(&crate_dir.path().join("src"), &mut found);
+        }
+    }
+    scan(&root.join("src-tauri/src"), &mut found);
+    assert!(
+        found.is_empty(),
+        "differential-test entry points used outside the engine: {found:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Cost: allocation and time per quantum of the two compilers, layer h.
+// ---------------------------------------------------------------------------
+
+/// A compiled session in a `RealtimeMixerFanout` with its rings and a looped
+/// second of noise, so a loop can pump quanta without building anything.
+struct Rig {
+    fanout: RealtimeMixerFanout,
+    rings: Vec<AudioBlockRing>,
+    blocks: Vec<Vec<AudioBlock>>,
+}
+
+fn rig(session: &Session, connected: bool) -> Option<Rig> {
+    let drive = noise_drive(session);
+    let compiled = compile_choosing(session, &drive, connected, false).ok()?;
+    let session = compiled.session;
+    start_generators(&compiled.set, &session);
+    let input_ids = ids(compiled.set.input_node_ids());
+    let output_ids = ids(compiled.set.output_node_ids());
+    let width = |id: &str, port: &str| {
+        find(&session, id)
+            .ports
+            .iter()
+            .find(|candidate| candidate.name == port)
+            .map_or(2, |candidate| usize::from(candidate.channels))
+    };
+    let source_channels: Vec<usize> = input_ids.iter().map(|id| width(id, "out")).collect();
+    let fanout = RealtimeMixerFanout::from_paths(compiled.set, 4, &source_channels, FRAMES).ok()?;
+    let rings = output_ids
+        .iter()
+        .map(|id| AudioBlockRing::new(4, width(id, "in"), FRAMES).expect("a ring"))
+        .collect();
+    let columns = columns(&session);
+    let blocks = (0..drive.quanta())
+        .map(|quantum| {
+            input_ids
+                .iter()
+                .map(|id| capture_block(&session, &columns, &drive, id, quantum))
+                .collect()
+        })
+        .collect();
+    Some(Rig {
+        fanout,
+        rings,
+        blocks,
+    })
+}
+
+impl Rig {
+    /// Pumps `quanta` quanta: submit every input, process once, hand every
+    /// finished block back to its ring. Allocation-free by construction.
+    fn pump(&mut self, quanta: usize) {
+        // A stack array, not a Vec: the pump itself must not allocate.
+        assert!(!self.rings.is_empty() && self.rings.len() <= 8);
+        let mut slots = [&self.rings[0]; 8];
+        for (slot, ring) in slots.iter_mut().zip(&self.rings) {
+            *slot = ring;
+        }
+        let destinations = &slots[..self.rings.len()];
+        for quantum in 0..quanta {
+            let generation = self.fanout.generation();
+            for (index, block) in self.blocks[quantum % self.blocks.len()].iter().enumerate() {
+                let _ = self.fanout.try_submit_input(index, generation, block);
+            }
+            let _ = self.fanout.process_once(destinations);
+            for ring in &self.rings {
+                while let Some(block) = ring.try_receive() {
+                    let _ = ring.try_recycle(block);
+                }
+            }
+        }
+    }
+}
+
+/// Layer h sessions both compilers build (a path with at most one Mixer or
+/// switch and no plugin side-chain, so `compile_path_graph` takes it).
+fn buildable_by_both() -> Vec<(String, Session)> {
+    crate::layer_h::variants()
+        .into_iter()
+        .filter(|(_, session)| {
+            matches!(shipped_compiler_split_for_differential_tests(session), Some((legacy, 0)) if legacy > 0)
+                && rig(session, false).is_some()
+                && rig(session, true).is_some()
+        })
+        .collect()
+}
+
+/// Realtime rule: processing a quantum never allocates, for the sessions of
+/// layer h compiled by the connected compiler, from the first quantum.
+#[test]
+fn processing_a_connected_layer_h_graph_never_allocates() {
+    assert!(
+        crate::fuzz::measure_allocation(|| drop(std::hint::black_box(vec![0u8; 64]))).1 >= 64,
+        "the counting allocator is not installed"
+    );
+    let mut checked = 0;
+    let mut failures = Vec::new();
+    for (name, session) in crate::layer_h::variants() {
+        let Some(mut rig) = rig(&session, true) else {
+            continue;
+        };
+        let ((), largest) = crate::fuzz::measure_allocation(|| rig.pump(48));
+        checked += 1;
+        if largest != 0 {
+            failures.push(format!("{name}: an allocation of {largest} bytes"));
+        }
+    }
+    assert!(checked >= 40, "only {checked} sessions were checked");
+    assert!(
+        failures.is_empty(),
+        "processing allocated:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Measures the cost of one quantum of both compilers on the layer h sessions
+/// both build. Not a pass/fail check: run it in release with
+/// `AUDIOROUTER_DIFF_TIMING=1 cargo test --release -p audiorouter-engine --test configuration_matrix layer_h_cost -- --nocapture`.
+#[test]
+fn layer_h_cost_per_quantum_of_both_compilers() {
+    if std::env::var_os("AUDIOROUTER_DIFF_TIMING").is_none() {
+        return;
+    }
+    use std::time::Instant;
+    const ROUNDS: usize = 9;
+    const QUANTA: usize = 2000;
+    let sessions = buildable_by_both();
+    println!(
+        "TIMING {} layer h sessions both compilers build",
+        sessions.len()
+    );
+    // nanoseconds per quantum, per round, for A and for B, over all sessions and
+    // for the as-saved ones separately.
+    let mut totals = [Vec::new(), Vec::new()];
+    let mut saved: BTreeMap<String, [Vec<f64>; 2]> = BTreeMap::new();
+    for round in 0..ROUNDS {
+        let order = if round % 2 == 0 { [0, 1] } else { [1, 0] };
+        let mut round_total = [0.0f64; 2];
+        for &side in &order {
+            for (name, session) in &sessions {
+                let mut rig = rig(session, side == 1).expect("built before");
+                rig.pump(100);
+                let start = Instant::now();
+                rig.pump(QUANTA);
+                let per_quantum = start.elapsed().as_nanos() as f64 / QUANTA as f64;
+                round_total[side] += per_quantum;
+                if name.ends_with(" / as saved") {
+                    saved.entry(name.clone()).or_default()[side].push(per_quantum);
+                }
+            }
+        }
+        for side in 0..2 {
+            totals[side].push(round_total[side] / sessions.len() as f64);
+        }
+    }
+    let describe = |values: &mut Vec<f64>| {
+        values.sort_by(f64::total_cmp);
+        format!(
+            "median {:.0} ns (min {:.0}, max {:.0})",
+            values[values.len() / 2],
+            values[0],
+            values[values.len() - 1]
+        )
+    };
+    println!("TIMING all sessions, mean per quantum over {ROUNDS} alternating rounds:");
+    println!("TIMING   A (shipped)   {}", describe(&mut totals[0]));
+    println!("TIMING   B (connected) {}", describe(&mut totals[1]));
+    for (name, mut sides) in saved {
+        println!("TIMING {name}:");
+        println!("TIMING   A {}", describe(&mut sides[0]));
+        println!("TIMING   B {}", describe(&mut sides[1]));
+    }
+}

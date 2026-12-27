@@ -41,6 +41,26 @@ pub enum Signal {
     /// [`counted`]), so a block that is repeated, dropped, reordered or late
     /// shows as a wrong level in the quantum it lands in.
     Counted,
+    /// Deterministic noise, different for every source channel and every frame
+    /// (at most 25 times the column's level, so 0.1 to 0.4 at the peak): a
+    /// delay of one frame, a swapped channel or a block of one source heard
+    /// through another changes the samples. Used by the differential test.
+    Noise,
+}
+
+/// The sample `frame` (counted from the start of the run) of a [`Signal::Noise`]
+/// source channel: SplitMix64 of the frame and a key made of the node name and
+/// channel, in -1 to 1.
+pub fn noise(node: &str, channel: usize, frame: usize) -> f32 {
+    let mut key = 0xcbf2_9ce4_8422_2325u64 ^ channel as u64;
+    for byte in node.bytes() {
+        key = (key ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let mut z = key.wrapping_add((frame as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    ((z >> 40) as f32 / (1u64 << 23) as f32) - 1.0
 }
 
 /// The factor of quantum `quantum` in a [`Signal::Counted`] run: 24 distinct
@@ -61,7 +81,7 @@ impl Drive {
     /// the first 24; a burst run shows several on/off periods.
     pub fn quanta(&self) -> usize {
         match self.signal {
-            Signal::Constant | Signal::Counted => SETTLE_QUANTA,
+            Signal::Constant | Signal::Counted | Signal::Noise => SETTLE_QUANTA,
             Signal::Burst => BURST_QUANTA,
         }
     }
@@ -380,8 +400,44 @@ pub fn compile_multi(session: &Session, drive: &Drive) -> Result<CompiledPathSet
     .map_err(compile_error)
 }
 
+/// A session compiled by one of the two dispatches, with the copy it was
+/// compiled from (its ID is the one the shared Duck and Time Shift registries
+/// know it by).
+pub struct Compiled {
+    pub session: Session,
+    pub set: CompiledPathSet,
+}
+
+/// Compiles `session` as the product does (`connected` false) or with every
+/// path given to the connected-Mixer compiler (`connected` true), under an ID
+/// of its own and with stand-in workers of its own. With `keep_id` the session
+/// keeps the ID it has: a live edit of a running route does.
+pub fn compile_choosing(
+    session: &Session,
+    drive: &Drive,
+    connected: bool,
+    keep_id: bool,
+) -> Result<Compiled, RunError> {
+    let session = if keep_id {
+        session.clone()
+    } else {
+        fresh(session)
+    };
+    let (workers, media) = bindings(&session, drive);
+    let generation = RuntimeGeneration::new(1);
+    let set = if connected {
+        audiorouter_engine::compile_native_paths_always_connected_for_differential_tests(
+            &session, generation, &workers, &media,
+        )
+    } else {
+        compile_native_paths_with_plugins_and_audio(&session, generation, &workers, &media)
+    }
+    .map_err(compile_error)?;
+    Ok(Compiled { session, set })
+}
+
 /// Presses Play on every generator, through the handles the control plane uses.
-fn start_generators(set: &CompiledPathSet, session: &Session) {
+pub fn start_generators(set: &CompiledPathSet, session: &Session) {
     for path in set.paths() {
         for node in &session.nodes {
             match node.kind {
@@ -465,7 +521,7 @@ pub fn play_set(set: &CompiledPathSet, session: &Session, drive: &Drive) -> Resu
 /// The block a device delivers for a source in one quantum: its columns'
 /// constants, or the burst tone at their level. A generator gets silence; it
 /// renders its own sound.
-fn capture_block(
+pub fn capture_block(
     session: &Session,
     columns: &[Column],
     drive: &Drive,
@@ -486,6 +542,11 @@ fn capture_block(
             match drive.signal {
                 Signal::Constant => samples.fill(level),
                 Signal::Counted => samples.fill(level * counted(quantum)),
+                Signal::Noise => {
+                    for (frame, sample) in samples.iter_mut().enumerate() {
+                        *sample = level * 25.0 * noise(id, channel, quantum * FRAMES + frame);
+                    }
+                }
                 Signal::Burst => {
                     let on = (quantum / 6) % 2 == 0;
                     for (frame, sample) in samples.iter_mut().enumerate() {
@@ -508,7 +569,7 @@ fn capture_block(
     block
 }
 
-fn read(block: &AudioBlock) -> Block {
+pub fn read(block: &AudioBlock) -> Block {
     (0..block.channels())
         .map(|channel| block.channel(channel).unwrap().to_vec())
         .collect()

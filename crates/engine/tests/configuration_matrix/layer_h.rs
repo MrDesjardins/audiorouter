@@ -169,6 +169,27 @@ fn sessions() -> Vec<(&'static str, Session, bool)> {
     found
 }
 
+/// Every session of the layer as saved, with each node off alone and each tool
+/// bypassed alone, named `session / variant`.
+pub fn variants() -> Vec<(String, Session)> {
+    let mut found = Vec::new();
+    for (name, session, _) in sessions() {
+        found.push((format!("{name} / as saved"), session.clone()));
+        for node in &session.nodes {
+            let id = node.id.as_str().to_owned();
+            let mut off = session.clone();
+            set_flags(&mut off, &id, false, false);
+            found.push((format!("{name} / {id} off"), off));
+            if crate::graph::role(node.kind) == crate::graph::Role::Tool {
+                let mut bypassed = session.clone();
+                set_flags(&mut bypassed, &id, true, true);
+                found.push((format!("{name} / {id} bypassed"), bypassed));
+            }
+        }
+    }
+    found
+}
+
 /// Node counts a user's session has, asserted so the layer stays realistic.
 pub const NODE_COUNTS: [usize; 4] = [11, 12, 12, 11];
 

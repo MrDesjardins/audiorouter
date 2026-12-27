@@ -342,6 +342,15 @@ fn report(seed: u64, case: usize, session: Session, failure: &Failure) -> ! {
     );
 }
 
+/// The random graphs of the fixed seeds (not the nightly one), in order.
+pub fn for_each_graph(mut each: impl FnMut(Session)) {
+    for seed in SEEDS {
+        for case in 0..CASES {
+            each(random_session(&mut fuzz::case_rng(seed, case), false));
+        }
+    }
+}
+
 /// What a batch of random graphs did.
 #[derive(Debug, Default)]
 pub struct Batch {

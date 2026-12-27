@@ -38,6 +38,11 @@ mod verdict;
 #[path = "../../../tests/support/fuzz.rs"]
 mod fuzz;
 
+// The allocation check of the differential test (`differential.rs`) needs the
+// counting allocator; it costs two thread-local reads per request.
+#[global_allocator]
+static ALLOCATOR: fuzz::TrackingAllocator = fuzz::TrackingAllocator;
+
 #[test]
 fn every_gap_example_is_refused_for_its_own_reason() {
     for entry in gaps::ENTRIES {
@@ -117,3 +122,9 @@ mod layer_i;
 
 #[path = "configuration_matrix/counts.rs"]
 mod counts;
+
+#[path = "configuration_matrix/causes.rs"]
+mod causes;
+
+#[path = "configuration_matrix/differential.rs"]
+mod differential;

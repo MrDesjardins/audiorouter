@@ -341,6 +341,14 @@ fn cases() -> Vec<Case> {
 
 pub const LAYER_F_GRAPHS: usize = 119;
 
+/// Every graph of the layer, named.
+pub fn sessions() -> Vec<(String, Session)> {
+    cases()
+        .into_iter()
+        .map(|case| (case.name, case.session))
+        .collect()
+}
+
 #[test]
 fn widths_matrices_channel_modes_and_disabled_connections() {
     let cases = cases();
