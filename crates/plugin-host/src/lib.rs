@@ -31,7 +31,7 @@ pub mod vst2_preset;
 
 use pipeline::PluginPipeline;
 mod idle_wait;
-pub use pipeline::{PipelineDepth, PipelineError, LEARN_CALLS};
+pub use pipeline::{PipelineDepth, PipelineError, PipelineHealth, LEARN_CALLS};
 
 pub const MAX_PLUGIN_BYTES: u64 = 256 * 1024 * 1024;
 pub const MAX_PLUGIN_METADATA_BYTES: u64 = 1024 * 1024;
@@ -2017,6 +2017,8 @@ pub struct SupervisedBusWorkerLoop {
     input_drops: Arc<AtomicU32>,
     quantum_frames: usize,
     signal: Arc<idle_wait::WakeSignal>,
+    /// Mean time the worker takes for one quantum, in microseconds.
+    round_trip_micros: Arc<AtomicU32>,
     join: Option<JoinHandle<()>>,
 }
 
@@ -2136,6 +2138,8 @@ impl SupervisedBusWorkerLoop {
         let quantum_frames = scheduler.frames();
         let signal = idle_wait::WakeSignal::new();
         let thread_signal = Arc::clone(&signal);
+        let round_trip_micros = Arc::new(AtomicU32::new(0));
+        let thread_round_trip = Arc::clone(&round_trip_micros);
         let join = std::thread::Builder::new()
             .name("audiorouter-vst3-bus-worker".into())
             .spawn(move || {
@@ -2163,6 +2167,7 @@ impl SupervisedBusWorkerLoop {
                     max_restarts,
                     sample_rate_hz,
                     thread_signal,
+                    thread_round_trip,
                 );
             })
             .map_err(|_| WorkerLoopError::ThreadStart)?;
@@ -2181,6 +2186,7 @@ impl SupervisedBusWorkerLoop {
             input_drops,
             quantum_frames,
             signal,
+            round_trip_micros,
             join: Some(join),
         })
     }
@@ -2262,6 +2268,12 @@ impl SupervisedBusWorkerLoop {
             self.output_misses.load(Ordering::Relaxed),
             self.input_drops.load(Ordering::Relaxed),
         )
+    }
+
+    /// Mean time the worker takes for one quantum (microseconds; zero before
+    /// the first).
+    pub fn round_trip_micros(&self) -> u32 {
+        self.round_trip_micros.load(Ordering::Relaxed)
     }
 
     fn request<T>(
@@ -2357,6 +2369,7 @@ fn run_supervised_bus_worker(
     max_restarts: u32,
     sample_rate_hz: u32,
     signal: Arc<idle_wait::WakeSignal>,
+    round_trip_micros: Arc<AtomicU32>,
 ) {
     let note_failure = move |reason: String| {
         if let Ok(mut slot) = failure_reason.lock() {
@@ -2476,6 +2489,7 @@ fn run_supervised_bus_worker(
             idle.wait();
             continue;
         };
+        let taken_at = Instant::now();
         let generation = handle.generation();
         let identity = handle.identity();
         let mut input_frames = Vec::with_capacity(handle.blocks().len());
@@ -2591,10 +2605,21 @@ fn run_supervised_bus_worker(
             worker.record_failure(Instant::now());
             recover!("the plugin worker output could not be published without waiting".into());
         }
+        round_trip_micros.store(
+            pipeline::mean_round_trip(
+                round_trip_micros.load(Ordering::Relaxed),
+                taken_at.elapsed(),
+            ),
+            Ordering::Relaxed,
+        );
         // A plugin may change its delay while it runs (lookahead or
         // oversampling switched in its window). Re-read it between frames.
         frames_since_latency = frames_since_latency.saturating_add(identity.frame_count);
-        if frames_since_latency >= latency_poll_frames {
+        if latency_poll_due(
+            frames_since_latency,
+            latency_poll_frames,
+            scheduler.input_ready(),
+        ) {
             frames_since_latency = 0;
             let now = Instant::now();
             if let Ok(samples) = worker.plugin_latency_samples(now) {
@@ -5442,6 +5467,16 @@ pub const MAX_PLUGIN_PIPELINE_SLOTS: usize = 16;
 /// callback altogether.
 const WAKE_WORKER_FROM_CALLBACK: bool = true;
 
+/// Whether the runtime thread reads the plugins' delay now. The read is one
+/// more worker round trip. Made while a quantum waits for the worker, it
+/// would make that quantum late (a tight pipeline has no room for it), so it
+/// waits for a gap with no input queued; after sixteen poll periods (eight
+/// seconds of audio) without a gap it is made anyway.
+fn latency_poll_due(frames_since: usize, poll_frames: usize, queued_inputs: usize) -> bool {
+    frames_since >= poll_frames
+        && (queued_inputs == 0 || frames_since >= poll_frames.saturating_mul(16))
+}
+
 /// How often the runtime thread re-reads each plugin's delay: every half
 /// second of audio at the worker's rate. One short worker exchange between
 /// frames; the VST3 worker answers it without waiting for its UI thread.
@@ -6449,6 +6484,7 @@ impl PluginRuntimeBridge {
                         idle.wait();
                         continue;
                     };
+                    let taken_at = Instant::now();
                     if quantum.block.copy_to_interleaved(&mut samples).is_err() {
                         quantum.block.clear();
                         thread_failed.store(true, Ordering::Release);
@@ -6541,6 +6577,7 @@ impl PluginRuntimeBridge {
                             if processing && thread_silenced_unchanged.load(Ordering::Acquire) {
                                 quantum.block.clear();
                             }
+                            thread_pipeline.note_round_trip(taken_at.elapsed());
                             thread_pipeline.complete(quantum);
                             samples = result.samples;
                         }
@@ -6578,7 +6615,11 @@ impl PluginRuntimeBridge {
                     // between frames; the engine reads the atomics, so the
                     // shown stage and path delay follow (PLUG-05).
                     frames_since_latency = frames_since_latency.saturating_add(frames);
-                    if frames_since_latency >= latency_poll_frames {
+                    if latency_poll_due(
+                        frames_since_latency,
+                        latency_poll_frames,
+                        thread_pipeline.queued_input(),
+                    ) {
                         frames_since_latency = 0;
                         let now = Instant::now();
                         for (index, slot) in thread_plugin_latency.iter().enumerate() {
@@ -6712,6 +6753,13 @@ impl PluginRuntimeBridge {
     pub fn continuity_counts(&self) -> (u32, u32) {
         let (output_misses, input_drops, _) = self.pipeline.counts();
         (output_misses, input_drops)
+    }
+
+    /// Calls with a result due and the ones that played silence for want of
+    /// it, and the worker's mean time per quantum: what decides whether a
+    /// route needs a deeper pipeline (see [`PipelineHealth`]).
+    pub fn pipeline_health(&self) -> PipelineHealth {
+        self.pipeline.health()
     }
 
     /// Results that came back after their turn and were dropped unplayed
@@ -9711,6 +9759,21 @@ impl Default for WorkerFrameGuard {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_latency_read_waits_for_a_gap_between_quanta() {
+        let poll = 24_000;
+        // Not yet time.
+        assert!(!latency_poll_due(poll - 1, poll, 0));
+        // Time, and nothing is waiting for the worker.
+        assert!(latency_poll_due(poll, poll, 0));
+        // Time, but a quantum is queued: its round trip must not wait behind
+        // this one.
+        assert!(!latency_poll_due(poll, poll, 1));
+        assert!(!latency_poll_due(poll * 15, poll, 3));
+        // Never starved for good: after sixteen periods it is read anyway.
+        assert!(latency_poll_due(poll * 16, poll, 3));
+    }
     use super::*;
 
     /// The VST3 worker (C++) must give up on a stuck plugin UI thread before

@@ -65,6 +65,37 @@ pub enum PipelineDepth {
     Learn,
 }
 
+/// The running mean of the time a worker takes for a quantum, in microseconds,
+/// after one more (`took`): a sixteenth of each new value, and the first value
+/// as it is (`mean` is zero until then).
+pub(crate) fn mean_round_trip(mean: u32, took: std::time::Duration) -> u32 {
+    let micros = u32::try_from(took.as_micros()).unwrap_or(u32::MAX);
+    if mean == 0 {
+        return micros.max(1);
+    }
+    let mean = i64::from(mean);
+    u32::try_from(mean + (i64::from(micros) - mean) / 16)
+        .unwrap_or(u32::MAX)
+        .max(1)
+}
+
+/// What a bridge's pipeline has done since it started, for the detector that
+/// decides whether a route needs a deeper pipeline. Start-up and the quanta
+/// after a reset have nothing due and are not counted: only a call that had a
+/// result due and played silence for want of it is a miss.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PipelineHealth {
+    /// Quanta the pipeline holds now.
+    pub depth: u32,
+    /// Calls that had a result due.
+    pub due_calls: u64,
+    /// Of those, the calls that played silence because it was not back.
+    pub due_misses: u64,
+    /// Mean time the worker took for a quantum, from taking it to handing it
+    /// back, in microseconds (zero before the first one).
+    pub round_trip_micros: u32,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PipelineError {
     InvalidSlots,
@@ -102,6 +133,9 @@ pub(crate) struct PluginPipeline {
     output_misses: AtomicU32,
     input_drops: AtomicU32,
     late_results: AtomicU32,
+    due_calls: AtomicU64,
+    due_misses: AtomicU64,
+    round_trip_micros: AtomicU32,
 }
 
 impl PluginPipeline {
@@ -146,6 +180,9 @@ impl PluginPipeline {
             output_misses: AtomicU32::new(0),
             input_drops: AtomicU32::new(0),
             late_results: AtomicU32::new(0),
+            due_calls: AtomicU64::new(0),
+            due_misses: AtomicU64::new(0),
+            round_trip_micros: AtomicU32::new(0),
         };
         for _ in 0..slots {
             let block =
@@ -177,6 +214,24 @@ impl PluginPipeline {
             self.input_drops.load(Ordering::Relaxed),
             self.late_results.load(Ordering::Relaxed),
         )
+    }
+
+    /// The detector's view of this pipeline (see [`PipelineHealth`]).
+    pub(crate) fn health(&self) -> PipelineHealth {
+        PipelineHealth {
+            depth: self.depth(),
+            due_calls: self.due_calls.load(Ordering::Relaxed),
+            due_misses: self.due_misses.load(Ordering::Relaxed),
+            round_trip_micros: self.round_trip_micros.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Worker thread: how long the worker took for one quantum. Kept as a
+    /// running mean (a sixteenth of each new value).
+    pub(crate) fn note_round_trip(&self, took: std::time::Duration) {
+        let mean = self.round_trip_micros.load(Ordering::Relaxed);
+        self.round_trip_micros
+            .store(mean_round_trip(mean, took), Ordering::Relaxed);
     }
 
     pub(crate) fn queued_input(&self) -> usize {
@@ -306,6 +361,12 @@ impl PluginPipeline {
                 handed_over
             }
         };
+        if due.is_some() {
+            self.due_calls.fetch_add(1, Ordering::Relaxed);
+            if missed {
+                self.due_misses.fetch_add(1, Ordering::Relaxed);
+            }
+        }
         if missed {
             let _ = self
                 .output_misses
@@ -524,6 +585,34 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn start_up_and_resets_are_not_misses_but_a_late_answer_is() {
+        let mut sim = Sim::new(8, PipelineDepth::Fixed(2));
+        sim.paced(2, |_| 10);
+        let health = sim.pipeline.health();
+        assert_eq!((health.due_calls, health.due_misses), (0, 0));
+        // The old counter still includes the warm-up quanta.
+        assert_eq!(sim.pipeline.counts().0, 2);
+        sim.paced(20, |_| 10);
+        let health = sim.pipeline.health();
+        assert_eq!((health.due_calls, health.due_misses), (20, 0));
+        assert_eq!(health.depth, 2);
+        // A reset: the next two calls have nothing due, whatever happens.
+        sim.pipeline.invalidate();
+        sim.paced(2, |_| 10);
+        let after_reset = sim.pipeline.health();
+        assert_eq!(
+            (after_reset.due_calls, after_reset.due_misses),
+            (20, 0),
+            "the quanta after a reset are not counted"
+        );
+        // A worker that takes three quanta for one is a miss.
+        sim.paced(6, |_| 300);
+        let health = sim.pipeline.health();
+        assert!(health.due_misses >= 1, "{health:?}");
+        assert_eq!(health.due_calls, 26);
     }
 
     #[test]

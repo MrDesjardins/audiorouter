@@ -3,6 +3,7 @@ use crate::{
     AudioBlock, RuntimeBusQuantum, RuntimeBusQuantumIdentity, RuntimeBusScheduler,
     RuntimeBusSchedulerError, RuntimeGeneration,
 };
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -55,6 +56,8 @@ pub struct SidechainStage {
     generation: RuntimeGeneration,
     depth: usize,
     state: Mutex<State>,
+    due_calls: AtomicU64,
+    due_misses: AtomicU64,
 }
 
 impl SidechainStage {
@@ -111,6 +114,8 @@ impl SidechainStage {
         let silent_key =
             AudioBlock::new(inputs[1], frames).map_err(|_| RuntimeBusSchedulerError::BlockShape)?;
         Ok(Self {
+            due_calls: AtomicU64::new(0),
+            due_misses: AtomicU64::new(0),
             scheduler,
             generation,
             depth,
@@ -172,11 +177,20 @@ impl SidechainStage {
         state.history[(call % HISTORY as u64) as usize] = submitted.then_some(identity);
         // The call whose result is due now, if there was one and it was handed
         // to the worker; nothing else is ever played.
-        let wanted = call
+        let earlier = call
             .checked_sub(self.depth as u64)
-            .filter(|earlier| *earlier >= state.floor)
-            .and_then(|earlier| state.history[(earlier % HISTORY as u64) as usize]);
+            .filter(|earlier| *earlier >= state.floor);
+        // Start-up and the calls after a reset have nothing due and are not
+        // counted; a due call that was not handed over, or whose result is
+        // not back, is a miss.
+        if earlier.is_some() {
+            self.due_calls.fetch_add(1, Ordering::Relaxed);
+        }
+        let wanted = earlier.and_then(|earlier| state.history[(earlier % HISTORY as u64) as usize]);
         let Some(wanted) = wanted else {
+            if earlier.is_some() {
+                self.due_misses.fetch_add(1, Ordering::Relaxed);
+            }
             main.clear();
             return;
         };
@@ -209,7 +223,18 @@ impl SidechainStage {
             }
             break;
         }
+        self.due_misses.fetch_add(1, Ordering::Relaxed);
         main.clear();
+    }
+
+    /// Calls that had a result due, and of those the ones that played silence
+    /// because it was not back (or never handed over). Start-up and the calls
+    /// after a reset are not counted.
+    pub fn due_counts(&self) -> (u64, u64) {
+        (
+            self.due_calls.load(Ordering::Relaxed),
+            self.due_misses.load(Ordering::Relaxed),
+        )
     }
 }
 
@@ -477,6 +502,35 @@ mod burst_tests {
             "{silent} of {} silent",
             rig.heard.len()
         );
+    }
+
+    /// What the detector reads: warm-up and the calls after a reset have
+    /// nothing due and are not counted; a lost result is one miss.
+    #[test]
+    fn due_calls_and_misses_leave_out_warm_up_and_reset() {
+        let mut rig = Rig::new(2);
+        rig.call();
+        rig.call();
+        assert_eq!(rig.stage.due_counts(), (0, 0), "warm-up is not due");
+        rig.answer(|_| false);
+        for _ in 0..10 {
+            rig.call();
+            rig.answer(|_| false);
+        }
+        assert_eq!(rig.stage.due_counts(), (10, 0));
+        // The worker loses the result of call 13 (due at call 15).
+        rig.call();
+        rig.answer(|sequence| sequence == 13);
+        rig.call();
+        rig.answer(|sequence| sequence == 13);
+        rig.call();
+        rig.answer(|sequence| sequence == 13);
+        assert_eq!(rig.stage.due_counts(), (13, 1));
+        // A reset: the next two calls have nothing due.
+        assert!(rig.stage.reset());
+        rig.call();
+        rig.call();
+        assert_eq!(rig.stage.due_counts(), (13, 1));
     }
 
     #[test]

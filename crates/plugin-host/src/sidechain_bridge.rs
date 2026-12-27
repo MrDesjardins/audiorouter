@@ -184,6 +184,19 @@ impl SidechainRuntimeBridge {
         self.owner.continuity_counts()
     }
 
+    /// Calls with a result due, those that played silence for want of it, and
+    /// the worker's mean time per quantum: what decides whether the route
+    /// needs a deeper pipeline.
+    pub fn pipeline_health(&self) -> crate::PipelineHealth {
+        let (due_calls, due_misses) = self.stage.due_counts();
+        crate::PipelineHealth {
+            depth: u32::try_from(self.stage.depth()).unwrap_or(u32::MAX),
+            due_calls,
+            due_misses,
+            round_trip_micros: self.owner.round_trip_micros(),
+        }
+    }
+
     pub fn failure_reason(&self) -> Option<String> {
         self.owner.failure_reason()
     }
