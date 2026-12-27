@@ -187,19 +187,27 @@ fn width_of(node: &Node, port: &str) -> usize {
 }
 
 /// How much of one column reaches a point: nothing, a known factor, or
-/// "something we cannot predict" (a pitch shifter, a denoiser).
+/// "something we cannot predict" (a pitch shifter, a denoiser). The unknown
+/// keeps the magnitude of the known gains on the way (Mixer volumes, Gains),
+/// so a check that something is heard can scale its floor by them (seed
+/// 20261229: a source through a Gain, two Mixers and a Pitch arrived at 0.00009
+/// against a fixed floor of 0.0001).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Coef {
     Zero,
     Val(f32),
-    Unknown,
+    Unknown(f32),
 }
 
 impl Coef {
     fn add(self, other: Self) -> Self {
         match (self, other) {
             (Self::Zero, x) | (x, Self::Zero) => x,
-            (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
+            // The weakest known path bounds what is heard from below.
+            (Self::Unknown(a), Self::Unknown(b)) => Self::Unknown(a.min(b)),
+            (Self::Unknown(a), Self::Val(b)) | (Self::Val(b), Self::Unknown(a)) => {
+                Self::Unknown(a.min(b.abs()))
+            }
             (Self::Val(a), Self::Val(b)) => Self::Val(a + b),
         }
     }
@@ -209,7 +217,16 @@ impl Coef {
             _ if factor == 0.0 => Self::Zero,
             Self::Zero => Self::Zero,
             Self::Val(value) => Self::Val(value * factor),
-            Self::Unknown => Self::Unknown,
+            Self::Unknown(gain) => Self::Unknown(gain * factor.abs()),
+        }
+    }
+
+    /// The known gain on the way to an unknown contribution, or `None` when
+    /// the coefficient is known.
+    pub fn unknown_gain(self) -> Option<f32> {
+        match self {
+            Self::Unknown(gain) => Some(gain),
+            _ => None,
         }
     }
 
@@ -626,12 +643,11 @@ fn opaque(sig: &Sig) -> Sig {
             .iter()
             .map(|row| {
                 row.iter()
-                    .map(|c| {
-                        if c.is_zero() {
-                            Coef::Zero
-                        } else {
-                            Coef::Unknown
-                        }
+                    .map(|c| match c {
+                        Coef::Zero => Coef::Zero,
+                        Coef::Val(value) if *value == 0.0 => Coef::Zero,
+                        Coef::Val(value) => Coef::Unknown(value.abs()),
+                        Coef::Unknown(gain) => Coef::Unknown(*gain),
                     })
                     .collect()
             })
@@ -767,7 +783,7 @@ pub fn evaluate(row: &[Coef], columns: &[Column], values: &[f32]) -> Option<Expe
                 Some(amplitude) => expect.ac += factor * amplitude,
                 None => expect.dc += factor * value,
             },
-            Coef::Unknown => return None,
+            Coef::Unknown(_) => return None,
         }
     }
     Some(expect)

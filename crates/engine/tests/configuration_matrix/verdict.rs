@@ -27,8 +27,21 @@ const RELATIVE: f32 = 5.0e-4;
 /// A silent row must be this quiet.
 const SILENCE: f32 = 1.0e-6;
 /// A column the model cannot predict must carry at least this RMS in the
-/// burst run (the burst's own RMS is about 0.002).
+/// burst run (the burst's own RMS is about 0.002), times the known gains on
+/// its way (see [`floor`]).
 const ENERGY: f32 = 1.0e-4;
+
+/// The least RMS a row with unpredictable contributions must carry: `ENERGY`
+/// scaled by the weakest known gain before or after the unpredictable tool
+/// (never raised above `ENERGY`). A fixed floor raised false alarms where
+/// Mixer volumes and Gains already attenuate a source (seed 20261229).
+fn floor<'a>(coefficients: impl IntoIterator<Item = &'a Coef>) -> f32 {
+    ENERGY
+        * coefficients
+            .into_iter()
+            .filter_map(|c| c.unknown_gain())
+            .fold(1.0, f32::min)
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Fault {
@@ -145,7 +158,7 @@ pub fn has_unpredictable_rows(session: &Session) -> bool {
             .rows
             .iter()
             .flatten()
-            .any(|c| matches!(c, Coef::Unknown))
+            .any(|c| matches!(c, Coef::Unknown(_)))
     })
 }
 
@@ -275,7 +288,7 @@ fn check_all(id: &str, expected: &Sig, columns: &[Column], runs: &Runs, findings
         let Some(want) = evaluate(row, columns, &runs.all_drive.values) else {
             findings.counts.unpredictable += 1;
             // A tone through a tool whose gain is open must still be heard.
-            if tone_in(row, columns) && rms(samples) < ENERGY {
+            if tone_in(row, columns) && rms(samples) < floor(row) {
                 findings.mismatches.push(mismatch(
                     id,
                     channel,
@@ -346,7 +359,7 @@ fn check_source(
     let constant = per.constant.stream(id);
     let burst = per.burst.stream(id);
     for (channel, row) in expected.rows.iter().enumerate() {
-        if !row.iter().any(|c| matches!(c, Coef::Unknown)) {
+        if !row.iter().any(|c| matches!(c, Coef::Unknown(_))) {
             continue;
         }
         // A Test Signal cannot be silenced by driving only one source, so the
@@ -382,7 +395,7 @@ fn check_source(
             continue;
         }
         let theirs: Vec<Coef> = mine.iter().map(|index| row[*index]).collect();
-        let unknown_from_here = theirs.iter().any(|c| matches!(c, Coef::Unknown));
+        let unknown_from_here = theirs.iter().any(|c| matches!(c, Coef::Unknown(_)));
         if unknown_from_here {
             // Energy: a tool that outputs silence, or loses the source, fails.
             let heard = burst
@@ -390,7 +403,7 @@ fn check_source(
                 .and_then(|stream| stream.get(channel))
                 .map_or(0.0, |samples| rms(samples));
             findings.counts.per_source += 1;
-            if heard < ENERGY {
+            if heard < floor(&theirs) {
                 findings.mismatches.push(mismatch(
                     id,
                     channel,
@@ -451,5 +464,24 @@ fn check_source(
                 ));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod floor_tests {
+    use super::*;
+
+    /// Seed 20261229: a source heard at 0.00009 through a Gain and two Mixers
+    /// and a Pitch is not silent; the floor follows the known gains.
+    #[test]
+    fn the_energy_floor_follows_the_known_gain_before_an_unpredictable_tool() {
+        assert_eq!(floor(&[Coef::Unknown(1.0)]), ENERGY);
+        assert_eq!(floor(&[Coef::Zero, Coef::Val(0.5)]), ENERGY);
+        let weak = floor(&[Coef::Unknown(0.25 * 0.25 * 0.5), Coef::Unknown(0.9)]);
+        assert!((weak - ENERGY * 0.03125).abs() < 1.0e-9, "{weak}");
+        // Never above the fixed floor, whatever the gain.
+        assert_eq!(floor(&[Coef::Unknown(4.0)]), ENERGY);
+        // A silent unpredictable row still fails: the floor stays above zero.
+        assert!(0.0 < floor(&[Coef::Unknown(0.01)]));
     }
 }
