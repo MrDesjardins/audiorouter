@@ -595,10 +595,11 @@ fn chosen_twice_replugged_and_bluetooth_rows_agree() {
         Rig::new(fake),
         mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2),
     ));
-    // Bluetooth hands-free: the headset's speaker is one 16-bit 16 kHz channel.
+    // Bluetooth hands-free: Windows shares the headset as one float32 channel at
+    // 16 kHz (the mix format is what `GetMixFormat` reports, normally float32).
     let fake = standard_fake();
     fake.add(
-        endpoint_info("bt-out", Render, 1, 16, false, 16_000),
+        endpoint_info("bt-out", Render, 1, 32, true, 16_000),
         "Headset",
     );
     rows.push((
@@ -608,7 +609,7 @@ fn chosen_twice_replugged_and_bluetooth_rows_agree() {
     ));
     let fake = standard_fake();
     fake.add(
-        endpoint_info("bt-mic", Capture, 1, 16, false, 16_000),
+        endpoint_info("bt-mic", Capture, 1, 32, true, 16_000),
         "Headset mic",
     );
     rows.push((
