@@ -379,14 +379,20 @@ mod tests {
         }
     }
 
+    fn plan_of_old() -> FeedPlan {
+        plan("u", true, true)
+    }
+
     #[test]
     fn a_line_carries_over_only_when_nothing_upstream_changed_and_it_stays_audible() {
         let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
-        let old = line(&plan("u", true, true));
-        for q in 0..3 {
-            quantum(&old, &input, &privacy, q * Q, q as u64 + 1);
-        }
+        // Adopting takes the old line's history, so each case starts from its own
+        // old line.
         let carried_into = |plan: FeedPlan| {
+            let old = line(&plan_of_old());
+            for q in 0..3 {
+                quantum(&old, &input, &privacy, q * Q, q as u64 + 1);
+            }
             let mut new = line(&plan);
             new.adopt_history_from(&old);
             let out = quantum(&new, &input, &privacy, 3 * Q, 4);
