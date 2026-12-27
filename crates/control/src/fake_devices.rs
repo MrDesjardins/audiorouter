@@ -211,6 +211,11 @@ impl FakeDevices {
                     },
                     channels: if active { endpoint.info.channels } else { 0 },
                     is_float32: active && endpoint.info.is_ieee_float32(),
+                    bits_per_sample: if active {
+                        endpoint.info.bits_per_sample
+                    } else {
+                        0
+                    },
                     channel_mask: if active {
                         endpoint.info.channel_mask
                     } else {

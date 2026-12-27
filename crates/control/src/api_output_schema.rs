@@ -331,7 +331,7 @@ fn method_output_schema_impl(name: &str) -> Value {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "code": { "enum": ["outputFormat", "surroundDevice", "deviceMissing", "feedbackLoop", "crossSessionLoop", "cableRate"] },
+                                "code": { "enum": ["outputFormat", "inputFormat", "deviceNotChosen", "surroundDevice", "deviceMissing", "feedbackLoop", "crossSessionLoop", "cableRate"] },
                                 "severity": { "enum": ["problem", "warning", "tip"] },
                                 "sessionId": text,
                                 "sessionName": optional_text,

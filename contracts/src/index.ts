@@ -816,7 +816,7 @@ export interface StatusSnapshot {
 
 /** One `system.checkSetup` finding (UI-27). */
 export interface SetupFinding {
-  code: "outputFormat" | "surroundDevice" | "deviceMissing" | "feedbackLoop" | "crossSessionLoop" | "cableRate";
+  code: "outputFormat" | "inputFormat" | "deviceNotChosen" | "surroundDevice" | "deviceMissing" | "feedbackLoop" | "crossSessionLoop" | "cableRate";
   /** problem: Play is refused or audio loops; warning: likely wrong; tip: optional. */
   severity: "problem" | "warning" | "tip";
   sessionId: string;
