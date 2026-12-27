@@ -6,6 +6,7 @@ import { createDisconnectedBackend, type UiBackend, type CableManagementRequest 
 import { AudioRouterRpcError } from "@audiorouter/contracts";
 import type { RefusalReason } from "@audiorouter/contracts";
 import { demoSession } from "./fixtures";
+import { harnessWorker } from "./routeHarnessWorker";
 import type {
   ApplicationInfo,
   DeviceListItem,
@@ -563,8 +564,7 @@ const previewBackend: UiBackend = {
     sequence += 1;
     return { sessionId, captureEndpointId, renderEndpointId, state: "configured-stopped" };
   },
-  // The backend picks the worker and refuses a device node with no device; the
-  // fixture answers like the one-microphone, one-output worker.
+  // The backend picks the worker and refuses every device node with no device.
   async prepareNativePaths(sessionId, candidate) {
     if (!deviceAccess)
       throw new AudioRouterRpcError({
@@ -580,6 +580,19 @@ const previewBackend: UiBackend = {
         },
       });
     const target = candidate ?? committed;
+    // The backend's order (`dispatch_native_paths_prepare`): the worker comes
+    // from the route's shape (`routeHarnessWorker.ts`, checked against the
+    // backend's own choices); an unsaved edit that is not on the endpoint
+    // worker is answered "not prepared", and the caller says to save it.
+    const worker = harnessWorker(target);
+    if (candidate && worker !== "endpoint") {
+      return { sessionId, state: "not-prepared", worker: worker === "cable" ? "cable" : "paths", prepared: false };
+    }
+    if (worker === "cable") {
+      prepared = true;
+      sequence += 1;
+      return { sessionId, state: "configured-stopped", worker: "cable", prepared: true };
+    }
     // The backend's rule (crates/control/src/refusals.rs `route_reasons`): a
     // card that is on and connected needs a device. A card connected to
     // nothing, like the default Microphone card, does not stop Play.
@@ -618,7 +631,7 @@ const previewBackend: UiBackend = {
     }
     prepared = true;
     sequence += 1;
-    return { sessionId, state: "configured-stopped", worker: "endpoint", prepared: true };
+    return { sessionId, state: "configured-stopped", worker, prepared: true };
   },
   async startSession(sessionId, _idempotencyKey, candidate) {
     lifecycleCalls.push("start");
