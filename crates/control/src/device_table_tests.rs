@@ -570,7 +570,10 @@ fn an_unavailable_bypassed_output_does_not_interrupt_another_output() {
     let edit = rig
         .call(
             "nodes.toggle",
-            json!({ "sessionId": "table", "node": "out", "target": "bypass" }),
+            json!({
+                "sessionId": "table", "node": "out", "target": "bypass",
+                "idempotencyKey": "unbypass-disconnected-output"
+            }),
         )
         .unwrap();
     assert_eq!(edit["activation"]["native"]["state"], "restartRequired");
