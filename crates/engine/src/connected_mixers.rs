@@ -226,6 +226,13 @@ pub(super) fn compile(
                     .find(|port| port.direction == PortDirection::Input)
                     .ok_or_else(unsupported)?
                     .channels;
+                // Its children read the output port: one of another width than
+                // the input would compile, then fail every block.
+                if node.ports.iter().any(|port| {
+                    port.direction == PortDirection::Output && port.channels != channels
+                }) {
+                    return Err(unsupported());
+                }
                 let index = graph.output_chains.len();
                 graph.output_chains.push(OutputProcessorChain {
                     source: parent,
@@ -1004,6 +1011,61 @@ mod tests {
                 output["game-output"]
             );
         }
+    }
+
+    /// A Recorder whose output is not as wide as its input compiled and then
+    /// failed every block (`ShapeMismatch`); it is refused when the route is
+    /// compiled instead.
+    #[test]
+    fn a_recorder_with_different_input_and_output_widths_is_refused_at_compile_time() {
+        let mut session = fixture();
+        let mut recorder = session
+            .nodes
+            .iter()
+            .find(|node| node.id.as_str() == "voice-eq")
+            .unwrap()
+            .clone();
+        recorder.id = EntityId::new("rec");
+        recorder.name = "rec".into();
+        recorder.kind = NodeKind::Recorder;
+        for port in &mut recorder.ports {
+            if port.direction == PortDirection::Output {
+                port.channels = 1;
+            }
+        }
+        session.nodes.push(recorder);
+        let edge = |from: &str, to: &str, matrix: Vec<f32>| Edge {
+            id: EntityId::new(format!("{from}-{to}-wide")),
+            source_node: EntityId::new(from),
+            source_port: "out".into(),
+            destination_node: EntityId::new(to),
+            destination_port: "in".into(),
+            matrix,
+            enabled: true,
+        };
+        session
+            .edges
+            .retain(|e| e.id.as_str() != "voice-meter-monitor-mix");
+        session
+            .edges
+            .retain(|e| e.id.as_str() != "voice-gate-voice-meter");
+        session
+            .edges
+            .push(edge("voice-gate", "rec", vec![1.0, 0.0, 0.0, 1.0]));
+        session
+            .edges
+            .push(edge("rec", "monitor-mix", vec![1.0, 1.0]));
+        let result = compile_native_paths_with_plugins_and_audio(
+            &session,
+            RuntimeGeneration::new(5),
+            &Default::default(),
+            &Default::default(),
+        );
+        assert!(
+            matches!(result, Err(GraphCompileError::UnsupportedPath(_))),
+            "{:?}",
+            result.map(|_| ())
+        );
     }
 
     #[test]
