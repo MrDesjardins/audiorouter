@@ -7553,8 +7553,44 @@ pub struct SilentCapture {
     /// Zero for the real stand-in; a test sets a constant level to hear what
     /// a running graph does with an input (see `constant_level`).
     level: f32,
+    /// A test feed whose left and right levels can change while the route
+    /// plays (see `with_feed`). `None` in the product.
+    feed: Option<Arc<CaptureFeed>>,
     started: std::sync::OnceLock<std::time::Instant>,
     delivered_frames: std::sync::atomic::AtomicU64,
+}
+
+/// What a fake microphone delivers: one level per channel pair, changeable
+/// while the route plays, so a test can tell a channel swap from a straight
+/// copy and can send a marker while an input is muted. Never used by the
+/// product.
+#[doc(hidden)]
+#[derive(Debug, Default)]
+pub struct CaptureFeed {
+    left: std::sync::atomic::AtomicU32,
+    right: std::sync::atomic::AtomicU32,
+}
+
+impl CaptureFeed {
+    pub fn new(left: f32, right: f32) -> Arc<Self> {
+        let feed = Self::default();
+        feed.set(left, right);
+        Arc::new(feed)
+    }
+
+    pub fn set(&self, left: f32, right: f32) {
+        self.left
+            .store(left.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        self.right
+            .store(right.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn levels(&self) -> (f32, f32) {
+        (
+            f32::from_bits(self.left.load(std::sync::atomic::Ordering::Relaxed)),
+            f32::from_bits(self.right.load(std::sync::atomic::Ordering::Relaxed)),
+        )
+    }
 }
 
 /// After a stall, pacing catches up by at most this much audio (100 ms), then
@@ -7566,8 +7602,20 @@ impl SilentCapture {
         Self {
             frames_per_packet: frames_per_packet.clamp(1, 4_096),
             level: 0.0,
+            feed: None,
             started: std::sync::OnceLock::new(),
             delivered_frames: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+
+    /// A stand-in whose channel 0 carries the feed's left level, channel 1 its
+    /// right level and any further channel silence. For tests of a running
+    /// worker with no device; never used by the product.
+    #[doc(hidden)]
+    pub fn with_feed(frames_per_packet: usize, feed: Arc<CaptureFeed>) -> Self {
+        Self {
+            feed: Some(feed),
+            ..Self::new(frames_per_packet)
         }
     }
 
@@ -7597,7 +7645,10 @@ impl SilentCapture {
 impl Clone for SilentCapture {
     /// A clone restarts pacing, like reopening a capture stream.
     fn clone(&self) -> Self {
-        Self::constant_level(self.frames_per_packet, self.level)
+        Self {
+            feed: self.feed.clone(),
+            ..Self::constant_level(self.frames_per_packet, self.level)
+        }
     }
 }
 
@@ -7631,7 +7682,20 @@ impl AudioCaptureSource for SilentCapture {
             std::sync::atomic::Ordering::Relaxed,
         );
         let bytes = frames * bytes_per_frame;
-        let flags = if self.level == 0.0 {
+        let flags = if let Some(feed) = &self.feed {
+            let (left, right) = feed.levels();
+            for frame in destination[..bytes].chunks_exact_mut(bytes_per_frame) {
+                for (channel, sample) in frame.chunks_exact_mut(4).enumerate() {
+                    let level = match channel {
+                        0 => left,
+                        1 => right,
+                        _ => 0.0,
+                    };
+                    sample.copy_from_slice(&level.to_le_bytes());
+                }
+            }
+            0
+        } else if self.level == 0.0 {
             destination[..bytes].fill(0);
             0x2 // AUDCLNT_BUFFERFLAGS_SILENT
         } else {

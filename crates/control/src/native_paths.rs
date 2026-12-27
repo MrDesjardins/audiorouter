@@ -564,7 +564,11 @@ impl ControlPlane {
                 "multi-input feeder preparation failed: {error:?}"
             ))
         })?;
-        if self.endpoint_monitor.is_none() {
+        #[cfg(test)]
+        let fake_devices = self.fake_devices.clone();
+        #[cfg(not(test))]
+        let fake_devices: Option<()> = None;
+        if self.endpoint_monitor.is_none() && fake_devices.is_none() {
             self.endpoint_monitor = Some(
                 audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?,
             );
@@ -590,6 +594,12 @@ impl ControlPlane {
                     ),
                 ),
                 NativeMultiInputSourceBinding::Physical(endpoint) => {
+                    // A test's fake device opens as a fed silence (no WASAPI).
+                    #[cfg(test)]
+                    if let Some(fake) = &fake_devices {
+                        capture_clients.push(fake.open_capture(&endpoint.id)?);
+                        continue;
+                    }
                     let monitor = self
                         .endpoint_monitor
                         .as_mut()

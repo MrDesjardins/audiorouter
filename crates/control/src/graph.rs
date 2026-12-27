@@ -309,6 +309,13 @@ impl ControlPlane {
             .map_err(|errors| ControlError::InvalidRequest(format_validation_errors(&errors)))?;
         #[cfg(windows)]
         {
+            #[cfg(test)]
+            if let Some(fake) = &self.fake_devices {
+                return reject_endpoint_feedback(
+                    session,
+                    &crate::setup_check::cable_returns(&fake.facts()),
+                );
+            }
             let endpoints = audiorouter_windows_audio::enumerate_active_endpoint_display_info()
                 .map_err(|error| {
                     ControlError::InvalidRequest(format!(

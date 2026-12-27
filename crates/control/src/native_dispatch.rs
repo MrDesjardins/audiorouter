@@ -8,6 +8,19 @@ use super::*;
 pub(crate) const MAX_DEVICE_RECOVERY_ARMS: usize = 5;
 
 impl ControlPlane {
+    /// The active endpoints Play and prepare bind: Windows' list, or the fake
+    /// list a test installed.
+    #[cfg(windows)]
+    pub(crate) fn active_endpoints(
+        &self,
+    ) -> Result<Vec<audiorouter_windows_audio::EndpointInfo>, ControlError> {
+        #[cfg(test)]
+        if let Some(fake) = &self.fake_devices {
+            return Ok(fake.active_endpoints());
+        }
+        audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)
+    }
+
     #[cfg(windows)]
     /// Pump bounded capture, graph, and prepared branch work for the exact
     /// running session generation. Physical output drains and branch-local
@@ -659,8 +672,7 @@ impl ControlPlane {
         if let Some(shape) = cable_route_shape(&session) {
             return self.prepare_cable_route(&session_id, generation, &shape?);
         }
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoints()?;
         let endpoint_for = |node: &audiorouter_domain::Node, direction| {
             let endpoint_id = node
                 .parameters

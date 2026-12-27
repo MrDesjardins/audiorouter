@@ -625,7 +625,16 @@ impl ControlPlane {
         // be judged (every bound device would look missing): say so instead
         // of failing the whole check.
         #[cfg(windows)]
-        let devices = self.while_servicing_audio(|| setup_devices().ok());
+        let devices = {
+            #[cfg(test)]
+            let fake = self.fake_devices.as_ref().map(|fake| fake.facts());
+            #[cfg(not(test))]
+            let fake: Option<Vec<DeviceFacts>> = None;
+            match fake {
+                Some(facts) => Some(facts),
+                None => self.while_servicing_audio(|| setup_devices().ok()),
+            }
+        };
         #[cfg(not(windows))]
         let devices: Option<Vec<DeviceFacts>> = None;
         let sessions = by_id
