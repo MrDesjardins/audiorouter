@@ -10,7 +10,8 @@
 //! echo of the plugin's own latency (probe P8: copies at 128 and 368).
 //!
 //! The control layer now records the real flags before the rewrite and hands
-//! them to `compile_native_paths_with_plugin_flags`. These tests stand in for
+//! them to `compile_native_paths_with_plugin_flags` (here its differential twin,
+//! which does not refuse a dry copy beside a plugin: F42). These tests stand in for
 //! the bridge with a worker that delays the audio exactly as the real one does
 //! (a quantum always, the plugin's own latency only while it is active) and
 //! look at where an impulse arrives.
@@ -20,7 +21,8 @@ use std::sync::{Arc, Mutex};
 
 use audiorouter_domain::{EntityId, NodeKind, Session};
 use audiorouter_engine::{
-    compile_native_paths_with_plugin_flags, AudioBlock, RealtimePluginProcessor, RuntimeGeneration,
+    compile_native_paths_with_plugin_flags_for_differential_tests as compile_native_paths_with_plugin_flags,
+    AudioBlock, RealtimePluginProcessor, RuntimeGeneration,
 };
 use NodeKind::{Mixer, PhysicalInput as Mic, PhysicalOutput as Out, Plugin};
 

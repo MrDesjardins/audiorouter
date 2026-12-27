@@ -222,6 +222,42 @@ fn has_exactly_one_mixer_or_switch(session: &Session) -> bool {
         == 1
 }
 
+/// A path with nothing to receive it (no output, Recorder or sink in its group
+/// of connected nodes) beside a path that has one: B leaves it out (F6).
+fn has_a_path_nothing_receives(session: &Session) -> bool {
+    // Over every connection, whether or not it survives pruning: a live edit
+    // can bring the path back to what is written.
+    let mut group_of: Vec<usize> = (0..session.nodes.len()).collect();
+    let index = |id: &str| session.nodes.iter().position(|node| node.id.as_str() == id);
+    for edge in session.edges.iter().filter(|edge| edge.enabled) {
+        if let (Some(a), Some(b)) = (
+            index(edge.source_node.as_str()),
+            index(edge.destination_node.as_str()),
+        ) {
+            let (from, to) = (group_of[a], group_of[b]);
+            for group in &mut group_of {
+                if *group == from {
+                    *group = to;
+                }
+            }
+        }
+    }
+    let linked = |position: usize| {
+        session.edges.iter().any(|edge| {
+            edge.enabled
+                && (edge.source_node == session.nodes[position].id
+                    || edge.destination_node == session.nodes[position].id)
+        })
+    };
+    (0..session.nodes.len())
+        .filter(|&node| linked(node))
+        .any(|node| {
+            !(0..session.nodes.len()).any(|other| {
+                group_of[other] == group_of[node] && crate::refusal::is_sink(&session.nodes[other])
+            })
+        })
+}
+
 fn has_a_tool_with_memory(session: &Session) -> bool {
     session
         .nodes
@@ -468,6 +504,15 @@ pub const CAUSES: &[Cause] = &[
               so replace_paths accepts the live edit in B only (GRAPH-05).",
         explains: &[Kind::ReplaceOutcome],
         applies: has_exactly_one_mixer_or_switch,
+        neutralize: None,
+    },
+    Cause {
+        id: "unfinished-path-skipped",
+        right: Right::B,
+        why: "A refuses a session that holds a path with nothing to receive it (F6); B leaves that path out and plays the others (WP4 4c step 4). \
+              The live edit that leaves the session in such a shape is accepted by B only.",
+        explains: &[Kind::ReplaceOutcome],
+        applies: has_a_path_nothing_receives,
         neutralize: None,
     },
 ];

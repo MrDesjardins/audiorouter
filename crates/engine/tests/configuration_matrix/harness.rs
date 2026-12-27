@@ -504,7 +504,11 @@ pub fn compile_choosing(
             ALIGNMENT_RULE.with(std::cell::Cell::get),
         )
     } else {
-        compile_native_paths_with_plugins_and_audio(&session, generation, &workers, &media)
+        // The dispatch the product had before WP4 stage 4c (the "A" side of
+        // the differential); the product itself is the connected compiler now.
+        audiorouter_engine::compile_native_paths_with_legacy_dispatch_for_differential_tests(
+            &session, generation, &workers, &media,
+        )
     }
     .map_err(compile_error)?;
     Ok(Compiled { session, set })
@@ -603,10 +607,13 @@ pub fn capture_block(
     quantum: usize,
 ) -> AudioBlock {
     let node = find(session, id);
+    // The width of the node's first output port: what the compiler expects of
+    // the block of an input, a generator, or an unfed root that carries silence
+    // (an Output Switch's ports are `a` and `b`).
     let width = node
         .ports
         .iter()
-        .find(|port| port.name == "out")
+        .find(|port| port.direction == audiorouter_domain::PortDirection::Output)
         .map_or(2, |port| usize::from(port.channels));
     let mut block = AudioBlock::new(width, FRAMES).unwrap();
     if !is_generator(node.kind) {

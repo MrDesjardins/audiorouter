@@ -52,13 +52,6 @@ pub const DECISIONS: &[(&str, &str)] = &[
 /// gap is closed and the entry must go.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Rules {
-    /// W1 (Q1): an off or bypassed Input or Output Switch is silent, not dry.
-    pub switch_inactive_silent: bool,
-    /// W2 (Q2): a bypassed Recorder still records its input.
-    pub recorder_bypass_records: bool,
-    /// W6: on a path with at most one Mixer or switch, a Recorder that feeds a
-    /// Mixer or Input Switch is dropped: nothing is recorded and nothing passes on.
-    pub recorder_into_mixer_dropped: bool,
     /// W4 (Q1, single-chain compiler only): an off or bypassed Input or Output
     /// Switch passes whichever side is connected, not the selected one.
     pub input_switch_inactive_any_side: bool,
@@ -68,15 +61,6 @@ pub struct Rules {
 /// Recorder, was removed when the engine was fixed.)
 pub const QUIRKS: &[(&str, &str)] = &[
     (
-        "W1",
-        "an off or bypassed Input/Output Switch is silent in the multi-path compiler (Q1: dry)",
-    ),
-    ("W2", "a bypassed Recorder keeps recording (Q2: it stops)"),
-    (
-        "W6",
-        "a Recorder that feeds a Mixer or Input Switch, on a path with one Mixer or switch, is dropped: it records nothing and passes nothing on",
-    ),
-    (
         "W4",
         "the single-chain compiler passes either side of an off or bypassed Input Switch (Q1: the selected one)",
     ),
@@ -85,9 +69,6 @@ pub const QUIRKS: &[(&str, &str)] = &[
 impl Rules {
     /// The decisions, with no quirk.
     pub const SPEC: Rules = Rules {
-        switch_inactive_silent: false,
-        recorder_bypass_records: false,
-        recorder_into_mixer_dropped: false,
         input_switch_inactive_any_side: false,
     };
 
@@ -97,44 +78,19 @@ impl Rules {
             "W4",
             Rules {
                 input_switch_inactive_any_side: true,
-                ..Rules::SPEC
             },
         )]
     }
 
-    /// Every single quirk of the multi-path compiler, with its ID.
-    pub fn each() -> [(&'static str, Rules); 3] {
-        [
-            (
-                "W1",
-                Rules {
-                    switch_inactive_silent: true,
-                    ..Rules::SPEC
-                },
-            ),
-            (
-                "W2",
-                Rules {
-                    recorder_bypass_records: true,
-                    ..Rules::SPEC
-                },
-            ),
-            (
-                "W6",
-                Rules {
-                    recorder_into_mixer_dropped: true,
-                    ..Rules::SPEC
-                },
-            ),
-        ]
+    /// Every single quirk of the multi-path compiler, with its ID. None is
+    /// left: W1, W2 and W6 closed when every path moved to the connected
+    /// compiler (WP4 stage 4c).
+    pub fn each() -> [(&'static str, Rules); 0] {
+        []
     }
 
     pub fn union(self, other: Rules) -> Rules {
         Rules {
-            switch_inactive_silent: self.switch_inactive_silent || other.switch_inactive_silent,
-            recorder_bypass_records: self.recorder_bypass_records || other.recorder_bypass_records,
-            recorder_into_mixer_dropped: self.recorder_into_mixer_dropped
-                || other.recorder_into_mixer_dropped,
             input_switch_inactive_any_side: self.input_switch_inactive_any_side
                 || other.input_switch_inactive_any_side,
         }
@@ -373,50 +329,6 @@ impl<'a> Model<'a> {
         }
     }
 
-    /// W6: the node that actually produces a Mixer or Input Switch input is
-    /// found by walking up through tools with one feed (lib.rs, the input
-    /// chain walk of `compile_path_entry`). On a path with at most one Mixer
-    /// or switch the engine takes whatever it stops at as a capture input: a
-    /// Recorder or Output Switch there carries no audio and, for a Recorder,
-    /// records nothing. Returns that node for such an edge.
-    fn w6_dropped_source(&self, edge: &Edge) -> Option<String> {
-        let target = find(self.session, edge.destination_node.as_str());
-        if !self.rules.recorder_into_mixer_dropped
-            || !target.enabled
-            || !matches!(role(target.kind), Role::Mixer | Role::InputSwitch)
-            || convergence_nodes_in_path(self.session, target.id.as_str()) > 1
-        {
-            return None;
-        }
-        let mut current = find(self.session, edge.source_node.as_str());
-        while role(current.kind) == Role::Tool {
-            let feeds: Vec<&Edge> = self
-                .session
-                .edges
-                .iter()
-                .filter(|candidate| {
-                    candidate.enabled && candidate.destination_node.as_str() == current.id.as_str()
-                })
-                .collect();
-            match feeds.as_slice() {
-                [feed] => current = find(self.session, feed.source_node.as_str()),
-                _ => return None,
-            }
-        }
-        matches!(role(current.kind), Role::Recorder | Role::OutputSwitch)
-            .then(|| current.id.as_str().to_owned())
-    }
-
-    /// Whether the engine drops this Recorder as the producer of a Mixer or
-    /// switch input (W6): it records nothing.
-    fn recorder_dropped(&self, id: &str) -> bool {
-        self.session
-            .edges
-            .iter()
-            .any(|edge| edge.enabled && self.w6_dropped_source(edge).as_deref() == Some(id))
-            && role(find(self.session, id).kind) == Role::Recorder
-    }
-
     /// What the node `id` plays or records. For a Recorder this is the
     /// recorded branch, not its pass-through.
     pub fn observed(&mut self, id: &str) -> Sig {
@@ -433,17 +345,7 @@ impl<'a> Model<'a> {
                 }
             }
             Role::Recorder => {
-                if self.recorder_dropped(id) {
-                    Sig::silent(width, self.columns.len())
-                } else if node.enabled && !node.bypass {
-                    self.input(id, "in")
-                } else if node.bypass
-                    && node.enabled
-                    && self.rules.recorder_bypass_records
-                    && convergence_nodes_in_path(self.session, id) <= 1
-                {
-                    // W2: on a path with one Mixer or none, the engine keeps
-                    // recording a bypassed Recorder (connected Mixers do not).
+                if node.enabled && !node.bypass {
                     self.input(id, "in")
                 } else {
                     // Q2: a bypassed Recorder stops recording, like an off one.
@@ -460,32 +362,14 @@ impl<'a> Model<'a> {
         let target = find(self.session, node);
         let width = width_of(target, port);
         let mut total = Sig::silent(width, self.columns.len());
-        // F24: a tool or Mixer declared narrower than what feeds it sometimes
-        // keeps the channels it gets and sometimes mixes down, depending on
-        // what follows it (the engine makes a chain one width, `harmonize_chain_widths`).
-        // Its rows are not predicted; the zero columns and the energy are
-        // still held, and `layer_f` pins the minimal examples exactly.
-        let unpredictable = matches!(
-            role(target.kind),
-            Role::Tool | Role::Mixer | Role::InputSwitch
-        );
         let edges: Vec<Edge> = edges_into(self.session, node, port)
             .into_iter()
             .filter(|edge| edge.enabled)
             .cloned()
             .collect();
         for edge in edges {
-            // W6: the engine takes this input's producer for a capture input
-            // that has no audio.
-            if self.w6_dropped_source(&edge).is_some() {
-                continue;
-            }
             let upstream = self.output(edge.source_node.as_str(), &edge.source_port);
-            let mapped = if unpredictable && upstream.rows.len() > width {
-                opaque(&map_through(&upstream, &edge.matrix, width, false))
-            } else {
-                map_through(&upstream, &edge.matrix, width, false)
-            };
+            let mapped = map_through(&upstream, &edge.matrix, width, false);
             // A Mixer scales each connection by its own volume.
             let mapped = if target.kind == NodeKind::Mixer {
                 mapped.scaled(mixer_volume(target, &edge.source_node))
@@ -599,18 +483,11 @@ impl<'a> Model<'a> {
             Role::Recorder => {
                 // A Recorder sits in the chain: it passes audio on whether or
                 // not it records (WP1: an off Recorder must not mute the mic).
-                if self.recorder_dropped(node_id) {
-                    silent
-                } else {
-                    self.input(node_id, "in")
-                }
+                self.input(node_id, "in")
             }
             Role::InputSwitch => {
-                // Q1: off or bypassed, a switch still passes the selected side
-                // (W1: the multi-path compiler is silent instead).
-                if inactive && self.rules.switch_inactive_silent {
-                    silent
-                } else if inactive && self.rules.input_switch_inactive_any_side {
+                // Q1: off or bypassed, a switch still passes the selected side.
+                if inactive && self.rules.input_switch_inactive_any_side {
                     let mut both = self.input(node_id, "a");
                     both.add(&self.input(node_id, "b"));
                     both
@@ -621,9 +498,7 @@ impl<'a> Model<'a> {
             Role::OutputSwitch => {
                 // GRAPH-17: the side that is not selected is silent; no fallback.
                 let any_side = inactive && self.rules.input_switch_inactive_any_side;
-                if (inactive && self.rules.switch_inactive_silent)
-                    || (port != selected_side(&node) && !any_side)
-                {
+                if port != selected_side(&node) && !any_side {
                     silent
                 } else {
                     self.input(node_id, "in")
@@ -653,70 +528,6 @@ fn opaque(sig: &Sig) -> Sig {
             })
             .collect(),
     }
-}
-
-/// The nodes the engine keeps: those an enabled input reaches over enabled
-/// connections (a bypassed input stays, it is only silenced). When no input
-/// is enabled at all, nothing would remain, so it keeps the session whole.
-fn kept_nodes(session: &Session) -> Vec<String> {
-    let mut kept: Vec<String> = session
-        .nodes
-        .iter()
-        .filter(|node| role(node.kind) == Role::Source && node.enabled)
-        .map(|node| node.id.as_str().to_owned())
-        .collect();
-    if kept.is_empty() {
-        return session
-            .nodes
-            .iter()
-            .map(|n| n.id.as_str().to_owned())
-            .collect();
-    }
-    let mut next = 0;
-    while next < kept.len() {
-        let current = kept[next].clone();
-        next += 1;
-        for edge in session.edges.iter().filter(|e| e.enabled) {
-            if edge.source_node.as_str() == current
-                && !kept.iter().any(|k| k == edge.destination_node.as_str())
-            {
-                kept.push(edge.destination_node.as_str().to_owned());
-            }
-        }
-    }
-    kept
-}
-
-/// How many Mixers and Input Switches the path of node `id` holds: the kept
-/// nodes joined to it by enabled connections, in either direction.
-fn convergence_nodes_in_path(session: &Session, id: &str) -> usize {
-    let kept = kept_nodes(session);
-    let mut seen = vec![id.to_owned()];
-    let mut next = 0;
-    while next < seen.len() {
-        let current = seen[next].clone();
-        next += 1;
-        for edge in session.edges.iter().filter(|edge| edge.enabled) {
-            let other = if edge.source_node.as_str() == current {
-                edge.destination_node.as_str()
-            } else if edge.destination_node.as_str() == current {
-                edge.source_node.as_str()
-            } else {
-                continue;
-            };
-            if kept.iter().any(|k| k == other) && !seen.iter().any(|known| known == other) {
-                seen.push(other.to_owned());
-            }
-        }
-    }
-    seen.iter()
-        .filter(|node| {
-            matches!(
-                role(find(session, node).kind),
-                Role::Mixer | Role::InputSwitch
-            )
-        })
-        .count()
 }
 
 fn selected_side(node: &Node) -> &'static str {

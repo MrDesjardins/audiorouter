@@ -244,7 +244,9 @@ fn realistic_sessions_play_what_the_model_expects_as_saved_and_with_each_node_of
     assert!(counts.iter().all(|count| (10..=20).contains(count)));
 }
 
-pub const SESSIONS: (usize, usize) = (63, 2);
+/// Sessions judged and sessions refused. Two were refused for a known gap before
+/// WP4 stage 4c moved every path to the connected compiler; every one plays now.
+pub const SESSIONS: (usize, usize) = (63, 0);
 
 #[test]
 fn the_duck_keyed_by_discord_has_a_key_that_exists() {
