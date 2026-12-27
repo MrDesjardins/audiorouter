@@ -287,3 +287,68 @@ fn a_card_with_no_device_that_is_connected_to_nothing_does_not_stop_another_rout
     }
     assert!(checked_single && checked_paths);
 }
+
+/// What `nativePaths.prepare` records as the route's source packet, with the
+/// capture devices given these periods (in order), or `None` when it records
+/// nothing. No sound card is touched: the prepare stops at opening the device,
+/// after the figure is recorded.
+fn packet_after_prepare(case_name: &str, periods_100ns: &[i64]) -> (NativeWorker, Option<u32>) {
+    let case = fixture_cases()
+        .into_iter()
+        .find(|case| case.name == case_name)
+        .unwrap_or_else(|| panic!("no fixture named {case_name}"));
+    let (mut session, mut inventory) = bound(&case);
+    // Every microphone node gets a device of its own, with its own period.
+    inventory.retain(|endpoint| endpoint.direction != EndpointDirection::Capture);
+    let microphones = session
+        .nodes
+        .iter_mut()
+        .filter(|node| node.kind == NodeKind::PhysicalInput)
+        .collect::<Vec<_>>();
+    assert_eq!(microphones.len(), periods_100ns.len(), "{case_name}");
+    for (node, period) in microphones.into_iter().zip(periods_100ns) {
+        let id = format!("test-capture-{}", node.id.as_str());
+        node.parameters.insert("endpointId".into(), json!(id));
+        let channels = node.ports.first().map_or(2, |port| port.channels);
+        let mut capture = endpoint(&id, EndpointDirection::Capture, channels);
+        capture.default_period_100ns = *period;
+        inventory.push(capture);
+    }
+    let worker = choose_native_worker(&session).worker;
+    let mut plane = plane_with(&session, inventory);
+    let id = session.id.clone();
+    let _ = answer(
+        &mut plane,
+        "nativePaths.prepare",
+        json!({ "sessionId": id }),
+    );
+    let recorded = plane.plugin_route_packet_frames.get(&id).copied();
+    (worker, recorded)
+}
+
+/// The depth every plugin bridge of a route is lined up by is fixed when the
+/// route's worker is prepared, from the periods of its capture devices, for
+/// the endpoint worker and for the paths worker alike.
+#[test]
+fn the_prepared_route_records_the_packet_its_devices_hand_over() {
+    // One microphone through a tool: the endpoint worker, whatever its period.
+    for (period, frames) in [(50_000, 240), (100_000, 480), (200_000, 960), (0, 480)] {
+        assert_eq!(
+            packet_after_prepare("chain: a tool", &[period]),
+            (NativeWorker::SingleEndpoint, Some(frames)),
+            "period {period}"
+        );
+    }
+    // Two microphones in a Mixer: the paths worker, and the larger packet.
+    for (periods, frames) in [
+        ([100_000, 100_000], 480),
+        ([50_000, 200_000], 960),
+        ([200_000, 50_000], 960),
+    ] {
+        assert_eq!(
+            packet_after_prepare("same input device on two nodes", &periods),
+            (NativeWorker::Paths, Some(frames)),
+            "periods {periods:?}"
+        );
+    }
+}

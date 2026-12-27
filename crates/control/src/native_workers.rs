@@ -220,6 +220,9 @@ impl ControlPlane {
                 "native render-source worker is not attached".into(),
             ));
         }
+        if let Some(session_id) = self.native_render_source_worker_session.clone() {
+            self.clear_route_packet_frames(&session_id);
+        }
         self.native_render_source_worker_session = None;
         self.native_render_source_worker_generation = None;
         self.native_render_source_taps = None;
@@ -294,6 +297,9 @@ impl ControlPlane {
             return Err(ControlError::InvalidRequest(
                 "native multi-input worker is not attached".into(),
             ));
+        }
+        if let Some(session_id) = self.native_multi_input_worker_session.clone() {
+            self.clear_route_packet_frames(&session_id);
         }
         self.native_multi_input_worker_session = None;
         self.native_multi_input_worker_generation = None;
@@ -1440,6 +1446,7 @@ impl ControlPlane {
             ));
         };
         worker_slot.take();
+        self.clear_route_packet_frames(session_id);
         if self.native_endpoint_session.as_ref() == Some(session_id) {
             self.native_endpoint_session = None;
             self.native_endpoint_taps = None;

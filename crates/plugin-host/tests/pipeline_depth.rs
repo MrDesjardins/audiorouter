@@ -24,7 +24,25 @@ use audiorouter_plugin_host::{
 const QUANTUM: usize = 128;
 const SLOTS: usize = 8;
 
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn timeBeginPeriod(milliseconds: u32) -> u32;
+}
+
+/// The 1 ms timer resolution the audio service thread sets while a route
+/// plays, for the rest of this test process. A bridge of two or more quanta is
+/// not woken by the callback (it is not due for 5 ms), so its thread polls on
+/// the timer tick, which is 15.6 ms unless a route is playing.
+fn product_timer() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    // SAFETY: a plain winmm call; the request lasts until the process exits.
+    ONCE.call_once(|| unsafe {
+        timeBeginPeriod(1);
+    });
+}
+
 fn new_bridge(depth: PipelineDepth) -> std::sync::Arc<PluginRuntimeBridge> {
+    product_timer();
     let identity = PluginIdentity {
         path: PathBuf::from("fixture.vst3"),
         binary_path: PathBuf::from("fixture.vst3"),

@@ -10377,6 +10377,9 @@ impl RuntimeProcessor {
             block.clear();
         }
         graph.process_instrumented(block, &self.metrics);
+        // A tool that holds sound (a Delay, a lookahead, a reverb tail) still
+        // releases what it heard before the mute: silence the way out as well.
+        self.privacy_mute.apply(block);
         self.meter.observe(block);
         self.metrics.record_processing_time(started.elapsed());
         Some(graph.generation())

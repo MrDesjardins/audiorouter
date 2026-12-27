@@ -323,6 +323,7 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
+            plugin_route_packet_frames: HashMap::new(),
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),

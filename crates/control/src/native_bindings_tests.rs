@@ -191,9 +191,14 @@ fn native_worker_preparation_rejects_mismatched_endpoint_shapes_before_opening()
             0,
         )
         .unwrap_err();
-    // Refused with the same sentence Play gives, before anything is opened.
+    // Refused in words that name the input, not the bridge's "frame size".
     assert!(
-        matches!(&error, ControlError::InvalidRequest(message) if message.contains("cannot use its device")),
+        matches!(
+            &error,
+            ControlError::InvalidRequest(message)
+                if message.starts_with("the input cannot use its device")
+                    && !message.contains("frame size")
+        ),
         "{error:?}"
     );
     assert!(plane.native_endpoint_worker.is_none());

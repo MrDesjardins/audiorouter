@@ -90,6 +90,7 @@ mod native_workers;
 mod network;
 mod network_paths;
 mod persistence;
+mod plugin_depth;
 mod plugins;
 #[cfg(test)]
 mod prepare_answer_tests;
@@ -578,6 +579,11 @@ pub struct ControlPlane {
     /// Named tool presets when there is no database.
     tool_presets: Vec<Value>,
     plugin_inventories: HashMap<String, Value>,
+    /// Frames per pass (at 48 kHz) of the source packets of each session's
+    /// prepared route, which fix its plugin bridges' pipeline depth. Set when
+    /// the worker is prepared, read by every plugin start of the route, cleared
+    /// when the worker detaches (see `plugin_depth`).
+    plugin_route_packet_frames: HashMap<EntityId, u32>,
     /// Live plugin runtime bridges by (session, node), for state capture and
     /// the native editor. Weak: a bridge lives only as long as its graph.
     plugin_bridges: std::sync::Mutex<
@@ -839,6 +845,7 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
+            plugin_route_packet_frames: HashMap::new(),
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),

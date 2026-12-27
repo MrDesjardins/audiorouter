@@ -1664,6 +1664,7 @@ pub struct NativeBridgeCaptureSinkBinding {
 pub struct NativeBridgeRenderSourceBinding {
     bus_id: audiorouter_domain::EntityId,
     generation: u64,
+    frames_per_quantum: u16,
     controller: NativeBridgeController,
     last_heartbeat: std::time::Instant,
     heartbeat_interval: std::time::Duration,
@@ -1681,12 +1682,14 @@ impl NativeBridgeRenderSourceBinding {
         }
         let bus_id = audiorouter_domain::EntityId::new(hello.bus_id.clone());
         let generation = hello.generation;
+        let frames_per_quantum = hello.frames_per_quantum;
         let heartbeat_interval =
             std::time::Duration::from_millis(u64::from(hello.lease_ms / 2).max(1));
         let controller = NativeBridgeController::create(device_path, mapping_path, hello)?;
         Ok(Self {
             bus_id,
             generation,
+            frames_per_quantum,
             controller,
             last_heartbeat: std::time::Instant::now(),
             heartbeat_interval,
@@ -1695,6 +1698,12 @@ impl NativeBridgeRenderSourceBinding {
 
     pub fn bus_id(&self) -> &audiorouter_domain::EntityId {
         &self.bus_id
+    }
+
+    /// Frames of one block read from this lease: what a worker pass gets from
+    /// the bridge at a time.
+    pub fn frames_per_quantum(&self) -> u16 {
+        self.frames_per_quantum
     }
 
     pub fn generation(&self) -> u64 {
