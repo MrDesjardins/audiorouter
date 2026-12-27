@@ -539,3 +539,132 @@ fn a_refused_prepare_of_another_session_does_not_change_the_playing_route() {
         "-6 dB after another session's refused Play should halve {before:?}, got {after:?}"
     );
 }
+
+/// Two independent routes in one session: `a_in -> a_out` and `b_in -> b_out`.
+fn two_routes(a_in: &str, a_out: &str, b_in: &str, b_out: &str) -> Session {
+    let mut session = mic_to_out(Some(a_in), Some(a_out), 2, 2);
+    let second = mic_to_out(Some(b_in), Some(b_out), 2, 2);
+    for mut node in second.nodes {
+        node.id = EntityId::new(format!("{}2", node.id.as_str()));
+        node.name = node.id.as_str().to_owned();
+        session.nodes.push(node);
+    }
+    session.edges.push(edge("mic2", "out2", 2, 2));
+    session
+}
+
+/// Devices chosen twice, a device that was unplugged and came back, and a
+/// Bluetooth headset that dropped to its hands-free profile.
+#[test]
+fn chosen_twice_replugged_and_bluetooth_rows_agree() {
+    let two_devices = || {
+        let fake = standard_fake();
+        fake.add(
+            endpoint_info("mic-two", Capture, 2, 32, true, 48_000),
+            "Mic two",
+        );
+        fake.add(
+            endpoint_info("spk-two", Render, 2, 32, true, 48_000),
+            "Speakers two",
+        );
+        fake
+    };
+    let mut rows: Vec<(&str, Rig, Session)> = vec![
+        (
+            "two inputs on two devices",
+            Rig::new(two_devices()),
+            two_routes("mic-ok", "spk-ok", "mic-two", "spk-two"),
+        ),
+        (
+            "two inputs on one device",
+            Rig::new(two_devices()),
+            two_routes("mic-ok", "spk-ok", "mic-ok", "spk-two"),
+        ),
+        (
+            "two outputs on one device",
+            Rig::new(two_devices()),
+            two_routes("mic-ok", "spk-ok", "mic-two", "spk-ok"),
+        ),
+    ];
+    // Unplugged, then plugged back in: the same ID plays again.
+    let fake = standard_fake();
+    fake.set_active("mic-ok", false);
+    fake.set_active("mic-ok", true);
+    rows.push((
+        "input replugged",
+        Rig::new(fake),
+        mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2),
+    ));
+    // Bluetooth hands-free: the headset's speaker is one 16-bit 16 kHz channel.
+    let fake = standard_fake();
+    fake.add(
+        endpoint_info("bt-out", Render, 1, 16, false, 16_000),
+        "Headset",
+    );
+    rows.push((
+        "output in Bluetooth hands-free profile",
+        Rig::new(fake),
+        mic_to_out(Some("mic-ok"), Some("bt-out"), 2, 2),
+    ));
+    let fake = standard_fake();
+    fake.add(
+        endpoint_info("bt-mic", Capture, 1, 16, false, 16_000),
+        "Headset mic",
+    );
+    rows.push((
+        "input in Bluetooth hands-free profile",
+        Rig::new(fake),
+        mic_to_out(Some("bt-mic"), Some("spk-ok"), 1, 2),
+    ));
+    for (name, mut rig, session) in rows {
+        let verdict = rig.judge(session);
+        println!(
+            "{name:48} | agree={} | play={:?} | problems={:?}",
+            verdict.agrees(),
+            verdict.play,
+            verdict.problems
+        );
+        assert_eq!(
+            verdict.agrees(),
+            !known(name),
+            "{name}: Play and Setup check disagree: {verdict:?}"
+        );
+    }
+}
+
+/// KNOWN DEFECT (WP6 finding 1). A script, an MCP assistant or a Stream Deck
+/// that presses Play after Stop is refused, because `sessions.stop` keeps the
+/// stopped worker attached and `sessions.play` does not detach it; only the UI
+/// calls `nativeEndpoints.detach` first (ui/src/backend.ts). It is the same in
+/// the released base `99a09a74e`. When this is fixed the first assertion fails:
+/// delete the "refused" half and keep the "plays again" half.
+#[test]
+fn known_defect_play_after_stop_without_detach_is_refused() {
+    let mut rig = Rig::new(standard_fake());
+    let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+    session.id = EntityId::new("a");
+    session.name = "a".into();
+    rig.plane.insert_session(session).unwrap();
+    rig.fake.feed("mic-ok").set(0.5, 0.3);
+    rig.play("a").expect("the first Play works");
+    rig.call(
+        "sessions.stop",
+        json!({ "sessionId": "a", "idempotencyKey": "stop-1" }),
+    )
+    .expect("Stop works");
+    let refused = rig
+        .call(
+            "sessions.play",
+            json!({ "sessionId": "a", "idempotencyKey": "play-again" }),
+        )
+        .expect_err("Play after Stop is refused today");
+    assert!(refused.contains("already attached"), "{refused}");
+    // What the UI does makes it play again.
+    rig.call("nativeEndpoints.detach", json!({ "sessionId": "a" }))
+        .expect("detach works");
+    rig.call(
+        "sessions.play",
+        json!({ "sessionId": "a", "idempotencyKey": "play-after-detach" }),
+    )
+    .expect("Play after a detach works");
+}
