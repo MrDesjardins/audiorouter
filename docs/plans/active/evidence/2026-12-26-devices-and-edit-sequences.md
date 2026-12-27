@@ -129,7 +129,7 @@ WP3 sends a plain capture-to-output chain to the endpoint worker, and WP5 change
 
 ### What changed in the harness
 
-* **Endpoint-worker seam.** `WasapiEndpointWorker` has a `fake` field and `new_with_fakes`, all behind the cargo feature `test-fakes` (enabled only by `audiorouter-control`'s dev-dependency). Real-time code is unchanged without the feature: the product build has no new branch. In tests, `prepare_native_endpoint_worker` opens the fake capture and render instead of the WASAPI clients (no monitor), and the bridge pumps them through the same `pump_internal` it uses for real devices.
+* **Endpoint-worker seam.** `WasapiEndpointWorker` has a `fake` field and `new_with_fakes`, all behind the cargo feature `test-fakes` (enabled only by `audiorouter-control`'s dev-dependency). Real-time code is unchanged without the feature: the product build has no new branch (`resolver = "2"`; `cargo tree -e normal,features` for `audiorouter-cli`, `audiorouter-control` and `src-tauri` shows no `test-fakes`). In tests, `prepare_native_endpoint_worker` opens the fake capture and render instead of the WASAPI clients (no monitor), and the bridge pumps them through the same `pump_internal` it uses for real devices.
 * `Rig::attached()` says which worker plays; `listen` and the device table follow it. Direct routes now run on the endpoint worker, the others on the multi-path worker.
 * `KNOWN_REASONS` (7) and `KNOWN_DISAGREEMENTS` (6) use WP5's words. What is true now: off input with a missing device (wrong words, Setup check silent), bypassed output (F8) and unconnected input (F6) still refuse as a shape with Setup check silent (WP4c will change those), in use / access denied (attended only). A bypassed input with a missing device now agrees (`inputOff`). The second session's Play while a multi-path route plays still says "native endpoint worker limit reached or session is already attached" (jargon, WP5's text, listed in `KNOWN_REASONS`, not changed here).
 * The shrinker keeps the failure kind; the stop check uses a real Play of the saved session (`plays_as_saved`), not the oracle.
@@ -144,7 +144,7 @@ WP3 sends a plain capture-to-output chain to the endpoint worker, and WP5 change
 
 Observed, not asserted: a chain whose mic card and output card are both mono is silent in this harness on the endpoint worker (frames flow, level zero). Not investigated (engine and bridge are not mine); not proven on a real card.
 
-Observed, not changed: with a Delay in the route, the privacy mute silences what is captured from then on, and what the Delay already held plays out within its delay (the engine documents this, finding F40). A long Delay therefore plays up to its length of earlier sound after the mute is pressed.
+**Found, not fixed (engine, not mine): after the privacy mute is pressed, up to the Delay's length of earlier microphone sound still goes out on the endpoint worker.** `RuntimeProcessor::process` (`crates/engine/src/lib.rs`, the one-chain processor) applies the privacy latch to the block that enters the graph (`self.privacy_mute.apply(block)` before `graph.process_instrumented`) and never to the block that leaves it, so what a Delay (or any tool that holds sound: lookahead, Time Shift, a reverb tail) already held plays out. The multi-path graph clears after every branch ("Enforce privacy after every branch") and does not leak: the same test passes strictly on a Delay + Recorder route (multi-path worker). Test: `a_silenced_microphone_never_replays_what_it_heard_while_silent`, route "delayed" (endpoint) carries a named known-defect check that fails when the engine is fixed (make it strict then); route "delayed-recorder" is strict. WP3 is moving saved sessions to the multi-path worker, which narrows who meets this to unsaved previews.
 
 ### Mutations on the merged code (each applied, the suite run, the file reverted)
 
@@ -157,15 +157,20 @@ Observed, not changed: with a Delay in the route, the privacy mute silences what
 | M2c the input gates are never applied | multi-path | **Caught**, 5 failures |
 | M2c the same | endpoint | **Survived the random sequences and the old stale test** (the engine zeroes a silenced input on a fresh graph, as the earlier M2 did on the multi-path worker). **Caught** by `the_input_gate_alone_silences_a_microphone_on_a_stale_endpoint_route` ("endpoint, input bypassed: 0.5000 came out after the microphone was silenced on a stale route") once the held restart gave the endpoint worker a stale route. |
 | M2e gates only ever add, never open | endpoint | **Caught** ("direct, input off: nothing came out after the microphone was let back in") |
-| M4a a format conversion swaps two channels | windows-audio | **Caught** (`widening_keeps_every_source_channel_in_place_and_silences_the_rest`). M4b and M4c were not rerun: the code they touch is unchanged by the merge and my seam. |
+| M4a a format conversion swaps two channels | windows-audio | **Caught** (`widening_keeps_every_source_channel_in_place_and_silences_the_rest`). |
+| M4b left and right swapped in the 16-bit expansion | windows-audio | **Caught** (`integer_loopback_samples_keep_left_and_right_apart`) |
+| M4c the resampler interpolates a channel with its neighbour | windows-audio | **Caught** (`every_rate_pair_keeps_each_channel_its_own`, 8000 -> 16000) |
+| M2 the input gates apply a mute one edit late | multi-path (`sync_input_mutes`) | **Caught** by `the_input_gate_alone_silences_a_microphone_on_a_stale_route` only (the random sequences survive it) |
+| M2 the same | endpoint (`set_muted_sources`) | **Caught**, 2 failures ("direct, input off: nothing came out after the microphone was let back in"; "direct step 16 Flag: the live sound differs from a fresh Play: out 0.0000 against 0.5000") |
+| M3 undo restores the session but not the sound (republish skipped for undo plans) | both | **Caught**, on the multi-path templates (two-paths, recorder, two-mixers, input-switch) and on the endpoint worker (fan-out step 10 Undo: "the attached worker cannot be pumped") |
 | M5 the privacy latch stops clearing at staging (a tool can hold sound captured while muted) | multi-path | **Caught** by the never-replays test with a Delay route ("0.9000 came out after the microphone was let back in; the feed is 0.05: the loud sound heard while silent was replayed"). It **survived on a route without a Recorder** (the endpoint worker has its own staging) until the test also ran a Delay + Recorder route. The endpoint worker's own staging is not mutated: not done. |
 | M5b an input mute keeps its tools' tails | multi-path | **Survived**: the other layers (node off, gates) already silence it; a defence in depth, not a gap in the test. |
 | M5 the feed delay line ignores a privacy change | engine `feed_delay.rs` | **Survived**: no route in the harness has an aligned feed delay line. The engine's own tests cover it. |
 
-M2 (the gate lag, `sync_input_mutes`) and M3 (undo not republished) were **not rerun**: M3's target depends on how the undo plan reaches the shared commit path, and I did not find a one-line mutation of it in the time given; the sequences still require an applied undo per template and M1 shares that republish path. Say so in the report.
+M2 and M3 use the one-line expressions of the first phase (recovered from the session log). The Mutation table has the "M5 feed delay line" row: the engine's own tests cover it.
 
 ### Still not checked
 
-* A mono mic with a mono output on the endpoint worker (silent in the harness), real WASAPI, wall-clock pacing, duplex, cable, render-source, loopback and Network workers.
+* A mono mic card with a mono output card is silent in this harness on the endpoint worker, and the fake multi-path branch cannot carry it either (it needs a stereo block), so neither worker is proven for it; the realistic rows pass, real WASAPI, wall-clock pacing, duplex, cable, render-source, loopback and Network workers.
 * The held restart on the multi-path worker was already covered; on the endpoint worker only the plain, no-recorder route was tried held (a held restart because of a recording uses the same branch).
 * Nothing was run in the built exe. `ui/` was not touched.
