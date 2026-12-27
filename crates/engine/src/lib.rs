@@ -4760,37 +4760,6 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
-    /// Take over the sound the feed delay lines of the graph this one replaces
-    /// were holding, by Mixer and edge, so a live edit (a slider, a latency
-    /// tool turned off and on, an unrelated branch) does not open a gap. A line
-    /// whose sources are no longer all audible starts empty (see
-    /// `FeedDelay::adopt_history_from`).
-    fn carry_feed_delays_from(&mut self, previous: &Self) {
-        for chain in &mut self.output_chains {
-            let Some(next) = chain.convergence.as_mut() else {
-                continue;
-            };
-            let Some(before) = previous
-                .output_chains
-                .iter()
-                .filter_map(|chain| chain.convergence.as_ref())
-                .find(|before| before.node_id == next.node_id)
-            else {
-                continue;
-            };
-            for delay in next.delays.iter_mut().flatten() {
-                if let Some(old) = before
-                    .delays
-                    .iter()
-                    .flatten()
-                    .find(|old| old.edge_id == delay.edge_id)
-                {
-                    delay.adopt_history_from(old);
-                }
-            }
-        }
-    }
-
     /// Learned noise profile of a learning Denoise node in any chain.
     pub fn noise_profile_for_node(&self, node_id: &audiorouter_domain::EntityId) -> Option<String> {
         self.processing_graph
@@ -5291,14 +5260,10 @@ impl RealtimeMixerFanout {
                 &self.input_stamps[path.inputs.clone()],
             );
             graph.carry_voice_changers_from(&path.graph);
-            graph.carry_feed_delays_from(&path.graph);
-            // The privacy count continues, so a delay line that remembers the
-            // old graph's count still compares against the same sequence.
+            // The latch itself carries over. The delay lines do not: a replacement
+            // graph starts with empty lines, so nothing a line recorded while its
+            // feed was silent can come out of it.
             graph.privacy_mute.adopt(&path.graph.privacy_mute);
-            graph.quantum_sequence.store(
-                path.graph.quantum_sequence.load(Ordering::Acquire),
-                Ordering::Release,
-            );
             if let (Some(next), Some(previous)) = (&graph.input_switch, &path.graph.input_switch) {
                 next.position
                     .store(previous.position.load(Ordering::Relaxed), Ordering::Relaxed);

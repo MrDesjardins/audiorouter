@@ -30,9 +30,6 @@ pub struct AlignmentFacts {
     pub plugin_latency_samples: u32,
     /// Whether the impulse response a FIR Filter names is loaded.
     pub media_loaded: bool,
-    /// Which worker a plugin node has (its address), so a live edit can tell
-    /// a kept worker from a replaced one. 0 for anything else.
-    pub plugin_identity: usize,
 }
 
 /// The latency, in samples at the internal rate, that alignment counts for
@@ -213,19 +210,10 @@ pub(crate) struct FeedPlan {
     /// can then delay this one from real history instead of from a gap. It
     /// holds even while the delay is 0 and while the other feed is silent.
     pub keeps_ring: bool,
-    /// The connection, the convergence and the input volume let sound through
-    /// (the effective gain the mixer applies is not zero).
-    pub gain_live: bool,
     /// Sound reaches the feed now: the gain is live and a source is on. A feed
     /// that is not recording writes silence into its line, because its source
     /// block is raw and only the mixer's gain would silence it.
     pub records: bool,
-    /// Everything upstream of the feed, as prepared: nodes with their settings,
-    /// on and bypass flags and ports, and every connection with its matrix.
-    /// A live replacement carries a line's history only when this is equal on
-    /// both sides, so an edit that silences or changes what the line recorded
-    /// (a Mute tool, a volume, a switch) starts the line empty.
-    pub upstream: String,
 }
 
 #[derive(Debug, Default)]
@@ -301,72 +289,6 @@ fn feeds_of<'a>(session: &'a Session, id: &EntityId) -> Vec<&'a Edge> {
             edge.enabled && edge.destination_node == *id && edge.destination_port != "sidechain"
         })
         .collect()
-}
-
-/// Everything upstream of `edge` (its own source node and port, every node
-/// and every connection that can reach it, with side-chain keys) as one
-/// string, for comparing a feed before and after a live edit. Names are left
-/// out; a plugin counts by its worker's identity.
-fn upstream_fingerprint(
-    session: &Session,
-    edge: &Edge,
-    facts_of: &dyn Fn(&Node) -> AlignmentFacts,
-) -> String {
-    let mut nodes: BTreeSet<&str> = BTreeSet::new();
-    let mut stack = vec![edge.source_node.as_str()];
-    while let Some(next) = stack.pop() {
-        if !nodes.insert(next) {
-            continue;
-        }
-        for incoming in session
-            .edges
-            .iter()
-            .filter(|incoming| incoming.destination_node.as_str() == next)
-        {
-            stack.push(incoming.source_node.as_str());
-        }
-    }
-    let mut text = format!("{}.{}", edge.source_node.as_str(), edge.source_port);
-    for node in session
-        .nodes
-        .iter()
-        .filter(|node| nodes.contains(node.id.as_str()))
-    {
-        let identity = if node.kind == NodeKind::Plugin {
-            facts_of(node).plugin_identity
-        } else {
-            0
-        };
-        text.push_str(&format!(
-            "|N{}:{:?}:{}:{}:{}:{}:{}",
-            node.id.as_str(),
-            node.kind,
-            node.enabled,
-            node.bypass,
-            serde_json::to_string(&node.parameters).unwrap_or_default(),
-            serde_json::to_string(&node.ports).unwrap_or_default(),
-            identity
-        ));
-    }
-    let mut edges: Vec<&Edge> = session
-        .edges
-        .iter()
-        .filter(|incoming| nodes.contains(incoming.destination_node.as_str()))
-        .collect();
-    edges.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
-    for incoming in edges {
-        text.push_str(&format!(
-            "|E{}:{}.{}>{}.{}:{}:{:?}",
-            incoming.id.as_str(),
-            incoming.source_node.as_str(),
-            incoming.source_port,
-            incoming.destination_node.as_str(),
-            incoming.destination_port,
-            incoming.enabled,
-            incoming.matrix
-        ));
-    }
-    text
 }
 
 fn plan_with(
@@ -467,9 +389,7 @@ fn plan_with(
                 FeedPlan {
                     delay_frames: delay.frames,
                     keeps_ring: delay.tied || shares_structurally,
-                    gain_live: gains[position],
                     records: gains[position] && !feed_arrivals[position].is_empty(),
-                    upstream: upstream_fingerprint(session, edge, facts_of),
                 },
             );
         }
@@ -1033,80 +953,21 @@ mod tests {
             &[("s", "m"), ("s", "t"), ("t", "m"), ("m", "o")],
         );
         let live = plan(&base, AlignmentRule::SharedSource).unwrap();
-        assert!(
-            live.feeds[&EntityId::new("e0")].records && live.feeds[&EntityId::new("e0")].gain_live
-        );
+        assert!(live.feeds[&EntityId::new("e0")].records);
         let mut volume = base.clone();
         volume.nodes[2]
             .parameters
             .insert("inputVolume:s".into(), serde_json::json!(0.0));
         let planned = plan(&volume, AlignmentRule::SharedSource).unwrap();
-        assert!(!planned.feeds[&EntityId::new("e0")].gain_live);
         assert!(!planned.feeds[&EntityId::new("e0")].records);
         assert!(planned.feeds[&EntityId::new("e2")].records);
         let mut off = base.clone();
         off.nodes[2].enabled = false;
         let planned = plan(&off, AlignmentRule::SharedSource).unwrap();
-        assert!(planned
-            .feeds
-            .values()
-            .all(|feed| !feed.records && !feed.gain_live));
+        assert!(planned.feeds.values().all(|feed| !feed.records));
         let mut zeroed = base;
         zeroed.edges[0].matrix = vec![0.0; 4];
         let planned = plan(&zeroed, AlignmentRule::SharedSource).unwrap();
-        assert!(!planned.feeds[&EntityId::new("e0")].gain_live);
-    }
-
-    /// What a live replacement may carry: the upstream fingerprint of a feed
-    /// moves with anything upstream of it and with nothing else.
-    #[test]
-    fn the_upstream_fingerprint_follows_only_what_is_upstream() {
-        let base = session(
-            &[
-                ("s", NodeKind::PhysicalInput),
-                ("u", NodeKind::Mute),
-                ("t", NodeKind::Limiter),
-                ("m", NodeKind::Mixer),
-                ("o", NodeKind::PhysicalOutput),
-            ],
-            &[("s", "u"), ("u", "m"), ("u", "t"), ("t", "m"), ("m", "o")],
-        );
-        let print = |session: &Session, edge: &str| {
-            plan(session, AlignmentRule::SharedSource).unwrap().feeds[&EntityId::new(edge)]
-                .upstream
-                .clone()
-        };
-        // e0 s>u, e1 u>m (dry), e2 u>t, e3 t>m (wet), e4 m>o
-        let before = print(&base, "e1");
-        let mut renamed = base.clone();
-        renamed.nodes[2].name = "other name".into();
-        assert_eq!(print(&renamed, "e1"), before, "a name is not upstream");
-        let mut slider = base.clone();
-        slider.nodes[2]
-            .parameters
-            .insert("lookaheadMs".into(), serde_json::json!(2.5));
-        assert_eq!(
-            print(&slider, "e1"),
-            before,
-            "the other branch is not upstream"
-        );
-        assert_ne!(print(&slider, "e3"), print(&base, "e3"));
-        let mut muted = base.clone();
-        muted.nodes[1]
-            .parameters
-            .insert("muted".into(), serde_json::json!(true));
-        assert_ne!(print(&muted, "e1"), before);
-        let mut matrix = base.clone();
-        matrix.edges[0].matrix = vec![0.5, 0.0, 0.0, 0.5];
-        assert_ne!(print(&matrix, "e1"), before);
-        let mut mixer = base;
-        mixer.nodes[3]
-            .parameters
-            .insert("inputVolume:u".into(), serde_json::json!(50.0));
-        assert_eq!(
-            print(&mixer, "e1"),
-            before,
-            "the convergence is its gain, not upstream"
-        );
+        assert!(!planned.feeds[&EntityId::new("e0")].records);
     }
 }

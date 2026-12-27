@@ -336,15 +336,16 @@ fn a_bypassed_source_is_silent_at_once_and_returns_clean() {
 }
 
 // ---------------------------------------------------------------------------
-// Live replacement: the line is carried, so an edit opens no gap.
+// Live replacement: every replacement graph starts with empty lines, so an edit
+// costs one delay length of silence on the dry copy (the processed copy restarts
+// its tool as long), and the line never plays sound it recorded before.
 // ---------------------------------------------------------------------------
 
 /// A slider edit that changes the latency (the Limiter's lookahead 5 ms to
-/// 2.5 ms): the dry copy keeps playing the history it had, re-read at the new
-/// distance. The new Limiter instance starts empty, so its own copy is the one
-/// that is late.
+/// 2.5 ms): both copies restart, each empty for the new delay, then play
+/// together; the old 240 frames are never replayed.
 #[test]
-fn a_slider_edit_re_reads_the_carried_history_at_the_new_delay() {
+fn a_slider_edit_restarts_both_copies_at_the_new_delay() {
     let session = dry_and_wet();
     let s = source_stream(&session, "s");
     let mut edited = session.clone();
@@ -369,23 +370,22 @@ fn a_slider_edit_re_reads_the_carried_history_at_the_new_delay() {
         "after the edit",
         &output,
         |n| {
-            let dry = at(&s, n, new_delay);
-            let wet = if n < change * FRAMES + new_delay {
+            if n < change * FRAMES + new_delay {
                 0.0
             } else {
-                at(&s, n, new_delay)
-            };
-            dry + wet
+                2.0 * at(&s, n, new_delay)
+            }
         },
         change * FRAMES..output.len(),
     )
     .unwrap();
 }
 
-/// A latency tool turned off and on again: the delay line follows (240, then
-/// 0, then 240) and the dry copy never has a gap while it is reconfigured.
+/// A latency tool turned off and on again: the delay follows (240, then 0,
+/// then 240). Off, both copies are the live sound at once (no delay, no gap);
+/// on again, both restart empty for 240 frames.
 #[test]
-fn turning_the_latency_tool_off_and_on_never_opens_a_gap() {
+fn turning_the_latency_tool_off_and_on_costs_one_delay_only_when_it_comes_back() {
     let session = dry_and_wet();
     let s = source_stream(&session, "s");
     let mut bypassed = session.clone();
@@ -414,30 +414,29 @@ fn turning_the_latency_tool_off_and_on_never_opens_a_gap() {
         off * FRAMES..on * FRAMES,
     )
     .unwrap();
-    // Switched on again: the dry copy comes from the carried history at once,
-    // the new Limiter needs its 240 frames.
+    // Switched on again: the dry line is new and empty, the new Limiter needs
+    // its 240 frames, so nothing plays for that long.
     first_difference(
         "tool on again",
         &output,
         |n| {
-            let dry = at(&s, n, LIMITER);
-            let wet = if n < on * FRAMES + LIMITER {
+            if n < on * FRAMES + LIMITER {
                 0.0
             } else {
-                at(&s, n, LIMITER)
-            };
-            dry + wet
+                2.0 * at(&s, n, LIMITER)
+            }
         },
         on * FRAMES..output.len(),
     )
     .unwrap();
 }
 
-/// An edit that has nothing to do with the aligned pair leaves it exactly as
-/// it was: the output is the same, sample for sample, as a run with no edit.
-/// (`u`, the unrelated source, is silent so its Gain's glide cannot show.)
+/// An edit that has nothing to do with the aligned pair still replaces the
+/// graph, so the pair restarts: one delay of silence and then exactly the sound
+/// of a run with no edit. (`u`, the unrelated source, is silent so its Gain's
+/// glide cannot show.)
 #[test]
-fn an_edit_on_an_unrelated_branch_does_not_disturb_the_line() {
+fn an_edit_on_an_unrelated_branch_costs_one_delay_of_silence_and_nothing_else() {
     let session = build(
         &[
             ("s", Mic),
@@ -482,16 +481,14 @@ fn an_edit_on_an_unrelated_branch_does_not_disturb_the_line() {
             first_difference(
                 &format!("{rule:?}, {what}"),
                 &output,
-                // The edited graph's Limiter starts with an empty lookahead (tool state
-                // is not carried, as before this change), so for LIMITER frames
-                // only the dry copy, read from the carried line, is heard.
+                // The edited graph's delay line and Limiter both start empty, so for
+                // LIMITER frames nothing is heard.
                 |n| {
-                    let wet = if (8 * FRAMES..8 * FRAMES + LIMITER).contains(&n) {
+                    if (8 * FRAMES..8 * FRAMES + LIMITER).contains(&n) {
                         0.0
                     } else {
-                        1.0
-                    };
-                    (1.0 + wet) * at(&s, n, LIMITER)
+                        2.0 * at(&s, n, LIMITER)
+                    }
                 },
                 0..output.len(),
             )
@@ -620,7 +617,7 @@ fn more_than_250_ms_of_compensation_is_refused_naming_the_mixer() {
     }
 }
 
-// ---- Review round 1 (2026-12-26): a carried line must never replay what a tool
+// ---- Review round 1 (2026-12-26): a delay line must never replay what a tool
 // ---- silenced after it was recorded (reviewer probes, now regression tests) ----
 
 fn silenced_after(label: &str, session: Session, edited: Session) {

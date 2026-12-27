@@ -7,14 +7,14 @@
 //! log-free: the ring and the scratch block are made when the graph is built.
 //!
 //! A line holds the last few milliseconds of its source, raw (the mixer's gain
-//! and everything after it are applied to what comes out). Three rules keep
-//! that from leaking:
+//! and everything after it are applied to what comes out). Because the gain and
+//! the silencing downstream are applied later, a line can hold sound its feed
+//! never played, so nothing it holds ever outlives its graph:
+//! - a replacement graph starts with empty lines (no history is carried over);
 //! - it records silence while the feed lets nothing through (`records`);
 //! - it empties itself when a mute or the privacy latch changed since it last
 //!   looked, by comparing change counts, so a mute that came and went between
-//!   two quanta still empties it;
-//! - a replacement graph takes its history only when nothing upstream of the
-//!   feed was edited and the feed was and is audible (`adopt_history_from`).
+//!   two quanta still empties it, and when it missed a quantum.
 use super::*;
 use crate::alignment::{FeedPlan, MAX_ALIGNMENT_FRAMES};
 
@@ -44,7 +44,7 @@ struct FeedDelayState {
     /// quantum, or the control thread held it), and it is then empty rather
     /// than a quantum late for good.
     last_sequence: u64,
-    /// The line has run (or took over a line that had).
+    /// The line has run.
     primed: bool,
 }
 
@@ -52,10 +52,6 @@ struct FeedDelayState {
 pub(crate) struct FeedDelay {
     /// The edge that carries the feed: what a live replacement matches by.
     pub(crate) edge_id: audiorouter_domain::EntityId,
-    /// Everything upstream of the feed (see `FeedPlan::upstream`).
-    upstream: String,
-    /// The feed's effective gain was not zero when it was planned.
-    gain_live: bool,
     /// Sound reaches the feed; otherwise the line records silence.
     records: bool,
     state: RealtimeDsp<FeedDelayState>,
@@ -76,8 +72,6 @@ impl FeedDelay {
             .map_err(unsupported)?;
         Ok(Self {
             edge_id,
-            upstream: plan.upstream.clone(),
-            gain_live: plan.gain_live,
             records: plan.records,
             state: RealtimeDsp::new(FeedDelayState {
                 ring,
@@ -116,36 +110,6 @@ impl FeedDelay {
             state.seen = vec![0; watch.len()];
             state.watch = watch;
             state.primed = false;
-        });
-    }
-
-    /// Carries `previous`'s history over, when that cannot play something the
-    /// new graph would not: nothing upstream of the feed was edited (so what
-    /// the line holds is what the new graph would have put in it), the feed was
-    /// and is audible (a silenced feed starts empty, however it was silenced),
-    /// and the same inputs reach it. Otherwise the new line starts empty. The
-    /// delay stays the new plan's, so a changed delay re-reads the same history
-    /// from another distance.
-    pub(crate) fn adopt_history_from(&mut self, previous: &FeedDelay) {
-        if self.upstream != previous.upstream
-            || !self.gain_live
-            || !previous.gain_live
-            || self.records != previous.records
-        {
-            return;
-        }
-        let _ = previous.state.try_with(|old| {
-            let _ = self.state.try_with(|new| {
-                if old.watch != new.watch || !old.primed {
-                    return;
-                }
-                if new.ring.adopt_history_from(&mut old.ring) {
-                    new.seen.clone_from(&old.seen);
-                    new.seen_privacy = old.seen_privacy;
-                    new.last_sequence = old.last_sequence;
-                    new.primed = true;
-                }
-            });
         });
     }
 
@@ -208,13 +172,11 @@ mod tests {
 
     const DELAY: usize = 200;
 
-    fn plan(upstream: &str, gain_live: bool, records: bool) -> FeedPlan {
+    fn plan(records: bool) -> FeedPlan {
         FeedPlan {
             delay_frames: DELAY,
             keeps_ring: true,
-            gain_live,
             records,
-            upstream: upstream.to_owned(),
         }
     }
 
@@ -282,7 +244,7 @@ mod tests {
     #[test]
     fn a_mute_that_came_and_went_between_two_quanta_empties_the_line() {
         let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
-        let delay = line(&plan("u", true, true));
+        let delay = line(&plan(true));
         for q in 0..3 {
             quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
         }
@@ -309,7 +271,7 @@ mod tests {
             Arc::new(MuteStamp::default()),
         );
         let privacy = PrivacyMute::default();
-        let delay = line(&plan("u", true, true));
+        let delay = line(&plan(true));
         let stamps = [Arc::clone(&input), Arc::clone(&other)];
         let run = |q: usize| {
             let mutes = QuantumMutes::take(&stamps, &privacy);
@@ -350,7 +312,7 @@ mod tests {
     #[test]
     fn a_quantum_the_line_did_not_run_in_does_not_lose_the_flush() {
         let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
-        let delay = line(&plan("u", true, true));
+        let delay = line(&plan(true));
         for q in 0..3 {
             quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
         }
@@ -368,7 +330,7 @@ mod tests {
     #[test]
     fn a_missed_quantum_costs_one_delay_of_silence_and_never_a_late_line() {
         let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
-        let delay = line(&plan("u", true, true));
+        let delay = line(&plan(true));
         for q in 0..3 {
             quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
         }
@@ -379,38 +341,11 @@ mod tests {
         }
     }
 
-    fn plan_of_old() -> FeedPlan {
-        plan("u", true, true)
-    }
-
-    #[test]
-    fn a_line_carries_over_only_when_nothing_upstream_changed_and_it_stays_audible() {
-        let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
-        // Adopting takes the old line's history, so each case starts from its own
-        // old line.
-        let carried_into = |plan: FeedPlan| {
-            let old = line(&plan_of_old());
-            for q in 0..3 {
-                quantum(&old, &input, &privacy, q * Q, q as u64 + 1);
-            }
-            let mut new = line(&plan);
-            new.adopt_history_from(&old);
-            let out = quantum(&new, &input, &privacy, 3 * Q, 4);
-            out.iter().any(|sample| *sample != 0.0) && out[0] != 0.0
-        };
-        // Same upstream, still audible: the history plays on (frame 3Q-200).
-        assert!(carried_into(plan("u", true, true)));
-        // Something upstream changed: the new line starts empty.
-        assert!(!carried_into(plan("edited", true, true)));
-        // The feed is silenced now: nothing carries.
-        assert!(!carried_into(plan("u", false, false)));
-    }
-
     /// A line with no gain must not keep the raw sound of its source.
     #[test]
     fn a_line_that_lets_nothing_through_records_silence() {
         let (input, privacy) = (Arc::new(MuteStamp::default()), PrivacyMute::default());
-        let delay = line(&plan("u", false, false));
+        let delay = line(&plan(false));
         for q in 0..4 {
             let out = quantum(&delay, &input, &privacy, q * Q, q as u64 + 1);
             assert!(out.iter().all(|sample| *sample == 0.0), "quantum {q}");

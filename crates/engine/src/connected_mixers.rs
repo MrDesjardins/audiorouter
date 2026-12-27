@@ -39,9 +39,6 @@ pub(super) fn compile(
                 .get("mediaId")
                 .and_then(|value| value.as_str())
                 .is_some_and(|media_id| audio_media.contains_key(media_id)),
-            plugin_identity: plugins
-                .get(&node.id)
-                .map_or(0, |plugin| Arc::as_ptr(plugin).cast::<()>() as usize),
         }
     })?;
     let mut graph = CompiledMixerFanoutGraph {

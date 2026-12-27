@@ -75,21 +75,6 @@ impl FixedDelay {
         self.valid_frames = 0;
     }
 
-    /// Takes over what `other` has written (a live graph replacement carrying
-    /// a feed's history to its successor). `other` is left holding this ring's
-    /// old contents. Only rings of the same shape can swap; the delay stays
-    /// this ring's own, so a changed delay reads the same history from another
-    /// distance. Returns whether it swapped.
-    pub fn adopt_history_from(&mut self, other: &mut FixedDelay) -> bool {
-        if self.channels != other.channels || self.capacity_frames != other.capacity_frames {
-            return false;
-        }
-        std::mem::swap(&mut self.buffer, &mut other.buffer);
-        std::mem::swap(&mut self.write_frame, &mut other.write_frame);
-        std::mem::swap(&mut self.valid_frames, &mut other.valid_frames);
-        true
-    }
-
     pub fn process(&mut self, block: &mut AudioBlock) -> Result<(), FixedDelayError> {
         if block.channels() != self.channels {
             return Err(FixedDelayError::ShapeMismatch);
