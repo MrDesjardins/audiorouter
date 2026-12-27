@@ -45,6 +45,10 @@ pub(crate) enum PathsReason {
     /// A connection joins ports of different channel counts (a mono
     /// microphone into stereo headphones, a mono tool between stereo ones).
     ChannelMismatch,
+    /// A connection of one-channel cards in a chain with a Mixer, a switch or a
+    /// plugin. The endpoint worker is fed stereo blocks and widens only a plain
+    /// chain (engine `output_cards`); the multi-path worker adapts the rest.
+    MonoBesideMixerSwitchOrPlugin,
     /// Several independent paths in one session.
     SeveralPaths,
     /// No input device is connected, so there is nothing for the endpoint
@@ -272,6 +276,14 @@ pub(crate) fn choose_native_worker(session: &Session) -> WorkerChoice {
     {
         return WorkerChoice::paths(PathsReason::ChannelMismatch);
     }
+    // Asked of the same functions the endpoint compile uses, so the choice and
+    // the compile cannot disagree: a one-channel connection that widening
+    // cannot reach would clear every stereo block, with no error.
+    if audiorouter_engine::mono_connection_left(&audiorouter_engine::widen_plain_chain(session))
+        .is_some()
+    {
+        return WorkerChoice::paths(PathsReason::MonoBesideMixerSwitchOrPlugin);
+    }
     // Several paths are counted after sources that cannot sound are pruned,
     // but a device that is off still counts above: its endpoint stays its own.
     if independent_paths(&audiorouter_engine::prune_inactive_upstream(session)).len() > 1 {
@@ -420,6 +432,44 @@ mod tests {
                 NativeWorker::Paths
             };
             assert_eq!(worker, expected, "{name}");
+        }
+    }
+
+    /// The endpoint worker is fed stereo blocks and widens a plain chain of mono
+    /// cards. A Mixer, a switch or a plugin in a mono chain cannot be widened
+    /// that way, so the session goes to the multi-path worker (it adapts those
+    /// itself). A stereo chain with the same nodes stays on the endpoint worker.
+    #[test]
+    fn a_mono_chain_stays_on_the_endpoint_worker_only_when_it_can_be_widened() {
+        use crate::device_table_tests::{device_node, edge, mic_to_out};
+        for (kind, widened) in [
+            (NodeKind::Gain, true),
+            (NodeKind::Mixer, false),
+            (NodeKind::InputSwitch, false),
+            (NodeKind::Plugin, false),
+        ] {
+            for width in [1_u8, 2] {
+                let mut session = mic_to_out(Some("mic"), Some("out"), width, width);
+                session.nodes.push(device_node("tool", kind, None, width));
+                session.edges = vec![
+                    edge("mic", "tool", width, width),
+                    edge("tool", "out", width, width),
+                ];
+                let choice = choose_native_worker(&session);
+                if width == 1 && !widened {
+                    assert_eq!(
+                        choice.reason,
+                        Some(PathsReason::MonoBesideMixerSwitchOrPlugin),
+                        "{kind:?} at {width} channel"
+                    );
+                } else {
+                    assert_eq!(
+                        choice.worker,
+                        NativeWorker::SingleEndpoint,
+                        "{kind:?} at {width} channels"
+                    );
+                }
+            }
         }
     }
 

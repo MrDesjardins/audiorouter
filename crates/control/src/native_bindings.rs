@@ -194,7 +194,9 @@ impl ControlPlane {
                 .ok_or(ControlError::Internal("multi-input owner missing"))?
                 .output_node_ids()
                 .to_vec();
-            let session = self.get_session(&session_id)?.clone();
+            // The cards as the worker plays them: a mono card is stereo there.
+            let session =
+                audiorouter_engine::widen_output_cards(self.get_session(&session_id)?).into_owned();
             for node_id in branch_node_ids.iter().skip(render_endpoint_ids.len()) {
                 let channels = session
                     .nodes

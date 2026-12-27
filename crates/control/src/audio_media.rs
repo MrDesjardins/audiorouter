@@ -298,8 +298,22 @@ impl ControlPlane {
         } else {
             std::borrow::Cow::Borrowed(session)
         };
+        // Every worker hands this graph stereo blocks, so a plain chain with a
+        // mono card is played at stereo from end to end (engine `output_cards`).
+        let widened = audiorouter_engine::widen_plain_chain(pruned.as_ref());
+        // What widening cannot reach would clear every stereo block with no error:
+        // a running, silent route. Say so instead (the worker choice sends such a
+        // session to the multi-path worker; this guards any other way in).
+        if let Some(node) = audiorouter_engine::mono_connection_left(&widened) {
+            return Err(ControlError::InvalidRequest(format!(
+                "\"{}\" has one channel, and this route has a Mixer, switch or plugin, so \
+                 it cannot be played in this preview. Set the card to stereo, or save the \
+                 session and press Play.",
+                node.name
+            )));
+        }
         let mut graph = audiorouter_engine::compile_session_at_sample_rate_with_plugins_and_audio(
-            pruned.as_ref(),
+            widened.as_ref(),
             generation,
             sample_rate_hz,
             plugins,

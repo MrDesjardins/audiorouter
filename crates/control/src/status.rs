@@ -230,17 +230,23 @@ impl ControlPlane {
             // but a route keeps its worker until Stop (worker_choice.rs), and
             // the endpoint worker plays that edit, silenced by its gates.
             use crate::worker_choice::PathsReason as Why;
-            if matches!(
-                crate::worker_choice::choose_native_worker(target).reason,
+            // Exhaustive on purpose: a new reason must say whether it is a shape.
+            let shape_changed = match crate::worker_choice::choose_native_worker(target).reason {
                 Some(
                     Why::OtherSource
-                        | Why::OtherSink
-                        | Why::RecorderOrSwitch
-                        | Why::SeveralDevices
-                        | Why::ChannelMismatch
-                        | Why::SeveralPaths
+                    | Why::OtherSink
+                    | Why::RecorderOrSwitch
+                    | Why::SeveralDevices
+                    | Why::ChannelMismatch
+                    | Why::MonoBesideMixerSwitchOrPlugin
+                    | Why::SeveralPaths,
+                ) => true,
+                Some(
+                    Why::NoCapture | Why::NoRender | Why::DeviceOff | Why::Surround | Why::GateOff,
                 )
-            ) {
+                | None => false,
+            };
+            if shape_changed {
                 return Err(ControlError::RestartRequired(
                     "the route's sources or outputs changed; stop and press Play to apply".into(),
                 ));

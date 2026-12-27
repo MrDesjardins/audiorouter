@@ -46,12 +46,16 @@ mod audio_file_source;
 mod connected_mixers;
 mod feed_delay;
 mod latency_compensation;
+mod output_cards;
 pub mod refusal_reason;
 pub use alignment::{
     alignment_latency_samples, AlignmentFacts, AlignmentRule, DEFAULT_ALIGNMENT_RULE,
 };
 pub use latency_compensation::{
     calculate_latency_compensation, FixedDelay, FixedDelayError, LatencyCompensationError,
+};
+pub use output_cards::{
+    is_plain_chain, mono_connection_left, widen_output_cards, widen_plain_chain,
 };
 mod soundboard;
 pub use audio_file_source::{
