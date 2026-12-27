@@ -84,7 +84,7 @@ impl SidechainStage {
     }
 
     /// A stage whose results come back `depth` quanta after their input
-    /// (`1..=MAX_SIDECHAIN_PIPELINE_DEPTH`). The scheduler must hold more
+    /// (`1..=MAX_SIDECHAIN_PIPELINE_DEPTH`). Above 1 the scheduler must hold more
     /// quanta than that, so a burst of `depth` inputs fits with one to spare.
     pub fn with_depth(
         scheduler: Arc<RuntimeBusScheduler>,
@@ -100,8 +100,9 @@ impl SidechainStage {
             || !(1..=MAX_SIDECHAIN_PIPELINE_DEPTH).contains(&depth)
             || scheduler.input_free.capacity() > MAX_SIDECHAIN_QUEUE_DEPTH
             || scheduler.output_free.capacity() > MAX_SIDECHAIN_QUEUE_DEPTH
-            || scheduler.input_free.capacity() <= depth
-            || scheduler.output_free.capacity() <= depth
+            || (depth > 1
+                && (scheduler.input_free.capacity() <= depth
+                    || scheduler.output_free.capacity() <= depth))
             || inputs.len() != 2
             || outputs != [inputs[0]]
         {
