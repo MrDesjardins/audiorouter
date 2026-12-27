@@ -146,6 +146,8 @@ pub fn units() -> Vec<Unit> {
 }
 
 type Row = Vec<u64>;
+/// The memo of covering arrays, by radices and strength.
+type Memo = HashMap<(Vec<u64>, usize), Vec<Row>>;
 
 fn combinations(n: usize, k: usize) -> Vec<Vec<usize>> {
     fn go(start: usize, n: usize, k: usize, current: &mut Vec<usize>, all: &mut Vec<Vec<usize>>) {
@@ -184,7 +186,7 @@ fn strength_of(radices: &[u64]) -> usize {
 /// A greedy, deterministic covering array of the given strength over factors
 /// with the given radices. Memoised: units with the same radices share it.
 fn covering(radices: &[u64], strength: usize) -> Vec<Row> {
-    static CACHE: OnceLock<Mutex<HashMap<(Vec<u64>, usize), Vec<Row>>>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<Memo>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     if let Some(rows) = cache.lock().unwrap().get(&(radices.to_vec(), strength)) {
         return rows.clone();
