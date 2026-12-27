@@ -348,6 +348,11 @@ in 5 ms or more, against a poll of 1 ms). Depth 2 and more rely on the 1 ms
 timer the audio service thread sets while a route plays. Caveat: a 2 ms outlier
 also appeared without the wake, so not every long call is the wake's doing.
 
+**Superseded by Follow-up 2 (2026-12-27):** depth 2 and more no longer rely on
+the 1 ms timer: the bridge threads wait on a high-resolution timer of their
+own, and only depth 1 (or a machine where that timer cannot be created) keeps a
+callback wake.
+
 ### Slow test (`076d759f3`)
 
 `supervised_bus_worker_loop_keeps_repeated_quanta_bounded` took about 250 s: 16,384
@@ -389,3 +394,170 @@ then re-check its gap list (F2, F3, F4) and the configuration-matrix oracle.
   polling fallback hands over smaller packets, so the depth is then higher than
   needed (a little more delay, never a silent quantum).
 - Wake measurements were taken with other builds and activity on the PC.
+
+
+## Follow-up 2 (2026-12-27): the timer, depth for generated sources, the watch
+
+Branch `fix/cfgrev-plugin-delay`. Commits (oldest first): `0f342fdc9` timer,
+`7d71914ac` health counters and latency poll, `00d946fb7` depth floor and
+simulation, `873bc3266` rebind, `8e4f3ef36` CI and real-worker bounds,
+`7fab2eb45` privacy tails, `ab39698d5` turns and calm gate, `fbca34ac8` watch
+state machine, `0284a0cae` watch wiring, `37a91deb7` plugin card text,
+`abcb85326` real-worker counters test, `a8c88f61a` hopeless-plugin rule.
+
+### 1. The 1 ms timer (major)
+
+The bridge used `park_timeout(100 us)`, which lasts a whole timer tick (15.6 ms
+by default) when nobody holds `timeBeginPeriod(1)`. Windows 11 can also ignore
+that request for a process it considers hidden or inaudible (a tray app).
+
+- **Fix (a)**: `windows_audio::opt_out_of_timer_throttling()` calls
+  `SetProcessInformation(ProcessPowerThrottling)` with
+  `IGNORE_TIMER_RESOLUTION` in ControlMask and 0 in StateMask. Called by the
+  shell (right after the panic hook; logged as `shell.timerThrottling`), the
+  CLI backend (`run_control_server`, one stderr line if refused) and the audio
+  service thread. A refusal (older Windows: error 87) is logged once and is not
+  fatal. Read back with `GetProcessInformation` in a test: Applied here.
+- **Fix (b)**: `plugin-host/src/idle_wait.rs`. Both bridge loops (plain and
+  side-chain) wait on a high-resolution waitable timer
+  (`CREATE_WAITABLE_TIMER_HIGH_RESOLUTION`, 100 us due, about 0.5 ms real)
+  that does not depend on the timer tick. Depth 1 also keeps a callback wake,
+  now an event waited together with the timer. Depth 2 and more make no syscall
+  in the callback. If the timer cannot be created the loop falls back to
+  `park_timeout` and the callback wake.
+- **Numbers** (`tests/default_timer.rs`, never sets the timer, 600 quanta paced
+  like a device, 1.5 ms plugin, 0.8 ms at depth 1), share of silent quanta:
+
+  | | before | after |
+  | --- | --- | --- |
+  | bridge depth 1 / 2 / 4 / 8 | 0 / 70 / 36 / 17 % | 0 of ~580 in every case |
+  | side-chain depth 1 / 4 / 8 | 73 / ~60 / ~27 % | 0 of ~580 in every case |
+
+  After-numbers are from calm moments. The other workers' builds kept the 24
+  threads at about 90%, and runs under that load lost 1 to 5% in some cases, so
+  the tests skip a run when a calibration spin (200 x 1.5 ms) shows the machine
+  cannot give a thread its CPU, and fail only when two calm runs both lose more
+  than 1%.
+- **What else relies on the 1 ms timer** (not changed; all depend on the
+  process-wide request, now protected by the opt-out): `cable_route_worker.rs`
+  (sleeps of 1 ms), `network_audio.rs` (300 to 500 us and 1 ms sleeps),
+  `windows-audio/src/lib.rs` (1 ms poll fallback in capture wait),
+  `control/src/audio_thread.rs` (`sleep(1 ms)` on the service thread, which
+  holds the request itself), the plugin worker's `recv_timeout(4 ms)` in its
+  editor loop. The plugin worker process was not given the opt-out: its waits
+  are blocking pipe reads.
+
+### 2. Depth for generated sources
+
+`Binding::Generated` and `Binding::Network` routes are paced by the audio
+service thread (a wake every 1 to 2 ms), so a pass is zero, one or two quanta
+and a result is due 2.7 ms after its input. `SERVICE_PACED_MIN_DEPTH = 3`
+(`plugin_depth.rs`, `RoutePipeline.floor`). The simulation is in
+`pipeline.rs` (`Sim`, tick 1/100 quantum), share of silent quanta by depth:
+
+| plugin | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| steady 0.5 ms | 0.4 | 0 | 0 | 0 | 0 |
+| steady 1.0 ms | 6.0 | 0 | 0 | 0 | 0 |
+| steady 1.5 ms | 21.6 | 0 | 0 | 0 | 0 |
+| steady 2.0 ms | 35.2 | 0 | 0 | 0 | 0 |
+| blocks of 4 quanta, 4 ms | 28.0 | 3.1 | 0 | 0 | 0 |
+| blocks of 8 quanta, 6 ms | 24.4 | 11.9 | 0.1 | 0 | 0 |
+
+Devices whose packet matches (1, 2, 4, 8 quanta) are silent 0% at depth =
+quanta. Packets larger than the reported period (Bluetooth, VB-Cable, rate
+jitter): 8-quanta packets at depth 4 are 50% silent, so the watch is the safety
+net; a late wake of a one-quantum device loses 14.3% at depth 1 and 0% at 2.
+**Added delay**: generated routes now hold 3 quanta (8.0 ms) instead of 1
+(2.7 ms), +5.3 ms per plugin bridge, which includes an Instrument played live
+(8 ms from key to sound plus the plugin's own latency; still playable live).
+
+### 3. The watch (`pipeline_watch.rs`, `pipeline_watch_service.rs`)
+
+- **Counters.** `PipelineHealth {depth, due_calls, due_misses,
+  round_trip_micros}` per bridge, side-chain included. `due_*` count only calls
+  whose result was due, so warm-up and the quanta after a reset are not
+  misses (`output_misses` still includes them, as before). The latency poll
+  (every 0.5 s) now waits for a gap between quanta, forced after 16 periods.
+- **Rule.** Windows of at least 1 s; a window with fewer than 120 due calls is
+  ignored; more than 2% late is a late window; 3 late windows in a row add one
+  quantum; nothing is judged for 2 s after a step; bridges replaced by an edit
+  (counters fall) restart the window. Up to start+4 quanta (at least 8, at
+  most 12). A round trip of 1.25 quanta or more in every late window is the
+  plugin (a worker takes one quantum at a time, so no depth hides it): it ends
+  at once as `pluginTooSlow`. When the steps run out: `pluginTooSlow` if the
+  round trip was a quantum or more, else `stillLate` (the machine, not the
+  plugin). A refused deeper graph (250 ms alignment limit, a plugin that will
+  not start): the step is undone, the old graph keeps playing, `couldNotDeepen`.
+  A verdict stays until Stop or a plugin change; there is no restart loop.
+- **Step.** Saves plugin states as Stop does, then
+  `republish_running_native_graph(.., LiveEdit::ParametersOnly, Some(saved), None)`
+  with the depth the watch holds (`route_depth` adds the steps): bridges of
+  another depth are not reused, sources keep playing, no commit, revision or
+  undo entry. The gates follow the saved graph (`sync_silent_inputs`).
+- **Never while**: privacy mute on, a comparison held, `live_graph_stale`, a
+  bridge failed, quarantined, silenced for unchanged audio or not yet there, or
+  inside a service pass nested in a request handler (`audio_service_nesting`).
+  The cable route has no live replacement and is not watched.
+- **Reported** in each plugin's health (`plugin.pipeline`: `state`, `depthQuanta`,
+  `addedQuanta`, `dueResults`, `lateResults`, `roundTripMs`) in REST, MCP and
+  the UI card (one reserved three-line slot, plain words, English, French and
+  Chinese; an alert only for `pluginTooSlow`). Schema, contracts drift check and
+  UI tests updated; no new API method, so no MCP tool change.
+- **Tests.** State machine (11), plane level on the real worker harness
+  (`live_silence_tests::pipeline_watch_plane`: a late verdict deepens by one
+  with the same revision and generation and the same level at the outputs; a
+  refused step keeps the old graph, undoes the step and holds the verdict for
+  30 more late windows; mute, comparison, stale graph and a down plugin each
+  block it; a nested pass only looks), real-worker counters (a 3.5 ms plugin:
+  round trip 3.75 ms and 290 of 296 results late; 0.3 ms: 0.58 ms and none),
+  UI states.
+
+### 4. Other items
+
+- **Rebind.** `nativeEndpoints.rebind` records the new device's packet
+  (`note_rebound_capture_period`); test `a_rebound_capture_device_records_its_own_packet`.
+- **CI.** `rust-tests` now also runs
+  `cargo test -p audiorouter-plugin-host --features test-fixtures --locked`
+  (the workspace run never turned the fixtures on, so the real-worker tests
+  never ran in CI): 44 s with build on this PC. The timing tests take turns, skip
+  a run on a machine that cannot give the worker its CPU and bound silence at
+  1% with the timer set (`pipeline_depth.rs`, `sidechain_depth.rs`) and at the
+  default timer (`default_timer.rs`). `realtime_plugin_bridge_hands_off_without_callback_ipc`
+  accepts the first answer (0.25) or the second (0.5) when the first is late.
+- **Privacy tails.** `a_plugin_holding_sound_plays_none_of_it_under_the_latch`
+  (one-source graph and every Mixer layout); it fails without the output-side
+  mute in `RuntimeProcessor::process` and passes with it. That mute also makes
+  three rows of the recorded tail table stale (`KNOWN`: Limiter, Pitch,
+  Declick were "audible during the latch" in the one-source graph, now
+  silent): updated, a table other branches may also touch.
+- **Latency poll** costs no quantum at a tight depth (item 7): it waits for a
+  gap between quanta (`the_latency_read_waits_for_a_gap_between_quanta`).
+- **250 ms cap** (`MAX_ALIGNMENT_FRAMES` 12,000): a bridge holds depth x 128
+  frames plus the plugin's own latency, so the plugins in series beside a dry
+  copy that fit are, before their own latency: depth 3: 31, depth 4: 23,
+  depth 7: 13, depth 8: 11. Only consecutive VST2 effects share one bridge
+  (up to 8, one exclusive identity connection each, equal channels, no
+  branches: `plugin_chain_groups`); every VST3 and every effect with a side-chain
+  has its own, so a chain of five VST3 plugins at depth 4 uses 5 x 512 = 2,560
+  frames (53 ms). Each watch step lowers these numbers; a step that would
+  cross the cap is refused and ends as `couldNotDeepen`.
+
+### Still not checked after Follow-up 2
+
+- No real device, plugin or app launch, no live (ignored) test. The Windows 11
+  behaviour of ignoring `timeBeginPeriod` for hidden or inaudible processes
+  could not be reproduced here (this machine is Windows 11 Home but a plain
+  session); the opt-out was applied and read back, nothing more.
+- Measurements ran while other workers' builds loaded the PC (about 90% CPU);
+  the after-numbers are from calm moments chosen by the calibration spin.
+- The watch was exercised with synthetic counters on the real worker harness
+  and with the real worker counters separately; no end-to-end run of a real
+  plugin that falls behind, no editor open during a step (the plugin's window
+  closes when its bridge is replaced; its state is saved first).
+- `plugin.pipeline` was not read from a live status of a playing plugin route.
+- `nativeEndpoints.rebind` was exercised through the control plane helper, not
+  against a live endpoint monitor.
+- A plugin whose round trip is between 1 and 1.25 quanta is stepped four
+  times before it is called too slow (four short gaps); chosen so that a plugin a
+  depth can still carry is not blamed.
