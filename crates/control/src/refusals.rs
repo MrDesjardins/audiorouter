@@ -158,6 +158,33 @@ pub(crate) fn feedback_loop(
     .with_names(session)
 }
 
+/// Every device card that is on, not bypassed and connected, with no device
+/// chosen: all of them at once, in node order, so one Play names every card
+/// the user must fix. The same rule Play applies when it binds the route.
+pub(crate) fn missing_device_reasons(session: &Session) -> Vec<RefusalReason> {
+    session
+        .nodes
+        .iter()
+        .filter(|node| {
+            matches!(
+                node.kind,
+                NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+            ) && node.enabled
+                && !node.bypass
+                && session.edges.iter().any(|edge| {
+                    edge.enabled
+                        && (edge.source_node == node.id || edge.destination_node == node.id)
+                })
+                && node
+                    .parameters
+                    .get("endpointId")
+                    .and_then(Value::as_str)
+                    .is_none_or(str::is_empty)
+        })
+        .map(|node| device_not_chosen(session, &node.id))
+        .collect()
+}
+
 /// The reasons `session` cannot play on the multi-path worker, judged from the
 /// saved session alone: no device is opened, no plugin started, no file decoded.
 /// Setup check shows exactly these before Play; Play adds the facts only it has.
@@ -167,30 +194,13 @@ pub(crate) fn route_reasons(session: &Session) -> Vec<RefusalReason> {
         RefusalTarget::NativePaths,
         &RefusalFacts::default(),
     );
-    // The same rule Play applies when it binds the route's inputs.
+    reasons.extend(missing_device_reasons(session));
     let wired = |id: &EntityId| {
         session
             .edges
             .iter()
             .any(|edge| edge.enabled && edge.source_node == *id)
     };
-    for node in session.nodes.iter().filter(|node| {
-        matches!(
-            node.kind,
-            NodeKind::PhysicalInput | NodeKind::PhysicalOutput
-        ) && node.enabled
-            && !node.bypass
-            && session.edges.iter().any(|edge| {
-                edge.enabled && (edge.source_node == node.id || edge.destination_node == node.id)
-            })
-            && node
-                .parameters
-                .get("endpointId")
-                .and_then(Value::as_str)
-                .is_none_or(str::is_empty)
-    }) {
-        reasons.push(device_not_chosen(session, &node.id));
-    }
     // A cable input feeds a cable-to-cable route (its own worker); with
     // anything else around it, the multi-path worker refuses it.
     let cable_route = crate::cable_routes::cable_route_shape(

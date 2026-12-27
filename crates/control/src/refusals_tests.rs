@@ -395,3 +395,85 @@ fn setup_check_schema_accepts_every_reason_code() {
         assert!(codes.contains(&code.as_str()), "{}", code.as_str());
     }
 }
+
+fn prepare_candidate(saved: Session, candidate: Session) -> (Value, Value) {
+    let id = saved.id.clone();
+    let mut plane = ControlPlane::default();
+    plane.insert_session(saved).unwrap();
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "nativePaths.prepare".into(),
+        params: Some(json!({ "sessionId": id, "candidate": candidate })),
+    });
+    let error = response.error.expect("Play refuses this session");
+    let data = error.data.clone().expect("a refusal carries data");
+    (json!(error.message), data)
+}
+
+fn device_ids(data: &Value) -> Vec<String> {
+    reasons_of(data)
+        .iter()
+        .filter(|reason| reason["code"] == "deviceNotChosen")
+        .flat_map(|reason| reason["nodeIds"].as_array().cloned().unwrap_or_default())
+        .map(|id| id.as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn every_card_without_a_device_is_named_at_once_on_the_endpoint_shape() {
+    // One microphone, a straight chain, one output: the endpoint worker's shape.
+    let session = route(
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("fx", NodeKind::Gain),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[("mic", "fx"), ("fx", "out")],
+    );
+    let (_, data) = prepare(session);
+    assert_eq!(device_ids(&data), ["mic", "out"], "{data}");
+    assert_eq!(data["resourceIds"], json!(["mic", "out"]));
+}
+
+#[test]
+fn every_card_without_a_device_is_named_at_once_on_the_paths_shape() {
+    let session = route(
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("game", NodeKind::PhysicalInput),
+            node("mix", NodeKind::Mixer),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[("mic", "mix"), ("game", "mix"), ("mix", "out")],
+    );
+    let (_, data) = prepare(session);
+    assert_eq!(device_ids(&data), ["mic", "game", "out"], "{data}");
+}
+
+#[test]
+fn a_new_unsaved_card_without_a_device_is_called_by_its_name() {
+    let mut saved = route(
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[("mic", "out")],
+    );
+    for item in &mut saved.nodes {
+        item.parameters
+            .insert("endpointId".into(), json!("saved-device"));
+    }
+    // The unsaved edit swaps in a new card the saved route has never seen.
+    let mut edit = saved.clone();
+    let mut fresh = node("fresh", NodeKind::PhysicalInput);
+    fresh.name = "Podcast mic".into();
+    edit.nodes[0] = fresh;
+    edit.edges[0].source_node = EntityId::new("fresh");
+    let (message, data) = prepare_candidate(saved, edit);
+    assert!(
+        message.as_str().unwrap().contains("\"Podcast mic\""),
+        "{message}"
+    );
+    assert_eq!(reasons_of(&data)[0]["nodeNames"], json!(["Podcast mic"]));
+}

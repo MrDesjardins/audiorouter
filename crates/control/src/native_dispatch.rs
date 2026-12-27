@@ -702,7 +702,7 @@ impl ControlPlane {
                 .and_then(Value::as_str)
                 .ok_or_else(|| {
                     crate::refusals::refused(vec![crate::refusals::device_not_chosen(
-                        &session, &node.id,
+                        target, &node.id,
                     )])
                 })?;
             endpoints
@@ -728,6 +728,14 @@ impl ControlPlane {
                 "worker": "paths",
                 "prepared": false,
             }));
+        }
+        // Every card without a device, at once and by the name it has in the
+        // route being judged (an unsaved card is not in the saved session).
+        let missing = crate::refusals::missing_device_reasons(
+            &audiorouter_engine::prune_inactive_upstream(target),
+        );
+        if !missing.is_empty() {
+            return Err(crate::refusals::refused(missing));
         }
         // This session's own earlier preparation, left attached by Stop, is
         // replaced: REST and MCP Play must work a second time exactly as the

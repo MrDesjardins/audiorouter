@@ -191,13 +191,11 @@ fn native_worker_preparation_rejects_mismatched_endpoint_shapes_before_opening()
             0,
         )
         .unwrap_err();
-    assert!(matches!(
-        error,
-        ControlError::Audio {
-            code: "invalidArgument",
-            ..
-        }
-    ));
+    // Refused with the same sentence Play gives, before anything is opened.
+    assert!(
+        matches!(&error, ControlError::InvalidRequest(message) if message.contains("cannot use its device")),
+        "{error:?}"
+    );
     assert!(plane.native_endpoint_worker.is_none());
     assert!(plane.endpoint_monitor.is_none());
 }
