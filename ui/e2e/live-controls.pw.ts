@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./browser-test";
-import { openConnectionForm, openDeviceTroubleshooting, stereoDemoSession, fitCanvas } from "./workbench";
+import { openConnectionForm, stereoDemoSession, fitCanvas } from "./workbench";
 
 async function playingRoute(page: Page, mode = "") {
   await page.addInitScript((session) => Object.assign(window, { __routeFixtureSession: session }), stereoDemoSession);
@@ -15,12 +15,13 @@ async function playingRoute(page: Page, mode = "") {
     await editor.getByRole("button", { name: "Add connection", exact: true }).click();
   }
   await page.getByRole("button", { name: "Connect", exact: true }).click();
+  // Choose the devices on the cards, as a user does, then save.
+  await page.getByTestId("rf__node-mic").click();
+  await page.getByLabel("Input device endpoint").selectOption("capture-preview");
+  await page.getByTestId("rf__node-headphones").click();
+  await page.getByLabel("Output device endpoint").selectOption("render-preview");
   await page.locator(".topbar").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText(/saved.*revision/i);
-  await openDeviceTroubleshooting(page);
-  const sidebar = page.locator(".right-workbench");
-  await sidebar.getByLabel("Native capture endpoint").selectOption("capture-preview");
-  await sidebar.getByLabel("Native render endpoint").selectOption("render-preview");
   await page.locator(".topbar").getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".audio-run-state")).toContainText("Audio running");
 }

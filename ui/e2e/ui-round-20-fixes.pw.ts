@@ -103,18 +103,33 @@ for (const theme of ["dark", "light", "high-contrast"]) {
 }
 
 test("Play with no device says where to fix it and goes there", async ({ page }) => {
-  // The demo route has no devices chosen.
+  // A connected route whose cards have no device chosen.
+  const edge = (id: string, sourceNode: string, destinationNode: string) => ({
+    id,
+    sourceNode,
+    sourcePort: "out",
+    destinationNode,
+    destinationPort: "in",
+    enabled: true,
+    matrix: [1],
+  });
+  const session = {
+    ...demoSession,
+    edges: [edge("mic-voice", "mic", "voice"), { ...edge("voice-headphones", "voice", "headphones"), matrix: [1, 1] }],
+  };
+  await page.addInitScript((session) => Object.assign(window, { __routeFixtureSession: session }), session);
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page);
+  // Something else is selected first, so landing on the named card is a move.
+  await page.getByTestId("rf__node-voice").click();
   await page.locator(".topbar").getByRole("button", { name: "Play", exact: true }).click();
   const message = page.locator(".global-action-message");
-  await expect(message).toContainText("No audio started");
-  const go = message.getByRole("button", { name: /^Go to / });
-  await expect(go).toBeVisible();
-  await go.click();
+  await expect(message).toContainText("No device or application is chosen for \u201cMicrophone\u201d.");
+  // Play itself goes there: the named card is marked and its Properties open.
+  await expect(page.getByTestId("rf__node-mic").locator(".node-issue-tag")).toHaveText("! Cannot play");
   await expect(tab(page, "Properties")).toHaveAttribute("aria-selected", "true");
-  // It must land on the tool it named, not whichever one was selected before.
-  await expect(page.locator(".main-content > .inspector").getByRole("heading", { name: "Headphones" })).toBeVisible();
+  // It must land on the card it named, not whichever one was selected before.
+  await expect(page.locator(".main-content > .inspector").getByRole("heading", { name: "Microphone" })).toBeVisible();
   await expect(message).not.toContainText("Output Device");
 });
 
