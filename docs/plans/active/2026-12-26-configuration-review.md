@@ -1455,6 +1455,11 @@ or the owner.
 
 ## Next action
 
+Owner: run the remaining hardware, plugin and keyboard checks below, answer
+the Mixer alignment question (GRAPH-10), then approve or decline a push and PR.
+The desktop app has not been rebuilt since the bypassed-card changes; rebuild
+it before trying those checks.
+
 ### Bypassed cards never block Play (2026-12-27)
 
 Tests from the unmerged `fix/cfgrev-4c` showed two gaps in the integrated build:
@@ -1466,9 +1471,12 @@ Tests from the unmerged `fix/cfgrev-4c` showed two gaps in the integrated build:
 
 Fixed: a bypassed loopback plays a silent stand-in; when preparing fails on a
 route with bypassed devices, Play prepares once more without opening them and
-keeps the first error if that fails too. Regressions:
-`crates/control/src/bypassed_cards_tests.rs` (10 tests, fake devices). Passed
-on this PC: control tests (746, 33 ignored), source and tool combination
+keeps the first error if that fails too. Switching the bypass off while the
+device still cannot open now keeps the current audio playing and gives the
+reason (before, the restart failed and all audio stopped). Regressions:
+`crates/control/src/bypassed_cards_tests.rs` (12 tests, fake devices) and
+`a_vetoed_restart_keeps_the_route_playing_with_the_bypassed_microphone_silent`.
+Passed on this PC: control tests (749, 33 ignored), source and tool combination
 suites, workspace and `src-tauri` Clippy, format checks. Not run: real busy
 device, Windows build and UI suites after this change.
 
@@ -1476,7 +1484,8 @@ Still open: a bypassed Cable input does not play silence beside other sources
 (a route with any Cable card must be cable-to-cable).
 
 The other test names only on `fix/cfgrev-4c` are covered here by
-`the_owners_veto_holds_a_restart_even_with_an_input_bypassed`,
+`the_owners_veto_holds_a_restart_even_with_an_input_bypassed` (plus the ported
+behavior test above),
 `bypassed_devices_do_not_produce_format_or_missing_device_findings` and
 `an_input_card_with_no_connection_blocks_nothing`. Do not merge that branch.
 

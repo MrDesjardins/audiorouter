@@ -2354,3 +2354,25 @@ mod pipeline_watch_plane {
         assert!(playing.plane.pipeline_watch_sampled_at.is_some());
     }
 }
+
+/// Under the owner's veto the playing route is kept, with the microphone
+/// bypassed in the same save silent.
+#[test]
+fn a_vetoed_restart_keeps_the_route_playing_with_the_bypassed_microphone_silent() {
+    let mut playing = Playing::new(connected_mixers());
+    playing.plane.active_device_restart_allowed = Some(false);
+    let state = playing.commit(|s| {
+        mic_mut(s).bypass = true;
+        add_second_output(s);
+    });
+    assert_eq!(state, "restartRequired");
+    assert!(
+        playing.plane.runtimes[&playing.id].state() == RuntimeState::Running,
+        "the route keeps playing"
+    );
+    assert!(
+        playing.plane.native_multi_input_worker.is_some(),
+        "the worker stays attached"
+    );
+    assert_level("vetoed", &playing.heard(), GAME_LEVEL);
+}

@@ -1308,6 +1308,46 @@ impl ControlPlane {
         Ok(())
     }
 
+    /// Open a device and close it again, to learn whether Windows lets it be
+    /// used before a playing route is stopped to add it.
+    pub(crate) fn probe_endpoint_opens(
+        &self,
+        endpoint: &audiorouter_windows_audio::EndpointInfo,
+    ) -> Result<(), ControlError> {
+        let render = endpoint.direction == audiorouter_windows_audio::EndpointDirection::Render;
+        #[cfg(test)]
+        if let Some(fake) = &self.fake_devices {
+            if render {
+                fake.open_render(&endpoint.id)?;
+            } else {
+                fake.open_capture(&endpoint.id)?;
+            }
+            return Ok(());
+        }
+        let mut monitor =
+            audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?;
+        let opened = if render {
+            audiorouter_windows_audio::SharedRender::open_refreshed_bound_with_retry(
+                &mut monitor,
+                endpoint,
+                0,
+                1,
+                0,
+            )
+            .map(drop)
+        } else {
+            audiorouter_windows_audio::SharedCapture::open_bound_at_rate_with_retry(
+                &mut monitor,
+                endpoint,
+                audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
+                1,
+                0,
+            )
+            .map(drop)
+        };
+        opened.map_err(|error| endpoint_audio_control_error(error, &endpoint.id))
+    }
+
     /// Prepare a stopped native worker from two endpoint descriptors returned
     /// by the authoritative device inventory. This is an explicit control
     /// operation: it refreshes and revalidates the exact persisted identities,

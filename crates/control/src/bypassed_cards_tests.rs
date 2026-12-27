@@ -367,3 +367,86 @@ fn turning_the_bypass_off_with_nothing_to_open_says_why_and_keeps_playing() {
         only_the_game_and_the_speakers_were_opened(&rig, "after");
     }
 }
+
+/// The device behind a stand-in is connected but still refuses to open when its
+/// bypass goes: the other audio must keep playing and the answer says why. Once
+/// the device opens, Play picks it up.
+#[test]
+fn turning_the_bypass_off_while_the_device_is_still_busy_keeps_the_rest_playing() {
+    for failure in [OpenFailure::InUse, OpenFailure::AccessDenied] {
+        for output in [false, true] {
+            let what = format!("{failure:?} output={output}");
+            let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
+            let busy = if output {
+                let mut second = device_node("out2", NodeKind::PhysicalOutput, Some("hp-ok"), 2);
+                second.bypass = true;
+                session.nodes.push(second);
+                session.edges.push(edge("mix", "out2", 2, 2));
+                "hp-ok"
+            } else {
+                session.nodes[0].bypass = true;
+                "mic-ok"
+            };
+            let before = if output {
+                (MIC.0 + GAME.0, MIC.1 + GAME.1)
+            } else {
+                GAME
+            };
+            let mut rig = Rig::new(fake());
+            rig.fake.fail_open(busy, Some(failure));
+            play(&mut rig, session).unwrap_or_else(|error| panic!("{what}: {error}"));
+            let result = rig
+                .call(
+                    "nodes.toggle",
+                    json!({
+                        "sessionId": "bypassed-cards",
+                        "node": if output { "out2" } else { "a" },
+                        "target": "bypass", "idempotencyKey": "unbypass",
+                    }),
+                )
+                .expect("the edit is saved");
+            let native = &result["activation"]["native"];
+            assert_eq!(native["state"], "restartRequired", "{what}: {result}");
+            let reason = native["reason"].as_str().unwrap();
+            assert!(!reason.is_empty(), "{what}: {result}");
+            assert_level(&what, rig.heard("spk-ok"), before);
+            // The device opens again: the next Play uses it.
+            rig.fake.fail_open(busy, None);
+            rig.call(
+                "sessions.stop",
+                json!({ "sessionId": "bypassed-cards", "idempotencyKey": "stop" }),
+            )
+            .expect("Stop");
+            rig.call(
+                "sessions.play",
+                json!({ "sessionId": "bypassed-cards", "idempotencyKey": "again" }),
+            )
+            .unwrap_or_else(|error| panic!("{what}: {error}"));
+            assert_level(&what, rig.heard("spk-ok"), (MIC.0 + GAME.0, MIC.1 + GAME.1));
+            if output {
+                assert_level(&what, rig.heard("hp-ok"), (MIC.0 + GAME.0, MIC.1 + GAME.1));
+            }
+        }
+    }
+}
+
+/// REST and MCP may name the generation; the second attempt accepts it too.
+#[test]
+fn preparing_with_a_generation_gets_past_a_busy_bypassed_output() {
+    let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
+    let mut second = device_node("out2", NodeKind::PhysicalOutput, Some("hp-ok"), 2);
+    second.bypass = true;
+    session.nodes.push(second);
+    session.edges.push(edge("mix", "out2", 2, 2));
+    let mut rig = Rig::new(fake());
+    rig.fake.fail_open("hp-ok", Some(OpenFailure::InUse));
+    rig.plane.insert_session(session).unwrap();
+    let answer = rig
+        .call(
+            "nativePaths.prepare",
+            json!({ "sessionId": "bypassed-cards", "generation": 7 }),
+        )
+        .expect("prepare");
+    assert_eq!(answer["prepared"], true, "{answer}");
+    assert_eq!(answer["generation"], 7, "{answer}");
+}

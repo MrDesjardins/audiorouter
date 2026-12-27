@@ -293,7 +293,7 @@ impl ControlPlane {
                 Some(candidate) => candidate,
                 None => self.get_session(session_id)?,
             };
-            let mut unopened = current
+            let unopened = current
                 .nodes
                 .iter()
                 .filter(|node| {
@@ -306,14 +306,27 @@ impl ControlPlane {
                                 && (edge.source_node == node.id || edge.destination_node == node.id)
                         })
                 })
-                .peekable();
-            let endpoint_change = if unopened.peek().is_some() {
-                Some(unopened.find_map(|node| self.preflight_unopened_source(current, node).err())
-                    .unwrap_or_else(|| ControlError::RestartRequired(
-                        "an audio source or output must be opened; stop and press Play to apply".into(),
-                    )))
-            } else {
+                .collect::<Vec<_>>();
+            // Devices are opened only once nothing else stands in the way.
+            let endpoint_change = if unopened.is_empty() {
                 None
+            } else {
+                Some(
+                    unopened
+                        .iter()
+                        .find_map(|node| self.preflight_unopened_source(current, node).err())
+                        .or_else(|| {
+                            unopened
+                                .iter()
+                                .find_map(|node| self.probe_unopened_device(node).err())
+                        })
+                        .unwrap_or_else(|| {
+                            ControlError::RestartRequired(
+                                "an audio source or output must be opened; stop and press Play to apply"
+                                    .into(),
+                            )
+                        }),
+                )
             };
             for (index, node_id) in worker.input_node_ids().iter().enumerate() {
                 if endpoint_change.is_none()
@@ -391,6 +404,27 @@ impl ControlPlane {
             return Ok(Some(("multi-input", timing)));
         }
         Ok(None)
+    }
+
+    /// Listed is not the same as usable: a device that is busy or refused
+    /// would stop the playing route on restart.
+    #[cfg(windows)]
+    fn probe_unopened_device(&self, node: &audiorouter_domain::Node) -> Result<(), ControlError> {
+        use audiorouter_windows_audio::EndpointDirection;
+        let direction = match node.kind {
+            NodeKind::PhysicalOutput => EndpointDirection::Render,
+            NodeKind::PhysicalInput => EndpointDirection::Capture,
+            _ => return Ok(()),
+        };
+        let id = node.parameters.get("endpointId").and_then(Value::as_str);
+        match self
+            .active_endpoint_inventory()?
+            .iter()
+            .find(|endpoint| Some(endpoint.id.as_str()) == id && endpoint.direction == direction)
+        {
+            Some(endpoint) => self.probe_endpoint_opens(endpoint),
+            None => Ok(()),
+        }
     }
 
     #[cfg(windows)]
