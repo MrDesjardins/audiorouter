@@ -6802,6 +6802,12 @@ impl WasapiOutputFanout {
         {
             return Err(WasapiOutputFanoutError::Capacity);
         }
+        if self.output_rings.is_empty() {
+            mixer
+                .process_once_to_rings_with_tap_sets(self.timeline_frame, &[], &[])
+                .map_err(WasapiOutputFanoutError::Mixer)?;
+            return Ok((0, WasapiSchedulerPump::default()));
+        }
         let destinations: [&audiorouter_engine::AudioBlockRing;
             audiorouter_engine::MAX_AUDIO_TAPS] = std::array::from_fn(|index| {
             self.output_rings

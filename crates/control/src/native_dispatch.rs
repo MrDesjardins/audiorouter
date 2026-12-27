@@ -3,6 +3,8 @@
 use super::*;
 #[cfg(windows)]
 use crate::worker_choice::{choose_native_worker, single_endpoint_devices, NativeWorker};
+#[cfg(windows)]
+use std::collections::HashSet;
 
 /// Device-loss recoveries allowed in ten minutes before a flapping device
 /// leaves the route stopped (RES-3).
@@ -804,10 +806,25 @@ impl ControlPlane {
                 "renderEndpointIds": [render.id],
             }));
         }
+        let unavailable_bypassed_endpoints: HashSet<_> = session
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.enabled
+                    && node.bypass
+                    && matches!(
+                        node.kind,
+                        NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                    )
+                    && !crate::native_paths::physical_endpoint_available(node, &endpoints)
+            })
+            .map(|node| node.id.clone())
+            .collect();
         let mut bindings = HashMap::new();
         let mut mono_nodes = Vec::new();
         for node in session.nodes.iter().filter(|node| {
             node.enabled
+                && !unavailable_bypassed_endpoints.contains(&node.id)
                 && session
                     .edges
                     .iter()
@@ -959,7 +976,10 @@ impl ControlPlane {
         let prepared = match self.prepare_native_path_worker(
             session_id.clone(),
             generation,
-            MultiInputBindings::ByNode(&bindings),
+            MultiInputBindings::ByNode {
+                sources: &bindings,
+                unavailable_bypassed_endpoints: &unavailable_bypassed_endpoints,
+            },
             0,
             3,
             100,

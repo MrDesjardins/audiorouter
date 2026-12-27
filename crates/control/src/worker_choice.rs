@@ -51,6 +51,9 @@ pub(crate) enum PathsReason {
     MonoBesideMixerSwitchOrPlugin,
     /// Several independent paths in one session.
     SeveralPaths,
+    /// The endpoint compiler requires all cards left after pruning
+    /// to be in the same connected chain.
+    SpareCard,
     /// No input device is connected, so there is nothing for the endpoint
     /// worker to capture.
     NoCapture,
@@ -304,6 +307,13 @@ pub(crate) fn choose_native_worker(session: &Session) -> WorkerChoice {
     }
     if !reached(Part::RenderDevice) {
         return WorkerChoice::paths(PathsReason::NoRender);
+    }
+    if audiorouter_engine::prune_unfed_upstream(session)
+        .nodes
+        .iter()
+        .any(|node| !connected(node))
+    {
+        return WorkerChoice::paths(PathsReason::SpareCard);
     }
     WorkerChoice {
         worker: NativeWorker::SingleEndpoint,

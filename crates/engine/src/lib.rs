@@ -5171,8 +5171,7 @@ impl RealtimeMixerFanout {
         let mut next_input = 0;
         for (mut graph, outputs) in set.paths.into_iter().zip(set.output_positions) {
             let count = graph.input_count();
-            if outputs.is_empty()
-                || outputs.len() > MAX_FANOUT_BRANCHES
+            if outputs.len() > MAX_FANOUT_BRANCHES
                 || outputs.iter().any(|&position| position >= branch_count)
             {
                 return Err(QueueError::InvalidShape);
@@ -5583,6 +5582,15 @@ impl RealtimeMixerFanout {
             // Taps see this path's own contiguous timeline (see next_frame).
             let path_frame = *path.next_frame.get_or_insert(start_frame);
             path.next_frame = Some(path_frame.saturating_add(path.mixer_scratch.frames() as u64));
+            if outputs.is_empty() {
+                path.graph.process_to_rings_at(
+                    &mutes,
+                    &sources[range],
+                    &mut path.mixer_scratch,
+                    &[],
+                )?;
+                continue;
+            }
             let path_destinations: [&AudioBlockRing; MAX_FANOUT_BRANCHES] =
                 std::array::from_fn(|index| {
                     destinations[outputs.get(index).copied().unwrap_or(outputs[0])]

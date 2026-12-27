@@ -415,7 +415,7 @@ export interface NativePathsPrepareResult {
   pathCount?: number;
   /** Source nodes in native input order, path by path. */
   sourceNodeIds?: EntityId[];
-  /** Output nodes in native output order, physical outputs first. */
+  /** Output nodes in native output order, physical outputs first. Empty when all outputs are off or unavailable and bypassed. */
   branchNodeIds?: EntityId[];
   /** Exact render endpoints of the physical outputs, in branch order. */
   renderEndpointIds?: string[];

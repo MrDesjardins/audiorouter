@@ -809,11 +809,11 @@ test("top Play runs the canvas route without starting the Test Signal tone", asy
   // An unsaved Test Signal route plays from its saved copy.
   await page.locator(".topbar").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".topbar").getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await fitCanvas(page);
   await page.locator(".topbar").getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".audio-run-state")).toContainText("Audio running");
   await expect(page.locator(".react-flow__edges .flow-edge-active")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Play tone", exact: true })).toBeEnabled();
-  await fitCanvas(page);
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
   await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Stop tone", exact: true }).click();

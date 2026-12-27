@@ -55,8 +55,8 @@ const PART: Record<NodeKind, Part> = {
   funVoiceChanger: "chain",
 };
 
-/** `prune_inactive_upstream`: drop what no enabled connection feeds, and disabled sources. */
-function pruneInactiveUpstream(session: Session): Session {
+/** Drop unfed chains. The endpoint compiler keeps disabled sources with their gates. */
+function pruneInactiveUpstream(session: Session, dropDisabledSources = true): Session {
   const removed = new Set<string>();
   for (;;) {
     const before = removed.size;
@@ -66,11 +66,16 @@ function pruneInactiveUpstream(session: Session): Session {
       const fed = feeds.some((edge) => !removed.has(edge.sourceNode));
       const lostFeed = feeds.some((edge) => removed.has(edge.sourceNode));
       const needsInput = node.ports.some((port) => port.direction === "input");
-      if (!fed && (!node.enabled || lostFeed || needsInput)) removed.add(node.id);
+      if (!fed && ((dropDisabledSources && !node.enabled) || lostFeed || needsInput)) removed.add(node.id);
     }
     if (removed.size === before) break;
   }
   if (removed.size === 0 || removed.size === session.nodes.length) return session;
+  if (
+    dropDisabledSources &&
+    !session.edges.some((edge) => edge.enabled && !removed.has(edge.sourceNode) && !removed.has(edge.destinationNode))
+  )
+    return session;
   return {
     ...session,
     nodes: session.nodes.filter((node) => !removed.has(node.id)),
@@ -140,6 +145,7 @@ function endpointWorkerApplies(session: Session): boolean {
   )
     return false;
   if (independentPaths(pruneInactiveUpstream(session)) > 1) return false;
+  if (pruneInactiveUpstream(session, false).nodes.some((node) => !connected(node))) return false;
   const reached = (wanted: Part) => session.nodes.some((node) => PART[node.kind] === wanted && connected(node));
   return reached("capture") && reached("render");
 }

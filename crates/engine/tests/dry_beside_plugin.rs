@@ -571,7 +571,7 @@ fn a_live_edit_restarts_the_dry_copy_and_the_two_copies_come_back_in_step() {
                 let label = format!("{shape:?}, depth {depth}, {}", passes_label(pass));
                 let starts = [0, played.applied[0] * FRAMES, played.applied[1] * FRAMES];
                 assert_null(&label, &played, 0, |n| {
-                    let since = *starts.iter().filter(|&&start| start <= n).last().unwrap();
+                    let since = *starts.iter().rfind(|&&start| start <= n).unwrap();
                     shape.expected(n, delay, since)
                 });
             }

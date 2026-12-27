@@ -436,6 +436,7 @@ impl Drop for AudioThread {
 pub(crate) struct MultiInputWorkerHandle {
     shared: Arc<AudioThreadShared>,
     owner: u64,
+    pub(crate) unavailable_bypassed_endpoints: std::collections::HashSet<EntityId>,
 }
 
 impl MultiInputWorkerHandle {
@@ -458,6 +459,7 @@ impl MultiInputWorkerHandle {
         Self {
             shared: shared.clone(),
             owner,
+            unavailable_bypassed_endpoints: Default::default(),
         }
     }
 

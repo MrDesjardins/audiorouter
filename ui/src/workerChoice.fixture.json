@@ -5,10 +5,6 @@
       "worker": "paths"
     },
     {
-      "name": "gap F42: one input reaches a Mixer both through a plugin and without it: the plugin's pipeline depth is not bounded yet, so the dry copy cannot be lined up",
-      "worker": "endpoint"
-    },
-    {
       "name": "gap I1: the only path has an input and nothing to receive it",
       "worker": "paths"
     },

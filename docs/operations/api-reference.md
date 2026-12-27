@@ -385,6 +385,11 @@ read-only; applying a graph change still requires an explicit plan and commit.
 
 ## Refusal reasons
 
+`nativePaths.prepare` can return an empty `branchNodeIds` array for a route
+whose outputs are all off or whose bypassed outputs are unavailable. Play can
+start such a route in silence. An unavailable bypassed input also contributes
+silence. AudioRouter keeps the endpoint selected on each card.
+
 When a session cannot play, `nativePaths.prepare`, `nativeMultiInputs.prepare`,
 `session.start`, `sessions.play` and the other prepare methods fail with the
 existing code `invalidRequest` (JSON-RPC `-32602`) and add

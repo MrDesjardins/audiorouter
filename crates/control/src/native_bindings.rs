@@ -65,7 +65,6 @@ impl ControlPlane {
                         node.id == **node_id
                             && node.kind == NodeKind::PhysicalOutput
                             && node.enabled
-                            && !node.bypass
                     })
                 })
                 .count();

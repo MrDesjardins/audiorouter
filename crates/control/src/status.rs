@@ -239,7 +239,8 @@ impl ControlPlane {
                     | Why::SeveralDevices
                     | Why::ChannelMismatch
                     | Why::MonoBesideMixerSwitchOrPlugin
-                    | Why::SeveralPaths,
+                    | Why::SeveralPaths
+                    | Why::SpareCard,
                 ) => true,
                 Some(
                     Why::NoCapture | Why::NoRender | Why::DeviceOff | Why::Surround | Why::GateOff,
@@ -292,6 +293,24 @@ impl ControlPlane {
                 Some(candidate) => candidate,
                 None => self.get_session(session_id)?,
             };
+            let opens_endpoint = current.nodes.iter().find(|node| {
+                node.enabled
+                    && !node.bypass
+                    && worker.unavailable_bypassed_endpoints.contains(&node.id)
+            });
+            let endpoint_change = opens_endpoint.map(|node| {
+                if self.active_endpoint_inventory().is_ok_and(|endpoints| {
+                    crate::native_paths::physical_endpoint_available(node, &endpoints)
+                }) {
+                    ControlError::RestartRequired(
+                        "an audio device must be opened; stop and press Play to apply".into(),
+                    )
+                } else {
+                    crate::refusals::refused(vec![crate::refusals::device_not_connected(
+                        current, &node.id,
+                    )])
+                }
+            });
             for (index, node_id) in worker.input_node_ids().iter().enumerate() {
                 if current.nodes.iter().any(|node| {
                     node.id == *node_id
@@ -310,6 +329,9 @@ impl ControlPlane {
             // whichever graph this publication carries (a hold-to-compare
             // restore republishes an older one).
             self.mute_silent_inputs(session_id);
+            if let Some(error) = endpoint_change {
+                return Err(error);
+            }
             let (compiled, plugin_stages) = self.prepare_live_native_paths(
                 session_id,
                 generation,

@@ -81,9 +81,12 @@ fn new_bridge_in_mode(
         });
     let worker = match mode {
         None => SupervisedWorkerProcess::spawn(worker_path, &identity, 1, Instant::now()),
+        #[cfg(feature = "test-fixtures")]
         Some(mode) => {
             SupervisedWorkerProcess::spawn_fixture(worker_path, &identity, 1, mode, Instant::now())
         }
+        #[cfg(not(feature = "test-fixtures"))]
+        Some(_) => unreachable!("fixture modes need the test-fixtures feature"),
     }
     .expect("worker");
     PluginRuntimeBridge::start_with_pipeline(worker, 1, QUANTUM, SLOTS, depth).expect("bridge")
@@ -265,6 +268,7 @@ fn machine_is_calm() -> bool {
 /// results, a plugin that needs 0.3 ms shows neither, and warm-up is not
 /// counted as late.
 #[test]
+#[cfg(feature = "test-fixtures")]
 fn the_health_counters_tell_a_slow_plugin_from_a_fast_one() {
     let _turn = serial();
     let mut measured = Vec::new();

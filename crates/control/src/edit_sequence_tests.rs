@@ -280,24 +280,12 @@ const KNOWN_REASONS: &[(&str, &str)] = &[
         "a second session's Play, after an edit made it a multi-path shape, while one route plays",
     ),
     (
-        "is off or bypassed, so Play cannot open it",
-        "F9: Play refuses an input that is off or bypassed (WP5 words it; WP4c makes it play silent)",
-    ),
-    (
-        "No device or application is chosen for",
-        "F9: Play refuses an input that is off, with a message about the device (wrong words, reported)",
-    ),
-    (
-        "is wired in a way AudioRouter cannot play yet",
-        "F6/F8: a route with an input connected to nothing, or a bypassed output, is refused as a shape (WP4c)",
+        "leads nowhere: nothing after it plays or records",
+        "the only connection to an output was removed, leaving an unfinished path",
     ),
     (
         "Nothing is connected, so there is nothing to play",
         "F6: no connection is left on the route",
-    ),
-    (
-        "the route's sources or outputs changed; stop and press Play to apply",
-        "a live edit on a route whose saved shape Play refuses (F6) stops it and says so",
     ),
 ];
 
@@ -1287,7 +1275,6 @@ fn close_within(a: &Heard, b: &Heard, tolerance: f32) -> bool {
 /// One small sequence per `KNOWN_REASONS` entry (template, operations). Each
 /// is the shrunk form of a refusal or stop met in a real run.
 fn reason_repros() -> Vec<(&'static str, Vec<Op>)> {
-    let flag = |bypass| Op::Flag { node: 0, bypass };
     vec![
         // Press Play for the other session while a multi-path route plays.
         ("one-mixer", vec![Op::SwitchSession, Op::Play]),
@@ -1296,35 +1283,14 @@ fn reason_repros() -> Vec<(&'static str, Vec<Op>)> {
             "recorder",
             vec![Op::SwitchSession, Op::Disconnect { edge: 3 }, Op::Play],
         ),
-        // The microphone is bypassed, then the route is stopped and played.
-        ("direct", vec![flag(true), Op::Stop, Op::Play]),
-        // The microphone is switched off.
-        ("direct", vec![flag(false), Op::Stop, Op::Play]),
+        // The connected gain has no output after the last connection to it is removed.
+        ("direct", vec![Op::Disconnect { edge: 53 }]),
         // The tool the microphone's connections run through is removed (the
         // harness undoes that at once), then the undo is undone: no connection
         // is left. Shrunk from nightly seed 0x867be2e66, scale 20.
         (
             "recorder",
             vec![Op::Remove { node: 24 }, Op::Stop, Op::Undo, Op::Play],
-        ),
-        // A live edit after a cable was removed from one of two paths: the
-        // shrunk sequence of a nightly seed (0xa42649b91, scale 20).
-        (
-            "two-paths",
-            vec![
-                Op::Flag {
-                    node: 13,
-                    bypass: true,
-                },
-                Op::AddTool { edge: 40, kind: 0 },
-                Op::Remove { node: 33 },
-                Op::Disconnect { edge: 54 },
-                Op::Undo,
-                Op::Flag {
-                    node: 45,
-                    bypass: false,
-                },
-            ],
         ),
     ]
 }
@@ -1559,8 +1525,9 @@ fn the_input_gate_alone_silences_a_microphone_on_a_stale_route() {
                 "{}",
                 at("the route is silent before the test starts")
             );
-            // A structural edit on the second connection that the live graph
-            // cannot absorb: the saved session changes, the sound does not.
+            // The caller holds the restart needed by the structural edit.
+            // The saved session changes while the previous graph plays.
+            lab.rig.plane.active_device_restart_allowed = Some(false);
             let stale = lab.apply(Op::Disconnect { edge: 3 }).unwrap();
             assert_eq!(
                 stale,

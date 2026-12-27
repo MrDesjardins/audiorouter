@@ -1,6 +1,8 @@
 //! Native path workers: lookup, attachment and preparation of endpoint and multi-input workers.
 
 use super::*;
+#[cfg(windows)]
+use std::collections::HashSet;
 
 /// One mixer source binding for `prepare_native_multi_input_worker`. Order
 /// must match the compiler's retained source-node order (`input_node_ids`),
@@ -23,6 +25,29 @@ pub enum NativeMultiInputSourceBinding<'a> {
     Generated,
     /// A Network Receive node: its validated sender/port/buffer parameters.
     Network(&'a audiorouter_domain::Node),
+}
+
+/// Whether a physical card's exact saved endpoint is available to open.
+#[cfg(windows)]
+pub(crate) fn physical_endpoint_available(
+    node: &audiorouter_domain::Node,
+    endpoints: &[audiorouter_windows_audio::EndpointInfo],
+) -> bool {
+    use audiorouter_windows_audio::EndpointDirection::{Capture, Render};
+
+    let Some(id) = node.parameters.get("endpointId").and_then(Value::as_str) else {
+        return false;
+    };
+    endpoints.iter().any(|endpoint| {
+        endpoint.id == id
+            && match node.kind {
+                NodeKind::PhysicalInput => {
+                    endpoint.direction == Capture || node_spatial_headphones(node)
+                }
+                NodeKind::PhysicalOutput => endpoint.direction == Render,
+                _ => false,
+            }
+    })
 }
 
 /// Why a capture endpoint cannot feed an Input Device node whose output port
@@ -158,7 +183,10 @@ pub(crate) fn endpoint_pair_refusal(
 #[cfg(windows)]
 pub(crate) enum MultiInputBindings<'s, 'a> {
     Ordered(&'s [NativeMultiInputSourceBinding<'a>]),
-    ByNode(&'s HashMap<EntityId, NativeMultiInputSourceBinding<'a>>),
+    ByNode {
+        sources: &'s HashMap<EntityId, NativeMultiInputSourceBinding<'a>>,
+        unavailable_bypassed_endpoints: &'s HashSet<EntityId>,
+    },
 }
 
 impl ControlPlane {
@@ -608,12 +636,30 @@ impl ControlPlane {
             ));
         }
         let mut session = self.native_paths_session(&session_id)?;
+        let unavailable_bypassed_endpoints = match &bindings {
+            MultiInputBindings::ByNode {
+                unavailable_bypassed_endpoints,
+                ..
+            } => Some(*unavailable_bypassed_endpoints),
+            MultiInputBindings::Ordered(_) => None,
+        };
+        if let Some(unavailable_bypassed_endpoints) = unavailable_bypassed_endpoints {
+            // Keep the saved device choice. The runtime graph treats an
+            // unavailable bypassed endpoint like an endpoint switched off.
+            for node in &mut session.nodes {
+                if unavailable_bypassed_endpoints.contains(&node.id) {
+                    node.enabled = false;
+                }
+            }
+        }
         // The packets this route's sources hand the worker per pass fix how
         // many quanta its plugin bridges hold in flight, from the first
         // block and for the life of the route.
         let pipeline = match &bindings {
             MultiInputBindings::Ordered(list) => crate::plugin_depth::route_pipeline_of(*list),
-            MultiInputBindings::ByNode(map) => crate::plugin_depth::route_pipeline_of(map.values()),
+            MultiInputBindings::ByNode { sources, .. } => {
+                crate::plugin_depth::route_pipeline_of(sources.values())
+            }
         };
         self.set_route_pipeline(&session_id, pipeline);
         let plugin_stages = self.prepare_plugin_stages(
@@ -681,7 +727,7 @@ impl ControlPlane {
         // when nothing in the session can sound). The caller of
         // `nativeMultiInputs.prepare` lists its sources itself and keeps the
         // old rule that each is a device or an application.
-        let by_node = matches!(bindings, MultiInputBindings::ByNode(_));
+        let by_node = matches!(bindings, MultiInputBindings::ByNode { .. });
         let bindings = match bindings {
             MultiInputBindings::Ordered(list) => {
                 if source_node_ids.len() != list.len() {
@@ -692,11 +738,12 @@ impl ControlPlane {
                 }
                 list.iter().collect::<Vec<_>>()
             }
-            MultiInputBindings::ByNode(map) => source_node_ids
+            MultiInputBindings::ByNode { sources, .. } => source_node_ids
                 .iter()
                 .map(|node_id| {
                     let node = session.nodes.iter().find(|node| node.id == *node_id);
-                    map.get(node_id)
+                    sources
+                        .get(node_id)
                         .or_else(|| {
                             node.filter(|node| is_silent_stand_in(&session, node))
                                 .map(|_| &NativeMultiInputSourceBinding::Generated)
@@ -1034,6 +1081,14 @@ impl ControlPlane {
                     ))
                 })?;
         self.attach_native_multi_input_worker(session_id.clone(), generation, worker)?;
+        if let (Some(unavailable_bypassed_endpoints), Some(worker)) = (
+            unavailable_bypassed_endpoints,
+            self.native_multi_input_worker.as_mut(),
+        ) {
+            worker
+                .unavailable_bypassed_endpoints
+                .clone_from(unavailable_bypassed_endpoints);
+        }
         plugin_stages.publish(self, &session_id)?;
         self.live_graph_stale.remove(&session_id);
         self.live_publication_warnings.remove(&session_id);

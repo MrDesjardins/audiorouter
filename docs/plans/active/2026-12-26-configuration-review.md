@@ -1479,6 +1479,27 @@ tests still use the old refusal or stale-route triggers. The generated
 worker fixture also needs refreshing. Contract drift, all three translation
 catalogs, both Rust formatting checks and `git diff --check` passed.
 
+The compiler and mono/stereo work is integrated at `d59b5124e`, endpoint
+recovery at `028f00294`, and plugin timing at `45dbe4bb8`. The follow-up
+lets an unavailable bypassed endpoint stay silent using its saved device
+choice. When every output is silent, the worker processes with zero render
+branches. A working sibling output receives the same signal. Two reduced
+edit-sequence cases removed one input of a Mixer or Input Switch; the fast
+worker then rejected the freed input card. The worker rule now selects the
+multi-path worker if a card left after pruning falls outside the chain.
+The disconnected-input test now starts the route through `sessions.play` in
+addition to preparing it and checking Setup.
+
+Local evidence: the UI suite passed 1,412 tests and the Windows shell built
+with an embedded production UI. The Edge suite ran the route answers and
+audio tools files: 28 passed. It timed out when fitting the active Test
+Signal route before toggling its tone. Fitting before Play passed in a
+focused replay. The browser run reports the known React Flow attribution
+notice and the test runner reports Vite's `runner` loader deprecation. The
+debug desktop smoke detected the owner's running instance on the default
+control pipe and exited. Continue with independent review, exact-candidate
+checks and native WP7 once the active instance can be closed.
+
 WP4 (engine) before WP3, because WP3's shared rule depends on what the engine accepts after WP4. WP4 should start from the F33 root cause (`crates/engine/src/lib.rs` ~8118–8150, a non-input kind taken for a capture input; the open failures above are its other faces), F36 and F37 (`harmonize_chain_widths` ~8541–8561), F23 (`compile_direct_entry`, `lib.rs` ~8258, `[edge] if !generator`), the F24 family (mono Mixer and switches keeping left and right, mono Output Switch failing at run time, F32 and F34), F22 (latency compensation) and the rest of the gap table; each fix deletes its entry, and the layer g arrival check wakes up when F2 closes. Name the open failures first if a random seed is to return to the nightly. The WP2 fixture is `ui/src/configurationMatrix.fixture.json` (57 named cases, both compilers' answers). WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; F29 is fixed. Decisions Q1–Q5 are recorded under WP2. Opening a pull request needs separate approval.
 
 **WP4 stages 4a and 4b (with review round 1 fixes A to N and review round 3, items 1 to 8) are done locally (not pushed).** Next: 4c (4b is in the connected compiler only: the shipped dispatch does not align until it moves). 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Also decide in 4c: routes needing more than 250 ms of compensation (refused by the connected compiler since 4b), the off or bypassed Output Switch delay (item 5, with Q1), the all-0.5 composed matrix of hazard N, F41 and F42 (routes with a dry copy beside a plugin stay refused until the pipeline depth is fixed). Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.

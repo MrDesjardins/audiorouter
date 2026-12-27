@@ -195,14 +195,6 @@ const KNOWN_DISAGREEMENTS: &[(&str, &str)] = &[
         "the Windows microphone privacy switch: only visible when Windows refuses the open",
     ),
     (
-        "off input, device missing",
-        "F9: Play refuses an input that is off (WP5 words it \"No device or application is chosen\" although a device is chosen); Setup check is silent. A bypassed input now agrees (`inputOff`)",
-    ),
-    (
-        "bypassed output, device missing",
-        "F8: Play refuses a bypassed output as a shape (\"wired in a way AudioRouter cannot play yet\"); Setup check is silent. WP4c plays it",
-    ),
-    (
         "input unconnected, device missing",
         "F6: Play refuses \"Nothing is connected\"; Setup check is silent. WP4c plays it",
     ),
@@ -448,6 +440,12 @@ fn scenario_rows_print_what_play_and_setup_check_say() {
         if verdict.agrees() == known(name) {
             disagreements.push(name);
         }
+        if matches!(
+            name,
+            "bypassed input, device missing" | "bypassed output, device missing"
+        ) {
+            assert!(verdict.play.is_none(), "{name}: {:?}", verdict.play);
+        }
         if verdict.play.is_some() {
             assert!(
                 !rig.plane.any_native_worker_attached(),
@@ -546,6 +544,56 @@ impl Rig {
             "sessions.play",
             json!({ "sessionId": id, "idempotencyKey": format!("play-{id}") }),
         )
+    }
+}
+
+#[test]
+fn an_unavailable_bypassed_output_does_not_interrupt_another_output() {
+    let fake = standard_fake();
+    fake.feed("mic-ok").set(0.4, 0.2);
+    let mut rig = Rig::new(fake.clone());
+    let mut session = mic_to_out(Some("mic-ok"), Some("disconnected"), 2, 2);
+    session.nodes[1].bypass = true;
+    session.nodes.push(device_node(
+        "monitor",
+        NodeKind::PhysicalOutput,
+        Some("spk-ok"),
+        2,
+    ));
+    session.edges.push(edge("mic", "monitor", 2, 2));
+    rig.plane.insert_session(session).unwrap();
+    rig.play("table").unwrap();
+    let [left, right] = rig.heard("spk-ok");
+    assert!((left - 0.4).abs() < 1e-4 && (right - 0.2).abs() < 1e-4);
+    assert!(!fake.opened().iter().any(|id| id == "disconnected"));
+
+    let edit = rig
+        .call(
+            "nodes.toggle",
+            json!({ "sessionId": "table", "node": "out", "target": "bypass" }),
+        )
+        .unwrap();
+    assert_eq!(edit["activation"]["native"]["state"], "restartRequired");
+    assert!(edit["activation"]["native"]["reason"]
+        .as_str()
+        .is_some_and(|reason| reason.contains("\"out\" is not connected")));
+    let [left, right] = rig.heard("spk-ok");
+    assert!((left - 0.4).abs() < 1e-4 && (right - 0.2).abs() < 1e-4);
+}
+
+#[test]
+fn a_route_with_no_available_outputs_starts_and_pumps_silently() {
+    for bypass in [false, true] {
+        let mut rig = Rig::new(standard_fake());
+        let mut session = mic_to_out(Some("mic-ok"), Some("disconnected"), 2, 2);
+        session.nodes[1].enabled = bypass;
+        session.nodes[1].bypass = bypass;
+        rig.plane.insert_session(session).unwrap();
+        rig.play("table").unwrap();
+        for _ in 0..4 {
+            rig.pump_once().unwrap();
+        }
+        assert_eq!(rig.fake.opened(), ["mic-ok"]);
     }
 }
 
@@ -797,6 +845,8 @@ fn a_spare_input_that_is_not_connected_raises_no_problem_that_play_does_not() {
             verdict.agrees(),
             "{name}: Play and Setup check disagree: {verdict:?}"
         );
+        rig.play("table")
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
     }
 }
 
