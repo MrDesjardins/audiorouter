@@ -340,9 +340,9 @@ pub const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: "F32",
-        reason: Reason::RecorderIntoNarrowSwitch,
+        reason: Reason::NarrowSwitchBeforeMixer,
         standing: Standing::Gap,
-        summary: "a Recorder feeds an Output Switch narrower than itself that feeds the one Mixer: the route starts, then every block fails (ShapeMismatch)",
+        summary: "an Output Switch narrower than the Mixer it feeds, on a route that compiles (a Recorder in front of the switch, or a source shared with another Mixer feed): the route starts, then every block fails (ShapeMismatch)",
         example: || {
             let mut session = new_session(vec![
                 node("s", Mic, 2),
@@ -400,7 +400,7 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
         | Reason::OutputSwitchBeforeMixer
         | Reason::GeneratorIntoNarrowPlugin => &["UnsupportedPath", "UnsupportedTopology"],
         // Compiles; fails while the audio runs.
-        Reason::RecorderIntoNarrowSwitch | Reason::UnfedNarrowSwitch => &["Process"],
+        Reason::NarrowSwitchBeforeMixer | Reason::UnfedNarrowSwitch => &["Process"],
     }
 }
 
@@ -426,7 +426,7 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::OutputSwitchBeforeMixer => "F28",
         Reason::MixedWidthChainCutByOffTap => "F36",
         Reason::MixedWidthPlugins => "F37",
-        Reason::RecorderIntoNarrowSwitch => "F32",
+        Reason::NarrowSwitchBeforeMixer => "F32",
         Reason::UnfedNarrowSwitch => "F34",
         Reason::NoOutputAlone => "I1",
         Reason::NothingConnected => "I2",

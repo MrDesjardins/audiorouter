@@ -67,10 +67,12 @@ pub enum Reason {
     /// F28: on a path with one Mixer or Input Switch, an Output Switch sits in
     /// front of one of its inputs.
     OutputSwitchBeforeMixer,
-    /// F32: a Recorder feeds an Output Switch that feeds the one Mixer, and
-    /// the switch is narrower than the Recorder. The route compiles and then
-    /// fails while processing (`Mixer(Block(ShapeMismatch))`).
-    RecorderIntoNarrowSwitch,
+    /// F32: an Output Switch narrower than the Mixer it feeds, on a route that
+    /// compiles (a Recorder in front of the switch, or a source shared with
+    /// another feed of the Mixer). The route starts and then fails while
+    /// processing (`Mixer(Block(ShapeMismatch))`); probed with a stereo and a
+    /// mono source (seed 0x0a0d10fe, scale 10).
+    NarrowSwitchBeforeMixer,
     /// F34: nothing in the session can sound, and an Output Switch that nothing
     /// feeds is narrower than the node it feeds. Judged as written, the switch
     /// is a silent source, and the route fails while processing.
@@ -610,9 +612,28 @@ pub fn analyse(session: &Session) -> Analysis {
                                 .unwrap_or(0)
                         };
                         if width(switch) < width(recorder) {
-                            found.insert(Reason::RecorderIntoNarrowSwitch);
+                            found.insert(Reason::NarrowSwitchBeforeMixer);
                         }
                     }
+                }
+                // No Recorder in front: a switch narrower than the Mixer it
+                // feeds is the same failure when the route compiles at all.
+                if role(switch.kind) == Role::OutputSwitch
+                    && recorder.is_none()
+                    && ![
+                        Reason::SharedUpstreamMixer,
+                        Reason::SharedUpstreamSwitch,
+                        Reason::OutputSwitchBeforeMixer,
+                        Reason::TapFromOrigin,
+                        Reason::TapFromChain,
+                        Reason::RecorderInChain,
+                    ]
+                    .iter()
+                    .any(|reason| found.contains(reason))
+                    && switch.ports.iter().map(|port| port.channels).max()
+                        < mixer.ports.iter().map(|port| port.channels).max()
+                {
+                    found.insert(Reason::NarrowSwitchBeforeMixer);
                 }
             }
         }

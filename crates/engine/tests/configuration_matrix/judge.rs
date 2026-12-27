@@ -426,7 +426,7 @@ pub(crate) fn excuse_processing(
     let mut counts = Counts::default();
     let mut found = false;
     for (group, reasons) in analysis.groups.iter().zip(&analysis.components) {
-        let carries = reasons.contains(&Reason::RecorderIntoNarrowSwitch)
+        let carries = reasons.contains(&Reason::NarrowSwitchBeforeMixer)
             || (analysis.global.contains(&Reason::UnfedNarrowSwitch) && unfed_switch(group));
         match (carries, play(&path_session(session, group))) {
             (true, Play::Failed(Failure::Processing(again))) if again.contains("ShapeMismatch") => {

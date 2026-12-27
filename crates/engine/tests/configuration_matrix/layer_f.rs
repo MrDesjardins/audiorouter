@@ -830,4 +830,29 @@ mod pins {
             );
         }
     }
+    /// Seed 0x0a0d10fe at scale 10 (case 1417): `Mic -> {Gain, Output Switch
+    /// (mono)} -> Mixer` is accepted and then fails every block; the same
+    /// route with a stereo switch plays (F32, no Recorder needed).
+    #[test]
+    fn f32_a_mono_switch_into_a_stereo_mixer_with_a_shared_source() {
+        use crate::judge::judge;
+        let shape = |switch: u8| {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("g", Gain, 2),
+                node("x", NodeKind::OutputSwitch, switch),
+                node("m", Mixer, 2),
+                node("o", Out, 1),
+            ]);
+            for (a, b) in [("s", "g"), ("s", "x"), ("g", "m"), ("x.b", "m"), ("m", "o")] {
+                connect(&mut session, a, b);
+            }
+            session
+        };
+        match judge(&shape(1)) {
+            Judgement::Refused { entries, .. } => assert!(entries.contains("F32"), "{entries:?}"),
+            other => panic!("F32 expected: {other:?}"),
+        }
+        assert!(matches!(judge(&shape(2)), Judgement::Played { .. }));
+    }
 }
