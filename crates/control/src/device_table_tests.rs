@@ -519,7 +519,7 @@ impl Rig {
 
     /// Pump the playing worker until the listener at `output` has had 12 more
     /// blocks, then read the peak of its latest block per channel.
-    fn heard(&mut self, output: &str) -> [f32; 2] {
+    pub(crate) fn heard(&mut self, output: &str) -> [f32; 2] {
         self.heard_or_error(output).expect("the worker pumps")
     }
 

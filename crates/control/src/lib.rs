@@ -62,6 +62,8 @@ mod audio_thread;
 mod authorization;
 #[cfg(test)]
 mod bounded_fuzz_tests;
+#[cfg(all(test, windows))]
+mod bypassed_cards_tests;
 mod cable_maintenance;
 mod cable_routes;
 mod catalog;

@@ -1,0 +1,369 @@
+//! A bypassed card never blocks Play (configuration review, WP4 part 4).
+//!
+//! A bypassed input plays silence: when its device cannot be found or cannot be
+//! opened, its application is not running, or Play cannot open its kind at
+//! all, a silent stand-in takes its place and nothing else is opened for it. A
+//! bypassed output never stops the other outputs. Turning the bypass off while
+//! there is still nothing to open keeps the old graph playing and says why.
+//!
+//! Everything goes through `ControlPlane::dispatch` on the fake devices, so the
+//! requests are the ones the desktop, REST and MCP send.
+
+use super::*;
+use crate::device_table_tests::{device_node, edge, standard_fake, Rig};
+use crate::fake_devices::{endpoint_info, OpenFailure};
+use crate::test_support::*;
+use audiorouter_windows_audio::EndpointDirection::{Capture, Render};
+
+const MIC: (f32, f32) = (0.4, 0.4);
+const GAME: (f32, f32) = (0.1, 0.1);
+
+fn fake() -> Arc<crate::fake_devices::FakeDevices> {
+    let fake = standard_fake();
+    fake.add(
+        endpoint_info("game-ok", Capture, 2, 32, true, 48_000),
+        "Game",
+    );
+    fake.add(
+        endpoint_info("hp-ok", Render, 2, 32, true, 48_000),
+        "Headphones",
+    );
+    fake.feed("mic-ok").set(MIC.0, MIC.1);
+    fake.feed("game-ok").set(GAME.0, GAME.1);
+    fake
+}
+
+/// The bypassed capture card `a` of a case, built for `kind`; `None` for a
+/// kind that is not a capture, or whose source is not a device or application
+/// that can be missing. Exhaustive on purpose (no `_` arm): a new kind must say
+/// here what a bypassed one does.
+fn bypassed_capture(kind: NodeKind) -> Option<Node> {
+    let mut node = device_node("a", kind, None, 2);
+    node.bypass = true;
+    // A capture has an output port only.
+    node.ports
+        .retain(|port| port.direction == audiorouter_domain::PortDirection::Output);
+    match kind {
+        // The device it names is not plugged in.
+        NodeKind::PhysicalInput => {
+            node.parameters
+                .insert("endpointId".into(), json!("mic-unplugged"));
+            Some(node)
+        }
+        // The application is not running.
+        NodeKind::ApplicationCapture => {
+            node.parameters
+                .insert("executable".into(), json!("no-such-application.exe"));
+            node.parameters
+                .insert("processPolicy".into(), json!("allVerifiedInstances"));
+            Some(node)
+        }
+        // Sources Play cannot open at all (refused with `unusableSource` when
+        // they are on): bypassed, they play silence like the others.
+        NodeKind::EndpointLoopback => {
+            node.parameters
+                .insert("endpointId".into(), json!("spk-unplugged"));
+            Some(node)
+        }
+        NodeKind::VirtualRenderSource => {
+            node.parameters.insert("busId".into(), json!("bus-1"));
+            Some(node)
+        }
+        // A socket, not a device or an application: nothing can be missing.
+        NodeKind::NetworkReceive => None,
+        NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument
+        | NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => None,
+    }
+}
+
+/// `a` and the game feed a Mixer into the speakers, so the route plays
+/// something whatever `a` does.
+fn route(a: Node) -> Session {
+    Session {
+        id: EntityId::new("bypassed-cards"),
+        name: "bypassed-cards".into(),
+        schema_version: 1,
+        revision: 0,
+        nodes: vec![
+            a,
+            device_node("game", NodeKind::PhysicalInput, Some("game-ok"), 2),
+            device_node("mix", NodeKind::Mixer, None, 2),
+            device_node("out", NodeKind::PhysicalOutput, Some("spk-ok"), 2),
+        ],
+        edges: vec![
+            edge("a", "mix", 2, 2),
+            edge("game", "mix", 2, 2),
+            edge("mix", "out", 2, 2),
+        ],
+    }
+}
+
+fn play(rig: &mut Rig, session: Session) -> Result<Value, String> {
+    let id = session.id.clone();
+    rig.plane.insert_session(session).unwrap();
+    rig.play(id.as_str())
+}
+
+fn assert_level(what: &str, got: [f32; 2], want: (f32, f32)) {
+    assert!(
+        (got[0] - want.0).abs() < 2e-3 && (got[1] - want.1).abs() < 2e-3,
+        "{what}: heard {got:?}, wanted {want:?}"
+    );
+}
+
+fn only_the_game_and_the_speakers_were_opened(rig: &Rig, what: &str) {
+    for id in rig.fake.opened() {
+        assert!(
+            id == "game-ok" || id == "spk-ok",
+            "{what}: opened {id}, which the route did not ask for ({:?})",
+            rig.fake.opened()
+        );
+    }
+}
+
+/// For every capture kind: a bypassed card with nothing to open plays silence,
+/// opens no other device, and the route plays what else it carries.
+#[test]
+fn a_bypassed_card_with_nothing_to_open_plays_silence_for_every_capture_kind() {
+    let mut cases = 0;
+    for kind in NodeKind::ALL {
+        let Some(card) = bypassed_capture(kind) else {
+            continue;
+        };
+        cases += 1;
+        let what = format!("{kind:?}");
+        let mut rig = Rig::new(fake());
+        if kind == NodeKind::VirtualRenderSource {
+            // Any Cable card makes the session a cable-to-cable route, which
+            // has its own rule (exactly one Cable input and one Cable output,
+            // enabled or not) and its own worker. It refuses in words naming
+            // the card; it never binds another device. Open finding: a
+            // bypassed Cable input does not yet play silence beside other
+            // sources.
+            let error = play(&mut rig, route(card)).expect_err("a cable route shape");
+            assert!(error.contains("Cable"), "{what}: {error}");
+            assert!(
+                rig.fake.opened().is_empty(),
+                "{what}: {:?}",
+                rig.fake.opened()
+            );
+            continue;
+        }
+        play(&mut rig, route(card)).unwrap_or_else(|error| panic!("{what}: Play refused: {error}"));
+        // Only the game is heard, and no other microphone took its place.
+        assert_level(&what, rig.heard("spk-ok"), GAME);
+        only_the_game_and_the_speakers_were_opened(&rig, &what);
+        // Setup check says the same as Play: nothing to fix on this card.
+        let findings = rig
+            .call(
+                "system.checkSetup",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect("Setup check answers");
+        assert!(
+            !findings.to_string().contains("unusableSource"),
+            "{what}: {findings}"
+        );
+    }
+    assert!(cases >= 4, "only {cases} capture kinds were exercised");
+}
+
+/// A card that names no device at all is the same: silence, not a refusal.
+#[test]
+fn a_bypassed_input_with_no_device_chosen_plays_silence() {
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.clear();
+    let mut rig = Rig::new(fake());
+    play(&mut rig, route(card)).expect("Play");
+    assert_level("no device chosen", rig.heard("spk-ok"), GAME);
+    only_the_game_and_the_speakers_were_opened(&rig, "no device chosen");
+}
+
+/// With its device there, a bypassed input is opened as before and muted.
+#[test]
+fn a_bypassed_input_whose_device_is_there_is_opened_and_muted() {
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    let mut rig = Rig::new(fake());
+    play(&mut rig, route(card)).expect("Play");
+    assert!(rig.fake.opened().contains(&"mic-ok".to_owned()));
+    assert_level("muted", rig.heard("spk-ok"), GAME);
+}
+
+/// The privacy mute is on before the first block, stand-in or not.
+#[test]
+fn the_privacy_mute_holds_from_the_first_block_with_a_stand_in() {
+    let mut rig = Rig::new(fake());
+    rig.call(
+        "safety.setPrivacyMute",
+        json!({ "muted": true, "idempotencyKey": "mute" }),
+    )
+    .expect("the latch");
+    play(
+        &mut rig,
+        route(bypassed_capture(NodeKind::PhysicalInput).unwrap()),
+    )
+    .expect("Play");
+    let tap = rig.fake.tap("spk-ok");
+    let before = tap.blocks();
+    while tap.blocks() < before + 12 {
+        rig.pump_once().unwrap();
+    }
+    assert!(
+        tap.highest() < 1e-4,
+        "the speakers carried {} under the privacy mute",
+        tap.highest()
+    );
+}
+
+/// A bypassed output never blocks Play: with its device gone, there, or
+/// refusing to open, the other output plays.
+#[test]
+fn a_bypassed_output_blocks_nothing() {
+    for (device, failure) in [
+        ("hp-unplugged", None),
+        ("hp-ok", None),
+        ("hp-ok", Some(OpenFailure::InUse)),
+        ("hp-ok", Some(OpenFailure::AccessDenied)),
+    ] {
+        let what = format!("{device} {failure:?}");
+        let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
+        let mut second = device_node("out2", NodeKind::PhysicalOutput, Some(device), 2);
+        second.bypass = true;
+        session.nodes.push(second);
+        session.edges.push(edge("mix", "out2", 2, 2));
+        let mut rig = Rig::new(fake());
+        rig.fake.fail_open(device, failure);
+        play(&mut rig, session).unwrap_or_else(|error| panic!("{what}: Play refused: {error}"));
+        assert_level(&what, rig.heard("spk-ok"), (MIC.0 + GAME.0, MIC.1 + GAME.1));
+    }
+}
+
+/// The same for a bypassed input whose device is there and refuses to open.
+#[test]
+fn a_bypassed_input_that_refuses_to_open_blocks_nothing() {
+    for failure in [OpenFailure::InUse, OpenFailure::AccessDenied] {
+        let what = format!("{failure:?}");
+        let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+        card.parameters.insert("endpointId".into(), json!("mic-ok"));
+        let mut rig = Rig::new(fake());
+        rig.fake.fail_open("mic-ok", Some(failure));
+        play(&mut rig, route(card)).unwrap_or_else(|error| panic!("{what}: Play refused: {error}"));
+        assert_level(&what, rig.heard("spk-ok"), GAME);
+    }
+}
+
+/// A bypassed card that is the only source, straight into the speakers, plays
+/// silence too: no Mixer is needed to get past it.
+#[test]
+fn a_bypassed_card_alone_before_the_output_plays_silence() {
+    for kind in [NodeKind::PhysicalInput, NodeKind::EndpointLoopback] {
+        let mut session = route(bypassed_capture(kind).unwrap());
+        session.nodes.retain(|node| node.id.as_str() != "game");
+        session.nodes.retain(|node| node.id.as_str() != "mix");
+        session.edges = vec![edge("a", "out", 2, 2)];
+        let mut rig = Rig::new(fake());
+        play(&mut rig, session).unwrap_or_else(|error| panic!("{kind:?}: Play refused: {error}"));
+        assert_level(&format!("{kind:?}"), rig.heard("spk-ok"), (0.0, 0.0));
+    }
+}
+
+/// An input card that leads nowhere never blocks the rest.
+#[test]
+fn an_input_card_with_no_connection_blocks_nothing() {
+    let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
+    session.edges = vec![edge("a", "out", 2, 2)];
+    session.nodes.retain(|node| node.id.as_str() != "mix");
+    let mut rig = Rig::new(fake());
+    play(&mut rig, session).expect("Play");
+    assert_level("unconnected card", rig.heard("spk-ok"), MIC);
+}
+
+fn toggle_bypass(rig: &mut Rig) -> Value {
+    rig.call(
+        "nodes.toggle",
+        json!({
+            "sessionId": "bypassed-cards", "node": "a", "target": "bypass",
+            "idempotencyKey": "unbypass",
+        }),
+    )
+    .expect("the edit is saved")
+}
+
+/// Turning the bypass off with the device back: the route restarts, opens it
+/// and plays it.
+#[test]
+fn turning_the_bypass_off_with_the_device_back_restarts_and_plays_it() {
+    let mut rig = Rig::new(fake());
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters
+        .insert("endpointId".into(), json!("mic-back"));
+    play(&mut rig, route(card)).expect("Play");
+    assert_level("silent first", rig.heard("spk-ok"), GAME);
+    // The microphone comes back, then the bypass goes.
+    rig.fake.add(
+        endpoint_info("mic-back", Capture, 2, 32, true, 48_000),
+        "Mic again",
+    );
+    rig.fake.feed("mic-back").set(MIC.0, MIC.1);
+    let result = toggle_bypass(&mut rig);
+    assert_eq!(
+        result["activation"]["native"]["state"], "restarted",
+        "{result}"
+    );
+    assert!(rig.fake.opened().contains(&"mic-back".to_owned()));
+    assert_level(
+        "heard after",
+        rig.heard("spk-ok"),
+        (MIC.0 + GAME.0, MIC.1 + GAME.1),
+    );
+}
+
+/// Turning the bypass off while there is still nothing to open: the edit is
+/// saved, the old graph keeps playing (the card stays silent), and the answer
+/// says which card stands in the way. Nothing else is bound in its place.
+#[test]
+fn turning_the_bypass_off_with_nothing_to_open_says_why_and_keeps_playing() {
+    for kind in [NodeKind::PhysicalInput, NodeKind::EndpointLoopback] {
+        let mut rig = Rig::new(fake());
+        play(&mut rig, route(bypassed_capture(kind).unwrap())).expect("Play");
+        let result = toggle_bypass(&mut rig);
+        let native = &result["activation"]["native"];
+        assert_eq!(native["state"], "restartRequired", "{kind:?}: {result}");
+        let reason = native["reason"].as_str().unwrap();
+        assert!(reason.contains("\"a\""), "{kind:?}: {reason}");
+        assert_level("still silent", rig.heard("spk-ok"), GAME);
+        only_the_game_and_the_speakers_were_opened(&rig, "after");
+    }
+}

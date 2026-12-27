@@ -1455,6 +1455,31 @@ or the owner.
 
 ## Next action
 
+### Bypassed cards never block Play (2026-12-27)
+
+Tests from the unmerged `fix/cfgrev-4c` showed two gaps in the integrated build:
+
+- a bypassed endpoint loopback card refused Play (`unusableSource`), and Setup
+  check reported it;
+- a bypassed input or output whose device was connected but busy or
+  access-denied refused Play.
+
+Fixed: a bypassed loopback plays a silent stand-in; when preparing fails on a
+route with bypassed devices, Play prepares once more without opening them and
+keeps the first error if that fails too. Regressions:
+`crates/control/src/bypassed_cards_tests.rs` (10 tests, fake devices). Passed
+on this PC: control tests (746, 33 ignored), source and tool combination
+suites, workspace and `src-tauri` Clippy, format checks. Not run: real busy
+device, Windows build and UI suites after this change.
+
+Still open: a bypassed Cable input does not play silence beside other sources
+(a route with any Cable card must be cable-to-cable).
+
+The other test names only on `fix/cfgrev-4c` are covered here by
+`the_owners_veto_holds_a_restart_even_with_an_input_bypassed`,
+`bypassed_devices_do_not_produce_format_or_missing_device_findings` and
+`an_input_card_with_no_connection_blocks_nothing`. Do not merge that branch.
+
 ### Integration checkpoint (2026-12-27)
 
 Resume on `fix/configuration-review` in `C:/code/ar-config-review`. Preserve

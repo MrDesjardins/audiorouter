@@ -643,7 +643,16 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
-        let answer = self.prepare_native_paths_answer(params)?;
+        // A bypassed card never blocks Play: when preparing fails and the
+        // route has bypassed devices, try once more without opening them. A
+        // device that is busy or refused then costs only its own silent card.
+        // If that fails too, the first answer is the one to report.
+        let answer = match self.prepare_native_paths_answer(params.clone(), false) {
+            Err(error) if self.has_bypassed_device(params.as_ref()) => self
+                .prepare_native_paths_answer(params, true)
+                .map_err(|_| error)?,
+            answer => answer?,
+        };
         // Every answer any test receives must satisfy the published schema:
         // the desktop reads `prepared` and `worker` from it, and a cable
         // route once answered without them.
@@ -658,10 +667,31 @@ impl ControlPlane {
         Ok(answer)
     }
 
+    /// Whether the saved route these parameters name has a bypassed Input or
+    /// Output device card.
+    #[cfg(windows)]
+    fn has_bypassed_device(&self, params: Option<&Value>) -> bool {
+        params
+            .and_then(|params| params.get("sessionId"))
+            .and_then(Value::as_str)
+            .and_then(|id| self.get_session(&EntityId::new(id)).ok())
+            .is_some_and(|session| {
+                session.nodes.iter().any(|node| {
+                    node.enabled
+                        && node.bypass
+                        && matches!(
+                            node.kind,
+                            NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                        )
+                })
+            })
+    }
+
     #[cfg(windows)]
     fn prepare_native_paths_answer(
         &mut self,
         params: Option<Value>,
+        skip_bypassed_devices: bool,
     ) -> Result<Value, ControlError> {
         let params =
             params.ok_or_else(|| ControlError::InvalidRequest("sessionId is required".into()))?;
@@ -816,7 +846,8 @@ impl ControlPlane {
                         node.kind,
                         NodeKind::PhysicalInput | NodeKind::PhysicalOutput
                     )
-                    && !crate::native_paths::physical_endpoint_available(node, &endpoints)
+                    && (skip_bypassed_devices
+                        || !crate::native_paths::physical_endpoint_available(node, &endpoints))
             })
             .map(|node| node.id.clone())
             .collect();
@@ -874,6 +905,9 @@ impl ControlPlane {
                     Err(_) if node.bypass => continue,
                     Err(error) => return Err(error),
                 },
+                // Play cannot open a loopback source. Bypassed, it has nothing
+                // to add either way, so a silent stand-in takes its place.
+                NodeKind::EndpointLoopback if node.bypass => continue,
                 NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource => {
                     return Err(crate::refusals::refused(vec![
                         crate::refusals::unusable_source(&session, &node.id),
