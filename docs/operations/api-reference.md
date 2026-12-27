@@ -412,7 +412,6 @@ the rest plays). A client that does not know a `code` shows `message` and
 | `tooManyTools` | One input passes through too many tools before a Mixer. | `limit` 16, `actual` | Remove tools or add a Mixer. |
 | `tooManyChannels` | A card has more than two channels. | `limit` 2, `actual` | Set the device to mono or stereo. |
 | `cannotLineUp` | The same sound reaches a Mixer by routes AudioRouter cannot line up. | | Feed the Mixer from one route. |
-| `dryBesidePlugin` | One input reaches a Mixer both through a plugin and without it; a plugin's delay is not fixed yet, so the two copies cannot be kept in step. Names the Mixer first, then the plugin cards. | | Feed the Mixer from one of the routes, or put the plugin on every route into it. |
 | `latencyTooLong` | Lining up a Mixer needs more delay than allowed. | `limit` 250 (ms), `actual` | Remove the tool with the long delay. |
 | `pluginNotChosen` | A plugin card has no plugin. | | Choose a plugin or turn the card off. |
 | `pluginNotReady` | The chosen plugin is not loaded. | | Check it is installed, then Play again. |

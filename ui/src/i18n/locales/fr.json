@@ -4141,12 +4141,6 @@
         "message": "Le même son arrive à {{name}} par des routes qui n’ont pas la même durée, et AudioRouter ne peut pas les aligner.",
         "fix": "Alimentez le mélangeur par une seule de ces routes, par exemple la copie directe ou la copie passée par le plugin, pas les deux."
       },
-      "dryBesidePlugin": {
-        "message_one": "Le même son arrive à {{name}} à la fois en passant par {{plugins}} et sans passer par ce plugin, et le délai d’un plugin n’est pas encore fixe : AudioRouter ne peut pas garder les deux copies synchronisées.",
-        "message_many": "Le même son arrive à {{name}} à la fois en passant par {{plugins}} et sans passer par ces plugins, et le délai d’un plugin n’est pas encore fixe : AudioRouter ne peut pas garder les deux copies synchronisées.",
-        "message_other": "Le même son arrive à {{name}} à la fois en passant par {{plugins}} et sans passer par ces plugins, et le délai d’un plugin n’est pas encore fixe : AudioRouter ne peut pas garder les deux copies synchronisées.",
-        "fix": "Alimentez le mélangeur par une seule de ces routes, la copie directe ou la copie passée par le plugin, ou placez le plugin sur chaque route qui y mène."
-      },
       "latencyTooLong": {
         "message": "Aligner les entrées de {{name}} demanderait {{actual}} ms de retard, et le maximum est {{limit}} ms.",
         "fix": "Retirez ou désactivez l’outil au long retard (un plugin, Pitch ou un filtre FIR) sur l’une de ses entrées."

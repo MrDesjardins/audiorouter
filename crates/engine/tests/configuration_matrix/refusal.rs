@@ -8,13 +8,12 @@
 //!   in front of a Mixer input);
 //! * a route with nothing connected, and a route no output, Recorder or sink
 //!   receives (a path that has no receiver is left out when another path plays);
-//! * a dry copy beside a plugin (F42), until the plugin pipeline is bounded.
 //!
 //! It reads only the session. The tests hold it to account both ways: every
 //! refusal must have one of these reasons, and a graph that has a reason must
 //! really be refused, so the list cannot quietly become "the engine said no".
-use audiorouter_domain::{Edge, Node, NodeKind, PortDirection, Session};
-use std::collections::{BTreeMap, BTreeSet};
+use audiorouter_domain::{Edge, Node, PortDirection, Session};
+use std::collections::BTreeSet;
 
 use crate::graph::{role, Role};
 
@@ -27,9 +26,6 @@ pub const MAX_CHAIN_TOOLS: usize = 16;
 pub enum Reason {
     /// F11: more than 8 inputs, 8 outputs, 8 Mixer inputs or 16 tools in a row.
     OverLimit,
-    /// F42: one source reaches a Mixer or Input Switch by two ways that do not
-    /// cross the same plugins.
-    DryBesidePlugin,
     /// Intended: the only path has a live source and nothing to receive it.
     NoOutputAlone,
     /// Intended: no connection exists, so there is no route to play.
@@ -213,9 +209,6 @@ pub fn analyse(session: &Session) -> Analysis {
         if sources > MAX_PER_PATH || sinks > MAX_PER_PATH || over_a_limit(session, &members) {
             found.insert(Reason::OverLimit);
         }
-        if dry_beside_plugin(session, group) {
-            found.insert(Reason::DryBesidePlugin);
-        }
         received.push(members.iter().any(|member| is_sink(member)));
         analysis.components.push(found);
         analysis.groups.push(group.clone());
@@ -259,56 +252,4 @@ fn over_a_limit(session: &Session, members: &[&Node]) -> bool {
                     }
                 })
         })
-}
-
-/// F42: some Mixer or Input Switch of the path receives one source by two ways
-/// that do not cross the same Plugin cards. A Plugin counts on, off or
-/// bypassed, and a connection counts whether or not it is audible, so a flag
-/// can never turn a playing route into a refused one.
-fn dry_beside_plugin(session: &Session, group: &[String]) -> bool {
-    type Carried = BTreeMap<String, BTreeSet<String>>;
-    let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
-    let mut pending: Vec<&str> = group.iter().map(String::as_str).collect();
-    pending.sort_unstable();
-    while !pending.is_empty() {
-        let Some(position) = pending.iter().position(|id| {
-            feeds(session, id)
-                .iter()
-                .all(|edge| carried.contains_key(edge.source_node.as_str()))
-        }) else {
-            return false;
-        };
-        let id = pending.remove(position);
-        let member = node(session, id);
-        let incoming = feeds(session, id);
-        if incoming.is_empty() {
-            carried.insert(
-                id.to_owned(),
-                Carried::from([(id.to_owned(), BTreeSet::new())]),
-            );
-        } else if !matches!(role(member.kind), Role::Mixer | Role::InputSwitch) {
-            let mut through = carried[incoming[0].source_node.as_str()].clone();
-            if member.kind == NodeKind::Plugin {
-                for plugins in through.values_mut() {
-                    plugins.insert(id.to_owned());
-                }
-            }
-            carried.insert(id.to_owned(), through);
-        } else {
-            let mut merged = Carried::new();
-            for edge in &incoming {
-                for (source, plugins) in &carried[edge.source_node.as_str()] {
-                    match merged.get(source) {
-                        Some(seen) if seen != plugins => return true,
-                        Some(_) => {}
-                        None => {
-                            merged.insert(source.clone(), plugins.clone());
-                        }
-                    }
-                }
-            }
-            carried.insert(id.to_owned(), merged);
-        }
-    }
-    false
 }

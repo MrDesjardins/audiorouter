@@ -1546,7 +1546,6 @@ mod tests {
             RuntimeGeneration::new(5),
             plugins,
             &HashMap::new(),
-            PathCompiler::Connected,
             crate::alignment::DEFAULT_ALIGNMENT_RULE,
             &std::collections::HashSet::new(),
         )?;
@@ -1882,7 +1881,6 @@ mod tests {
                     RuntimeGeneration::new(5),
                     &HashMap::new(),
                     &HashMap::new(),
-                    PathCompiler::Connected,
                     crate::alignment::DEFAULT_ALIGNMENT_RULE,
                     &std::collections::HashSet::new(),
                 )

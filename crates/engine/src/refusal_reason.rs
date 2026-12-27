@@ -53,8 +53,6 @@ pub enum RefusalCode {
     TooManyChannels,
     /// The same sound reaches a Mixer by routes that cannot be lined up.
     CannotLineUp,
-    /// One input reaches a Mixer both through a plugin and without it.
-    DryBesidePlugin,
     /// Lining up a Mixer's inputs needs more delay than the engine allows.
     LatencyTooLong,
     /// A plugin card has no plugin chosen.
@@ -75,7 +73,7 @@ pub enum RefusalCode {
 
 impl RefusalCode {
     /// Every code, in a stable order (the contract and the catalogs list them).
-    pub const ALL: [RefusalCode; 19] = [
+    pub const ALL: [RefusalCode; 18] = [
         RefusalCode::NothingConnected,
         RefusalCode::NoOutput,
         RefusalCode::UnfinishedPath,
@@ -86,7 +84,6 @@ impl RefusalCode {
         RefusalCode::TooManyTools,
         RefusalCode::TooManyChannels,
         RefusalCode::CannotLineUp,
-        RefusalCode::DryBesidePlugin,
         RefusalCode::LatencyTooLong,
         RefusalCode::PluginNotChosen,
         RefusalCode::PluginNotReady,
@@ -110,7 +107,6 @@ impl RefusalCode {
             RefusalCode::TooManyTools => "tooManyTools",
             RefusalCode::TooManyChannels => "tooManyChannels",
             RefusalCode::CannotLineUp => "cannotLineUp",
-            RefusalCode::DryBesidePlugin => "dryBesidePlugin",
             RefusalCode::LatencyTooLong => "latencyTooLong",
             RefusalCode::PluginNotChosen => "pluginNotChosen",
             RefusalCode::PluginNotReady => "pluginNotReady",
@@ -135,7 +131,6 @@ impl RefusalCode {
             | RefusalCode::TooManyTools
             | RefusalCode::TooManyChannels
             | RefusalCode::CannotLineUp
-            | RefusalCode::DryBesidePlugin
             | RefusalCode::LatencyTooLong
             | RefusalCode::PluginNotChosen
             | RefusalCode::PluginNotReady
@@ -833,34 +828,6 @@ fn alignment_reasons(
     facts: &RefusalFacts<'_>,
     found: &mut Vec<RefusalReason>,
 ) {
-    // A structural rule of the product dispatch (F42): it needs no plugin facts.
-    for component in components {
-        let Some(dry) = crate::alignment::dry_copy_beside_plugin(component) else {
-            continue;
-        };
-        let Some(mixer) = find(component, &dry.convergence) else {
-            continue;
-        };
-        let plugins: Vec<&Node> = dry
-            .plugins
-            .iter()
-            .filter_map(|id| find(component, id))
-            .collect();
-        let mut ids = vec![dry.convergence.clone()];
-        ids.extend(plugins.iter().map(|node| node.id.clone()));
-        found.push(RefusalReason::new(
-            RefusalCode::DryBesidePlugin,
-            ids,
-            format!(
-                "The same sound reaches {} both through {} and without {}, and a plugin's delay is not fixed yet, so AudioRouter cannot keep the two copies in step.",
-                quoted(mixer),
-                names(&plugins),
-                plural(plugins.len(), "it", "them"),
-            ),
-            "Feed the Mixer from only one of those routes, the dry copy or the plugin copy, or put the plugin on every route into it."
-                .into(),
-        ));
-    }
     let (Some(plugins), Some(media)) = (facts.plugins, facts.audio_media) else {
         // Plugin latencies and loaded impulse responses are unknown.
         return;

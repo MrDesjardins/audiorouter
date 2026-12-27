@@ -8255,24 +8255,9 @@ pub fn compile_native_paths_with_plugin_flags(
         generation,
         plugins,
         audio_media,
-        PathCompiler::Product,
         DEFAULT_ALIGNMENT_RULE,
         inactive_plugins,
     )
-}
-
-/// Which rules `compile_native_paths_choosing` applies. Every path goes to
-/// `connected_mixers::compile`; the product adds the rules only it enforces.
-/// The other value is private: only the `_for_differential_tests` functions
-/// can pick it, and a test fails if any crate outside the engine names them.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum PathCompiler {
-    /// No rule beyond the compile.
-    Connected,
-    /// As `Connected`, with the rules only the product enforces: a dry copy
-    /// beside a plugin is refused until F42 is fixed (see
-    /// `alignment::dry_copy_beside_plugin`).
-    Product,
 }
 
 /// The preparation steps of the multi-path compiler and the split into
@@ -8327,7 +8312,6 @@ pub fn compile_native_paths_always_connected_for_differential_tests(
         generation,
         plugins,
         audio_media,
-        PathCompiler::Connected,
         DEFAULT_ALIGNMENT_RULE,
         &std::collections::HashSet::new(),
     )
@@ -8352,7 +8336,6 @@ pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
         generation,
         plugins,
         audio_media,
-        PathCompiler::Connected,
         rule,
         &std::collections::HashSet::new(),
     )
@@ -8378,7 +8361,6 @@ pub fn compile_native_paths_with_plugin_flags_for_differential_tests(
         generation,
         plugins,
         audio_media,
-        PathCompiler::Connected,
         DEFAULT_ALIGNMENT_RULE,
         inactive_plugins,
     )
@@ -8423,7 +8405,6 @@ fn compile_native_paths_choosing(
         std::sync::Arc<dyn RealtimePluginProcessor>,
     >,
     audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
-    compiler: PathCompiler,
     alignment_rule: AlignmentRule,
     inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
 ) -> Result<CompiledPathSet, GraphCompileError> {
@@ -8447,15 +8428,6 @@ fn compile_native_paths_choosing(
                     .map_or("", |node| node.name.as_str())
             ))
         };
-        if compiler == PathCompiler::Product
-            && alignment::dry_copy_beside_plugin(component).is_some()
-        {
-            return Err(GraphCompileError::UnsupportedPath(format!(
-                "path {} (starting at \"{}\") sends one input beside a plugin and without it to the same Mixer",
-                index + 1,
-                component.nodes.first().map_or("", |node| node.name.as_str())
-            )));
-        }
         // F6: a path with nothing to receive its sound is left out when
         // another path plays, and reported; alone it is still refused.
         if !connected_mixers::has_receiver(component) {

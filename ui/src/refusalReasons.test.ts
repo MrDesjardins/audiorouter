@@ -37,7 +37,6 @@ const SAMPLES: Record<RefusalCode, RefusalReason> = {
   tooManyTools: reason("tooManyTools", ["mix"], { limit: 16, actual: 17 }),
   tooManyChannels: reason("tooManyChannels", ["mic"], { limit: 2, actual: 6 }),
   cannotLineUp: reason("cannotLineUp", ["mix"], {}),
-  dryBesidePlugin: reason("dryBesidePlugin", ["mix", "plug"], {}),
   latencyTooLong: reason("latencyTooLong", ["mix"], { limit: 250, actual: 300 }),
   pluginNotChosen: reason("pluginNotChosen", ["plug"], {}),
   pluginNotReady: reason("pluginNotReady", ["plug"], {}),
@@ -144,20 +143,6 @@ describe("refusal reasons in the window", () => {
     expect(describeRefusal(several("noOutput", ["fx"])).message).toContain("n’a nulle part");
     expect(describeRefusal(several("noOutput", ["fx", "mix"])).message).toContain("n’ont nulle part");
     expect(describeRefusal(several("skippedPath", ["fx", "mix"])).fix).toContain("supprimez-les");
-  });
-
-  it("names the Mixer and the plugin for a dry copy beside a plugin", async () => {
-    await applyLanguage("en");
-    const { message, fix } = describeRefusal(SAMPLES.dryBesidePlugin);
-    expect(message).toContain("\u201cMain mix\u201d");
-    expect(message).toContain("through \u201cAmp\u201d and without it");
-    expect(fix).toContain("only one of those routes");
-    const two = {
-      ...SAMPLES.dryBesidePlugin,
-      nodeIds: ["mix", "plug", "fx"],
-      nodeNames: ["Main mix", "Amp", "Voice fx"],
-    };
-    expect(describeRefusal(two).message).toContain("and without them");
   });
 
   it("does not leave French or Chinese on the English sentence", async () => {

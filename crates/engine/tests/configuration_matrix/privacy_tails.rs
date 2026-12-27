@@ -311,20 +311,22 @@ fn first_difference(live: &Quanta, silent: &Quanta) -> Option<String> {
 }
 
 /// The privacy tails the one-source graph has around [`TABLE_LATCH`], as
-/// `(kind, audible during the latch, frames after the release)`. Sound from
-/// before the latch: a tool shorter than the latch plays its tail during it, a
-/// longer one after it. A tool not listed has no memory. Every kind is
+/// `(kind, frames after the release)`. Sound from before the latch: nothing
+/// comes out during the latch in any worker (the single-chain processor
+/// silences its output too since the plugin work; it used to play a short tail
+/// during the latch), and a tool with a longer memory plays the rest after
+/// it. A tool not listed has no memory. Every kind is
 /// checked: a new tool that remembers sound fails here until it is measured and
 /// listed.
-const KNOWN: &[(NodeKind, bool, usize)] = &[
-    (NodeKind::Limiter, true, 0),
-    (NodeKind::Delay, false, 11_488),
-    (NodeKind::Pitch, true, 1_248),
-    (NodeKind::Declick, true, 0),
-    (NodeKind::Denoise, false, 512),
-    (NodeKind::SpeechDenoise, false, 1_277),
-    (NodeKind::SpectralGate, false, 512),
-    (NodeKind::FunVoiceChanger, false, 512),
+const KNOWN: &[(NodeKind, usize)] = &[
+    (NodeKind::Limiter, 0),
+    (NodeKind::Delay, 11_488),
+    (NodeKind::Pitch, 1_248),
+    (NodeKind::Declick, 0),
+    (NodeKind::Denoise, 512),
+    (NodeKind::SpeechDenoise, 1_277),
+    (NodeKind::SpectralGate, 512),
+    (NodeKind::FunVoiceChanger, 512),
 ];
 
 #[test]
@@ -375,14 +377,13 @@ fn what_every_tool_plays_from_before_the_latch_is_the_recorded_table() {
     let print = std::env::var("AUDIOROUTER_PRIVACY_TAILS").is_ok();
     for kind in measured_kinds() {
         let single = single_chain(kind).expect("the one-source graph compiles");
-        let (audible, after_single) = KNOWN
+        let after_single = KNOWN
             .iter()
             .find(|row| row.0 == kind)
-            .map_or((false, 0), |row| (row.1, row.2));
+            .map_or(0, |row| row.1);
         assert_eq!(
-            single.during > 1e-6,
-            audible,
-            "{kind:?}: audible during the latch in the one-source graph ({single:?})"
+            single.during, 0.0,
+            "{kind:?}: sound during the latch in the one-source graph ({single:?})"
         );
         assert_eq!(single.after, after_single, "{kind:?}: one-source graph");
         for (name, layout, connected) in mixer_worlds() {
