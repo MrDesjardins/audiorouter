@@ -14,14 +14,14 @@ const pitch: ProcessorDescriptor = {
   version: 1,
   category: "pitch",
   availability: { status: "unavailable", reason: "synthetic test fixture" },
-  latencySamples: 1024,
+  latencySamples: 896,
   parameters: [],
 };
 
 describe("processor catalog presentation", () => {
   it("preserves explicit unavailable reasons and latency", () => {
     expect(processorAvailabilityText(pitch)).toBe("unavailable: synthetic test fixture");
-    expect(processorLatencyText(pitch)).toBe("1024 samples latency");
+    expect(processorLatencyText(pitch)).toBe("896 samples latency");
   });
 
   it("does not invent latency for zero-latency processors", () => {

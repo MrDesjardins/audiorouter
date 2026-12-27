@@ -342,7 +342,7 @@ The current node catalog is available through `nodes.describe` and contains:
 | `gate@1` | available | Downward gate/expander stage |
 | `limiter@1` | available | Sample-peak ceiling -12 to 0 dBFS; 240-sample default lookahead |
 | `delay@1` | available | Preallocated delay, 0–1,000 ms |
-| `pitch@1` | available | Streaming pitch stage; semitones -12 to +12, cents -100 to +100; 1,024-sample latency |
+| `pitch@1` | available | Streaming pitch stage; semitones -12 to +12, cents -100 to +100; 896-sample latency |
 | `dehum@1` | available | Mains hum and harmonics at 50/60 Hz |
 | `declick@1` | available | Click/crackle repair; 64-sample latency |
 | `denoise@1` | available | Learned noise-profile reduction; 1,024-sample latency |
@@ -361,9 +361,9 @@ available as graph dynamics nodes, `delay` is available as a preallocated graph
 time stage, `graphicEq` is available as a fixed ten-band graph EQ, and `pitch`
 is available as a fixed-quantum streaming graph stage. Pitch reset/reconnect
 semantics and measured realtime quality remain qualification items.
-The pitch entry reports its 1,024-sample algorithmic latency.
+The pitch entry reports its 896-sample algorithmic latency (a 1,024-frame window less its 128-frame hop).
 Route inspection paths also report accumulated `latencySamples`; this includes
-the declared 1,024-sample pitch warmup and configured built-in delay at the
+the declared 896-sample pitch warmup and configured built-in delay at the
 48 kHz portable graph baseline. The default limiter lookahead contributes 240
 samples at that baseline; changing lookahead or sample rate changes the
 effective latency and must be included by callers when budgeting the route.
