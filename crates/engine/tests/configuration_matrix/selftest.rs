@@ -3,7 +3,7 @@
 //! a fault. A judge that passes everything is worse than none, so these run
 //! first in the plan's checks and compile only a handful of tiny sessions.
 use audiorouter_domain::{
-    NodeKind::{Mixer, PhysicalInput as Mic, PhysicalOutput as Out, SpeechDenoise},
+    NodeKind::{Mixer, PhysicalInput as Mic, PhysicalOutput as Out, SpeechDenoise, TestSignal},
     Session,
 };
 
@@ -136,6 +136,103 @@ fn an_unpredictable_row_must_still_have_energy_and_no_leak() {
         .unwrap();
     falsify(&mut dead.constant, "o", |block| {
         block.iter_mut().for_each(|channel| channel.fill(0.004));
+    });
+    assert!(faults(&session, &leaking).contains(&Fault::Leak));
+}
+
+/// A mic, an off mic and a bypassed mic, through an unpredictable tool.
+fn with_inactive_sources() -> Session {
+    build(
+        &[
+            ("a", Mic),
+            ("b", Mic),
+            ("c", Mic),
+            ("m", Mixer),
+            ("d", SpeechDenoise),
+            ("o", Out),
+        ],
+        &[("a", "m"), ("b", "m"), ("c", "m"), ("m", "d"), ("d", "o")],
+        &[("b", false, false), ("c", true, true)],
+    )
+}
+
+#[test]
+fn an_off_source_is_driven_alone_and_its_leak_is_seen() {
+    let session = with_inactive_sources();
+    let genuine = runs_of(&session);
+    assert!(check(&session, Rules::SPEC, &genuine).mismatches.is_empty());
+    for source in ["b", "c"] {
+        assert!(
+            genuine.per_source.iter().any(|per| per.source == source),
+            "{source} is driven alone"
+        );
+        let mut leaking = genuine.clone();
+        let per = leaking
+            .per_source
+            .iter_mut()
+            .find(|per| per.source == source)
+            .unwrap();
+        falsify(&mut per.constant, "o", |block| {
+            block.iter_mut().for_each(|channel| channel.fill(0.004));
+        });
+        assert!(
+            faults(&session, &leaking).contains(&Fault::Leak),
+            "{source} leaking is a fault"
+        );
+    }
+}
+
+#[test]
+fn a_nan_in_a_burst_or_constant_run_is_a_fault() {
+    let session = with_inactive_sources();
+    let genuine = runs_of(&session);
+    let mut burst = genuine.clone();
+    let per = &mut burst.per_source[0];
+    falsify(&mut per.burst, "o", |block| block[0][5] = f32::NAN);
+    assert!(faults(&session, &burst).contains(&Fault::NotFinite));
+    let mut constant = genuine;
+    let per = &mut constant.per_source[0];
+    falsify(&mut per.constant, "o", |block| block[1][7] = f32::INFINITY);
+    assert!(faults(&session, &constant).contains(&Fault::NotFinite));
+}
+
+#[test]
+fn a_tone_through_an_unpredictable_tool_must_be_heard_and_must_not_leak() {
+    let session = build(
+        &[
+            ("t", TestSignal),
+            ("a", Mic),
+            ("b", Mic),
+            ("m", Mixer),
+            ("d", SpeechDenoise),
+            ("o", Out),
+        ],
+        &[("t", "m"), ("a", "m"), ("b", "m"), ("m", "d"), ("d", "o")],
+        &[("b", true, true)],
+    );
+    let genuine = runs_of(&session);
+    let findings = check(&session, Rules::SPEC, &genuine);
+    assert!(findings.mismatches.is_empty(), "{:?}", findings.mismatches);
+    assert!(genuine.baseline.is_some(), "the tone alone is played");
+    assert!(findings.counts.unjudged > 0);
+
+    let mut silent = genuine.clone();
+    falsify(&mut silent.all, "o", |block| {
+        block.iter_mut().for_each(|channel| channel.fill(0.0));
+    });
+    assert!(faults(&session, &silent).contains(&Fault::Silent));
+
+    let mut leaking = genuine;
+    let per = leaking
+        .per_source
+        .iter_mut()
+        .find(|per| per.source == "b")
+        .unwrap();
+    falsify(&mut per.constant, "o", |block| {
+        block
+            .iter_mut()
+            .flatten()
+            .for_each(|sample| *sample += 0.004);
     });
     assert!(faults(&session, &leaking).contains(&Fault::Leak));
 }

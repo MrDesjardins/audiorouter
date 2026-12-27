@@ -20,7 +20,7 @@ use audiorouter_domain::{NodeKind, Session};
 use crate::gaps::{allowed_kinds, entry_for};
 use crate::graph::{find, is_generator, port_width, role, Role};
 use crate::harness::{
-    drive_all, drive_only, play_multi, play_single, single_endpoint_pair, RunError, Signal,
+    drive_all, drive_only, play_multi, play_single, single_endpoint_pair, Drive, RunError, Signal,
 };
 use crate::oracle::{Coef, Model, Rules};
 use crate::refusal::{analyse, Analysis, Reason};
@@ -195,7 +195,7 @@ pub fn gather_runs(session: &Session) -> Result<Runs, RunError> {
         for node in session
             .nodes
             .iter()
-            .filter(|n| role(n.kind) == Role::Source && n.kind != NodeKind::TestSignal && n.enabled)
+            .filter(|n| role(n.kind) == Role::Source && n.kind != NodeKind::TestSignal)
         {
             let id = node.id.as_str();
             let constant_drive = drive_only(session, id, Signal::Constant);
@@ -210,10 +210,22 @@ pub fn gather_runs(session: &Session) -> Result<Runs, RunError> {
             });
         }
     }
+    // A tone beside an unpredictable tool: the tone alone, for the leak check.
+    let baseline =
+        if !per_source.is_empty() && session.nodes.iter().any(|n| n.kind == NodeKind::TestSignal) {
+            let silent = Drive {
+                values: vec![0.0; drive.values.len()],
+                signal: Signal::Constant,
+            };
+            Some(play_multi(session, &silent).map_err(|e| alone("silence", e))?)
+        } else {
+            None
+        };
     Ok(Runs {
         all,
         all_drive: drive,
         per_source,
+        baseline,
     })
 }
 
@@ -565,6 +577,7 @@ fn judge_single(session: &Session, multi: Option<&Runs>, multi_judgement: &Judge
         all: run.clone(),
         all_drive: drive,
         per_source: Vec::new(),
+        baseline: None,
     };
     let ids = [sink.id.as_str().to_owned()];
     let spec = model_rows(session, Rules::SPEC);

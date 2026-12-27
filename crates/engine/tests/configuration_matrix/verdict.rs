@@ -106,6 +106,10 @@ pub struct Runs {
     pub all: Run,
     pub all_drive: Drive,
     pub per_source: Vec<PerSource>,
+    /// Only when a row holds both a Test Signal and an unpredictable tool:
+    /// the same session with every capture source silent, so that the sound
+    /// of the tone alone can be taken from a one-source run.
+    pub baseline: Option<Run>,
 }
 
 #[derive(Clone)]
@@ -193,12 +197,49 @@ pub fn check_ids(session: &Session, rules: Rules, runs: &Runs, ids: &[String]) -
     let mut model = Model::new(session, rules);
     for id in ids {
         let expected = model.observed(id);
+        check_finite(id, runs, &mut findings);
         check_all(id, &expected, &columns, runs, &mut findings);
         for per in &runs.per_source {
-            check_source(id, &expected, &columns, per, &mut findings);
+            check_source(
+                id,
+                &expected,
+                &columns,
+                per,
+                runs.baseline.as_ref(),
+                &mut findings,
+            );
         }
     }
     findings
+}
+
+/// Every sample of every run of one output is a number, bursts included: a
+/// NaN in a run that is only held to "has energy" must not pass.
+fn check_finite(id: &str, runs: &Runs, findings: &mut Findings) {
+    let mut streams = vec![("all", runs.all.stream(id))];
+    for per in &runs.per_source {
+        streams.push(("constant", per.constant.stream(id)));
+        streams.push(("burst", per.burst.stream(id)));
+    }
+    if let Some(baseline) = &runs.baseline {
+        streams.push(("silent", baseline.stream(id)));
+    }
+    for (name, stream) in streams {
+        let Some(stream) = stream else { continue };
+        for (channel, samples) in stream.iter().enumerate() {
+            if let Some(bad) = samples.iter().copied().find(|sample| !sample.is_finite()) {
+                findings.mismatches.push(mismatch(
+                    id,
+                    channel,
+                    Fault::NotFinite,
+                    None,
+                    bad,
+                    &format!("{name}, every quantum"),
+                ));
+                return;
+            }
+        }
+    }
 }
 
 fn check_all(id: &str, expected: &Sig, columns: &[Column], runs: &Runs, findings: &mut Findings) {
@@ -233,6 +274,17 @@ fn check_all(id: &str, expected: &Sig, columns: &[Column], runs: &Runs, findings
         }
         let Some(want) = evaluate(row, columns, &runs.all_drive.values) else {
             findings.counts.unpredictable += 1;
+            // A tone through a tool whose gain is open must still be heard.
+            if tone_in(row, columns) && rms(samples) < ENERGY {
+                findings.mismatches.push(mismatch(
+                    id,
+                    channel,
+                    Fault::Silent,
+                    None,
+                    rms(samples),
+                    "all, tone",
+                ));
+            }
             continue;
         };
         findings.counts.exact += 1;
@@ -282,6 +334,7 @@ fn check_source(
     expected: &Sig,
     columns: &[Column],
     per: &PerSource,
+    runs_baseline: Option<&Run>,
     findings: &mut Findings,
 ) {
     let mine: Vec<usize> = columns
@@ -296,9 +349,36 @@ fn check_source(
         if !row.iter().any(|c| matches!(c, Coef::Unknown)) {
             continue;
         }
-        // A Test Signal cannot be silenced by driving only one source.
+        // A Test Signal cannot be silenced by driving only one source, so the
+        // sound of this source is what changed from the run with every source
+        // silent. A column the model says is zero must change nothing: the
+        // output stream is the same as the tone alone. (A column that is
+        // known or unknown cannot be held to a value: the row stays counted
+        // as `unjudged`, and the all-sources run checked that it is heard.)
         if tone_in(row, columns) {
             findings.counts.unjudged += 1;
+            let zero_here = mine.iter().all(|index| row[*index].is_zero());
+            if zero_here {
+                let tone_alone = runs_baseline.and_then(|run| run.stream(id));
+                if let (Some(alone), Some(with)) = (tone_alone.as_ref(), constant.as_ref()) {
+                    if let (Some(alone), Some(with)) = (alone.get(channel), with.get(channel)) {
+                        if let Some(index) = alone
+                            .iter()
+                            .zip(with)
+                            .position(|(a, b)| (a - b).abs() > SILENCE)
+                        {
+                            findings.mismatches.push(mismatch(
+                                id,
+                                channel,
+                                Fault::Leak,
+                                Some(alone[index]),
+                                with[index],
+                                &format!("{} alone beside a tone", per.source),
+                            ));
+                        }
+                    }
+                }
+            }
             continue;
         }
         let theirs: Vec<Coef> = mine.iter().map(|index| row[*index]).collect();
