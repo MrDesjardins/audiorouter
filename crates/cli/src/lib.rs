@@ -3943,6 +3943,78 @@ mod contract_tests;
 mod tests {
     use super::*;
 
+    /// WP3 (configuration review F17): the MCP `play` tool and the desktop's
+    /// `nativePaths.prepare` must answer alike for every named session of the
+    /// engine's configuration matrix. Each device node gets an exact endpoint
+    /// no machine has, so no sound card is opened; the system's endpoint list
+    /// is only read.
+    #[cfg(windows)]
+    #[test]
+    fn the_mcp_play_tool_answers_like_the_desktop_prepare_for_every_matrix_session() {
+        use audiorouter_domain::{NodeKind, PermissionScope};
+        let text = include_str!("../../../ui/src/configurationMatrix.fixture.json");
+        let fixture: Value = serde_json::from_str(text).unwrap();
+        let grant = audiorouter_control::ClientGrant::with_scopes([
+            PermissionScope::Read,
+            PermissionScope::GraphWrite,
+            PermissionScope::SessionControl,
+            PermissionScope::DeviceAdministration,
+        ]);
+        let plain = |text: &str| text.replace(['\\', '"'], "");
+        let mut compared = 0;
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut session: audiorouter_domain::Session =
+                serde_json::from_value(case["session"].clone()).unwrap();
+            for node in &mut session.nodes {
+                if matches!(
+                    node.kind,
+                    NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                ) && !node.parameters.contains_key("endpointId")
+                {
+                    node.parameters.insert(
+                        "endpointId".into(),
+                        json!(format!("no-such-endpoint-{}", node.id.as_str())),
+                    );
+                }
+            }
+            let id = session.id.clone();
+            let mut desktop_plane = ControlPlane::default();
+            desktop_plane.insert_session(session.clone()).unwrap();
+            let desktop = desktop_plane.dispatch(audiorouter_protocol::JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: "nativePaths.prepare".into(),
+                params: Some(json!({ "sessionId": id })),
+            });
+            // Release whatever the first answer prepared (a socket, say) first.
+            drop(desktop_plane);
+            let mut mcp_plane = ControlPlane::default();
+            mcp_plane.insert_session(session).unwrap();
+            let mcp = mcp_tool_call(
+                &mut mcp_plane,
+                "assistant",
+                &grant,
+                None,
+                &json!({ "id": 1, "params": { "name": "play", "arguments": {} } }),
+            );
+            let name = case["name"].as_str().unwrap();
+            let mcp_text = plain(&mcp.to_string());
+            match desktop.error {
+                Some(error) => {
+                    assert_eq!(mcp["result"]["isError"], true, "{name}: {mcp}");
+                    assert!(
+                        mcp_text.contains(&plain(&error.message)),
+                        "{name}: desktop says {:?}, MCP says {mcp}",
+                        error.message
+                    );
+                }
+                None => assert_eq!(mcp["result"]["isError"], false, "{name}: {mcp}"),
+            }
+            compared += 1;
+        }
+        assert!(compared >= 57);
+    }
+
     /// A non-UTF-8 line and an oversized line are each one bad message; the
     /// lines after them still arrive (invalid UTF-8 used to end the MCP
     /// session, and an oversized line was buffered whole first).

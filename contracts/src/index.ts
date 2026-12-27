@@ -399,15 +399,23 @@ export interface NativeMultiInputPrepareResult {
 /** Every independent path of a session, prepared from the devices stored on its nodes. */
 export interface NativePathsPrepareResult {
   sessionId: EntityId;
-  generation: number;
-  state: "configured-stopped";
-  pathCount: number;
+  /** The state of the prepared worker, or "not-prepared" when a `candidate` needs the multi-path worker. */
+  state: "configured-stopped" | "not-prepared";
+  /**
+   * The worker the backend chose for the route: "endpoint" (one microphone to one output through a straight
+   * chain) or "paths" (everything else). The choice is made in the backend, once, for the desktop, REST and MCP.
+   */
+  worker: "paths" | "endpoint";
+  /** False only for a `candidate` that cannot be previewed: save the route, then press Play. */
+  prepared: boolean;
+  generation?: number;
+  pathCount?: number;
   /** Source nodes in native input order, path by path. */
-  sourceNodeIds: EntityId[];
+  sourceNodeIds?: EntityId[];
   /** Output nodes in native output order, physical outputs first. */
-  branchNodeIds: EntityId[];
+  branchNodeIds?: EntityId[];
   /** Exact render endpoints of the physical outputs, in branch order. */
-  renderEndpointIds: string[];
+  renderEndpointIds?: string[];
 }
 
 export interface NativeBridgePrepareResult {
@@ -2049,7 +2057,7 @@ export type MethodParams = {
   "nativeEndpoints.prepare": { sessionId: EntityId; captureEndpointId: string; renderEndpointId: string };
   "nativeOutputs.prepare": { sessionId: EntityId; generation?: number; renderEndpointIds: string[] };
   "nativeMultiInputs.prepare": { sessionId: EntityId; generation?: number; sources: NativeMultiInputSourceBinding[] };
-  "nativePaths.prepare": { sessionId: EntityId; generation?: number };
+  "nativePaths.prepare": { sessionId: EntityId; generation?: number; candidate?: Session };
   "nativeBridges.prepare": { busId: EntityId; generation: number; devicePath: string; renderMappingPath: string; captureMappingPath: string; leaseMs?: number };
   "nativeBridges.detach": { busId: EntityId };
   "nativeBridges.heartbeat": undefined;

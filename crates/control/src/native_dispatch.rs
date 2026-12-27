@@ -1,6 +1,8 @@
 //! RPC handlers for devices, native endpoints, outputs, paths, bridges and pumps.
 
 use super::*;
+#[cfg(windows)]
+use crate::worker_choice::{choose_native_worker, single_endpoint_devices, NativeWorker};
 
 /// Device-loss recoveries allowed in ten minutes before a flapping device
 /// leaves the route stopped (RES-3).
@@ -659,8 +661,9 @@ impl ControlPlane {
         if let Some(shape) = cable_route_shape(&session) {
             return self.prepare_cable_route(&session_id, generation, &shape?);
         }
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoint_inventory()?;
+        // A device the node has not chosen, or that is unplugged, is reported
+        // against that node, so the desktop marks it and REST/MCP name it.
         let endpoint_for = |node: &audiorouter_domain::Node, direction| {
             let endpoint_id = node
                 .parameters
@@ -674,13 +677,73 @@ impl ControlPlane {
             endpoints
                 .iter()
                 .find(|endpoint| endpoint.id == endpoint_id && endpoint.direction == direction)
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest(format!(
+                .ok_or_else(|| ControlError::NodeNotReady {
+                    node_id: node.id.as_str().to_owned(),
+                    message: format!(
                         "the device chosen for {} is not connected; choose it again in its Properties",
                         node.name
-                    ))
+                    ),
                 })
         };
+        // The one rule for which worker plays a session; the desktop, REST and
+        // MCP all arrive here. An unsaved edit (`candidate`) can only be
+        // previewed on the endpoint worker: for any other shape nothing is
+        // prepared and the caller is told to save the route first.
+        let saved = self.get_session(&session_id)?.clone();
+        let candidate = match params.get("candidate") {
+            None | Some(Value::Null) => None,
+            Some(value) => {
+                let candidate: Session =
+                    serde_json::from_value(value.clone()).map_err(|error| {
+                        ControlError::InvalidRequest(format!("invalid preview candidate: {error}"))
+                    })?;
+                if candidate.id != session_id || candidate.revision != saved.revision {
+                    return Err(ControlError::InvalidRequest(
+                        "preview candidate must target the current saved session revision".into(),
+                    ));
+                }
+                Some(candidate)
+            }
+        };
+        let target = candidate.as_ref().unwrap_or(&saved);
+        let choice = choose_native_worker(target);
+        if candidate.is_some() && choice.worker != NativeWorker::SingleEndpoint {
+            return Ok(json!({
+                "sessionId": session_id,
+                "state": "not-prepared",
+                "worker": "paths",
+                "prepared": false,
+            }));
+        }
+        // This session's own earlier preparation, left attached by Stop, is
+        // replaced: REST and MCP Play must work a second time exactly as the
+        // desktop's Play does.
+        self.release_stopped_worker_of(&session_id)?;
+        if choice.worker == NativeWorker::SingleEndpoint {
+            let (capture_node, render_node) = single_endpoint_devices(target).ok_or(
+                ControlError::Internal("the endpoint worker was chosen without both devices"),
+            )?;
+            let capture = endpoint_for(
+                capture_node,
+                audiorouter_windows_audio::EndpointDirection::Capture,
+            )?;
+            let render = endpoint_for(
+                render_node,
+                audiorouter_windows_audio::EndpointDirection::Render,
+            )?;
+            self.prepare_native_endpoint_worker(session_id.clone(), capture, render, 0, 3, 100)?;
+            return Ok(json!({
+                "sessionId": session_id,
+                "generation": generation,
+                "state": "configured-stopped",
+                "worker": "endpoint",
+                "prepared": true,
+                "pathCount": 1,
+                "sourceNodeIds": [capture_node.id],
+                "branchNodeIds": [render_node.id],
+                "renderEndpointIds": [render.id],
+            }));
+        }
         let mut bindings = HashMap::new();
         let mut mono_nodes = Vec::new();
         for node in session.nodes.iter().filter(|node| {
@@ -866,6 +929,8 @@ impl ControlPlane {
             "generation": generation,
             "state": "configured-stopped",
             "pathCount": path_count,
+            "worker": "paths",
+            "prepared": true,
             "sourceNodeIds": prepared["sourceNodeIds"],
             "branchNodeIds": branch_node_ids,
             "renderEndpointIds": render_endpoint_ids,
