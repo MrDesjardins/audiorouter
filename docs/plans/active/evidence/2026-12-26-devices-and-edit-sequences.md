@@ -28,9 +28,9 @@ A fake device is not Windows evidence; the attended checklist at the end lists w
 * An edit that stops the route is counted and listed, not hidden. The share of sequences the oracle refuses is capped at 40 %.
 * Ops: flag (bypass/off), gain, mute, switch side, disconnect, reconnect, add tool, remove, undo, stop, play, switch session, privacy mute, mic level.
 * Seeds `0x5EED_0001..4`, 18 ops. `AUDIOROUTER_EDIT_SEQ_SEED=<decimal|0xhex>` replays one seed (an invalid value stops the run). `AUDIOROUTER_FUZZ_SCALE` adds derived seeds. A failing sequence is shrunk (at most 40 reruns) and prints its replay seed.
-* Known refusals live in one table, `KNOWN_REASONS` (5 entries, matched on the start of the product's own message). A sequence that meets any refused edit, route stopped by an edit, or refused fresh Play whose message is not listed fails and shrinks. `known_reasons_still_happen` replays one small sequence per entry and fails when an entry no longer occurs. `KNOWN_REFUSED_SHAPES` (shapes a template cannot start from) is empty: all 8 templates play, and `known_refused_shapes_still_refuse` guards that. The device table has the same kind of table, `KNOWN_DISAGREEMENTS`, checked in both directions.
+* Known refusals live in one table, `KNOWN_REASONS` (7 entries after the merge, matched on the start of the product's own message). A sequence that meets any refused edit, route stopped by an edit, or refused fresh Play whose message is not listed fails and shrinks. `known_reasons_still_happen` replays one small sequence per entry and fails when an entry no longer occurs. `KNOWN_REFUSED_SHAPES` (shapes a template cannot start from) is empty: all 8 templates play, and `known_refused_shapes_still_refuse` guards that. The device table has the same kind of table, `KNOWN_DISAGREEMENTS`, checked in both directions.
 * An edit that stops the route (`activation.state` `stopped`, "automatic restart failed") is judged: if a fresh Play of the saved session plays, the step fails (the restart should have worked); if it refuses, the stop is a listed shape refusal.
-* `a_silenced_microphone_never_replays_what_it_heard_while_silent`: input off, input bypassed and privacy mute on direct, recorder, fan-out and Output Switch routes. The feed is loud while the microphone is silenced (nothing comes out), quiet when it is let back in; the output must then never exceed the quiet level. (It is not mutation-tested: no mutation of a replaying queue was tried.)
+* `a_silenced_microphone_never_replays_what_it_heard_while_silent`: input off, input bypassed and privacy mute on direct, recorder, fan-out and Output Switch routes. The feed is loud while the microphone is silenced (nothing comes out), quiet when it is let back in; the output must then never exceed the quiet level. (Mutation-tested after the merge: see "After the WP3 and WP5 merge".)
 * `the_input_gate_alone_silences_a_microphone_on_a_stale_route`: a route whose live graph could not be updated (`restartRequired`, old graph still playing) and a microphone then turned off, bypassed or disconnected must be silent at once; only the input gate can do that.
 
 Counts at the default seeds (per template: 72 steps; judged against a fresh Play; steps where the route was stale or stopped, or the step was a no-op, are not judged): direct 60 judged, one-mixer 54, two-mixers 70, input-switch 42, output-switch 47, fan-out 31, two-paths 44, recorder 47. Events: 25 stale routes (`restartRequired`; 9 of them after a Disconnect, 10 on fan-out), 2 refused Plays ("native worker is already attached"), 0 stops, 0 refused fresh Plays. At scale 20 (414 steps per template) there was 1 stop (the one in defect 6), 2 judged steps whose fresh Play was refused (`UnsupportedTopology`, one-mixer), a few refused Play edits (bypassed input, input off, `UnsupportedTopology`, second session) and no unlisted reason.
@@ -62,7 +62,7 @@ Time: the exact nightly filter (`cargo test --locked -p audiorouter-control --li
 ### Disagreements that remain (in `KNOWN_DISAGREEMENTS`, each fails the test when it stops being true)
 
 * Input in use, output in use, input access denied: Play learns it when Windows refuses the open; no portable check can know. Attended only.
-* Bypassed input with its device missing, off input with its device missing: Play refuses; Setup check is silent. The off-input message also says "no device or application is chosen for mic" although a device is chosen. WP3/WP4 own the Play rule (F9).
+* (Superseded after the merge, see below.) Off input with its device missing: Play refuses; Setup check is silent. The off-input message also says "no device or application is chosen for mic" although a device is chosen. WP3/WP4 own the Play rule (F9).
 * Bypassed output with its device missing: Play refuses with a shape message (F8).
 * Input unconnected with its device missing: Play refuses with `UnsupportedTopology` (F6).
 
@@ -113,13 +113,59 @@ Each was applied by a one-line edit, the suite run, and the file reverted with `
 ## What is not checked
 
 * The real worker and WASAPI: all device rows use fake endpoints. The fake capture is wall-clock paced, not driven by a frame clock, so drift and underrun behaviour are not covered (`drift_sim_tests` covers those).
-* The endpoint, duplex, cable, render-source and Network workers; only the multi-input worker with fan-out taps is driven.
+* The duplex, cable, render-source, loopback and Network workers. The multi-path and the endpoint worker are both driven (the endpoint worker through a `test-fakes` seam, see below).
 * Redo and a separate input-mute method do not exist; input mute is a Mute tool, a bypass/off, or the privacy mute, and those are what the sequences use.
 * Recorder file contents (the Recorder template checks that the route sounds right with a Recorder in it, not the file), plugins, surround, Application Capture, more than two sessions, and the UI's own sequencing (it detaches before Play).
 * Stale routes are not judged against a fresh Play (their sound is the old graph by design); a sequence leaves 3–57 % of its steps unjudged for that reason, most on the fan-out template. Only "silent when the saved session silences every input" is checked there.
-* The never-replays test has no mutation of its own; a queue that replays what it heard while silent has not been simulated.
 * Setup check findings are exercised through `dispatch`, but `docs/operations/api-reference.md` and the site catalogs do not list finding codes, so nothing there changed; `npm --prefix contracts run check:drift` passes.
 * `cargo clippy --manifest-path src-tauri/Cargo.toml` did not run: this worktree has no `ui/dist` (`frontendDist` missing), and `src-tauri` is untouched. `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check` is clean. Workspace clippy (`--all-targets --all-features -D warnings`) is clean; `cargo test -p audiorouter-cli -p audiorouter-transport` passes.
 * Sample-accurate silence: "silent at once" is checked on the next listened block, not on the exact frame.
 * The conversion Windows itself does for a shared-mode stream at 44.1/96/192 kHz is attended row 3.
 * Nothing was run in the built exe. `ui/` was not touched, so no UI format/lint run.
+
+## After the WP3 and WP5 merge (2026-12-27, branch `fix/cfgrev-wp6`, merge base `454ff49c0`)
+
+WP3 sends a plain capture-to-output chain to the endpoint worker, and WP5 changed the refusal words. This section supersedes the lines above where they differ.
+
+### What changed in the harness
+
+* **Endpoint-worker seam.** `WasapiEndpointWorker` has a `fake` field and `new_with_fakes`, all behind the cargo feature `test-fakes` (enabled only by `audiorouter-control`'s dev-dependency). Real-time code is unchanged without the feature: the product build has no new branch. In tests, `prepare_native_endpoint_worker` opens the fake capture and render instead of the WASAPI clients (no monitor), and the bridge pumps them through the same `pump_internal` it uses for real devices.
+* `Rig::attached()` says which worker plays; `listen` and the device table follow it. Direct routes now run on the endpoint worker, the others on the multi-path worker.
+* `KNOWN_REASONS` (7) and `KNOWN_DISAGREEMENTS` (6) use WP5's words. What is true now: off input with a missing device (wrong words, Setup check silent), bypassed output (F8) and unconnected input (F6) still refuse as a shape with Setup check silent (WP4c will change those), in use / access denied (attended only). A bypassed input with a missing device now agrees (`inputOff`). The second session's Play while a multi-path route plays still says "native endpoint worker limit reached or session is already attached" (jargon, WP5's text, listed in `KNOWN_REASONS`, not changed here).
+* The shrinker keeps the failure kind; the stop check uses a real Play of the saved session (`plays_as_saved`), not the oracle.
+
+### Defects found after the merge, by what a user would notice
+
+1. **A silent route that says it is running (live edit on the endpoint worker that needs the multi-path worker).** A fan-out playing on the multi-path worker: remove one output cable (restarts onto the endpoint worker, fine), add it back: the route reported `restartRequired` with "wired in a way AudioRouter cannot play yet" and stayed "running" while the pump failed with "no matching prepared graph". Fixed in `status.rs` (`republish_running_native_graph` asks for the restart when the shape needs the other worker; `restart_or_keep_multi_input_route` handles an endpoint route). Only a change of shape asks for it: an input or output turned off or bypassed keeps its worker (my first version restarted on those too, which the sequences caught). Test: `a_live_edit_that_changes_the_worker_kind_restarts_with_the_privacy_mute_in_place` (both directions, privacy on and off; with privacy on, nothing passes before the mute is lifted, and lifting it with a quiet feed plays only the quiet level). It fails without the fix.
+2. **The same silence when a restart is held** (the owner forbade opening devices, or a recording would be split). The older graph stayed on the endpoint worker under the older generation, and the pump refused it: a "running" route with no sound. The pump now serves the older graph while the stale marker is set (`native_workers.rs`). Tests: `a_held_restart_keeps_the_endpoint_route_sounding_and_silenceable` (also checks the privacy mute still silences it; it failed before the fix) and `the_input_gate_alone_silences_a_microphone_on_a_stale_endpoint_route`.
+3. **Raw "audio frame size was invalid"** for a 16/24-bit or 6/8-channel input, or an integer, mono or 33-channel output, on the endpoint worker. Now refused in words that name the card, in Play, in `nativeEndpoints.prepare` and in rebind (`endpoint_pair_refusal`). Test: `the_endpoint_worker_refuses_a_bad_format_in_words_naming_the_card`.
+4. **A cable feedback loop was no longer refused on a plain chain** (the endpoint branch skipped the check). Fixed; row "output to a cable whose capture is the input".
+5. Right level and both channels on the endpoint worker: mono device with stereo cards (0.5, 0.5), stereo with stereo cards (0.5, 0.3), and on the multi-path worker a stereo device with a mono mic card (0.4, 0.4) and a mono device with a mono card (0.5, 0.5). Test: `mono_and_stereo_devices_play_at_the_right_level_on_the_worker_each_route_gets`.
+
+Observed, not asserted: a chain whose mic card and output card are both mono is silent in this harness on the endpoint worker (frames flow, level zero). Not investigated (engine and bridge are not mine); not proven on a real card.
+
+Observed, not changed: with a Delay in the route, the privacy mute silences what is captured from then on, and what the Delay already held plays out within its delay (the engine documents this, finding F40). A long Delay therefore plays up to its length of earlier sound after the mute is pressed.
+
+### Mutations on the merged code (each applied, the suite run, the file reverted)
+
+| Mutation | Worker | Result |
+| --- | --- | --- |
+| M1 a parameter-only live edit keeps the old graph | multi-path (`replace_path_set` skipped) | **Caught**, 6 templates fail ("recorder step 0 SetGain: the live sound differs from a fresh Play: out 0.5/0.3 against 0.28/0.17") |
+| M1 the same | endpoint (`activate_native_graph_candidate_with_flags` skipped) | **Caught** (direct, fan-out: "step 0 SetMute: the route is still running but the attached worker cannot be pumped") |
+| M2b privacy never reaches the multi-path worker | multi-path | **Caught**, 5 failures |
+| M2b privacy never applied to the endpoint worker's gates | endpoint | **Caught**, 3 failures ("direct, privacy mute: 0.9000 came out while silenced") |
+| M2c the input gates are never applied | multi-path | **Caught**, 5 failures |
+| M2c the same | endpoint | **Survived the random sequences and the old stale test** (the engine zeroes a silenced input on a fresh graph, as the earlier M2 did on the multi-path worker). **Caught** by `the_input_gate_alone_silences_a_microphone_on_a_stale_endpoint_route` ("endpoint, input bypassed: 0.5000 came out after the microphone was silenced on a stale route") once the held restart gave the endpoint worker a stale route. |
+| M2e gates only ever add, never open | endpoint | **Caught** ("direct, input off: nothing came out after the microphone was let back in") |
+| M4a a format conversion swaps two channels | windows-audio | **Caught** (`widening_keeps_every_source_channel_in_place_and_silences_the_rest`). M4b and M4c were not rerun: the code they touch is unchanged by the merge and my seam. |
+| M5 the privacy latch stops clearing at staging (a tool can hold sound captured while muted) | multi-path | **Caught** by the never-replays test with a Delay route ("0.9000 came out after the microphone was let back in; the feed is 0.05: the loud sound heard while silent was replayed"). It **survived on a route without a Recorder** (the endpoint worker has its own staging) until the test also ran a Delay + Recorder route. The endpoint worker's own staging is not mutated: not done. |
+| M5b an input mute keeps its tools' tails | multi-path | **Survived**: the other layers (node off, gates) already silence it; a defence in depth, not a gap in the test. |
+| M5 the feed delay line ignores a privacy change | engine `feed_delay.rs` | **Survived**: no route in the harness has an aligned feed delay line. The engine's own tests cover it. |
+
+M2 (the gate lag, `sync_input_mutes`) and M3 (undo not republished) were **not rerun**: M3's target depends on how the undo plan reaches the shared commit path, and I did not find a one-line mutation of it in the time given; the sequences still require an applied undo per template and M1 shares that republish path. Say so in the report.
+
+### Still not checked
+
+* A mono mic with a mono output on the endpoint worker (silent in the harness), real WASAPI, wall-clock pacing, duplex, cable, render-source, loopback and Network workers.
+* The held restart on the multi-path worker was already covered; on the endpoint worker only the plain, no-recorder route was tried held (a held restart because of a recording uses the same branch).
+* Nothing was run in the built exe. `ui/` was not touched.
