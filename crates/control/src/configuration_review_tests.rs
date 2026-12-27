@@ -405,3 +405,134 @@ fn f23_a_generator_straight_into_a_narrower_tool_plays() {
     route.edges[1].matrix = vec![1.0, 1.0];
     plays("F23", route);
 }
+
+// --- WP5 reasons agree with the compiler (4c, part 1) -------------------------
+
+fn setup_findings(session: &Session) -> Vec<Value> {
+    let mut plane = ControlPlane::default();
+    plane
+        .insert_session(session.clone())
+        .expect("session saved");
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "system.checkSetup".into(),
+        params: Some(json!({ "sessionId": session.id })),
+    });
+    response.result.expect("Setup check answers")["findings"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[test]
+fn an_unfinished_path_beside_one_that_plays_is_a_note_in_the_answer_and_a_tip_in_setup_check() {
+    let mut route = session(
+        "skipped",
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("rec1", NodeKind::Recorder),
+            node("tone2", NodeKind::TestSignal),
+            node("dangling", NodeKind::Gain),
+        ],
+        vec![link("tone", "rec1"), link("tone2", "dangling")],
+    );
+    let response = plays("a path left out", route.clone());
+    let notes = response["notes"].as_array().expect("a note is given");
+    assert_eq!(notes.len(), 1, "{response}");
+    assert_eq!(notes[0]["code"], "skippedPath");
+    assert_eq!(notes[0]["severity"], "note");
+    assert_eq!(notes[0]["nodeIds"], json!(["dangling"]));
+    assert!(notes[0]["message"].as_str().unwrap().contains("left out"));
+    let findings = setup_findings(&route);
+    let tip = findings
+        .iter()
+        .find(|finding| finding["code"] == "skippedPath")
+        .unwrap_or_else(|| panic!("Setup check says nothing: {findings:?}"));
+    assert_eq!(tip["severity"], "tip");
+    assert_eq!(tip["nodeIds"], json!(["dangling"]));
+    // Connect it to an output of its own: nothing is left out, no note, no tip.
+    route.nodes.push(node("rec2", NodeKind::Recorder));
+    let mut edge = route.edges[0].clone();
+    edge.id = EntityId::new("connected");
+    edge.source_node = EntityId::new("dangling");
+    edge.destination_node = EntityId::new("rec2");
+    route.edges.push(edge);
+    let response = plays("the path connected", route.clone());
+    assert!(response.get("notes").is_none(), "{response}");
+    assert!(setup_findings(&route)
+        .iter()
+        .all(|finding| finding["code"] != "skippedPath"));
+}
+
+#[test]
+fn an_input_that_is_off_and_leads_nowhere_says_nothing() {
+    // Its path is left out, but there is nothing to tell: it would be silent anyway.
+    let mut route = session(
+        "off-dangling",
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("rec1", NodeKind::Recorder),
+            node("tone2", NodeKind::TestSignal),
+            node("dangling", NodeKind::Gain),
+        ],
+        vec![link("tone", "rec1"), link("tone2", "dangling")],
+    );
+    flag(&mut route, "tone2", false, false);
+    let response = plays("off input, dead end", route.clone());
+    assert!(response.get("notes").is_none(), "{response}");
+    assert!(setup_findings(&route).is_empty());
+}
+
+#[test]
+fn a_bypassed_input_plays_and_setup_check_does_not_blame_it() {
+    let mut route = session(
+        "bypassed",
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("rec1", NodeKind::Recorder),
+        ],
+        vec![link("tone", "rec1")],
+    );
+    flag(&mut route, "tone", true, true);
+    plays("a bypassed input", route.clone());
+    assert!(setup_findings(&route)
+        .iter()
+        .all(|finding| finding["code"] != "inputOff"));
+}
+
+#[test]
+fn only_the_caller_who_lists_the_sources_can_still_be_told_an_input_is_off() {
+    let mut route = session(
+        "listed",
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("tone2", NodeKind::TestSignal),
+            node("mix", NodeKind::Mixer),
+            node("rec1", NodeKind::Recorder),
+        ],
+        vec![
+            link("tone", "mix"),
+            link("tone2", "mix"),
+            link("mix", "rec1"),
+        ],
+    );
+    flag(&mut route, "tone", true, true);
+    let id = route.id.clone();
+    let mut plane = ControlPlane::default();
+    plane.insert_session(route).expect("session saved");
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "nativeMultiInputs.prepare".into(),
+        params: Some(json!({
+            "sessionId": id,
+            "sources": [{ "kind": "generated" }, { "kind": "generated" }],
+        })),
+    });
+    let _ = plane.detach_native_multi_input_worker();
+    let error = response.error.expect("a listed bypassed source is refused");
+    let reasons = error.data.as_ref().expect("data")["reasons"].clone();
+    assert_eq!(reasons[0]["code"], "inputOff", "{reasons}");
+    assert_eq!(reasons[0]["nodeIds"], json!(["tone"]));
+}

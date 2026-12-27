@@ -315,11 +315,9 @@ fn bypassed_devices_do_not_produce_format_or_missing_device_findings() {
     for node in &mut route.nodes {
         node.bypass = true;
     }
-    // Only the refusal Play gives for a bypassed input, no device finding.
-    assert_eq!(
-        codes(&check_setup(&[(&route, false)], &devices())),
-        ["inputOff"]
-    );
+    // Play plays a bypassed input as silence, so there is nothing to report
+    // (it used to say inputOff), and no device finding either.
+    assert!(check_setup(&[(&route, false)], &devices()).is_empty());
 }
 
 #[test]

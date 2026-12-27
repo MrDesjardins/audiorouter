@@ -924,7 +924,7 @@ impl ControlPlane {
                 return Err(error);
             }
         };
-        Ok(json!({
+        let mut answer = json!({
             "sessionId": session_id,
             "generation": generation,
             "state": "configured-stopped",
@@ -934,7 +934,11 @@ impl ControlPlane {
             "sourceNodeIds": prepared["sourceNodeIds"],
             "branchNodeIds": branch_node_ids,
             "renderEndpointIds": render_endpoint_ids,
-        }))
+        });
+        if let Some(notes) = prepared.get("notes") {
+            answer["notes"] = notes.clone();
+        }
+        Ok(answer)
     }
 
     #[cfg(not(windows))]

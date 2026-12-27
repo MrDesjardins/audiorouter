@@ -167,19 +167,24 @@ fn a_route_with_nowhere_to_play_names_the_card() {
 }
 
 #[test]
-fn an_unfinished_path_stops_the_rest_and_is_named() {
+fn when_every_path_is_unfinished_the_end_card_is_named_by_play_and_by_setup_check() {
+    // Mic to Gain, and an Output (here a Recorder) card that nothing reaches.
     let session = route(
         vec![
-            node("a", NodeKind::TestSignal),
+            node("tone", NodeKind::TestSignal),
+            node("gain", NodeKind::Gain),
             node("rec", NodeKind::Recorder),
-            node("b", NodeKind::TestSignal),
-            node("dangling", NodeKind::Gain),
         ],
-        &[("a", "rec"), ("b", "dangling")],
+        &[("tone", "gain")],
     );
-    let (_, data) = prepare(session);
+    let (_, data) = prepare(session.clone());
     assert_eq!(codes_of(&data), ["unfinishedPath"]);
-    assert_eq!(data["resourceIds"], json!(["dangling"]));
+    assert_eq!(data["resourceIds"], json!(["gain"]));
+    assert!(reasons_of(&data)[0]["message"]
+        .as_str()
+        .unwrap()
+        .contains("\"gain\""));
+    assert_eq!(setup_codes(&session), ["unfinishedPath"]);
 }
 
 #[test]
@@ -257,19 +262,6 @@ fn an_input_with_no_device_chosen_is_named_before_any_device_is_opened() {
     let (_, data) = prepare(session);
     assert_eq!(codes_of(&data), ["deviceNotChosen"]);
     assert_eq!(reasons_of(&data)[0]["nodeNames"], json!(["mic"]));
-    assert_eq!(data["resourceIds"], json!(["mic"]));
-}
-
-#[test]
-fn a_bypassed_input_is_named() {
-    let mut mic = node("mic", NodeKind::TestSignal);
-    mic.bypass = true;
-    let session = route(
-        vec![mic, node("rec", NodeKind::Recorder)],
-        &[("mic", "rec")],
-    );
-    let (_, data) = prepare(session);
-    assert!(codes_of(&data).contains(&"inputOff".to_owned()), "{data:?}");
     assert_eq!(data["resourceIds"], json!(["mic"]));
 }
 

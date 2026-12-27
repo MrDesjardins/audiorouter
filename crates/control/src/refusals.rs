@@ -96,7 +96,9 @@ fn named(session: &Session, id: &EntityId) -> String {
         .map_or_else(|| "a card".to_owned(), |node| format!("\"{}\"", node.name))
 }
 
-/// An input that is bypassed (or off) while the route needs it.
+/// An input that is bypassed (or off) where its caller lists the sources itself
+/// (`nativeMultiInputs.prepare`). Play by node plays such an input as silence
+/// instead, so Setup check never reports this one.
 pub(crate) fn input_off(session: &Session, id: &EntityId) -> RefusalReason {
     RefusalReason::new(
         RefusalCode::InputOff,
@@ -202,9 +204,6 @@ pub(crate) fn route_reasons(session: &Session) -> Vec<RefusalReason> {
         .iter()
         .filter(|node| audiorouter_engine::is_audio_source(node.kind) && wired(&node.id))
     {
-        if node.enabled && node.bypass {
-            reasons.push(input_off(session, &node.id));
-        }
         if node.enabled
             && !cable_route
             && matches!(

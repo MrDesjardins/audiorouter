@@ -580,7 +580,7 @@ fn output_reasons(
             unfinished
                 .into_iter()
                 .filter(|component| has_live_source(component))
-                .map(|component| named_ends(component)),
+                .map(named_ends),
         ));
     }
 }

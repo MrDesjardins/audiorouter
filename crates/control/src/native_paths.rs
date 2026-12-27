@@ -504,6 +504,15 @@ impl ControlPlane {
             )
         })?;
         let source_node_ids = compiled.input_node_ids().to_vec();
+        // The paths the compiler left out beside the ones that play, noted in the
+        // same words Setup check uses; named from the session the user saved.
+        let notes: Vec<serde_json::Value> = audiorouter_engine::refusal_reason::skipped_path_notes(
+            self.get_session(&session_id).unwrap_or(&session),
+            compiled.skipped_nodes(),
+        )
+        .iter()
+        .map(audiorouter_engine::refusal_reason::RefusalReason::to_json)
+        .collect();
         // A route written by node (Play) names every device it can open. A
         // root with none is silent by design, not an error (F9, F21): an
         // input that is off, and a root that is not a capture at all (an
@@ -860,7 +869,7 @@ impl ControlPlane {
         self.multi_input_application_sources = application_sources;
         self.register_multi_input_generators(&session_id);
         self.pending_endpoint_changes.clear();
-        Ok(json!({
+        let mut answer = json!({
             "sessionId": session_id,
             "generation": generation,
             "state": "configured-stopped",
@@ -876,7 +885,11 @@ impl ControlPlane {
                 .as_ref()
                 .ok_or(ControlError::Internal("attached native worker missing"))?
                 .output_node_ids(),
-        }))
+        });
+        if !notes.is_empty() {
+            answer["notes"] = json!(notes);
+        }
+        Ok(answer)
     }
 
     #[cfg(windows)]

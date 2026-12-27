@@ -27,6 +27,7 @@ export const REFUSAL_TEXT: Record<RefusalCode, { message: MessageKey; fix: Messa
   tooManyTools: { message: "refusals.tooManyTools.message", fix: "refusals.tooManyTools.fix" },
   tooManyChannels: { message: "refusals.tooManyChannels.message", fix: "refusals.tooManyChannels.fix" },
   cannotLineUp: { message: "refusals.cannotLineUp.message", fix: "refusals.cannotLineUp.fix" },
+  dryBesidePlugin: { message: "refusals.dryBesidePlugin.message", fix: "refusals.dryBesidePlugin.fix" },
   latencyTooLong: { message: "refusals.latencyTooLong.message", fix: "refusals.latencyTooLong.fix" },
   pluginNotChosen: { message: "refusals.pluginNotChosen.message", fix: "refusals.pluginNotChosen.fix" },
   pluginNotReady: { message: "refusals.pluginNotReady.message", fix: "refusals.pluginNotReady.fix" },
@@ -106,6 +107,10 @@ export function describeRefusal(
     limit,
     actual,
     extra: Math.max(actual - limit, 1),
+    // The cards a sentence is about decide its verbs ("leads" or "lead"). A reason that
+    // names a Mixer first and then its plugins counts the plugins.
+    plugins: formatList(names.slice(1)),
+    count: reason.code === "dryBesidePlugin" ? Math.max(names.length - 1, 1) : Math.max(names.length, 1),
   };
   const text = REFUSAL_TEXT[reason.code];
   return { message: tm(text.message, options), fix: tm(text.fix, options) };
