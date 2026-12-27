@@ -2820,6 +2820,7 @@ pub(crate) fn refusal_notes_schema() -> serde_json::Value {
 fn setup_finding_codes() -> Vec<&'static str> {
     let mut codes = vec![
         "outputFormat",
+        "inputFormat",
         "surroundDevice",
         "deviceMissing",
         "crossSessionLoop",

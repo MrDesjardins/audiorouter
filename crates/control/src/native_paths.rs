@@ -110,6 +110,49 @@ fn is_silent_stand_in(session: &Session, node: &audiorouter_domain::Node) -> boo
             .any(|edge| edge.enabled && edge.source_node == node.id)
 }
 
+/// The format checks Play makes before it opens a device pair for the
+/// endpoint worker, in the words the multi-path worker uses for the same
+/// device: which card cannot use which device, and why. Without it the bridge's
+/// own refusal ("audio frame size was invalid") reaches the user. A mono device
+/// behind a stereo card, or a stereo device behind a mono card, is widened and
+/// accepted, as on the multi-path worker.
+pub(crate) fn endpoint_pair_refusal(
+    capture_name: &str,
+    capture: &audiorouter_windows_audio::EndpointInfo,
+    node_channels: usize,
+    render_name: &str,
+    render: &audiorouter_windows_audio::EndpointInfo,
+) -> Result<(), ControlError> {
+    let channels = match (usize::from(capture.channels), node_channels) {
+        (1, 2) | (2, 1) => usize::from(capture.channels),
+        _ => node_channels,
+    };
+    if let Some(problem) = capture_format_problem(capture, channels) {
+        return Err(ControlError::InvalidRequest(format!(
+            "{capture_name} cannot use its device: {problem}"
+        )));
+    }
+    if render.direction != audiorouter_windows_audio::EndpointDirection::Render {
+        return Err(ControlError::InvalidRequest(format!(
+            "{render_name} cannot play to its device: it is an input, not an output; choose an output device"
+        )));
+    }
+    if !output_format_supported(
+        render.is_ieee_float32(),
+        render.channels,
+        render.sample_rate_hz,
+    ) {
+        return Err(ControlError::InvalidRequest(format!(
+            "{render_name} cannot play to its device: it is set to {} channel(s) at {} Hz{}. AudioRouter plays to float devices with 2 to {} channels at 8-192 kHz; choose another output, or change it in Windows Sound settings (Properties, Advanced).",
+            render.channels,
+            render.sample_rate_hz,
+            if render.is_ieee_float32() { "" } else { " (not float)" },
+            MAX_OUTPUT_DEVICE_CHANNELS
+        )));
+    }
+    Ok(())
+}
+
 /// How `prepare_native_path_worker` receives source bindings: in the
 /// compiled input order, or keyed by source node.
 #[cfg(windows)]
@@ -163,6 +206,10 @@ impl ControlPlane {
     pub(crate) fn active_endpoint_inventory(
         &self,
     ) -> Result<Vec<audiorouter_windows_audio::EndpointInfo>, ControlError> {
+        #[cfg(test)]
+        if let Some(fake) = &self.fake_devices {
+            return Ok(fake.active_endpoints());
+        }
         #[cfg(test)]
         if let Some(inventory) = &self.test_endpoint_inventory {
             return Ok(inventory.clone());
@@ -455,6 +502,16 @@ impl ControlPlane {
             ));
         }
         let mut session = self.native_paths_session(&session_id)?;
+        // The packets this route's sources hand the worker per pass fix how
+        // many quanta its plugin bridges hold in flight, from the first
+        // block and for the life of the route.
+        let packet_frames = match &bindings {
+            MultiInputBindings::Ordered(list) => crate::plugin_depth::route_packet_frames_of(*list),
+            MultiInputBindings::ByNode(map) => {
+                crate::plugin_depth::route_packet_frames_of(map.values())
+            }
+        };
+        self.set_route_packet_frames(&session_id, packet_frames);
         let plugin_stages = self.prepare_plugin_stages(
             &session,
             audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
@@ -695,7 +752,11 @@ impl ControlPlane {
                 "multi-input feeder preparation failed: {error:?}"
             ))
         })?;
-        if self.endpoint_monitor.is_none() {
+        #[cfg(test)]
+        let fake_devices = self.fake_devices.clone();
+        #[cfg(not(test))]
+        let fake_devices: Option<()> = None;
+        if self.endpoint_monitor.is_none() && fake_devices.is_none() {
             self.endpoint_monitor = Some(
                 audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?,
             );
@@ -721,6 +782,12 @@ impl ControlPlane {
                     ),
                 ),
                 NativeMultiInputSourceBinding::Physical(endpoint) => {
+                    // A test's fake device opens as a fed silence (no WASAPI).
+                    #[cfg(test)]
+                    if let Some(fake) = &fake_devices {
+                        capture_clients.push(fake.open_capture(&endpoint.id)?);
+                        continue;
+                    }
                     let monitor = self
                         .endpoint_monitor
                         .as_mut()
@@ -1059,6 +1126,8 @@ impl ControlPlane {
             .remove(bus_id)
             .ok_or(ControlError::Internal("native binding missing"))?;
         self.deactivate_virtual_bridge(bus_id);
+        // A cable's blocks are the driver's period; one pass reads one block.
+        self.set_route_packet_frames(&session_id, u32::from(binding.frames_per_quantum()));
         let worker = audiorouter_windows_audio::NativeBridgeInputWorker::from_render_source_binding(
             binding, render, bridge,
         );
@@ -1093,6 +1162,16 @@ impl ControlPlane {
                 "native endpoint worker limit reached or session is already attached".into(),
             ));
         }
+        // A caller that knows the cards (Play) has already named them; the
+        // endpoint methods name the devices' roles.
+        endpoint_pair_refusal("the input", capture, 2, "the output", render)?;
+        // The capture device's period is the packet this route's plugin
+        // bridges are lined up by, from the first block and for the life of
+        // the route (see `plugin_depth`).
+        let packet_frames =
+            crate::plugin_depth::packet_frames_from_period_100ns(capture.default_period_100ns)
+                .unwrap_or(crate::plugin_depth::FALLBACK_PACKET_FRAMES);
+        self.set_route_packet_frames(&session_id, packet_frames);
         let bridge =
             audiorouter_windows_audio::WasapiSchedulerBridge::new_for_endpoints_at_graph_rate(
                 2,
@@ -1103,6 +1182,17 @@ impl ControlPlane {
                 audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
             )
             .map_err(audio_control_error)?;
+        // Tests with fake devices open a fake microphone and speaker in place
+        // of the two WASAPI clients; the bridge above is the real one.
+        #[cfg(test)]
+        if let Some(fake) = self.fake_devices.clone() {
+            let microphone = fake.open_silent_capture(&capture.id)?;
+            let speaker = fake.open_render(&render.id)?;
+            let worker = audiorouter_windows_audio::WasapiEndpointWorker::new_with_fakes(
+                microphone, speaker, bridge,
+            );
+            return self.attach_native_endpoint_worker(session_id, worker);
+        }
         if self.endpoint_monitor.is_none() {
             self.endpoint_monitor = Some(
                 audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?,

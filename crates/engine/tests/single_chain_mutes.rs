@@ -446,3 +446,30 @@ fn a_muted_mixed_in_tone_reports_silence_and_not_the_microphone() {
         tone.peak_abs
     );
 }
+
+/// Configuration review, WP6: the privacy mute reached only the block entering
+/// the graph, so a Delay went on playing the microphone it had already heard.
+#[test]
+fn the_privacy_mute_silences_what_a_delay_already_holds() {
+    let session = session(
+        "delay",
+        vec![
+            node("mic", NodeKind::PhysicalInput, json!({})),
+            node("delay", NodeKind::Delay, json!({ "delayMs": 200.0 })),
+            node("out", NodeKind::PhysicalOutput, json!({})),
+        ],
+        &[("mic", "delay"), ("delay", "out")],
+    );
+    let processor = RuntimeProcessor::default();
+    processor.publish(compile(&session, 1));
+    let loudest = |blocks: usize| {
+        (0..blocks)
+            .map(|_| peak(&block(&processor, CAPTURE_LEVEL)))
+            .fold(0.0_f32, f32::max)
+    };
+    assert!(loudest(200) > 0.4, "the delay plays before the mute");
+    processor.set_privacy_muted(true);
+    assert_eq!(loudest(200), 0.0, "the delay kept playing after the mute");
+    processor.set_privacy_muted(false);
+    assert!(loudest(200) > 0.4, "the route plays again");
+}

@@ -294,6 +294,8 @@ impl ControlPlane {
             test_cable_route: None,
             #[cfg(test)]
             test_cable_latch: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            fake_devices: None,
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
@@ -321,6 +323,7 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
+            plugin_route_packet_frames: HashMap::new(),
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),

@@ -967,11 +967,13 @@ fn supervised_bus_worker_loop_keeps_repeated_quanta_bounded() {
         scheduler
             .try_submit_inputs(generation, identity, &[&main, &sidechain])
             .expect("submit repeated bounded quantum");
-        for _ in 0..500 {
-            if scheduler.output_ready() != 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(1));
+        // Wake the loop as the callback does, and wait for its answer without
+        // a timer: `sleep(1 ms)` waits a whole Windows tick (15.6 ms at the
+        // default resolution), which made this test take four minutes.
+        loop_owner.wake();
+        let waiting = Instant::now();
+        while scheduler.output_ready() == 0 && waiting.elapsed() < Duration::from_millis(500) {
+            std::thread::yield_now();
         }
         maximum_elapsed = maximum_elapsed.max(started.elapsed());
         let mut output = audiorouter_engine::AudioBlock::new(2, 4).unwrap();

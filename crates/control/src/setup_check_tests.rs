@@ -18,6 +18,7 @@ fn device(id: &str, render: bool, channels: u16, cable: Option<&str>) -> DeviceF
         sample_rate_hz: 48_000,
         channels,
         is_float32: true,
+        bits_per_sample: 32,
         channel_mask: if channels == 8 { MASK_7_1 } else { 0x3 },
         cable_key: cable.map(Into::into),
     }

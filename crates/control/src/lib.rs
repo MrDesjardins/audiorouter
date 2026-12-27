@@ -71,9 +71,15 @@ mod configuration_review_tests;
 mod contract_cases;
 #[cfg(test)]
 mod contract_tests;
+#[cfg(test)]
+mod device_table_tests;
 mod dispatch_methods;
 #[cfg(test)]
+mod edit_sequence_tests;
+#[cfg(test)]
 mod edit_soak_tests;
+#[cfg(test)]
+mod fake_devices;
 mod graph;
 mod input_silence;
 mod mcp_verification;
@@ -86,6 +92,7 @@ mod native_workers;
 mod network;
 mod network_paths;
 mod persistence;
+mod plugin_depth;
 mod plugins;
 #[cfg(test)]
 mod recorder_play_tests;
@@ -572,6 +579,11 @@ pub struct ControlPlane {
     /// Named tool presets when there is no database.
     tool_presets: Vec<Value>,
     plugin_inventories: HashMap<String, Value>,
+    /// Frames per pass (at 48 kHz) of the source packets of each session's
+    /// prepared route, which fix its plugin bridges' pipeline depth. Set when
+    /// the worker is prepared, read by every plugin start of the route, cleared
+    /// when the worker detaches (see `plugin_depth`).
+    plugin_route_packet_frames: HashMap<EntityId, u32>,
     /// Live plugin runtime bridges by (session, node), for state capture and
     /// the native editor. Weak: a bridge lives only as long as its graph.
     plugin_bridges: std::sync::Mutex<
@@ -619,6 +631,10 @@ pub struct ControlPlane {
     test_cable_route: Option<(EntityId, EntityId)>,
     #[cfg(test)]
     test_cable_latch: std::sync::atomic::AtomicBool,
+    /// Test only: fake audio devices, so Play, prepare and Setup check run
+    /// through `dispatch` without opening Windows endpoints.
+    #[cfg(test)]
+    fake_devices: Option<std::sync::Arc<fake_devices::FakeDevices>>,
     startup_enabled: bool,
     /// The user's persisted consent for the desktop app to open audio
     /// devices on Play (see `ClientGrant::accepts_device_consent`).
@@ -800,6 +816,8 @@ impl ControlPlane {
             test_cable_route: None,
             #[cfg(test)]
             test_cable_latch: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            fake_devices: None,
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
@@ -827,6 +845,7 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
+            plugin_route_packet_frames: HashMap::new(),
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),

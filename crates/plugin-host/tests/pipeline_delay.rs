@@ -489,3 +489,169 @@ fn measure_three_plugins_in_series() {
         });
     }
 }
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetCurrentThread() -> isize;
+    fn QueryThreadCycleTime(thread: isize, cycles: *mut u64) -> i32;
+}
+
+fn thread_cycles() -> u64 {
+    let mut cycles = 0_u64;
+    // SAFETY: the pseudo handle of the calling thread and a valid out pointer.
+    unsafe { QueryThreadCycleTime(GetCurrentThread(), &mut cycles) };
+    cycles
+}
+
+/// The wake, at the priorities the product runs its threads at: the caller
+/// is registered as Pro Audio with the timer at 1 ms (as the audio service
+/// thread is), the bridge thread as Pro Audio too, either at the same rank
+/// or below the caller. Calls come in 10 ms packets (passes of 4, 4, 4, 3
+/// back to back, depth 4) and paced one quantum at a time (depth 1). Each
+/// call's wall time is printed next to the CPU cycles the caller's thread
+/// itself spent: a long call with few cycles was preempted, a long call with
+/// many was slow by itself. The variants are interleaved over rounds so that
+/// load on the machine hits all of them. `AUDIOROUTER_MEASURE_LOAD=1` adds
+/// one spinning ordinary thread per core.
+#[test]
+fn measure_the_wake_at_product_priorities() {
+    if !measuring() {
+        return;
+    }
+    let loaded = std::env::var_os("AUDIOROUTER_MEASURE_LOAD").is_some();
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        if loaded {
+            for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+                scope.spawn(|| {
+                    while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                        std::hint::spin_loop();
+                    }
+                });
+            }
+        }
+        let variants = [
+            ("no wake", Some(false), false),
+            ("wake, bridge at the audio rank", Some(true), false),
+            ("wake, bridge below the audio thread", Some(true), true),
+            ("the product rule (wake at depth 1 only), below", None, true),
+        ];
+        let patterns: [(&str, &[usize], u32); 2] = [
+            ("10 ms packets, depth 4", &[4, 4, 4, 3], 4),
+            ("paced, depth 1", &[1], 1),
+        ];
+        for (pattern_name, passes, depth) in patterns {
+            let mut results: Vec<(Vec<u64>, Vec<u64>)> =
+                variants.iter().map(|_| Default::default()).collect();
+            for _round in 0..2 {
+                for (index, (_, wake, below)) in variants.iter().enumerate() {
+                    audiorouter_plugin_host::set_measurement_scheduling(*wake, *below);
+                    with_timer(Some(1), || {
+                        let bridge = new_bridge_fixed(depth);
+                        std::thread::sleep(Duration::from_millis(50));
+                        let (walls, cycles) = std::thread::scope(|inner| {
+                            inner
+                                .spawn(|| {
+                                    let _scheduling =
+                                        audiorouter_plugin_host::ProAudioThread::enter();
+                                    let mut block = AudioBlock::new(1, QUANTUM).unwrap();
+                                    let (mut walls, mut cycles) = (Vec::new(), Vec::new());
+                                    let start = Instant::now();
+                                    let mut call = 0_usize;
+                                    for pass in passes.iter().copied().cycle() {
+                                        let due =
+                                            start + Duration::from_micros(call as u64 * 2_667);
+                                        while Instant::now() < due {
+                                            std::hint::spin_loop();
+                                        }
+                                        for _ in 0..pass {
+                                            block
+                                                .channel_mut(0)
+                                                .unwrap()
+                                                .fill(tag(call % 4000 + 1));
+                                            let (wall, before) = (Instant::now(), thread_cycles());
+                                            bridge.process(&mut block);
+                                            cycles.push(thread_cycles() - before);
+                                            walls.push(wall.elapsed().as_nanos() as u64);
+                                            call += 1;
+                                        }
+                                        if call >= 1_500 {
+                                            break;
+                                        }
+                                    }
+                                    (walls, cycles)
+                                })
+                                .join()
+                                .unwrap()
+                        });
+                        results[index].0.extend(walls);
+                        results[index].1.extend(cycles);
+                    });
+                }
+            }
+            // Cycles per nanosecond, from a calibration spin.
+            let (c0, t0) = (thread_cycles(), Instant::now());
+            while t0.elapsed() < Duration::from_millis(30) {
+                std::hint::spin_loop();
+            }
+            let per_ns = (thread_cycles() - c0) as f64 / t0.elapsed().as_nanos() as f64;
+            for ((name, _, _), (walls, cycles)) in variants.iter().zip(&results) {
+                let mut sorted = walls.clone();
+                sorted.sort_unstable();
+                let at = |p: f64| sorted[((sorted.len() - 1) as f64 * p) as usize];
+                let long = walls.iter().filter(|w| **w > 100_000).count();
+                let preempted = walls
+                    .iter()
+                    .zip(cycles)
+                    .filter(|(wall, cycles)| {
+                        **wall > 100_000 && (**cycles as f64 / per_ns) < **wall as f64 * 0.5
+                    })
+                    .count();
+                println!(
+                    "WAKE load {loaded}, {pattern_name}, {name}: {} calls, median {} ns, p99 {}, p99.9 {}, max {}, over 100 us: {long} (preempted: {preempted}), over 500 us: {}",
+                    walls.len(),
+                    at(0.5),
+                    at(0.99),
+                    at(0.999),
+                    sorted[sorted.len() - 1],
+                    walls.iter().filter(|w| **w > 500_000).count()
+                );
+            }
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        audiorouter_plugin_host::set_measurement_scheduling(None, true);
+    });
+}
+
+fn new_bridge_fixed(depth: u32) -> std::sync::Arc<PluginRuntimeBridge> {
+    let identity = PluginIdentity {
+        path: PathBuf::from("fixture.vst3"),
+        binary_path: PathBuf::from("fixture.vst3"),
+        format: PluginFormat::Vst3,
+        architecture: PeArchitecture::X64,
+        file_bytes: 1,
+        sha256: "0".repeat(64),
+        metadata: Default::default(),
+    };
+    let worker_path = std::env::var_os("CARGO_BIN_EXE_audiorouter_plugin_worker")
+        .or_else(|| std::env::var_os("CARGO_BIN_EXE_audiorouter-plugin-worker"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::current_exe()
+                .unwrap()
+                .parent()
+                .and_then(|deps| deps.parent())
+                .unwrap()
+                .join("audiorouter-plugin-worker.exe")
+        });
+    let worker =
+        SupervisedWorkerProcess::spawn(worker_path, &identity, 1, Instant::now()).expect("worker");
+    PluginRuntimeBridge::start_with_pipeline(
+        worker,
+        1,
+        QUANTUM,
+        SLOTS,
+        audiorouter_plugin_host::PipelineDepth::Fixed(depth),
+    )
+    .expect("bridge")
+}

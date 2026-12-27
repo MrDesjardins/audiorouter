@@ -30,6 +30,8 @@ pub use packet_codec::{decode_interleaved_float32, encode_interleaved_float32};
 mod drift;
 #[cfg(all(test, windows))]
 mod drift_sim_tests;
+#[cfg(test)]
+mod format_table_tests;
 #[cfg(windows)]
 mod midi_input;
 #[cfg(windows)]
@@ -1662,6 +1664,7 @@ pub struct NativeBridgeCaptureSinkBinding {
 pub struct NativeBridgeRenderSourceBinding {
     bus_id: audiorouter_domain::EntityId,
     generation: u64,
+    frames_per_quantum: u16,
     controller: NativeBridgeController,
     last_heartbeat: std::time::Instant,
     heartbeat_interval: std::time::Duration,
@@ -1679,12 +1682,14 @@ impl NativeBridgeRenderSourceBinding {
         }
         let bus_id = audiorouter_domain::EntityId::new(hello.bus_id.clone());
         let generation = hello.generation;
+        let frames_per_quantum = hello.frames_per_quantum;
         let heartbeat_interval =
             std::time::Duration::from_millis(u64::from(hello.lease_ms / 2).max(1));
         let controller = NativeBridgeController::create(device_path, mapping_path, hello)?;
         Ok(Self {
             bus_id,
             generation,
+            frames_per_quantum,
             controller,
             last_heartbeat: std::time::Instant::now(),
             heartbeat_interval,
@@ -1693,6 +1698,12 @@ impl NativeBridgeRenderSourceBinding {
 
     pub fn bus_id(&self) -> &audiorouter_domain::EntityId {
         &self.bus_id
+    }
+
+    /// Frames of one block read from this lease: what a worker pass gets from
+    /// the bridge at a time.
+    pub fn frames_per_quantum(&self) -> u16 {
+        self.frames_per_quantum
     }
 
     pub fn generation(&self) -> u64 {
@@ -3246,6 +3257,36 @@ pub struct WasapiEndpointWorker {
     bridge: WasapiSchedulerBridge,
     running: bool,
     telemetry: WasapiEndpointWorkerTelemetry,
+    /// A fake microphone and a fake speaker in place of the two WASAPI clients,
+    /// so the control plane's endpoint-worker path can be driven without a
+    /// sound card. Compiled only with the `test-fakes` feature (the control
+    /// crate's tests); the product has neither the field nor the branches.
+    #[cfg(feature = "test-fakes")]
+    fake: Option<FakeEndpointIo>,
+}
+
+/// What a fake speaker is given: the bytes of one submitted packet.
+#[cfg(feature = "test-fakes")]
+#[doc(hidden)]
+pub trait FakeRender: Send + Sync {
+    fn submit(&self, source: &[u8], bytes_per_frame: usize);
+}
+
+#[cfg(feature = "test-fakes")]
+struct FakeEndpointIo {
+    capture: SilentCapture,
+    render: FakeRenderSink,
+}
+
+#[cfg(feature = "test-fakes")]
+struct FakeRenderSink(Arc<dyn FakeRender>);
+
+#[cfg(feature = "test-fakes")]
+impl RenderSink for FakeRenderSink {
+    fn submit_bytes(&self, source: &[u8], bytes_per_frame: usize) -> Result<u32, AudioError> {
+        self.0.submit(source, bytes_per_frame);
+        Ok(u32::try_from(source.len() / bytes_per_frame.max(1)).unwrap_or(u32::MAX))
+    }
 }
 
 /// Bounded control-thread lifecycle counters for one endpoint worker. These
@@ -3379,6 +3420,31 @@ impl WasapiEndpointWorker {
             bridge,
             running: false,
             telemetry: WasapiEndpointWorkerTelemetry::default(),
+            #[cfg(feature = "test-fakes")]
+            fake: None,
+        }
+    }
+
+    /// A worker over a fake microphone and speaker (test builds of the control
+    /// crate only). The bridge is the real one, built from the real endpoint
+    /// descriptions, so its format checks and conversions run unchanged.
+    #[cfg(feature = "test-fakes")]
+    #[doc(hidden)]
+    pub fn new_with_fakes(
+        capture: SilentCapture,
+        render: Arc<dyn FakeRender>,
+        bridge: WasapiSchedulerBridge,
+    ) -> Self {
+        Self {
+            capture: None,
+            render: None,
+            bridge,
+            running: false,
+            telemetry: WasapiEndpointWorkerTelemetry::default(),
+            fake: Some(FakeEndpointIo {
+                capture,
+                render: FakeRenderSink(render),
+            }),
         }
     }
 
@@ -3407,6 +3473,10 @@ impl WasapiEndpointWorker {
     /// as invalid even when its opaque ID is unchanged: callers must stop and
     /// deliberately rebind after validating the new format.
     pub fn bindings_affected_by(&self, changes: &[EndpointChange]) -> bool {
+        #[cfg(feature = "test-fakes")]
+        if self.fake.is_some() {
+            return false;
+        }
         let Some(capture) = self.capture.as_ref() else {
             return true;
         };
@@ -3421,6 +3491,12 @@ impl WasapiEndpointWorker {
     pub fn start(&mut self) -> Result<(), AudioError> {
         self.telemetry.start_attempts = self.telemetry.start_attempts.saturating_add(1);
         if self.running {
+            return Ok(());
+        }
+        #[cfg(feature = "test-fakes")]
+        if self.fake.is_some() {
+            self.running = true;
+            self.telemetry.successful_starts = self.telemetry.successful_starts.saturating_add(1);
             return Ok(());
         }
         let capture = self
@@ -3450,6 +3526,15 @@ impl WasapiEndpointWorker {
             return result;
         }
         self.running = false;
+        #[cfg(feature = "test-fakes")]
+        if self.fake.is_some() {
+            let result = self.bridge.reset_stream().map(|_| ());
+            if result.is_ok() {
+                self.telemetry.successful_stops = self.telemetry.successful_stops.saturating_add(1);
+                self.telemetry.reset_successes = self.telemetry.reset_successes.saturating_add(1);
+            }
+            return result;
+        }
         let capture = self
             .capture
             .as_mut()
@@ -3518,6 +3603,12 @@ impl WasapiEndpointWorker {
         if !self.running {
             return Err(AudioError::ProcessingStateUnavailable);
         }
+        #[cfg(feature = "test-fakes")]
+        if let Some(fake) = &self.fake {
+            return self
+                .bridge
+                .pump_internal(&fake.capture, &fake.render, None, None);
+        }
         let capture = self
             .capture
             .as_ref()
@@ -3551,6 +3642,12 @@ impl WasapiEndpointWorker {
             return Err(AudioError::ProcessingStateUnavailable);
         }
         bounded_pump(max_packets, true, || {
+            #[cfg(feature = "test-fakes")]
+            if let Some(fake) = &self.fake {
+                return self
+                    .bridge
+                    .pump_internal(&fake.capture, &fake.render, Some(tap), None);
+            }
             let capture = self
                 .capture
                 .as_ref()
@@ -3573,6 +3670,18 @@ impl WasapiEndpointWorker {
     ) -> Result<WasapiSchedulerPump, AudioError> {
         if !self.running {
             return Err(AudioError::ProcessingStateUnavailable);
+        }
+        #[cfg(feature = "test-fakes")]
+        if let Some(fake) = &self.fake {
+            let anchor = DeadlineSchedule {
+                timeline_frame: self.bridge.timeline_frame,
+                first_deadline,
+                quantum_duration,
+                quantum_frames: self.bridge.quantum_frames,
+            };
+            return self
+                .bridge
+                .pump_internal(&fake.capture, &fake.render, Some(tap), Some(anchor));
         }
         let capture = self
             .capture
@@ -7553,8 +7662,44 @@ pub struct SilentCapture {
     /// Zero for the real stand-in; a test sets a constant level to hear what
     /// a running graph does with an input (see `constant_level`).
     level: f32,
+    /// A test feed whose left and right levels can change while the route
+    /// plays (see `with_feed`). `None` in the product.
+    feed: Option<Arc<CaptureFeed>>,
     started: std::sync::OnceLock<std::time::Instant>,
     delivered_frames: std::sync::atomic::AtomicU64,
+}
+
+/// What a fake microphone delivers: one level per channel pair, changeable
+/// while the route plays, so a test can tell a channel swap from a straight
+/// copy and can send a marker while an input is muted. Never used by the
+/// product.
+#[doc(hidden)]
+#[derive(Debug, Default)]
+pub struct CaptureFeed {
+    left: std::sync::atomic::AtomicU32,
+    right: std::sync::atomic::AtomicU32,
+}
+
+impl CaptureFeed {
+    pub fn new(left: f32, right: f32) -> Arc<Self> {
+        let feed = Self::default();
+        feed.set(left, right);
+        Arc::new(feed)
+    }
+
+    pub fn set(&self, left: f32, right: f32) {
+        self.left
+            .store(left.to_bits(), std::sync::atomic::Ordering::Relaxed);
+        self.right
+            .store(right.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn levels(&self) -> (f32, f32) {
+        (
+            f32::from_bits(self.left.load(std::sync::atomic::Ordering::Relaxed)),
+            f32::from_bits(self.right.load(std::sync::atomic::Ordering::Relaxed)),
+        )
+    }
 }
 
 /// After a stall, pacing catches up by at most this much audio (100 ms), then
@@ -7566,8 +7711,20 @@ impl SilentCapture {
         Self {
             frames_per_packet: frames_per_packet.clamp(1, 4_096),
             level: 0.0,
+            feed: None,
             started: std::sync::OnceLock::new(),
             delivered_frames: std::sync::atomic::AtomicU64::new(0),
+        }
+    }
+
+    /// A stand-in whose channel 0 carries the feed's left level, channel 1 its
+    /// right level and any further channel silence. For tests of a running
+    /// worker with no device; never used by the product.
+    #[doc(hidden)]
+    pub fn with_feed(frames_per_packet: usize, feed: Arc<CaptureFeed>) -> Self {
+        Self {
+            feed: Some(feed),
+            ..Self::new(frames_per_packet)
         }
     }
 
@@ -7597,7 +7754,10 @@ impl SilentCapture {
 impl Clone for SilentCapture {
     /// A clone restarts pacing, like reopening a capture stream.
     fn clone(&self) -> Self {
-        Self::constant_level(self.frames_per_packet, self.level)
+        Self {
+            feed: self.feed.clone(),
+            ..Self::constant_level(self.frames_per_packet, self.level)
+        }
     }
 }
 
@@ -7631,7 +7791,20 @@ impl AudioCaptureSource for SilentCapture {
             std::sync::atomic::Ordering::Relaxed,
         );
         let bytes = frames * bytes_per_frame;
-        let flags = if self.level == 0.0 {
+        let flags = if let Some(feed) = &self.feed {
+            let (left, right) = feed.levels();
+            for frame in destination[..bytes].chunks_exact_mut(bytes_per_frame) {
+                for (channel, sample) in frame.chunks_exact_mut(4).enumerate() {
+                    let level = match channel {
+                        0 => left,
+                        1 => right,
+                        _ => 0.0,
+                    };
+                    sample.copy_from_slice(&level.to_le_bytes());
+                }
+            }
+            0
+        } else if self.level == 0.0 {
             destination[..bytes].fill(0);
             0x2 // AUDCLNT_BUFFERFLAGS_SILENT
         } else {

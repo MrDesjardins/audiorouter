@@ -331,7 +331,9 @@ mod tests {
                 4,
             )
             .unwrap();
-            worker.set_shutdown_deadline(Instant::now() + Duration::from_millis(50));
+            // Far below the 2 s the test waits, and long enough for a busy PC
+            // to start the storage thread first.
+            worker.set_shutdown_deadline(Instant::now() + Duration::from_millis(500));
             let outcome = worker.finalize(0);
             drop(worker);
             answer.send(outcome).unwrap();
