@@ -677,7 +677,7 @@ async function expectNoDeviceOnCard(page: Page, cardName: string) {
   await expect(page.locator(".node-issue-tag")).toHaveText("! Cannot play");
 }
 
-test("an unsaved Test Signal route can be auditioned without changing the saved revision", async ({ page }) => {
+test("an unsaved Test Signal route asks to be saved, and plays its tone once it is", async ({ page }) => {
   await page.goto("/route-harness.html");
   for (const name of ["Test Signal", "Output device"]) {
     await page.getByRole("tab", { name: "Tools" }).click();
@@ -699,17 +699,21 @@ test("an unsaved Test Signal route can be auditioned without changing the saved 
       .evaluate((button) => button.scrollWidth <= button.clientWidth && button.clientHeight < 48);
     expect(fits, name).toBe(true);
   }
+  // The backend plays an unsaved Test Signal route only after it is saved,
+  // and says so; Play tone does not start anything meanwhile.
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
-  await expectNoDeviceOnCard(page, "Output device 1");
+  await expect(page.locator(".global-action-message")).toContainText(
+    "This route can only play once it is saved. Save the route, then press Play.",
+  );
+  await page.getByTestId("rf__node-physicalOutput-1").click();
   await chooseCardDevice(page, "Output device endpoint", "render-preview");
+  await page.locator(".topbar").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".topbar").getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Play tone", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText(/Test Signal 1 playing/);
-  await page.getByRole("tab", { name: "Session" }).click();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Stop tone", exact: true }).click();
   await expect(page.locator(".global-action-message")).toContainText("Test Signal 1 stopped.");
   await expect(page.locator(".audio-run-state")).toContainText("Audio running");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
 });
 
 test("Test Signal lifecycle refreshes preserve the committed route and explain missing audio setup", async ({
@@ -802,6 +806,9 @@ test("top Play runs the canvas route without starting the Test Signal tone", asy
   await sidebar.getByRole("button", { name: "Add connection", exact: true }).click();
   await page.getByTestId("rf__node-physicalOutput-1").click();
   await chooseCardDevice(page, "Output device endpoint", "render-preview");
+  // An unsaved Test Signal route plays from its saved copy.
+  await page.locator(".topbar").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".topbar").getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.locator(".topbar").getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator(".audio-run-state")).toContainText("Audio running");
   await expect(page.locator(".react-flow__edges .flow-edge-active")).toHaveCount(0);
