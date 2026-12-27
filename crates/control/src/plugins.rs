@@ -660,6 +660,7 @@ fn start_sidechain_bridge(
     request: &PluginStageRequest,
     identity: &audiorouter_plugin_host::PluginIdentity,
     sample_rate_hz: u32,
+    packet_frames: u32,
 ) -> Result<Arc<audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge>, ControlError> {
     let not_ready = |message: String| ControlError::NodeNotReady {
         node_id: node.id.as_str().into(),
@@ -754,11 +755,16 @@ fn start_sidechain_bridge(
     }
     // This scheduler is private to this bridge and never reused on graph
     // replacement. Its local epoch cannot publish into another bridge.
-    audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge::spawn_with_parameters(
+    // The same depth as the route's ordinary plugins (see `plugin_depth`): the
+    // key and the main input stay lined up when the device hands over a 10 ms
+    // packet, and the stage is not silent for most of each packet.
+    let depth = crate::plugin_depth::depth_for_packet_frames(packet_frames);
+    audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge::spawn_with_pipeline(
         worker,
         RuntimeGeneration::new(1),
         audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
-        8,
+        crate::plugin_depth::slots_for_depth(depth),
+        depth as usize,
         request.parameters.clone(),
     )
     .map_err(|error| not_ready(format!("bridge startup failed: {error:?}")))
@@ -848,7 +854,13 @@ pub(crate) fn start_plugin_bridges(
         {
             #[cfg(windows)]
             {
-                let bridge = start_sidechain_bridge(node, &request, &verified, sample_rate_hz)?;
+                let bridge = start_sidechain_bridge(
+                    node,
+                    &request,
+                    &verified,
+                    sample_rate_hz,
+                    packet_frames,
+                )?;
                 // The same protected-microphone policy as an ordinary plugin:
                 // an unlicensed effect must not pass the dry voice through.
                 bridge.set_silence_if_unchanged(plugin_silences_unchanged_audio(
