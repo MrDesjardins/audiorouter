@@ -242,12 +242,12 @@ fn run(set: &CompiledPathSet, quanta: usize) -> Vec<AudioBlock> {
 fn assert_copies_in_step(set: &CompiledPathSet, depth: usize, with_mic: bool) {
     let quanta = depth + 12;
     let out = run(set, quanta);
-    for quantum in (depth + 2)..quanta {
+    for (quantum, block) in out.iter().enumerate().skip(depth + 2) {
         let wanted = quantum - depth;
         let source = source_block("s", wanted);
         let mic = source_block("t", quantum);
         for channel in 0..2 {
-            let got = out[quantum].channel(channel).unwrap();
+            let got = block.channel(channel).unwrap();
             let s = source.channel(channel).unwrap();
             let t = mic.channel(channel).unwrap();
             for frame in 0..FRAMES {
