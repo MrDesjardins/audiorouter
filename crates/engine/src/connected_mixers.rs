@@ -493,9 +493,6 @@ pub(super) fn compile(
                                 graph.input_output_branches[index].channels
                             }
                             OutputBranchSource::Chain(chain) => graph.output_chains[chain].channels,
-                            // A feed from the mixed signal is not a branch the
-                            // planner knows; it never gets a plan.
-                            OutputBranchSource::Mixed => return Err(unsupported()),
                         };
                         crate::feed_delay::FeedDelay::new(edge.id.clone(), channels, plan).map(Some)
                     })
