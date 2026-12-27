@@ -15,7 +15,7 @@
 //! (DSP-05, Q3): the user asked for that delay. An off or bypassed tool adds
 //! nothing either (Q4).
 use audiorouter_domain::{Edge, EntityId, Node, NodeKind, Session};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::{GraphCompileError, INTERNAL_SAMPLE_RATE_HZ, MAX_EXTRA_COMPENSATION_MS};
 
@@ -149,65 +149,126 @@ type Arrival = BTreeMap<String, i64>;
 /// When one delay per feed cannot give every class one arrival at a
 /// convergence (two sources early on one feed and late on the other), the
 /// sources involved are merged into one class and the plan is made again.
-/// Every Mixer where members of that class meet then aligns them too, which is
-/// what makes the earlier arrivals agree. Each merge shrinks the number of
-/// classes, so planning ends, and the result does not depend on any order.
+/// The merge holds only where it is needed: at the convergence that
+/// conflicted and at the convergences between those sources and it (its
+/// scope). A merge is never global, so a conflict in one corner of a route
+/// does not delay feeds elsewhere that merely carry the same microphone. The
+/// planner meets nodes and feeds in the order of their IDs, so the plan does
+/// not depend on the order a session lists them in. Each merge ties at least
+/// one more pair of sources somewhere, so planning ends.
 struct Classes {
+    sources: Vec<String>,
     index: BTreeMap<String, usize>,
+    merges: Vec<Merge>,
+}
+
+/// Sources that arrive together at every node of `scope` (everywhere when it
+/// is `None`).
+struct Merge {
+    sources: Vec<usize>,
+    scope: Option<HashSet<EntityId>>,
+}
+
+/// The classes in force at one node.
+struct ClassView<'a> {
+    index: &'a BTreeMap<String, usize>,
     parent: Vec<usize>,
 }
 
-impl Classes {
-    fn new(sources: &[String], rule: AlignmentRule) -> Self {
-        let index: BTreeMap<String, usize> = sources
-            .iter()
-            .enumerate()
-            .map(|(position, source)| (source.clone(), position))
-            .collect();
-        let mut classes = Self {
-            parent: (0..sources.len()).collect(),
-            index,
-        };
-        if rule == AlignmentRule::EveryFeed {
-            classes.merge(sources);
-        }
-        classes
-    }
-
-    fn find(&mut self, mut at: usize) -> usize {
+impl ClassView<'_> {
+    fn find(&self, mut at: usize) -> usize {
         while self.parent[at] != at {
-            self.parent[at] = self.parent[self.parent[at]];
             at = self.parent[at];
         }
         at
     }
 
-    fn of(&mut self, source: &str) -> usize {
-        match self.index.get(source).copied() {
-            Some(at) => self.find(at),
-            None => usize::MAX,
+    /// The class of `source`, `usize::MAX` for one that is not a source.
+    fn of(&self, source: &str) -> usize {
+        self.index
+            .get(source)
+            .map_or(usize::MAX, |at| self.find(*at))
+    }
+}
+
+impl Classes {
+    /// `sources` must be sorted: class numbers then follow the IDs, not the
+    /// order the session lists its nodes in.
+    fn new(sources: Vec<String>, rule: AlignmentRule) -> Self {
+        let index = sources
+            .iter()
+            .enumerate()
+            .map(|(position, source)| (source.clone(), position))
+            .collect();
+        let mut classes = Self {
+            sources,
+            index,
+            merges: Vec::new(),
+        };
+        if rule == AlignmentRule::EveryFeed {
+            classes.merges.push(Merge {
+                sources: (0..classes.sources.len()).collect(),
+                scope: None,
+            });
         }
+        classes
     }
 
-    /// Puts every one of `sources` in one class; whether that changed anything.
-    fn merge(&mut self, sources: &[String]) -> bool {
-        let mut changed = false;
-        let mut first: Option<usize> = None;
-        for source in sources {
-            let Some(at) = self.index.get(source).copied() else {
+    fn view(&self, node: &EntityId) -> ClassView<'_> {
+        let mut view = ClassView {
+            index: &self.index,
+            parent: (0..self.sources.len()).collect(),
+        };
+        for merge in &self.merges {
+            if merge
+                .scope
+                .as_ref()
+                .is_some_and(|scope| !scope.contains(node))
+            {
                 continue;
-            };
-            let root = self.find(at);
-            match first {
-                None => first = Some(root),
-                Some(target) if target != root => {
-                    self.parent[root] = target;
-                    changed = true;
+            }
+            let mut first: Option<usize> = None;
+            for at in &merge.sources {
+                let root = view.find(*at);
+                match first {
+                    None => first = Some(root),
+                    Some(target) if target != root => {
+                        // The lower number stays the root, whatever order
+                        // the merges were found in.
+                        let (keep, drop) = (target.min(root), target.max(root));
+                        view.parent[drop] = keep;
+                        first = Some(keep);
+                    }
+                    Some(_) => {}
                 }
-                Some(_) => {}
             }
         }
-        changed
+        view
+    }
+
+    /// Adds a merge of `sources` over `scope`; false when every node of the
+    /// scope already has them in one class (nothing would change).
+    fn merge(&mut self, sources: &[String], scope: HashSet<EntityId>) -> bool {
+        let wanted: Vec<usize> = sources
+            .iter()
+            .filter_map(|source| self.index.get(source).copied())
+            .collect();
+        let changes_something = scope.iter().any(|node| {
+            let view = self.view(node);
+            wanted
+                .iter()
+                .map(|at| view.find(*at))
+                .collect::<BTreeSet<_>>()
+                .len()
+                > 1
+        });
+        if changes_something {
+            self.merges.push(Merge {
+                sources: wanted,
+                scope: Some(scope),
+            });
+        }
+        changes_something
     }
 }
 
@@ -236,7 +297,11 @@ pub(crate) struct AlignmentPlan {
 enum PlanError {
     /// The feeds of this convergence cannot be aligned by one delay each; the
     /// sources whose classes must be merged to align them.
-    Conflict(Vec<String>),
+    Conflict {
+        /// The convergence whose feeds could not be lined up.
+        at: EntityId,
+        sources: Vec<String>,
+    },
     Refused(GraphCompileError),
 }
 
@@ -258,19 +323,21 @@ pub(crate) fn plan_alignment(
     rule: AlignmentRule,
     facts_of: &dyn Fn(&Node) -> AlignmentFacts,
 ) -> Result<AlignmentPlan, GraphCompileError> {
-    let sources: Vec<String> = session
+    let mut sources: Vec<String> = session
         .nodes
         .iter()
         .filter(|node| feeds_of(session, &node.id).is_empty())
         .map(|node| node.id.as_str().to_owned())
         .collect();
-    let mut classes = Classes::new(&sources, rule);
+    sources.sort();
+    let mut classes = Classes::new(sources, rule);
     loop {
-        match plan_with(session, &mut classes, facts_of) {
+        match plan_with(session, &classes, facts_of) {
             Ok(plan) => return Ok(plan),
             Err(PlanError::Refused(error)) => return Err(error),
-            Err(PlanError::Conflict(involved)) => {
-                if !classes.merge(&involved) {
+            Err(PlanError::Conflict { at, sources }) => {
+                let scope = conflict_scope(session, &at, &sources);
+                if !classes.merge(&sources, scope) {
                     return Err(GraphCompileError::UnsupportedPath(
                         "the inputs of a Mixer cannot be lined up".into(),
                     ));
@@ -292,19 +359,64 @@ pub(crate) fn is_convergence(kind: NodeKind) -> bool {
     matches!(kind, NodeKind::Mixer | NodeKind::InputSwitch)
 }
 
+/// The feeds of a node, in the order of their IDs (not the order the session
+/// lists them in).
 fn feeds_of<'a>(session: &'a Session, id: &EntityId) -> Vec<&'a Edge> {
-    session
+    let mut feeds: Vec<&Edge> = session
         .edges
         .iter()
         .filter(|edge| {
             edge.enabled && edge.destination_node == *id && edge.destination_port != "sidechain"
         })
-        .collect()
+        .collect();
+    feeds.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+    feeds
+}
+
+/// Where a merge of `sources` is needed to settle a conflict at `at`: `at`
+/// itself and the nodes between those sources and it (every node that is on a
+/// way from one of the sources to `at`). A node that cannot lead to `at`, such
+/// as a monitor Mixer fed by the same microphones, is left out.
+fn conflict_scope(session: &Session, at: &EntityId, sources: &[String]) -> HashSet<EntityId> {
+    let walk = |start: Vec<EntityId>, forward: bool| {
+        let mut seen: HashSet<EntityId> = start.iter().cloned().collect();
+        let mut stack = start;
+        while let Some(node) = stack.pop() {
+            for edge in session.edges.iter().filter(|edge| {
+                edge.enabled
+                    && edge.destination_port != "sidechain"
+                    && if forward {
+                        edge.source_node == node
+                    } else {
+                        edge.destination_node == node
+                    }
+            }) {
+                let next = if forward {
+                    &edge.destination_node
+                } else {
+                    &edge.source_node
+                };
+                if seen.insert(next.clone()) {
+                    stack.push(next.clone());
+                }
+            }
+        }
+        seen
+    };
+    let upstream = walk(vec![at.clone()], false);
+    let downstream = walk(
+        sources
+            .iter()
+            .map(|source| EntityId::new(source.as_str()))
+            .collect(),
+        true,
+    );
+    upstream.intersection(&downstream).cloned().collect()
 }
 
 fn plan_with(
     session: &Session,
-    classes: &mut Classes,
+    classes: &Classes,
     facts_of: &dyn Fn(&Node) -> AlignmentFacts,
 ) -> Result<AlignmentPlan, PlanError> {
     // What is audible at each node's output, and every source that reaches it
@@ -313,6 +425,7 @@ fn plan_with(
     let mut structural: HashMap<EntityId, BTreeSet<String>> = HashMap::new();
     let mut plan = AlignmentPlan::default();
     let mut pending: Vec<&Node> = session.nodes.iter().collect();
+    pending.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
     while !pending.is_empty() {
         let Some(position) = pending.iter().position(|node| {
             feeds_of(session, &node.id)
@@ -368,14 +481,15 @@ fn plan_with(
                 }
             })
             .collect();
-        let solved = solve(node, &feed_arrivals, classes, session)?;
+        let view = classes.view(&node.id);
+        let solved = solve(node, &feed_arrivals, &view, session)?;
         // Which feeds share a source class, whether or not it is audible now.
         let structural_classes: Vec<BTreeSet<usize>> = feeds
             .iter()
             .map(|edge| {
                 structural[&edge.source_node]
                     .iter()
-                    .map(|source| classes.of(source))
+                    .map(|source| view.of(source))
                     .collect()
             })
             .collect();
@@ -421,7 +535,7 @@ struct FeedDelaySolution {
 fn solve(
     node: &Node,
     feeds: &[Arrival],
-    classes: &mut Classes,
+    classes: &ClassView<'_>,
     session: &Session,
 ) -> Result<Vec<FeedDelaySolution>, PlanError> {
     // The latest arrival of each class of source on each feed.
@@ -501,7 +615,10 @@ fn solve(
                     }
                 }
             }
-            return Err(PlanError::Conflict(involved));
+            return Err(PlanError::Conflict {
+                at: node.id.clone(),
+                sources: involved,
+            });
         }
     }
     let mut solutions = Vec::with_capacity(feeds.len());
@@ -980,5 +1097,172 @@ mod tests {
         zeroed.edges[0].matrix = vec![0.0; 4];
         let planned = plan(&zeroed, AlignmentRule::SharedSource).unwrap();
         assert!(!planned.feeds[&EntityId::new("e0")].records);
+    }
+
+    /// The delay of every feed, by `source>destination` (the graphs of these
+    /// tests join two nodes once), so sessions built in a different order can
+    /// be compared.
+    fn named_delays(session: &Session) -> Result<Vec<(String, usize)>, String> {
+        let plan = plan(session, AlignmentRule::SharedSource)?;
+        let mut found: Vec<(String, usize)> = session
+            .edges
+            .iter()
+            .map(|edge| {
+                (
+                    format!(
+                        "{}>{}",
+                        edge.source_node.as_str(),
+                        edge.destination_node.as_str()
+                    ),
+                    plan.feeds.get(&edge.id).map_or(0, |feed| feed.delay_frames),
+                )
+            })
+            .collect();
+        found.sort();
+        Ok(found)
+    }
+
+    /// The same graph with its nodes and its connections in another order.
+    /// Edge IDs follow the connection they name, as they do when a user edits.
+    fn shuffled(nodes: &[(&str, NodeKind)], links: &[(&str, &str)], seed: u64) -> Session {
+        let mut state = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let mut next = move || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) as usize
+        };
+        let mut order = |len: usize| {
+            let mut order: Vec<usize> = (0..len).collect();
+            for at in (1..len).rev() {
+                order.swap(at, next() % (at + 1));
+            }
+            order
+        };
+        let nodes_order = order(nodes.len());
+        let links_order = order(links.len());
+        let mut session = session(&[], &[]);
+        session.nodes = nodes_order
+            .iter()
+            .map(|at| node(nodes[*at].0, nodes[*at].1))
+            .collect();
+        let base = self::session(nodes, links);
+        session.edges = links_order
+            .iter()
+            .map(|at| base.edges[*at].clone())
+            .collect();
+        session
+    }
+
+    /// Review 4b3 P2: two Mixers each need both sources lined up, and the plan
+    /// depended on which of them the planner met first.
+    const ORDER_NODES: &[(&str, NodeKind)] = &[
+        ("a", NodeKind::PhysicalInput),
+        ("b", NodeKind::PhysicalInput),
+        ("z", NodeKind::PhysicalInput),
+        ("la", NodeKind::Limiter),
+        ("lb", NodeKind::Limiter),
+        ("lz", NodeKind::Limiter),
+        ("m1", NodeKind::Mixer),
+        ("m2", NodeKind::Mixer),
+        ("m3", NodeKind::Mixer),
+        ("c1", NodeKind::Mixer),
+        ("c2", NodeKind::Mixer),
+        ("o1", NodeKind::PhysicalOutput),
+        ("o2", NodeKind::PhysicalOutput),
+    ];
+    const ORDER_LINKS: &[(&str, &str)] = &[
+        ("a", "m1"),
+        ("b", "lb"),
+        ("lb", "m1"),
+        ("a", "la"),
+        ("la", "m2"),
+        ("b", "m2"),
+        ("b", "m3"),
+        ("z", "lz"),
+        ("lz", "m3"),
+        ("m1", "c1"),
+        ("m2", "c1"),
+        ("m1", "c2"),
+        ("m2", "c2"),
+        ("m3", "c2"),
+        ("z", "c2"),
+        ("c1", "o1"),
+        ("c2", "o2"),
+    ];
+
+    /// Review 4b3 P3: a monitor Mixer that has nothing to do with the
+    /// conflict between `m1` and `m2` at `c`.
+    const MONITOR_NODES: &[(&str, NodeKind)] = &[
+        ("a", NodeKind::PhysicalInput),
+        ("b", NodeKind::PhysicalInput),
+        ("la", NodeKind::Limiter),
+        ("lb", NodeKind::Limiter),
+        ("lq", NodeKind::Limiter),
+        ("m1", NodeKind::Mixer),
+        ("m2", NodeKind::Mixer),
+        ("c", NodeKind::Mixer),
+        ("q", NodeKind::Mixer),
+        ("o", NodeKind::PhysicalOutput),
+        ("p", NodeKind::PhysicalOutput),
+    ];
+    const MONITOR_LINKS: &[(&str, &str)] = &[
+        ("a", "m1"),
+        ("b", "lb"),
+        ("lb", "m1"),
+        ("a", "la"),
+        ("la", "m2"),
+        ("b", "m2"),
+        ("m1", "c"),
+        ("m2", "c"),
+        ("c", "o"),
+        ("a", "lq"),
+        ("lq", "q"),
+        ("b", "q"),
+        ("q", "p"),
+    ];
+
+    #[test]
+    fn the_plan_does_not_depend_on_the_order_of_nodes_and_connections() {
+        for (nodes, links) in [(ORDER_NODES, ORDER_LINKS), (MONITOR_NODES, MONITOR_LINKS)] {
+            let reference = named_delays(&shuffled(nodes, links, 0)).unwrap();
+            for seed in 1..60 {
+                assert_eq!(
+                    named_delays(&shuffled(nodes, links, seed)).unwrap(),
+                    reference,
+                    "seed {seed}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_conflict_delays_only_the_feeds_it_involves() {
+        // `a` and `b` meet again at `c` with opposite lead, so they must be
+        // lined up at `m1` and `m2`. The monitor Mixer `q` sees them as two
+        // unrelated sources and must leave them alone.
+        let found = named_delays(&session(MONITOR_NODES, MONITOR_LINKS)).unwrap();
+        let delay = |edge: &str| found.iter().find(|(name, _)| name == edge).unwrap().1;
+        assert_eq!(delay("b>q"), 0, "{found:?}");
+        assert_eq!(delay("lq>q"), 0, "{found:?}");
+        // What the conflict does need: each dry copy waits for the tool.
+        assert_eq!(delay("a>m1"), LIMITER as usize, "{found:?}");
+        assert_eq!(delay("b>m2"), LIMITER as usize, "{found:?}");
+    }
+
+    #[test]
+    fn a_second_chain_is_planned_on_its_own_whichever_mixer_comes_first() {
+        // `c2` is fed by `m3`, which carries `b` dry and `z` through a
+        // limiter, and by the lined-up `m1`, which carries `b` 240 late. Its
+        // ties need no merge: `m3` waits 240 for `b` to match `m1`, and `z`
+        // dry then waits for the tool and for that wait (480). The same
+        // plan comes out of every ordering (the test above).
+        let found = named_delays(&session(ORDER_NODES, ORDER_LINKS)).unwrap();
+        let delay = |edge: &str| found.iter().find(|(name, _)| name == edge).unwrap().1;
+        assert_eq!(delay("b>m3"), 0, "{found:?}");
+        assert_eq!(delay("m3>c2"), LIMITER as usize, "{found:?}");
+        assert_eq!(delay("z>c2"), 2 * LIMITER as usize, "{found:?}");
     }
 }
