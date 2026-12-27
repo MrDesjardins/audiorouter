@@ -106,3 +106,27 @@ checked on the base).
 - No latency or buffer comparison between the endpoint and paths workers.
 - WP5: a generic "save the route first" text and the "cannot feed a multi-path session yet"
   wording are unchanged. Dead i18n keys stay.
+
+## Follow-up after the merge (2026-12-27)
+
+- The route harness now answers like the backend: the typed `deviceNotChosen` reason
+  (`invalidRequest`, `reasons[]`), only for cards that are on, not bypassed and connected by
+  an enabled edge. The real backend was checked first: an idle card with no device does not
+  stop another route (`a_card_with_no_device_that_is_connected_to_nothing_does_not_stop_another_route`,
+  through `ControlPlane::dispatch`, both workers). No backend change was needed.
+- Browser tests choose the device on the card, as a user does. New `ui/e2e/device-not-chosen.pw.ts`:
+  an older saved route with a remembered hint but no `endpointId` on its cards is refused with a
+  message naming the first card, both cards are marked, Properties opens on the first, one choice per
+  card then Play works with no Save (one microphone, a straight chain, one output is previewed from the
+  unsaved edit). A route of another shape would need Save first, and the existing message says so.
+- The troubleshooting page (Prepare, Rebind, Detach, VB-Cable shortcuts) still works but no longer
+  feeds Play. Its three step texts now say so (en, fr, zh-Hans).
+- Removed unused keys: `appNoAudioPickDevices`, `appChooseDevice`, `appEndpointLoopback`,
+  `appEndpointLoopbackFail`, `neAddLoopback`.
+- Typed refusals carry no "Go to <card>" button (that was tied to the old message keys); Play itself
+  marks the named cards and opens Properties on the first, so `ui-round-20-fixes` now asserts that.
+- Full `npm --prefix ui run e2e:development` in four shards: the first run found 17 failures, all
+  tests that relied on the old harness refusal (device-access-consent, header-canvas-usability,
+  live-controls, slow-lifecycle, ui-round-20-fixes, unfed-processors); fixed. Second run:
+  shards 2, 3, 4 clean; shard 1 had one failure, `contrast-states` high-contrast hover (150 s
+  timeout, browser closed); it passes alone in 45 s. Not compared with base `99a09a74e`.
