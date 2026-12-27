@@ -80,6 +80,29 @@ impl ControlPlane {
             }
     }
 
+    /// Release this session's own worker when the session is not playing. Stop
+    /// leaves a prepared worker attached ("configured-stopped"), and the next
+    /// preparation must replace it rather than fail with "already attached".
+    #[cfg(windows)]
+    pub(crate) fn release_stopped_worker_of(&mut self, id: &EntityId) -> Result<(), ControlError> {
+        if self
+            .runtimes
+            .get(id)
+            .is_some_and(|runtime| runtime.state() == RuntimeState::Running)
+        {
+            return Ok(());
+        }
+        if self.native_endpoint_session_is_attached(id) {
+            self.detach_native_endpoint_worker_for_session(id)?;
+        }
+        if self.native_multi_input_worker_session.as_ref() == Some(id)
+            && self.native_multi_input_worker.is_some()
+        {
+            self.detach_native_multi_input_worker()?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn native_endpoint_worker_for_session(
         &self,
         session_id: &EntityId,

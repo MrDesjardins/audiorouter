@@ -111,7 +111,7 @@ pub(crate) fn method_description(name: &str) -> &'static str {
             "Prepare multiple exact physical and/or application-capture clients for a validated mixer/fan-out graph, including pre-bound plugin stages, without starting audio."
         }
         "nativePaths.prepare" => {
-            "Prepare every independent path of a saved session from the exact devices and applications stored on its nodes, without starting audio."
+            "Prepare a saved session for Play from the exact devices and applications stored on its nodes, without starting audio. The backend picks the worker (`worker`: one microphone to one output through a straight chain plays on the single-endpoint worker, everything else on the multi-path worker); every door (desktop, REST, MCP) gets the same choice."
         }
         "nativeBridges.prepare" => {
             "Prepare one exact project-driver render-source and capture-sink lease pair without starting audio."
@@ -591,7 +591,8 @@ pub(crate) fn method_input_schema(name: &str) -> Value {
         "nativePaths.prepare" => object_schema(
             json!({
                 "sessionId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
-                "generation": { "type": "integer", "minimum": 1 }
+                "generation": { "type": "integer", "minimum": 1 },
+                "candidate": { "type": "object", "description": "Optional unsaved edit of this session at its saved revision. Only a route the single-endpoint worker plays is prepared for it; any other shape is answered with prepared: false (save the route first)." }
             }),
             &["sessionId"],
         ),

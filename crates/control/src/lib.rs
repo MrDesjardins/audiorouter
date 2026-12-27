@@ -104,6 +104,7 @@ mod status;
 mod test_support;
 mod virtual_cable;
 mod virtual_devices;
+mod worker_choice;
 
 use api_output_schema::*;
 pub use api_schema::*;

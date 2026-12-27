@@ -978,13 +978,15 @@ fn method_output_schema_impl(name: &str) -> Value {
             "properties": {
                 "sessionId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                 "generation": { "type": "integer", "minimum": 1 },
-                "state": { "const": "configured-stopped" },
+                "state": { "enum": ["configured-stopped", "not-prepared"] },
+                "worker": { "enum": ["paths", "endpoint"] },
+                "prepared": { "type": "boolean" },
                 "pathCount": { "type": "integer", "minimum": 1, "maximum": audiorouter_engine::MAX_AUDIO_TAPS },
                 "sourceNodeIds": { "type": "array", "minItems": 1, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
                 "branchNodeIds": { "type": "array", "minItems": 1, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
                 "renderEndpointIds": { "type": "array", "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES } }
             },
-            "required": ["sessionId", "generation", "state", "pathCount", "sourceNodeIds", "branchNodeIds", "renderEndpointIds"],
+            "required": ["sessionId", "state", "worker", "prepared"],
             "additionalProperties": false
         }),
         "nativeBridges.prepare" => json!({
