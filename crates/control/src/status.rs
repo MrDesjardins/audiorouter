@@ -225,9 +225,22 @@ impl ControlPlane {
                 Some(candidate) => candidate,
                 None => self.get_session(session_id)?,
             };
-            if crate::worker_choice::choose_native_worker(target).worker
-                != crate::worker_choice::NativeWorker::SingleEndpoint
-            {
+            // Only a change of SHAPE asks for it: an input or output turned
+            // off or bypassed also makes `choose_native_worker` answer Paths,
+            // but a route keeps its worker until Stop (worker_choice.rs), and
+            // the endpoint worker plays that edit, silenced by its gates.
+            use crate::worker_choice::PathsReason as Why;
+            if matches!(
+                crate::worker_choice::choose_native_worker(target).reason,
+                Some(
+                    Why::OtherSource
+                        | Why::OtherSink
+                        | Why::RecorderOrSwitch
+                        | Why::SeveralDevices
+                        | Why::ChannelMismatch
+                        | Why::SeveralPaths
+                )
+            ) {
                 return Err(ControlError::RestartRequired(
                     "the route's sources or outputs changed; stop and press Play to apply".into(),
                 ));
