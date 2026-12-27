@@ -28,8 +28,8 @@ use audiorouter_domain::EntityId;
 use audiorouter_domain::{Edge, Node, NodeKind, Session};
 use audiorouter_engine::{alignment_latency_samples, AlignmentFacts, AlignmentRule};
 
-use crate::differential::noise_drive;
 use crate::harness::{alignment_facts, compile_choosing, with_alignment_rule};
+use crate::trace::noise_drive;
 
 fn is_convergence(kind: NodeKind) -> bool {
     matches!(kind, NodeKind::Mixer | NodeKind::InputSwitch)

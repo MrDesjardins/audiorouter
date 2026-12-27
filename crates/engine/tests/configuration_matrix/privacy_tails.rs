@@ -29,10 +29,10 @@ use audiorouter_engine::{
     compile_session_at_sample_rate_with_plugins_and_audio, RuntimeGeneration, RuntimeProcessor,
 };
 
-use crate::differential::{fanout_trace, Event};
 use crate::graph::{connect, find_mut, new_session, node, role, tool_kinds, Role};
 use crate::harness::{capture_block, distinct_levels, Drive, Signal, FRAMES};
 use crate::oracle::columns;
+use crate::trace::{fanout_trace, Event};
 
 const RUN: usize = crate::harness::PHRASE_QUANTA;
 

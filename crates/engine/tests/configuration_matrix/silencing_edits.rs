@@ -13,10 +13,10 @@
 use audiorouter_domain::{NodeKind, Session};
 use NodeKind::{Gain, Limiter, Mixer, Mute, OutputSwitch, PhysicalInput as Mic, Volume};
 
-use crate::differential::{fanout_trace, noise_drive, Event};
 use crate::gaps::build;
 use crate::graph::{find_mut, set_flags, set_mixer_volume};
 use crate::harness::FRAMES;
+use crate::trace::{fanout_trace, noise_drive, Event};
 
 /// The Limiter's lookahead at its defaults.
 const LIMITER: usize = 240;

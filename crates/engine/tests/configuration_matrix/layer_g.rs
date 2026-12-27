@@ -3,10 +3,9 @@
 //! GRAPH-10 asks the engine to align the paths of a Mixer before they
 //! converge (finding F22). Since WP4 stage 4b the connected-Mixer compiler does
 //! it for feeds that carry the same source (`alignment.rs`), so a Limiter's
-//! 240 frames no longer separate the dry and the processed copy of one input;
-//! the shipped dispatch (`compile_path_graph`) still does not, until stage 4c
-//! moves it. Feeds that share no source are left on time: the open question
-//! whether GRAPH-10 means every feed is one setting, and `layer_g_literal_pins.txt`
+//! 240 frames no longer separate the dry and the processed copy of one input
+//! (since stage 4c the shipped dispatch is that compiler too). Feeds that share
+//! no source are left on time: the open question whether GRAPH-10 means every feed is one setting, and `layer_g_literal_pins.txt`
 //! records what the literal reading gives.
 //!
 //! A burst of deterministic noise goes in at one source and the frame where

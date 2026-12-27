@@ -38,7 +38,7 @@ mod verdict;
 #[path = "../../../tests/support/fuzz.rs"]
 mod fuzz;
 
-// The allocation check of the differential test (`differential.rs`) needs the
+// The allocation check of the trace test (`trace.rs`) needs the
 // counting allocator; it costs two thread-local reads per request.
 #[global_allocator]
 static ALLOCATOR: fuzz::TrackingAllocator = fuzz::TrackingAllocator;
@@ -123,13 +123,10 @@ mod layer_i;
 #[path = "configuration_matrix/counts.rs"]
 mod counts;
 
-#[path = "configuration_matrix/causes.rs"]
-mod causes;
-
-#[path = "configuration_matrix/differential.rs"]
-mod differential;
 #[path = "configuration_matrix/golden.rs"]
 mod golden;
+#[path = "configuration_matrix/trace.rs"]
+mod trace;
 
 #[path = "configuration_matrix/alignment_invariant.rs"]
 mod alignment_invariant;

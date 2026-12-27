@@ -14,14 +14,15 @@
 //! `the_product_still_plays_what_was_recorded` holds the product (B) to the
 //! file. Where A and B differ, the line says so by its two hashes, and the
 //! differential's cause list explained the difference when the file was made.
-//! `A` is kept from the first recording; regenerate only `B` with
+//! `A` is kept from the first recording (it was made with the legacy dispatch,
+//! which is deleted); regenerate only `B` with
 //! `AUDIOROUTER_GOLDEN=1` after a change that is meant to alter the sound, and
 //! say why in the commit.
 use audiorouter_domain::Session;
 use std::collections::BTreeMap;
 
-use crate::differential::{named_sessions, noise_drive};
-use crate::harness::{compile_choosing, play_multi, play_set, Run};
+use crate::harness::{play_multi, Run};
+use crate::trace::{named_sessions, noise_drive};
 
 const PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -69,17 +70,6 @@ fn recorded() -> Vec<(String, Session)> {
         .collect()
 }
 
-fn legacy(session: &Session) -> String {
-    let drive = noise_drive(session);
-    let Ok(a) = compile_choosing(session, &drive, false, false) else {
-        return "refuses".into();
-    };
-    match play_set(&a.set, &a.session, &drive) {
-        Ok(run) => digest(&run),
-        Err(_) => "fails".into(),
-    }
-}
-
 fn product(session: &Session) -> String {
     match play_multi(session, &noise_drive(session)) {
         Ok(run) => digest(&run),
@@ -105,8 +95,8 @@ fn read() -> BTreeMap<String, (String, String)> {
         .collect()
 }
 
-/// Writes the file: `A` from the legacy dispatch where the file has none yet
-/// (and while the legacy dispatch exists), `B` always from the product.
+/// Writes the file: `A` is kept from the file (the legacy dispatch it came from
+/// is gone), `B` is always taken from the product.
 #[test]
 fn write_the_golden_recordings() {
     if std::env::var_os("AUDIOROUTER_GOLDEN").is_none() {
@@ -118,7 +108,7 @@ fn write_the_golden_recordings() {
         let name = name.replace(['\t', '\n'], " ");
         let a = before
             .get(&name)
-            .map_or_else(|| legacy(&session), |(a, _)| a.clone());
+            .map_or_else(|| "not recorded".to_owned(), |(a, _)| a.clone());
         text.push_str(&format!("{name}\tA={a}\tB={}\n", product(&session)));
     }
     std::fs::write(PATH, text).unwrap();

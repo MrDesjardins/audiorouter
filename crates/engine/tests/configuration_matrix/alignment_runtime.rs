@@ -19,11 +19,11 @@ use audiorouter_domain::{NodeKind, Session};
 use audiorouter_engine::AlignmentRule;
 use NodeKind::{Limiter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
 
-use crate::differential::{fanout_trace, Event};
 use crate::gaps::build;
 use crate::graph::{find_mut, set_flags};
 use crate::harness::{with_alignment_rule, Drive, Signal, FRAMES};
 use crate::oracle::columns;
+use crate::trace::{fanout_trace, Event};
 
 /// The Limiter's lookahead at its defaults, in frames (5 ms at 48 kHz).
 pub(crate) const LIMITER: usize = 240;
@@ -529,7 +529,7 @@ fn processing_with_delay_lines_never_allocates() {
         &[],
     );
     for session in [dry_and_wet(), switch, connected] {
-        let mut rig = crate::differential::rig(&session, true).expect("it plays");
+        let mut rig = crate::trace::rig(&session, true).expect("it plays");
         let ((), largest) = crate::fuzz::measure_allocation(|| rig.pump(48));
         assert_eq!(largest, 0, "processing allocated {largest} bytes");
     }

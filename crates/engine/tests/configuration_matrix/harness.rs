@@ -478,8 +478,9 @@ pub struct Compiled {
     pub set: CompiledPathSet,
 }
 
-/// Compiles `session` as the product does (`connected` false) or with every
-/// path given to the connected-Mixer compiler (`connected` true), under an ID
+/// Compiles `session` as the product does (`connected` false: with its one
+/// named refusal, F42) or without that refusal (`connected` true, so the
+/// alignment of a dry copy beside a plugin can be tested), under an ID
 /// of its own and with stand-in workers of its own. With `keep_id` the session
 /// keeps the ID it has: a live edit of a running route does.
 pub fn compile_choosing(
@@ -504,9 +505,7 @@ pub fn compile_choosing(
             ALIGNMENT_RULE.with(std::cell::Cell::get),
         )
     } else {
-        // The dispatch the product had before WP4 stage 4c (the "A" side of
-        // the differential); the product itself is the connected compiler now.
-        audiorouter_engine::compile_native_paths_with_legacy_dispatch_for_differential_tests(
+        audiorouter_engine::compile_native_paths_with_plugins_and_audio(
             &session, generation, &workers, &media,
         )
     }
