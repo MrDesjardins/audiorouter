@@ -50,6 +50,10 @@ pub enum Signal {
     /// silence for a long run: what a tool still plays after the sound has stopped
     /// (the privacy-latch tails, finding F40).
     Phrase,
+    /// The phrase of [`Signal::Phrase`] with quanta `from` to `to` (exclusive) replaced
+    /// by silence: the microphone as it would have been had it said nothing during
+    /// a privacy latch, which the sound captured while muted is compared against.
+    PhraseWithGap { from: usize, to: usize },
 }
 
 /// The sample `frame` (counted from the start of the run) of a [`Signal::Noise`]
@@ -87,7 +91,7 @@ impl Drive {
         match self.signal {
             Signal::Constant | Signal::Counted | Signal::Noise => SETTLE_QUANTA,
             Signal::Burst => BURST_QUANTA,
-            Signal::Phrase => PHRASE_QUANTA,
+            Signal::Phrase | Signal::PhraseWithGap { .. } => PHRASE_QUANTA,
         }
     }
 }
@@ -617,11 +621,13 @@ pub fn capture_block(
                         *sample = level * 25.0 * noise(id, channel, quantum * FRAMES + frame);
                     }
                 }
-                Signal::Burst | Signal::Phrase => {
-                    let on = if drive.signal == Signal::Burst {
-                        (quantum / 6) % 2 == 0
-                    } else {
-                        quantum < 6
+                Signal::Burst | Signal::Phrase | Signal::PhraseWithGap { .. } => {
+                    let on = match drive.signal {
+                        Signal::Burst => (quantum / 6) % 2 == 0,
+                        Signal::PhraseWithGap { from, to } => {
+                            quantum < 6 && !(from..to).contains(&quantum)
+                        }
+                        _ => quantum < 6,
                     };
                     for (frame, sample) in samples.iter_mut().enumerate() {
                         let n = (quantum * FRAMES + frame) as f64;

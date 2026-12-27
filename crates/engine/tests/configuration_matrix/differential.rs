@@ -441,12 +441,19 @@ pub enum Event {
     Withhold(String),
     /// Recompile this session (same ID) and `replace_paths` it in.
     Replace(Session),
+    /// A transport command to the named Time Shift node's buffer.
+    TimeShift(String, audiorouter_dsp::timeshift::TimeShiftCommand),
+    /// Read the named node's meter now (the level of the quantum before) into
+    /// `Trace::probes`, with the quantum it was read at.
+    Probe(String),
 }
 
 /// What the worker delivered, and what each replacement did.
 #[derive(Debug, Default)]
 pub struct Trace {
     pub run: Run,
+    /// `(quantum, node, current peak in dB)` of each [`Event::Probe`].
+    pub probes: Vec<(usize, String, f32)>,
     /// `Ok` or the error of each `Replace`, in order.
     pub replaced: Vec<Result<(), String>>,
 }
@@ -491,6 +498,19 @@ pub fn fanout_trace(
                 }
                 Event::Privacy(muted) => fanout.set_privacy_muted(*muted),
                 Event::Withhold(id) => withheld.push(id),
+                Event::Probe(id) => {
+                    let level = fanout
+                        .meter_snapshot_for_node(&audiorouter_domain::EntityId::new(id))
+                        .map_or(f32::NAN, |snapshot| snapshot.current_peak_db);
+                    trace.probes.push((quantum, id.clone(), level));
+                }
+                Event::TimeShift(id, command) => {
+                    if let Some(state) =
+                        audiorouter_engine::time_shift_state(session.id.as_str(), id)
+                    {
+                        state.post(*command);
+                    }
+                }
                 Event::Replace(edited) => {
                     let next = compile_choosing(edited, drive, connected, true);
                     let outcome = match next {

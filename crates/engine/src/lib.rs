@@ -4116,6 +4116,18 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
+    /// The live level of input `index`, read at staging while the privacy latch
+    /// is about to silence its block. Only an input whose own meter reads the
+    /// native block has anything to read; a generator's chain meters its own
+    /// sound.
+    fn observe_live_input(&self, index: usize, source: &AudioBlock) {
+        if self.input_meter_sources.get(index) == Some(&InputMeterSource::Native) {
+            if let Some(meter) = self.input_meters.get(index) {
+                meter.observe(source);
+            }
+        }
+    }
+
     /// The mutes and the privacy latch right now, for one quantum to act on.
     fn take_mutes(&self) -> QuantumMutes {
         QuantumMutes::take(&self.input_stamps, &self.privacy_mute)
@@ -4519,7 +4531,11 @@ impl CompiledMixerFanoutGraph {
         for (index, (source, chain)) in sources.iter().zip(&self.input_chains).enumerate() {
             // A generator's native input is only silent pacing; its chain's
             // generator stage meters the rendered sound.
-            if self.input_meter_sources[index] == InputMeterSource::Native {
+            // Under the privacy latch the staging step has already read the
+            // live level of an input that is not itself muted
+            // (`observe_live_input`); this block is silence.
+            let observed_at_staging = mutes.privacy_muted() && !mutes.input_muted(index);
+            if self.input_meter_sources[index] == InputMeterSource::Native && !observed_at_staging {
                 self.input_meters[index].observe(source);
             }
             let (start_gain, end_gain) = gains(index);
@@ -5085,12 +5101,22 @@ struct RealtimePath {
 /// drained like any other (timing and ring accounting do not change) and its
 /// staged block is cleared here, before any meter, Duck key, tap, plugin key
 /// or output can see it.
+///
+/// The privacy latch silences the same inputs, in the same snapshot (finding
+/// F40): every tool, tap, key and Mixer after staging takes silence, so no
+/// sound captured while the latch is on can be held by a tool and played after
+/// it is released (a Delay, a lookahead, a Time Shift buffer). The one thing
+/// that still reads the live microphone is the input's own level meter, which
+/// `observe_live` is handed before the block is cleared: a privacy mute must
+/// not hide measured signal flow, and a Duck keyed on that level behaves as it
+/// did. The final-output clear stays as it was.
 fn stage_path_inputs(
     inputs: &[AudioBlockRing],
     pending_inputs: &mut [Option<AudioBlock>],
     sources: &mut [AudioBlock],
     mutes: &QuantumMutes,
     generation: u64,
+    observe_live: &dyn Fn(usize, &AudioBlock),
 ) -> bool {
     for (ring, pending) in inputs.iter().zip(pending_inputs.iter_mut()) {
         if pending.is_none() {
@@ -5112,7 +5138,11 @@ fn stage_path_inputs(
         let _ = ring.try_recycle(previous);
     }
     for (index, source) in sources.iter_mut().enumerate() {
-        if mutes.input_muted(index) {
+        let muted = mutes.input_muted(index);
+        if mutes.privacy_muted() && !muted {
+            observe_live(index, source);
+        }
+        if muted || mutes.privacy_muted() {
             source.clear();
         }
     }
@@ -5570,6 +5600,7 @@ impl RealtimeMixerFanout {
                 &mut sources[range.clone()],
                 &mutes,
                 generation,
+                &|index, block| path.graph.observe_live_input(index, block),
             ) {
                 continue;
             }
@@ -5615,13 +5646,15 @@ impl RealtimeMixerFanout {
             return Err(MixerFanoutError::BranchCount);
         }
         let generation = self.generation().value();
-        let mutes = QuantumMutes::take(&self.input_stamps, &self.paths[0].graph.privacy_mute);
+        let graph = &self.paths[0].graph;
+        let mutes = QuantumMutes::take(&self.input_stamps, &graph.privacy_mute);
         Ok(stage_path_inputs(
             &self.inputs,
             &mut self.pending_inputs,
             &mut self.sources,
             &mutes,
             generation,
+            &|index, block| graph.observe_live_input(index, block),
         )
         .then_some(mutes))
     }

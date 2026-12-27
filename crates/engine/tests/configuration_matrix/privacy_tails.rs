@@ -1,23 +1,27 @@
-//! Finding F40 (configuration review, WP4 stage 4b round 2, item M): what a tool
-//! still plays, or still holds, around a privacy latch.
+//! Finding F40 (configuration review, WP4 stage 4b): sound captured while the
+//! privacy latch is on must never come out of any tool, in any worker, after the
+//! latch is released.
 //!
-//! A microphone says one phrase of six quanta (768 frames) and is silent for the
-//! rest of a 160-quantum run. The privacy latch goes on at quantum 2 (mid phrase)
-//! and off at quantum 6 (the first silent quantum), so everything a tool plays
-//! from quantum 6 on can only come from what it kept of the sound it was given
-//! before or during the latch. The test
-//! measures, per tool kind and per worker:
+//! Before the fix the Mixer workers cleared only the final output while the
+//! latch was on. Every tool kept taking the live microphone, so a Delay, a
+//! Limiter's lookahead, a Pitch window or a Time Shift buffer played sound that
+//! was captured WHILE muted as soon as the latch was released (up to 12,000
+//! frames for a 250 ms Delay). The one-source graph (`RuntimeProcessor`) silences
+//! the tool's input and never had the leak.
 //!
-//! * `during`: the peak a tool plays while the latch is on (quanta 2 to 5),
-//! * `after`: the frames from the release to the last sample of sound, before
-//!   the end of the run.
+//! The check is an equality, not a threshold: a run with the live microphone
+//! under the latch must come out bit-identical to a run in which the microphone
+//! said nothing during the latch window (`Signal::PhraseWithGap`), for every tool
+//! kind, every layout (the tool before or after a Mixer), every worker (the
+//! one-source graph, the shipped Mixer compiler, the connected-Mixer compiler),
+//! and several latch lengths, including one released while a tool still holds
+//! earlier sound, and one released while the microphone is still talking. Sound
+//! from BEFORE the latch may still come out (a tool's tail, finding F40's
+//! "pre-latch tail"); sound captured during it may not.
 //!
-//! Both are what a listener would hear of a microphone that was muted. The
-//! workers are the three the product runs: the one-source graph of
-//! `RuntimeProcessor` (endpoint, loopback, cable workers: "single"), the Mixer
-//! worker (`RealtimeMixerFanout`, shipped compiler: "mixer") and the connected
-//! worker (the same, compiled by `connected_mixers`: "connected"). It records
-//! behaviour; it changes none. `AUDIOROUTER_PRIVACY_TAILS=1` prints the table.
+//! A second table records that pre-latch tail of the one-source graph
+//! (unchanged by the fix) and requires every Mixer worker to play the same one.
+//! `AUDIOROUTER_PRIVACY_TAILS=1` prints it.
 use std::collections::HashMap;
 
 use audiorouter_domain::{NodeKind, Session};
@@ -30,9 +34,33 @@ use crate::graph::{connect, find_mut, new_session, node, role, tool_kinds, Role}
 use crate::harness::{capture_block, distinct_levels, Drive, Signal, FRAMES};
 use crate::oracle::columns;
 
-const LATCH_ON: usize = 2;
-const LATCH_OFF: usize = 6;
 const RUN: usize = crate::harness::PHRASE_QUANTA;
+
+/// The quanta the latch is on: from `on` up to, not including, `off`.
+#[derive(Clone, Copy, Debug)]
+pub struct Latch {
+    pub on: usize,
+    pub off: usize,
+}
+
+/// The latch of the pre-latch tail table: on at quantum 2 (mid phrase), off at
+/// quantum 6 (the first silent quantum).
+const TABLE_LATCH: Latch = Latch { on: 2, off: 6 };
+
+/// Latches the equality is checked for. The phrase is quanta 0 to 5.
+const LATCHES: [Latch; 5] = [
+    // Off after the phrase: everything a tool plays from then on is memory.
+    Latch { on: 2, off: 6 },
+    // Off while the microphone is still talking: live sound resumes.
+    Latch { on: 1, off: 3 },
+    // One quantum.
+    Latch { on: 4, off: 5 },
+    // On before any sound and held past the phrase: the whole phrase is muted.
+    Latch { on: 0, off: 20 },
+    // Off just after a tool's memory (a Pitch or Denoise window) has begun to
+    // empty into the latch.
+    Latch { on: 3, off: 8 },
+];
 
 /// What one tool played around the latch.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +80,9 @@ pub enum Layout {
     BeforeMixer,
     /// Input → Mixer → tool → output.
     AfterMixer,
+    /// The input feeds a Mixer and, beside it, the tool that has an output of its
+    /// own: the tool reads the input directly (a branch from the staged source).
+    Branch,
 }
 
 /// A tool's settings for the measurement: the neutral ones, except where a
@@ -64,46 +95,77 @@ fn configured(kind: NodeKind, session: &mut Session, id: &str) {
 }
 
 pub fn session_for(kind: NodeKind, layout: Layout) -> Session {
+    // The stand-in the harness binds to this ID keeps one quantum of sound.
+    let tool = if kind == NodeKind::Plugin {
+        "latent"
+    } else {
+        "t"
+    };
     let mut nodes = vec![
         node("s", NodeKind::PhysicalInput, 2),
-        node("t", kind, 2),
+        node(tool, kind, 2),
         node("o", NodeKind::PhysicalOutput, 2),
     ];
     if layout != Layout::Single {
         nodes.push(node("m", NodeKind::Mixer, 2));
     }
+    if layout == Layout::Branch {
+        nodes.push(node("o2", NodeKind::PhysicalOutput, 2));
+    }
     let mut session = new_session(nodes);
     match layout {
         Layout::Single => {
-            connect(&mut session, "s", "t");
-            connect(&mut session, "t", "o");
+            connect(&mut session, "s", tool);
+            connect(&mut session, tool, "o");
         }
         Layout::BeforeMixer => {
-            connect(&mut session, "s", "t");
-            connect(&mut session, "t", "m");
+            connect(&mut session, "s", tool);
+            connect(&mut session, tool, "m");
             connect(&mut session, "m", "o");
         }
         Layout::AfterMixer => {
             connect(&mut session, "s", "m");
-            connect(&mut session, "m", "t");
-            connect(&mut session, "t", "o");
+            connect(&mut session, "m", tool);
+            connect(&mut session, tool, "o");
+        }
+        Layout::Branch => {
+            connect(&mut session, "s", tool);
+            connect(&mut session, tool, "o");
+            connect(&mut session, "s", "m");
+            connect(&mut session, "m", "o2");
         }
     }
-    configured(kind, &mut session, "t");
+    configured(kind, &mut session, tool);
     session
 }
 
-fn phrase_drive(session: &Session) -> Drive {
+/// When a Time Shift is told to jump back: a few quanta after the latch is off,
+/// so the buffer (which holds the whole run, 10 seconds long) plays back what it
+/// recorded under the latch, if it recorded any.
+fn rewind_at(latch: Latch) -> usize {
+    latch.off + 3
+}
+
+/// The phrase, with the quanta of `gap` (if any) said by nobody.
+fn phrase_drive(session: &Session, gap: Option<Latch>) -> Drive {
     Drive {
         values: distinct_levels(columns(session).len()),
-        signal: Signal::Phrase,
+        signal: match gap {
+            None => Signal::Phrase,
+            Some(latch) => Signal::PhraseWithGap {
+                from: latch.on,
+                to: latch.off,
+            },
+        },
     }
 }
 
+type Quanta = Vec<Vec<Vec<f32>>>;
+
 /// Reads a run of per-quantum blocks (channel-major) into a [`Tail`].
-fn tail_of(quanta: &[Vec<Vec<f32>>]) -> Tail {
+fn tail_of(quanta: &[Vec<Vec<f32>>], latch: Latch) -> Tail {
     let mut during = 0.0f32;
-    for block in &quanta[LATCH_ON..LATCH_OFF] {
+    for block in &quanta[latch.on..latch.off] {
         for channel in block {
             for sample in channel {
                 during = during.max(sample.abs());
@@ -111,20 +173,21 @@ fn tail_of(quanta: &[Vec<Vec<f32>>]) -> Tail {
         }
     }
     let mut after = 0;
-    for (quantum, block) in quanta.iter().enumerate().skip(LATCH_OFF) {
+    for (quantum, block) in quanta.iter().enumerate().skip(latch.off) {
         for frame in 0..FRAMES {
             if block.iter().any(|channel| channel[frame].abs() > 1e-6) {
-                after = (quantum - LATCH_OFF) * FRAMES + frame + 1;
+                after = (quantum - latch.off) * FRAMES + frame + 1;
             }
         }
     }
     Tail { during, after }
 }
 
-/// The tool in the one-source graph of `RuntimeProcessor`.
-pub fn single_chain(kind: NodeKind) -> Option<Tail> {
-    let session = session_for(kind, Layout::Single);
-    let drive = phrase_drive(&session);
+/// Every quantum the one-source graph of `RuntimeProcessor` delivered.
+fn single_stream(kind: NodeKind, latch: Latch, gap: Option<Latch>, rewind: bool) -> Option<Quanta> {
+    // An ID of its own: Time Shift buffers are shared by session ID.
+    let session = crate::harness::fresh(&session_for(kind, Layout::Single));
+    let drive = phrase_drive(&session, gap);
     let columns = columns(&session);
     let graph = compile_session_at_sample_rate_with_plugins_and_audio(
         &session,
@@ -138,28 +201,49 @@ pub fn single_chain(kind: NodeKind) -> Option<Tail> {
     processor.publish(graph);
     let mut quanta = Vec::new();
     for quantum in 0..RUN {
-        if quantum == LATCH_ON {
+        if quantum == latch.on {
             processor.set_privacy_muted(true);
         }
-        if quantum == LATCH_OFF {
+        if quantum == latch.off {
             processor.set_privacy_muted(false);
+        }
+        if rewind && kind == NodeKind::TimeShift && quantum == rewind_at(latch) {
+            if let Some(state) = audiorouter_engine::time_shift_state(session.id.as_str(), "t") {
+                state.post(audiorouter_dsp::timeshift::TimeShiftCommand::Back);
+            }
         }
         let mut block = capture_block(&session, &columns, &drive, "s", quantum);
         processor.process(&mut block);
         quanta.push(crate::harness::read(&block));
     }
-    Some(tail_of(&quanta))
+    Some(quanta)
 }
 
-/// The tool in the Mixer worker, compiled by the shipped compiler or the
-/// connected one.
-pub fn mixer_worker(kind: NodeKind, layout: Layout, connected: bool) -> Option<Tail> {
+/// Every quantum a Mixer worker delivered at `o`, compiled by the shipped
+/// compiler or the connected one.
+fn mixer_stream(
+    kind: NodeKind,
+    layout: Layout,
+    connected: bool,
+    latch: Latch,
+    gap: Option<Latch>,
+    rewind: bool,
+) -> Option<Quanta> {
     let session = session_for(kind, layout);
-    let drive = phrase_drive(&session);
-    let events = [
-        (LATCH_ON, Event::Privacy(true)),
-        (LATCH_OFF, Event::Privacy(false)),
+    let drive = phrase_drive(&session, gap);
+    let mut events = vec![
+        (latch.on, Event::Privacy(true)),
+        (latch.off, Event::Privacy(false)),
     ];
+    if rewind && kind == NodeKind::TimeShift {
+        events.push((
+            rewind_at(latch),
+            Event::TimeShift(
+                "t".into(),
+                audiorouter_dsp::timeshift::TimeShiftCommand::Back,
+            ),
+        ));
+    }
     let trace = fanout_trace(&session, &drive, connected, &events).ok()?;
     let quanta: Vec<_> = trace
         .run
@@ -168,11 +252,21 @@ pub fn mixer_worker(kind: NodeKind, layout: Layout, connected: bool) -> Option<T
         .take(RUN)
         .map(|outputs| outputs.get("o").cloned().unwrap_or_default())
         .collect();
-    (quanta.len() == RUN && quanta.iter().all(|block| !block.is_empty())).then(|| tail_of(&quanta))
+    (quanta.len() == RUN && quanta.iter().all(|block| !block.is_empty())).then_some(quanta)
 }
 
-/// Tool kinds the measurement covers: a plugin needs a worker, and is measured
-/// by its own tests.
+/// The tool in the one-source graph, measured around the table's latch.
+pub fn single_chain(kind: NodeKind) -> Option<Tail> {
+    single_stream(kind, TABLE_LATCH, None, false).map(|quanta| tail_of(&quanta, TABLE_LATCH))
+}
+
+/// The tool in the Mixer worker, measured around the table's latch.
+pub fn mixer_worker(kind: NodeKind, layout: Layout, connected: bool) -> Option<Tail> {
+    mixer_stream(kind, layout, connected, TABLE_LATCH, None, false)
+        .map(|quanta| tail_of(&quanta, TABLE_LATCH))
+}
+
+/// Tool kinds the one-source graph measures: a plugin needs a worker.
 pub fn measured_kinds() -> Vec<NodeKind> {
     tool_kinds()
         .into_iter()
@@ -180,67 +274,181 @@ pub fn measured_kinds() -> Vec<NodeKind> {
         .collect()
 }
 
-/// What each tool kind plays around the latch today (finding F40), as
-/// `(kind, audible during the latch in the one-source graph, frames after the
-/// release in the one-source graph, frames after the release in a Mixer worker)`.
-/// A Mixer worker clears the output during the latch but lets every tool keep
-/// processing the live microphone, so what it plays after the release is sound
-/// captured WHILE muted; the one-source graph silences the tool's input, so it
-/// plays only the sound captured before the latch (and its tail is audible during
-/// the latch when it is shorter than the latch). A tool not listed has no memory.
-/// Every kind is checked: a new tool that remembers sound fails here until it is
-/// measured and listed (or the leak is fixed and its row becomes zero).
-const KNOWN: &[(NodeKind, bool, usize, usize)] = &[
-    (NodeKind::Limiter, true, 0, 240),
-    (NodeKind::Delay, false, 11_488, 12_000),
-    (NodeKind::Pitch, true, 1_248, 1_770),
-    (NodeKind::Declick, true, 0, 64),
-    (NodeKind::Denoise, false, 512, 1_024),
-    (NodeKind::SpeechDenoise, false, 1_277, 1_787),
-    (NodeKind::SpectralGate, false, 512, 1_024),
-    (NodeKind::FunVoiceChanger, false, 512, 1_024),
+/// Every kind that can keep sound: the one-source kinds, and a Plugin (the
+/// stand-in worker keeps one quantum), which only the Mixer workers measure.
+fn kinds_with_memory() -> Vec<NodeKind> {
+    let mut kinds = measured_kinds();
+    kinds.push(NodeKind::Plugin);
+    kinds
+}
+
+/// Each worker and layout a tool is measured in.
+fn mixer_worlds() -> [(&'static str, Layout, bool); 6] {
+    [
+        ("mixer-branch", Layout::Branch, false),
+        ("connected-branch", Layout::Branch, true),
+        ("mixer-after", Layout::AfterMixer, false),
+        ("mixer-before", Layout::BeforeMixer, false),
+        ("connected-after", Layout::AfterMixer, true),
+        ("connected-before", Layout::BeforeMixer, true),
+    ]
+}
+
+/// The first difference between two runs, or `None` when they are bit-identical.
+fn first_difference(live: &Quanta, silent: &Quanta) -> Option<String> {
+    for (quantum, (a, b)) in live.iter().zip(silent).enumerate() {
+        for (channel, (x, y)) in a.iter().zip(b).enumerate() {
+            for (frame, (p, q)) in x.iter().zip(y).enumerate() {
+                if p.to_bits() != q.to_bits() {
+                    return Some(format!(
+                        "quantum {quantum} frame {frame} channel {channel}: {p} with the live microphone, {q} with a silent one"
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The privacy tails the one-source graph has around [`TABLE_LATCH`], as
+/// `(kind, audible during the latch, frames after the release)`. Sound from
+/// before the latch: a tool shorter than the latch plays its tail during it, a
+/// longer one after it. A tool not listed has no memory. Every kind is
+/// checked: a new tool that remembers sound fails here until it is measured and
+/// listed.
+const KNOWN: &[(NodeKind, bool, usize)] = &[
+    (NodeKind::Limiter, true, 0),
+    (NodeKind::Delay, false, 11_488),
+    (NodeKind::Pitch, true, 1_248),
+    (NodeKind::Declick, true, 0),
+    (NodeKind::Denoise, false, 512),
+    (NodeKind::SpeechDenoise, false, 1_277),
+    (NodeKind::SpectralGate, false, 512),
+    (NodeKind::FunVoiceChanger, false, 512),
 ];
 
 #[test]
-fn what_every_tool_plays_around_the_privacy_latch_is_the_recorded_table() {
+fn sound_captured_under_the_latch_never_comes_out_of_any_tool_in_any_worker() {
+    let mut checked = 0;
+    let mut leaks: Vec<String> = Vec::new();
+    for kind in kinds_with_memory() {
+        for latch in LATCHES {
+            let silent_window = Some(latch);
+            if let (Some(live), Some(silent)) = (
+                single_stream(kind, latch, None, true),
+                single_stream(kind, latch, silent_window, true),
+            ) {
+                if let Some(difference) = first_difference(&live, &silent) {
+                    leaks.push(format!(
+                        "{kind:?} one-source graph, latch {latch:?}: {difference}"
+                    ));
+                }
+                checked += 1;
+            }
+            for (name, layout, connected) in mixer_worlds() {
+                let live = mixer_stream(kind, layout, connected, latch, None, true)
+                    .unwrap_or_else(|| panic!("{kind:?} {name}: refused"));
+                let silent = mixer_stream(kind, layout, connected, latch, silent_window, true)
+                    .unwrap_or_else(|| panic!("{kind:?} {name}: refused"));
+                if let Some(difference) = first_difference(&live, &silent) {
+                    leaks.push(format!("{kind:?} {name}, latch {latch:?}: {difference}"));
+                }
+                checked += 1;
+            }
+        }
+    }
+    assert!(
+        leaks.is_empty(),
+        "sound captured under the latch came out ({} of {checked} runs):\n{}",
+        leaks.len(),
+        leaks.join("\n")
+    );
+    // Every measured kind in every world and latch was compared.
+    assert!(
+        checked >= kinds_with_memory().len() * LATCHES.len() * 6,
+        "{checked}"
+    );
+}
+
+#[test]
+fn what_every_tool_plays_from_before_the_latch_is_the_recorded_table() {
     let print = std::env::var("AUDIOROUTER_PRIVACY_TAILS").is_ok();
     for kind in measured_kinds() {
         let single = single_chain(kind).expect("the one-source graph compiles");
-        let worlds = [
-            ("mixer-after", mixer_worker(kind, Layout::AfterMixer, false)),
-            (
-                "mixer-before",
-                mixer_worker(kind, Layout::BeforeMixer, false),
-            ),
-            (
-                "connected-after",
-                mixer_worker(kind, Layout::AfterMixer, true),
-            ),
-            (
-                "connected-before",
-                mixer_worker(kind, Layout::BeforeMixer, true),
-            ),
-        ];
-        if print {
-            println!("TAILS {kind:?}: single {single:?}, {worlds:?}");
-        }
-        let (audible, after_single, after_mixer) = KNOWN
+        let (audible, after_single) = KNOWN
             .iter()
             .find(|row| row.0 == kind)
-            .map_or((false, 0, 0), |row| (row.1, row.2, row.3));
+            .map_or((false, 0), |row| (row.1, row.2));
         assert_eq!(
             single.during > 1e-6,
             audible,
             "{kind:?}: audible during the latch in the one-source graph ({single:?})"
         );
         assert_eq!(single.after, after_single, "{kind:?}: one-source graph");
-        for (name, tail) in worlds {
-            let tail = tail.unwrap_or_else(|| panic!("{kind:?} {name}: refused"));
+        for (name, layout, connected) in mixer_worlds() {
+            let tail = mixer_worker(kind, layout, connected)
+                .unwrap_or_else(|| panic!("{kind:?} {name}: refused"));
+            if print {
+                println!("TAILS {kind:?} {name}: {tail:?} (one-source {single:?})");
+            }
+            // A Mixer worker clears its output during the latch, so nothing is
+            // audible then; after the release it plays the same tail from
+            // BEFORE the latch as the one-source graph, and nothing else.
             assert_eq!(tail.during, 0.0, "{kind:?} {name}: sound during the latch");
             assert_eq!(
-                tail.after, after_mixer,
+                tail.after, after_single,
                 "{kind:?} {name}: after the release"
             );
         }
+    }
+}
+
+/// The latch silences what the tools take, not what the microphone's own meter
+/// reads: a privacy mute must not hide measured signal flow (UI-27), and a
+/// Mixer or tool after the input reads silence.
+#[test]
+fn the_input_meter_keeps_reading_the_microphone_while_the_tools_after_it_hear_silence() {
+    for connected in [false, true] {
+        let session = session_for(NodeKind::Limiter, Layout::BeforeMixer);
+        let drive = Drive {
+            values: distinct_levels(columns(&session).len()),
+            signal: Signal::Constant,
+        };
+        let (on, probe_at) = (6, 12);
+        let trace = fanout_trace(
+            &session,
+            &drive,
+            connected,
+            &[
+                (on - 1, Event::Probe("s".into())),
+                (on - 1, Event::Probe("m".into())),
+                (probe_at, Event::Probe("s".into())),
+                (probe_at, Event::Probe("m".into())),
+                (on, Event::Privacy(true)),
+            ],
+        )
+        .expect("plays");
+        let level = |quantum: usize, node: &str| {
+            trace
+                .probes
+                .iter()
+                .find(|(at, id, _)| *at == quantum && id == node)
+                .map(|probe| probe.2)
+                .unwrap_or_else(|| panic!("no probe of {node} at {quantum}"))
+        };
+        // Before the latch both read the sound.
+        assert!(level(on - 1, "s") > -60.0, "{}", level(on - 1, "s"));
+        assert!(level(on - 1, "m") > -60.0, "{}", level(on - 1, "m"));
+        // Under it the microphone's own meter still does; the Mixer hears nothing.
+        assert!(
+            level(probe_at, "s") > -60.0,
+            "connected {connected}: the input meter reads {} dB under the latch",
+            level(probe_at, "s")
+        );
+        assert!(
+            level(probe_at, "m") < -100.0,
+            "connected {connected}: the Mixer reads {} dB under the latch",
+            level(probe_at, "m")
+        );
     }
 }

@@ -244,10 +244,10 @@ fn a_muted_input_is_silent_at_once_and_its_old_sound_never_returns() {
     }
 }
 
-/// The privacy latch silences delivery; what went into a delay line while it
-/// was on must not come out after it is off. (The Limiter's own lookahead is a
-/// tool tail that every route has today and is not part of this change: the
-/// processed copy plays its 240 frames, the dry copy plays none.)
+/// The privacy latch silences delivery AND what the tools take: nothing that
+/// went into a delay line or a tool's lookahead while it was on comes out after
+/// it is off (finding F40). Both copies are silent for the 240 frames the new
+/// sound needs to get through the Limiter and the line.
 #[test]
 fn the_privacy_latch_empties_the_delay_line_both_ways() {
     let session = dry_and_wet();
@@ -271,8 +271,7 @@ fn the_privacy_latch_empties_the_delay_line_both_ways() {
         &output,
         |n| {
             if n < off * FRAMES + LIMITER {
-                // Only the Limiter's own tail: the dry line was emptied.
-                at(&s, n, LIMITER)
+                0.0
             } else {
                 2.0 * at(&s, n, LIMITER)
             }
