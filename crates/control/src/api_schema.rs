@@ -26,6 +26,14 @@ impl From<ApiMethodSpec> for MethodDescription {
     }
 }
 
+/// What every method that prepares or plays a session tells a client about a
+/// refusal (configuration review, WP5).
+macro_rules! refusal_reasons_note {
+    () => {
+        " If the session cannot play, the call fails with code invalidRequest and error.data.reasons: a list of {code, severity, nodeIds, limit?, actual?, message, fix} naming the cards at fault (also in resourceIds), the limit and count, and what to do; system.checkSetup gives the same list before Play."
+    };
+}
+
 pub(crate) fn method_description(name: &str) -> &'static str {
     match name {
         "system.describe" => "Describe protocol capabilities, methods, node types, and limits.",
@@ -35,7 +43,7 @@ pub(crate) fn method_description(name: &str) -> &'static str {
             "Apply a lock, sign-out, sleep, or resume lifecycle transition policy."
         }
         "system.diagnostics" => "Return a redacted backend diagnostic snapshot.",
-        "system.checkSetup" => "Check saved sessions against the active audio devices: outputs or Surround inputs Play would refuse, feedback loops (also across sessions), missing devices and cable rates. Each finding has a plain fix; nothing is changed.",
+        "system.checkSetup" => "Check saved sessions against the active audio devices: outputs or Surround inputs Play would refuse, feedback loops (also across sessions), missing devices and cable rates, and the reasons a session cannot play (nothing connected, no output, an unfinished path, a limit passed, no device or plugin chosen: the same codes, cards and fixes Play gives in error.data.reasons). Each finding has a plain fix; nothing is changed.",
         "diagnostics.getVerbose" => "Report whether opt-in verbose logging is on and how long it has left.",
         "diagnostics.setVerbose" => "Switch opt-in verbose logging on for one hour (routine reads and request durations, never parameters, paths or audio), or off.",
         "system.quit" => "Finalize active recorders and stop all running sessions before the owner exits.",
@@ -108,10 +116,10 @@ pub(crate) fn method_description(name: &str) -> &'static str {
             "Prepare multiple exact physical render clients as independent bounded output branches without starting audio."
         }
         "nativeMultiInputs.prepare" => {
-            "Prepare multiple exact physical and/or application-capture clients for a validated mixer/fan-out graph, including pre-bound plugin stages, without starting audio."
+            concat!("Prepare multiple exact physical and/or application-capture clients for a validated mixer/fan-out graph, including pre-bound plugin stages, without starting audio.", refusal_reasons_note!())
         }
         "nativePaths.prepare" => {
-            "Prepare every independent path of a saved session from the exact devices and applications stored on its nodes, without starting audio."
+            concat!("Prepare every independent path of a saved session from the exact devices and applications stored on its nodes, without starting audio.", refusal_reasons_note!())
         }
         "nativeBridges.prepare" => {
             "Prepare one exact project-driver render-source and capture-sink lease pair without starting audio."
@@ -221,7 +229,7 @@ pub(crate) fn method_description(name: &str) -> &'static str {
         "session.stop" | "sessions.stop" => {
             "Stop a session's audio (default: the open session) and publish its lifecycle result."
         }
-        "sessions.play" => "Play a saved session (default: the active session): prepares every device chosen on its nodes and starts, like the Play button. Needs the device administration grant.",
+        "sessions.play" => concat!("Play a saved session (default: the active session): prepares every device chosen on its nodes and starts, like the Play button. Needs the device administration grant.", refusal_reasons_note!()),
         "sessions.togglePlay" => "Play the session if it is stopped, stop it if it is playing (one StreamDeck key). Needs the device administration grant.",
         "sessions.summary" => "Describe a session in plain terms: nodes with readable settings, connections by name, playing and privacy-mute state.",
         "safety.togglePrivacyMute" => "Mute the microphone if it is live, unmute it if it is muted. Returns the new state.",

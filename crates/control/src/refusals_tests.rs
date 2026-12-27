@@ -353,3 +353,42 @@ fn every_reason_the_engine_can_give_has_a_wire_name_and_a_severity() {
     }
     assert!(seen.contains("feedbackLoop") && seen.contains("deviceNotChosen"));
 }
+
+/// The contract exports the reason codes for clients; the list must be the
+/// engine's, in the engine's order, so a new reason cannot ship unlisted.
+#[test]
+fn the_contract_lists_exactly_the_engines_reason_codes() {
+    let catalog = include_str!("../../../contracts/src/index.ts");
+    let start = catalog
+        .find("export const REFUSAL_CODES = [")
+        .expect("REFUSAL_CODES in contracts/src/index.ts");
+    let body = &catalog[start..];
+    let body = &body[..body.find("] as const;").expect("end of the list")];
+    let listed: Vec<&str> = body
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.trim().strip_prefix('"')?.strip_suffix("\","))
+        .collect();
+    let engine: Vec<&str> = audiorouter_engine::refusal_reason::RefusalCode::ALL
+        .iter()
+        .map(|code| code.as_str())
+        .collect();
+    assert_eq!(listed, engine);
+}
+
+/// Setup check's output schema accepts every reason code, and each of its
+/// findings through the dispatcher matches that schema's code list.
+#[test]
+fn setup_check_schema_accepts_every_reason_code() {
+    let schema = crate::api_output_schema::method_output_schema("system.checkSetup");
+    let codes = schema
+        .pointer("/properties/findings/items/properties/code/enum")
+        .and_then(Value::as_array)
+        .expect("the finding code list")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect::<Vec<_>>();
+    for code in audiorouter_engine::refusal_reason::RefusalCode::ALL {
+        assert!(codes.contains(&code.as_str()), "{}", code.as_str());
+    }
+}

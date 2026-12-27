@@ -814,9 +814,66 @@ export interface StatusSnapshot {
   eventCursor: { backendEpoch: number; latestSequence: number };
 }
 
+/**
+ * Why AudioRouter cannot play a session (configuration review, WP5). The
+ * same codes appear in `error.data.reasons` when Play, Start or any prepare
+ * method refuses, and as `system.checkSetup` finding codes before Play.
+ * `crates/control/src/refusals_tests.rs` fails if this list and the engine's
+ * `RefusalCode::ALL` differ.
+ */
+export const REFUSAL_CODES = [
+  "nothingConnected",
+  "noOutput",
+  "unfinishedPath",
+  "skippedPath",
+  "tooManyInputs",
+  "tooManyOutputs",
+  "tooManyMixerInputs",
+  "tooManyTools",
+  "tooManyChannels",
+  "cannotLineUp",
+  "latencyTooLong",
+  "pluginNotChosen",
+  "pluginNotReady",
+  "inputOff",
+  "deviceNotChosen",
+  "unusableSource",
+  "feedbackLoop",
+  "unsupportedRoute",
+] as const;
+
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+
+/** A refusal blocks Play; a note only tells what was left out. */
+export type RefusalSeverity = "refusal" | "note";
+
+/** One reason a session cannot play, with the cards, numbers and fix. */
+export interface RefusalReason {
+  /** Stable; a client that does not know it shows `message` and `fix`. */
+  code: RefusalCode | (string & {});
+  severity: RefusalSeverity;
+  /** The cards at fault (node IDs), never empty for a card problem. */
+  nodeIds: EntityId[];
+  /** The most the engine allows, for a limit. */
+  limit?: number;
+  /** What the session has, for a limit. */
+  actual?: number;
+  /** English sentence naming the cards. */
+  message: string;
+  /** English sentence saying what to do. */
+  fix: string;
+}
+
 /** One `system.checkSetup` finding (UI-27). */
 export interface SetupFinding {
-  code: "outputFormat" | "surroundDevice" | "deviceMissing" | "feedbackLoop" | "crossSessionLoop" | "cableRate";
+  code:
+    | "outputFormat"
+    | "surroundDevice"
+    | "deviceMissing"
+    | "feedbackLoop"
+    | "crossSessionLoop"
+    | "cableRate"
+    | RefusalCode;
   /** problem: Play is refused or audio loops; warning: likely wrong; tip: optional. */
   severity: "problem" | "warning" | "tip";
   sessionId: string;
@@ -830,6 +887,11 @@ export interface SetupFinding {
   suggestedEndpointName?: string;
   /** The other session of a loop across sessions. */
   otherSessionId?: string;
+  /** Every card a refusal code names (the first is also `nodeId`). */
+  nodeIds?: EntityId[];
+  /** The limit and the count of a limit refusal. */
+  limit?: number;
+  actual?: number;
   message: string;
   fix: string;
 }
@@ -1503,6 +1565,11 @@ export interface ApplicationErrorData {
   /** Unsigned Windows HRESULT when the failure originated in the audio API. */
   hresult?: number;
   retryAfterMs?: number;
+  /**
+   * Set when a session cannot play: every problem found, the cards to mark
+   * (also in `resourceIds`) and the fix (also in `remediation`).
+   */
+  reasons?: RefusalReason[];
 }
 
 export type JsonRpcResponse<Result = unknown> =
