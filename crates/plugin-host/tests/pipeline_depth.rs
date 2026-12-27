@@ -49,6 +49,15 @@ fn serial() -> std::sync::MutexGuard<'static, ()> {
 }
 
 fn new_bridge(depth: PipelineDepth) -> std::sync::Arc<PluginRuntimeBridge> {
+    new_bridge_in_mode(depth, None)
+}
+
+/// A bridge whose worker runs a fixture mode (`cost-<n>us` makes every
+/// quantum take n microseconds of the worker's CPU).
+fn new_bridge_in_mode(
+    depth: PipelineDepth,
+    mode: Option<&str>,
+) -> std::sync::Arc<PluginRuntimeBridge> {
     product_timer();
     let identity = PluginIdentity {
         path: PathBuf::from("fixture.vst3"),
@@ -70,8 +79,13 @@ fn new_bridge(depth: PipelineDepth) -> std::sync::Arc<PluginRuntimeBridge> {
                 .unwrap()
                 .join("audiorouter-plugin-worker.exe")
         });
-    let worker =
-        SupervisedWorkerProcess::spawn(worker_path, &identity, 1, Instant::now()).expect("worker");
+    let worker = match mode {
+        None => SupervisedWorkerProcess::spawn(worker_path, &identity, 1, Instant::now()),
+        Some(mode) => {
+            SupervisedWorkerProcess::spawn_fixture(worker_path, &identity, 1, mode, Instant::now())
+        }
+    }
+    .expect("worker");
     PluginRuntimeBridge::start_with_pipeline(worker, 1, QUANTUM, SLOTS, depth).expect("bridge")
 }
 
@@ -244,6 +258,55 @@ fn machine_is_calm() -> bool {
         }
     }
     slow <= 2
+}
+
+/// The figures the route's watch reads: a plugin that needs 3.5 ms of a
+/// 2.67 ms quantum shows a round trip longer than a quantum and many late
+/// results, a plugin that needs 0.3 ms shows neither, and warm-up is not
+/// counted as late.
+#[test]
+fn the_health_counters_tell_a_slow_plugin_from_a_fast_one() {
+    let _turn = serial();
+    let mut measured = Vec::new();
+    for mode in ["cost-300us", "cost-3500us"] {
+        let bridge = new_bridge_in_mode(PipelineDepth::Fixed(4), Some(mode));
+        std::thread::sleep(Duration::from_millis(30));
+        let start = Instant::now();
+        let quanta = 300;
+        pump(&bridge, 0, quanta, |call| {
+            let due = start + Duration::from_micros(call as u64 * 2_667);
+            while Instant::now() < due {
+                std::hint::spin_loop();
+            }
+        });
+        let health = bridge.pipeline_health();
+        eprintln!("{mode}: {health:?}");
+        assert_eq!(health.depth, 4);
+        // The first `depth` calls have nothing due: they are warm-up.
+        assert!(
+            health.due_calls <= (quanta - 4) as u64,
+            "warm-up counted: {health:?}"
+        );
+        assert!(health.due_calls > 200, "{health:?}");
+        measured.push(health);
+    }
+    let (fast, slow) = (measured[0], measured[1]);
+    assert!(
+        slow.round_trip_micros > 2_667,
+        "a 3.5 ms plugin's round trip is longer than a quantum: {slow:?}"
+    );
+    assert!(
+        slow.due_misses * 100 > slow.due_calls * 10,
+        "a plugin slower than real time is late often: {slow:?}"
+    );
+    assert!(
+        fast.round_trip_micros < 2_667,
+        "a 0.3 ms plugin answers within a quantum: {fast:?}"
+    );
+    assert!(
+        fast.due_misses * 100 <= fast.due_calls * 5,
+        "a fast plugin is rarely late: {fast:?}"
+    );
 }
 
 #[test]
