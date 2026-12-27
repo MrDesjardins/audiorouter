@@ -565,3 +565,29 @@ fn every_cable_route_refusal_is_typed_and_setup_check_says_the_same() {
     assert_eq!(codes_of(&data), ["cableNotChosen"], "{data}");
     assert_eq!(reasons_of(&data)[0]["nodeIds"], json!(["out"]));
 }
+
+/// "1 more problem also stops it", "2 more problems also stop it".
+#[test]
+fn the_count_of_more_problems_agrees_with_its_verb() {
+    let session = route(
+        vec![
+            node("a", NodeKind::PhysicalInput),
+            node("b", NodeKind::PhysicalInput),
+            node("c", NodeKind::PhysicalInput),
+        ],
+        &[],
+    );
+    let reasons = |count: usize| {
+        ["a", "b", "c"][..count]
+            .iter()
+            .map(|id| crate::refusals::device_not_chosen(&session, &EntityId::new(*id)))
+            .collect::<Vec<_>>()
+    };
+    let message = |count| match crate::refusals::refused(reasons(count)) {
+        ControlError::Refused { message, .. } => message,
+        other => panic!("{other:?}"),
+    };
+    assert!(!message(1).contains("more problem"));
+    assert!(message(2).ends_with("(1 more problem also stops it from playing.)"));
+    assert!(message(3).ends_with("(2 more problems also stop it from playing.)"));
+}

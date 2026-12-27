@@ -52,10 +52,11 @@ fn sentence(reasons: &[RefusalReason]) -> String {
     let more = refusals.count();
     let mut text = format!("{} {}", first.message, first.fix);
     if more > 0 {
-        text.push_str(&format!(
-            " ({more} more problem{} also stop it from playing.)",
-            if more == 1 { "" } else { "s" }
-        ));
+        text.push_str(&if more == 1 {
+            " (1 more problem also stops it from playing.)".to_owned()
+        } else {
+            format!(" ({more} more problems also stop it from playing.)")
+        });
     }
     text
 }
