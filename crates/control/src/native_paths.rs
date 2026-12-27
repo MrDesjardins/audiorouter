@@ -56,6 +56,49 @@ pub(crate) fn capture_format_problem(
     None
 }
 
+/// The format checks Play makes before it opens a device pair for the
+/// endpoint worker, in the words the multi-path worker uses for the same
+/// device: which card cannot use which device, and why. Without it the bridge's
+/// own refusal ("audio frame size was invalid") reaches the user. A mono device
+/// behind a stereo card, or a stereo device behind a mono card, is widened and
+/// accepted, as on the multi-path worker.
+pub(crate) fn endpoint_pair_refusal(
+    capture_name: &str,
+    capture: &audiorouter_windows_audio::EndpointInfo,
+    node_channels: usize,
+    render_name: &str,
+    render: &audiorouter_windows_audio::EndpointInfo,
+) -> Result<(), ControlError> {
+    let channels = match (usize::from(capture.channels), node_channels) {
+        (1, 2) | (2, 1) => usize::from(capture.channels),
+        _ => node_channels,
+    };
+    if let Some(problem) = capture_format_problem(capture, channels) {
+        return Err(ControlError::InvalidRequest(format!(
+            "{capture_name} cannot use its device: {problem}"
+        )));
+    }
+    if render.direction != audiorouter_windows_audio::EndpointDirection::Render {
+        return Err(ControlError::InvalidRequest(format!(
+            "{render_name} cannot play to its device: it is an input, not an output; choose an output device"
+        )));
+    }
+    if !output_format_supported(
+        render.is_ieee_float32(),
+        render.channels,
+        render.sample_rate_hz,
+    ) {
+        return Err(ControlError::InvalidRequest(format!(
+            "{render_name} cannot play to its device: it is set to {} channel(s) at {} Hz{}. AudioRouter plays to float devices with 2 to {} channels at 8-192 kHz; choose another output, or change it in Windows Sound settings (Properties, Advanced).",
+            render.channels,
+            render.sample_rate_hz,
+            if render.is_ieee_float32() { "" } else { " (not float)" },
+            MAX_OUTPUT_DEVICE_CHANNELS
+        )));
+    }
+    Ok(())
+}
+
 /// How `prepare_native_path_worker` receives source bindings: in the
 /// compiled input order, or keyed by source node.
 #[cfg(windows)]
@@ -1021,6 +1064,9 @@ impl ControlPlane {
                 "native endpoint worker limit reached or session is already attached".into(),
             ));
         }
+        // A caller that knows the cards (Play) has already named them; the
+        // endpoint methods name the devices' roles.
+        endpoint_pair_refusal("the input", capture, 2, "the output", render)?;
         let bridge =
             audiorouter_windows_audio::WasapiSchedulerBridge::new_for_endpoints_at_graph_rate(
                 2,
@@ -1031,6 +1077,17 @@ impl ControlPlane {
                 audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
             )
             .map_err(audio_control_error)?;
+        // Tests with fake devices open a fake microphone and speaker in place
+        // of the two WASAPI clients; the bridge above is the real one.
+        #[cfg(test)]
+        if let Some(fake) = self.fake_devices.clone() {
+            let microphone = fake.open_silent_capture(&capture.id)?;
+            let speaker = fake.open_render(&render.id)?;
+            let worker = audiorouter_windows_audio::WasapiEndpointWorker::new_with_fakes(
+                microphone, speaker, bridge,
+            );
+            return self.attach_native_endpoint_worker(session_id, worker);
+        }
         if self.endpoint_monitor.is_none() {
             self.endpoint_monitor = Some(
                 audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?,

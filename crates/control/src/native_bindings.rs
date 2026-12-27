@@ -329,6 +329,13 @@ impl ControlPlane {
                 })?;
             (capture, render)
         };
+        crate::native_paths::endpoint_pair_refusal(
+            "the input",
+            &capture,
+            2,
+            "the output",
+            &render,
+        )?;
         let mut monitor = self.endpoint_monitor.take().ok_or_else(|| {
             ControlError::InvalidRequest("endpoint monitor is not available".into())
         })?;

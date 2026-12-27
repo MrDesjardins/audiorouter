@@ -195,20 +195,16 @@ const KNOWN_DISAGREEMENTS: &[(&str, &str)] = &[
         "the Windows microphone privacy switch: only visible when Windows refuses the open",
     ),
     (
-        "bypassed input, device missing",
-        "F9: Play refuses a bypassed input (and opens nothing); WP3/WP4 make it play silent, then this entry goes",
-    ),
-    (
         "off input, device missing",
-        "F9: same, and the message says \"no device or application is chosen\" although a device is chosen",
+        "F9: Play refuses an input that is off (WP5 words it \"No device or application is chosen\" although a device is chosen); Setup check is silent. A bypassed input now agrees (`inputOff`)",
     ),
     (
         "bypassed output, device missing",
-        "F8: Play refuses a bypassed output as a shape, not as a device",
+        "F8: Play refuses a bypassed output as a shape (\"wired in a way AudioRouter cannot play yet\"); Setup check is silent. WP4c plays it",
     ),
     (
         "input unconnected, device missing",
-        "F6: a route with no live path is refused as a shape",
+        "F6: Play refuses \"Nothing is connected\"; Setup check is silent. WP4c plays it",
     ),
 ];
 
@@ -462,18 +458,75 @@ fn scenario_rows_print_what_play_and_setup_check_say() {
     assert!(disagreements.is_empty(), "{disagreements:?}");
 }
 
+/// The worker that plays, whichever kind `choose_native_worker` gave the route.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Attached {
+    Paths,
+    Endpoint,
+}
+
 impl Rig {
+    /// The kind of worker attached and playing, if any.
+    pub(crate) fn attached(&self) -> Option<Attached> {
+        if self.plane.native_multi_input_worker.is_some() {
+            Some(Attached::Paths)
+        } else if self.plane.native_endpoint_worker.is_some() {
+            Some(Attached::Endpoint)
+        } else {
+            None
+        }
+    }
+
+    /// One bounded service pass of the attached worker.
+    pub(crate) fn pump_once(&mut self) -> Result<(), String> {
+        match self.attached() {
+            Some(Attached::Paths) => self
+                .plane
+                .native_multi_input_worker
+                .as_ref()
+                .unwrap()
+                .pump_and_process_outputs(8)
+                .map(|_| ())
+                .map_err(|error| format!("{error:?}")),
+            Some(Attached::Endpoint) => {
+                let id = self.plane.native_endpoint_session.clone().unwrap();
+                let generation = self.plane.runtimes.get(&id).map_or(0, |r| r.generation());
+                self.plane
+                    .pump_native_endpoint_worker_with_bound_taps(&id, generation, 8)
+                    .map(|_| ())
+                    .map_err(|error| format!("{error:?}"))
+            }
+            None => Err("no audio worker is attached".into()),
+        }
+    }
+
+    /// `(output node id, endpoint id)` of the outputs the attached worker plays.
+    pub(crate) fn worker_outputs(&self, session: &Session) -> Vec<(String, String)> {
+        match self.attached() {
+            Some(Attached::Paths) => {
+                let worker = self.plane.native_multi_input_worker.as_ref().unwrap();
+                worker
+                    .output_node_ids()
+                    .iter()
+                    .filter_map(|id| output_endpoint(session, id.as_str()))
+                    .collect()
+            }
+            Some(Attached::Endpoint) => crate::worker_choice::single_endpoint_devices(session)
+                .and_then(|(_, render)| output_endpoint(session, render.id.as_str()))
+                .into_iter()
+                .collect(),
+            None => Vec::new(),
+        }
+    }
+
     /// Pump the playing worker until the listener at `output` has had 12 more
     /// blocks, then read the peak of its latest block per channel.
     fn heard(&mut self, output: &str) -> [f32; 2] {
         let tap = self.fake.tap(output);
         let before = tap.blocks();
-        let worker = self.plane.native_multi_input_worker.as_ref().unwrap();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while tap.blocks() < before + 12 {
-            worker
-                .pump_and_process_outputs(8)
-                .expect("the worker pumps");
+            self.pump_once().expect("the worker pumps");
             assert!(
                 std::time::Instant::now() < deadline,
                 "no audio reached {output}"
@@ -491,6 +544,16 @@ impl Rig {
     }
 }
 
+/// `(node id, endpoint id)` of a Physical Output node of `session`.
+pub(crate) fn output_endpoint(session: &Session, id: &str) -> Option<(String, String)> {
+    let node = session.nodes.iter().find(|node| node.id.as_str() == id)?;
+    if node.kind != NodeKind::PhysicalOutput {
+        return None;
+    }
+    let endpoint = node.parameters.get("endpointId")?.as_str()?;
+    Some((id.to_owned(), endpoint.to_owned()))
+}
+
 /// Another session's refused Play must leave the playing route as it was.
 /// `dispatch_native_paths_prepare` stores the mono-device widening of the
 /// session it prepares before it learns that a worker is already attached.
@@ -506,11 +569,25 @@ fn a_refused_prepare_of_another_session_does_not_change_the_playing_route() {
     playing
         .nodes
         .insert(1, device_node("gain", NodeKind::Gain, None, 2));
-    playing.edges = vec![edge("mic", "gain", 2, 2), edge("gain", "out", 2, 2)];
+    // A Recorder beside the output puts the route on the multi-path worker
+    // (a plain chain would play on the endpoint worker, which keeps no such
+    // state).
+    playing
+        .nodes
+        .push(device_node("rec", NodeKind::Recorder, None, 2));
+    playing.edges = vec![
+        edge("mic", "gain", 2, 2),
+        edge("gain", "out", 2, 2),
+        edge("gain", "rec", 2, 2),
+    ];
     playing.id = EntityId::new("a");
     playing.name = "a".into();
     rig.plane.insert_session(playing).unwrap();
     let mut other = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+    other
+        .nodes
+        .push(device_node("rec", NodeKind::Recorder, None, 2));
+    other.edges.push(edge("mic", "rec", 2, 2));
     other.id = EntityId::new("b");
     other.name = "b".into();
     rig.plane.insert_session(other).unwrap();
@@ -711,6 +788,137 @@ fn a_spare_input_that_is_not_connected_raises_no_problem_that_play_does_not() {
         assert!(
             verdict.agrees(),
             "{name}: Play and Setup check disagree: {verdict:?}"
+        );
+    }
+}
+
+/// The endpoint worker plays a plain microphone-to-output route. Its formats
+/// must be refused with the sentence the multi-path worker gives, naming the
+/// card, not with the bridge's "audio frame size was invalid".
+#[test]
+fn the_endpoint_worker_refuses_a_bad_format_in_words_naming_the_card() {
+    let bad_inputs: [(&str, u16, u16, bool); 4] = [
+        ("16-bit", 2, 16, false),
+        ("24-bit", 2, 24, false),
+        ("6 channels", 6, 32, true),
+        ("8 channels", 8, 32, true),
+    ];
+    for (name, channels, bits, float) in bad_inputs {
+        let fake = standard_fake();
+        fake.add(
+            endpoint_info("mic-bad", Capture, channels, bits, float, 48_000),
+            "Card",
+        );
+        let mut rig = Rig::new(fake);
+        let session = mic_to_out(Some("mic-bad"), Some("spk-ok"), 2, 2);
+        rig.plane.insert_session(session).unwrap();
+        let play = rig.play("table").expect_err(name);
+        assert_eq!(rig.attached(), None, "{name}: a worker stayed attached");
+        assert!(
+            play.starts_with("mic cannot use its device:") && !play.contains("frame size"),
+            "{name}: {play}"
+        );
+        let raw = rig
+            .call(
+                "nativeEndpoints.prepare",
+                json!({ "sessionId": "table", "captureEndpointId": "mic-bad", "renderEndpointId": "spk-ok" }),
+            )
+            .expect_err(name);
+        assert!(
+            raw.starts_with("the input cannot use its device:") && !raw.contains("frame size"),
+            "{name}: {raw}"
+        );
+    }
+    let bad_outputs: [(&str, u16, u16, bool); 3] = [
+        ("integer", 2, 16, false),
+        ("mono", 1, 32, true),
+        ("33 channels", 33, 32, true),
+    ];
+    for (name, channels, bits, float) in bad_outputs {
+        let fake = standard_fake();
+        fake.add(
+            endpoint_info("spk-bad", Render, channels, bits, float, 48_000),
+            "Card",
+        );
+        let mut rig = Rig::new(fake);
+        let session = mic_to_out(Some("mic-ok"), Some("spk-bad"), 2, 2);
+        rig.plane.insert_session(session).unwrap();
+        let play = rig.play("table").expect_err(name);
+        assert_eq!(rig.attached(), None, "{name}: a worker stayed attached");
+        assert!(
+            play.starts_with("out cannot play to its device:") && !play.contains("frame size"),
+            "{name}: {play}"
+        );
+        let raw = rig
+            .call(
+                "nativeEndpoints.prepare",
+                json!({ "sessionId": "table", "captureEndpointId": "mic-ok", "renderEndpointId": "spk-bad" }),
+            )
+            .expect_err(name);
+        assert!(
+            raw.starts_with("the output cannot play to its device:") && !raw.contains("frame size"),
+            "{name}: {raw}"
+        );
+    }
+}
+
+/// Mono and stereo devices behind the cards a user really builds sound right,
+/// whichever worker plays them, with the feed at 0.5 left and 0.3 right:
+///
+/// * a mono device behind stereo cards: the one channel on both ears (0.5);
+/// * a stereo device behind stereo cards: each ear its own (0.5, 0.3), endpoint worker;
+/// * a mono microphone card (one channel) on a stereo device: the average of
+///   the pair on both ears (0.4), multi-path worker (the connection widens);
+/// * a mono microphone card on a mono device: 0.5 on both ears.
+#[test]
+fn mono_and_stereo_devices_play_at_the_right_level_on_the_worker_each_route_gets() {
+    // (row, device channels, mic card channels, worker, expected peaks)
+    let rows: [(&str, u16, u8, Attached, [f32; 2]); 4] = [
+        (
+            "mono device, stereo cards",
+            1,
+            2,
+            Attached::Endpoint,
+            [0.5, 0.5],
+        ),
+        (
+            "stereo device, stereo cards",
+            2,
+            2,
+            Attached::Endpoint,
+            [0.5, 0.3],
+        ),
+        (
+            "stereo device, mono mic card",
+            2,
+            1,
+            Attached::Paths,
+            [0.4, 0.4],
+        ),
+        (
+            "mono device, mono mic card",
+            1,
+            1,
+            Attached::Paths,
+            [0.5, 0.5],
+        ),
+    ];
+    for (name, device_channels, card_channels, worker, expected) in rows {
+        let fake = standard_fake();
+        fake.add(
+            endpoint_info("mic-x", Capture, device_channels, 32, true, 48_000),
+            "Mic",
+        );
+        let mut rig = Rig::new(fake.clone());
+        let session = mic_to_out(Some("mic-x"), Some("spk-ok"), card_channels, 2);
+        rig.plane.insert_session(session).unwrap();
+        fake.feed("mic-x").set(0.5, 0.3);
+        rig.play("table").unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(rig.attached(), Some(worker), "{name}: the worker");
+        let heard = rig.heard("spk-ok");
+        assert!(
+            (heard[0] - expected[0]).abs() < 2e-3 && (heard[1] - expected[1]).abs() < 2e-3,
+            "{name}: heard {heard:?}, expected {expected:?}"
         );
     }
 }

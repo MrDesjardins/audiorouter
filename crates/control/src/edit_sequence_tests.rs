@@ -323,21 +323,7 @@ type Heard = BTreeMap<String, [f32; 2]>;
 
 /// `(output node id, endpoint id)` of the outputs the worker carries.
 fn worker_outputs(rig: &Rig, session: &Session) -> Vec<(String, String)> {
-    let Some(worker) = rig.plane.native_multi_input_worker.as_ref() else {
-        return Vec::new();
-    };
-    worker
-        .output_node_ids()
-        .iter()
-        .filter_map(|id| {
-            let node = session.nodes.iter().find(|node| node.id == *id)?;
-            if node.kind != NodeKind::PhysicalOutput {
-                return None;
-            }
-            let endpoint = node.parameters.get("endpointId")?.as_str()?;
-            Some((id.as_str().to_owned(), endpoint.to_owned()))
-        })
-        .collect()
+    rig.worker_outputs(session)
 }
 
 fn reset_highest(rig: &Rig) {
@@ -349,7 +335,7 @@ fn reset_highest(rig: &Rig) {
 /// Pump until every output has had `SETTLE_BLOCKS` more blocks; read the peak
 /// of each output's latest block.
 fn listen(rig: &mut Rig, session: &Session) -> Result<Heard, String> {
-    if rig.plane.native_multi_input_worker.is_none() {
+    if rig.attached().is_none() {
         return Err("no audio worker is attached".into());
     }
     let outputs = worker_outputs(rig, session);
@@ -358,11 +344,8 @@ fn listen(rig: &mut Rig, session: &Session) -> Result<Heard, String> {
         .map(|(_, endpoint)| rig.fake.tap(endpoint).blocks())
         .collect();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let worker = rig.plane.native_multi_input_worker.as_ref().unwrap();
     loop {
-        worker
-            .pump_and_process_outputs(8)
-            .expect("the worker pumps");
+        rig.pump_once().expect("the worker pumps");
         let settled = outputs
             .iter()
             .zip(&before)

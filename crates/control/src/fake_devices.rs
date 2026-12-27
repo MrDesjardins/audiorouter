@@ -61,6 +61,34 @@ impl LevelTap {
     }
 }
 
+/// The endpoint worker hands its fake speaker the device's own float32
+/// frames, one packet at a time; this reads them like a listener would.
+impl audiorouter_windows_audio::FakeRender for LevelTap {
+    fn submit(&self, source: &[u8], bytes_per_frame: usize) {
+        let channels = bytes_per_frame / 4;
+        if channels == 0 {
+            return;
+        }
+        let mut peaks = [0.0_f32; 2];
+        for frame in source.chunks_exact(bytes_per_frame) {
+            for (channel, peak) in peaks.iter_mut().enumerate().take(channels) {
+                let bytes = [
+                    frame[channel * 4],
+                    frame[channel * 4 + 1],
+                    frame[channel * 4 + 2],
+                    frame[channel * 4 + 3],
+                ];
+                *peak = peak.max(f32::from_ne_bytes(bytes).abs());
+            }
+        }
+        for (peak, level) in self.peaks.iter().zip(peaks) {
+            peak.store(level.to_bits(), Ordering::Relaxed);
+            self.highest.fetch_max(level.to_bits(), Ordering::Relaxed);
+        }
+        self.blocks.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 /// How an open fails, as Windows reports it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum OpenFailure {
@@ -288,6 +316,15 @@ impl FakeDevices {
             audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
             self.feed(id),
         )))
+    }
+
+    /// The endpoint worker's microphone: the same feed, as a plain capture.
+    pub(crate) fn open_silent_capture(&self, id: &str) -> Result<SilentCapture, ControlError> {
+        self.check_open(id)?;
+        Ok(SilentCapture::with_feed(
+            audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
+            self.feed(id),
+        ))
     }
 
     /// Open a render endpoint: logged and possibly refused; the listener
