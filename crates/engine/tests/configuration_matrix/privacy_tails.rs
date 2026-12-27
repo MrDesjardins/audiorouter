@@ -189,12 +189,20 @@ fn single_stream(kind: NodeKind, latch: Latch, gap: Option<Latch>, rewind: bool)
     let session = crate::harness::fresh(&session_for(kind, Layout::Single));
     let drive = phrase_drive(&session, gap);
     let columns = columns(&session);
+    // A Plugin runs in its stand-in worker (it keeps one quantum of sound), as
+    // in the Mixer workers: review finding 4 was a plugin's held sound playing
+    // after the latch, in `RuntimeProcessor::process` itself.
+    let (workers, media) = if kind == NodeKind::Plugin {
+        crate::harness::bindings(&session, &drive)
+    } else {
+        (HashMap::new(), HashMap::new())
+    };
     let graph = compile_session_at_sample_rate_with_plugins_and_audio(
         &session,
         RuntimeGeneration::new(1),
         48_000,
-        &HashMap::new(),
-        &HashMap::new(),
+        &workers,
+        &media,
     )
     .ok()?;
     let processor = RuntimeProcessor::default();
@@ -266,7 +274,7 @@ pub fn mixer_worker(kind: NodeKind, layout: Layout, connected: bool) -> Option<T
         .map(|quanta| tail_of(&quanta, TABLE_LATCH))
 }
 
-/// Tool kinds the one-source graph measures: a plugin needs a worker.
+/// Tool kinds the tail table measures: a plugin is covered by the equality test.
 pub fn measured_kinds() -> Vec<NodeKind> {
     tool_kinds()
         .into_iter()
@@ -275,7 +283,7 @@ pub fn measured_kinds() -> Vec<NodeKind> {
 }
 
 /// Every kind that can keep sound: the one-source kinds, and a Plugin (the
-/// stand-in worker keeps one quantum), which only the Mixer workers measure.
+/// stand-in worker keeps one quantum), measured in every worker.
 fn kinds_with_memory() -> Vec<NodeKind> {
     let mut kinds = measured_kinds();
     kinds.push(NodeKind::Plugin);
@@ -312,15 +320,17 @@ fn first_difference(live: &Quanta, silent: &Quanta) -> Option<String> {
 
 /// The privacy tails the one-source graph has around [`TABLE_LATCH`], as
 /// `(kind, audible during the latch, frames after the release)`. Sound from
-/// before the latch: a tool shorter than the latch plays its tail during it, a
-/// longer one after it. A tool not listed has no memory. Every kind is
-/// checked: a new tool that remembers sound fails here until it is measured and
-/// listed.
+/// before the latch comes out after the release (a Delay's memory) and never
+/// during it: `RuntimeProcessor::process` silences the way out as well as the
+/// way in (review finding 4: a plugin's one-quantum hold, and a Limiter's or
+/// Pitch's tail, played during the latch before that). A tool not listed has no
+/// memory. Every kind is checked: a new tool that remembers sound fails here
+/// until it is measured and listed.
 const KNOWN: &[(NodeKind, bool, usize)] = &[
-    (NodeKind::Limiter, true, 0),
+    (NodeKind::Limiter, false, 0),
     (NodeKind::Delay, false, 11_488),
-    (NodeKind::Pitch, true, 1_248),
-    (NodeKind::Declick, true, 0),
+    (NodeKind::Pitch, false, 1_248),
+    (NodeKind::Declick, false, 0),
     (NodeKind::Denoise, false, 512),
     (NodeKind::SpeechDenoise, false, 1_277),
     (NodeKind::SpectralGate, false, 512),
@@ -375,6 +385,9 @@ fn what_every_tool_plays_from_before_the_latch_is_the_recorded_table() {
     let print = std::env::var("AUDIOROUTER_PRIVACY_TAILS").is_ok();
     for kind in measured_kinds() {
         let single = single_chain(kind).expect("the one-source graph compiles");
+        if print {
+            println!("TAILS {kind:?} one-source: {single:?}");
+        }
         let (audible, after_single) = KNOWN
             .iter()
             .find(|row| row.0 == kind)
@@ -400,6 +413,29 @@ fn what_every_tool_plays_from_before_the_latch_is_the_recorded_table() {
                 "{kind:?} {name}: after the release"
             );
         }
+    }
+}
+
+/// Review finding 4: a plugin keeps a quantum of sound (its worker answers one
+/// quantum late), so the quantum heard just before the latch came out as the
+/// first quantum under it. The latch must silence the way out as well, in the
+/// one-source graph and in every Mixer worker; sound from before the latch may
+/// only come out after the release, and only what the plugin still holds then.
+#[test]
+fn a_plugin_holding_sound_plays_none_of_it_under_the_latch() {
+    let single = single_chain(NodeKind::Plugin).expect("the one-source graph compiles");
+    assert_eq!(
+        single.during, 0.0,
+        "one-source graph: a held quantum played under the latch"
+    );
+    for (name, layout, connected) in mixer_worlds() {
+        let tail = mixer_worker(NodeKind::Plugin, layout, connected)
+            .unwrap_or_else(|| panic!("Plugin {name}: refused"));
+        assert_eq!(
+            tail.during, 0.0,
+            "{name}: a held quantum played under the latch"
+        );
+        assert_eq!(tail.after, single.after, "{name}: after the release");
     }
 }
 
