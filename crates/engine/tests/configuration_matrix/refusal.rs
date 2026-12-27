@@ -738,20 +738,33 @@ pub fn analyse(session: &Session) -> Analysis {
                 continue;
             }
             let width = |node: &Node| node.ports.iter().map(|port| port.channels).max();
-            let narrow = group.iter().any(|id| {
-                let mixer = node(original, id);
-                role(mixer.kind) == Role::Mixer
-                    && active(mixer)
-                    && feeds(original, id).iter().any(|edge| {
-                        let switch = node(original, edge.source_node.as_str());
-                        role(switch.kind) == Role::OutputSwitch
-                            && !feeds(original, switch.id.as_str()).iter().any(|feed| {
-                                role(node(original, feed.source_node.as_str()).kind)
-                                    == Role::Recorder
-                            })
-                            && width(switch) < width(mixer)
-                    })
-            });
+            // Only on a path with one Mixer or switch: with two or more the
+            // general compiler plays a narrow switch (seed 0x0a0d10fe, scale
+            // 10, case 2634).
+            let convergence_nodes = group
+                .iter()
+                .filter(|id| {
+                    matches!(
+                        role(node(original, id).kind),
+                        Role::Mixer | Role::InputSwitch
+                    )
+                })
+                .count();
+            let narrow = convergence_nodes == 1
+                && group.iter().any(|id| {
+                    let mixer = node(original, id);
+                    role(mixer.kind) == Role::Mixer
+                        && active(mixer)
+                        && feeds(original, id).iter().any(|edge| {
+                            let switch = node(original, edge.source_node.as_str());
+                            role(switch.kind) == Role::OutputSwitch
+                                && !feeds(original, switch.id.as_str()).iter().any(|feed| {
+                                    role(node(original, feed.source_node.as_str()).kind)
+                                        == Role::Recorder
+                                })
+                                && width(switch) < width(mixer)
+                        })
+                });
             if narrow {
                 component.insert(Reason::NarrowSwitchBeforeMixer);
             }
