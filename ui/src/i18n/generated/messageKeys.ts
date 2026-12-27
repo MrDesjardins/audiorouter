@@ -3957,6 +3957,7 @@ export const MESSAGE_KEYS = [
   "workspaceEvents.comparisonRestoreFailed",
   "workspaceEvents.deviceChanged",
   "workspaceEvents.deviceChangedNamed",
+  "workspaceEvents.previewStopped",
   "workspaceEvents.recovered",
   "workspaceEvents.recoveryFailed",
 ] as const;
