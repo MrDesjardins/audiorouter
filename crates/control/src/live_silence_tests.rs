@@ -2311,7 +2311,7 @@ mod pipeline_watch_plane {
         fn judge(&mut self, playing: &mut Playing, late_per_mille: u64, blocked: bool) {
             self.counters.due_calls += 375;
             self.counters.due_misses += 375 * late_per_mille / 1000;
-            self.counters.round_trip_micros = 4_000;
+            self.counters.round_trip_micros = 1_500;
             self.now += WINDOW;
             let id = playing.id.clone();
             playing

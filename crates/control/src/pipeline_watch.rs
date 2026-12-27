@@ -13,7 +13,7 @@
 //!   the previous step has settled (a restarted bridge begins with warm-up
 //!   and reset quanta that are not misses, and they are not counted);
 //! - when the plugin cannot keep up at any depth (its round trip is longer
-//!   than the deepest pipeline holds), or the steps run out, the route ends
+//!   than a quantum plus its hand-offs), or the steps run out, the route ends
 //!   in a plain verdict instead of restarting its bridges again and again.
 //!
 //! This module is pure: the control plane feeds it the counters and carries
@@ -260,10 +260,13 @@ impl PipelineWatch {
     fn decide(&mut self, now: Instant, quantum: Duration) -> Action {
         let quantum_micros = quantum.as_micros().max(1) as u64;
         let shortest = self.late_round_trips.iter().copied().min().unwrap_or(0) as u64;
-        // A round trip longer than the deepest pipeline holds in flight can
-        // be hidden by no depth: more steps would only delay the verdict.
-        let deepest_hides = u64::from(self.deepest()) * quantum_micros;
-        let too_slow = shortest >= deepest_hides;
+        // The worker handles one quantum at a time, so a plugin that takes
+        // longer than a quantum falls further behind with every one, whatever
+        // the depth. The round trip is its time plus the two hand-offs (about
+        // 0.3 to 0.6 ms), so a quarter of a quantum more than a quantum is
+        // past what any depth can hide: more steps would only add restarts
+        // (each a short gap) before the same verdict.
+        let too_slow = shortest * 4 >= quantum_micros * 5;
         if too_slow {
             self.conclude(Verdict::PluginTooSlow);
             return Action::Conclude(Verdict::PluginTooSlow);
@@ -357,14 +360,14 @@ mod tests {
         let mut clock = Clock::new();
         let mut watch = PipelineWatch::new(4);
         prime(&mut clock, &mut watch);
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
         // A clean window: the run starts again.
-        assert_eq!(clock.second(&mut watch, 0, 4_000), Action::Nothing);
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 0, 1_500), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
         assert_eq!(
-            clock.second(&mut watch, 200, 4_000),
+            clock.second(&mut watch, 200, 1_500),
             Action::Deepen { extra: 1 }
         );
         assert_eq!(watch.depth(), 5);
@@ -377,19 +380,19 @@ mod tests {
         let mut watch = PipelineWatch::new(4);
         prime(&mut clock, &mut watch);
         for _ in 0..2 {
-            clock.second(&mut watch, 200, 4_000);
+            clock.second(&mut watch, 200, 1_500);
         }
         assert_eq!(
-            clock.second(&mut watch, 200, 4_000),
+            clock.second(&mut watch, 200, 1_500),
             Action::Deepen { extra: 1 }
         );
         clock.replaced();
         // The new bridges' warm-up: late for two seconds, never judged.
-        assert_eq!(clock.second(&mut watch, 900, 4_000), Action::Nothing);
-        assert_eq!(clock.second(&mut watch, 900, 4_000), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 900, 1_500), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 900, 1_500), Action::Nothing);
         // Settled: the window opens, and a clean second after it is clean.
-        assert_eq!(clock.second(&mut watch, 0, 4_000), Action::Nothing);
-        assert_eq!(clock.second(&mut watch, 0, 4_000), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 0, 1_500), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 0, 1_500), Action::Nothing);
         assert_eq!(watch.extra(), 1);
     }
 
@@ -414,43 +417,44 @@ mod tests {
         let mut clock = Clock::new();
         let mut watch = PipelineWatch::new(4);
         prime(&mut clock, &mut watch);
-        clock.second(&mut watch, 200, 4_000);
-        clock.second(&mut watch, 200, 4_000);
+        clock.second(&mut watch, 200, 1_500);
+        clock.second(&mut watch, 200, 1_500);
         // An ordinary edit replaced the bridges: counters fall to zero.
         clock.replaced();
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
         // The run of two late windows was dropped with the old bridges.
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
-        assert_eq!(clock.second(&mut watch, 200, 4_000), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
+        assert_eq!(clock.second(&mut watch, 200, 1_500), Action::Nothing);
         assert_eq!(
-            clock.second(&mut watch, 200, 4_000),
+            clock.second(&mut watch, 200, 1_500),
             Action::Deepen { extra: 1 }
         );
     }
 
     #[test]
-    fn a_plugin_slower_than_the_deepest_pipeline_ends_at_once_in_a_verdict() {
+    fn a_plugin_slower_than_a_quantum_ends_at_once_in_a_verdict() {
         let mut clock = Clock::new();
         let mut watch = PipelineWatch::new(4);
         prime(&mut clock, &mut watch);
-        // 8 quanta are 21.3 ms: a plugin that takes 40 ms per quantum.
-        clock.second(&mut watch, 900, 40_000);
-        clock.second(&mut watch, 900, 40_000);
+        // A plugin that takes 4 ms of a 2.67 ms quantum falls behind at any
+        // depth: no step is worth a restart.
+        clock.second(&mut watch, 900, 4_000);
+        clock.second(&mut watch, 900, 4_000);
         assert_eq!(
-            clock.second(&mut watch, 900, 40_000),
+            clock.second(&mut watch, 900, 4_000),
             Action::Conclude(Verdict::PluginTooSlow)
         );
         assert_eq!(watch.extra(), 0, "no depth was added for a hopeless plugin");
         // The verdict stays: no more steps, no restart loop.
         for _ in 0..30 {
-            assert_eq!(clock.second(&mut watch, 900, 40_000), Action::Nothing);
+            assert_eq!(clock.second(&mut watch, 900, 4_000), Action::Nothing);
         }
         assert_eq!(watch.verdict(), Some(Verdict::PluginTooSlow));
     }
 
     #[test]
     fn the_steps_run_out_in_a_verdict_that_blames_the_plugin_only_when_it_is_slow() {
-        for (round_trip, expected) in [(4_000, Verdict::PluginTooSlow), (1_000, Verdict::StillLate)]
+        for (round_trip, expected) in [(2_800, Verdict::PluginTooSlow), (1_000, Verdict::StillLate)]
         {
             let mut clock = Clock::new();
             let mut watch = PipelineWatch::new(4);
@@ -482,10 +486,10 @@ mod tests {
         let mut clock = Clock::new();
         let mut watch = PipelineWatch::new(4);
         prime(&mut clock, &mut watch);
-        clock.second(&mut watch, 200, 4_000);
-        clock.second(&mut watch, 200, 4_000);
+        clock.second(&mut watch, 200, 1_500);
+        clock.second(&mut watch, 200, 1_500);
         assert_eq!(
-            clock.second(&mut watch, 200, 4_000),
+            clock.second(&mut watch, 200, 1_500),
             Action::Deepen { extra: 1 }
         );
         watch.step_refused(Verdict::StillLate);
