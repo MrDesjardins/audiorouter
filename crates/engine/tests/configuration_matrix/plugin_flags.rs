@@ -173,7 +173,7 @@ fn arrivals(
                 })
                 .collect();
             let mut scratch = AudioBlock::new(path.mixer_channels(), FRAMES).unwrap();
-            let mut outputs = vec![AudioBlock::new(2, FRAMES).unwrap()];
+            let mut outputs = [AudioBlock::new(2, FRAMES).unwrap()];
             path.process(
                 &inputs,
                 &mut scratch,

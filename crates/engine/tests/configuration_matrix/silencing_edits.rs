@@ -223,7 +223,8 @@ fn no_silencing_method_in_any_place_lets_recorded_sound_return() {
 
 #[test]
 fn a_mixer_slider_or_a_disabled_mixer_lets_no_recorded_sound_return() {
-    let cases: [(&str, fn(&mut Session)); 4] = [
+    type Edit = (&'static str, fn(&mut Session));
+    let cases: [Edit; 4] = [
         ("slider of the dry feed", |session| {
             set_mixer_volume(session, "m1", "s", 0.0)
         }),
