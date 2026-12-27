@@ -1315,3 +1315,193 @@ fn known_reasons_still_happen() {
         );
     }
 }
+
+/// A microphone that is silenced stays out of the route: what it hears while
+/// silent is never played when it is let back in. The feed is loud while the
+/// microphone is silenced and quiet when it is let back in, and the fake feed
+/// takes its level when the worker reads, so a replay shows as the loud level
+/// on the output.
+#[test]
+fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
+    const LOUD: (f32, f32) = (0.9, 0.8);
+    const QUIET: (f32, f32) = (0.05, 0.04);
+    type Step = fn(&mut Lab) -> Result<String, String>;
+    let modes: [(&str, Step, Step); 3] = [
+        (
+            "input off",
+            |lab| {
+                lab.apply(Op::Flag {
+                    node: 0,
+                    bypass: false,
+                })
+            },
+            |lab| {
+                lab.apply(Op::Flag {
+                    node: 0,
+                    bypass: false,
+                })
+            },
+        ),
+        (
+            "input bypassed",
+            |lab| {
+                lab.apply(Op::Flag {
+                    node: 0,
+                    bypass: true,
+                })
+            },
+            |lab| {
+                lab.apply(Op::Flag {
+                    node: 0,
+                    bypass: true,
+                })
+            },
+        ),
+        (
+            "privacy mute",
+            |lab| lab.apply(Op::Privacy { on: true }),
+            |lab| lab.apply(Op::Privacy { on: false }),
+        ),
+    ];
+    for (template_name, _) in templates()
+        .into_iter()
+        .filter(|(name, _)| ["direct", "recorder", "fan-out", "output-switch"].contains(name))
+    {
+        for (mode, silence, let_in) in modes {
+            let (_, template) = templates()
+                .into_iter()
+                .find(|(name, _)| *name == template_name)
+                .unwrap();
+            let mut lab = Lab::start(&template).unwrap();
+            let saved = lab.saved("a");
+            let at = |what: &str| format!("{template_name}, {mode}: {what}");
+            let audible = listen_settled(&mut lab.rig, &saved).unwrap();
+            assert!(
+                audible.values().any(|[left, _]| *left > 0.1),
+                "{}",
+                at("the route is silent before the test starts")
+            );
+            // Loud, then silenced, with the worker reading the loud feed.
+            lab.rig.fake.feed("mic-ok").set(LOUD.0, LOUD.1);
+            listen(&mut lab.rig, &saved).unwrap();
+            let outcome = silence(&mut lab).unwrap();
+            assert!(
+                outcome == "applied" || outcome == "privacy",
+                "{}",
+                at(&format!("silencing came back as {outcome}"))
+            );
+            reset_highest(&lab.rig);
+            for _ in 0..6 {
+                listen(&mut lab.rig, &saved).unwrap();
+            }
+            let heard_while_silent = lab.rig.fake.tap("spk-ok").highest();
+            assert!(
+                heard_while_silent < 1e-4,
+                "{}",
+                at(&format!("{heard_while_silent:.4} came out while silenced"))
+            );
+            // Quiet while still silenced, then let back in.
+            lab.rig.fake.feed("mic-ok").set(QUIET.0, QUIET.1);
+            for _ in 0..6 {
+                listen(&mut lab.rig, &saved).unwrap();
+            }
+            reset_highest(&lab.rig);
+            let_in(&mut lab).unwrap();
+            for _ in 0..8 {
+                listen(&mut lab.rig, &saved).unwrap();
+            }
+            let after = lab.rig.fake.tap("spk-ok").highest();
+            assert!(
+                after > 0.01,
+                "{}",
+                at(&format!(
+                    "nothing came out after the microphone was let back in ({after:.4})"
+                ))
+            );
+            assert!(
+                after <= QUIET.0 + 0.02,
+                "{}",
+                at(&format!(
+                    "{after:.4} came out after the microphone was let back in; the feed is {:.2}: the loud sound heard while silent was replayed",
+                    QUIET.0
+                ))
+            );
+        }
+    }
+}
+
+/// On a route whose live graph could not be updated (`restartRequired`: the
+/// old graph keeps playing), the input gate is the only thing that can silence
+/// a microphone that is then turned off, bypassed or disconnected. The random
+/// sequences undo a stale route at once, so this case needs its own test.
+#[test]
+fn the_input_gate_alone_silences_a_microphone_on_a_stale_route() {
+    let edits: [(&str, Op); 3] = [
+        (
+            "input off",
+            Op::Flag {
+                node: 0,
+                bypass: false,
+            },
+        ),
+        (
+            "input bypassed",
+            Op::Flag {
+                node: 0,
+                bypass: true,
+            },
+        ),
+        ("input disconnected", Op::Disconnect { edge: 0 }),
+    ];
+    for template_name in ["two-paths"] {
+        for (mode, silencing_edit) in edits {
+            let (_, template) = templates()
+                .into_iter()
+                .find(|(name, _)| *name == template_name)
+                .unwrap();
+            let mut lab = Lab::start(&template).unwrap();
+            let saved = lab.saved("a");
+            let at = |what: &str| format!("{template_name}, {mode}: {what}");
+            let before = listen_settled(&mut lab.rig, &saved).unwrap();
+            assert!(
+                before.values().any(|[left, _]| *left > 0.1),
+                "{}",
+                at("the route is silent before the test starts")
+            );
+            // A structural edit on the second connection that the live graph
+            // cannot absorb: the saved session changes, the sound does not.
+            let stale = lab.apply(Op::Disconnect { edge: 3 }).unwrap();
+            assert_eq!(
+                stale,
+                "restartRequired",
+                "{}",
+                at("the first edit must leave a stale route")
+            );
+            let still = listen_settled(&mut lab.rig, &saved).unwrap();
+            assert!(
+                still.values().any(|[left, _]| *left > 0.1),
+                "{}",
+                at("a stale route should keep playing its old graph")
+            );
+            reset_highest(&lab.rig);
+            let outcome = lab.apply(silencing_edit).unwrap();
+            assert!(
+                outcome == "restartRequired" || outcome == "applied",
+                "{}",
+                at(&format!("the silencing edit came back as {outcome}"))
+            );
+            let silenced = lab.saved("a");
+            for _ in 0..4 {
+                listen(&mut lab.rig, &silenced).unwrap();
+            }
+            let heard = lab.rig.fake.tap("spk-ok").highest();
+            assert!(
+                heard < 1e-4,
+                "{}",
+                at(&format!(
+                    "{heard:.4} came out after the microphone was silenced on a stale route"
+                ))
+            );
+        }
+    }
+}
