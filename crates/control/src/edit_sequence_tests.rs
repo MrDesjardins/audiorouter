@@ -1402,26 +1402,64 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
             |lab| lab.apply(Op::Privacy { on: false }),
         ),
     ];
-    for (template_name, _) in templates()
+    // A route with a Delay holds a tenth of a second of sound: a tool that keeps what it
+    // was given is where a replay would come from.
+    let mut delay = mk("delay", NodeKind::Delay, None);
+    delay.parameters.insert("delayMs".into(), json!(500.0));
+    let delayed = build(
+        "delayed",
+        vec![mic(), delay, out()],
+        &[("mic", "out", "delay", "in"), ("delay", "out", "out", "in")],
+    );
+    let mut cases: Vec<(&str, Session)> = templates()
         .into_iter()
         .filter(|(name, _)| ["direct", "recorder", "fan-out", "output-switch"].contains(name))
-    {
+        .collect();
+    cases.push(("delayed", delayed));
+    // The same with a Recorder, which gives the route to the multi-path worker.
+    let mut delay = mk("delay", NodeKind::Delay, None);
+    delay.parameters.insert("delayMs".into(), json!(500.0));
+    cases.push((
+        "delayed",
+        build(
+            "delayed-recorder",
+            vec![mic(), delay, mk("rec", NodeKind::Recorder, None), out()],
+            &[
+                ("mic", "out", "delay", "in"),
+                ("delay", "out", "out", "in"),
+                ("delay", "out", "rec", "in"),
+            ],
+        ),
+    ));
+    for (template_name, template) in cases {
         for (mode, silence, let_in) in modes {
-            let (_, template) = templates()
-                .into_iter()
-                .find(|(name, _)| *name == template_name)
-                .unwrap();
             let mut lab = Lab::start(&template).unwrap();
             let saved = lab.saved("a");
             let at = |what: &str| format!("{template_name}, {mode}: {what}");
-            let audible = listen_settled(&mut lab.rig, &saved).unwrap();
+            let mut audible = listen_settled(&mut lab.rig, &saved).unwrap();
+            if template_name == "delayed" {
+                // Steady silence while the delay fills is not "settled".
+                for _ in 0..24 {
+                    audible = listen(&mut lab.rig, &saved).unwrap();
+                }
+            }
             assert!(
                 audible.values().any(|[left, _]| *left > 0.1),
                 "{}",
                 at("the route is silent before the test starts")
             );
             // Loud, then silenced, with the worker reading the loud feed.
-            lab.rig.fake.feed("mic-ok").set(LOUD.0, LOUD.1);
+            let delayed_route = template_name == "delayed";
+            if delayed_route {
+                // The Delay holds only quiet sound when the mute comes; the loud
+                // sound arrives while silenced, so a replay is the loud one.
+                lab.rig.fake.feed("mic-ok").set(QUIET.0, QUIET.1);
+                for _ in 0..24 {
+                    listen(&mut lab.rig, &saved).unwrap();
+                }
+            } else {
+                lab.rig.fake.feed("mic-ok").set(LOUD.0, LOUD.1);
+            }
             listen(&mut lab.rig, &saved).unwrap();
             let outcome = silence(&mut lab).unwrap();
             assert!(
@@ -1429,13 +1467,23 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
                 "{}",
                 at(&format!("silencing came back as {outcome}"))
             );
+            if delayed_route {
+                lab.rig.fake.feed("mic-ok").set(LOUD.0, LOUD.1);
+            }
             reset_highest(&lab.rig);
             for _ in 0..6 {
                 listen(&mut lab.rig, &saved).unwrap();
             }
             let heard_while_silent = lab.rig.fake.tap("spk-ok").highest();
+            // The latch silences what is captured from now on; what the Delay
+            // already held (quiet) still plays out within its delay.
+            let allowed = if delayed_route && mode == "privacy mute" {
+                QUIET.0 + 0.01
+            } else {
+                1e-4
+            };
             assert!(
-                heard_while_silent < 1e-4,
+                heard_while_silent < allowed,
                 "{}",
                 at(&format!("{heard_while_silent:.4} came out while silenced"))
             );
@@ -1446,7 +1494,7 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
             }
             reset_highest(&lab.rig);
             let_in(&mut lab).unwrap();
-            for _ in 0..8 {
+            for _ in 0..(if delayed_route { 24 } else { 8 }) {
                 listen(&mut lab.rig, &saved).unwrap();
             }
             let after = lab.rig.fake.tap("spk-ok").highest();
