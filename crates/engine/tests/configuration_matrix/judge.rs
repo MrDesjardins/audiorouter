@@ -725,6 +725,30 @@ impl Tally {
         }
     }
 
+    /// One line that says what a batch turned out to be: graphs, how many
+    /// played, which entries excused the refusals (per entry), which quirks
+    /// applied (per quirk), and what the single-chain compiler did. Layers
+    /// compare it with a committed table (`counts.rs`), so a change in any
+    /// of these numbers is a decision, not an accident.
+    pub fn summary(&self) -> String {
+        let list = |map: &BTreeMap<&'static str, u64>| {
+            map.iter()
+                .map(|(id, n)| format!("{id}:{n}"))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        format!(
+            "graphs={} played={} refused=[{}] quirks=[{}] single_played={} single_refused={} single_gaps=[{}]",
+            self.graphs,
+            self.played,
+            list(&self.refused),
+            list(&self.quirks),
+            self.single_played,
+            self.single_refused,
+            list(&self.single_gaps),
+        )
+    }
+
     /// Fails the test, printing the smallest failing session as JSON.
     pub fn assert_clean(&self, what: &str) {
         if self.failure_count == 0 {

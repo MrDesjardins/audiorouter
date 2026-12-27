@@ -114,3 +114,6 @@ mod layer_h;
 
 #[path = "configuration_matrix/layer_i.rs"]
 mod layer_i;
+
+#[path = "configuration_matrix/counts.rs"]
+mod counts;

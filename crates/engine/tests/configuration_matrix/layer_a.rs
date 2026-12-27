@@ -217,6 +217,9 @@ fn shard_test(shard: usize) {
         tally.graphs, tally.played, tally.counts.judged(), tally.single_played, tally.single_refused, tally.refused
     );
     tally.assert_clean(&format!("layer a shard {shard}"));
+    if fuzz::iterations(1) == 1 {
+        crate::counts::check(&format!("layer a shard {shard}"), &tally);
+    }
     assert!(
         tally.played * 20 > tally.graphs,
         "too few graphs played to mean anything: {} of {}",
@@ -355,6 +358,7 @@ fn straight_chain_shard(shard: usize) {
     );
     assert_eq!(tally.graphs, chain_graphs(shard));
     tally.assert_clean("straight chains");
+    crate::counts::check(&format!("straight chains shard {shard}"), &tally);
 }
 
 #[test]

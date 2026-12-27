@@ -25,7 +25,7 @@ use std::sync::{Mutex, OnceLock};
 
 use audiorouter_domain::{NodeKind, Session};
 
-use crate::graph::{connect, find_mut, new_session, node, set_flags, set_mixer_volume};
+use crate::graph::{connect, find, find_mut, new_session, node, set_flags, set_mixer_volume};
 use crate::judge::Tally;
 
 const SHARDS: usize = 4;
@@ -414,6 +414,90 @@ pub fn build(unit: &Unit, row: &[u64]) -> Session {
     session
 }
 
+/// Reads the row back out of a built session: which node feeds which input,
+/// each node's flags, the switch sides. It is the check that `build` made what
+/// the row says, and the coverage below is counted on what it returns.
+fn decode(unit: &Unit, session: &Session) -> Row {
+    let index_of = |id: &str| {
+        (0..unit.nodes())
+            .find(|index| unit.id(*index) == id)
+            .unwrap()
+    };
+    let feeds_of = |index: usize| {
+        let id = unit.id(index);
+        session
+            .edges
+            .iter()
+            .filter(|edge| edge.enabled && edge.destination_node.as_str() == id)
+            .collect::<Vec<_>>()
+    };
+    let mut row: Row = Vec::new();
+    for index in unit.sources..unit.nodes() {
+        let feeds = feeds_of(index);
+        match unit.kind(index) {
+            NodeKind::Mixer => {
+                let mask = feeds.iter().fold(0u64, |mask, edge| {
+                    mask | 1 << index_of(edge.source_node.as_str())
+                });
+                row.push(mask - 1);
+            }
+            NodeKind::InputSwitch => {
+                let port = |name: &str| {
+                    feeds
+                        .iter()
+                        .find(|edge| edge.destination_port == name)
+                        .map(|edge| index_of(edge.source_node.as_str()) as u64)
+                };
+                row.push(port("a").expect("side a is always fed"));
+                row.push(port("b").map_or(0, |index| index + 1));
+            }
+            _ => row.push(index_of(feeds[0].source_node.as_str()) as u64),
+        }
+    }
+    for index in 0..unit.nodes() {
+        let node = find(session, &unit.id(index));
+        row.push(match (node.enabled, node.bypass) {
+            (false, _) => 1,
+            (true, true) => 2,
+            (true, false) => 0,
+        });
+    }
+    let selected_b = |index: usize| {
+        u64::from(
+            find(session, &unit.id(index))
+                .parameters
+                .get("selected")
+                .and_then(serde_json::Value::as_str)
+                == Some("b"),
+        )
+    };
+    for index in unit.sources..unit.sources + unit.middle.len() {
+        match unit.kind(index) {
+            NodeKind::InputSwitch => row.push(selected_b(index)),
+            NodeKind::OutputSwitch => {
+                row.push(selected_b(index));
+                let id = unit.id(index);
+                let sides: Vec<&str> = session
+                    .edges
+                    .iter()
+                    .filter(|edge| edge.source_node.as_str() == id)
+                    .map(|edge| edge.source_port.as_str())
+                    .collect();
+                // With fewer than two consumers "first a then b" is side a.
+                row.push(if sides.iter().all(|side| *side == "a") {
+                    0
+                } else if sides.iter().all(|side| *side == "b") {
+                    1
+                } else {
+                    2
+                });
+            }
+            _ => {}
+        }
+    }
+    row
+}
+
 /// Every graph of a unit: the covering rows, then the extras.
 fn graphs_of(unit: &Unit) -> Vec<Session> {
     let (rows, _) = rows_of(unit);
@@ -470,6 +554,7 @@ fn shard_test(shard: usize) {
         tally.graphs, tally.played, tally.refused
     );
     tally.assert_clean(&format!("layer i shard {shard}"));
+    crate::counts::check(&format!("layer i shard {shard}"), &tally);
 }
 
 #[test]
@@ -489,60 +574,94 @@ fn layer_i_shard_3() {
     shard_test(3);
 }
 
-/// The coverage is read back from the rows, without compiling anything: for
-/// every unit, every pair of factors shows every pair of values (wiring ×
-/// wiring, wiring × state, state × state, and the side factors), and every
-/// triple where the unit claims triples.
+/// The coverage is read back from the **built graphs**, without compiling
+/// anything: every graph of every unit is decoded (`decode`), and for every
+/// unit every pair of factors must show every pair of values (wiring x wiring,
+/// wiring x state, state x state), and every triple where the unit claims
+/// triples. A built graph that does not say what its row says fails the
+/// round trip. The one thing a graph cannot say is the Output Switch mode
+/// when fewer than two connections leave the switch (the mode then leaves no
+/// trace): pairs involving a side are counted, and the shortfall is asserted,
+/// not hidden.
 #[test]
 fn the_arrays_cover_what_they_claim() {
-    let mut pairs = std::collections::BTreeMap::<&str, u64>::new();
+    let mut pairs = std::collections::BTreeMap::<&str, (u64, u64)>::new();
     let mut triples_units = 0;
     for unit in units() {
         let factors = unit.factors();
         let (rows, strength) = rows_of(&unit);
+        let built: Vec<Row> = rows
+            .iter()
+            .chain(extra_rows(&unit).iter())
+            .map(|row| {
+                let session = build(&unit, row);
+                let back = decode(&unit, &session);
+                assert_eq!(back.len(), row.len(), "{unit:?}");
+                for (factor, (got, want)) in back.iter().zip(row).enumerate() {
+                    // Only the Output Switch mode (radix 3) may collapse to 0:
+                    // with fewer than two connections leaving it, modes "b"
+                    // and "first a then b" leave no trace in the graph.
+                    assert!(
+                        got == want || (factors[factor] == (Class::Side, 3) && *got == 0),
+                        "{unit:?}: factor {factor} was built as {got}, the row says {want}"
+                    );
+                }
+                back
+            })
+            .collect();
         let seen = |group: &[usize]| {
             let mut set = std::collections::BTreeSet::new();
-            for row in &rows {
+            for row in &built {
                 set.insert(group.iter().map(|f| row[*f]).collect::<Vec<_>>());
             }
             set
         };
         for group in combinations(factors.len(), 2) {
             let want: u64 = group.iter().map(|f| factors[*f].1).product();
-            assert_eq!(
-                seen(&group).len() as u64,
-                want,
-                "{unit:?}: pair of factors {group:?} is not fully covered"
-            );
+            let got = seen(&group).len() as u64;
             let name = match (factors[group[0]].0, factors[group[1]].0) {
                 (Class::Wiring, Class::Wiring) => "wiring x wiring",
                 (Class::Wiring, Class::State) | (Class::State, Class::Wiring) => "wiring x state",
                 (Class::State, Class::State) => "state x state",
                 _ => "with a side",
             };
-            *pairs.entry(name).or_default() += want;
+            if name != "with a side" {
+                assert_eq!(
+                    got, want,
+                    "{unit:?}: pair of factors {group:?} is not covered"
+                );
+            }
+            let entry = pairs.entry(name).or_default();
+            entry.0 += got;
+            entry.1 += want;
         }
         if strength == 3 {
             triples_units += 1;
             for group in combinations(factors.len(), 3) {
+                if group.iter().any(|f| factors[*f].0 == Class::Side) {
+                    continue;
+                }
                 let want: u64 = group.iter().map(|f| factors[*f].1).product();
                 assert_eq!(
                     seen(&group).len() as u64,
                     want,
-                    "{unit:?}: triple of factors {group:?} is not fully covered"
+                    "{unit:?}: triple of factors {group:?} is not covered"
                 );
             }
         }
     }
-    println!("layer i pairs checked: {pairs:?}, {triples_units} units with triples");
-    for class in [
-        "wiring x wiring",
-        "wiring x state",
-        "state x state",
-        "with a side",
-    ] {
-        assert!(pairs.get(class).copied().unwrap_or(0) > 0, "{class}");
-    }
+    println!("layer i pairs built/wanted: {pairs:?}, {triples_units} units with triples");
+    assert_eq!(
+        pairs.into_iter().collect::<Vec<_>>(),
+        [
+            ("state x state", (78_975, 78_975)),
+            ("wiring x state", (189_150, 189_150)),
+            ("wiring x wiring", (76_089, 76_089)),
+            // 9,515 pairs with an Output Switch mode leave no trace in a
+            // graph (fewer than two connections leave the switch).
+            ("with a side", (79_175, 88_690)),
+        ]
+    );
     let (units, triples, graphs, rows, extras) = plan();
     println!("layer i plan: {units} units, {triples} with triples, {graphs} graphs ({rows} covering rows, {extras} extra)");
     assert_eq!(PLAN, (units, triples, graphs, rows, extras));
