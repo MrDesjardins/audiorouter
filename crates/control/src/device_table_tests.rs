@@ -27,7 +27,7 @@ fn port(name: &str, direction: PortDirection, channels: u8) -> Port {
     }
 }
 
-fn device_node(id: &str, kind: NodeKind, endpoint: Option<&str>, channels: u8) -> Node {
+pub(crate) fn device_node(id: &str, kind: NodeKind, endpoint: Option<&str>, channels: u8) -> Node {
     Node {
         id: EntityId::new(id),
         kind,
@@ -49,7 +49,7 @@ fn device_node(id: &str, kind: NodeKind, endpoint: Option<&str>, channels: u8) -
     }
 }
 
-fn matrix(source: u8, destination: u8) -> Vec<f32> {
+pub(crate) fn matrix(source: u8, destination: u8) -> Vec<f32> {
     match (source, destination) {
         (1, 2) => vec![1.0, 1.0],
         (2, 1) => vec![0.5, 0.5],
@@ -65,7 +65,7 @@ fn matrix(source: u8, destination: u8) -> Vec<f32> {
     }
 }
 
-fn edge(from: &str, to: &str, source: u8, destination: u8) -> Edge {
+pub(crate) fn edge(from: &str, to: &str, source: u8, destination: u8) -> Edge {
     Edge {
         id: EntityId::new(format!("{from}->{to}")),
         source_node: EntityId::new(from),
@@ -78,7 +78,12 @@ fn edge(from: &str, to: &str, source: u8, destination: u8) -> Edge {
 }
 
 /// `mic` (a device with `mic_channels` node channels) to `out`.
-fn mic_to_out(mic: Option<&str>, out: Option<&str>, mic_channels: u8, out_channels: u8) -> Session {
+pub(crate) fn mic_to_out(
+    mic: Option<&str>,
+    out: Option<&str>,
+    mic_channels: u8,
+    out_channels: u8,
+) -> Session {
     Session {
         id: EntityId::new("table"),
         name: "table".into(),
@@ -92,9 +97,9 @@ fn mic_to_out(mic: Option<&str>, out: Option<&str>, mic_channels: u8, out_channe
     }
 }
 
-struct Rig {
-    plane: ControlPlane,
-    fake: Arc<FakeDevices>,
+pub(crate) struct Rig {
+    pub(crate) plane: ControlPlane,
+    pub(crate) fake: Arc<FakeDevices>,
 }
 
 /// What Play and Setup check said.
@@ -113,7 +118,7 @@ impl Verdict {
 }
 
 impl Rig {
-    fn new(fake: Arc<FakeDevices>) -> Self {
+    pub(crate) fn new(fake: Arc<FakeDevices>) -> Self {
         let plane = ControlPlane {
             fake_devices: Some(fake.clone()),
             ..Default::default()
@@ -121,7 +126,7 @@ impl Rig {
         Self { plane, fake }
     }
 
-    fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let response = self.plane.dispatch(JsonRpcRequest {
             jsonrpc: "2.0".into(),
             id: Some(json!(1)),
@@ -163,7 +168,7 @@ impl Rig {
     }
 }
 
-fn standard_fake() -> Arc<FakeDevices> {
+pub(crate) fn standard_fake() -> Arc<FakeDevices> {
     let fake = FakeDevices::new();
     fake.add(endpoint_info("mic-ok", Capture, 2, 32, true, 48_000), "Mic");
     fake.add(
@@ -478,7 +483,7 @@ impl Rig {
         [tap.peak(0), tap.peak(1)]
     }
 
-    fn play(&mut self, id: &str) -> Result<Value, String> {
+    pub(crate) fn play(&mut self, id: &str) -> Result<Value, String> {
         self.call(
             "sessions.play",
             json!({ "sessionId": id, "idempotencyKey": format!("play-{id}") }),
