@@ -30,6 +30,8 @@ pub use packet_codec::{decode_interleaved_float32, encode_interleaved_float32};
 mod drift;
 #[cfg(all(test, windows))]
 mod drift_sim_tests;
+#[cfg(test)]
+mod format_table_tests;
 #[cfg(windows)]
 mod midi_input;
 #[cfg(windows)]
