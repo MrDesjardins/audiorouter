@@ -451,13 +451,11 @@ impl ControlPlane {
         // The packets this route's sources hand the worker per pass fix how
         // many quanta its plugin bridges hold in flight, from the first
         // block and for the life of the route.
-        let packet_frames = match &bindings {
-            MultiInputBindings::Ordered(list) => crate::plugin_depth::route_packet_frames_of(*list),
-            MultiInputBindings::ByNode(map) => {
-                crate::plugin_depth::route_packet_frames_of(map.values())
-            }
+        let pipeline = match &bindings {
+            MultiInputBindings::Ordered(list) => crate::plugin_depth::route_pipeline_of(*list),
+            MultiInputBindings::ByNode(map) => crate::plugin_depth::route_pipeline_of(map.values()),
         };
-        self.set_route_packet_frames(&session_id, packet_frames);
+        self.set_route_pipeline(&session_id, pipeline);
         let plugin_stages = self.prepare_plugin_stages(
             &session,
             audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,

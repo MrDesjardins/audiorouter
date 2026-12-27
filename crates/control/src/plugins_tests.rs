@@ -401,7 +401,7 @@ fn plugins_programs_dispatches_real_vst3_unit_hierarchy() {
         state: None,
         parameters: Vec::new(),
     };
-    let prepared = start_plugin_bridges(&session, vec![request], 48_000, 480).unwrap();
+    let prepared = start_plugin_bridges(&session, vec![request], 48_000, 4).unwrap();
     let bridge = prepared[0]
         .1
         .standard()
@@ -903,7 +903,7 @@ fn exercise_real_sidechain_route(fixture: &str, vst2: bool) {
     session.nodes[2]
         .parameters
         .insert("classId".into(), json!("84E8DE5F92554F5396FAE4133C935A18"));
-    assert!(start_plugin_bridges(&session, vec![request()], 48_000, 480).is_err());
+    assert!(start_plugin_bridges(&session, vec![request()], 48_000, 4).is_err());
     session.nodes[2]
         .parameters
         .insert("classId".into(), json!("41347FD6FED64094AFBB12B7DBA1D441"));
@@ -2049,7 +2049,7 @@ fn an_instrument_node_starts_a_worker_and_plays_midi() {
         state: None,
         parameters: Vec::new(),
     };
-    let started = start_plugin_bridges(&session, vec![request("piano")], 48_000, 480).unwrap();
+    let started = start_plugin_bridges(&session, vec![request("piano")], 48_000, 4).unwrap();
     assert_eq!(started.len(), 1);
     let (id, bridge) = &started[0];
     let bridge = bridge
@@ -2121,7 +2121,7 @@ fn an_instrument_node_starts_a_worker_and_plays_midi() {
     }
     assert!(tail < 1e-6, "silent after all notes off (peak {tail})");
     // With no request for it, the instrument node starts nothing.
-    assert!(start_plugin_bridges(&session, vec![], 48_000, 480)
+    assert!(start_plugin_bridges(&session, vec![], 48_000, 4)
         .unwrap()
         .is_empty());
 }

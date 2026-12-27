@@ -660,7 +660,7 @@ fn start_sidechain_bridge(
     request: &PluginStageRequest,
     identity: &audiorouter_plugin_host::PluginIdentity,
     sample_rate_hz: u32,
-    packet_frames: u32,
+    depth: u32,
 ) -> Result<Arc<audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge>, ControlError> {
     let not_ready = |message: String| ControlError::NodeNotReady {
         node_id: node.id.as_str().into(),
@@ -758,7 +758,6 @@ fn start_sidechain_bridge(
     // The same depth as the route's ordinary plugins (see `plugin_depth`): the
     // key and the main input stay lined up when the device hands over a 10 ms
     // packet, and the stage is not silent for most of each packet.
-    let depth = crate::plugin_depth::depth_for_packet_frames(packet_frames);
     audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge::spawn_with_pipeline(
         worker,
         RuntimeGeneration::new(1),
@@ -804,12 +803,11 @@ pub(crate) fn start_plugin_bridges(
     session: &Session,
     requests: Vec<PluginStageRequest>,
     sample_rate_hz: u32,
-    packet_frames: u32,
+    route_depth: u32,
 ) -> Result<Vec<(EntityId, PreparedPluginBridge)>, ControlError> {
     // Every bridge of the route is lined up by the same figure: the quanta
     // its source packets make per pass (see `plugin_depth`).
-    let (pipeline_slots, pipeline_depth) =
-        crate::plugin_depth::pipeline_for_packet_frames(packet_frames);
+    let (pipeline_slots, pipeline_depth) = crate::plugin_depth::pipeline_for_depth(route_depth);
     let mut prepared = HashMap::new();
     #[cfg(windows)]
     let mut sidechains = Vec::new();
@@ -854,13 +852,8 @@ pub(crate) fn start_plugin_bridges(
         {
             #[cfg(windows)]
             {
-                let bridge = start_sidechain_bridge(
-                    node,
-                    &request,
-                    &verified,
-                    sample_rate_hz,
-                    packet_frames,
-                )?;
+                let bridge =
+                    start_sidechain_bridge(node, &request, &verified, sample_rate_hz, route_depth)?;
                 // The same protected-microphone policy as an ordinary plugin:
                 // an unlicensed effect must not pass the dry voice through.
                 bridge.set_silence_if_unchanged(plugin_silences_unchanged_audio(
@@ -1444,19 +1437,19 @@ mod plugin_chain_group_tests {
         assert_eq!(reuse(&mut plane, 8).unwrap().stages.len(), 1);
     }
 
-    /// The packets `record_packet` was asked with. Plugins start on a helper
+    /// The depths `record_depth` was asked with. Plugins start on a helper
     /// thread while audio is serviced, so this cannot be thread-local; only
     /// one test uses it.
     static ASKED: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
 
-    fn record_packet(
+    fn record_depth(
         _: &Session,
         requests: Vec<PluginStageRequest>,
         _: u32,
-        packet_frames: u32,
+        depth: u32,
     ) -> Result<Vec<(EntityId, PreparedPluginBridge)>, ControlError> {
         assert_eq!(requests.len(), 1, "one plugin is asked for");
-        ASKED.lock().unwrap().push(packet_frames);
+        ASKED.lock().unwrap().push(depth);
         Ok(Vec::new())
     }
 
@@ -1511,12 +1504,12 @@ mod plugin_chain_group_tests {
     /// records its own; a route with nothing recorded gets the documented
     /// 10 ms fallback.
     #[test]
-    fn every_start_of_a_route_asks_for_the_packet_it_was_prepared_with() {
+    fn every_start_of_a_route_asks_for_the_depth_it_was_prepared_with() {
         let (mut plane, session) = scanned_plugin_session();
         let id = EntityId::new("fx");
         let start = |plane: &mut ControlPlane, session: &Session, previous: Option<&Session>| {
             plane
-                .prepare_plugin_stages_starting(session, 48_000, Some(&id), previous, record_packet)
+                .prepare_plugin_stages_starting(session, 48_000, Some(&id), previous, record_depth)
                 .unwrap();
         };
         ASKED.lock().unwrap().clear();
@@ -1549,10 +1542,8 @@ mod plugin_chain_group_tests {
         // The worker detached.
         plane.clear_route_packet_frames(&session.id);
         start(&mut plane, &session, None);
-        assert_eq!(
-            ASKED.lock().unwrap().clone(),
-            [480, 960, 960, 960, 960, 960, 480, 480]
-        );
+        // A 480-frame packet is four quanta, a 960-frame one eight.
+        assert_eq!(ASKED.lock().unwrap().clone(), [4, 8, 8, 8, 8, 8, 4, 4]);
     }
 
     fn graph() -> Session {
@@ -2450,7 +2441,7 @@ impl ControlPlane {
             })
             .collect();
         let auxiliary = std::sync::Mutex::new(Vec::new());
-        let packet_frames = self.route_packet_frames(&session.id);
+        let route_depth = self.route_depth(&session.id);
         let mut stages = self.prepare_plugin_stages_with(
             session,
             previous,
@@ -2458,8 +2449,7 @@ impl ControlPlane {
             only,
             |session, requests| {
                 let mut standard = Vec::new();
-                for (id, bridge) in start_bridges(session, requests, sample_rate_hz, packet_frames)?
-                {
+                for (id, bridge) in start_bridges(session, requests, sample_rate_hz, route_depth)? {
                     match bridge {
                         PreparedPluginBridge::Standard(bridge) => standard.push((id, bridge)),
                         #[cfg(windows)]
@@ -2527,8 +2517,7 @@ impl ControlPlane {
             return Ok(PluginStageSet::empty());
         }
         let guards = plugin_unchanged_guards(session);
-        let route_depth =
-            crate::plugin_depth::depth_for_packet_frames(self.route_packet_frames(&session.id));
+        let route_depth = self.route_depth(&session.id);
         // A live bridge can keep playing when its plugin binary, saved state,
         // channel count and VST2 chain membership are unchanged. Parameter
         // sliders are pushed into the bridge instead of reloading it.

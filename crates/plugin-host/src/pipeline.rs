@@ -903,4 +903,214 @@ mod tests {
         sim.assert_constant(3);
         assert!(sim.heard[503..].iter().all(|n| n.is_some()));
     }
+
+    // ---- Simulation: how deep a fixed pipeline must be --------------------
+    //
+    // One tick is 1/100 of a 128-frame quantum (26.667 us). The source says
+    // when quanta reach the callback; the worker says how long each takes.
+    // A call is silent when its due result is not back, whatever the cause.
+
+    /// A small deterministic generator, so a table is the same on every run.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn between(&mut self, low: u64, high: u64) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            low + (self.0 >> 33) % (high - low + 1)
+        }
+    }
+
+    fn ms(milliseconds: f64) -> u64 {
+        (milliseconds * 1000.0 / 26.667).round() as u64
+    }
+
+    /// How quanta reach the callback.
+    #[derive(Clone, Copy)]
+    enum Source {
+        /// A generator or other source the audio service thread paces by the
+        /// clock: it wakes every 1 to 2 ms and delivers what is due, so a
+        /// pass holds zero, one or two quanta.
+        Service,
+        /// A device handing over `quanta` back to back every `quanta`
+        /// quantum-times, each packet up to `jitter_ms` late.
+        Device { quanta: u64, jitter_ms: f64 },
+        /// As `Device`, but the device sometimes (every 7th time) wakes late
+        /// and delivers two packets at once.
+        LateDevice { quanta: u64 },
+    }
+
+    /// What the worker spends on a call (a plugin plus the pipe, in ticks).
+    #[derive(Clone, Copy)]
+    enum Plugin {
+        /// `cost_ms` for every quantum.
+        Steady(f64),
+        /// A block-based plugin: `heavy_ms` once in `every` quanta, little
+        /// otherwise. It keeps up on average (`heavy / every` is under a
+        /// quantum) but not within one quantum.
+        Blocks { heavy_ms: f64, every: u64 },
+    }
+
+    /// What the worker adds to every quantum whatever the plugin: the pipe
+    /// both ways and the wait for its own poll (100 us on a 0.5 ms timer).
+    const OVERHEAD_MS: (f64, f64) = (0.25, 0.75);
+
+    /// Percent of the quanta after warm-up that play silence.
+    fn silent_percent(depth: u32, source: Source, plugin: Plugin) -> f64 {
+        let mut random = Lcg(0x5eed);
+        let mut sim = Sim::new(16, PipelineDepth::Fixed(depth));
+        let goal = 6_000_u64;
+        let mut delivered = 0_u64;
+        let mut now = 0_u64;
+        let mut packet = 0_u64;
+        let cost = |random: &mut Lcg, call: u64| {
+            let overhead = random.between(ms(OVERHEAD_MS.0), ms(OVERHEAD_MS.1));
+            overhead
+                + match plugin {
+                    Plugin::Steady(cost_ms) => ms(cost_ms),
+                    Plugin::Blocks { heavy_ms, every } => {
+                        if call % every == every - 1 {
+                            ms(heavy_ms)
+                        } else {
+                            ms(0.05)
+                        }
+                    }
+                }
+        };
+        while delivered < goal {
+            match source {
+                Source::Service => {
+                    now += random.between(ms(1.0), ms(2.0));
+                    let due = now / QUANTUM_TICKS;
+                    let calls = due.saturating_sub(delivered);
+                    let lags: Vec<u64> = (0..calls)
+                        .map(|k| cost(&mut random, delivered + k))
+                        .collect();
+                    sim.pass(now, lags);
+                    delivered += calls;
+                }
+                Source::Device { quanta, jitter_ms } => {
+                    let at = packet * quanta * QUANTUM_TICKS + random.between(0, ms(jitter_ms));
+                    let lags: Vec<u64> = (0..quanta)
+                        .map(|k| cost(&mut random, delivered + k))
+                        .collect();
+                    sim.pass(at, lags);
+                    delivered += quanta;
+                    packet += 1;
+                }
+                Source::LateDevice { quanta } => {
+                    let packets = if packet % 7 == 6 { 2 } else { 1 };
+                    let at = (packet + packets - 1) * quanta * QUANTUM_TICKS;
+                    let lags: Vec<u64> = (0..quanta * packets)
+                        .map(|k| cost(&mut random, delivered + k))
+                        .collect();
+                    sim.pass(at, lags);
+                    delivered += quanta * packets;
+                    packet += packets;
+                }
+            }
+        }
+        let from = (depth as usize + 16).min(sim.heard.len());
+        let silent = sim.silent_calls(from, sim.heard.len());
+        100.0 * silent as f64 / (sim.heard.len() - from) as f64
+    }
+
+    /// The smallest depth (up to 12) whose silence is at most `limit` percent.
+    fn depth_needed(source: Source, plugin: Plugin, limit: f64) -> Option<u32> {
+        (1..=12).find(|depth| silent_percent(*depth, source, plugin) <= limit)
+    }
+
+    #[test]
+    fn generated_sources_need_a_depth_of_three_for_a_plugin_that_takes_half_a_quantum() {
+        // Table for the evidence note: silent quanta (%) by depth.
+        let plugins = [
+            ("steady 0.5 ms", Plugin::Steady(0.5)),
+            ("steady 1.0 ms", Plugin::Steady(1.0)),
+            ("steady 1.5 ms", Plugin::Steady(1.5)),
+            ("steady 2.0 ms", Plugin::Steady(2.0)),
+            (
+                "blocks 4 ms / 4",
+                Plugin::Blocks {
+                    heavy_ms: 4.0,
+                    every: 4,
+                },
+            ),
+            (
+                "blocks 6 ms / 8",
+                Plugin::Blocks {
+                    heavy_ms: 6.0,
+                    every: 8,
+                },
+            ),
+        ];
+        for (name, plugin) in plugins {
+            let row: Vec<String> = (1..=5)
+                .map(|depth| format!("{:5.1}", silent_percent(depth, Source::Service, plugin)))
+                .collect();
+            eprintln!("generated, {name:<16} depth 1..5: {}", row.join(" "));
+        }
+        // The reported defect: depth 1 loses 6 to 13 percent to a plugin that
+        // takes 1.5 to 2 ms, and a block-based one loses far more.
+        assert!(silent_percent(1, Source::Service, Plugin::Steady(1.5)) >= 5.0);
+        assert!(silent_percent(1, Source::Service, Plugin::Steady(2.0)) >= 6.0);
+        let blocks = Plugin::Blocks {
+            heavy_ms: 4.0,
+            every: 4,
+        };
+        assert!(silent_percent(1, Source::Service, blocks) >= 25.0);
+        // Depth 2 holds a steady plugin but not a block-based one, which is
+        // why generated sources get three.
+        let long_blocks = Plugin::Blocks {
+            heavy_ms: 6.0,
+            every: 8,
+        };
+        assert!(silent_percent(2, Source::Service, long_blocks) >= 5.0);
+        // Depth 3 holds all of them.
+        for (name, plugin) in plugins {
+            let silent = silent_percent(3, Source::Service, plugin);
+            assert!(silent <= 1.0, "{name} at depth 3: {silent:.1}% silent");
+        }
+    }
+
+    #[test]
+    fn a_device_needs_the_depth_of_its_real_packet_and_the_detector_covers_the_rest() {
+        // Matching packets: depth = quanta per packet holds a light plugin.
+        for quanta in [1_u64, 2, 4, 8] {
+            let source = Source::Device {
+                quanta,
+                jitter_ms: 0.3,
+            };
+            let silent = silent_percent(quanta as u32, source, Plugin::Steady(0.5));
+            eprintln!("device {quanta}-quantum packets, depth {quanta}: {silent:.1}% silent");
+            assert!(silent <= 1.0, "{quanta}: {silent:.1}%");
+        }
+        // A device whose real packet is twice what it reported (Bluetooth,
+        // VB-Cable, 44.1 or 96 kHz rounding): the depth from the reported
+        // period is too small and plays silence for good...
+        let real = Source::Device {
+            quanta: 8,
+            jitter_ms: 0.3,
+        };
+        let from_reported_period = silent_percent(4, real, Plugin::Steady(0.5));
+        eprintln!("packets of 8 quanta, depth 4: {from_reported_period:.1}% silent");
+        assert!(from_reported_period >= 25.0);
+        // ...and one step at a time deeper (what the detector does) reaches
+        // a depth that holds.
+        assert_eq!(depth_needed(real, Plugin::Steady(0.5), 1.0), Some(8));
+    }
+
+    #[test]
+    fn a_one_quantum_pipeline_loses_the_quantum_after_a_late_wake_of_its_device() {
+        // Depth 1, a device that sometimes wakes late and delivers two
+        // quanta at once: the second of the two is due at once and plays
+        // silence. Depth 2 holds.
+        let source = Source::LateDevice { quanta: 1 };
+        let at_one = silent_percent(1, source, Plugin::Steady(0.5));
+        let at_two = silent_percent(2, source, Plugin::Steady(0.5));
+        eprintln!("late device, one-quantum packets: depth 1 {at_one:.1}%, depth 2 {at_two:.1}%");
+        assert!(at_one >= 5.0, "{at_one:.1}%");
+        assert!(at_two <= 1.0, "{at_two:.1}%");
+    }
 }

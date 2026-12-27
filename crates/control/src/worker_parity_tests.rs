@@ -264,7 +264,10 @@ fn packet_after_prepare(case_name: &str, periods_100ns: &[i64]) -> (NativeWorker
         "nativePaths.prepare",
         json!({ "sessionId": id }),
     );
-    let recorded = plane.plugin_route_packet_frames.get(&id).copied();
+    let recorded = plane
+        .plugin_routes
+        .get(&id)
+        .map(|route| route.packet_frames);
     (worker, recorded)
 }
 
