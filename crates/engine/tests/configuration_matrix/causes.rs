@@ -98,6 +98,30 @@ fn width_other_than_two(session: &Session) -> bool {
         .any(|node| node.ports.iter().any(|port| port.channels != 2))
 }
 
+/// Two tools in a row whose ports have different widths (a stereo Gain beside
+/// a mono plugin card).
+fn tools_of_two_widths_in_a_row(session: &Session) -> bool {
+    let width = |node: &audiorouter_domain::Node| node.ports.first().map(|port| port.channels);
+    session.edges.iter().any(|edge| {
+        let (Some(from), Some(to)) = (
+            session
+                .nodes
+                .iter()
+                .find(|node| node.id == edge.source_node),
+            session
+                .nodes
+                .iter()
+                .find(|node| node.id == edge.destination_node),
+        ) else {
+            return false;
+        };
+        edge.enabled
+            && role(from.kind) == Role::Tool
+            && role(to.kind) == Role::Tool
+            && width(from) != width(to)
+    })
+}
+
 fn tool_connection_with_a_matrix(session: &Session) -> bool {
     session.edges.iter().any(|edge| {
         let into_tool = session
@@ -293,6 +317,20 @@ pub const CAUSES: &[Cause] = &[
               is always 2, so B never trips replace_paths on a width change alone.",
         explains: &[Kind::MixerChannels],
         applies: width_other_than_two,
+        neutralize: None,
+    },
+    Cause {
+        id: "run-width",
+        right: Right::B,
+        why: "A gives every non-plugin tool of a run the width of the run's first plugin (or first \
+              tool) before compiling, so a stereo Gain beside a mono plugin card meters and \
+              publishes its mono mix. B keeps each node at the width of its own ports, with the \
+              matrix its own connection carries, so the meter shows the Gain's own two channels. \
+              The audio at the outputs is the same (the entry lists Meter and PublishedLevel \
+              only: a difference in samples is never explained by it). Closes F24, F36 and F37 \
+              for the connected compiler.",
+        explains: &[Kind::Meter, Kind::PublishedLevel],
+        applies: tools_of_two_widths_in_a_row,
         neutralize: None,
     },
     Cause {

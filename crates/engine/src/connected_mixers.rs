@@ -1416,13 +1416,43 @@ mod tests {
         }
     }
 
+    /// Gives every port of a node of `small` its own width.
+    fn with_width(session: &mut Session, id: &str, channels: u8) {
+        for port in &mut session
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == id)
+            .unwrap()
+            .ports
+        {
+            port.channels = channels;
+        }
+    }
+
+    /// Sets the matrix of the connection from `from` to `to`.
+    fn with_matrix(session: &mut Session, from: &str, to: &str, matrix: &[f32]) {
+        session
+            .edges
+            .iter_mut()
+            .find(|edge| edge.source_node.as_str() == from && edge.destination_node.as_str() == to)
+            .unwrap()
+            .matrix = matrix.to_vec();
+    }
+
     /// Compiles with the connected compiler for every path (what the product
     /// does after stage 4c) and runs one quantum with 0.5 on every input.
     fn play_small(session: &Session) -> Result<HashMap<String, f32>, GraphCompileError> {
+        play_small_with(session, &HashMap::new())
+    }
+
+    fn play_small_with(
+        session: &Session,
+        plugins: &HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>,
+    ) -> Result<HashMap<String, f32>, GraphCompileError> {
         let set = compile_native_paths_choosing(
             session,
             RuntimeGeneration::new(5),
-            &HashMap::new(),
+            plugins,
             &HashMap::new(),
             PathCompiler::Connected,
             crate::alignment::DEFAULT_ALIGNMENT_RULE,
@@ -1433,10 +1463,17 @@ mod tests {
             let inputs = graph
                 .input_node_ids
                 .iter()
-                .map(|_| {
-                    let mut block = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
-                    block.channel_mut(0).unwrap().fill(0.5);
-                    block.channel_mut(1).unwrap().fill(0.5);
+                .map(|id| {
+                    let node = session.nodes.iter().find(|node| &node.id == id).unwrap();
+                    let channels = node
+                        .ports
+                        .iter()
+                        .find(|port| port.direction == PortDirection::Output)
+                        .map_or(2, |port| usize::from(port.channels));
+                    let mut block = AudioBlock::new(channels, PROCESSING_QUANTUM_FRAMES).unwrap();
+                    for channel in 0..channels {
+                        block.channel_mut(channel).unwrap().fill(0.5);
+                    }
                     block
                 })
                 .collect::<Vec<_>>();
@@ -1444,7 +1481,15 @@ mod tests {
             let mut outputs = graph
                 .output_node_ids
                 .iter()
-                .map(|_| AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap())
+                .map(|id| {
+                    let node = session.nodes.iter().find(|node| &node.id == id).unwrap();
+                    let channels = node
+                        .ports
+                        .iter()
+                        .find(|port| port.direction == PortDirection::Input)
+                        .map_or(2, |port| usize::from(port.channels));
+                    AudioBlock::new(channels, PROCESSING_QUANTUM_FRAMES).unwrap()
+                })
                 .collect::<Vec<_>>();
             graph
                 .process(
@@ -1532,6 +1577,95 @@ mod tests {
             });
             assert_eq!(levels["out"], 0.5);
         }
+    }
+
+    #[derive(Debug)]
+    struct PassThrough;
+    impl RealtimePluginProcessor for PassThrough {
+        fn process(&self, _block: &mut AudioBlock) {}
+    }
+
+    fn plugin_node(
+        session: &mut Session,
+        id: &str,
+    ) -> HashMap<EntityId, Arc<dyn RealtimePluginProcessor>> {
+        let node = session
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == id)
+            .unwrap();
+        node.parameters = serde_json::from_value(serde_json::json!({
+            "path": "fixture.dll", "format": "vst2", "fingerprint": "a".repeat(64)
+        }))
+        .unwrap();
+        [(
+            EntityId::new(id),
+            Arc::new(PassThrough) as Arc<dyn RealtimePluginProcessor>,
+        )]
+        .into_iter()
+        .collect()
+    }
+
+    // The +6 dB case: stereo plugin, mono Gain, stereo Mixer, stereo Gain, mono
+    // plugin. The width harmonising of the preparation resized the Mixer and
+    // kept a mono-to-stereo [1, 1] as a stereo-to-mono sum (0.4 for 0.2). Each
+    // node now works at the width of its own ports with the matrix its own
+    // connection carries (Q5: mono is 0.5 L + 0.5 R).
+    #[test]
+    fn a_mono_gain_a_stereo_mixer_and_plugins_of_both_widths_keep_the_level() {
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("p1", NodeKind::Plugin),
+                ("g1", NodeKind::Gain),
+                ("mix", NodeKind::Mixer),
+                ("g2", NodeKind::Gain),
+                ("p2", NodeKind::Plugin),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[
+                ("mic", "p1"),
+                ("p1", "g1"),
+                ("g1", "mix"),
+                ("mix", "g2"),
+                ("g2", "p2"),
+                ("p2", "out"),
+            ],
+            &[],
+        );
+        for id in ["g1", "p2"] {
+            with_width(&mut session, id, 1);
+        }
+        with_matrix(&mut session, "p1", "g1", &[0.5, 0.5]);
+        with_matrix(&mut session, "g1", "mix", &[1.0, 1.0]);
+        with_matrix(&mut session, "g2", "p2", &[0.5, 0.5]);
+        with_matrix(&mut session, "p2", "out", &[1.0, 1.0]);
+        let mut plugins = plugin_node(&mut session, "p1");
+        plugins.extend(plugin_node(&mut session, "p2"));
+        let levels = play_small_with(&session, &plugins).unwrap();
+        assert!((levels["out"] - 0.5).abs() < 1e-6, "{levels:?}");
+    }
+
+    // F37: two plugin cards of different widths in one run of tools.
+    #[test]
+    fn plugin_cards_of_two_widths_in_one_run_play() {
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("p1", NodeKind::Plugin),
+                ("p2", NodeKind::Plugin),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "p1"), ("p1", "p2"), ("p2", "out")],
+            &[],
+        );
+        with_width(&mut session, "p2", 1);
+        with_matrix(&mut session, "p1", "p2", &[0.5, 0.5]);
+        with_matrix(&mut session, "p2", "out", &[1.0, 1.0]);
+        let mut plugins = plugin_node(&mut session, "p1");
+        plugins.extend(plugin_node(&mut session, "p2"));
+        let levels = play_small_with(&session, &plugins).unwrap();
+        assert!((levels["out"] - 0.5).abs() < 1e-6, "{levels:?}");
     }
 
     #[test]

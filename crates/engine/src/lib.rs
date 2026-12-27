@@ -9102,19 +9102,43 @@ fn shipped_compiler_is_connected(component: &audiorouter_domain::Session) -> boo
 fn prepare_native_path_components(
     session: &audiorouter_domain::Session,
 ) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
+    Ok(split_native_paths(session)?
+        .into_iter()
+        .map(|component| finish_path(component, false))
+        .collect())
+}
+
+/// Validation, pruning (before `drop_keys_of_pruned_nodes`, which reads what is
+/// left) and the split into independent paths.
+fn split_native_paths(
+    session: &audiorouter_domain::Session,
+) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
     validate_for_engine(session)?;
     let session = prune_inactive_upstream(session);
     let session = session.as_ref();
     let session = drop_keys_of_pruned_nodes(session);
-    let session = session.as_ref();
-    let session = harmonize_chain_widths(session);
-    let session = session.as_ref();
+    Ok(independent_path_sessions(session.as_ref()))
+}
+
+/// The matrix steps of one path. `harmonize` is for the shipped single-path
+/// compiler only: it needs a run of tools at one width, and it must run before
+/// the channel-mode fold (which reads the matrices it resizes). The connected
+/// compiler works node by node at each node's own width (F24, F36, F37).
+fn finish_path(
+    component: audiorouter_domain::Session,
+    harmonize: bool,
+) -> audiorouter_domain::Session {
+    let harmonized;
+    let session = if harmonize {
+        harmonized = harmonize_chain_widths(&component);
+        harmonized.as_ref()
+    } else {
+        &component
+    };
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
     // After the steps above: they rebuild matrices and would undo the silence.
-    let session = silence_inactive_sources(session);
-    let session = session.as_ref();
-    Ok(independent_path_sessions(session))
+    silence_inactive_sources(session).into_owned()
 }
 
 /// Compile the session the way `compile_native_paths_with_plugins_and_audio`
@@ -9227,7 +9251,14 @@ fn compile_native_paths_choosing(
 ) -> Result<CompiledPathSet, GraphCompileError> {
     use audiorouter_domain::NodeKind;
 
-    let components = prepare_native_path_components(session)?;
+    let components = split_native_paths(session)?
+        .into_iter()
+        .map(|component| {
+            let harmonize =
+                compiler != PathCompiler::Connected && !shipped_compiler_is_connected(&component);
+            finish_path(component, harmonize)
+        })
+        .collect::<Vec<_>>();
     if components.is_empty() {
         return Err(GraphCompileError::UnsupportedTopology);
     }
