@@ -3,7 +3,9 @@
    (Cable A->B, C->D, E->F, G->H) and one identity-coded impulse train per route for -Minutes.
    -Cables 16 enables sixteen cables and runs eight routes (A->B ... O->P); -Direction
    reverse runs B->A ... instead, so both directions together use all 32 endpoints. Driver
-   pool tags are sampled before and after the routes.
+   pool tags are sampled before and after the routes. -FirstPair skips that many pairs, so
+   -Cables 16 -RouteCount 2 -FirstPair 2 runs E->F and G->H (2026-12-27: eight routes did
+   not fit one vCPU; groups of two rotate through all sixteen cables).
    Every lost impulse and every driver counter increase is checked against VM-wide stalls:
    seconds in which all four route processes saw a scheduling gap. Under VirtualBox NEM this
    is a documented deviation run, never VCAB-24 qualification. #>
@@ -16,10 +18,12 @@ param([ValidateRange(1, 60)][int] $Minutes = 60,
     # RouteCount runs 8 routes (2026-12-26 owner request: all 16 cables).
     [ValidateSet(8, 16)][int] $Cables = 8,
     # forward: A->B, C->D, ...; reverse: B->A, D->C, ... (the other endpoint of each cable).
-    [ValidateSet('forward', 'reverse')][string] $Direction = 'forward')
+    [ValidateSet('forward', 'reverse')][string] $Direction = 'forward',
+    # Pairs to skip before the first route (pair 0 is A/B, 1 is C/D, ..., 7 is O/P).
+    [ValidateRange(0, 7)][int] $FirstPair = 0)
 $ErrorActionPreference = 'Stop'
 if ($Cables -eq 16 -and -not $PSBoundParameters.ContainsKey('RouteCount')) { $RouteCount = 8 }
-if ($RouteCount * 2 -gt $Cables) { throw "$RouteCount routes need $($RouteCount * 2) cables; use -Cables 16." }
+if (($FirstPair + $RouteCount) * 2 -gt $Cables) { throw "Pairs $FirstPair to $($FirstPair + $RouteCount - 1) need $(($FirstPair + $RouteCount) * 2) cables; use -Cables 16 or a lower -FirstPair." }
 
 # A progress line from m03_bridge_tone: tool-relative time, the largest worker
 # or control gap of that interval, and the error counter total (driver stream
@@ -162,7 +166,7 @@ $pairs = @(for ($first = 0; $first -lt $Cables; $first += 2) {
     if ($Direction -eq 'reverse') { $render, $capture = $capture, $render }
     @{ Name = "$render-to-$capture"; Render = $render; Capture = $capture }
 })
-$pairs = @($pairs | Select-Object -First $RouteCount)
+$pairs = @($pairs | Select-Object -Skip $FirstPair -First $RouteCount)
 $routes = @{}
 $probes = @{}
 $results = @()
@@ -331,7 +335,7 @@ try {
         Write-Host ("Cable count restored to {0}: {1}" -f $cablesBefore, $(if ($restored) { 'yes' } else { "NO (exit $($restore.Code)); run the helper set-cables again" }))
     }
     Write-PairedTraceJson (Join-Path $evidence 'result.json') @{ Run = $run; Passed = (-not [bool]$failure); Error = [string]$failure
-        Minutes = $Minutes; Routes = $pairs.Count; Cables = $Cables; Direction = $Direction; Pairs = @($pairs | ForEach-Object { $_.Name })
+        Minutes = $Minutes; Routes = $pairs.Count; Cables = $Cables; Direction = $Direction; FirstPair = $FirstPair; Pairs = @($pairs | ForEach-Object { $_.Name })
         CablesBefore = $cablesBefore; CableCountRestored = $restored; Verdict = $verdict; Causes = $causes; Results = $results; Qualification = $false
         PoolBefore = $poolBefore; PoolAfter = $poolAfter
         Scope = "$Cables cables, " + $pairs.Count + " AudioRouter engine routes ($Direction, $(@($pairs | ForEach-Object { $_.Name }) -join ', ')), identity-coded impulses every 10 ms; NEM VM deviation run, not VCAB-24 qualification" }

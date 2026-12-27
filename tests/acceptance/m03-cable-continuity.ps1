@@ -76,9 +76,10 @@ function Test-Continuity([string] $Case) {
     $probe = 'fake-probe'; $tone = 'fake-tone'; $helper = 'fake-helper'
     foreach ($definition in $helpers) { . ([scriptblock]::Create($definition.Extent.Text)) }
     $Cables = if ($Case -like '16-*') { 16 } else { 8 }
-    $Direction = if ($Case -eq '16-reverse') { 'reverse' } else { 'forward' }
+    $Direction = if ($Case -in '16-reverse', '16-group-reverse') { 'reverse' } else { 'forward' }
+    $FirstPair = if ($Case -eq '16-group-reverse') { 6 } else { 0 }
     . ([scriptblock]::Create($pairsAst.Extent.Text))
-    $RouteCount = if ($Case -eq 'two-routes') { 2 } elseif ($Cables -eq 16) { 8 } else { 4 }
+    $RouteCount = if ($Case -in 'two-routes', '16-group-reverse') { 2 } elseif ($Cables -eq 16) { 8 } else { 4 }
     . ([scriptblock]::Create($sliceAst.Extent.Text))
     $routes = @{}; $probes = @{}; $results = @(); $failure = $null; $cablesBefore = $null; $restored = $null; $verdict = $null
     $poolBefore = $null; $poolAfter = $null
@@ -197,13 +198,20 @@ function Test-Continuity([string] $Case) {
             Assert ($script:probeRuns[0] -match '^cable-impulse 6000 2 1 raw=' -and $script:probeRuns[7] -match '^cable-impulse 6000 16 15 raw=') 'reverse uses the other endpoint of every cable'
             Assert ($saved.Direction -eq 'reverse' -and @($saved.Pairs)[0] -eq 'B-to-A') 'result names the reverse pairs'
         }
+        # 2026-12-27: 8 routes did not fit one vCPU; groups of two rotate.
+        '16-group-reverse' {
+            Assert (-not $failure -and $script:tones.Count -eq 2 -and $script:probeRuns.Count -eq 2) 'a group of two routes'
+            Assert ($script:tones[0] -match '"--render-bus" "cable-n"' -and $script:tones[0] -match '"--capture-bus" "cable-m"' -and $script:tones[1] -match '"--render-bus" "cable-p"' -and $script:tones[1] -match '"--capture-bus" "cable-o"') '-FirstPair 6 reverse: N->M and P->O'
+            Assert ($script:probeRuns[0] -match '^cable-impulse 6000 14 13 raw=' -and $script:probeRuns[1] -match '^cable-impulse 6000 16 15 raw=') 'the group plays into N and P Input and reads M and O Output'
+            Assert ($saved.FirstPair -eq 6 -and @($saved.Pairs) -join ',' -eq 'N-to-M,P-to-O') 'result names the group'
+        }
         '16-already' { Assert (-not $failure -and $script:helperCalls.Count -eq 0 -and $script:tones.Count -eq 8 -and $null -eq $saved.CableCountRestored) '16 cables already: no helper call, eight routes' }
         'eight-with-16-active' {
             Assert (-not $failure -and $script:helperCalls.Count -eq 0 -and $script:tones.Count -eq 4 -and $script:tones[3] -match '"--capture-bus" "cable-h"') 'default 8-cable run with 16 active: unchanged (no count change, A->B ... G->H)'
         }
     }
 }
-foreach ($case in @('clean','vm-wide','qpc-wide','lost-truncated','unexplained','already-8','two-routes','set-cables-failure','route-early-exit','probe-hang','corrupted','16-forward','16-reverse','16-already','eight-with-16-active')) { Test-Continuity $case }
+foreach ($case in @('clean','vm-wide','qpc-wide','lost-truncated','unexplained','already-8','two-routes','set-cables-failure','route-early-exit','probe-hang','corrupted','16-forward','16-reverse','16-group-reverse','16-already','eight-with-16-active')) { Test-Continuity $case }
 
 $probeBinary = Join-Path $workspace 'target\m00-probe-cable\m00-probe.exe'
 $imports = @(Assert-PortableVmTool $probeBinary)

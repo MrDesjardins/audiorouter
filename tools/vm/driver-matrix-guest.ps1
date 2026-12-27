@@ -50,6 +50,12 @@
     cables2    set-cables 2 (restores the snapshot's count)
     bitexactab run-cable-bitexact.ps1 A->B and B->A three times each at the
                current cable count (2026-12-27 control: 2 cables vs 16)
+    cont2f<g> / cont2r<g> / cont2q
+               run-cable-continuity.ps1 -Cables 16 -RouteCount 2 -FirstPair
+               2*g, 60 minutes: group g of two routes (g=0 A/B and C/D ...
+               g=3 M/N and O/P), forward or reverse. 2026-12-27: eight routes
+               lost ~97% of impulses on one vCPU. cont2q is group 0 forward
+               for 2 minutes (trial).
     quiet      quiet-guest.ps1 -Apply -SettleSeconds 600 (Defender, Windows
                Update and maintenance paused; the snapshot restore undoes it).
                2026-12-27: without it the route saw 100-590 ms service gaps.
@@ -63,7 +69,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2', 'bitexactab', 'quiet')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2', 'bitexactab', 'quiet', 'cont2q', 'cont2f0', 'cont2f1', 'cont2f2', 'cont2f3', 'cont2r0', 'cont2r1', 'cont2r2', 'cont2r3')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -642,6 +648,17 @@ try {
             Save-Json "$Phase.json" ([ordered]@{ exit = $r.Code; pass = $pass; fail = $fail; zips = $r.Zips })
             Log "${Phase}: $pass of 240 pairs passed; failures: $($fail -join '; ')"
             Set-Content $marker $(if ($r.Code -eq 0 -and $pass -eq 240) { 'ok' } else { "error: $Phase exit $($r.Code), $pass of 240 passed" })
+        }
+        { $_ -match '^cont2([fr][0-3]|q)$' } {
+            Assert-Identity
+            Assert-SixteenCables
+            $dir = if ($Phase -like 'cont2r*') { 'reverse' } else { 'forward' }
+            $group = if ($Phase -eq 'cont2q') { 0 } else { [int][string]$Phase[-1] }
+            $min = if ($Phase -eq 'cont2q') { 2 } else { 60 }
+            $r = Invoke-BundleRunner 'run-cable-continuity.ps1' @('-Cables', '16', '-RouteCount', '2', '-FirstPair', [string](2 * $group), '-Direction', $dir, '-Minutes', [string]$min) $Phase ($min + 12)
+            Save-Json "$Phase.json" ([ordered]@{ exit = $r.Code; direction = $dir; group = $group; minutes = $min; zips = $r.Zips
+                    lines = @($r.Text -split "`r?`n" | Where-Object { $_ -match '-to-.*lost|Event causes|PASS|FAIL' } | Select-Object -Last 20) })
+            Set-Content $marker $(if ($r.Code -eq 0) { 'ok' } else { "error: $Phase exit $($r.Code)" })
         }
         { $_ -in 'cont16f', 'cont16r', 'cont16q' } {
             Assert-Identity
