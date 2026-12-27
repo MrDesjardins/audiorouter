@@ -78,6 +78,12 @@ pub enum Reason {
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
     DanglingOutputSwitch,
+    /// F36: a Mixer input chain of two or more tools whose first tool has
+    /// another width than its last, and a tool in it other than the last also
+    /// feeds something that is off (a tap the compiler drops). The off branch
+    /// stops `harmonize_chain_widths` from unifying the chain, then
+    /// `compile_path_entry` refuses the entry matrix.
+    MixedWidthChainCutByOffTap,
     /// F21: nothing in the session can sound, and a connection leaves an active
     /// Mixer or switch that nothing feeds.
     StartsAtUnfedNode,
@@ -270,6 +276,46 @@ fn forward(session: &Session, start: &str, gone: &BTreeSet<String>) -> BTreeSet<
     visited
 }
 
+/// Whether an input chain of `mixer` is a run of tools of two widths with an
+/// off branch hanging from one of them (F36). `chain[0]` is the tool next to
+/// the Mixer; the run is cut where a tool has a second connection.
+fn width_chain_cut_by_off_tap(session: &Session, mixer: &Node) -> bool {
+    feeds(session, mixer.id.as_str()).iter().any(|feed| {
+        let mut chain: Vec<&Node> = Vec::new();
+        let mut current = node(session, feed.source_node.as_str());
+        while role(current.kind) == Role::Tool && !chain.iter().any(|seen| seen.id == current.id) {
+            chain.push(current);
+            match feeds(session, current.id.as_str()).as_slice() {
+                [one] => current = node(session, one.source_node.as_str()),
+                _ => break,
+            }
+        }
+        let width = |node: &Node, direction: PortDirection| {
+            node.ports
+                .iter()
+                .find(|port| port.direction == direction)
+                .map(|port| port.channels)
+        };
+        let [last, .., first] = chain.as_slice() else {
+            return false;
+        };
+        let cut = chain[1..].iter().any(|member| {
+            let others: Vec<&Edge> = consumers(session, member.id.as_str())
+                .into_iter()
+                .filter(|edge| {
+                    // The edge that continues the chain toward the Mixer.
+                    !chain.iter().any(|next| next.id == edge.destination_node)
+                })
+                .collect();
+            !others.is_empty()
+                && others
+                    .iter()
+                    .all(|edge| dead_end(session, node(session, edge.destination_node.as_str())))
+        });
+        cut && width(first, PortDirection::Input) != width(last, PortDirection::Output)
+    })
+}
+
 /// An active Mixer or switch with nothing connected to its input, and a
 /// connection leaving it.
 ///
@@ -452,6 +498,22 @@ pub fn analyse(session: &Session) -> Analysis {
         // start there; an inactive one is met on the way (F7).
         let active_convergence: Vec<&Node> =
             convergence.iter().copied().filter(|n| active(n)).collect();
+        // F7 also when the off Mixer or switch is not in the region the walk
+        // visits, because a Recorder ends the walk before it (seed 40006: two
+        // mics, each through a Recorder, into one Mixer that is off). With no
+        // active Mixer or switch the compiler takes the path as direct, which
+        // needs exactly one source (the `PathConvergence::Direct` arm of
+        // `compile_native_paths_with_plugins_and_audio`, lib.rs ~8731).
+        if !convergence.is_empty()
+            && active_convergence.is_empty()
+            && members
+                .iter()
+                .filter(|member| feeds(session, member.id.as_str()).is_empty())
+                .count()
+                != 1
+        {
+            found.insert(Reason::InactiveConvergence);
+        }
         single_convergence(session, &members, &active_convergence, &gone, &mut found);
         // A Recorder in front of an Output Switch that feeds the Mixer: the
         // engine compiles the route (probed in both widths, seed 55), so F2,
@@ -718,6 +780,9 @@ fn single_convergence(
         _ => unreachable!("one convergence node at most"),
     };
     if let [mixer] = convergence {
+        if width_chain_cut_by_off_tap(session, mixer) {
+            found.insert(Reason::MixedWidthChainCutByOffTap);
+        }
         let incoming = feeds(session, mixer.id.as_str());
         if incoming.len() > MAX_PER_PATH {
             found.insert(Reason::OverLimit);
@@ -828,12 +893,19 @@ fn single_convergence(
         // (`compile_direct_entry`, lib.rs `[edge] if !generator`); with a
         // second output beside it the route plays (probed with every
         // generator and tool, seed 33).
-        if consumers(session, generator.id.as_str()).len() != 1 {
+        // A second connection that goes only to something off does not count:
+        // the compiler leaves that branch out first (seed 99999: an off
+        // SpeechDenoise beside a mono Gain still refused).
+        let live: Vec<&Edge> = consumers(session, generator.id.as_str())
+            .into_iter()
+            .filter(|edge| !dead_end(session, node(session, edge.destination_node.as_str())))
+            .collect();
+        if live.len() != 1 {
             continue;
         }
         // Only the first tool after the generator is affected (probed, seed
         // 4242: a stereo Gain then a mono Gain plays).
-        for edge in consumers(session, generator.id.as_str()) {
+        for edge in &live {
             let destination = node(session, edge.destination_node.as_str());
             if role(destination.kind) == Role::Tool
                 && destination.ports.iter().any(|port| port.channels < width)

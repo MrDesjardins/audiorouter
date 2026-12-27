@@ -656,4 +656,123 @@ mod pins {
         );
         played("a Recorder with one branch, an off Output Switch", &lone);
     }
+    /// Seed 99999 (round 4): an off tool beside the generator's only live
+    /// connection is left out first, so the generator still has one
+    /// connection and meets the mono Gain (F23).
+    #[test]
+    fn f23_ignores_an_off_branch_beside_the_generators_live_connection() {
+        use crate::judge::judge;
+        use NodeKind::{Instrument, SpeechDenoise};
+        let mut session = new_session(vec![
+            node("s", Instrument, 2),
+            node("t", Gain, 1),
+            node("x", SpeechDenoise, 2),
+            node("w", NodeKind::InputSwitch, 2),
+            node("o", Out, 2),
+        ]);
+        for (a, b) in [("s", "x"), ("s", "t"), ("t", "w.b"), ("w", "o")] {
+            connect(&mut session, a, b);
+        }
+        set_flags(&mut session, "x", false, false);
+        match judge(&session) {
+            Judgement::Refused { entries, .. } => assert!(entries.contains("F23"), "{entries:?}"),
+            other => panic!("F23 expected: {other:?}"),
+        }
+        // A live second connection makes the route play (seed 33).
+        let mut live = new_session(vec![
+            node("s", NodeKind::Instrument, 2),
+            node("t", Gain, 1),
+            node("o", Out, 2),
+            node("y", Out, 2),
+        ]);
+        for (a, b) in [("s", "y"), ("s", "t"), ("t", "o")] {
+            connect(&mut live, a, b);
+        }
+        assert!(
+            matches!(judge(&live), Judgement::Played { .. }),
+            "{}",
+            describe(&live)
+        );
+    }
+    /// Seed 40006 (round 4): two mics, each through a Recorder, into one Mixer
+    /// that is off with nothing after it. The compiler finds no active Mixer,
+    /// takes the path as direct and needs one source (F7). With one Recorder
+    /// the route plays.
+    #[test]
+    fn f7_an_off_mixer_behind_two_recorders_is_refused_and_behind_one_plays() {
+        use crate::judge::judge;
+        use NodeKind::Recorder;
+        let build_with = |two: bool| {
+            let mut nodes = vec![
+                node("a", Mic, 2),
+                node("r", Recorder, 1),
+                node("m", Mixer, 2),
+            ];
+            let mut links = vec![("a", "r"), ("r", "m")];
+            if two {
+                nodes.push(node("b", Mic, 2));
+                nodes.push(node("q", Recorder, 1));
+                links.extend([("b", "q"), ("q", "m")]);
+            }
+            let mut session = new_session(nodes);
+            for (from, to) in links {
+                connect(&mut session, from, to);
+            }
+            set_flags(&mut session, "m", false, false);
+            session
+        };
+        match judge(&build_with(true)) {
+            Judgement::Refused { entries, .. } => assert!(entries.contains("F7"), "{entries:?}"),
+            other => panic!("F7 expected: {other:?}"),
+        }
+        assert!(matches!(
+            judge(&build_with(false)),
+            Judgement::Played { .. }
+        ));
+    }
+
+    /// Seed 0xdeadbeef (round 4): `s -> Gain(1) -> {Recorder(1) off, Gain(2)} ->
+    /// Mixer -> out` is refused although `s -> Gain(1) -> Gain(2) -> Mixer`
+    /// and the same shape with every width 2 both play (F36).
+    #[test]
+    fn f36_a_mono_then_stereo_chain_with_an_off_branch_is_refused() {
+        use crate::judge::judge;
+        use NodeKind::Recorder;
+        let shape = |mono: u8, tap: bool| {
+            let mut nodes = vec![
+                node("s", Mic, 2),
+                node("g", Gain, mono),
+                node("h", Gain, 2),
+                node("m", Mixer, 2),
+                node("o", Out, 2),
+            ];
+            let mut links = vec![("s", "g"), ("g", "h"), ("h", "m"), ("m", "o")];
+            if tap {
+                nodes.push(node("r", Recorder, mono));
+                links.push(("g", "r"));
+            }
+            let mut session = new_session(nodes);
+            for (from, to) in links {
+                connect(&mut session, from, to);
+            }
+            if tap {
+                set_flags(&mut session, "r", false, false);
+            }
+            session
+        };
+        match judge(&shape(1, true)) {
+            Judgement::Refused { entries, .. } => assert!(entries.contains("F36"), "{entries:?}"),
+            other => panic!("F36 expected: {other:?}"),
+        }
+        for (name, session) in [
+            ("without the off branch", shape(1, false)),
+            ("all stereo, with the off branch", shape(2, true)),
+        ] {
+            assert!(
+                matches!(judge(&session), Judgement::Played { .. }),
+                "{name}: {}",
+                describe(&session)
+            );
+        }
+    }
 }

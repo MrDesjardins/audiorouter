@@ -300,6 +300,27 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
+        id: "F36",
+        reason: Reason::MixedWidthChainCutByOffTap,
+        standing: Standing::Gap,
+        summary: "a Mixer input chain of tools of two widths (mono Gain, then a stereo Gain) with a tool that is off, or a Recorder that is off, hanging from one of them: refused, while the same chain without the off branch plays (the off branch stops `harmonize_chain_widths` joining the run, lib.rs ~8541 and ~8549 count its edge, then `compile_path_entry` ~8173 refuses the entry matrix)",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("g", Gain, 1),
+                node("r", Recorder, 1),
+                node("h", Gain, 2),
+                node("m", Mixer, 2),
+                node("o", Out, 2),
+            ]);
+            for (from, to) in [("s", "g"), ("g", "r"), ("g", "h"), ("h", "m"), ("m", "o")] {
+                connect(&mut session, from, to);
+            }
+            set_flags(&mut session, "r", false, false);
+            session
+        },
+    },
+    Entry {
         id: "F32",
         reason: Reason::RecorderIntoNarrowSwitch,
         standing: Standing::Gap,
@@ -342,7 +363,9 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
     match reason {
         Reason::NothingConnected | Reason::NothingLeft => &["UnsupportedTopology"],
         Reason::OverLimit => &["UnsupportedPath", "UnsupportedTopology", "InvalidGraph"],
-        Reason::StartsAtUnfedNode => &["UnsupportedPath", "UnsupportedTopology"],
+        Reason::StartsAtUnfedNode | Reason::MixedWidthChainCutByOffTap => {
+            &["UnsupportedPath", "UnsupportedTopology"]
+        }
         Reason::InactiveConvergence
         | Reason::SharedUpstreamMixer
         | Reason::SharedUpstreamSwitch
@@ -383,6 +406,7 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::GeneratorIntoNarrowPlugin => "F23",
         Reason::DanglingOutputSwitch => "F27",
         Reason::OutputSwitchBeforeMixer => "F28",
+        Reason::MixedWidthChainCutByOffTap => "F36",
         Reason::RecorderIntoNarrowSwitch => "F32",
         Reason::UnfedNarrowSwitch => "F34",
         Reason::NoOutputAlone => "I1",
