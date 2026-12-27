@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browser-test";
 import { fitCanvas } from "./workbench";
-import { openConnectionForm, openDeviceTroubleshooting, setColorTheme, openSettings, openPage } from "./workbench";
+import { openConnectionForm, setColorTheme, openSettings, openPage } from "./workbench";
 
 test("top-bar audio status stays visible without privacy mute or Route status in all themes", async ({
   page,

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { createDisconnectedBackend, type UiBackend, type CableManagementRequest } from "./backend";
 import { AudioRouterRpcError } from "@audiorouter/contracts";
+import type { RefusalReason } from "@audiorouter/contracts";
 import { demoSession } from "./fixtures";
 import type {
   ApplicationInfo,
@@ -594,7 +595,7 @@ const previewBackend: UiBackend = {
     );
     if (unbound.length > 0) {
       const first = unbound[0]!;
-      const reasons = unbound.map((node) => ({
+      const reasons = unbound.map((node): RefusalReason => ({
         code: "deviceNotChosen",
         severity: "refusal",
         nodeIds: [node.id],
