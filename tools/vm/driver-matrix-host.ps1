@@ -30,7 +30,11 @@ param(
     # vCPUs to set after the snapshot restore, which brings back the
     # snapshot's 4 (2026-12-27: both 16-cable trials ran on 4 and the second
     # wedged under NEM). 0 keeps the restored count.
-    [ValidateRange(0, 8)][int] $Cpus = 0
+    [ValidateRange(0, 8)][int] $Cpus = 0,
+    # Unplug the guest's virtual network cable after the restore (d3v.ps1,
+    # 2026-12-23: Windows Update installed and restarted the guest mid-run).
+    # The guest needs no network: guest control and the VBoxSvr share are HGCM.
+    [switch] $Offline
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -143,6 +147,7 @@ try {
     if ($Skip -notmatch 'matrix') {
         Log (VB controlvm $vm poweroff); Start-Sleep 8
         Log (VB snapshot $vm restore '04-signed-in')
+        if ($Offline) { Log (VB modifyvm $vm --cableconnected1 off); Log ('network: ' + [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cableconnected1=')) }
         if ($Cpus -gt 0) { Log (VB modifyvm $vm --cpus $Cpus); Log ("vCPUs requested $Cpus : " + [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus=')) }
         Log (VB startvm $vm --type headless)
         if (-not (Wait-Guest 15)) { Keep-Evidence 'guest never ready' }

@@ -50,6 +50,9 @@
     cables2    set-cables 2 (restores the snapshot's count)
     bitexactab run-cable-bitexact.ps1 A->B and B->A three times each at the
                current cable count (2026-12-27 control: 2 cables vs 16)
+    quiet      quiet-guest.ps1 -Apply -SettleSeconds 600 (Defender, Windows
+               Update and maintenance paused; the snapshot restore undoes it).
+               2026-12-27: without it the route saw 100-590 ms service gaps.
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -60,7 +63,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2', 'bitexactab')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2', 'bitexactab', 'quiet')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -593,6 +596,14 @@ try {
             Start-Sleep 30
             $code = Invoke-CountChange 2 'fuzz-smoke-set-2'
             Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 2 exit $code" })
+        }
+        'quiet' {
+            Assert-Identity
+            $o = Join-Path $outDir 'quiet-guest.txt'
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $local 'quiet-guest.ps1') -Apply -SettleSeconds 600 *> $o
+            $code = $LASTEXITCODE
+            Log "quiet-guest -Apply exit $code; last: $((@(Get-Content -LiteralPath $o -ErrorAction SilentlyContinue) | Select-Object -Last 2) -join ' | ')"
+            Set-Content $marker $(if ($code -eq 0) { 'ok' } else { "error: quiet-guest exit $code" })
         }
         { $_ -in 'cables16', 'cables2' } {
             Assert-Identity
