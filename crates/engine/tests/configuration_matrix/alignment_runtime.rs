@@ -1078,3 +1078,161 @@ fn a_pulse_while_the_path_waits_still_empties_the_line() {
         .unwrap();
     }
 }
+
+// ---- Review round 1, E: the shared-source rule at sample level ----
+
+/// Three feeds of one Mixer carrying one source: dry, through one Limiter, and
+/// through two. Every copy arrives with the slowest.
+#[test]
+fn three_feeds_of_one_source_arrive_together() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("t1", Limiter),
+            ("t2", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "m"),
+            ("s", "t1"),
+            ("t1", "m"),
+            ("t1", "t2"),
+            ("t2", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    let s = source_stream(&session, "s");
+    let output = run(&session, AlignmentRule::SharedSource, &[]);
+    first_difference(
+        "three feeds",
+        &output,
+        |n| 3.0 * at(&s, n, 2 * LIMITER),
+        0..output.len(),
+    )
+    .unwrap();
+}
+
+/// Two sources, each dry and through its own tool: each source is lined up
+/// with itself and not with the other (Limiter 240 for `s`, Denoise 1024 for `u`).
+#[test]
+fn two_shared_sources_each_arrive_with_themselves_only() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("u", Mic),
+            ("t", Limiter),
+            ("d", NodeKind::Denoise),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "m"),
+            ("s", "t"),
+            ("t", "m"),
+            ("u", "m"),
+            ("u", "d"),
+            ("d", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    let s = source_stream(&session, "s");
+    let u = source_stream(&session, "u");
+    let output = run(&session, AlignmentRule::SharedSource, &[]);
+    first_difference(
+        "two shared sources",
+        &output,
+        |n| 2.0 * at(&s, n, LIMITER) + 2.0 * at(&u, n, 1024),
+        0..output.len(),
+    )
+    .unwrap();
+}
+
+/// Two Mixers see the same two sources at opposite offsets, and a third joins
+/// them. One delay per feed cannot line that up, so the two sources become one
+/// class and the Mixers upstream line them up as well.
+#[test]
+fn the_upstream_fallback_lines_up_both_sources_in_both_mixers() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("u", Mic),
+            ("ls", Limiter),
+            ("lu", Limiter),
+            ("ma", Mixer),
+            ("mb", Mixer),
+            ("c", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "ma"),
+            ("u", "lu"),
+            ("lu", "ma"),
+            ("s", "ls"),
+            ("ls", "mb"),
+            ("u", "mb"),
+            ("ma", "c"),
+            ("mb", "c"),
+            ("c", "o"),
+        ],
+        &[],
+    );
+    let s = source_stream(&session, "s");
+    let u = source_stream(&session, "u");
+    let output = run(&session, AlignmentRule::SharedSource, &[]);
+    first_difference(
+        "fallback",
+        &output,
+        |n| 2.0 * at(&s, n, LIMITER) + 2.0 * at(&u, n, LIMITER),
+        0..output.len(),
+    )
+    .unwrap();
+}
+
+/// An Input Switch whose side `a` carries two sources and side `b` one of
+/// them: only the shared source is lined up, and each side sounds as it is.
+#[test]
+fn a_switch_side_that_carries_two_sources_is_lined_up_on_the_shared_one() {
+    for selected in ["a", "b"] {
+        let mut session = build(
+            &[
+                ("s", Mic),
+                ("u", Mic),
+                ("t", Limiter),
+                ("m1", Mixer),
+                ("sw", NodeKind::InputSwitch),
+                ("o", Out),
+            ],
+            &[
+                ("s", "m1"),
+                ("u", "m1"),
+                ("m1", "sw.a"),
+                ("s", "t"),
+                ("t", "sw.b"),
+                ("sw", "o"),
+            ],
+            &[],
+        );
+        find_mut(&mut session, "sw")
+            .parameters
+            .insert("selected".into(), serde_json::json!(selected));
+        let s = source_stream(&session, "s");
+        let u = source_stream(&session, "u");
+        let output = run(&session, AlignmentRule::SharedSource, &[]);
+        first_difference(
+            &format!("selected {selected}"),
+            &output,
+            |n| {
+                if selected == "a" {
+                    at(&s, n, LIMITER) + at(&u, n, LIMITER)
+                } else {
+                    at(&s, n, LIMITER)
+                }
+            },
+            0..output.len(),
+        )
+        .unwrap();
+    }
+}

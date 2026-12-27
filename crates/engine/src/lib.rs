@@ -8727,6 +8727,22 @@ impl CompiledPathSet {
             .collect()
     }
 
+    /// The delay, in frames, of every feed that has a delay line, by the ID of
+    /// the edge that carries it. A feed with no line waits for nothing.
+    /// Differential testing only.
+    #[doc(hidden)]
+    pub fn planned_delays_for_differential_tests(
+        &self,
+    ) -> std::collections::HashMap<audiorouter_domain::EntityId, usize> {
+        self.paths
+            .iter()
+            .flat_map(|path| path.output_chains.iter())
+            .filter_map(|chain| chain.convergence.as_ref())
+            .flat_map(|convergence| convergence.delays.iter().flatten())
+            .map(|delay| (delay.edge_id.clone(), delay.delay_frames()))
+            .collect()
+    }
+
     /// Source nodes in native input order (path by path).
     pub fn input_node_ids(&self) -> &[audiorouter_domain::EntityId] {
         &self.input_node_ids
