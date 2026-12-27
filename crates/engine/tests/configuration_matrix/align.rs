@@ -1,8 +1,8 @@
 //! Layer (g): GRAPH-10, where does each source's sound arrive?
 //!
-//! An impulse (0.25 on one channel at frame 0) is sent through one source and
-//! the outputs are recorded for [`QUANTA`] quanta. Where the impulse peaks says
-//! how long that source's path takes. GRAPH-10 says the paths of one Mixer
+//! A burst of noise is sent through one source and the outputs are recorded for
+//! [`QUANTA`] quanta. Where the burst's cross-correlation peaks says how long
+//! that source's path takes. GRAPH-10 says the paths of one Mixer
 //! are aligned before they converge, so every source of a Mixer must peak at
 //! the same frame. The expected frame is measured, not read from the engine's
 //! latency table: it is where the tool's own response peaks when it is alone
@@ -29,8 +29,6 @@ pub type Recording = BTreeMap<String, Vec<Vec<f32>>>;
 /// What is sent into the source at the start of the run.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Stimulus {
-    /// 0.25 on one sample: shows a pure delay as a peak.
-    Impulse,
     /// [`NOISE_FRAMES`] of deterministic white noise: its cross-correlation
     /// with the output gives the delay of a tool that smears an impulse.
     Noise,
@@ -56,25 +54,121 @@ pub fn noise() -> Vec<f32> {
 /// went in: the maximum of the cross-correlation over 0 to [`MAX_LAG`] frames.
 /// `None` when the output carries nothing correlated with it.
 pub fn lag(output: &[f32]) -> Option<usize> {
-    let stimulus = noise();
-    let energy: f32 = stimulus.iter().map(|s| s * s).sum();
+    let (correlation, energy) = correlations(output);
     let mut best: Option<(usize, f32)> = None;
-    for lag in 0..=MAX_LAG.min(output.len().saturating_sub(NOISE_FRAMES)) {
-        let sum: f32 = stimulus
-            .iter()
-            .zip(&output[lag..])
-            .map(|(a, b)| a * b)
-            .sum();
-        if best.is_none_or(|(_, top)| sum.abs() > top) {
-            best = Some((lag, sum.abs()));
+    for (lag, sum) in correlation.iter().enumerate() {
+        if best.is_none_or(|(_, top)| *sum > top) {
+            best = Some((lag, *sum));
         }
     }
     best.filter(|(_, top)| *top > 0.05 * energy)
         .map(|(lag, _)| lag)
 }
 
-pub fn impulse(session: &Session, source: &str, channel: usize) -> Result<Recording, String> {
-    send(session, source, channel, Stimulus::Impulse)
+/// The size of the cross-correlation with the noise burst at every delay from
+/// 0 to [`MAX_LAG`] frames, and the burst's own energy.
+pub fn correlations(output: &[f32]) -> (Vec<f32>, f32) {
+    let stimulus = noise();
+    let energy: f32 = stimulus.iter().map(|s| s * s).sum();
+    let correlation = (0..=MAX_LAG.min(output.len().saturating_sub(NOISE_FRAMES)))
+        .map(|lag| {
+            stimulus
+                .iter()
+                .zip(&output[lag..])
+                .map(|(a, b)| a * b)
+                .sum::<f32>()
+                .abs()
+        })
+        .collect();
+    (correlation, energy)
+}
+
+/// Whether the one sound that went in arrives as **one** copy at `expected`
+/// frames (within `tolerance`): the check for a Mixer fed by the same input
+/// dry and through a tool (GRAPH-10). It fails on silence, on an arrival at
+/// the wrong frame, and on a second copy elsewhere in the output (a dry copy
+/// at 0 beside a processed one at 240, however the peak is picked).
+/// `allowed_ratio` is the largest correlation, outside the window around the
+/// main arrival, that is no fault, as a share of the main one: a tool that
+/// smears or echoes has some of its own.
+pub fn one_copy_arrives(
+    output: &[f32],
+    expected: usize,
+    tolerance: usize,
+    allowed_ratio: f32,
+) -> Result<(), String> {
+    let (correlation, energy) = correlations(output);
+    let Some((main, top)) =
+        correlation
+            .iter()
+            .copied()
+            .enumerate()
+            .fold(None::<(usize, f32)>, |best, (lag, sum)| match best {
+                Some((_, top)) if top >= sum => best,
+                _ => Some((lag, sum)),
+            })
+    else {
+        return Err("the output is empty".to_owned());
+    };
+    if top <= 0.05 * energy {
+        return Err("silence: nothing correlates with the sound that went in".to_owned());
+    }
+    if main.abs_diff(expected) > tolerance {
+        return Err(format!("arrives at {main}, expected {expected}"));
+    }
+    let second = correlation
+        .iter()
+        .enumerate()
+        .filter(|(lag, _)| lag.abs_diff(main) > tolerance + 1)
+        .fold(
+            (0, 0.0f32),
+            |best, (lag, sum)| {
+                if *sum > best.1 {
+                    (lag, *sum)
+                } else {
+                    best
+                }
+            },
+        );
+    if second.1 > allowed_ratio * top {
+        return Err(format!(
+            "a second copy arrives at {} ({:.2} of the main one at {main})",
+            second.0,
+            second.1 / top
+        ));
+    }
+    Ok(())
+}
+
+/// The largest correlation outside `tolerance` of the main arrival, as a share
+/// of the main one: what a tool does to the sound by itself.
+pub fn echo_ratio(output: &[f32], tolerance: usize) -> f32 {
+    let (correlation, _) = correlations(output);
+    let (main, top) =
+        correlation
+            .iter()
+            .copied()
+            .enumerate()
+            .fold(
+                (0, 0.0f32),
+                |best, (lag, sum)| {
+                    if sum > best.1 {
+                        (lag, sum)
+                    } else {
+                        best
+                    }
+                },
+            );
+    if top <= 0.0 {
+        return 0.0;
+    }
+    correlation
+        .iter()
+        .enumerate()
+        .filter(|(lag, _)| lag.abs_diff(main) > tolerance + 1)
+        .map(|(_, sum)| *sum)
+        .fold(0.0f32, f32::max)
+        / top
 }
 
 pub fn send(
@@ -100,7 +194,6 @@ pub fn send(
                     let mut block = AudioBlock::new(width, FRAMES).unwrap();
                     if quantum == 0 && id.as_str() == source {
                         match stimulus {
-                            Stimulus::Impulse => block.channel_mut(channel).unwrap()[0] = 0.25,
                             Stimulus::Noise => block.channel_mut(channel).unwrap()[..NOISE_FRAMES]
                                 .copy_from_slice(&noise()),
                         }
@@ -138,22 +231,6 @@ pub fn send(
         }
     }
     Ok(recording)
-}
-
-/// The first frame whose level is within 1 % of the loudest sample of an
-/// output (all channels), or `None` if it stayed silent.
-pub fn peak_frame(channels: &[Vec<f32>]) -> Option<usize> {
-    let top = channels
-        .iter()
-        .flatten()
-        .fold(0.0f32, |top, sample| top.max(sample.abs()));
-    if top <= 1.0e-5 {
-        return None;
-    }
-    channels
-        .iter()
-        .filter_map(|samples| samples.iter().position(|sample| sample.abs() >= top * 0.99))
-        .min()
 }
 
 /// Tools that delay the signal or smear it; the rest are the identity or a

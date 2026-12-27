@@ -20,7 +20,9 @@
 //! where its sound really arrives alone; each difference is a finding.
 use audiorouter_domain::{node_latency_samples, NodeKind, Session};
 
-use crate::align::{impulse, lag, latency_tools, peak_frame, send, Stimulus, SMEAR_TOLERANCE};
+use crate::align::{
+    echo_ratio, lag, latency_tools, one_copy_arrives, send, Stimulus, QUANTA, SMEAR_TOLERANCE,
+};
 use crate::gaps::build;
 use crate::graph::{find, find_mut, set_flags};
 use NodeKind::{Delay, FirFilter, Limiter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
@@ -246,10 +248,28 @@ pub const EXPECTED_LAYOUTS: usize = 69;
 pub const EXPECTED_APART: usize = 24;
 pub const EXPECTED_DECLARED_DIFFERENCES: [&str; 1] = ["Pitch: arrives at 896, declares 1024"];
 
+/// Tools whose response to the noise burst is spread over many frames (a
+/// pitch shifter, the denoisers, a spectral gate, a voice changer, a FIR with
+/// a real response) are compared with a window; the rest are a pure delay.
+fn smears(kind: NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::Pitch
+            | NodeKind::Denoise
+            | NodeKind::SpeechDenoise
+            | NodeKind::SpectralGate
+            | NodeKind::FunVoiceChanger
+            | NodeKind::FirFilter
+    )
+}
+
 /// F2 and F3 are refused today (the same input dry and processed in one
 /// Mixer). When WP4 lets them play, both copies of the sound must arrive
-/// together (GRAPH-10), so the impulse comes out as one peak with nothing
-/// ahead of it.
+/// together (GRAPH-10): the burst comes out of the Mixer as **one** copy, at
+/// the latest of the two paths' own arrivals (each measured alone), with no
+/// second copy anywhere, and never as silence. The judgement is
+/// [`one_copy_arrives`], proved on synthetic outputs below (a dry copy at 0
+/// beside an equal one at 240, and silence, both fail).
 #[test]
 fn same_input_dry_and_processed_must_arrive_together_once_it_plays() {
     let mut refused = 0;
@@ -263,22 +283,27 @@ fn same_input_dry_and_processed_must_arrive_together_once_it_plays() {
             &[("s", Mic), ("t", kind), ("m", Mixer), ("o", Out)],
             &[("s", "m"), ("s", "t"), ("t", "m"), ("m", "o")],
         );
-        match impulse(&session, "s", 0) {
+        match send(&session, "s", 0, Stimulus::Noise) {
             Err(_) => refused += 1,
             Ok(recording) => {
                 played += 1;
-                let channels = &recording["o"];
-                let Some(frame) = peak_frame(channels) else {
-                    continue;
-                };
-                let early = channels
-                    .iter()
-                    .flat_map(|samples| samples.iter().take(frame.saturating_sub(SMEAR_TOLERANCE)))
-                    .any(|sample| sample.abs() > 1.0e-3);
-                assert!(
-                    !early,
-                    "{kind:?}: a copy of the sound arrives before the peak at {frame}"
+                let dry = tool_session(
+                    kind,
+                    &[("s", Mic), ("m", Mixer), ("o", Out)],
+                    &[("s", "m"), ("m", "o")],
                 );
+                let wet = tool_session(
+                    kind,
+                    &[("s", Mic), ("t", kind), ("m", Mixer), ("o", Out)],
+                    &[("s", "t"), ("t", "m"), ("m", "o")],
+                );
+                let expected = arrival(&dry, "s").max(arrival(&wet, "s"));
+                let tolerance = if smears(kind) { SMEAR_TOLERANCE } else { 0 };
+                let allowed = recording_echo(&wet, tolerance).max(0.3) * 1.5;
+                if let Err(why) = one_copy_arrives(&recording["o"][0], expected, tolerance, allowed)
+                {
+                    panic!("{kind:?}: the dry and processed copies do not arrive together: {why}");
+                }
             }
         }
     }
@@ -286,4 +311,40 @@ fn same_input_dry_and_processed_must_arrive_together_once_it_plays() {
         "layer g: same input dry and processed in a Mixer: {refused} refused today (F2), {played} played"
     );
     assert_eq!(refused + played, latency_tools().len() - 1);
+}
+
+/// What the tool does to the burst by itself (the echo ratio of its own run).
+fn recording_echo(wet: &Session, tolerance: usize) -> f32 {
+    let recording = send(wet, "s", 0, Stimulus::Noise).unwrap();
+    echo_ratio(&recording["o"][0], tolerance)
+}
+
+fn burst_at(copies: &[(usize, f32)]) -> Vec<f32> {
+    let mut output = vec![0.0f32; QUANTA * crate::harness::FRAMES];
+    for (at, gain) in copies {
+        for (index, sample) in crate::align::noise().iter().enumerate() {
+            output[at + index] += sample * gain;
+        }
+    }
+    output
+}
+
+/// The check itself, on synthetic outputs: one copy at the right frame passes;
+/// a split (the old check's blind spot), a late copy, silence, and a wrong
+/// frame all fail.
+#[test]
+fn one_copy_arrives_rejects_a_split_silence_and_a_wrong_frame() {
+    assert!(one_copy_arrives(&burst_at(&[(240, 0.5)]), 240, 0, 0.3).is_ok());
+    // Within the smear window.
+    assert!(one_copy_arrives(&burst_at(&[(300, 0.5)]), 240, 96, 0.3).is_ok());
+    // Dry at 0 and processed at 240, equal: the earliest-peak rule passed this.
+    let split = one_copy_arrives(&burst_at(&[(0, 0.5), (240, 0.5)]), 240, 0, 0.3);
+    assert!(split.is_err(), "{split:?}");
+    // The second copy is weaker but real.
+    assert!(one_copy_arrives(&burst_at(&[(240, 0.5), (0, 0.25)]), 240, 0, 0.3).is_err());
+    // Silence, and a near-silent output.
+    assert!(one_copy_arrives(&burst_at(&[]), 240, 0, 0.3).is_err());
+    assert!(one_copy_arrives(&burst_at(&[(240, 1.0e-4)]), 240, 0, 0.3).is_err());
+    // One copy, in the wrong place.
+    assert!(one_copy_arrives(&burst_at(&[(0, 0.5)]), 240, 0, 0.3).is_err());
 }
