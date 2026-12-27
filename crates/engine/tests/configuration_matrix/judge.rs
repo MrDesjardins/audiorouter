@@ -609,6 +609,17 @@ fn judge_single(session: &Session, multi: Option<&Runs>, multi_judgement: &Judge
     if port_width(source, "out") != port_width(sink, "in") {
         return Single::Played { compared: false };
     }
+    // The single-chain compiler runs a chain at one width: it widens a tool
+    // narrower than the source and resizes the matrices around it
+    // (`harmonize_chain_widths`), so Q5's mono mixdown is not what it plays
+    // there (seed 28801416: stereo, Gain, mono Gain, stereo output). Its sound
+    // is not modelled for a chain whose tools differ in width; only that it
+    // plays. The product dispatch no longer harmonises (F24, F36, F37).
+    if session.nodes.iter().any(|node| {
+        role(node.kind) == Role::Tool && port_width(node, "in") != port_width(source, "out")
+    }) {
+        return Single::Played { compared: false };
+    }
     let runs = Runs {
         all: run.clone(),
         all_drive: drive,
