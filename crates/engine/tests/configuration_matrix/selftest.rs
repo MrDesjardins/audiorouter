@@ -168,7 +168,7 @@ fn the_decision_quirk_and_gap_tables_are_the_documented_size() {
         ids,
         [
             "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F18", "F19", "F21",
-            "F23", "F27", "F28", "F33", "F32", "I1", "I2"
+            "F23", "F27", "F28", "F33", "F34", "F32", "I1", "I2"
         ]
     );
     let intended = ENTRIES

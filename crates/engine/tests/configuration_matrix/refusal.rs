@@ -77,6 +77,10 @@ pub enum Reason {
     /// route is refused or plays with that feed silent, depending on what else
     /// covers the nodes above it. The outcome is undecided until WP4.
     NonInputFeed,
+    /// F34: nothing in the session can sound, and an Output Switch that nothing
+    /// feeds is narrower than the node it feeds. Judged as written, the switch
+    /// is a silent source, and the route fails while processing.
+    UnfedNarrowSwitch,
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
     DanglingOutputSwitch,
@@ -279,7 +283,12 @@ fn starts_at_unfed_convergence(session: &Session) -> bool {
             && consumers(session, candidate.id.as_str())
                 .iter()
                 .any(|edge| edge.source_port == "b");
-        mixer_or_switch || output_switch_b
+        // A Recorder nothing feeds is not an input either, once it has two
+        // branches (probed, seed 13; with one branch the route plays, silent).
+        let unfed_recorder = role(candidate.kind) == Role::Recorder
+            && unfed
+            && consumers(session, candidate.id.as_str()).len() >= 2;
+        mixer_or_switch || output_switch_b || unfed_recorder
     })
 }
 
@@ -326,6 +335,22 @@ pub fn analyse(session: &Session) -> Analysis {
         if starts_at_unfed_convergence(session) {
             analysis.global.insert(Reason::StartsAtUnfedNode);
         }
+        let width = |node: &Node| {
+            node.ports
+                .iter()
+                .map(|port| port.channels)
+                .max()
+                .unwrap_or(0)
+        };
+        if session.nodes.iter().any(|switch| {
+            role(switch.kind) == Role::OutputSwitch
+                && feeds(session, switch.id.as_str()).is_empty()
+                && consumers(session, switch.id.as_str()).iter().any(|edge| {
+                    width(node(session, edge.destination_node.as_str())) > width(switch)
+                })
+        }) {
+            analysis.global.insert(Reason::UnfedNarrowSwitch);
+        }
     }
     let found = &mut analysis.global;
     let pruned = if everything_dropped {
@@ -368,7 +393,7 @@ pub fn analyse(session: &Session) -> Analysis {
             member.kind == audiorouter_domain::NodeKind::OutputSwitch
                 // An Output Switch that is off plays when a Mixer carries the
                 // route (probed); beside a direct route, or bypassed, it does not.
-                && !off_end_after_recorder(session, member)
+                && (!off_end_after_recorder(session, member) || convergence.len() > 1)
                 && (member.enabled
                     || everything_dropped
                     // The general compiler refuses it beside any Mixer (probed).
@@ -730,24 +755,14 @@ fn single_convergence(
         if consumers(session, generator.id.as_str()).len() != 1 {
             continue;
         }
-        let mut stack = vec![generator.id.as_str().to_owned()];
-        let mut seen = BTreeSet::new();
-        while let Some(next) = stack.pop() {
-            for edge in consumers(session, &next) {
-                let destination = node(session, edge.destination_node.as_str());
-                if !seen.insert(destination.id.as_str().to_owned()) {
-                    continue;
-                }
-                match role(destination.kind) {
-                    Role::Mixer | Role::InputSwitch => continue,
-                    _ => {}
-                }
-                if role(destination.kind) == Role::Tool
-                    && destination.ports.iter().any(|port| port.channels < width)
-                {
-                    found.insert(Reason::GeneratorIntoNarrowPlugin);
-                }
-                stack.push(destination.id.as_str().to_owned());
+        // Only the first tool after the generator is affected (probed, seed
+        // 4242: a stereo Gain then a mono Gain plays).
+        for edge in consumers(session, generator.id.as_str()) {
+            let destination = node(session, edge.destination_node.as_str());
+            if role(destination.kind) == Role::Tool
+                && destination.ports.iter().any(|port| port.channels < width)
+            {
+                found.insert(Reason::GeneratorIntoNarrowPlugin);
             }
         }
     }

@@ -747,7 +747,7 @@ fn map_through(source: &Sig, matrix: &[f32], destination_width: usize, tolerant:
     result
 }
 
-/// What a row carries: a constant level and the amplitude of the 375 Hz sine
+/// What a row carries: a constant level and the amplitude of the 750 Hz sine
 /// (every Test Signal is a coherent copy of it, so the amplitudes add).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Expect {

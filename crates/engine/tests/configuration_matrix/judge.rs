@@ -256,8 +256,14 @@ fn play_and_check(session: &Session) -> Play {
     }
     if findings.counts.judged() == 0 && !session.edges.is_empty() {
         // A played route with nothing held to a value proves nothing, unless
-        // every output is silent and not built.
-        if findings.counts.silent_dropped == 0 {
+        // every output is silent and not built, or the only audio is a tone
+        // through a tool whose gain the decisions leave open (counted as
+        // `unjudged` or `unpredictable`: such a row can only be shown to play;
+        // see the plan).
+        if findings.counts.silent_dropped == 0
+            && findings.counts.unjudged == 0
+            && findings.counts.unpredictable == 0
+        {
             return Play::Failed(Failure::NothingJudged(format!("{:?}", findings.counts)));
         }
     }
@@ -303,10 +309,11 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
     match play_and_check(session) {
         // F32: a known failure while processing, on the path that has it.
         Play::Failed(Failure::Processing(_))
-            if analysis
-                .components
-                .iter()
-                .any(|reasons| reasons.contains(&Reason::RecorderIntoNarrowSwitch)) =>
+            if analysis.global.contains(&Reason::UnfedNarrowSwitch)
+                || analysis
+                    .components
+                    .iter()
+                    .any(|reasons| reasons.contains(&Reason::RecorderIntoNarrowSwitch)) =>
         {
             (
                 Judgement::Refused {

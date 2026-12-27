@@ -236,11 +236,12 @@ pub fn neutral_settings(kind: NodeKind) -> Value {
         NodeKind::Mute => json!({ "muted": false }),
         NodeKind::Gain => json!({ "gainDb": 0.0 }),
         NodeKind::Volume => json!({ "percent": 100.0 }),
-        // 375 Hz is exactly 128 frames a period at 48 kHz, so every quantum
-        // holds whole periods: its mean is the constant part and its RMS the
-        // tone, whatever a latency tool does to the timing.
+        // 750 Hz is exactly 64 frames a period at 48 kHz, so every quantum
+        // holds whole periods and a delay of 64 or 128 frames (Declick, a
+        // latent plugin) puts a copy back in phase: its mean is the constant
+        // part and its RMS the tone, whatever those tools do to the timing.
         NodeKind::TestSignal => {
-            json!({ "frequencyHz": 375.0, "levelDb": -12.0, "durationMs": 600_000.0 })
+            json!({ "frequencyHz": 750.0, "levelDb": -12.0, "durationMs": 600_000.0 })
         }
         _ => json!({}),
     }

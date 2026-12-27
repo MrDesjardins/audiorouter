@@ -308,6 +308,17 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
+        id: "F34",
+        reason: Reason::UnfedNarrowSwitch,
+        standing: Standing::Gap,
+        summary: "an Output Switch that nothing feeds, narrower than the output after it, in a session where nothing can sound: it starts, then every block fails (ShapeMismatch)",
+        example: || {
+            let mut session = new_session(vec![node("x", OutputSwitch, 1), node("o", Out, 2)]);
+            connect(&mut session, "x.a", "o");
+            session
+        },
+    },
+    Entry {
         id: "F32",
         reason: Reason::RecorderIntoNarrowSwitch,
         standing: Standing::Gap,
@@ -368,7 +379,7 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
         | Reason::NonInputFeed
         | Reason::GeneratorIntoNarrowPlugin => &["UnsupportedPath", "UnsupportedTopology"],
         // Compiles; fails while the audio runs.
-        Reason::RecorderIntoNarrowSwitch => &["Process"],
+        Reason::RecorderIntoNarrowSwitch | Reason::UnfedNarrowSwitch => &["Process"],
     }
 }
 
@@ -394,6 +405,7 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::OutputSwitchBeforeMixer => "F28",
         Reason::RecorderIntoNarrowSwitch => "F32",
         Reason::NonInputFeed => "F33",
+        Reason::UnfedNarrowSwitch => "F34",
         Reason::NoOutputAlone => "I1",
         Reason::NothingConnected => "I2",
         Reason::NoOutput => unreachable!("resolved into F6 or I1 by refusal::analyse"),
