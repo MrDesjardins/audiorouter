@@ -404,51 +404,46 @@ fn what_every_tool_plays_from_before_the_latch_is_the_recorded_table() {
 }
 
 /// The latch silences what the tools take, not what the microphone's own meter
-/// reads: a privacy mute must not hide measured signal flow (UI-27), and a
-/// Mixer or tool after the input reads silence.
+/// reads: a privacy mute must not hide measured signal flow (UI-27), and the
+/// Mixer after the input reads silence. The microphone says nothing until the
+/// latch is on, so a meter that merely kept an old reading would show silence.
 #[test]
 fn the_input_meter_keeps_reading_the_microphone_while_the_tools_after_it_hear_silence() {
     for connected in [false, true] {
         let session = session_for(NodeKind::Limiter, Layout::BeforeMixer);
         let drive = Drive {
             values: distinct_levels(columns(&session).len()),
-            signal: Signal::Constant,
+            // Sound in quanta 4 and 5 only.
+            signal: Signal::PhraseWithGap { from: 0, to: 4 },
         };
-        let (on, probe_at) = (6, 12);
         let trace = fanout_trace(
             &session,
             &drive,
             connected,
             &[
-                (on - 1, Event::Probe("s".into())),
-                (on - 1, Event::Probe("m".into())),
-                (probe_at, Event::Probe("s".into())),
-                (probe_at, Event::Probe("m".into())),
-                (on, Event::Privacy(true)),
+                (3, Event::Privacy(true)),
+                (6, Event::Probe("s".into())),
+                (6, Event::Probe("m".into())),
             ],
         )
         .expect("plays");
-        let level = |quantum: usize, node: &str| {
+        let level = |node: &str| {
             trace
                 .probes
                 .iter()
-                .find(|(at, id, _)| *at == quantum && id == node)
+                .find(|(at, id, _)| *at == 6 && id == node)
                 .map(|probe| probe.2)
-                .unwrap_or_else(|| panic!("no probe of {node} at {quantum}"))
+                .unwrap_or_else(|| panic!("no probe of {node}"))
         };
-        // Before the latch both read the sound.
-        assert!(level(on - 1, "s") > -60.0, "{}", level(on - 1, "s"));
-        assert!(level(on - 1, "m") > -60.0, "{}", level(on - 1, "m"));
-        // Under it the microphone's own meter still does; the Mixer hears nothing.
         assert!(
-            level(probe_at, "s") > -60.0,
+            level("s") > -60.0,
             "connected {connected}: the input meter reads {} dB under the latch",
-            level(probe_at, "s")
+            level("s")
         );
         assert!(
-            level(probe_at, "m") < -100.0,
+            level("m") < -100.0,
             "connected {connected}: the Mixer reads {} dB under the latch",
-            level(probe_at, "m")
+            level("m")
         );
     }
 }
