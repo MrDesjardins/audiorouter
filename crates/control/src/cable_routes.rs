@@ -528,6 +528,9 @@ impl ControlPlane {
         Ok(json!({
             "sessionId": session_id,
             "generation": generation,
+            "state": "configured-stopped",
+            "worker": "cable",
+            "prepared": true,
             "adapter": "cable-route",
             "renderBus": shape.render_bus,
             "captureBus": shape.capture_bus,

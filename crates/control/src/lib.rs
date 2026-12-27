@@ -92,6 +92,8 @@ mod network_paths;
 mod persistence;
 mod plugins;
 #[cfg(test)]
+mod prepare_answer_tests;
+#[cfg(test)]
 mod recorder_play_tests;
 mod recorder_workers;
 mod recording;

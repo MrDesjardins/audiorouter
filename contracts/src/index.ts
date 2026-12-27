@@ -403,9 +403,10 @@ export interface NativePathsPrepareResult {
   state: "configured-stopped" | "not-prepared";
   /**
    * The worker the backend chose for the route: "endpoint" (one microphone to one output through a straight
-   * chain) or "paths" (everything else). The choice is made in the backend, once, for the desktop, REST and MCP.
+   * chain), "cable" (one Cable input to one Cable output) or "paths" (everything else). The choice is made in the
+   * backend, once, for the desktop, REST and MCP.
    */
-  worker: "paths" | "endpoint";
+  worker: "paths" | "endpoint" | "cable";
   /** False only for a `candidate` that cannot be previewed: save the route, then press Play. */
   prepared: boolean;
   generation?: number;
@@ -416,6 +417,10 @@ export interface NativePathsPrepareResult {
   branchNodeIds?: EntityId[];
   /** Exact render endpoints of the physical outputs, in branch order. */
   renderEndpointIds?: string[];
+  /** A cable route only: the cables it joins. */
+  adapter?: "cable-route";
+  renderBus?: string;
+  captureBus?: string;
 }
 
 export interface NativeBridgePrepareResult {

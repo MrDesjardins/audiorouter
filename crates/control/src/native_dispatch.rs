@@ -652,13 +652,45 @@ impl ControlPlane {
         let generation = self.requested_or_next_generation(&params, &session_id)?;
         let session = audiorouter_engine::prune_inactive_upstream(self.get_session(&session_id)?)
             .into_owned();
+        // The route to judge: the unsaved edit the desktop is about to preview
+        // (`candidate`), or the saved session. The shape, the worker and the
+        // cards named in a refusal all come from this one session.
+        let saved = self.get_session(&session_id)?.clone();
+        let candidate = match params.get("candidate") {
+            None | Some(Value::Null) => None,
+            Some(value) => {
+                let candidate: Session =
+                    serde_json::from_value(value.clone()).map_err(|error| {
+                        ControlError::InvalidRequest(format!("invalid preview candidate: {error}"))
+                    })?;
+                if candidate.id != session_id || candidate.revision != saved.revision {
+                    return Err(ControlError::InvalidRequest(
+                        "preview candidate must target the current saved session revision".into(),
+                    ));
+                }
+                Some(candidate)
+            }
+        };
+        let target = candidate.as_ref().unwrap_or(&saved);
         // A cable-to-cable route needs no endpoint: its leases open at start.
-        // Any earlier cable preparation is replaced by this one.
+        // Any earlier cable preparation is replaced by this one. Only a saved
+        // route is prepared: a cable route cannot play an unsaved edit.
         if self.cable_route_session() == Some(&session_id) && !self.cable_route_running() {
             self.cable_route_prepared = None;
         }
-        if let Some(shape) = cable_route_shape(&session) {
-            return self.prepare_cable_route(&session_id, generation, &shape?);
+        if let Some(shape) = cable_route_shape(&audiorouter_engine::prune_inactive_upstream(target))
+        {
+            let shape = shape?;
+            if candidate.is_some() {
+                return Ok(json!({
+                    "sessionId": session_id,
+                    "state": "not-prepared",
+                    "worker": "cable",
+                    "prepared": false,
+                }));
+            }
+            self.release_stopped_worker_of(&session_id)?;
+            return self.prepare_cable_route(&session_id, generation, &shape);
         }
         let endpoints = self.active_endpoint_inventory()?;
         // A device the node has not chosen, or that is unplugged, is reported
@@ -688,23 +720,6 @@ impl ControlPlane {
         // MCP all arrive here. An unsaved edit (`candidate`) can only be
         // previewed on the endpoint worker: for any other shape nothing is
         // prepared and the caller is told to save the route first.
-        let saved = self.get_session(&session_id)?.clone();
-        let candidate = match params.get("candidate") {
-            None | Some(Value::Null) => None,
-            Some(value) => {
-                let candidate: Session =
-                    serde_json::from_value(value.clone()).map_err(|error| {
-                        ControlError::InvalidRequest(format!("invalid preview candidate: {error}"))
-                    })?;
-                if candidate.id != session_id || candidate.revision != saved.revision {
-                    return Err(ControlError::InvalidRequest(
-                        "preview candidate must target the current saved session revision".into(),
-                    ));
-                }
-                Some(candidate)
-            }
-        };
-        let target = candidate.as_ref().unwrap_or(&saved);
         let choice = choose_native_worker(target);
         if candidate.is_some() && choice.worker != NativeWorker::SingleEndpoint {
             return Ok(json!({
