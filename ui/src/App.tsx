@@ -31,7 +31,8 @@ import {
 import type { CanvasRect, LayoutAction } from "./canvasGeometry";
 import { emptyEditOrder, nextEditKind, recordEdit, recordRestore } from "./editOrder";
 import type { Node, PluginParametersResult, Session } from "@audiorouter/contracts";
-import { nodeIssueKey, refusalMarks } from "./refusalReasons";
+import { issueApplies, nodeIssueKey, refusalMarks } from "./refusalReasons";
+import type { NodeIssue } from "./refusalReasons";
 import { LIBRARY_DROP_SOURCE, SessionFlowCanvas, type CanvasLayoutHistoryControls } from "./SessionFlowCanvas";
 import {
   SETTINGS_PAGE_ICONS,
@@ -2203,13 +2204,13 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   // changed (its settings, switches or connections) or Play works.
   const [nodeIssues, setNodeIssues] = useState<{
     sessionId: string;
-    issues: Record<string, { message: string; parameters: string }>;
+    issues: Record<string, NodeIssue>;
   } | null>(null);
   const visibleNodeIssues: Record<string, string> = {};
   if (nodeIssues?.sessionId === draft.id)
     for (const [nodeId, issue] of Object.entries(nodeIssues.issues)) {
       const node = draft.nodes.find((candidate) => candidate.id === nodeId);
-      if (node && nodeIssueKey(node, draft.edges) === issue.parameters) visibleNodeIssues[nodeId] = issue.message;
+      if (node && issueApplies(issue, node, draft)) visibleNodeIssues[nodeId] = issue.message;
     }
   const firstIssueNode = draft.nodes.find((node) => Object.hasOwn(visibleNodeIssues, node.id));
   // Messages offering a button stay until they change; the same conditions
@@ -2330,6 +2331,9 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       }
       const message = formatUiError(error, tm("g1.appStartFail"));
       setActionMessage(errorMessage(message));
+      // Marks from an earlier Play describe an earlier problem; this refusal
+      // names its own cards, or none.
+      setNodeIssues(null);
       const refused = notReadyNode(error);
       const refusedNode = refused ? draftRef.current.nodes.find((node) => node.id === refused.nodeId) : undefined;
       if (refused && refusedNode) {

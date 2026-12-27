@@ -279,8 +279,9 @@ buttons accessible even when both are present.
    diagnostics, loopback tests, and as a fallback for a route whose nodes have
    no device.)
 2. Press **Play** in the header to activate the visible canvas route. Unsaved
-   changes to a route with an input device are previewed without saving; a
-   route with several paths, or generated sound only, plays its saved version.
+   changes to one microphone feeding one output are previewed without saving;
+   any other route (several paths, an application, generated sound only, a
+   Cable route) plays its saved version, and Play says so.
    Test Signal and Audio File stay stopped until played on their nodes.
    **Save** when you want to keep the route. If you quit first, your unsaved
    edits come back the next time you open AudioRouter.

@@ -8,6 +8,7 @@ import {
   REFUSAL_TEXT,
   describeRefusal,
   isRefusalCode,
+  issueApplies,
   nodeIssueKey,
   refusalMarks,
   refusalReasons,
@@ -266,5 +267,27 @@ describe("marking the cards a refusal names", () => {
     expect(nodeIssueKey({ ...fx, enabled: false }, [edge("e1", "mic", "fx")])).not.toBe(base);
     expect(nodeIssueKey({ ...fx, parameters: { gainDb: 3 } }, [edge("e1", "mic", "fx")])).not.toBe(base);
     expect(nodeIssueKey(fx, [edge("e1", "mic", "fx"), edge("e9", "a", "b")])).toBe(base);
+  });
+  it("clears a mark about the whole route when the problem is fixed on another card", () => {
+    const mix = node("mix");
+    const route = { nodes: [mix, node("mic"), node("fx")], edges: [edge("e1", "mic", "mix")] };
+    const marks = refusalMarks(refusedError([SAMPLES.tooManyMixerInputs, SAMPLES.feedbackLoop]), route);
+    const issue = marks?.issues.mix;
+    expect(issue?.scope).toBe("route");
+    expect(issue && issueApplies(issue, mix, route)).toBe(true);
+    // Another input is deleted: the Mixer card itself did not change.
+    const fixed = { nodes: [mix, node("fx")], edges: [] };
+    expect(nodeIssueKey(mix, fixed.edges)).not.toBe(nodeIssueKey(mix, route.edges));
+    const loop = refusalMarks(refusedError([SAMPLES.feedbackLoop]), route)?.issues.mic;
+    const cut = { nodes: route.nodes, edges: [] };
+    expect(loop && issueApplies(loop, route.nodes[1], route)).toBe(true);
+    expect(loop && issueApplies(loop, route.nodes[1], cut)).toBe(false);
+    // A card-only reason stays until that card changes.
+    const own = refusalMarks(refusedError([SAMPLES.deviceNotChosen]), route)?.issues.mic;
+    expect(own?.scope).toBeUndefined();
+    expect(
+      own &&
+        issueApplies(own, route.nodes[1], { nodes: route.nodes, edges: [...route.edges, edge("e9", "fx", "mix")] }),
+    ).toBe(true);
   });
 });

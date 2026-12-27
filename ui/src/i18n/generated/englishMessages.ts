@@ -2041,7 +2041,7 @@ export const ENGLISH_MESSAGES = {
     "appReleasingDevices": "Releasing the audio devices of the previous session...",
     "appNoAudioPickOutput": "No audio started. Choose the speaker or headphones for your output in Properties, then press Play.",
     "appNoAudioSaveGenerated": "No audio started. Save the route, then press Play: a Test Signal or Audio File route plays its saved version, without any input device.",
-    "appNoAudioSaveMulti": "No audio started. Save the route, then press Play: a session with several paths plays its saved route.",
+    "appNoAudioSaveMulti": "No audio started. This route can only play once it is saved. Save the route, then press Play.",
     "appNoAudioNoMulti": "No audio started. This backend cannot prepare a session with several paths.",
     "appPreparingPaths": "Preparing every path of this session...",
     "appNoAudioMixerUnsupported": "No audio started. A Mixer that includes an application can combine applications, Test Signals, audio files, and one input device. Turn off {{names}}, save, then press Play.",

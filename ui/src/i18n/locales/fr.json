@@ -2056,7 +2056,7 @@
       "appReleasingDevices": "Libération des périphériques audio de la session précédente...",
       "appNoAudioPickOutput": "Aucun audio démarré. Choisissez les haut-parleurs ou le casque pour votre sortie dans Propriétés, puis appuyez sur Lecture.",
       "appNoAudioSaveGenerated": "Aucun audio démarré. Enregistrez la route, puis appuyez sur Lecture : une route avec Signal de test ou Fichier audio joue sa version enregistrée, sans périphérique d’entrée.",
-      "appNoAudioSaveMulti": "Aucun audio démarré. Enregistrez la route, puis appuyez sur Lecture : une session à plusieurs chemins joue sa route enregistrée.",
+      "appNoAudioSaveMulti": "Aucun audio démarré. Cette route ne peut jouer qu’une fois enregistrée. Enregistrez la route, puis appuyez sur Lecture.",
       "appNoAudioNoMulti": "Aucun audio démarré. Ce backend ne peut pas préparer une session à plusieurs chemins.",
       "appPreparingPaths": "Préparation de tous les chemins de cette session...",
       "appNoAudioMixerUnsupported": "Aucun audio démarré. Un mélangeur incluant une application peut combiner des applications, des signaux de test, des fichiers audio et un périphérique d’entrée. Désactivez {{names}}, enregistrez, puis appuyez sur Lecture.",

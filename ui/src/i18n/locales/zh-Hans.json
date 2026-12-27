@@ -2032,7 +2032,7 @@
       "appReleasingDevices": "正在释放上一个会话的音频设备...",
       "appNoAudioPickOutput": "未启动音频。请在“属性”中为输出选择扬声器或耳机，然后按“播放”。",
       "appNoAudioSaveGenerated": "未启动音频。请先保存路由，再按“播放”：包含测试信号或音频文件的路由会播放其已保存的版本，无需任何输入设备。",
-      "appNoAudioSaveMulti": "未启动音频。请先保存路由，再按“播放”：包含多条路径的会话会播放其已保存的路由。",
+      "appNoAudioSaveMulti": "未启动音频。这条路由保存后才能播放。请先保存路由，再按“播放”。",
       "appNoAudioNoMulti": "未启动音频。此后端无法准备包含多条路径的会话。",
       "appPreparingPaths": "正在准备此会话的所有路径...",
       "appNoAudioMixerUnsupported": "未启动音频。包含应用的混音器可以组合应用、测试信号、音频文件和一个输入设备。请关闭 {{names}}，保存后按“播放”。",
