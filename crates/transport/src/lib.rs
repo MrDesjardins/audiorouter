@@ -507,7 +507,7 @@ pub fn rpc_failure_log_summary(error: &serde_json::Value) -> serde_json::Value {
         Some("restartRequired") => Some("Stop, prepare the route, and Play again."),
         _ => None,
     };
-    serde_json::json!({
+    let mut summary = serde_json::json!({
         "code": error.get("code").and_then(serde_json::Value::as_i64),
         "kind": kind,
         "operation": operation,
@@ -515,8 +515,48 @@ pub fn rpc_failure_log_summary(error: &serde_json::Value) -> serde_json::Value {
         "hresultHex": hresult.map(|value| format!("0x{value:08X}")),
         "retryable": error.pointer("/data/retryable").and_then(serde_json::Value::as_bool),
         "guidance": guidance,
-    })
+    });
+    let refusals = refusal_log_summary(error);
+    if !refusals.is_empty() {
+        summary["refusals"] = serde_json::Value::Array(refusals);
+    }
+    summary
 }
+
+/// Why a session was refused, as the log may keep it: a stable code and the
+/// two numbers, per reason, at most [`MAX_LOGGED_REFUSALS`]. The sentences
+/// and card IDs in `data.reasons` carry user text and never enter the log.
+fn refusal_log_summary(error: &serde_json::Value) -> Vec<serde_json::Value> {
+    let Some(reasons) = error
+        .pointer("/data/reasons")
+        .and_then(serde_json::Value::as_array)
+    else {
+        return Vec::new();
+    };
+    reasons
+        .iter()
+        .filter_map(|reason| {
+            let code = reason
+                .get("code")
+                .and_then(serde_json::Value::as_str)
+                .filter(|code| is_stable_error_code(code))?;
+            let number = |key: &str| {
+                reason
+                    .get(key)
+                    .and_then(serde_json::Value::as_u64)
+                    .filter(|value| *value <= 1_000_000)
+            };
+            Some(serde_json::json!({
+                "code": code,
+                "limit": number("limit"),
+                "actual": number("actual"),
+            }))
+        })
+        .take(MAX_LOGGED_REFUSALS)
+        .collect()
+}
+
+const MAX_LOGGED_REFUSALS: usize = 8;
 
 #[test]
 fn commit_log_distinguishes_saved_from_live_applied_without_exposing_reason() {
@@ -732,6 +772,35 @@ fn failure_logs_preserve_audio_context_and_reject_unbounded_private_fields() {
     assert_eq!(hostile["operation"], serde_json::Value::Null);
     assert_eq!(hostile["hresult"], serde_json::Value::Null);
     assert!(hostile.to_string().len() < 256);
+}
+
+#[test]
+fn refusal_logs_keep_codes_and_numbers_but_no_text_or_card_names() {
+    let summary = rpc_failure_log_summary(&serde_json::json!({
+        "code": -32602,
+        "message": "\"My private mic\" has 9 inputs",
+        "data": {"code": "invalidRequest", "reasons": [
+            {"code": "tooManyMixerInputs", "nodeIds": ["private-card"], "limit": 8, "actual": 9,
+             "message": "\"My private mic\" has 9 inputs", "fix": "private fix"},
+            {"code": "Not A Code With Spaces private", "limit": 1},
+            {"code": "noOutput", "limit": "private", "actual": 99999999999_u64},
+        ]}
+    }));
+    assert_eq!(
+        summary["refusals"],
+        serde_json::json!([
+            {"code": "tooManyMixerInputs", "limit": 8, "actual": 9},
+            {"code": "noOutput", "limit": null, "actual": null},
+        ])
+    );
+    assert!(!summary.to_string().contains("private"));
+    let many = rpc_failure_log_summary(&serde_json::json!({
+        "data": {"reasons": (0..50).map(|_| serde_json::json!({"code": "noOutput"})).collect::<Vec<_>>()}
+    }));
+    assert_eq!(many["refusals"].as_array().unwrap().len(), MAX_LOGGED_REFUSALS);
+    assert!(rpc_failure_log_summary(&serde_json::json!({"data": {"code": "x"}}))
+        .get("refusals")
+        .is_none());
 }
 
 #[test]
