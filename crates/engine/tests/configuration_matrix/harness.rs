@@ -478,8 +478,9 @@ pub struct Compiled {
     pub set: CompiledPathSet,
 }
 
-/// Compiles `session` as the product does (`connected` false) or with every
-/// path given to the connected-Mixer compiler (`connected` true), under an ID
+/// Compiles `session` as the product does (`connected` false: with its one
+/// named refusal, F42) or without that refusal (`connected` true, so the
+/// alignment of a dry copy beside a plugin can be tested), under an ID
 /// of its own and with stand-in workers of its own. With `keep_id` the session
 /// keeps the ID it has: a live edit of a running route does.
 pub fn compile_choosing(
@@ -504,7 +505,9 @@ pub fn compile_choosing(
             ALIGNMENT_RULE.with(std::cell::Cell::get),
         )
     } else {
-        compile_native_paths_with_plugins_and_audio(&session, generation, &workers, &media)
+        audiorouter_engine::compile_native_paths_with_plugins_and_audio(
+            &session, generation, &workers, &media,
+        )
     }
     .map_err(compile_error)?;
     Ok(Compiled { session, set })
@@ -603,10 +606,13 @@ pub fn capture_block(
     quantum: usize,
 ) -> AudioBlock {
     let node = find(session, id);
+    // The width of the node's first output port: what the compiler expects of
+    // the block of an input, a generator, or an unfed root that carries silence
+    // (an Output Switch's ports are `a` and `b`).
     let width = node
         .ports
         .iter()
-        .find(|port| port.name == "out")
+        .find(|port| port.direction == audiorouter_domain::PortDirection::Output)
         .map_or(2, |port| usize::from(port.channels));
     let mut block = AudioBlock::new(width, FRAMES).unwrap();
     if !is_generator(node.kind) {

@@ -972,7 +972,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                 "state": { "const": "configured-stopped" },
                 "sources": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_MIXER_INPUTS, "items": { "type": "object", "properties": { "kind": { "enum": ["physical", "application", "generated"] }, "endpointId": { "type": "string" }, "processId": { "type": "integer" }, "executable": { "type": "string" } }, "required": ["kind"], "additionalProperties": false } },
                 "sourceNodeIds": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_MIXER_INPUTS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
-                "branchNodeIds": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } }
+                "branchNodeIds": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
+                "notes": refusal_notes_schema()
             },
             "required": ["sessionId", "generation", "state", "sources", "sourceNodeIds", "branchNodeIds"],
             "additionalProperties": false
@@ -991,7 +992,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                 "pathCount": { "type": "integer", "minimum": 1, "maximum": audiorouter_engine::MAX_AUDIO_TAPS },
                 "sourceNodeIds": { "type": "array", "minItems": 1, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
                 "branchNodeIds": { "type": "array", "minItems": 1, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
-                "renderEndpointIds": { "type": "array", "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES } }
+                "renderEndpointIds": { "type": "array", "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES } },
+                "notes": refusal_notes_schema()
             },
             "required": ["sessionId", "state", "worker", "prepared"],
             "additionalProperties": false
@@ -2789,6 +2791,29 @@ fn tool_preset_schema() -> Value {
         },
         "required": ["id", "kind", "name", "parameters"],
         "additionalProperties": false
+    })
+}
+
+/// `notes` in the answer of Play and of the prepare methods: paths the compiler
+/// left out while the rest plays (`skippedPath`), each a reason with severity
+/// `note`. Absent when nothing was left out.
+pub(crate) fn refusal_notes_schema() -> serde_json::Value {
+    json!({
+        "type": "array",
+        "maxItems": audiorouter_engine::MAX_AUDIO_TAPS,
+        "items": {
+            "type": "object",
+            "properties": {
+                "code": { "enum": audiorouter_engine::refusal_reason::RefusalCode::ALL.iter().map(|code| code.as_str()).collect::<Vec<_>>() },
+                "severity": { "const": "note" },
+                "nodeIds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 64 },
+                "nodeNames": { "type": "array", "items": { "type": "string" }, "maxItems": 64 },
+                "message": { "type": "string", "minLength": 1 },
+                "fix": { "type": "string", "minLength": 1 }
+            },
+            "required": ["code", "severity", "nodeIds", "message", "fix"],
+            "additionalProperties": false
+        }
     })
 }
 

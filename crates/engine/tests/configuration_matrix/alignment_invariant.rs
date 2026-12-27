@@ -28,8 +28,8 @@ use audiorouter_domain::EntityId;
 use audiorouter_domain::{Edge, Node, NodeKind, Session};
 use audiorouter_engine::{alignment_latency_samples, AlignmentFacts, AlignmentRule};
 
-use crate::differential::noise_drive;
 use crate::harness::{alignment_facts, compile_choosing, with_alignment_rule};
+use crate::trace::noise_drive;
 
 fn is_convergence(kind: NodeKind) -> bool {
     matches!(kind, NodeKind::Mixer | NodeKind::InputSwitch)
@@ -50,10 +50,11 @@ fn silenced(edge: &Edge) -> bool {
 }
 
 fn lets_sound_through(convergence: &Node, edge: &Edge) -> bool {
-    if !convergence.enabled || convergence.bypass {
-        false
-    } else if convergence.kind == NodeKind::InputSwitch {
+    if convergence.kind == NodeKind::InputSwitch {
+        // An off or bypassed Input Switch still passes its selected side (Q1).
         true
+    } else if !convergence.enabled || convergence.bypass {
+        false
     } else {
         audiorouter_domain::mixer_input_volume(convergence, &edge.source_node) != 0.0
     }
@@ -183,10 +184,13 @@ fn check(session: &Session, rule: AlignmentRule) -> Result<Outcome, String> {
     let facts = alignment_facts(&compiled.session, &drive);
     // The plan is made on the prepared paths (unfed tools pruned, silent
     // sources silenced), so that is what the arrivals are summed on.
-    let Some(paths) = audiorouter_engine::prepared_paths_for_differential_tests(&compiled.session)
+    let Some(mut paths) =
+        audiorouter_engine::prepared_paths_for_differential_tests(&compiled.session)
     else {
         return Ok(Outcome::Refused);
     };
+    // A path nothing receives is left out of the compile (F6), so it has no plan.
+    paths.retain(|path| path.nodes.iter().any(crate::refusal::is_sink));
     if let Some(split) = first_split_in(&paths, &delays, &facts) {
         return Err(split);
     }

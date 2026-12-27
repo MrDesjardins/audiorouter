@@ -4094,16 +4094,28 @@
         "fix": "Faites glisser depuis le point de sortie d’une entrée jusqu’à une sortie pour créer une route, puis appuyez sur Lecture."
       },
       "noOutput": {
-        "message": "{{names}} n’a nulle part où jouer : cette session n’a ni sortie ni enregistreur.",
-        "fix": "Ajoutez une sortie ou un enregistreur et reliez-le après la carte, puis appuyez sur Lecture."
+        "message_one": "{{names}} n’a nulle part où jouer : cette session n’a ni sortie ni enregistreur.",
+        "message_many": "{{names}} n’ont nulle part où jouer : cette session n’a ni sortie ni enregistreur.",
+        "message_other": "{{names}} n’ont nulle part où jouer : cette session n’a ni sortie ni enregistreur.",
+        "fix_one": "Ajoutez une sortie ou un enregistreur et reliez-le après la carte, puis appuyez sur Lecture.",
+        "fix_many": "Ajoutez une sortie ou un enregistreur et reliez-le après ces cartes, puis appuyez sur Lecture.",
+        "fix_other": "Ajoutez une sortie ou un enregistreur et reliez-le après ces cartes, puis appuyez sur Lecture."
       },
       "unfinishedPath": {
-        "message": "{{names}} ne mène nulle part : rien après cette carte ne joue ni n’enregistre, et ce chemin inachevé empêche le reste de la session de jouer.",
-        "fix": "Reliez-la à une sortie ou à un enregistreur, ou déconnectez-la ou supprimez-la. Le reste jouera alors."
+        "message_one": "{{names}} ne mène nulle part : rien après cette carte ne joue ni n’enregistre, donc rien ne joue dans cette session.",
+        "message_many": "{{names}} ne mènent nulle part : rien après ces cartes ne joue ni n’enregistre, donc rien ne joue dans cette session.",
+        "message_other": "{{names}} ne mènent nulle part : rien après ces cartes ne joue ni n’enregistre, donc rien ne joue dans cette session.",
+        "fix_one": "Reliez-la à une sortie ou à un enregistreur. Une carte de sortie à laquelle rien n’est relié ne compte pas.",
+        "fix_many": "Reliez-les à une sortie ou à un enregistreur. Une carte de sortie à laquelle rien n’est relié ne compte pas.",
+        "fix_other": "Reliez-les à une sortie ou à un enregistreur. Une carte de sortie à laquelle rien n’est relié ne compte pas."
       },
       "skippedPath": {
-        "message": "{{names}} ne mène nulle part et a donc été laissé de côté. Le reste de la session joue.",
-        "fix": "Reliez-le à une sortie ou à un enregistreur, ou supprimez-le."
+        "message_one": "{{names}} ne mène nulle part et a donc été laissé de côté. Le reste de la session joue.",
+        "message_many": "{{names}} ne mènent nulle part et ont donc été laissés de côté. Le reste de la session joue.",
+        "message_other": "{{names}} ne mènent nulle part et ont donc été laissés de côté. Le reste de la session joue.",
+        "fix_one": "Reliez-le à une sortie ou à un enregistreur, ou supprimez-le.",
+        "fix_many": "Reliez-les à une sortie ou à un enregistreur, ou supprimez-les.",
+        "fix_other": "Reliez-les à une sortie ou à un enregistreur, ou supprimez-les."
       },
       "tooManyInputs": {
         "message": "Cette session joue {{actual}} entrées à la fois, et AudioRouter en gère jusqu’à {{limit}}.",
@@ -4128,6 +4140,12 @@
       "cannotLineUp": {
         "message": "Le même son arrive à {{name}} par des routes qui n’ont pas la même durée, et AudioRouter ne peut pas les aligner.",
         "fix": "Alimentez le mélangeur par une seule de ces routes, par exemple la copie directe ou la copie passée par le plugin, pas les deux."
+      },
+      "dryBesidePlugin": {
+        "message_one": "Le même son arrive à {{name}} à la fois en passant par {{plugins}} et sans passer par ce plugin, et le délai d’un plugin n’est pas encore fixe : AudioRouter ne peut pas garder les deux copies synchronisées.",
+        "message_many": "Le même son arrive à {{name}} à la fois en passant par {{plugins}} et sans passer par ces plugins, et le délai d’un plugin n’est pas encore fixe : AudioRouter ne peut pas garder les deux copies synchronisées.",
+        "message_other": "Le même son arrive à {{name}} à la fois en passant par {{plugins}} et sans passer par ces plugins, et le délai d’un plugin n’est pas encore fixe : AudioRouter ne peut pas garder les deux copies synchronisées.",
+        "fix": "Alimentez le mélangeur par une seule de ces routes, la copie directe ou la copie passée par le plugin, ou placez le plugin sur chaque route qui y mène."
       },
       "latencyTooLong": {
         "message": "Aligner les entrées de {{name}} demanderait {{actual}} ms de retard, et le maximum est {{limit}} ms.",

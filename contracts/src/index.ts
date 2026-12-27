@@ -394,6 +394,8 @@ export interface NativeMultiInputPrepareResult {
   sources: NativeMultiInputPreparedSource[];
   sourceNodeIds: EntityId[];
   branchNodeIds: EntityId[];
+  /** Paths left out while the rest plays (`skippedPath`); absent when none. */
+  notes?: RefusalReason[];
 }
 
 /** Every independent path of a session, prepared from the devices stored on its nodes. */
@@ -421,6 +423,8 @@ export interface NativePathsPrepareResult {
   adapter?: "cable-route";
   renderBus?: string;
   captureBus?: string;
+  /** Paths left out while the rest plays (`skippedPath`); absent when none. */
+  notes?: RefusalReason[];
 }
 
 export interface NativeBridgePrepareResult {
@@ -845,6 +849,7 @@ export const REFUSAL_CODES = [
   "tooManyTools",
   "tooManyChannels",
   "cannotLineUp",
+  "dryBesidePlugin",
   "latencyTooLong",
   "pluginNotChosen",
   "pluginNotReady",
@@ -2280,7 +2285,7 @@ export type MethodResult = {
   "recorders.split": RecorderLifecycleResult;
   "recorders.stop": RecorderLifecycleResult;
   "recorders.startRecording": NodeRecordingResult;
-  "sessions.play": { sessionId: EntityId; state: string; alreadyPlaying?: boolean; autoRecording?: unknown[]; [key: string]: unknown };
+  "sessions.play": { sessionId: EntityId; state: string; alreadyPlaying?: boolean; autoRecording?: unknown[]; notes?: RefusalReason[]; [key: string]: unknown };
   "sessions.togglePlay": { sessionId: EntityId; state: string; [key: string]: unknown };
   "sessions.summary": SessionSummary;
   "safety.togglePrivacyMute": { muted: boolean; [key: string]: unknown };

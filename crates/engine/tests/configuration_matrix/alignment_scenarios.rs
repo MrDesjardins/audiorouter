@@ -12,10 +12,10 @@ use audiorouter_engine::AlignmentRule;
 use NodeKind::{Limiter, Mixer, OutputSwitch, PhysicalInput as Mic, PhysicalOutput as Out};
 
 use crate::alignment_runtime::{at, drive, first_difference, source_stream, LIMITER};
-use crate::differential::{fanout_trace, Event};
 use crate::gaps::build;
 use crate::graph::find_mut;
 use crate::harness::{with_alignment_rule, Run, FRAMES};
+use crate::trace::{fanout_trace, Event};
 
 fn play(session: &audiorouter_domain::Session, connected: bool, events: &[(usize, Event)]) -> Run {
     with_alignment_rule(AlignmentRule::SharedSource, || {

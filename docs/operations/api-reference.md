@@ -404,18 +404,19 @@ the rest plays). A client that does not know a `code` shows `message` and
 | --- | --- | --- | --- |
 | `nothingConnected` | No card is connected. | | Connect an input to an output. |
 | `noOutput` | A route has no output or recorder to play into. | | Add an Output or Recorder after the card. |
-| `unfinishedPath` | One path ends nowhere and stops the others. | | Connect it to an output or delete it. |
-| `skippedPath` | Note: an unfinished path was left out while others play. | | Connect or delete the path. |
+| `unfinishedPath` | Every path ends nowhere (an output card that nothing reaches does not count), so nothing plays. Names the cards the audio stops at. | | Connect it to an output or recorder. |
+| `skippedPath` | Note, never a refusal: an unfinished path was left out while the others play. Given as `notes` in the answer of `sessions.play`, `nativePaths.prepare` and `nativeMultiInputs.prepare`, and as a tip by Setup check. Absent when nothing was left out, or when the path's input is off. | | Connect or delete the path. |
 | `tooManyInputs` | More inputs in a session than it carries. | `limit` 8, `actual` | Turn off or delete inputs. |
 | `tooManyOutputs` | More outputs and recorders than it carries. | `limit` 8, `actual` | Turn off or delete outputs. |
 | `tooManyMixerInputs` | A Mixer has more inputs than it takes. | `limit` 8, `actual` | Combine inputs in a second Mixer. |
 | `tooManyTools` | One input passes through too many tools before a Mixer. | `limit` 16, `actual` | Remove tools or add a Mixer. |
 | `tooManyChannels` | A card has more than two channels. | `limit` 2, `actual` | Set the device to mono or stereo. |
 | `cannotLineUp` | The same sound reaches a Mixer by routes AudioRouter cannot line up. | | Feed the Mixer from one route. |
+| `dryBesidePlugin` | One input reaches a Mixer both through a plugin and without it; a plugin's delay is not fixed yet, so the two copies cannot be kept in step. Names the Mixer first, then the plugin cards. | | Feed the Mixer from one of the routes, or put the plugin on every route into it. |
 | `latencyTooLong` | Lining up a Mixer needs more delay than allowed. | `limit` 250 (ms), `actual` | Remove the tool with the long delay. |
 | `pluginNotChosen` | A plugin card has no plugin. | | Choose a plugin or turn the card off. |
 | `pluginNotReady` | The chosen plugin is not loaded. | | Check it is installed, then Play again. |
-| `inputOff` | An input that must be opened is off or bypassed. | | Turn it on or delete it. |
+| `inputOff` | Only from `nativeMultiInputs.prepare`, whose caller lists the sources itself: a listed input is off or bypassed. Play by node plays an off or bypassed input as silence instead. | | Turn it on or delete it. |
 | `deviceNotChosen` | An input or output has no device or application chosen. | | Choose one in its Properties. |
 | `unusableSource` | A source kind that cannot take part in the route. | | Use an Input device or Application input. |
 | `feedbackLoop` | An output feeds the input that captures it. | | Break the loop. |

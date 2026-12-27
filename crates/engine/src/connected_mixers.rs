@@ -4,6 +4,55 @@
 use super::*;
 use audiorouter_domain::{EntityId, NodeKind, PortDirection, Session};
 
+/// The matrix a connection carries into a tool.
+///
+/// The one the editor writes by itself that is not the identity at equal
+/// width is the all-0.5 one: removing a mono Mixer between two stereo
+/// nodes composes `[.5 .5]` and `[1 1]` into it (`removeSinglePathDraftMixer`).
+/// The single-path compiler applied a matrix only on the connection from a
+/// source into the first tool; behind a tool, a Mixer or a switch it ignored
+/// it, so a saved route with this matrix there has always played stereo, and
+/// a route written by hand cannot be told from it. It stays the identity
+/// there so such a route sounds as it did (Q6); on the connection from a
+/// source it folds to mono as it always did. A narrowing or widening matrix
+/// (the editor's mono defaults) and every other matrix is applied. A zero
+/// matrix (a disabled node's connection) is applied too, so it stays silent.
+fn tool_entry_matrix(
+    session: &Session,
+    node: &audiorouter_domain::Node,
+    edge: &audiorouter_domain::Edge,
+) -> Vec<f32> {
+    let from_a_source = session
+        .nodes
+        .iter()
+        .find(|upstream| upstream.id == edge.source_node)
+        .is_none_or(|upstream| {
+            !upstream
+                .ports
+                .iter()
+                .any(|port| port.direction == PortDirection::Input)
+        });
+    if is_chain_processor(node.kind) && !from_a_source && edge.matrix == [0.5; 4] {
+        return vec![1.0, 0.0, 0.0, 1.0];
+    }
+    edge.matrix.clone()
+}
+
+/// Whether anything in `session` can receive sound: an output, a virtual
+/// capture sink, a Recorder or a network send. A path without one has no way
+/// to play (F6: left out beside a path that plays, refused alone).
+pub(super) fn has_receiver(session: &Session) -> bool {
+    session.nodes.iter().any(|node| {
+        matches!(
+            node.kind,
+            NodeKind::PhysicalOutput
+                | NodeKind::VirtualCaptureSink
+                | NodeKind::Recorder
+                | NodeKind::NetworkSend
+        )
+    })
+}
+
 pub(super) fn compile(
     session: &Session,
     generation: RuntimeGeneration,
@@ -27,6 +76,41 @@ pub(super) fn compile(
         .collect::<Vec<_>>();
     if sources.is_empty() || sources.len() > MAX_MIXER_INPUTS {
         return Err(unsupported());
+    }
+    // NFR-12: at most 16 tools in a row in front of a Mixer or Input Switch
+    // input (`MAX_MIXER_INPUT_CHAIN_NODES`), as the shipped single-path
+    // compiler enforced. A row is the tools with one input each that lead
+    // straight into the convergence node.
+    for convergence in session
+        .nodes
+        .iter()
+        .filter(|node| matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch))
+    {
+        for feed in incoming(&convergence.id) {
+            let mut tools = 0;
+            let mut current = &feed.source_node;
+            while let Some(node) = session.nodes.iter().find(|node| &node.id == current) {
+                let has = |direction| node.ports.iter().any(|port| port.direction == direction);
+                let feeds = incoming(&node.id);
+                let is_tool = has(PortDirection::Input)
+                    && has(PortDirection::Output)
+                    && !matches!(
+                        node.kind,
+                        NodeKind::Mixer
+                            | NodeKind::InputSwitch
+                            | NodeKind::OutputSwitch
+                            | NodeKind::Recorder
+                    );
+                if !is_tool || feeds.len() != 1 {
+                    break;
+                }
+                tools += 1;
+                if tools > MAX_MIXER_INPUT_CHAIN_NODES {
+                    return Err(unsupported());
+                }
+                current = &feeds[0].source_node;
+            }
+        }
     }
     // GRAPH-10: which feeds of a Mixer or Input Switch wait for which, planned
     // from the session before anything is built.
@@ -96,20 +180,12 @@ pub(super) fn compile(
     let mut side_sources = HashMap::<(EntityId, String), OutputBranchSource>::new();
     let mut pending = session.nodes.iter().collect::<Vec<_>>();
     for (index, source) in sources.iter().enumerate() {
-        // Generators come from the engine's exhaustive classifier, so a new
-        // generator kind (an Instrument was the third) cannot be missed here.
-        if !(crate::renders_own_audio(source.kind)
-            || matches!(
-                source.kind,
-                NodeKind::PhysicalInput
-                    | NodeKind::ApplicationCapture
-                    | NodeKind::EndpointLoopback
-                    | NodeKind::VirtualRenderSource
-                    | NodeKind::NetworkReceive
-            ))
-        {
-            return Err(unsupported());
-        }
+        // A root that is not an audio source (an unfed Mixer, switch, Recorder
+        // or tool; the preparation leaves one only when nothing in the session
+        // can sound) takes an input of its own and carries silence: the
+        // preparation zeroed its connections (`silence_inactive_sources`), so
+        // the route plays as written instead of being refused (F21, F34). A
+        // node with no output port (an output) cannot be a root.
         let channels = source
             .ports
             .iter()
@@ -303,13 +379,31 @@ pub(super) fn compile(
             if feeds.len() != 1 {
                 return Err(unsupported());
             }
+            // A switch with nothing after it on either side ends the feed: no
+            // side chain, nothing to gate (F27, F38). Its width is still
+            // checked as the switch it is.
+            if !session
+                .edges
+                .iter()
+                .any(|edge| edge.enabled && edge.source_node == node.id)
+            {
+                let outputs = output_ports.len();
+                if node.ports.len() != 3 || outputs != 2 {
+                    return Err(unsupported());
+                }
+                prepared.insert(node.id.clone(), source_of(feeds[0]));
+                inherited_gates.insert(node.id.clone(), gates);
+                continue;
+            }
             let children = output_switch_children(session, node, input.channels)?;
             let state_index = graph.output_switches.len();
             graph
                 .output_switches
                 .push(OutputSwitchState::for_node(node));
-            // A disabled or bypassed routing node fails closed on both sides.
-            let muted = !node.enabled || node.bypass;
+            // Q1: off or bypassed, the switch still sends the audio to its
+            // selected side, dry; the other side is silent as always. What
+            // silences a microphone is the source's own flag, not this one.
+            let muted = false;
             let parent = source_of(feeds[0]);
             let mut sides = Vec::new();
             for side in ["a", "b"] {
@@ -349,8 +443,14 @@ pub(super) fn compile(
             inherited_gates.insert(node.id.clone(), gates);
             continue;
         }
-        let output = output_ports.first().copied().ok_or_else(unsupported)?;
-        if input.channels != output.channels {
+        // A tool a version ago saved without an output port (a Meter) is a leaf
+        // that reads: it keeps its input's width, and nothing follows it.
+        let output_channels = match output_ports.first() {
+            Some(port) => port.channels,
+            None if is_chain_processor(node.kind) => input.channels,
+            None => return Err(unsupported()),
+        };
+        if input.channels != output_channels {
             return Err(unsupported());
         }
         let index = graph.output_chains.len();
@@ -393,15 +493,12 @@ pub(super) fn compile(
                                 graph.input_output_branches[index].channels
                             }
                             OutputBranchSource::Chain(chain) => graph.output_chains[chain].channels,
-                            // A feed from the mixed signal is not a branch the
-                            // planner knows; it never gets a plan.
-                            OutputBranchSource::Mixed => return Err(unsupported()),
                         };
                         crate::feed_delay::FeedDelay::new(edge.id.clone(), channels, plan).map(Some)
                     })
                     .collect::<Result<Vec<_>, GraphCompileError>>()?,
                 mixer: MixerStage::new(
-                    usize::from(output.channels),
+                    usize::from(output_channels),
                     feeds
                         .iter()
                         .map(|edge| {
@@ -437,14 +534,27 @@ pub(super) fn compile(
             }
             None
         };
+        let with_output;
+        let chain_nodes: &[audiorouter_domain::Node] = if convergence.is_some() {
+            &[]
+        } else if output_ports.is_empty() {
+            // The chain wires its tools port to port, so a leaf saved without an
+            // output port gets one of its input's width in the copy it compiles.
+            let mut copy = node.clone();
+            copy.ports.push(audiorouter_domain::Port {
+                name: "out".into(),
+                direction: PortDirection::Output,
+                channels: input.channels,
+            });
+            with_output = copy;
+            std::slice::from_ref(&with_output)
+        } else {
+            std::slice::from_ref(node)
+        };
         let runtime = compile_processor_chain(
             session.id.as_str(),
             &format!("cache_{index}"),
-            if convergence.is_some() {
-                &[]
-            } else {
-                std::slice::from_ref(node)
-            },
+            chain_nodes,
             input.channels,
             generation,
             plugins,
@@ -466,11 +576,11 @@ pub(super) fn compile(
                 })
                 .transpose()?,
             source: source_of(feeds[0]),
-            entry_matrix: feeds[0].matrix.clone(),
+            entry_matrix: tool_entry_matrix(session, node, feeds[0]),
             graph: runtime,
-            channels: usize::from(output.channels),
+            channels: usize::from(output_channels),
             block: RealtimeDsp::new(
-                AudioBlock::new(usize::from(output.channels), PROCESSING_QUANTUM_FRAMES)
+                AudioBlock::new(usize::from(output_channels), PROCESSING_QUANTUM_FRAMES)
                     .map_err(|_| unsupported())?,
             ),
             ready: AtomicBool::new(false),
@@ -480,7 +590,10 @@ pub(super) fn compile(
         prepared.insert(node.id.clone(), OutputBranchSource::Chain(index));
         inherited_gates.insert(node.id.clone(), gates);
     }
-    if graph.output_node_ids.is_empty() {
+    // Every output off (or fed only by silence) is silence, as it is with one
+    // Mixer (GRAPH-05, F18). A route with nothing at all to receive its audio
+    // is another thing: no output, Recorder or sink exists to play it.
+    if graph.output_node_ids.is_empty() && !has_receiver(session) {
         return Err(unsupported());
     }
     graph.link_node_levels(session.id.as_str());
@@ -1324,6 +1437,535 @@ mod tests {
                 > 0.01,
             "the Soundboard meter must show rendered audio, not silent pacing packets"
         );
+    }
+
+    /// A small stereo session: `(id, kind)` nodes, `(from, to)` connections
+    /// (`"switch.b"` names a port) and `(id, enabled, bypass)` flags.
+    fn small(
+        nodes: &[(&str, NodeKind)],
+        links: &[(&str, &str)],
+        flags: &[(&str, bool, bool)],
+    ) -> Session {
+        let port = |name: &str, direction| Port {
+            name: name.into(),
+            direction,
+            channels: 2,
+        };
+        let nodes = nodes
+            .iter()
+            .map(|(id, kind)| {
+                let (inputs, outputs): (&[&str], &[&str]) = match kind {
+                    NodeKind::PhysicalInput | NodeKind::ApplicationCapture => (&[], &["out"]),
+                    NodeKind::PhysicalOutput | NodeKind::VirtualCaptureSink => (&["in"], &[]),
+                    NodeKind::OutputSwitch => (&["in"], &["a", "b"]),
+                    NodeKind::InputSwitch => (&["a", "b"], &["out"]),
+                    _ => (&["in"], &["out"]),
+                };
+                let (enabled, bypass) = flags
+                    .iter()
+                    .find(|(flagged, _, _)| flagged == id)
+                    .map_or((true, false), |(_, enabled, bypass)| (*enabled, *bypass));
+                Node {
+                    id: EntityId::new(*id),
+                    name: (*id).into(),
+                    kind: *kind,
+                    type_version: 1,
+                    enabled,
+                    bypass,
+                    parameters: Default::default(),
+                    ports: inputs
+                        .iter()
+                        .map(|name| port(name, PortDirection::Input))
+                        .chain(outputs.iter().map(|name| port(name, PortDirection::Output)))
+                        .collect(),
+                }
+            })
+            .collect();
+        let edges = links
+            .iter()
+            .enumerate()
+            .map(|(index, (from, to))| {
+                let (source, source_port) = from.split_once('.').unwrap_or((from, "out"));
+                let (destination, destination_port) = to.split_once('.').unwrap_or((to, "in"));
+                Edge {
+                    id: EntityId::new(format!("e{index}")),
+                    source_node: EntityId::new(source),
+                    source_port: source_port.into(),
+                    destination_node: EntityId::new(destination),
+                    destination_port: destination_port.into(),
+                    matrix: vec![1.0, 0.0, 0.0, 1.0],
+                    enabled: true,
+                }
+            })
+            .collect();
+        Session {
+            id: EntityId::new("small"),
+            name: "small".into(),
+            schema_version: 1,
+            revision: 1,
+            nodes,
+            edges,
+        }
+    }
+
+    /// Gives every port of a node of `small` its own width.
+    fn with_width(session: &mut Session, id: &str, channels: u8) {
+        for port in &mut session
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == id)
+            .unwrap()
+            .ports
+        {
+            port.channels = channels;
+        }
+    }
+
+    /// Sets the matrix of the connection from `from` to `to`.
+    fn with_matrix(session: &mut Session, from: &str, to: &str, matrix: &[f32]) {
+        session
+            .edges
+            .iter_mut()
+            .find(|edge| edge.source_node.as_str() == from && edge.destination_node.as_str() == to)
+            .unwrap()
+            .matrix = matrix.to_vec();
+    }
+
+    /// Compiles with the connected compiler for every path (what the product
+    /// does after stage 4c) and runs one quantum with 0.5 on every input.
+    fn play_small(session: &Session) -> Result<HashMap<String, f32>, GraphCompileError> {
+        play_small_with(session, &HashMap::new())
+    }
+
+    fn play_small_with(
+        session: &Session,
+        plugins: &HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>,
+    ) -> Result<HashMap<String, f32>, GraphCompileError> {
+        let set = compile_native_paths_choosing(
+            session,
+            RuntimeGeneration::new(5),
+            plugins,
+            &HashMap::new(),
+            PathCompiler::Connected,
+            crate::alignment::DEFAULT_ALIGNMENT_RULE,
+            &std::collections::HashSet::new(),
+        )?;
+        let mut levels = HashMap::new();
+        for graph in set.paths() {
+            let inputs = graph
+                .input_node_ids
+                .iter()
+                .map(|id| {
+                    let node = session.nodes.iter().find(|node| &node.id == id).unwrap();
+                    let channels = node
+                        .ports
+                        .iter()
+                        .find(|port| port.direction == PortDirection::Output)
+                        .map_or(2, |port| usize::from(port.channels));
+                    let mut block = AudioBlock::new(channels, PROCESSING_QUANTUM_FRAMES).unwrap();
+                    for channel in 0..channels {
+                        block.channel_mut(channel).unwrap().fill(0.5);
+                    }
+                    block
+                })
+                .collect::<Vec<_>>();
+            let mut scratch = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+            let mut outputs = graph
+                .output_node_ids
+                .iter()
+                .map(|id| {
+                    let node = session.nodes.iter().find(|node| &node.id == id).unwrap();
+                    let channels = node
+                        .ports
+                        .iter()
+                        .find(|port| port.direction == PortDirection::Input)
+                        .map_or(2, |port| usize::from(port.channels));
+                    AudioBlock::new(channels, PROCESSING_QUANTUM_FRAMES).unwrap()
+                })
+                .collect::<Vec<_>>();
+            graph
+                .process(
+                    &inputs,
+                    &mut scratch,
+                    &mut outputs.iter_mut().collect::<Vec<_>>(),
+                )
+                .unwrap();
+            for (id, block) in graph.output_node_ids.iter().zip(&outputs) {
+                levels.insert(id.as_str().to_owned(), block.channel(0).unwrap()[0]);
+            }
+        }
+        Ok(levels)
+    }
+
+    // F18: every output off is silence (GRAPH-05), as it is with one Mixer.
+    #[test]
+    fn a_route_whose_outputs_are_all_off_plays_silence_not_a_refusal() {
+        let session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("m1", NodeKind::Mixer),
+                ("m2", NodeKind::Mixer),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "m1"), ("m1", "m2"), ("m2", "out")],
+            &[("out", false, false)],
+        );
+        let levels = play_small(&session).expect("an off output is silence, not a refusal");
+        assert!(levels.is_empty(), "{levels:?}");
+        // The output on again plays the signal.
+        let mut on = session;
+        on.nodes.iter_mut().for_each(|node| node.enabled = true);
+        assert_eq!(play_small(&on).unwrap()["out"], 0.5);
+    }
+
+    // F21: an unfed Mixer, Recorder or tool has nothing to say; with nothing
+    // else in the session the route is compiled as written and is silent.
+    #[test]
+    fn an_unfed_mixer_recorder_or_tool_root_plays_silence_not_a_refusal() {
+        for kind in [
+            NodeKind::Mixer,
+            NodeKind::InputSwitch,
+            NodeKind::Recorder,
+            NodeKind::Gain,
+            NodeKind::Meter,
+            NodeKind::OutputSwitch,
+        ] {
+            let from = if kind == NodeKind::OutputSwitch {
+                "root.a"
+            } else {
+                "root"
+            };
+            let session = small(
+                &[("root", kind), ("out", NodeKind::PhysicalOutput)],
+                &[(from, "out")],
+                &[],
+            );
+            let levels = play_small(&session)
+                .unwrap_or_else(|error| panic!("an unfed {kind:?} root is refused: {error:?}"));
+            assert!(
+                levels.values().all(|level| *level == 0.0),
+                "{kind:?}: {levels:?}"
+            );
+        }
+    }
+
+    // F38: an Output Switch with nothing after it ends a feed; it must not stop
+    // the route that has a live output.
+    #[test]
+    fn an_output_switch_with_nothing_after_it_does_not_stop_the_route() {
+        for (enabled, bypass) in [(true, false), (false, false), (true, true)] {
+            let session = small(
+                &[
+                    ("mic", NodeKind::PhysicalInput),
+                    ("rec", NodeKind::Recorder),
+                    ("switch", NodeKind::OutputSwitch),
+                    ("out", NodeKind::PhysicalOutput),
+                ],
+                &[("mic", "rec"), ("rec", "switch"), ("mic", "out")],
+                &[("switch", enabled, bypass)],
+            );
+            let levels = play_small(&session).unwrap_or_else(|error| {
+                panic!("switch on={enabled} bypass={bypass} refuses the route: {error:?}")
+            });
+            assert_eq!(levels["out"], 0.5);
+        }
+    }
+
+    // A Meter saved by an older version has no output port. It is a leaf that
+    // reads, so it hangs off a route that plays like any unused tool.
+    #[test]
+    fn a_meter_saved_without_an_output_port_hangs_off_a_route_that_plays() {
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("meter", NodeKind::Meter),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "out"), ("mic", "meter")],
+            &[],
+        );
+        session
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == "meter")
+            .unwrap()
+            .ports
+            .retain(|port| port.direction == PortDirection::Input);
+        let levels = play_small(&session)
+            .unwrap_or_else(|error| panic!("a legacy Meter refuses the route: {error:?}"));
+        assert_eq!(levels["out"], 0.5);
+    }
+
+    // Q1: an Input Switch that is off or bypassed passes its selected side dry
+    // (one source, not the sum of both, not silence).
+    #[test]
+    fn an_off_or_bypassed_input_switch_passes_its_selected_side() {
+        for (enabled, bypass) in [(true, false), (false, false), (true, true), (false, true)] {
+            for selected in ["a", "b"] {
+                let mut session = small(
+                    &[
+                        ("m1", NodeKind::PhysicalInput),
+                        ("m2", NodeKind::PhysicalInput),
+                        ("sw", NodeKind::InputSwitch),
+                        ("out", NodeKind::PhysicalOutput),
+                    ],
+                    &[("m1", "sw.a"), ("m2", "sw.b"), ("sw", "out")],
+                    &[("sw", enabled, bypass)],
+                );
+                session
+                    .nodes
+                    .iter_mut()
+                    .find(|node| node.id.as_str() == "sw")
+                    .unwrap()
+                    .parameters
+                    .insert("selected".into(), selected.into());
+                let levels = play_small(&session).unwrap();
+                assert!(
+                    (levels["out"] - 0.5).abs() < 1e-3,
+                    "on={enabled} bypass={bypass} {selected}: {levels:?}"
+                );
+            }
+        }
+    }
+
+    // Q1: an Output Switch that is off or bypassed sends the audio to its
+    // selected side only, and nowhere else.
+    #[test]
+    fn an_off_or_bypassed_output_switch_passes_its_selected_side() {
+        for (enabled, bypass) in [(true, false), (false, false), (true, true), (false, true)] {
+            for selected in ["a", "b"] {
+                let mut session = small(
+                    &[
+                        ("mic", NodeKind::PhysicalInput),
+                        ("sw", NodeKind::OutputSwitch),
+                        ("oa", NodeKind::PhysicalOutput),
+                        ("ob", NodeKind::PhysicalOutput),
+                    ],
+                    &[("mic", "sw"), ("sw.a", "oa"), ("sw.b", "ob")],
+                    &[("sw", enabled, bypass)],
+                );
+                session
+                    .nodes
+                    .iter_mut()
+                    .find(|node| node.id.as_str() == "sw")
+                    .unwrap()
+                    .parameters
+                    .insert("selected".into(), selected.into());
+                let levels = play_small(&session).unwrap();
+                let (heard, silent) = if selected == "a" {
+                    ("oa", "ob")
+                } else {
+                    ("ob", "oa")
+                };
+                assert_eq!(
+                    levels[heard], 0.5,
+                    "on={enabled} bypass={bypass} {selected}"
+                );
+                assert_eq!(
+                    levels[silent], 0.0,
+                    "on={enabled} bypass={bypass} {selected}"
+                );
+            }
+        }
+    }
+
+    #[derive(Debug)]
+    struct PassThrough;
+    impl RealtimePluginProcessor for PassThrough {
+        fn process(&self, _block: &mut AudioBlock) {}
+    }
+
+    fn plugin_node(
+        session: &mut Session,
+        id: &str,
+    ) -> HashMap<EntityId, Arc<dyn RealtimePluginProcessor>> {
+        let node = session
+            .nodes
+            .iter_mut()
+            .find(|node| node.id.as_str() == id)
+            .unwrap();
+        node.parameters = serde_json::from_value(serde_json::json!({
+            "path": "fixture.dll", "format": "vst2", "fingerprint": "a".repeat(64)
+        }))
+        .unwrap();
+        [(
+            EntityId::new(id),
+            Arc::new(PassThrough) as Arc<dyn RealtimePluginProcessor>,
+        )]
+        .into_iter()
+        .collect()
+    }
+
+    // The +6 dB case: stereo plugin, mono Gain, stereo Mixer, stereo Gain, mono
+    // plugin. The width harmonising of the preparation resized the Mixer and
+    // kept a mono-to-stereo [1, 1] as a stereo-to-mono sum (0.4 for 0.2). Each
+    // node now works at the width of its own ports with the matrix its own
+    // connection carries (Q5: mono is 0.5 L + 0.5 R).
+    #[test]
+    fn a_mono_gain_a_stereo_mixer_and_plugins_of_both_widths_keep_the_level() {
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("p1", NodeKind::Plugin),
+                ("g1", NodeKind::Gain),
+                ("mix", NodeKind::Mixer),
+                ("g2", NodeKind::Gain),
+                ("p2", NodeKind::Plugin),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[
+                ("mic", "p1"),
+                ("p1", "g1"),
+                ("g1", "mix"),
+                ("mix", "g2"),
+                ("g2", "p2"),
+                ("p2", "out"),
+            ],
+            &[],
+        );
+        for id in ["g1", "p2"] {
+            with_width(&mut session, id, 1);
+        }
+        with_matrix(&mut session, "p1", "g1", &[0.5, 0.5]);
+        with_matrix(&mut session, "g1", "mix", &[1.0, 1.0]);
+        with_matrix(&mut session, "g2", "p2", &[0.5, 0.5]);
+        with_matrix(&mut session, "p2", "out", &[1.0, 1.0]);
+        let mut plugins = plugin_node(&mut session, "p1");
+        plugins.extend(plugin_node(&mut session, "p2"));
+        let levels = play_small_with(&session, &plugins).unwrap();
+        assert!((levels["out"] - 0.5).abs() < 1e-6, "{levels:?}");
+    }
+
+    // Step 5 of 4c (Q6): the all-0.5 matrix that removing a mono Mixer composes
+    // into a connection between two stereo nodes keeps the sound the single-path
+    // compiler gave it: it folds to mono on the connection from a source into
+    // a tool, and plays stereo through behind a tool or a Mixer. Any other
+    // matrix into a tool is applied wherever it is.
+    #[test]
+    fn the_composed_fold_keeps_its_sound_and_other_matrices_apply() {
+        use NodeKind::{Gain, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
+        // (nodes, links, the connection that carries the matrix)
+        type Shape<'a> = (
+            &'a [(&'a str, NodeKind)],
+            &'a [(&'a str, &'a str)],
+            (&'a str, &'a str),
+        );
+        let shapes: [Shape; 3] = [
+            (
+                &[("mic", Mic), ("t1", Gain), ("out", Out)],
+                &[("mic", "t1"), ("t1", "out")],
+                ("mic", "t1"),
+            ),
+            (
+                &[("mic", Mic), ("t1", Gain), ("t2", Gain), ("out", Out)],
+                &[("mic", "t1"), ("t1", "t2"), ("t2", "out")],
+                ("t1", "t2"),
+            ),
+            (
+                &[("mic", Mic), ("mix", Mixer), ("t1", Gain), ("out", Out)],
+                &[("mic", "mix"), ("mix", "t1"), ("t1", "out")],
+                ("mix", "t1"),
+            ),
+        ];
+        for (shape, (nodes, links, (from, to))) in shapes.into_iter().enumerate() {
+            let behind = shape > 0;
+            for (matrix, folded, other) in [
+                ([0.5, 0.5, 0.5, 0.5], [0.6, 0.6], false),
+                ([1.0, 0.0, 1.0, 0.0], [0.8, 0.8], true),
+                ([0.5, 0.5, 0.0, 0.0], [0.6, 0.0], true),
+                ([0.0; 4], [0.0, 0.0], true),
+            ] {
+                let mut session = small(nodes, links, &[]);
+                with_matrix(&mut session, from, to, &matrix);
+                let set = compile_native_paths_choosing(
+                    &session,
+                    RuntimeGeneration::new(5),
+                    &HashMap::new(),
+                    &HashMap::new(),
+                    PathCompiler::Connected,
+                    crate::alignment::DEFAULT_ALIGNMENT_RULE,
+                    &std::collections::HashSet::new(),
+                )
+                .unwrap();
+                let mut input = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                input.channel_mut(0).unwrap().fill(0.8);
+                input.channel_mut(1).unwrap().fill(0.4);
+                let mut scratch = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                let mut output = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                set.paths()[0]
+                    .process(&[input], &mut scratch, &mut [&mut output])
+                    .unwrap();
+                // The composed fold is the identity behind a tool or a Mixer.
+                let expected = if behind && !other { [0.8, 0.4] } else { folded };
+                for (channel, want) in expected.iter().enumerate() {
+                    assert!(
+                        (output.channel(channel).unwrap()[0] - want).abs() < 1e-6,
+                        "shape {shape} {matrix:?} channel {channel}: {}",
+                        output.channel(channel).unwrap()[0]
+                    );
+                }
+            }
+        }
+    }
+
+    // F4: a second output taken between two plugins. The run of plugins is
+    // split at the tap: the tap hears the first plugin only, the end of the
+    // run hears both, and each plugin runs once per quantum.
+    #[test]
+    fn an_output_taken_between_two_plugins_splits_the_run() {
+        #[derive(Debug)]
+        struct Double(std::sync::atomic::AtomicU32);
+        impl RealtimePluginProcessor for Double {
+            fn process(&self, block: &mut AudioBlock) {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                for channel in 0..block.channels() {
+                    for value in block.channel_mut(channel).unwrap() {
+                        *value *= 2.0;
+                    }
+                }
+            }
+        }
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("p1", NodeKind::Plugin),
+                ("p2", NodeKind::Plugin),
+                ("out", NodeKind::PhysicalOutput),
+                ("tap", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "p1"), ("p1", "p2"), ("p2", "out"), ("p1", "tap")],
+            &[],
+        );
+        let mut plugins = plugin_node(&mut session, "p1");
+        plugins.extend(plugin_node(&mut session, "p2"));
+        let second = Arc::new(Double(Default::default()));
+        plugins.insert(EntityId::new("p2"), second.clone());
+        let levels = play_small_with(&session, &plugins).unwrap();
+        assert!((levels["tap"] - 0.5).abs() < 1e-6, "{levels:?}");
+        assert!((levels["out"] - 1.0).abs() < 1e-6, "{levels:?}");
+        assert_eq!(second.0.load(std::sync::atomic::Ordering::Relaxed), 1);
+    }
+
+    // F37: two plugin cards of different widths in one run of tools.
+    #[test]
+    fn plugin_cards_of_two_widths_in_one_run_play() {
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("p1", NodeKind::Plugin),
+                ("p2", NodeKind::Plugin),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "p1"), ("p1", "p2"), ("p2", "out")],
+            &[],
+        );
+        with_width(&mut session, "p2", 1);
+        with_matrix(&mut session, "p1", "p2", &[0.5, 0.5]);
+        with_matrix(&mut session, "p2", "out", &[1.0, 1.0]);
+        let mut plugins = plugin_node(&mut session, "p1");
+        plugins.extend(plugin_node(&mut session, "p2"));
+        let levels = play_small_with(&session, &plugins).unwrap();
+        assert!((levels["out"] - 0.5).abs() < 1e-6, "{levels:?}");
     }
 
     #[test]

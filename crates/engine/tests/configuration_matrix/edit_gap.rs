@@ -12,10 +12,10 @@ use audiorouter_domain::{NodeKind, Session};
 use NodeKind::{FirFilter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
 
 use crate::align::latency_tools;
-use crate::differential::{fanout_trace, noise_drive, Event};
 use crate::gaps::build;
 use crate::graph::find_mut;
 use crate::harness::{compile_choosing, FRAMES};
+use crate::trace::{fanout_trace, noise_drive, Event};
 
 const EDIT_AT: usize = 8;
 

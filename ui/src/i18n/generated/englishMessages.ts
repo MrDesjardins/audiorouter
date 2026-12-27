@@ -4076,16 +4076,22 @@ export const ENGLISH_MESSAGES = {
       "fix": "Drag from an input's output dot to an output to make a route, then press Play."
     },
     "noOutput": {
-      "message": "{{names}} has nowhere to play: this session has no output or recorder.",
-      "fix": "Add an Output or a Recorder and connect it after the card, then press Play."
+      "message_one": "{{names}} has nowhere to play: this session has no output or recorder.",
+      "message_other": "{{names}} have nowhere to play: this session has no output or recorder.",
+      "fix_one": "Add an Output or a Recorder and connect it after the card, then press Play.",
+      "fix_other": "Add an Output or a Recorder and connect it after these cards, then press Play."
     },
     "unfinishedPath": {
-      "message": "{{names}} leads nowhere: nothing after it plays or records, and this unfinished path stops the rest of the session from playing.",
-      "fix": "Connect it to an output or recorder, or disconnect or delete it. The rest then plays."
+      "message_one": "{{names}} leads nowhere: nothing after it plays or records, so nothing in this session plays.",
+      "message_other": "{{names}} lead nowhere: nothing after them plays or records, so nothing in this session plays.",
+      "fix_one": "Connect it to an output or recorder. An output card that nothing is connected to does not count.",
+      "fix_other": "Connect them to an output or recorder. An output card that nothing is connected to does not count."
     },
     "skippedPath": {
-      "message": "{{names}} leads nowhere, so it was left out. The rest of the session plays.",
-      "fix": "Connect it to an output or recorder, or delete it."
+      "message_one": "{{names}} leads nowhere, so it was left out. The rest of the session plays.",
+      "message_other": "{{names}} lead nowhere, so they were left out. The rest of the session plays.",
+      "fix_one": "Connect it to an output or recorder, or delete it.",
+      "fix_other": "Connect them to an output or recorder, or delete them."
     },
     "tooManyInputs": {
       "message": "This session plays {{actual}} inputs at once, and AudioRouter carries up to {{limit}}.",
@@ -4110,6 +4116,11 @@ export const ENGLISH_MESSAGES = {
     "cannotLineUp": {
       "message": "The same sound reaches {{name}} by routes that take different times, and AudioRouter cannot line them up.",
       "fix": "Feed the Mixer from only one of those routes, for example the dry copy or the plugin copy, not both."
+    },
+    "dryBesidePlugin": {
+      "message_one": "The same sound reaches {{name}} both through {{plugins}} and without it, and a plugin’s delay is not fixed yet, so AudioRouter cannot keep the two copies in step.",
+      "message_other": "The same sound reaches {{name}} both through {{plugins}} and without them, and a plugin’s delay is not fixed yet, so AudioRouter cannot keep the two copies in step.",
+      "fix": "Feed the Mixer from only one of those routes, the dry copy or the plugin copy, or put the plugin on every route into it."
     },
     "latencyTooLong": {
       "message": "Lining up the inputs of {{name}} would need {{actual}} ms of delay, and the most is {{limit}} ms.",

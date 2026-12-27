@@ -1149,3 +1149,37 @@ fn a_bypassed_input_or_output_the_worker_never_opened_is_treated_as_off() {
     assert!(opened.nodes[0].enabled && !opened.nodes[0].bypass);
     assert_eq!(opened.edges[0].matrix, vec![0.0; 4]);
 }
+
+/// Q1: an Input Switch that is off or bypassed still passes its selected side,
+/// so a live save must keep its connections and compile it as on (the engine
+/// does not read the flags of a switch). Zeroing them silenced what the
+/// switch passes in the saved graph.
+#[test]
+fn an_off_or_bypassed_input_switch_keeps_its_connections_in_a_live_save() {
+    for (enabled, bypass) in [(false, false), (true, true), (false, true)] {
+        let mut session = feedback_fixture();
+        let switch = &mut session.nodes[2];
+        switch.kind = NodeKind::InputSwitch;
+        switch.enabled = enabled;
+        switch.bypass = bypass;
+        for port in &mut switch.ports {
+            if port.direction == PortDirection::Input {
+                port.name = "a".into();
+            }
+        }
+        session.edges[1].destination_port = "a".into();
+        let inputs = vec![session.nodes[0].id.clone()];
+        let outputs = vec![session.nodes[3].id.clone()];
+        normalize_live_path_flags(&mut session, &inputs, &outputs);
+        assert!(session.nodes[2].enabled && !session.nodes[2].bypass);
+        for edge in &session.edges {
+            assert_eq!(
+                edge.matrix,
+                vec![1.0, 0.0, 0.0, 1.0],
+                "on={enabled} bypass={bypass}: {} to {}",
+                edge.source_node.as_str(),
+                edge.destination_node.as_str()
+            );
+        }
+    }
+}

@@ -1193,6 +1193,143 @@ The WP3 fixture is regenerated with
   tools stay (a Meter reads, a Duck may listen), an unfinished path is skipped
   only when another plays and is reported (F6), all outputs off plays silence
   (F18), off switches pass the selected side (Q1) in Play and live edits.
+  - **4c progress (2026-12-27, worker, branch `fix/cfgrev-4c`, from `6a3edda45`, not pushed).**
+    All eight steps are done. **Step 6 (delete the single-path compiler)**:
+    `compile_path_graph`, `compile_mixer_entry`, `compile_direct_entry`, the
+    legacy dispatch entry and `PathCompiler::Legacy` are gone from `lib.rs`
+    (`26532c94e`); `compile_mixer_fanout_session*` (one Mixer or Input Switch,
+    else `UnsupportedTopology`) now calls `connected_mixers::compile`. Before
+    deleting, `9bdfa8143` recorded what the shipped dispatch and the product
+    play for 982 named graphs (`golden_sound.tsv`, columns A and B; 939 agree,
+    34 A refused or failed, the rest differ and are the decided changes). The
+    differential is replaced by `trace.rs` (same trace, allocation and cost
+    tests, B only) and the golden recordings: `the_product_still_plays_what_was_recorded`
+    fails when the product's sound moves. Worker-scenario A-versus-B coverage
+    now rests on `silencing_edits`, `privacy_tails`, `edit_gap` and
+    `alignment_runtime`. Still in `RealtimeMixerFanoutGraph`: the old runtime
+    fields (`input_chains`, `mixer`, `output_matrices`) that the process code
+    uses; `compile_fanout_session` and `compile_mixer_session` are untouched.
+    Tests that built a Mixer graph by hand now size scratch with
+    `graph.mixer_channels()` and use 128-frame quanta (engine
+    `deterministic_audio`, windows-audio feeder and drift simulations).
+    - **Commits.** `958351f08` connected compiler plays all-outputs-off,
+      unfed roots, dead-end Output Switch (F18, F21, F27, F34, F38);
+      `576482a39` width harmonising only for the single-chain compiler (F24,
+      F36, F37, +6 dB); `a0a5c5170` Q1 in compile and live edits;
+      `c7d027817` **the dispatch**: every path of
+      `compile_native_paths_with_plugins_and_audio` goes through
+      `connected_mixers::compile`; `30f9e425f` matrix: closed gaps and quirks
+      W1/W2/W6 deleted; `b140b6f0b` control: a silent stand-in for an off
+      input and for an unfed root, tests for F2 to F10 through
+      `nativePaths.prepare`; `043ab8d5d` Q6 (step 5); `b2ced9786` judge fix
+      from seed 432161.
+    - **What the dispatch does now.** `PathCompiler` has two values: `Connected`
+      (always B, for the tests) and `Product` (B plus the one named refusal below). An
+      unfinished path (nothing receives it) is left out when another path
+      plays and listed in `CompiledPathSet::skipped_nodes()`; alone it is
+      still refused (I1). A session whose inputs are all off or bypassed keeps
+      its shape and plays silence (F9). A Meter saved without an output port
+      hangs off a route that plays. NFR-12's 16 tools before a Mixer input
+      still refuses.
+    - **One refusal kept by name: F42**, `Reason::DryBesidePlugin`. A source
+      that reaches a Mixer or Input Switch both through a Plugin and without
+      it is refused in the product dispatch (`alignment::dry_copy_beside_plugin`),
+      because a plugin worker's pipeline depth grows and never drains.
+      `compile_native_paths_with_plugin_flags_for_differential_tests` is the
+      same compile without that rule, for the alignment tests.
+    - **Closed (deleted from `gaps.rs`).** F2 to F10, F18, F19, F21, F23, F24,
+      F27, F28, F32 to F34, F36, F37, F38 and the quirks W1, W2, W6. What
+      stays: F11 (limits), F42, I1 (no output alone), I2 (nothing connected).
+      F4 (a tap between two plugins) has its own test:
+      `an_output_taken_between_two_plugins_splits_the_run`.
+    - **Control (F9, F21).** `prepare_native_path_worker` binds a silent pacing
+      input (`NativeMultiInputSourceBinding::Generated`) to a root that has
+      nothing to open: an input that is off, an input nothing enabled leaves,
+      a root that is not a capture (`is_silent_stand_in`, exhaustive match). A
+      bypassed input is opened and muted at the gate (WP1), so turning the
+      bypass off needs no restart. A caller of `nativeMultiInputs.prepare`
+      keeps the old rule (`MultiInputBindings::Ordered` unchanged). Turning an
+      **off** input on while the route plays is a change of the compiled
+      source set, which the existing path restarts (`restartRequired` /
+      `restarted`); it was not exercised live.
+    - **Tests through the dispatcher** (`crates/control/src/configuration_review_tests.rs`,
+      14 tests, no device: Test Signal and Network Receive in, Recorder out):
+      F2, F3, F4, F5, F6 (also asserts only `rec1` is a branch), F7 (off,
+      bypassed, both), F8 (bypassed, off, only output bypassed), F9 (bypassed
+      input, only connected input off beside an idle one), F10, F19, F21,
+      F23, F27, F28, F33. F9 and F21 fail without the control change. Not
+      covered: a real device input bypassed (needs hardware); the dry copy
+      beside a Plugin (needs a plugin worker; the matrix covers F42).
+    - **Message text is WP5's.** `UnsupportedPath` still renders "a path needs
+      one source or one Mixer, then a single chain, then its outputs" in
+      `prepare_native_path_worker`, which is wrong for the refusals left
+      (limits, F42, nothing connected). `skipped_nodes()` is not in the
+      `nativePaths.prepare` answer (an API change with contracts, MCP and the
+      docs); WP5 should add it with the message.
+    - **Step 5: the all-0.5 matrix (Q6).** `removeSinglePathDraftMixer`
+      (`ui/src/draft.ts:1599`) composes `[.5 .5]` and `[1 1]` into an all-0.5
+      stereo matrix on the connection behind a removed mono Mixer. Measured
+      (a probe over eight shapes in a debug build): A applies a matrix
+      only on the connection **from a source** into a tool; behind a tool or
+      a Mixer it ignores it (so a saved route with the matrix there has
+      always played stereo), while B applied it everywhere (mono). Rule in
+      `connected_mixers::tool_entry_matrix`: behind a tool, a Mixer or a
+      switch this one exact matrix plays as the identity; from a source it
+      folds as before; every other matrix, a zero one included, applies. A
+      hand-written all-0.5 matrix there cannot be told from the composed one,
+      so it gets today's sound too. The single-chain compiler already agrees
+      everywhere the matrix tests look (no quirk needed). **For WP3
+      (`draft.ts`): nothing has to change.** If WP3 wants the editor to stop
+      writing this matrix, write the identity `[1,0,0,1]` when the removed
+      mono Mixer sits between a tool (or Mixer) and a stereo tool; do not
+      write it on the connection from a source. Test:
+      `the_composed_fold_keeps_its_sound_and_other_matrices_apply`.
+      Sound changes for a user: a multi-path route that carried this matrix
+      **on a connection from a source into the first tool** and was played by
+      the shipped compiler before keeps its sound (A applied it there); a
+      route with it behind a tool keeps stereo.
+    - **Matrix.** Decision Q6, quirk W4 only, `refusal.rs` reduced to four
+      reasons, `excuse_processing` deleted (a processing error is never
+      excused), fixture 57 to 39 cases (the closed gaps had a case each).
+      Every count in `counts.rs` and every `differential.rs` row moved
+      because a closed gap now plays (the header comments say which); the
+      differential causes added are `unfinished-path-skipped`, `run-width`
+      and `inactive-output-switch`.
+    - **Reasons after the merge with WP3, WP5 and the plugin branch
+      (2026-12-27).** WP5's reasons described the old compiler; they now
+      follow the new rules.
+      - **Skipped path.** An unfinished path beside one that plays is the note
+        `skippedPath` (severity `note`), never a refusal. Play, `nativePaths.prepare`
+        and `nativeMultiInputs.prepare` carry it as an optional `notes` array
+        built from `CompiledPathSet::skipped_nodes()`
+        (`refusal_reason::skipped_path_notes`); Setup check shows it as a tip
+        from `diagnose`, and a matrix test requires the two to name the same
+        cards and no note to exist when nothing is left out. A path whose input
+        is off is left out silently (no note).
+      - **All paths unfinished.** Mic to Gain plus an Output card nothing
+        reaches now gives `unfinishedPath` naming the end card ("Gain"), in
+        the engine and in control (Play and Setup check); before, only the
+        generic text appeared.
+      - **F42** has its own code `dryBesidePlugin` (Mixer first, then the
+        plugin cards; contract, UI, three catalogs, API reference, MCP
+        recipe 8). The `latencyTooLong` test now compiles without F42.
+      - **`inputOff`** is no longer given by Play or Setup check (a bypassed
+        or off input plays silence); only `nativeMultiInputs.prepare`, whose
+        caller lists the sources, still gives it.
+      - **`tooManyTools`** reports the true count (18, not 17). Plural verbs
+        in the engine text, en, fr and zh-Hans (plural catalog keys).
+      - **No generic text left for any matrix session:** the agreement tests
+        fail on any refusal without a specific reason (the `FALLBACK_ONLY`
+        list is gone).
+      - **Previews.** An unsaved preview (`candidate`) is only possible on the
+        endpoint worker, which `choose_native_worker` gives a straight chain
+        of one width with no off or bypassed Mixer or Input Switch. The two
+        differences found against the connected compiler (stereo through a
+        mono tool mid-chain, quirk W4: an off Input Switch) are exactly the
+        shapes that rule sends to the multi-path worker, so a preview sounds
+        like the saved route. This is read from `worker_choice`, not measured by a
+        test that plays a preview against the saved route; no code change was
+        made.
 - **4d. Runtime parity:** state carried over a live replacement, mutes for one
   microphone feeding several places, no allocation, processor load on
   11 to 12 node sessions.

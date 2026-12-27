@@ -10983,6 +10983,7 @@ mod tests {
 
     #[test]
     fn multi_input_feeder_submits_coherent_sources_to_both_outputs() {
+        const FRAMES: usize = audiorouter_engine::PROCESSING_QUANTUM_FRAMES;
         use audiorouter_domain::{Edge, EntityId, Node, NodeKind, Port, PortDirection, Session};
 
         let node = |id: &str, kind, direction: PortDirection| Node {
@@ -11075,11 +11076,14 @@ mod tests {
             audiorouter_engine::RuntimeGeneration::new(4),
         )
         .unwrap();
-        let mixer = audiorouter_engine::RealtimeMixerFanout::new(graph, 4, &[1, 1], 1, 2).unwrap();
-        let mut feeder = WasapiMultiInputFanout::new(mixer, &[1, 1], 2, 4).unwrap();
+        let channels = graph.mixer_channels();
+        let mixer =
+            audiorouter_engine::RealtimeMixerFanout::new(graph, 4, &[1, 1], channels, FRAMES)
+                .unwrap();
+        let mut feeder = WasapiMultiInputFanout::new(mixer, &[1, 1], FRAMES, 4 * FRAMES).unwrap();
 
         struct Source {
-            samples: [f32; 2],
+            samples: Vec<f32>,
             reported_frames: u32,
             flags: u32,
         }
@@ -11091,7 +11095,10 @@ mod tests {
             ) -> Result<Option<(CapturePacket, usize)>, AudioError> {
                 let bytes = self.samples.len() * std::mem::size_of::<f32>();
                 assert_eq!(bytes_per_frame, std::mem::size_of::<f32>());
-                for (target, sample) in destination[..bytes].chunks_exact_mut(4).zip(self.samples) {
+                for (target, sample) in destination[..bytes]
+                    .chunks_exact_mut(4)
+                    .zip(self.samples.iter().copied())
+                {
                     target.copy_from_slice(&sample.to_ne_bytes());
                 }
                 Ok(Some((
@@ -11106,14 +11113,14 @@ mod tests {
             }
         }
         let left = Source {
-            samples: [0.25, 0.25],
-            reported_frames: 2,
+            samples: vec![0.25; FRAMES],
+            reported_frames: FRAMES as u32,
             flags: 0,
         };
         // Windows reports lost data before this input's packet.
         let right = Source {
-            samples: [0.5, 0.5],
-            reported_frames: 2,
+            samples: vec![0.5; FRAMES],
+            reported_frames: FRAMES as u32,
             flags: windows::Win32::Media::Audio::AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY.0 as u32,
         };
         let captures: [&dyn AudioCaptureSource; 2] = [&left, &right];
@@ -11124,21 +11131,21 @@ mod tests {
                 _start_frame: u64,
                 block: &audiorouter_engine::AudioBlock,
             ) {
-                assert_eq!(block.channel(0).unwrap(), &[0.75, 0.75]);
+                assert_eq!(block.channel(0).unwrap(), &[0.75; FRAMES][..]);
                 self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
         let first_tap = CountingTap(std::sync::atomic::AtomicUsize::new(0));
         let second_tap = CountingTap(std::sync::atomic::AtomicUsize::new(0));
-        let mut first = audiorouter_engine::AudioBlock::new(1, 2).unwrap();
-        let mut second = audiorouter_engine::AudioBlock::new(1, 2).unwrap();
+        let mut first = audiorouter_engine::AudioBlock::new(1, FRAMES).unwrap();
+        let mut second = audiorouter_engine::AudioBlock::new(1, FRAMES).unwrap();
         let mut destinations: [&mut audiorouter_engine::AudioBlock; 2] = [&mut first, &mut second];
         let taps: [&dyn audiorouter_engine::AudioTap; 2] = [&first_tap, &second_tap];
         let (result, delivered) = feeder
             .pump_and_process_taps(&captures, 128, &mut destinations, &taps)
             .unwrap();
-        assert_eq!(first.channel(0).unwrap(), &[0.75, 0.75]);
-        assert_eq!(second.channel(0).unwrap(), &[0.75, 0.75]);
+        assert_eq!(first.channel(0).unwrap(), &[0.75; FRAMES][..]);
+        assert_eq!(second.channel(0).unwrap(), &[0.75; FRAMES][..]);
         assert_eq!(result.packets, 2);
         assert_eq!(result.processed_quanta, 2);
         assert_eq!(delivered, 2);
@@ -11158,8 +11165,8 @@ mod tests {
         second_tap_set
             .add(CountingTap(std::sync::atomic::AtomicUsize::new(0)))
             .unwrap();
-        let mut first = audiorouter_engine::AudioBlock::new(1, 2).unwrap();
-        let mut second = audiorouter_engine::AudioBlock::new(1, 2).unwrap();
+        let mut first = audiorouter_engine::AudioBlock::new(1, FRAMES).unwrap();
+        let mut second = audiorouter_engine::AudioBlock::new(1, FRAMES).unwrap();
         let mut destinations: [&mut audiorouter_engine::AudioBlock; 2] = [&mut first, &mut second];
         let tap_sets: [&audiorouter_engine::AudioTapSet; 2] = [&first_tap_set, &second_tap_set];
         let (result, delivered) = feeder
@@ -11171,7 +11178,7 @@ mod tests {
         assert_eq!(second_tap_set.len(), 2);
 
         struct LargeSource {
-            samples: [f32; 4],
+            samples: Vec<f32>,
         }
         impl AudioCaptureSource for LargeSource {
             fn next_packet_into(
@@ -11181,7 +11188,10 @@ mod tests {
             ) -> Result<Option<(CapturePacket, usize)>, AudioError> {
                 assert_eq!(bytes_per_frame, std::mem::size_of::<f32>());
                 let bytes = self.samples.len() * std::mem::size_of::<f32>();
-                for (target, sample) in destination[..bytes].chunks_exact_mut(4).zip(self.samples) {
+                for (target, sample) in destination[..bytes]
+                    .chunks_exact_mut(4)
+                    .zip(self.samples.iter().copied())
+                {
                     target.copy_from_slice(&sample.to_ne_bytes());
                 }
                 Ok(Some((
@@ -11197,10 +11207,10 @@ mod tests {
         }
         feeder.reset();
         let large_left = LargeSource {
-            samples: [0.25, 0.25, 0.25, 0.25],
+            samples: vec![0.25; 2 * FRAMES],
         };
         let large_right = LargeSource {
-            samples: [0.5, 0.5, 0.5, 0.5],
+            samples: vec![0.5; 2 * FRAMES],
         };
         let large_captures: [&dyn AudioCaptureSource; 2] = [&large_left, &large_right];
         let large_result = feeder.pump_inputs(&large_captures).unwrap();
@@ -11208,7 +11218,7 @@ mod tests {
         assert_eq!(large_result.processed_quanta, 4);
 
         let malformed = Source {
-            samples: [0.25, 0.25],
+            samples: vec![0.25; FRAMES],
             reported_frames: 1,
             flags: 0,
         };
@@ -11233,15 +11243,15 @@ mod tests {
                 let Some(age) = self.ages.borrow_mut().pop_front() else {
                     return Ok(None);
                 };
-                destination[..8].fill(0);
+                destination[..FRAMES * 4].fill(0);
                 Ok(Some((
                     CapturePacket {
-                        frames: 2,
+                        frames: FRAMES as u32,
                         flags: 0,
                         device_position: 0,
                         qpc_position: qpc_now_100ns().unwrap() - age,
                     },
-                    8,
+                    FRAMES * 4,
                 )))
             }
             fn has_queued_packet(&self) -> bool {

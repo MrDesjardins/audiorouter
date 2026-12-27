@@ -56,6 +56,60 @@ pub(crate) fn capture_format_problem(
     None
 }
 
+/// A root of a prepared route that has nothing to open: it is off, nothing
+/// enabled leaves it, or it is not a capture or generator at all (F9, F21).
+/// The engine zeroed its connections, so a silent pacing input stands in.
+/// Exhaustive on purpose: a new kind must say whether it is a capture.
+#[cfg(windows)]
+fn is_silent_stand_in(session: &Session, node: &audiorouter_domain::Node) -> bool {
+    let captures = match node.kind {
+        NodeKind::PhysicalInput
+        | NodeKind::NetworkReceive
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource => true,
+        NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument
+        | NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => false,
+    };
+    !captures
+        || !node.enabled
+        || !session
+            .edges
+            .iter()
+            .any(|edge| edge.enabled && edge.source_node == node.id)
+}
+
 /// The format checks Play makes before it opens a device pair for the
 /// endpoint worker, in the words the multi-path worker uses for the same
 /// device: which card cannot use which device, and why. Without it the bridge's
@@ -610,6 +664,23 @@ impl ControlPlane {
             )
         })?;
         let source_node_ids = compiled.input_node_ids().to_vec();
+        // The paths the compiler left out beside the ones that play, noted in the
+        // same words Setup check uses; named from the session the user saved.
+        let notes: Vec<serde_json::Value> = audiorouter_engine::refusal_reason::skipped_path_notes(
+            self.get_session(&session_id).unwrap_or(&session),
+            compiled.skipped_nodes(),
+        )
+        .iter()
+        .map(audiorouter_engine::refusal_reason::RefusalReason::to_json)
+        .collect();
+        // A route written by node (Play) names every device it can open. A
+        // root with none is silent by design, not an error (F9, F21): an
+        // input that is off, and a root that is not a capture at all (an
+        // unfed Mixer, switch, Recorder or tool, which the engine keeps only
+        // when nothing in the session can sound). The caller of
+        // `nativeMultiInputs.prepare` lists its sources itself and keeps the
+        // old rule that each is a device or an application.
+        let by_node = matches!(bindings, MultiInputBindings::ByNode(_));
         let bindings = match bindings {
             MultiInputBindings::Ordered(list) => {
                 if source_node_ids.len() != list.len() {
@@ -623,11 +694,17 @@ impl ControlPlane {
             MultiInputBindings::ByNode(map) => source_node_ids
                 .iter()
                 .map(|node_id| {
-                    map.get(node_id).ok_or_else(|| {
-                        crate::refusals::refused(vec![crate::refusals::device_not_chosen(
-                            &session, node_id,
-                        )])
-                    })
+                    let node = session.nodes.iter().find(|node| node.id == *node_id);
+                    map.get(node_id)
+                        .or_else(|| {
+                            node.filter(|node| is_silent_stand_in(&session, node))
+                                .map(|_| &NativeMultiInputSourceBinding::Generated)
+                        })
+                        .ok_or_else(|| {
+                            crate::refusals::refused(vec![crate::refusals::device_not_chosen(
+                                &session, node_id,
+                            )])
+                        })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
         };
@@ -642,7 +719,9 @@ impl ControlPlane {
                 .ok_or_else(|| {
                     ControlError::InvalidRequest("prepared source node is missing".into())
                 })?;
-            if !node.enabled || node.bypass {
+            // A bypassed input is still opened and muted at the gate
+            // (input_silence), so turning the bypass off needs no restart.
+            if !by_node && (!node.enabled || node.bypass) {
                 return Err(crate::refusals::refused(vec![crate::refusals::input_off(
                     &session, node_id,
                 )]));
@@ -659,6 +738,9 @@ impl ControlPlane {
                 // The same engine classifier the binding used, not a copy of it.
                 (kind, NativeMultiInputSourceBinding::Generated)
                     if audiorouter_engine::renders_own_audio(kind) => {}
+                // The silent stand-in of a root that has nothing to open.
+                (_, NativeMultiInputSourceBinding::Generated)
+                    if by_node && is_silent_stand_in(&session, node) => {}
                 (NodeKind::NetworkReceive, NativeMultiInputSourceBinding::Network(_)) => {
                     if !(1..=audiorouter_windows_audio::MAX_NETWORK_CHANNELS).contains(&channels) {
                         return Err(ControlError::InvalidRequest(
@@ -957,7 +1039,7 @@ impl ControlPlane {
         self.multi_input_application_sources = application_sources;
         self.register_multi_input_generators(&session_id);
         self.pending_endpoint_changes.clear();
-        Ok(json!({
+        let mut answer = json!({
             "sessionId": session_id,
             "generation": generation,
             "state": "configured-stopped",
@@ -973,7 +1055,11 @@ impl ControlPlane {
                 .as_ref()
                 .ok_or(ControlError::Internal("attached native worker missing"))?
                 .output_node_ids(),
-        }))
+        });
+        if !notes.is_empty() {
+            answer["notes"] = json!(notes);
+        }
+        Ok(answer)
     }
 
     #[cfg(windows)]

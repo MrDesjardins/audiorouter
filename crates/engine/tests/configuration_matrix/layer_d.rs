@@ -237,7 +237,7 @@ fn a_plugin_that_reports_latency_really_arrives_late_and_is_not_compensated() {
 }
 
 /// A Meter saved by an older version has an input port and no output port. It
-/// is a leaf that reads, so it hangs off a route like any unused tool (F5).
+/// is a leaf that reads, so it hangs off a route like any unused tool.
 #[test]
 fn a_legacy_meter_without_an_output_port_is_judged_like_a_hanging_tool() {
     let mut session = build(
@@ -250,8 +250,8 @@ fn a_legacy_meter_without_an_output_port_is_judged_like_a_hanging_tool() {
         .retain(|port| port.name != "out");
     assert!(crate::graph::ui_buildable(&session) || session.edges.len() == 2);
     match judge(&session) {
-        Judgement::Played { .. } | Judgement::Refused { .. } => {}
-        Judgement::Failed(failure) => panic!("{failure:?}"),
+        Judgement::Played { .. } => {}
+        other => panic!("a legacy Meter must play: {other:?}"),
     }
 }
 
@@ -369,12 +369,11 @@ fn the_switches_follow_selected() {
     }
 }
 
-/// Found by the scale-3 run: an *off* tool that only ends a Recorder branch is
-/// left out and the route plays, while the same tool hanging off a source, or
-/// a Recorder with an on tool or an output after it, is refused (F5, F19).
-/// The predicates name exactly this difference (`off_end_after_recorder`).
+/// Found by the scale-3 run: an *off* tool that only ends a Recorder branch
+/// plays. Since WP4 stage 4c so does the same tool hanging off a source, or a
+/// Recorder with an on tool or an output after it (F5, F19 closed).
 #[test]
-fn an_off_tool_ending_a_recorder_branch_plays_but_the_same_tool_elsewhere_is_refused() {
+fn a_tool_ending_a_recorder_branch_plays_and_so_does_the_same_tool_elsewhere() {
     use crate::judge::gather_runs;
     use NodeKind::{Gain, Mixer, Recorder, TimeShift};
     let off = [("t", false, false)];
@@ -383,13 +382,6 @@ fn an_off_tool_ending_a_recorder_branch_plays_but_the_same_tool_elsewhere_is_ref
         assert!(
             crate::refusal::reasons(&session).is_empty(),
             "{name}: no reason for a route that plays"
-        );
-    };
-    let refused = |name: &str, session: Session| {
-        assert!(gather_runs(&session).is_err(), "{name} should be refused");
-        assert!(
-            !crate::refusal::reasons(&session).is_empty(),
-            "{name}: a refusal needs a named reason"
         );
     };
     plays(
@@ -414,7 +406,7 @@ fn an_off_tool_ending_a_recorder_branch_plays_but_the_same_tool_elsewhere_is_ref
             &off,
         ),
     );
-    refused(
+    plays(
         "an off Meter off a source",
         build(
             &[("s", Mic), ("t", Meter), ("o", Out)],
@@ -422,7 +414,7 @@ fn an_off_tool_ending_a_recorder_branch_plays_but_the_same_tool_elsewhere_is_ref
             &off,
         ),
     );
-    refused(
+    plays(
         "an off Gain with an output after the Recorder",
         build(
             &[
@@ -436,7 +428,7 @@ fn an_off_tool_ending_a_recorder_branch_plays_but_the_same_tool_elsewhere_is_ref
             &off,
         ),
     );
-    refused(
+    plays(
         "an on Gain at the end of a Recorder branch",
         build(
             &[("s", Mic), ("r", Recorder), ("t", Gain), ("o", Out)],

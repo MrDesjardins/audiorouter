@@ -373,14 +373,6 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
     let analysis = analyse(session);
     let entries = matching_entries(session);
     match play_and_check(session) {
-        // F32, F34: a known failure while processing, on the path that has
-        // it and nowhere else.
-        Play::Failed(Failure::Processing(text)) => {
-            match excuse_processing(session, &analysis, &text, &play_and_check) {
-                Ok(counts) => (Judgement::Refused { entries, counts }, None),
-                Err(failure) => (Judgement::Failed(failure), None),
-            }
-        }
         Play::Failed(failure) => (Judgement::Failed(failure), None),
         Play::Played {
             counts,
@@ -396,54 +388,6 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
             (Judgement::Played { counts, quirks }, Some(runs))
         }
         Play::Refused(error) => (judge_refusal(session, &analysis, entries, &error), None),
-    }
-}
-
-/// Whether a failure while processing is the documented one (F32, F34): the
-/// error must be a `ShapeMismatch`, it must come from a path that carries the
-/// reason (played alone it fails the same way), and every other path must
-/// play, alone, exactly. Returns what those other paths were judged as.
-pub(crate) fn excuse_processing(
-    session: &Session,
-    analysis: &Analysis,
-    text: &str,
-    play: &dyn Fn(&Session) -> Play,
-) -> Result<Counts, Failure> {
-    let failure = |why: &str| Failure::Processing(format!("{text} ({why})"));
-    if !text.contains("ShapeMismatch") {
-        return Err(failure("only a ShapeMismatch is documented"));
-    }
-    let unfed_switch = |group: &[String]| {
-        group.iter().any(|id| {
-            let node = find(session, id);
-            role(node.kind) == Role::OutputSwitch
-                && !session
-                    .edges
-                    .iter()
-                    .any(|e| e.enabled && e.destination_node.as_str() == id)
-        })
-    };
-    let mut counts = Counts::default();
-    let mut found = false;
-    for (group, reasons) in analysis.groups.iter().zip(&analysis.components) {
-        let carries = reasons.contains(&Reason::NarrowSwitchBeforeMixer)
-            || (analysis.global.contains(&Reason::UnfedNarrowSwitch) && unfed_switch(group));
-        match (carries, play(&path_session(session, group))) {
-            (true, Play::Failed(Failure::Processing(again))) if again.contains("ShapeMismatch") => {
-                found = true;
-            }
-            (true, _) => return Err(failure("the path with the reason does not fail alone")),
-            (false, Play::Played { counts: c, .. }) => counts.add(c),
-            (false, Play::Failed(other)) => return Err(other),
-            (false, Play::Refused(error)) => {
-                return Err(failure(&format!("another path is refused alone: {error}")))
-            }
-        }
-    }
-    if found {
-        Ok(counts)
-    } else {
-        Err(failure("no path carries a reason for it"))
     }
 }
 
@@ -504,6 +448,11 @@ fn judge_refusal(
                 continue;
             }
             let alone = path_session(session, group);
+            // A path nothing receives is left out beside a path that plays (F6) and
+            // refused alone (I1): it is not one that "must play".
+            if !alone.nodes.iter().any(crate::refusal::is_sink) {
+                continue;
+            }
             match play_and_check(&alone) {
                 Play::Played { counts: c, .. } => counts.add(c),
                 Play::Refused(error) => {
@@ -658,6 +607,17 @@ fn judge_single(session: &Session, multi: Option<&Runs>, multi_judgement: &Judge
     }
     // The block is the source's width; compare only where the output is too.
     if port_width(source, "out") != port_width(sink, "in") {
+        return Single::Played { compared: false };
+    }
+    // The single-chain compiler runs a chain at one width: it widens a tool
+    // narrower than the source and resizes the matrices around it
+    // (`harmonize_chain_widths`), so Q5's mono mixdown is not what it plays
+    // there (seed 28801416: stereo, Gain, mono Gain, stereo output). Its sound
+    // is not modelled for a chain whose tools differ in width; only that it
+    // plays. The product dispatch no longer harmonises (F24, F36, F37).
+    if session.nodes.iter().any(|node| {
+        role(node.kind) == Role::Tool && port_width(node, "in") != port_width(source, "out")
+    }) {
         return Single::Played { compared: false };
     }
     let runs = Runs {

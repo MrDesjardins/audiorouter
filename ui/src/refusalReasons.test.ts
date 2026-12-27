@@ -38,6 +38,7 @@ const SAMPLES: Record<RefusalCode, RefusalReason> = {
   tooManyTools: reason("tooManyTools", ["mix"], { limit: 16, actual: 17 }),
   tooManyChannels: reason("tooManyChannels", ["mic"], { limit: 2, actual: 6 }),
   cannotLineUp: reason("cannotLineUp", ["mix"], {}),
+  dryBesidePlugin: reason("dryBesidePlugin", ["mix", "plug"], {}),
   latencyTooLong: reason("latencyTooLong", ["mix"], { limit: 250, actual: 300 }),
   pluginNotChosen: reason("pluginNotChosen", ["plug"], {}),
   pluginNotReady: reason("pluginNotReady", ["plug"], {}),
@@ -104,7 +105,11 @@ describe("refusal reasons in the window", () => {
       for (const code of REFUSAL_CODES) {
         for (const part of ["message", "fix"] as const) {
           const key = REFUSAL_TEXT[code][part];
-          expect(i18n.getResource(language, "translation", key), `${language}/${key}`).toBeTypeOf("string");
+          // A sentence that depends on how many cards it names has one form per count.
+          const forms = [key, `${key}_one`, `${key}_other`].filter(
+            (candidate) => typeof i18n.getResource(language, "translation", candidate) === "string",
+          );
+          expect(forms.length, `${language}/${key}`).toBeGreaterThan(0);
         }
       }
     }
@@ -132,6 +137,40 @@ describe("refusal reasons in the window", () => {
           expect(message, `${language}/${code}`).toContain(String(sample.limit));
       }
     }
+  });
+
+  it("uses plural verbs when a sentence names several cards", async () => {
+    const several = (code: string, ids: string[]) => ({
+      ...reason(code, ids, {}),
+      nodeNames: ids.map((id) => NAMES[id] ?? id),
+    });
+    await applyLanguage("en");
+    const one = describeRefusal(several("skippedPath", ["fx"]));
+    expect(one.message).toContain("leads nowhere, so it was left out");
+    expect(one.fix).toContain("delete it");
+    const many = describeRefusal(several("skippedPath", ["fx", "mix"]));
+    expect(many.message).toContain("lead nowhere, so they were left out");
+    expect(many.fix).toContain("delete them");
+    expect(describeRefusal(several("noOutput", ["fx", "mix"])).message).toContain("have nowhere to play");
+    expect(describeRefusal(several("unfinishedPath", ["fx", "mix"])).message).toContain("lead nowhere");
+    await applyLanguage("fr");
+    expect(describeRefusal(several("noOutput", ["fx"])).message).toContain("n’a nulle part");
+    expect(describeRefusal(several("noOutput", ["fx", "mix"])).message).toContain("n’ont nulle part");
+    expect(describeRefusal(several("skippedPath", ["fx", "mix"])).fix).toContain("supprimez-les");
+  });
+
+  it("names the Mixer and the plugin for a dry copy beside a plugin", async () => {
+    await applyLanguage("en");
+    const { message, fix } = describeRefusal(SAMPLES.dryBesidePlugin);
+    expect(message).toContain("\u201cMain mix\u201d");
+    expect(message).toContain("through \u201cAmp\u201d and without it");
+    expect(fix).toContain("only one of those routes");
+    const two = {
+      ...SAMPLES.dryBesidePlugin,
+      nodeIds: ["mix", "plug", "fx"],
+      nodeNames: ["Main mix", "Amp", "Voice fx"],
+    };
+    expect(describeRefusal(two).message).toContain("and without them");
   });
 
   it("does not leave French or Chinese on the English sentence", async () => {

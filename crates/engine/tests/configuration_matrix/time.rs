@@ -226,6 +226,28 @@ fn layouts() -> Vec<(&'static str, Session)> {
     // A matrix that swaps the channels must swap them in every quantum.
     wide.edges[0].matrix = vec![0.0, 1.0, 1.0, 0.0];
     layouts.push(("a swapped matrix", wide));
+    // Shapes the engine refused before WP4 stage 4c (F19, F28): a Recorder that
+    // passes the audio on, and an Output Switch feeding a Mixer beside the
+    // source that is also connected to it.
+    layouts.push((
+        "a Recorder passing the audio on",
+        build(
+            &[("s", Mic), ("r", Recorder), ("o", Out)],
+            &[("s", "r"), ("r", "o")],
+            &[],
+        ),
+    ));
+    let mut switch = new_session(vec![
+        node("s", Mic, 2),
+        node("x", OutputSwitch, 2),
+        node("m", Mixer, 2),
+        node("o", Out, 2),
+    ]);
+    connect(&mut switch, "s", "x");
+    connect(&mut switch, "x.a", "m");
+    connect(&mut switch, "s", "m");
+    connect(&mut switch, "m", "o");
+    layouts.push(("an Output Switch before a Mixer", switch));
     layouts
 }
 
@@ -277,8 +299,8 @@ fn hold(name: &str, how: &str, session: &Session, drive: &Drive, run: &Run) -> u
     held
 }
 
-pub const BLOCKS_HELD: usize = 1080;
-pub const COMPILERS_RUN: usize = 19;
+pub const BLOCKS_HELD: usize = 1224;
+pub const COMPILERS_RUN: usize = 21;
 
 #[test]
 fn every_quantum_carries_its_own_block_in_every_compiler_and_mixer_depth() {
@@ -294,8 +316,11 @@ fn every_quantum_carries_its_own_block_in_every_compiler_and_mixer_depth() {
         held += hold(name, "multi-path", &session, &drive, &run);
         runs += 1;
         // The single-chain compiler takes every layout with one input and one
-        // output; the rest are refused there by design.
-        if let Ok(run) = play_single(&session, &drive) {
+        // output; the rest are refused there by design. It has no Recorder
+        // output to read, so a layout with a Recorder is the multi-path
+        // compiler's alone.
+        let has_recorder = session.nodes.iter().any(|node| node.kind == Recorder);
+        if let (false, Ok(run)) = (has_recorder, play_single(&session, &drive)) {
             held += hold(name, "single-chain", &session, &drive, &run);
             runs += 1;
         }
@@ -348,46 +373,4 @@ fn a_dropped_block_is_caught() {
     run.quanta.remove(9);
     run.quanta.push(run.quanta[22].clone());
     hold("dropped", "self-test", &session, &drive, &run);
-}
-
-/// Shapes whose timing cannot be held today because the engine refuses them
-/// (a pass-through Recorder on a plain chain, an Output Switch feeding a
-/// Mixer beside a shared source). Pinned so that the day they play, the
-/// timing check must be extended to them: this test then fails.
-#[test]
-fn the_timing_of_the_refused_recorder_and_switch_shapes_is_pinned_as_refused() {
-    use crate::graph::set_flags;
-    use crate::judge::{judge, Judgement};
-    let mut passthrough = new_session(vec![
-        node("s", Mic, 2),
-        node("r", Recorder, 2),
-        node("o", Out, 2),
-    ]);
-    connect(&mut passthrough, "s", "r");
-    connect(&mut passthrough, "r", "o");
-    let mut switch = new_session(vec![
-        node("s", Mic, 2),
-        node("x", OutputSwitch, 2),
-        node("m", Mixer, 2),
-        node("o", Out, 2),
-    ]);
-    connect(&mut switch, "s", "x");
-    connect(&mut switch, "x.a", "m");
-    connect(&mut switch, "s", "m");
-    connect(&mut switch, "m", "o");
-    set_flags(&mut switch, "x", true, false);
-    for (name, session, entry) in [
-        ("Recorder pass-through", &passthrough, "F19"),
-        ("Output Switch before a Mixer", &switch, "F28"),
-    ] {
-        match judge(session) {
-            Judgement::Refused { entries, .. } => assert!(
-                entries.contains(entry),
-                "{name}: refused for {entry} expected, got {entries:?}"
-            ),
-            other => panic!(
-                "{name} is no longer refused ({other:?}): hold its timing in `layouts` and drop this pin"
-            ),
-        }
-    }
 }

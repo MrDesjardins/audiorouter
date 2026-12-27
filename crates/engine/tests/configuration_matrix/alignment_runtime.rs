@@ -19,11 +19,11 @@ use audiorouter_domain::{NodeKind, Session};
 use audiorouter_engine::AlignmentRule;
 use NodeKind::{Limiter, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
 
-use crate::differential::{fanout_trace, Event};
 use crate::gaps::build;
 use crate::graph::{find_mut, set_flags};
 use crate::harness::{with_alignment_rule, Drive, Signal, FRAMES};
 use crate::oracle::columns;
+use crate::trace::{fanout_trace, Event};
 
 /// The Limiter's lookahead at its defaults, in frames (5 ms at 48 kHz).
 pub(crate) const LIMITER: usize = 240;
@@ -529,7 +529,7 @@ fn processing_with_delay_lines_never_allocates() {
         &[],
     );
     for session in [dry_and_wet(), switch, connected] {
-        let mut rig = crate::differential::rig(&session, true).expect("it plays");
+        let mut rig = crate::trace::rig(&session, true).expect("it plays");
         let ((), largest) = crate::fuzz::measure_allocation(|| rig.pump(48));
         assert_eq!(largest, 0, "processing allocated {largest} bytes");
     }
@@ -620,6 +620,13 @@ fn more_than_250_ms_of_compensation_is_refused_naming_the_mixer() {
 // ---- silenced after it was recorded (reviewer probes, now regression tests) ----
 
 fn silenced_after(label: &str, session: Session, edited: Session) {
+    silenced_after_within(label, session, edited, 0);
+}
+
+/// As `silenced_after`, with `fade` frames after the edit in which sound may
+/// still play: a replacement keeps a switch's position, so a switch turned to
+/// its other side fades the old side down over 10 ms (480 frames) first.
+fn silenced_after_within(label: &str, session: Session, edited: Session, fade: usize) {
     let change = 8;
     let output = run(
         &session,
@@ -628,6 +635,7 @@ fn silenced_after(label: &str, session: Session, edited: Session) {
     );
     let loud: Vec<usize> = (change * FRAMES..output.len())
         .filter(|n| output[*n].abs() > EXACT)
+        .filter(|n| *n >= change * FRAMES + fade)
         .collect();
     assert!(
         loud.is_empty(),
@@ -707,8 +715,17 @@ fn upstream_output_switch_turned_off() {
         &[],
     );
     let mut edited = session.clone();
-    set_flags(&mut edited, "w", false, false);
-    silenced_after("upstream Output Switch off", session, edited);
+    // An off Output Switch passes its selected side (Q1), so the silencing edit
+    // turns it to the side nothing is connected to.
+    find_mut(&mut edited, "w")
+        .parameters
+        .insert("selected".into(), serde_json::json!("b"));
+    silenced_after_within(
+        "upstream Output Switch turned to an unused side",
+        session,
+        edited,
+        LIMITER + 480,
+    );
 }
 
 #[test]
@@ -790,11 +807,14 @@ fn upstream_output_switch_off_with_an_extra_silent_feed() {
         .parameters
         .insert("inputVolume:x".into(), serde_json::json!(0.0));
     let mut edited = session.clone();
-    set_flags(&mut edited, "w", false, false);
-    silenced_after(
-        "upstream Output Switch off, gate not common",
+    find_mut(&mut edited, "w")
+        .parameters
+        .insert("selected".into(), serde_json::json!("b"));
+    silenced_after_within(
+        "upstream Output Switch turned to a side nothing uses, gate not common",
         session,
         edited,
+        LIMITER + 480,
     );
 }
 

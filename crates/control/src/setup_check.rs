@@ -222,14 +222,8 @@ fn check_session_devices(
         };
         let Some(endpoint_id) = node.parameters.get("endpointId").and_then(Value::as_str) else {
             // A loopback that follows a Windows default role has no fixed
-            // device. An input or output with none chosen is refused at Play
-            // ("choose the device for ... in its Properties").
-            if matches!(usage, DeviceUse::Input | DeviceUse::Output) {
-                findings.push(refusal_finding(
-                    session,
-                    &crate::refusals::device_not_chosen(session, &node.id),
-                ));
-            }
+            // device. An input or output with none chosen is reported once, by
+            // `route_reasons`, with the words Play uses.
             continue;
         };
         let surround = node_spatial_options(node).is_some();
@@ -833,6 +827,7 @@ fn refusal_finding(
             | RefusalCode::TooManyTools
             | RefusalCode::TooManyChannels
             | RefusalCode::CannotLineUp
+            | RefusalCode::DryBesidePlugin
             | RefusalCode::LatencyTooLong
             | RefusalCode::PluginNotChosen
             | RefusalCode::PluginNotReady

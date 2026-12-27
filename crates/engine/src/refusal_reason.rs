@@ -53,6 +53,8 @@ pub enum RefusalCode {
     TooManyChannels,
     /// The same sound reaches a Mixer by routes that cannot be lined up.
     CannotLineUp,
+    /// One input reaches a Mixer both through a plugin and without it.
+    DryBesidePlugin,
     /// Lining up a Mixer's inputs needs more delay than the engine allows.
     LatencyTooLong,
     /// A plugin card has no plugin chosen.
@@ -91,7 +93,7 @@ pub enum RefusalCode {
 
 impl RefusalCode {
     /// Every code, in a stable order (the contract and the catalogs list them).
-    pub const ALL: [RefusalCode; 27] = [
+    pub const ALL: [RefusalCode; 28] = [
         RefusalCode::NothingConnected,
         RefusalCode::NoOutput,
         RefusalCode::UnfinishedPath,
@@ -102,6 +104,7 @@ impl RefusalCode {
         RefusalCode::TooManyTools,
         RefusalCode::TooManyChannels,
         RefusalCode::CannotLineUp,
+        RefusalCode::DryBesidePlugin,
         RefusalCode::LatencyTooLong,
         RefusalCode::PluginNotChosen,
         RefusalCode::PluginNotReady,
@@ -134,6 +137,7 @@ impl RefusalCode {
             RefusalCode::TooManyTools => "tooManyTools",
             RefusalCode::TooManyChannels => "tooManyChannels",
             RefusalCode::CannotLineUp => "cannotLineUp",
+            RefusalCode::DryBesidePlugin => "dryBesidePlugin",
             RefusalCode::LatencyTooLong => "latencyTooLong",
             RefusalCode::PluginNotChosen => "pluginNotChosen",
             RefusalCode::PluginNotReady => "pluginNotReady",
@@ -167,6 +171,7 @@ impl RefusalCode {
             | RefusalCode::TooManyTools
             | RefusalCode::TooManyChannels
             | RefusalCode::CannotLineUp
+            | RefusalCode::DryBesidePlugin
             | RefusalCode::LatencyTooLong
             | RefusalCode::PluginNotChosen
             | RefusalCode::PluginNotReady
@@ -328,6 +333,14 @@ pub fn plugin_not_chosen(node: &Node) -> RefusalReason {
 
 fn quoted(node: &Node) -> String {
     format!("\"{}\"", node.name)
+}
+
+fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
+    if count == 1 {
+        one
+    } else {
+        many
+    }
 }
 
 fn names(nodes: &[&Node]) -> String {
@@ -550,46 +563,148 @@ fn output_reasons(
             })
             .collect()
     }
-    let live_sources = |component: &Session| -> bool {
-        component
-            .nodes
-            .iter()
-            .any(|node| part(node.kind) == Part::Source && is_live(node))
+    let named_ends = |component: &Session| -> Vec<Node> {
+        let found: Vec<&Node> = ends(component);
+        if found.is_empty() {
+            component
+                .nodes
+                .iter()
+                .filter(|node| part(node.kind) == Part::Source)
+                .cloned()
+                .collect()
+        } else {
+            found.into_iter().cloned().collect()
+        }
     };
-    if unfinished.len() == components.len() && !any_receiver_anywhere {
-        let ends: Vec<&Node> = unfinished.iter().flat_map(|c| ends(c)).collect();
-        let sources: Vec<&Node> = unfinished
-            .iter()
-            .flat_map(|c| c.nodes.iter())
-            .filter(|node| part(node.kind) == Part::Source)
-            .collect();
-        let named = if ends.is_empty() { &sources } else { &ends };
-        found.push(RefusalReason::new(
-            RefusalCode::NoOutput,
-            ids(named),
-            format!(
-                "{} has nowhere to play: this session has no output or recorder.",
-                names(named)
-            ),
-            "Add an Output (or a Recorder) and connect it after this card, then press Play.".into(),
-        ));
-        return;
-    }
-    if target == RefusalTarget::NativePaths && unfinished.len() < components.len() {
-        for component in unfinished.into_iter().filter(|c| live_sources(c)) {
-            let ends = ends(component);
+    if unfinished.len() == components.len() {
+        if !any_receiver_anywhere {
+            let ends: Vec<&Node> = unfinished.iter().flat_map(|c| ends(c)).collect();
+            let sources: Vec<&Node> = unfinished
+                .iter()
+                .flat_map(|c| c.nodes.iter())
+                .filter(|node| part(node.kind) == Part::Source)
+                .collect();
+            let named = if ends.is_empty() { &sources } else { &ends };
+            found.push(RefusalReason::new(
+                RefusalCode::NoOutput,
+                ids(named),
+                format!(
+                    "{} {} nowhere to play: this session has no output or recorder.",
+                    names(named),
+                    plural(named.len(), "has", "have")
+                ),
+                "Add an Output (or a Recorder) and connect it after this card, then press Play."
+                    .into(),
+            ));
+            return;
+        }
+        // An output or recorder card exists, but no path reaches it: every
+        // path stops at a card with nothing after it, so nothing plays.
+        if target == RefusalTarget::NativePaths {
+            let owned: Vec<Node> = unfinished.iter().flat_map(|c| named_ends(c)).collect();
+            let ends: Vec<&Node> = owned.iter().collect();
             found.push(RefusalReason::new(
                 RefusalCode::UnfinishedPath,
                 ids(&ends),
                 format!(
-                    "{} leads nowhere: nothing after it plays or records, and this unfinished path stops the rest of the session from playing.",
-                    names(&ends)
+                    "{} {} nowhere: nothing after {} plays or records, so nothing in this session plays.",
+                    names(&ends),
+                    plural(ends.len(), "leads", "lead"),
+                    plural(ends.len(), "it", "them"),
                 ),
-                "Connect it to an output or recorder, or disconnect or delete it. The rest then plays."
-                    .into(),
+                format!(
+                    "Connect {} to an output or recorder. An output card that nothing is connected to does not count.",
+                    plural(ends.len(), "it", "them"),
+                ),
             ));
         }
+        return;
     }
+    if target == RefusalTarget::NativePaths {
+        found.extend(skipped_notes(
+            unfinished
+                .into_iter()
+                .filter(|component| has_live_source(component))
+                .map(named_ends),
+        ));
+    }
+}
+
+/// Whether a path starts at an input that is on: one that is off has nothing to say.
+fn has_live_source(component: &Session) -> bool {
+    component
+        .nodes
+        .iter()
+        .any(|node| part(node.kind) == Part::Source && is_live(node))
+}
+
+/// The note for each unfinished path that is left out while the rest plays.
+fn skipped_notes(paths: impl Iterator<Item = Vec<Node>>) -> Vec<RefusalReason> {
+    paths
+        .map(|owned| {
+            let ends: Vec<&Node> = owned.iter().collect();
+            RefusalReason::new(
+                RefusalCode::SkippedPath,
+                ids(&ends),
+                format!(
+                    "{} {} nowhere, so {} left out. The rest of the session plays.",
+                    names(&ends),
+                    plural(ends.len(), "leads", "lead"),
+                    plural(ends.len(), "it was", "they were"),
+                ),
+                format!(
+                    "Connect {} to an output or recorder, or delete {}.",
+                    plural(ends.len(), "it", "them"),
+                    plural(ends.len(), "it", "them"),
+                ),
+            )
+        })
+        .collect()
+}
+
+/// The notes for the paths the compiler left out (`skipped` is
+/// `CompiledPathSet::skipped_nodes`), with the same words Setup check gives
+/// before Play. Empty when nothing was left out.
+pub fn skipped_path_notes(session: &Session, skipped: &[EntityId]) -> Vec<RefusalReason> {
+    if skipped.is_empty() {
+        return Vec::new();
+    }
+    let Ok(components) = crate::prepare_native_path_components(session) else {
+        return Vec::new();
+    };
+    let ends = |component: &Session| -> Vec<Node> {
+        component
+            .nodes
+            .iter()
+            .filter(|node| {
+                leaves(component, &node.id).is_empty() && !feeds(component, &node.id).is_empty()
+            })
+            .cloned()
+            .collect()
+    };
+    let notes = skipped_notes(
+        components
+            .iter()
+            .filter(|component| {
+                has_live_source(component)
+                    && component
+                        .nodes
+                        .iter()
+                        .any(|node| skipped.contains(&node.id))
+            })
+            .map(|component| {
+                let found = ends(component);
+                if found.is_empty() {
+                    component.nodes.clone()
+                } else {
+                    found
+                }
+            }),
+    );
+    notes
+        .into_iter()
+        .map(|reason| reason.with_names(session))
+        .collect()
 }
 
 /// The limits of the audio engine, with the engine's own constants.
@@ -703,7 +818,7 @@ fn tools_before(component: &Session, edge: &Edge) -> usize {
             break;
         };
         count += 1;
-        if count > MAX_MIXER_INPUT_CHAIN_NODES {
+        if count > component.nodes.len() {
             break;
         }
         current = find(component, &feed.source_node);
@@ -763,17 +878,41 @@ fn alignment_reasons(
     facts: &RefusalFacts<'_>,
     found: &mut Vec<RefusalReason>,
 ) {
+    // A structural rule of the product dispatch (F42): it needs no plugin facts.
+    for component in components {
+        let Some(dry) = crate::alignment::dry_copy_beside_plugin(component) else {
+            continue;
+        };
+        let Some(mixer) = find(component, &dry.convergence) else {
+            continue;
+        };
+        let plugins: Vec<&Node> = dry
+            .plugins
+            .iter()
+            .filter_map(|id| find(component, id))
+            .collect();
+        let mut ids = vec![dry.convergence.clone()];
+        ids.extend(plugins.iter().map(|node| node.id.clone()));
+        found.push(RefusalReason::new(
+            RefusalCode::DryBesidePlugin,
+            ids,
+            format!(
+                "The same sound reaches {} both through {} and without {}, and a plugin's delay is not fixed yet, so AudioRouter cannot keep the two copies in step.",
+                quoted(mixer),
+                names(&plugins),
+                plural(plugins.len(), "it", "them"),
+            ),
+            "Feed the Mixer from only one of those routes, the dry copy or the plugin copy, or put the plugin on every route into it."
+                .into(),
+        ));
+    }
     let (Some(plugins), Some(media)) = (facts.plugins, facts.audio_media) else {
         // Plugin latencies and loaded impulse responses are unknown.
         return;
     };
     let none = HashSet::new();
     let inactive = facts.inactive_plugins.unwrap_or(&none);
-    for component in components
-        .iter()
-        // Only the connected compiler lines inputs up today (WP4c: every path).
-        .filter(|component| crate::shipped_compiler_is_connected(component))
-    {
+    for component in components {
         let refusal = plan_alignment_typed(
             component,
             crate::alignment::DEFAULT_ALIGNMENT_RULE,

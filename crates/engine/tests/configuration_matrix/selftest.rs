@@ -9,9 +9,8 @@ use audiorouter_domain::{
 
 use crate::gaps::{build, Standing, ENTRIES};
 use crate::harness::Run;
-use crate::judge::{excuse_processing, gather_runs, Failure, Play};
+use crate::judge::gather_runs;
 use crate::oracle::{Rules, DECISIONS, QUIRKS};
-use crate::refusal::analyse;
 use crate::verdict::{check, Fault, Runs};
 
 fn runs_of(session: &Session) -> Runs {
@@ -258,17 +257,11 @@ fn a_duplicated_or_late_block_is_seen_by_the_stream_not_the_last_quantum() {
 #[test]
 fn the_decision_quirk_and_gap_tables_are_the_documented_size() {
     let decisions: Vec<_> = DECISIONS.iter().map(|(id, _)| *id).collect();
-    assert_eq!(decisions, ["Q1", "Q2", "Q3", "Q4", "Q5"]);
+    assert_eq!(decisions, ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]);
     let quirks: Vec<_> = QUIRKS.iter().map(|(id, _)| *id).collect();
-    assert_eq!(quirks, ["W1", "W2", "W6", "W4"]);
+    assert_eq!(quirks, ["W4"]);
     let ids: Vec<_> = ENTRIES.iter().map(|entry| entry.id).collect();
-    assert_eq!(
-        ids,
-        [
-            "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F18", "F19", "F21",
-            "F23", "F27", "F28", "F34", "F36", "F37", "F32", "I1", "I2"
-        ]
-    );
+    assert_eq!(ids, ["F11", "F42", "I1", "I2"]);
     let intended = ENTRIES
         .iter()
         .filter(|entry| entry.standing == Standing::Intended)
@@ -286,53 +279,4 @@ fn every_entry_is_reached_through_its_own_reason() {
             entry.id
         );
     }
-}
-
-/// F32 excuses a failure while processing on the path that has the reason, and
-/// nowhere else: an unrelated path that fails must be reported, and so must a
-/// failure that is not a `ShapeMismatch`.
-#[test]
-fn the_f32_excuse_covers_its_own_path_only() {
-    let mut session = (ENTRIES.iter().find(|e| e.id == "F32").unwrap().example)();
-    // An unrelated path beside it.
-    session.nodes.extend([
-        crate::graph::node("u", Mic, 2),
-        crate::graph::node("v", Out, 2),
-    ]);
-    crate::graph::connect(&mut session, "u", "v");
-    let analysis = analyse(&session);
-    assert_eq!(analysis.groups.len(), 2, "two paths");
-    let text = "process: Mixer(Block(ShapeMismatch))";
-    let fake = |unrelated: fn() -> Play| {
-        move |path: &Session| {
-            if path.nodes.iter().any(|node| node.id.as_str() == "r") {
-                Play::Failed(Failure::Processing(
-                    "process: Mixer(Block(ShapeMismatch))".to_owned(),
-                ))
-            } else {
-                unrelated()
-            }
-        }
-    };
-    let played = || Play::Played {
-        counts: Default::default(),
-        quirks: Default::default(),
-        runs: runs_of(&build(&[("a", Mic), ("b", Out)], &[("a", "b")], &[])),
-    };
-    // The other path plays: excused.
-    assert!(excuse_processing(&session, &analysis, text, &fake(played)).is_ok());
-    // The other path fails too (even with a ShapeMismatch): reported.
-    let failing = || {
-        Play::Failed(Failure::Processing(
-            "process: Mixer(Block(ShapeMismatch))".to_owned(),
-        ))
-    };
-    assert!(excuse_processing(&session, &analysis, text, &fake(failing)).is_err());
-    // A different error is never excused.
-    assert!(
-        excuse_processing(&session, &analysis, "process: Mixer(Other)", &fake(played)).is_err()
-    );
-    // The path with the reason must itself fail: a failure elsewhere is not it.
-    let none = |_: &Session| played();
-    assert!(excuse_processing(&session, &analysis, text, &none).is_err());
 }

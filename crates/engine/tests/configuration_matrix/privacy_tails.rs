@@ -29,10 +29,10 @@ use audiorouter_engine::{
     compile_session_at_sample_rate_with_plugins_and_audio, RuntimeGeneration, RuntimeProcessor,
 };
 
-use crate::differential::{fanout_trace, Event};
 use crate::graph::{connect, find_mut, new_session, node, role, tool_kinds, Role};
 use crate::harness::{capture_block, distinct_levels, Drive, Signal, FRAMES};
 use crate::oracle::columns;
+use crate::trace::{fanout_trace, Event};
 
 const RUN: usize = crate::harness::PHRASE_QUANTA;
 
@@ -310,21 +310,19 @@ fn first_difference(live: &Quanta, silent: &Quanta) -> Option<String> {
     None
 }
 
-/// The privacy tails the one-source graph has around [`TABLE_LATCH`], as
-/// `(kind, audible during the latch, frames after the release)`. Sound from
-/// before the latch: a tool shorter than the latch plays its tail during it, a
-/// longer one after it. A tool not listed has no memory. Every kind is
-/// checked: a new tool that remembers sound fails here until it is measured and
-/// listed.
-const KNOWN: &[(NodeKind, bool, usize)] = &[
-    (NodeKind::Limiter, true, 0),
-    (NodeKind::Delay, false, 11_488),
-    (NodeKind::Pitch, true, 1_248),
-    (NodeKind::Declick, true, 0),
-    (NodeKind::Denoise, false, 512),
-    (NodeKind::SpeechDenoise, false, 1_277),
-    (NodeKind::SpectralGate, false, 512),
-    (NodeKind::FunVoiceChanger, false, 512),
+/// The privacy tails the one-source graph has after [`TABLE_LATCH`] is
+/// released, as `(kind, frames after the release)`: sound from before the
+/// latch, held by a tool with a memory longer than the latch. Nothing is heard
+/// during the latch, whatever a tool holds. A tool not listed has no tail.
+/// Every kind is checked: a new tool that remembers sound fails here until it
+/// is measured and listed.
+const KNOWN: &[(NodeKind, usize)] = &[
+    (NodeKind::Delay, 11_488),
+    (NodeKind::Pitch, 1_248),
+    (NodeKind::Denoise, 512),
+    (NodeKind::SpeechDenoise, 1_277),
+    (NodeKind::SpectralGate, 512),
+    (NodeKind::FunVoiceChanger, 512),
 ];
 
 #[test]
@@ -375,13 +373,12 @@ fn what_every_tool_plays_from_before_the_latch_is_the_recorded_table() {
     let print = std::env::var("AUDIOROUTER_PRIVACY_TAILS").is_ok();
     for kind in measured_kinds() {
         let single = single_chain(kind).expect("the one-source graph compiles");
-        let (audible, after_single) = KNOWN
+        let after_single = KNOWN
             .iter()
             .find(|row| row.0 == kind)
-            .map_or((false, 0), |row| (row.1, row.2));
+            .map_or(0, |row| row.1);
         assert_eq!(
-            single.during > 1e-6,
-            audible,
+            single.during, 0.0,
             "{kind:?}: audible during the latch in the one-source graph ({single:?})"
         );
         assert_eq!(single.after, after_single, "{kind:?}: one-source graph");
