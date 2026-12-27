@@ -1805,6 +1805,44 @@ mod tests {
         assert!((levels["out"] - 0.5).abs() < 1e-6, "{levels:?}");
     }
 
+    // F4: a second output taken between two plugins. The run of plugins is
+    // split at the tap: the tap hears the first plugin only, the end of the
+    // run hears both, and each plugin runs once per quantum.
+    #[test]
+    fn an_output_taken_between_two_plugins_splits_the_run() {
+        #[derive(Debug)]
+        struct Double(std::sync::atomic::AtomicU32);
+        impl RealtimePluginProcessor for Double {
+            fn process(&self, block: &mut AudioBlock) {
+                self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                for channel in 0..block.channels() {
+                    for value in block.channel_mut(channel).unwrap() {
+                        *value *= 2.0;
+                    }
+                }
+            }
+        }
+        let mut session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("p1", NodeKind::Plugin),
+                ("p2", NodeKind::Plugin),
+                ("out", NodeKind::PhysicalOutput),
+                ("tap", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "p1"), ("p1", "p2"), ("p2", "out"), ("p1", "tap")],
+            &[],
+        );
+        let mut plugins = plugin_node(&mut session, "p1");
+        plugins.extend(plugin_node(&mut session, "p2"));
+        let second = Arc::new(Double(Default::default()));
+        plugins.insert(EntityId::new("p2"), second.clone());
+        let levels = play_small_with(&session, &plugins).unwrap();
+        assert!((levels["tap"] - 0.5).abs() < 1e-6, "{levels:?}");
+        assert!((levels["out"] - 1.0).abs() < 1e-6, "{levels:?}");
+        assert_eq!(second.0.load(std::sync::atomic::Ordering::Relaxed), 1);
+    }
+
     // F37: two plugin cards of different widths in one run of tools.
     #[test]
     fn plugin_cards_of_two_widths_in_one_run_play() {
