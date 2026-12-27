@@ -171,7 +171,7 @@ failed first.
   and Play after Stop. Every `nativePaths.prepare` answer inside the control crate's tests is
   checked against its output schema (`dispatch_native_paths_prepare` asserts it under `cfg(test)`).
 
-### Item 2 (recovery for the simple route) is not switched
+### Item 2 (recovery for the simple route): decision taken, see "Recovery by session" below
 
 The decision asked for saved sessions to use the multi-path worker from every door, and to stop and
 report the numbers first if that worker is slower or loses a feature. It adds delay, so nothing was
@@ -189,3 +189,48 @@ switched. From the code (no device clock exists in the fakes, so nothing was mea
 
 Awaiting a decision: accept the added delay for saved simple routes, or give the endpoint worker
 its own recovery.
+
+## Recovery by session (decision of 2026-12-27)
+
+Decision: keep the endpoint worker for saved simple routes (no added delay for a live microphone)
+and give it the recovery the multi-path worker has.
+
+What changed (`fix/cfgrev-wp3`):
+
+- `ControlPlane::route_recoveries` is a list of `SleepRouteRecovery`, one per session, replacing the
+  single optional recovery. Device loss (`invalidate_changed_native_endpoint_worker`) and sleep/resume
+  (`handle_os_transition`) now cover every session that has a native worker: the endpoint worker (both
+  slots) and the multi-path worker, and the cable route as far as `native_worker_attached_to` sees it.
+  The restart is `dispatch_native_paths_prepare` + `session_start`, i.e. Play's own path, so the worker
+  rule is applied again.
+- Limits kept: exact same device only (the fakes now report which device a capture stands for, so the
+  tests prove `mic-two` is never opened), not while recording, not with a failed plugin, not after
+  Stop, not after a revision change, not while another session runs, bounded attempts, and the flap
+  limit (`MAX_DEVICE_RECOVERY_ARMS`). Privacy mute and input gates are applied by the worker before the
+  first block (tested across unplug and sleep on both workers).
+- A preview of an unsaved edit (`preview_sessions` marker, voided by a save) is never restarted as the
+  older saved route: the route stops, `runtime.previewStopped` is appended (new state-event category,
+  contracts and UI updated) and status says "the route was an unsaved preview ...". The desktop shows
+  the notice in three languages ahead of the generic device-change one.
+- While waiting, the route is "running" with a silenced worker, the same as a multi-path route;
+  status/REST/MCP report the same fields because they come from the same runtime and recovery state.
+
+Tests: `device_recovery_tests` (one table over `NativeWorker`: unplug and replug, sleep and resume,
+unplug-Stop-replug, unplug with another microphone present, privacy mute across restart, a changed
+revision, preview stop on unplug and on sleep, two endpoint routes recovering independently) and
+`live_save_worker_tests` (item 2 of the brief, below).
+
+Live save that needs the other worker: adding a second output or a Recorder to a playing endpoint
+route restarts it on the multi-path worker with the privacy mute on, started through `sessions.play`
+and through the desktop's `nativePaths.prepare` + `session.start`; nothing passes during the restart
+and the route sounds when the mute is lifted. While a recording runs, a save that needs a worker
+restart is held (`restartRequired`), the take continues, and the reason now says a recording is
+running and that Stopping ends it (before it only said "stop and press Play to apply").
+
+Merge fallout fixed on the way: the merged `RuntimeProcessor` now clears its output during the privacy
+latch, so the recorded tail table in `privacy_tails.rs` no longer has a Limiter, Pitch or Declick sound
+during the latch (the tails after release are unchanged).
+
+Not run: real devices, a real sleep/resume, the cable route's start (no cable driver on the fakes; its
+own reconnect service and the sleep recovery are not exercised), the app, MCP clients (the MCP tools
+call the same dispatcher; the CLI crate cannot reach the control crate's fake devices).

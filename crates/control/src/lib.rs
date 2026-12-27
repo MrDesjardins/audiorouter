@@ -82,6 +82,8 @@ mod edit_soak_tests;
 mod fake_devices;
 mod graph;
 mod input_silence;
+#[cfg(all(test, windows))]
+mod live_save_worker_tests;
 mod mcp_verification;
 mod midi;
 mod native_application;

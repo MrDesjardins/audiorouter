@@ -829,6 +829,15 @@ impl ControlPlane {
                             }
                             None => {
                                 self.live_graph_stale.insert(result.session_id.clone());
+                                // Said plainly: the take keeps running on the old route
+                                // and pressing Stop (the way to apply this) ends it.
+                                let reason = if self.session_is_recording(&result.session_id) {
+                                    format!(
+                                        "{reason}; a recording is running, so the route was not restarted and the change is not applied yet. Stopping the route ends the recording"
+                                    )
+                                } else {
+                                    reason
+                                };
                                 json!({ "state": "restartRequired", "reason": reason })
                             }
                         }
