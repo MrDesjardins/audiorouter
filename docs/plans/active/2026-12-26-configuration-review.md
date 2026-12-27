@@ -868,11 +868,11 @@ The WP3 fixture is regenerated with
     implemented (it changes audio behaviour on every plugin route: owner
     decision):** cap the in-flight depth to a target of 2 to 3 so a late answer
     costs one dropout instead of permanent latency, or let completed surplus
-    outputs drain. **F42 (open): the pipeline depth grows and never drains.**
-    Until it is fixed, a route with a dry copy beside a plugin that is refused
-    today **stays refused in 4c**: the alignment figure cannot know a depth
-    that moves, and a guess would put the dry copy out of step by up to 896
-    frames. **Round 3 (item 3): which flags the planner reads.** Control
+    outputs drain. **F42 (closed 2026-12-27): the pipeline depth grew and never
+    drained.** The plugin branch made the depth a fixed figure per route
+    (control passes `PipelineDepth::Fixed(n)` from the source packet), so the
+    alignment figure is known and constant, and the route that was refused for
+    it plays (see the 4c "Part 2" block below). **Round 3 (item 3): which flags the planner reads.** Control
     rewrites a plugin's `enabled`/`bypass` to "on" before it compiles, to keep
     the plugin loaded (`deactivate_started_bridge`, the live flags-only
     branch), so the planner used to see every plugin as active and counted the
@@ -1140,9 +1140,9 @@ The WP3 fixture is regenerated with
           `harmonize_chain_widths` adds +6 dB: stereo plugin, mono Gain,
           stereo Mixer, stereo Gain, mono plugin plays 0.003 where the right
           channel is 0.0015. 4c, with F24, F36 and F37.
-        - **F42 (open):** plugin pipeline depth grows and never drains (see
-          "Plugin latency"). Routes with a dry copy beside a plugin that are
-          refused today **stay refused in 4c** until it is fixed.
+        - **F42 (closed 2026-12-27):** plugin pipeline depth grew and never
+          drained (see "Plugin latency"). Fixed by the plugin branch; the
+          refusal that waited for it is gone (4c "Part 2").
         - **F43 (open, accepted):** Fun Voice Changer's dry gap after an edit
           (see "Live replacement").
       - **Mutations (each caught, then restored with `git checkout --`).**
@@ -1223,23 +1223,22 @@ The WP3 fixture is regenerated with
       input and for an unfed root, tests for F2 to F10 through
       `nativePaths.prepare`; `043ab8d5d` Q6 (step 5); `b2ced9786` judge fix
       from seed 432161.
-    - **What the dispatch does now.** `PathCompiler` has two values: `Connected`
-      (always B, for the tests) and `Product` (B plus the one named refusal below). An
+    - **What the dispatch does now.** Every path goes through the connected
+      compiler (`PathCompiler` existed for the F42 refusal and is gone). An
       unfinished path (nothing receives it) is left out when another path
       plays and listed in `CompiledPathSet::skipped_nodes()`; alone it is
       still refused (I1). A session whose inputs are all off or bypassed keeps
       its shape and plays silence (F9). A Meter saved without an output port
       hangs off a route that plays. NFR-12's 16 tools before a Mixer input
       still refuses.
-    - **One refusal kept by name: F42**, `Reason::DryBesidePlugin`. A source
-      that reaches a Mixer or Input Switch both through a Plugin and without
-      it is refused in the product dispatch (`alignment::dry_copy_beside_plugin`),
-      because a plugin worker's pipeline depth grows and never drains.
-      `compile_native_paths_with_plugin_flags_for_differential_tests` is the
-      same compile without that rule, for the alignment tests.
+    - **One refusal was kept by name, F42 (closed in "Part 2" below):** a source
+      reaching a Mixer or Input Switch both through a Plugin and without it was
+      refused in the product dispatch (`alignment::dry_copy_beside_plugin`)
+      while the plugin worker's pipeline depth grew and never drained.
     - **Closed (deleted from `gaps.rs`).** F2 to F10, F18, F19, F21, F23, F24,
       F27, F28, F32 to F34, F36, F37, F38 and the quirks W1, W2, W6. What
-      stays: F11 (limits), F42, I1 (no output alone), I2 (nothing connected).
+      stays: F11 (limits), I1 (no output alone), I2 (nothing connected)
+      (F42 left in Part 2).
       F4 (a tap between two plugins) has its own test:
       `an_output_taken_between_two_plugins_splits_the_run`.
     - **Control (F9, F21).** `prepare_native_path_worker` binds a silent pacing
@@ -1259,11 +1258,12 @@ The WP3 fixture is regenerated with
       input, only connected input off beside an idle one), F10, F19, F21,
       F23, F27, F28, F33. F9 and F21 fail without the control change. Not
       covered: a real device input bypassed (needs hardware); the dry copy
-      beside a Plugin (needs a plugin worker; the matrix covers F42).
+      beside a Plugin (needs a plugin worker; `dry_beside_plugin.rs` covers it
+      in the engine).
     - **Message text is WP5's.** `UnsupportedPath` still renders "a path needs
       one source or one Mixer, then a single chain, then its outputs" in
       `prepare_native_path_worker`, which is wrong for the refusals left
-      (limits, F42, nothing connected). `skipped_nodes()` is not in the
+      (limits, nothing connected). `skipped_nodes()` is not in the
       `nativePaths.prepare` answer (an API change with contracts, MCP and the
       docs); WP5 should add it with the message.
     - **Step 5: the all-0.5 matrix (Q6).** `removeSinglePathDraftMixer`
@@ -1310,9 +1310,9 @@ The WP3 fixture is regenerated with
         reaches now gives `unfinishedPath` naming the end card ("Gain"), in
         the engine and in control (Play and Setup check); before, only the
         generic text appeared.
-      - **F42** has its own code `dryBesidePlugin` (Mixer first, then the
-        plugin cards; contract, UI, three catalogs, API reference, MCP
-        recipe 8). The `latencyTooLong` test now compiles without F42.
+      - **F42** had its own code `dryBesidePlugin`; it was removed in Part 2
+        (contract, UI, three catalogs, API reference, MCP recipe 8) because
+        the route plays.
       - **`inputOff`** is no longer given by Play or Setup check (a bypassed
         or off input plays silence); only `nativeMultiInputs.prepare`, whose
         caller lists the sources, still gives it.
@@ -1330,6 +1330,51 @@ The WP3 fixture is regenerated with
         like the saved route. This is read from `worker_choice`, not measured by a
         test that plays a preview against the saved route; no code change was
         made.
+    - **Part 2: F42 closed (2026-12-27, after merging `fix/configuration-review`
+      with the plugin pipeline depth).** Control passes a fixed depth from the
+      route's source packet (`plugin_depth.rs`: 480 frames is 4 quanta, at most
+      12) and the side-chain stage has the same constant depth, so every plugin
+      stage reports one `alignment_latency_samples` that does not move while the
+      route plays. A depth is therefore known when the route is compiled. Where
+      it could still be unknown: none found. Its sources are the route's source
+      packet (read before the first quantum, with a 480-frame fallback), the
+      worker's fixed figure and, for a bypassed plugin,
+      `alignment_pipeline_samples`; a `Learn` bridge is only built by tests.
+      - **Removed:** `alignment::dry_copy_beside_plugin`, the refusal in
+        `compile_native_paths_choosing`, `RefusalCode::DryBesidePlugin` (18
+        codes again, contract, UI, three catalogs, API reference, MCP recipe 8,
+        Setup check), `PathCompiler` (`Product` existed only for this refusal;
+        `compile_native_paths_choosing` lost its parameter), the F42 entry and
+        the `Standing` field in `gaps.rs` (entries are now F11, I1, I2), the
+        `Reason::DryBesidePlugin` predicate. The `*_for_differential_tests`
+        entry points keep their names and now compile exactly as the product.
+      - **Counts:** fixture 39 to 38 cases (UI `playPlan` and the CLI test read
+        it), `layer_b` `ANY_PLAYED` 1130 and `ANY_REFUSED` 70 (the three graphs
+        with a dry copy beside a plugin play).
+      - **Sound changes.** A source dry beside the same source through a plugin
+        (one Mixer, connected Mixers, an Input Switch) plays instead of being
+        refused. The plugin branch also silences the single-chain worker's
+        output while the privacy latch is set (`RuntimeProcessor` applies the
+        latch to the output block), so a single chain plays no tail while
+        latched; `privacy_tails.rs` now requires exactly zero during the latch
+        and keeps the measured tail after release.
+      - **Test:** `crates/engine/tests/dry_beside_plugin.rs`. A stand-in plugin
+        delays by a whole number of quanta (and reports it, with an optional
+        own latency while active, and the pipeline-only figure for a bypassed
+        plugin), the route plays in a `RealtimeMixerFanout` in device passes
+        (4, 4, 4, 3 quanta, a 480-frame packet, and single-quantum passes) and
+        every sample is compared with the source's own noise to within 1e-5
+        (`2 * s[n - D]`, or one copy through the switch). Depths 1, 4 and 8;
+        shapes one Mixer, two connected Mixers (plus an independent mic), an
+        Input Switch with either side selected, a side-chain plugin keyed by a
+        second input; steady, own latency on, saved bypass, two live edits
+        (a plugin setting, then back), and Hold-to-compare (bypass then
+        release, both flips between two passes, expected sound exact through the
+        restart of the dry copy). Mutation: reporting one quantum instead of the
+        real figure fails five of the six tests.
+      - **Not covered here:** the real worker (plugin-host `pipeline_depth`,
+        `sidechain_depth`, `pipeline_delay` play it), the control layer's depth
+        choice (`plugin_depth` tests), a real plugin, any live device.
 - **4d. Runtime parity:** state carried over a live replacement, mutes for one
   microphone feeding several places, no allocation, processor load on
   11 to 12 node sessions.

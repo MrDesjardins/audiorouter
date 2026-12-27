@@ -8341,9 +8341,8 @@ pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
     )
 }
 
-/// As `compile_native_paths_with_plugin_flags`, without the one rule only the
-/// product enforces (a dry copy beside a plugin is refused until F42 is fixed),
-/// so the alignment of such a route can still be tested. Differential testing
+/// As `compile_native_paths_with_plugin_flags`, under the name the differential
+/// tests use (the product's compiler and this one no longer differ). Testing
 /// only.
 #[doc(hidden)]
 pub fn compile_native_paths_with_plugin_flags_for_differential_tests(
