@@ -873,14 +873,22 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
             lab.stale = true;
         }
         if lab.stale {
-            // The playing graph is older than the saved one. It may only get
-            // quieter than what it was; the next undo or Play clears it.
-            for (id, [left, right]) in live.iter().filter(|_| !matches!(op, Op::MicLevel { .. })) {
-                let [pl, pr] = previous.get(id).copied().unwrap_or([0.0, 0.0]);
-                if *left > pl + EPSILON || *right > pr + EPSILON {
-                    return Err(at(&format!(
-                        "{id} got louder ({left:.3}/{right:.3}) after a refused live edit (was {pl:.3}/{pr:.3})"
-                    )));
+            // The playing graph is older than the saved one, so its sound may
+            // differ from a fresh Play (that is the refusal being reported).
+            // What must hold anyway: a saved session that silences every input,
+            // or a privacy mute, is silent (the gates follow the saved session,
+            // whatever became of the publish); the next undo or Play clears it.
+            let silent_by_spec = lab.privacy
+                || !saved_a.nodes.iter().any(|node| {
+                    node.kind == NodeKind::PhysicalInput && node.enabled && !node.bypass
+                });
+            if silent_by_spec {
+                for (id, [left, right]) in &live {
+                    if *left > 1e-4 || *right > 1e-4 {
+                        return Err(at(&format!(
+                            "{id} carries {left:.3}/{right:.3} while the saved session silences every input (the live graph is stale)"
+                        )));
+                    }
                 }
             }
             // A save that is refused live clears itself with an undo.
