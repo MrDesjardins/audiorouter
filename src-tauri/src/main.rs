@@ -2997,8 +2997,35 @@ fn install_panic_log() {
     }));
 }
 
+/// Asks Windows to keep honouring this process's 1 ms timer request while the
+/// window is hidden, and logs the answer once (a refusal is not fatal: the
+/// plugin bridge does not depend on the timer).
+#[cfg(windows)]
+fn opt_out_of_timer_throttling_and_log() {
+    let outcome = audiorouter_windows_audio::opt_out_of_timer_throttling();
+    let request = JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(serde_json::json!("timer-throttling")),
+        method: "shell.timerThrottling".into(),
+        params: None,
+    };
+    let code = match outcome {
+        audiorouter_windows_audio::TimerThrottleOutcome::Refused(code) => Some(code),
+        _ => None,
+    };
+    log_shell_rpc(
+        &request,
+        &Ok(JsonRpcResponse::success(
+            request.id.clone(),
+            serde_json::json!({"state": outcome.label(), "code": code}),
+        )),
+    );
+}
+
 fn main() {
     install_panic_log();
+    #[cfg(windows)]
+    opt_out_of_timer_throttling_and_log();
     let external_pipe = std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_some();
     let pipe_name =
         std::env::var("AUDIOROUTER_CONTROL_PIPE").unwrap_or_else(|_| DEFAULT_PIPE_NAME.to_owned());

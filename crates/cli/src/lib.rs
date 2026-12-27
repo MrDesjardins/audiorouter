@@ -142,6 +142,12 @@ pub fn run_control_server(args: &[String]) -> Result<(), CliError> {
             "--database path must be absolute".into(),
         ));
     }
+    // The backend serves audio: keep its 1 ms timer request effective while
+    // it runs without a window. Logged once; a refusal is not fatal.
+    let timer_state = audiorouter_control::opt_out_of_timer_throttling();
+    if timer_state == "refused" {
+        eprintln!("timer throttling opt-out refused; plugin routes do not depend on the timer");
+    }
     let storage =
         Storage::open(database_path).map_err(|error| CliError::Storage(format!("{error:?}")))?;
     let plane = ControlPlane::with_storage("backend", storage);

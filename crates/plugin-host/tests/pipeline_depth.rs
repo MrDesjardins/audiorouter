@@ -30,9 +30,9 @@ unsafe extern "system" {
 }
 
 /// The 1 ms timer resolution the audio service thread sets while a route
-/// plays, for the rest of this test process. A bridge of two or more quanta is
-/// not woken by the callback (it is not due for 5 ms), so its thread polls on
-/// the timer tick, which is 15.6 ms unless a route is playing.
+/// plays. A bridge no longer depends on it (its thread waits on a
+/// high-resolution timer; `default_timer.rs` runs without this), so these
+/// tests ask for it only to stay as close to the product as they were.
 fn product_timer() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     // SAFETY: a plain winmm call; the request lasts until the process exits.

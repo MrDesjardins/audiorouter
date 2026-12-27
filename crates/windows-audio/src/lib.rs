@@ -39,6 +39,8 @@ pub use midi_input::{
     list_midi_input_devices, unpack_short_message, MidiInputConnection, MidiInputDevice,
     MidiInputError,
 };
+mod process_timer;
+pub use process_timer::{opt_out_of_timer_throttling, TimerThrottleOutcome};
 mod service_thread;
 pub use service_thread::{AudioServiceThreadCapabilities, AudioServiceThreadGuard};
 #[cfg(windows)]

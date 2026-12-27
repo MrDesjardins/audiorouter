@@ -118,6 +118,17 @@ mod worker_choice;
 
 use api_output_schema::*;
 pub use api_schema::*;
+
+/// Process start-up step for a process that hosts a control plane and so
+/// serves audio: keep the 1 ms timer request effective while the process is
+/// hidden. Returns the outcome's label (`applied`, `refused`, `notWindows`);
+/// a refusal is not fatal.
+pub fn opt_out_of_timer_throttling() -> &'static str {
+    #[cfg(windows)]
+    return audiorouter_windows_audio::opt_out_of_timer_throttling().label();
+    #[cfg(not(windows))]
+    "notWindows"
+}
 use audio_media::*;
 pub use audio_service::*;
 pub use authorization::*;
