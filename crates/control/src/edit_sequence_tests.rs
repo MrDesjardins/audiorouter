@@ -277,19 +277,27 @@ const KNOWN_REFUSED_SHAPES: &[(&str, &str)] = &[];
 const KNOWN_REASONS: &[(&str, &str)] = &[
     (
         "native worker is already attached",
-        "a second session's Play while one plays (one route at a time)",
+        "a second session's Play, after an edit made it a multi-path shape, while one route plays",
     ),
     (
-        "multi-input capture sources must be enabled and not bypassed",
-        "F9: Play refuses a bypassed input; WP3/WP4 make it play silent",
+        "native endpoint worker limit reached or session is already attached",
+        "the same refusal when the second session is a plain chain: the endpoint worker's own jargon, not the sentence of the multi-path worker (reported)",
     ),
     (
-        "no device or application is chosen for",
-        "F9: Play refuses an input that is off, with a message about the device",
+        "is off or bypassed, so Play cannot open it",
+        "F9: Play refuses an input that is off or bypassed (WP5 words it; WP4c makes it play silent)",
     ),
     (
-        "multi-input graph rejected: UnsupportedTopology",
-        "F6: a route with an input connected to nothing is refused as a shape",
+        "No device or application is chosen for",
+        "F9: Play refuses an input that is off, with a message about the device (wrong words, reported)",
+    ),
+    (
+        "is wired in a way AudioRouter cannot play yet",
+        "F6/F8: a route with an input connected to nothing, or a bypassed output, is refused as a shape (WP4c)",
+    ),
+    (
+        "Nothing is connected, so there is nothing to play",
+        "F6: no connection is left on the route",
     ),
     (
         "the route's sources or outputs changed; stop and press Play to apply",
@@ -297,10 +305,12 @@ const KNOWN_REASONS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Whether the product's own message `reason` is listed. Matched anywhere in
+/// the text, because the words around a card's name differ.
 fn known_reason(reason: &str) -> Option<&'static str> {
     KNOWN_REASONS
         .iter()
-        .find(|(prefix, _)| reason.starts_with(prefix))
+        .find(|(fragment, _)| reason.contains(fragment))
         .map(|(_, why)| *why)
 }
 
@@ -436,6 +446,16 @@ fn fresh_play(saved: &Session, privacy: bool, mic_level: (f32, f32)) -> Oracle {
     }
 }
 
+/// Whether Play accepts `saved` exactly as it is (nothing dropped, no privacy
+/// mute): what a user who stopped and pressed Play would get.
+fn plays_as_saved(saved: &Session) -> bool {
+    let mut twin = saved.clone();
+    twin.id = EntityId::new("as-saved");
+    let mut rig = Rig::new(lab_fake());
+    rig.plane.insert_session(twin).unwrap();
+    rig.play("as-saved").is_ok()
+}
+
 // ------------------------------------------------------------- operations
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -537,6 +557,8 @@ struct Stats {
     events: BTreeMap<String, usize>,
     /// Refusals and stops whose reason is not in `KNOWN_REASONS`.
     unlisted: Vec<String>,
+    /// The full text of every refusal and stop met, for `known_reasons_still_happen`.
+    reasons: Vec<String>,
 }
 
 struct Lab {
@@ -852,6 +874,9 @@ fn note(stats: &mut Stats, kind: &str, op: &Op, reason: &str) {
     let debug = format!("{op:?}");
     let name = debug.split([' ', '{']).next().unwrap_or("");
     let short: String = reason.chars().take(70).collect();
+    if kind != "stale" {
+        stats.reasons.push(reason.to_owned());
+    }
     if kind != "stale" && known_reason(reason).is_none() {
         stats.unlisted.push(format!("{kind}: {name} {reason}"));
     }
@@ -892,7 +917,7 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
                 // If a fresh Play of the saved session plays, the automatic
                 // restart should have worked: that is a defect, not a shape
                 // the product refuses.
-                if let Oracle::Heard(_) = lab.oracle() {
+                if plays_as_saved(&lab.saved("a")) {
                     return Err(at(&format!(
                         "the edit stopped the route (\"{reason}\") although a fresh Play of the saved session plays: the automatic restart failed"
                     )));
@@ -1060,7 +1085,27 @@ const SEQUENCE_LENGTH: usize = 18;
 const SEEDS: [u64; 4] = [0x5EED_0001, 0x5EED_0002, 0x5EED_0003, 0x5EED_0004];
 
 /// Remove operations while the sequence still fails (at most `budget` runs).
-fn shrink(name: &str, template: &Session, ops: Vec<Op>, budget: usize) -> Vec<Op> {
+/// The kind of a failure, so a shrunk sequence keeps the failure it was shrunk
+/// for and does not drift to a different one.
+fn failure_kind(failure: &str) -> &'static str {
+    if failure.contains("although a fresh Play") {
+        "a stop that a fresh Play would not make"
+    } else if failure.contains("KNOWN_REASONS") {
+        "an unlisted refusal"
+    } else if failure.contains("differs from a fresh Play") {
+        "a sound that differs from a fresh Play"
+    } else {
+        "another failure"
+    }
+}
+
+fn shrink(
+    name: &str,
+    template: &Session,
+    ops: Vec<Op>,
+    budget: usize,
+    kind: &'static str,
+) -> Vec<Op> {
     let mut ops = ops;
     let mut runs = 0;
     let mut index = 0;
@@ -1068,7 +1113,9 @@ fn shrink(name: &str, template: &Session, ops: Vec<Op>, budget: usize) -> Vec<Op
         let mut shorter = ops.clone();
         shorter.remove(index);
         runs += 1;
-        if run_sequence(name, template, &shorter).is_err() {
+        if run_sequence(name, template, &shorter)
+            .is_err_and(|failure| failure_kind(&failure) == kind)
+        {
             ops = shorter;
         } else {
             index += 1;
@@ -1110,7 +1157,7 @@ fn run_template(index: usize) -> (usize, usize, usize, usize, BTreeMap<String, u
                 }
             }
             Err(failure) => {
-                let minimal = shrink(name, &template, ops.clone(), 40);
+                let minimal = shrink(name, &template, ops.clone(), 40, failure_kind(&failure));
                 panic!(
                     "{failure}\nreplay: AUDIOROUTER_EDIT_SEQ_SEED={seed:#x} (decimal {seed}), template {name}\nshrunk to {} of {} operations:\n{minimal:#?}",
                     minimal.len(),
@@ -1242,8 +1289,13 @@ fn close_within(a: &Heard, b: &Heard, tolerance: f32) -> bool {
 fn reason_repros() -> Vec<(&'static str, Vec<Op>)> {
     let flag = |bypass| Op::Flag { node: 0, bypass };
     vec![
-        // Press Play for the other session while this one plays.
-        ("direct", vec![Op::SwitchSession, Op::Play]),
+        // Press Play for the other session while a multi-path route plays.
+        ("one-mixer", vec![Op::SwitchSession, Op::Play]),
+        // The same, once an edit has made the other session a multi-path shape.
+        (
+            "recorder",
+            vec![Op::SwitchSession, Op::Disconnect { edge: 3 }, Op::Play],
+        ),
         // The microphone is bypassed, then the route is stopped and played.
         ("direct", vec![flag(true), Op::Stop, Op::Play]),
         // The microphone is switched off.
@@ -1288,7 +1340,7 @@ fn known_reasons_still_happen() {
         let stats = run_sequence(name, &template, &ops).unwrap_or_else(|failure| {
             panic!("{name} {ops:?}: {failure}");
         });
-        seen.extend(stats.events.into_keys());
+        seen.extend(stats.reasons);
         seen.extend(stats.refusals.into_keys());
     }
     for (prefix, why) in KNOWN_REASONS {
