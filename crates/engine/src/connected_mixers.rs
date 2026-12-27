@@ -96,20 +96,12 @@ pub(super) fn compile(
     let mut side_sources = HashMap::<(EntityId, String), OutputBranchSource>::new();
     let mut pending = session.nodes.iter().collect::<Vec<_>>();
     for (index, source) in sources.iter().enumerate() {
-        // Generators come from the engine's exhaustive classifier, so a new
-        // generator kind (an Instrument was the third) cannot be missed here.
-        if !(crate::renders_own_audio(source.kind)
-            || matches!(
-                source.kind,
-                NodeKind::PhysicalInput
-                    | NodeKind::ApplicationCapture
-                    | NodeKind::EndpointLoopback
-                    | NodeKind::VirtualRenderSource
-                    | NodeKind::NetworkReceive
-            ))
-        {
-            return Err(unsupported());
-        }
+        // A root that is not an audio source (an unfed Mixer, switch, Recorder
+        // or tool; the preparation leaves one only when nothing in the session
+        // can sound) takes an input of its own and carries silence: the
+        // preparation zeroed its connections (`silence_inactive_sources`), so
+        // the route plays as written instead of being refused (F21, F34). A
+        // node with no output port (an output) cannot be a root.
         let channels = source
             .ports
             .iter()
@@ -303,6 +295,22 @@ pub(super) fn compile(
             if feeds.len() != 1 {
                 return Err(unsupported());
             }
+            // A switch with nothing after it on either side ends the feed: no
+            // side chain, nothing to gate (F27, F38). Its width is still
+            // checked as the switch it is.
+            if !session
+                .edges
+                .iter()
+                .any(|edge| edge.enabled && edge.source_node == node.id)
+            {
+                let outputs = output_ports.len();
+                if node.ports.len() != 3 || outputs != 2 {
+                    return Err(unsupported());
+                }
+                prepared.insert(node.id.clone(), source_of(feeds[0]));
+                inherited_gates.insert(node.id.clone(), gates);
+                continue;
+            }
             let children = output_switch_children(session, node, input.channels)?;
             let state_index = graph.output_switches.len();
             graph
@@ -480,7 +488,20 @@ pub(super) fn compile(
         prepared.insert(node.id.clone(), OutputBranchSource::Chain(index));
         inherited_gates.insert(node.id.clone(), gates);
     }
-    if graph.output_node_ids.is_empty() {
+    // Every output off (or fed only by silence) is silence, as it is with one
+    // Mixer (GRAPH-05, F18). A route with nothing at all to receive its audio
+    // is another thing: no output, Recorder or sink exists to play it.
+    if graph.output_node_ids.is_empty()
+        && !session.nodes.iter().any(|node| {
+            matches!(
+                node.kind,
+                NodeKind::PhysicalOutput
+                    | NodeKind::VirtualCaptureSink
+                    | NodeKind::Recorder
+                    | NodeKind::NetworkSend
+            )
+        })
+    {
         return Err(unsupported());
     }
     graph.link_node_levels(session.id.as_str());
@@ -1324,6 +1345,193 @@ mod tests {
                 > 0.01,
             "the Soundboard meter must show rendered audio, not silent pacing packets"
         );
+    }
+
+    /// A small stereo session: `(id, kind)` nodes, `(from, to)` connections
+    /// (`"switch.b"` names a port) and `(id, enabled, bypass)` flags.
+    fn small(
+        nodes: &[(&str, NodeKind)],
+        links: &[(&str, &str)],
+        flags: &[(&str, bool, bool)],
+    ) -> Session {
+        let port = |name: &str, direction| Port {
+            name: name.into(),
+            direction,
+            channels: 2,
+        };
+        let nodes = nodes
+            .iter()
+            .map(|(id, kind)| {
+                let (inputs, outputs): (&[&str], &[&str]) = match kind {
+                    NodeKind::PhysicalInput | NodeKind::ApplicationCapture => (&[], &["out"]),
+                    NodeKind::PhysicalOutput | NodeKind::VirtualCaptureSink => (&["in"], &[]),
+                    NodeKind::OutputSwitch => (&["in"], &["a", "b"]),
+                    NodeKind::InputSwitch => (&["a", "b"], &["out"]),
+                    _ => (&["in"], &["out"]),
+                };
+                let (enabled, bypass) = flags
+                    .iter()
+                    .find(|(flagged, _, _)| flagged == id)
+                    .map_or((true, false), |(_, enabled, bypass)| (*enabled, *bypass));
+                Node {
+                    id: EntityId::new(*id),
+                    name: (*id).into(),
+                    kind: *kind,
+                    type_version: 1,
+                    enabled,
+                    bypass,
+                    parameters: Default::default(),
+                    ports: inputs
+                        .iter()
+                        .map(|name| port(name, PortDirection::Input))
+                        .chain(outputs.iter().map(|name| port(name, PortDirection::Output)))
+                        .collect(),
+                }
+            })
+            .collect();
+        let edges = links
+            .iter()
+            .enumerate()
+            .map(|(index, (from, to))| {
+                let (source, source_port) = from.split_once('.').unwrap_or((from, "out"));
+                let (destination, destination_port) = to.split_once('.').unwrap_or((to, "in"));
+                Edge {
+                    id: EntityId::new(format!("e{index}")),
+                    source_node: EntityId::new(source),
+                    source_port: source_port.into(),
+                    destination_node: EntityId::new(destination),
+                    destination_port: destination_port.into(),
+                    matrix: vec![1.0, 0.0, 0.0, 1.0],
+                    enabled: true,
+                }
+            })
+            .collect();
+        Session {
+            id: EntityId::new("small"),
+            name: "small".into(),
+            schema_version: 1,
+            revision: 1,
+            nodes,
+            edges,
+        }
+    }
+
+    /// Compiles with the connected compiler for every path (what the product
+    /// does after stage 4c) and runs one quantum with 0.5 on every input.
+    fn play_small(session: &Session) -> Result<HashMap<String, f32>, GraphCompileError> {
+        let set = compile_native_paths_choosing(
+            session,
+            RuntimeGeneration::new(5),
+            &HashMap::new(),
+            &HashMap::new(),
+            PathCompiler::Connected,
+            crate::alignment::DEFAULT_ALIGNMENT_RULE,
+            &std::collections::HashSet::new(),
+        )?;
+        let mut levels = HashMap::new();
+        for graph in set.paths() {
+            let inputs = graph
+                .input_node_ids
+                .iter()
+                .map(|_| {
+                    let mut block = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                    block.channel_mut(0).unwrap().fill(0.5);
+                    block.channel_mut(1).unwrap().fill(0.5);
+                    block
+                })
+                .collect::<Vec<_>>();
+            let mut scratch = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+            let mut outputs = graph
+                .output_node_ids
+                .iter()
+                .map(|_| AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap())
+                .collect::<Vec<_>>();
+            graph
+                .process(
+                    &inputs,
+                    &mut scratch,
+                    &mut outputs.iter_mut().collect::<Vec<_>>(),
+                )
+                .unwrap();
+            for (id, block) in graph.output_node_ids.iter().zip(&outputs) {
+                levels.insert(id.as_str().to_owned(), block.channel(0).unwrap()[0]);
+            }
+        }
+        Ok(levels)
+    }
+
+    // F18: every output off is silence (GRAPH-05), as it is with one Mixer.
+    #[test]
+    fn a_route_whose_outputs_are_all_off_plays_silence_not_a_refusal() {
+        let session = small(
+            &[
+                ("mic", NodeKind::PhysicalInput),
+                ("m1", NodeKind::Mixer),
+                ("m2", NodeKind::Mixer),
+                ("out", NodeKind::PhysicalOutput),
+            ],
+            &[("mic", "m1"), ("m1", "m2"), ("m2", "out")],
+            &[("out", false, false)],
+        );
+        let levels = play_small(&session).expect("an off output is silence, not a refusal");
+        assert!(levels.is_empty(), "{levels:?}");
+        // The output on again plays the signal.
+        let mut on = session;
+        on.nodes.iter_mut().for_each(|node| node.enabled = true);
+        assert_eq!(play_small(&on).unwrap()["out"], 0.5);
+    }
+
+    // F21: an unfed Mixer, Recorder or tool has nothing to say; with nothing
+    // else in the session the route is compiled as written and is silent.
+    #[test]
+    fn an_unfed_mixer_recorder_or_tool_root_plays_silence_not_a_refusal() {
+        for kind in [
+            NodeKind::Mixer,
+            NodeKind::InputSwitch,
+            NodeKind::Recorder,
+            NodeKind::Gain,
+            NodeKind::Meter,
+            NodeKind::OutputSwitch,
+        ] {
+            let from = if kind == NodeKind::OutputSwitch {
+                "root.a"
+            } else {
+                "root"
+            };
+            let session = small(
+                &[("root", kind), ("out", NodeKind::PhysicalOutput)],
+                &[(from, "out")],
+                &[],
+            );
+            let levels = play_small(&session)
+                .unwrap_or_else(|error| panic!("an unfed {kind:?} root is refused: {error:?}"));
+            assert!(
+                levels.values().all(|level| *level == 0.0),
+                "{kind:?}: {levels:?}"
+            );
+        }
+    }
+
+    // F38: an Output Switch with nothing after it ends a feed; it must not stop
+    // the route that has a live output.
+    #[test]
+    fn an_output_switch_with_nothing_after_it_does_not_stop_the_route() {
+        for (enabled, bypass) in [(true, false), (false, false), (true, true)] {
+            let session = small(
+                &[
+                    ("mic", NodeKind::PhysicalInput),
+                    ("rec", NodeKind::Recorder),
+                    ("switch", NodeKind::OutputSwitch),
+                    ("out", NodeKind::PhysicalOutput),
+                ],
+                &[("mic", "rec"), ("rec", "switch"), ("mic", "out")],
+                &[("switch", enabled, bypass)],
+            );
+            let levels = play_small(&session).unwrap_or_else(|error| {
+                panic!("switch on={enabled} bypass={bypass} refuses the route: {error:?}")
+            });
+            assert_eq!(levels["out"], 0.5);
+        }
     }
 
     #[test]

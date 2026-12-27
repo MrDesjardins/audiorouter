@@ -20,7 +20,6 @@
 //! be reviewed). An entry that explains no graph at all fails, so an entry that
 //! stops being true cannot stay in the list.
 use audiorouter_domain::{NodeKind, Session};
-use std::collections::BTreeMap;
 
 use crate::differential::{Difference, Kind, Outcome};
 use crate::graph::{role, Role};
@@ -30,8 +29,6 @@ use crate::graph::{role, Role};
 pub enum Right {
     /// The connected compiler plays what the matrix oracle expects.
     B,
-    /// The shipped compiler does; B must change before stage 4c.
-    A,
     /// Neither is a defect: the behaviour is an arbitrary order or a width
     /// that no consumer needs to share.
     Neither,
@@ -74,14 +71,6 @@ fn is_identity(matrix: &[f32]) -> bool {
     matrix == [1.0, 0.0, 0.0, 1.0]
 }
 
-/// An enabled connection into this node.
-fn is_fed(session: &Session, id: &str) -> bool {
-    session
-        .edges
-        .iter()
-        .any(|edge| edge.enabled && edge.destination_node.as_str() == id)
-}
-
 /// Tools with no memory: a muted input leaves no tail in them.
 fn memoryless(kind: NodeKind) -> bool {
     matches!(
@@ -107,80 +96,6 @@ fn width_other_than_two(session: &Session) -> bool {
         .nodes
         .iter()
         .any(|node| node.ports.iter().any(|port| port.channels != 2))
-}
-
-/// The weakly connected components of the session, each as node IDs.
-fn components(session: &Session) -> Vec<Vec<&str>> {
-    let mut label: Vec<usize> = (0..session.nodes.len()).collect();
-    let index = |id: &str| session.nodes.iter().position(|node| node.id.as_str() == id);
-    for edge in &session.edges {
-        if let (Some(a), Some(b)) = (
-            index(edge.source_node.as_str()),
-            index(edge.destination_node.as_str()),
-        ) {
-            let (from, to) = (label[a].max(label[b]), label[a].min(label[b]));
-            for entry in &mut label {
-                if *entry == from {
-                    *entry = to;
-                }
-            }
-        }
-    }
-    let mut groups: BTreeMap<usize, Vec<&str>> = BTreeMap::new();
-    for (position, node) in session.nodes.iter().enumerate() {
-        groups
-            .entry(label[position])
-            .or_default()
-            .push(node.id.as_str());
-    }
-    groups.into_values().collect()
-}
-
-/// Some path (weakly connected component) has outputs (an output or a Recorder)
-/// and none is live: an output is live when it is on and an on source reaches it
-/// through enabled connections (the flags of the nodes between do not matter).
-fn a_path_has_no_live_output(session: &Session) -> bool {
-    let node = |id: &str| session.nodes.iter().find(|node| node.id.as_str() == id);
-    components(session).iter().any(|component| {
-        let mut live: Vec<&str> = component
-            .iter()
-            .copied()
-            .filter(|id| node(id).is_some_and(|n| role(n.kind) == Role::Source && n.enabled))
-            .collect();
-        let mut at = 0;
-        while at < live.len() {
-            let from = live[at];
-            at += 1;
-            for edge in session
-                .edges
-                .iter()
-                .filter(|e| e.enabled && e.source_node.as_str() == from)
-            {
-                let to = edge.destination_node.as_str();
-                if !live.contains(&to) {
-                    live.push(to);
-                }
-            }
-        }
-        let outputs: Vec<_> = component
-            .iter()
-            .copied()
-            .filter(|id| {
-                node(id).is_some_and(|n| matches!(role(n.kind), Role::Sink | Role::Recorder))
-            })
-            .collect();
-        !outputs.is_empty()
-            && !outputs
-                .iter()
-                .any(|id| live.contains(id) && node(id).is_some_and(|n| n.enabled))
-    })
-}
-
-fn has_unfed_non_source(session: &Session) -> bool {
-    session
-        .nodes
-        .iter()
-        .any(|node| role(node.kind) != Role::Source && !is_fed(session, node.id.as_str()))
 }
 
 fn tool_connection_with_a_matrix(session: &Session) -> bool {
@@ -288,16 +203,6 @@ fn output_switch_feeds_a_convergence(session: &Session) -> bool {
     })
 }
 
-// An Output Switch that is off, is fed and has nothing after it.
-fn an_off_output_switch_ends_a_feed(session: &Session) -> bool {
-    session.nodes.iter().any(|node| {
-        role(node.kind) == Role::OutputSwitch
-            && !node.enabled
-            && is_fed(session, node.id.as_str())
-            && !session.edges.iter().any(|edge| edge.source_node == node.id)
-    })
-}
-
 fn output_switch_after_an_off_source(session: &Session) -> bool {
     session.edges.iter().any(|edge| {
         let kind = |id: &audiorouter_domain::EntityId| session.nodes.iter().find(|n| n.id == *id);
@@ -391,24 +296,6 @@ pub const CAUSES: &[Cause] = &[
         neutralize: None,
     },
     Cause {
-        id: "no-live-output",
-        right: Right::A,
-        why: "A plays silence when no output of a path is live (all off, or fed only by an off source); B refuses (`output_node_ids` empty). \
-              The plan decides silence (F18), so B must change before stage 4c.",
-        explains: &[Kind::BRefuses],
-        applies: a_path_has_no_live_output,
-        neutralize: None,
-    },
-    Cause {
-        id: "unfed-root",
-        right: Right::A,
-        why: "A plays an unfed Mixer, Recorder or tool as silence; B refuses a root that is not \
-              a source kind (F21). B must change before stage 4c.",
-        explains: &[Kind::BRefuses],
-        applies: has_unfed_non_source,
-        neutralize: None,
-    },
-    Cause {
         id: "tool-connection-matrix",
         right: Right::B,
         why: "A joins the tools of a chain with identity and ignores the matrix authored on a \
@@ -474,17 +361,6 @@ pub const CAUSES: &[Cause] = &[
         ],
         applies: output_switch_feeds_a_convergence,
         neutralize: Some(output_switches_into_a_convergence_become_gains),
-    },
-    Cause {
-        id: "off-output-switch-ends-a-feed",
-        right: Right::A,
-        why: "A plays a route in which a feed ends at an Output Switch that is off (nothing after 
-              it); B refuses the whole route although it has a live output. The refusal does not come from 
-              connected_mixers' own checks (the engine wraps another error); found in 4a, 
-              to be traced and fixed in 4c.",
-        explains: &[Kind::BRefuses],
-        applies: an_off_output_switch_ends_a_feed,
-        neutralize: None,
     },
     Cause {
         id: "dangling-node-meter",

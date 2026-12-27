@@ -9754,9 +9754,20 @@ pub fn is_capture_source(kind: audiorouter_domain::NodeKind) -> bool {
 fn silence_inactive_sources(
     session: &audiorouter_domain::Session,
 ) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    // Also a root that is no audio source: an unfed Mixer, switch, Recorder or
+    // tool. The pruning leaves one only when nothing in the session can sound
+    // (it is then compiled as written), and what it hands on is silence (F21).
     let inactive = |id: &audiorouter_domain::EntityId| {
         session.nodes.iter().any(|node| {
-            &node.id == id && is_audio_source(node.kind) && (!node.enabled || node.bypass)
+            &node.id == id
+                && if is_audio_source(node.kind) {
+                    !node.enabled || node.bypass
+                } else {
+                    !session
+                        .edges
+                        .iter()
+                        .any(|edge| edge.enabled && &edge.destination_node == id)
+                }
         })
     };
     if !session.edges.iter().any(|edge| inactive(&edge.source_node)) {
