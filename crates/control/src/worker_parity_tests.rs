@@ -65,8 +65,10 @@ fn bound(case: &FixtureCase) -> (Session, Vec<EndpointInfo>) {
 }
 
 fn plane_with(session: &Session, inventory: Vec<EndpointInfo>) -> ControlPlane {
-    let mut plane = ControlPlane::default();
-    plane.test_endpoint_inventory = Some(inventory);
+    let mut plane = ControlPlane {
+        test_endpoint_inventory: Some(inventory),
+        ..ControlPlane::default()
+    };
     plane.insert_session(session.clone()).unwrap();
     plane
 }
