@@ -128,6 +128,8 @@ mod causes;
 
 #[path = "configuration_matrix/differential.rs"]
 mod differential;
+#[path = "configuration_matrix/golden.rs"]
+mod golden;
 
 #[path = "configuration_matrix/alignment_invariant.rs"]
 mod alignment_invariant;
