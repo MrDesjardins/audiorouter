@@ -1420,7 +1420,7 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
     let mut delay = mk("delay", NodeKind::Delay, None);
     delay.parameters.insert("delayMs".into(), json!(500.0));
     cases.push((
-        "delayed",
+        "delayed-recorder",
         build(
             "delayed-recorder",
             vec![mic(), delay, mk("rec", NodeKind::Recorder, None), out()],
@@ -1437,7 +1437,7 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
             let saved = lab.saved("a");
             let at = |what: &str| format!("{template_name}, {mode}: {what}");
             let mut audible = listen_settled(&mut lab.rig, &saved).unwrap();
-            if template_name == "delayed" {
+            if template_name.starts_with("delayed") {
                 // Steady silence while the delay fills is not "settled".
                 for _ in 0..24 {
                     audible = listen(&mut lab.rig, &saved).unwrap();
@@ -1449,7 +1449,22 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
                 at("the route is silent before the test starts")
             );
             // Loud, then silenced, with the worker reading the loud feed.
-            let delayed_route = template_name == "delayed";
+            let delayed_route = template_name.starts_with("delayed");
+            if template_name == "delayed" {
+                assert_eq!(
+                    lab.rig.attached(),
+                    Some(Attached::Endpoint),
+                    "{}",
+                    at("worker")
+                );
+            } else if template_name == "delayed-recorder" {
+                assert_eq!(
+                    lab.rig.attached(),
+                    Some(Attached::Paths),
+                    "{}",
+                    at("worker")
+                );
+            }
             if delayed_route {
                 // The Delay holds only quiet sound when the mute comes; the loud
                 // sound arrives while silenced, so a replay is the loud one.
@@ -1475,18 +1490,29 @@ fn a_silenced_microphone_never_replays_what_it_heard_while_silent() {
                 listen(&mut lab.rig, &saved).unwrap();
             }
             let heard_while_silent = lab.rig.fake.tap("spk-ok").highest();
-            // The latch silences what is captured from now on; what the Delay
-            // already held (quiet) still plays out within its delay.
-            let allowed = if delayed_route && mode == "privacy mute" {
-                QUIET.0 + 0.01
+            if template_name == "delayed" && mode == "privacy mute" {
+                // KNOWN DEFECT (WP6, engine): the one-chain `RuntimeProcessor::process`
+                // applies the privacy latch to the block that ENTERS the graph
+                // and never to the one that leaves it, so what a Delay (or any
+                // tool that holds sound) already held plays out after the mute
+                // is pressed. The multi-path graph clears after every branch
+                // and does not leak (the "delayed-recorder" route, strict
+                // below). This fails when the engine is fixed: make it strict.
+                assert!(
+                    heard_while_silent > 0.01 && heard_while_silent <= QUIET.0 + 0.01,
+                    "{}",
+                    at(&format!(
+                        "the known leak changed: {heard_while_silent:.4} came out while silenced (expected only the {:.2} the Delay held)",
+                        QUIET.0
+                    ))
+                );
             } else {
-                1e-4
-            };
-            assert!(
-                heard_while_silent < allowed,
-                "{}",
-                at(&format!("{heard_while_silent:.4} came out while silenced"))
-            );
+                assert!(
+                    heard_while_silent < 1e-4,
+                    "{}",
+                    at(&format!("{heard_while_silent:.4} came out while silenced"))
+                );
+            }
             // Quiet while still silenced, then let back in.
             lab.rig.fake.feed("mic-ok").set(QUIET.0, QUIET.1);
             for _ in 0..6 {
