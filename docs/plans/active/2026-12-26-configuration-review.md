@@ -698,16 +698,38 @@ The WP3 fixture is regenerated with
     each shared source), solved by search, normalised so the earliest feed in a
     tied group waits 0. Feeds that share nothing get no delay. When one delay
     per feed cannot satisfy two sources that are early on one feed and late on
-    the other, the planner **merges the source classes** the conflict names (a
-    union-find, `Classes`; `EveryFeed` starts with all merged) and plans again,
-    so only the feeds that need it are tied together; this replaces round 1's
-    "align every upstream Mixer literally" fallback, which delayed feeds that
-    had no conflict. If no classes are left to merge the route is refused
-    (`UnsupportedPath`, "the inputs of <name> cannot be lined up"); nothing the
-    matrix plays reaches it. More than 250 ms (12,000 frames) is refused with `UnsupportedPath`
+    the other, the planner **merges the source classes** the conflict names and
+    plans again, so only the feeds that need it are tied together; this replaces
+    round 1's "align every upstream Mixer literally" fallback, which delayed
+    feeds that had no conflict. **Round 3 (item 4):** a merge is now *scoped*
+    (`Classes` is a list of `Merge { sources, scope }`; `ClassView` is built per
+    convergence). The scope is the conflict's own cycle: the ancestors-or-self
+    of the conflicting convergence that are also descendants-or-self of the
+    sources involved. Before, one conflict merged every class of the whole
+    broken group, for the whole graph (probes P2, P3). `EveryFeed` is one merge
+    with no scope. Sources, feeds (sorted by edge ID) and pending convergences
+    (sorted by node ID) are taken in ID order, so **the plan no longer depends
+    on the order of nodes and connections in the session**; round 1's claim of
+    order independence was wrong (a second chain behind two Mixers was planned
+    480 or 240 frames depending on which Mixer came first). It is now pinned by
+    `the_plan_does_not_depend_on_the_order_of_nodes_and_connections` (60
+    shuffles of two sessions) and
+    `a_second_chain_is_planned_on_its_own_whichever_mixer_comes_first`.
+    **Residual:** inside the scope a merge still ties every source that reaches
+    the cycle, so a feed that did not strictly need a delay can still get one;
+    `needless_delays` (below) found none in 16,000 plans, but it is a
+    perturbation check, not a proof. If a merge would change nothing in its
+    scope the route is refused (`UnsupportedPath`, "the inputs of <name> cannot
+    be lined up"); nothing the matrix plays reaches it.
+    **A route that needs more than 250 ms (12,000 frames) of compensation is
+    refused** by the connected compiler since 4b with `UnsupportedPath`
     ("<Mixer name> would need N ms of delay to line up its inputs; the most is
     250 ms"), tested at 12,000 (plays) and 12,001 (refused) through a plugin
-    that reports its latency. WP5 words it for people.
+    that reports its latency. **This is a playing-to-refused change for the
+    product's own 2+ Mixer dispatch** (such a route played before, with a comb
+    filter, because the connected compiler did not align); the matrix never
+    reaches it, so no census row shows it. 4c must decide deliberately: refuse,
+    or play unaligned with a warning. WP5 words the message for people.
   - **Real latency.** `alignment_latency_samples` (exhaustive `match`, no `_`
     arm) is the number alignment uses: the domain's figure for Limiter (follows
     `lookaheadMs`), Pitch, Declick, Denoise, Speech Denoise, Spectral Gate, Fun
@@ -743,9 +765,10 @@ The WP3 fixture is regenerated with
   - **Run time.** A feed gets a `FeedDelay` (a `FixedDelay` of 12,000 frames,
     250 ms, per feed, plus a scratch block, made when the graph is compiled)
     when it is tied to another feed **or shares a source with one structurally**
-    (`keeps_ring`), **even while its delay is 0**: a live edit that adds latency
-    to the other feed can then start delaying this one from real history
-    instead of from a gap. A feed that shares nothing has none. Round 1 gave
+    (`keeps_ring`), **even while its delay is 0** (so the line exists and is
+    already part of the watch list when an edit raises its delay; its content
+    is not carried across an edit, see "Live replacement"). A feed that shares
+    nothing has none. Round 1 gave
     every Input Switch side a line; that special case is gone. The source block
     is shared, so it is copied to the scratch block and the scratch is delayed
     and mixed; nothing is allocated, locked or logged while processing (the
@@ -770,36 +793,60 @@ The WP3 fixture is regenerated with
     when the privacy stamp differs, or when the sequence shows a quantum it
     missed (a failed or skipped quantum costs one delay of silence and never
     leaves the line a quantum late; a flush is never lost because a quantum
-    failed). `replace_paths` adopts the privacy stamp and the sequence. Tests:
+    failed). `replace_paths` adopts the privacy latch state only (the lines are
+    new and empty, see "Live replacement"). Tests:
     unit (pulse between quanta, unrelated mute, waiting quantum, missed
     quantum), fanout-level (input pulse, privacy pulse, pulse while the path
     waits), sample-level. A merged feed that carries one muted and one live
     input loses its live sound for one delay length too (accepted). **Gap
     timings:** a feed whose upstream carries a mute pulse flushes its line, so
     its dry path is silent for one delay length (240 frames, 5 ms, for a
-    default Limiter; up to 250 ms at the cap).
-  - **Live replacement (fail closed).** `replace_paths` carries a line only
-    when `FeedPlan::upstream` is equal (a fingerprint of the source node and
-    port, every node upstream with id, kind, enabled, bypass, parameters,
-    ports and plugin identity, and every incoming edge including sidechain
-    and matrices; **names are excluded**), the feed's effective gain is live
-    before and after, `records` is equal, the watch list is equal and the old
-    line has run. The planner does not decide what "silences" (a tool kind that
-    mutes, a Gate, an Output Switch): any upstream change fails closed.
-    The new delay applies to the same history (`adopt_history_from`, which swaps
-    `valid_frames` as well), so the delay is re-read, not reset. Which edits
-    gap, measured: an edit **upstream of the split** gaps the dry path for its
-    own delay length (the wet tool also restarts empty today); an edit to the
-    latency tool itself, to another branch, a rename, or a non-zero Mixer
-    slider at the convergence does **not** gap; a change of an upstream Mixer
-    volume does (the fingerprint includes upstream parameters). Round 1 carried
-    on "no previously audible source went silent", which let a tool that silences
-    (a Mute, a Gate) leave old microphone sound in the line (probe A, now a
-    test). Sample-by-sample tests: a slider edit (Limiter 5 to 2.5 ms), the
-    latency tool bypassed and back on, an unrelated gain edit, a rename, a Mute
-    engaged upstream, an Output Switch turned off upstream. Tool state is not
-    carried (a new Limiter starts empty, as before), so its own copy is 240
-    frames late after an edit while the dry copy keeps playing.
+    default Limiter; up to 250 ms at the cap). **Round 3 (item 2):** the watch
+    list used to hold only the stamps of inputs that reach the feed's audio;
+    a muted *side-chain key* (a Duck or compressor key) could still leave its
+    sound in a line. There are now two feed sets: `compute_chain_feeds` (what a
+    mute silences, `chain_fed_by`) and `compute_line_feeds` (keys included,
+    `line_fed_by`), and only the delay-line watch list uses the second. A Duck
+    key carries level only. Test
+    `a_muted_side_chain_key_empties_the_lines_it_reaches` (mutation M2).
+  - **Live replacement (round 3, item 1: no carry).** A replacement graph
+    (`replace_paths`) gets **new, empty delay lines**. Rounds 1 and 2 carried a
+    line's history across an edit when a fingerprint of everything upstream
+    matched (`FeedPlan::upstream`, `adopt_history_from`, `gain_live`); the
+    reviewer showed a carried line can replay sound a tool has since silenced
+    (a blocker), and no fingerprint can say what "silences". All of it is
+    deleted. What still carries across an edit: the privacy latch state
+    (`privacy_mute.adopt`), switch fade positions, mutes (stamps) and the Fun
+    Voice Changer's state. **Consequence, measured:** after any edit that
+    replaces the graph, a delayed feed plays one delay of silence, then its
+    audio. Tool state restarts as it always did, so with the carry gone the dry
+    copy and the tool's own copy now restart together. Frames from a rename
+    edit until the output reaches 10% of the steady peak (dry line / tool alone
+    / together; `edit_gap.rs`):
+
+    | Tool | Dry line | Tool alone | Together |
+    | --- | --- | --- | --- |
+    | Limiter | 240 | 240 | 240 |
+    | Declick | 64 | 64 | 64 |
+    | Pitch | 896 | 896 | 896 |
+    | Denoise, Speech Denoise, Spectral Gate | 1,024 | 1,024 | 1,024 |
+    | FIR Filter | 512 | 512 | 512 |
+    | Delay, Time Shift | 0 | 0 | 0 |
+    | Fun Voice Changer | 1,024 | 2 | 2 |
+
+    Pitch's first window sounds faintly at about 35 frames, below the
+    threshold. **F43 (open, accepted):** Fun Voice Changer is the one tool
+    whose dry gap (1,024) exceeds its own (2) because its state is carried
+    across a replace while the new dry line is empty; the dry copy is late for
+    one delay length and the user hears the processed copy first. The test
+    keeps it in `CARRIES_ITS_OWN_STATE`. Tests: `silencing_edits.rs`
+    (`no_silencing_method_in_any_place_lets_recorded_sound_return`,
+    `a_mixer_slider_or_a_disabled_mixer_lets_no_recorded_sound_return`,
+    `an_input_switch_moved_by_a_replacement_lets_no_recorded_sound_return`,
+    and the key test above: each silences something by an edit and requires
+    that none of the old sound returns) and `edit_gap.rs`
+    (`the_dry_copy_is_never_silent_longer_than_the_tool_restarting_beside_it`);
+    `alignment_runtime.rs` was rewritten to these gap semantics.
   - **Plugin latency (round 1 F).** The figure alignment uses is
     `RealtimePluginProcessor::alignment_latency_samples()` (default = the
     plugin's own `latency_samples()`): for the bridge, the plugin's own latency
@@ -821,9 +868,38 @@ The WP3 fixture is regenerated with
     implemented (it changes audio behaviour on every plugin route: owner
     decision):** cap the in-flight depth to a target of 2 to 3 so a late answer
     costs one dropout instead of permanent latency, or let completed surplus
-    outputs drain. Known gap: with chain member 0 bypassed and member 1 active
-    the quantum is attributed to instance 0 only, so alignment under-counts by
-    128 frames (telemetry has the same property). A plugin that changes its
+    outputs drain. **F42 (open): the pipeline depth grows and never drains.**
+    Until it is fixed, a route with a dry copy beside a plugin that is refused
+    today **stays refused in 4c**: the alignment figure cannot know a depth
+    that moves, and a guess would put the dry copy out of step by up to 896
+    frames. **Round 3 (item 3): which flags the planner reads.** Control
+    rewrites a plugin's `enabled`/`bypass` to "on" before it compiles, to keep
+    the plugin loaded (`deactivate_started_bridge`, the live flags-only
+    branch), so the planner used to see every plugin as active and counted the
+    own latency of a plugin that is off or bypassed (an echo, probe P8). The
+    real flags are now recorded *before* the rewrite
+    (`crate::plugins::turn_plugin_on_for_compile`) and passed to the engine
+    through a new entry, `compile_native_paths_with_plugin_flags(…,
+    inactive_plugins)`; the old entry passes an empty set. For an inactive
+    plugin `alignment_facts` returns the **pipeline figure only**
+    (`RealtimePluginProcessor::alignment_pipeline_samples()`, the bridge's
+    one quantum on instance 0), because the bridge still passes audio through
+    its pipeline while off. The bridge's own `active` flag is deliberately
+    not read. Tests (`plugin_flags.rs`, a stub bridge with a 128 pipeline and
+    240 own latency while active): a bypassed or off plugin plays one impulse
+    at 128, an active plugin one at 368, and the planner ignores the bridge's
+    switch; plus `a_plugin_kept_in_the_graph_is_recorded_as_inactive_with_its_saved_flags`
+    (control) and `pipeline_depth.rs` (the bridge reports `QUANTUM`). **Not
+    covered by a test:** the two control call sites (`native_paths.rs`,
+    `status.rs`) that pass the set; a `ControlPlane::dispatch` test needs a
+    real plugin worker (the control stage is the concrete
+    `PluginRuntimeBridge`). **Chain head bypassed (restated):** the old claim
+    "with chain member 0 bypassed and member 1 active alignment is 128 frames
+    short" is withdrawn as written. The pipeline quantum belongs to instance
+    0, and an inactive member now returns the pipeline figure, so a bypassed
+    head still counts its quantum. This is reasoned from the code and tested
+    with a single stub bridge only, **not with a real chain** (telemetry has
+    the older property). A plugin that changes its
     reported latency after Start stays misaligned until the next edit
     (GRAPH-10 says recompile before use); **not implemented**, 4c/4d.
   - **Timing of routes that play today.** The census in `differential.rs`
@@ -853,8 +929,11 @@ The WP3 fixture is regenerated with
     stays a unit-level defence); state comparison instead of the counters (2
     unit, 3 fanout tests); Input Switch special case restored (1 unit, 5
     matrix tests including the invariant over layer b); plugin depth read
-    live (1). One mutant survives and is equivalent: dropping the
-    `gain_live` carry guard (`records` already implies it).
+    live (1). **Superseded in round 3:** the carry, its fingerprint and the
+    `gain_live` guard (and the equivalent surviving mutant that dropped it) no
+    longer exist; the mutations that concern them (ring not carried, carry
+    despite an upstream change) have no code left to mutate. Round 3's
+    mutations are listed in "Review round 3".
   - **Layer g.** The dormant dry-plus-processed check
     (`same_input_dry_and_processed_must_arrive_together_once_it_plays`) now
     runs every latency tool (except a deliberate Delay) in one Mixer, connected
@@ -900,7 +979,8 @@ The WP3 fixture is regenerated with
       `ui/src/processorCatalog.test.ts`; no other 1,024 pitch text was found
       in the spec, MCP/CLI, site or UI sources. **J.** One Limiter formula.
       **L.** Wrong comments fixed; the unused `set_delay_frames_keeping_history`
-      and its "no sample is invented or lost" comment are deleted.
+      and its "no sample is invented or lost" comment are deleted. (Round 3
+      removed the whole carry, `adopt_history_from` included.)
     - **K (tests).** `layer_g::alignment_uses_the_real_arrival_of_every_tool`
       now loops over every tool kind and every setting variant (neutral, Pitch
       at five shifts, every Fun Voice Changer preset) and pins `DEVIATIONS` and
@@ -921,8 +1001,10 @@ The WP3 fixture is regenerated with
       difference in samples (it is bounded by the new silence check, not by
       a "B is quieter" energy rule, which noise at different delays cannot
       satisfy quantum by quantum).
-    - **M. Finding F40: tools hold sound across the privacy latch (measured,
-      no code changed).** `privacy_tails.rs` plays a 6-quantum phrase, latches
+    - **M. Finding F40: tools hold sound across the privacy latch (measured in
+      round 1; FIXED in round 3, commit `66c58333a`, see "Review round 3"
+      item 7). The text below is the measurement before the fix.**
+      `privacy_tails.rs` plays a 6-quantum phrase, latches
       privacy at quantum 2 and releases it at quantum 6, and measures, per tool,
       the peak played during the latch and the frames played after the release.
       The one-source graph (`RuntimeProcessor`: endpoint, loopback, cable) clears
@@ -941,10 +1023,11 @@ The WP3 fixture is regenerated with
       measured). The table is pinned in `what_every_tool_plays_around_the_privacy_latch_is_the_recorded_table`
       so a new tool with memory fails until it is measured, and a fix turns
       rows to zero. Plugins are not in the table (they need a worker; their
-      pipeline holds up to 8 quanta, 21 ms). **Proposed (needs a decision, WP1
-      follow-up):** clear tool state on the latch and feed silence to the tools
-      of the Mixer workers, as the one-source graph does, and silence the
-      one-source graph's output too.
+      pipeline holds up to 8 quanta, 21 ms). **Done in round 3:** the Mixer
+      workers now feed silence to every tool while the latch is on, as the
+      one-source graph does; the Mixer-world rows of the table are the
+      one-source rows. The recorded table is replaced by the
+      post-fix table in item 7.
     - **N. Hazards for 4c.**
       - The census (`CENSUS_EXPECTED`) measures what the shipped dispatch
         plays today; after 4c, routes that A refuses will play and may wait.
@@ -954,24 +1037,157 @@ The WP3 fixture is regenerated with
       - Single-chain and cable workers never align (F15, F17).
       - Delay through an off Input Switch under Q1.
       - **Does the UI ever write a non-identity matrix on a connection into a
-        tool? Yes.** `defaultChannelMatrix` (`ui/src/draft.ts:1305`) writes
-        `[1, 1]` for mono to stereo and `[0.5, 0.5]` for stereo to mono, and a
-        Plugin node is created **mono** (`draft.ts:1233`), so connecting a
-        stereo source to a plugin or a plugin to a stereo input writes a
-        non-identity matrix on a connection into (or out of) a tool;
-        removing a Mixer between two nodes composes matrices too
-        (`draft.ts:1599`). A (shipped) ignores a matrix into a tool, B applies
-        it (cause `tool-connection-matrix`): the connected compiler makes that
-        matrix audible, so 4c must decide it deliberately. The backend also
-        zeroes the matrices of a disabled node's edges (`control/graph.rs`
-        ~172), which A ignores for an edge into a tool.
+        tool? Corrected in round 3 (item 8): the default matrices are
+        harmless.** `defaultChannelMatrix` (`ui/src/draft.ts:1305`) writes
+        `[1, 1]` for mono to stereo and `[0.5, 0.5]` for stereo to mono and a
+        Plugin node is created mono (`draft.ts:1233`); the reviewer showed
+        that both compilers agree on those, so round 1's statement that "the
+        UI's default matrices are non-identity into tools and B makes them
+        audible" was wrong. **The real case** is an **all-0.5 matrix composed
+        at `ui/src/draft.ts:1599`** when a mono Mixer is removed between two
+        nodes: the connected compiler (B) applies it to the connection into
+        the tool and the result is audible as mono, while A (shipped) ignores
+        a matrix into a tool. 4c must decide it deliberately (cause
+        `tool-connection-matrix`). The backend also zeroes the matrices of a
+        disabled node's edges (`control/graph.rs` ~172), which A ignores for
+        an edge into a tool.
     - **Timing re-run (release, layer h, 31 sessions).** 9 alternating rounds, one run on a PC with Discord open (a below-normal-priority, 2-job build): B (connected) median 12,133 ns per quantum (min 11,956, max 12,928) against 12,590 in round 1 and 12,026 in 4a; A (shipped, code unchanged) 9,978 against 10,378 and 9,985. One feed line: 206 ns per quantum (min 206, max 211). Layer h has no shared-source feed, so its sessions carry no lines and the round-1 changes cost nothing there; the differences are machine noise. The counters add one snapshot per path per quantum (a copy of up to 64 words) that the layer-h sessions pay; it is inside the spread.
+    - **Review round 3 (2026-12-27): items 1 to 8, final 4b review.** The
+      reviewer drew 3,617 random graphs and found no planner arrival error;
+      what remained was privacy and a few plan claims. Probes P7 and P8 and
+      `findings.md` are in the reviewer's scratch folder, which is removed once this review is closed.
+      Local commits on `fix/configuration-review`, no dispatch change except
+      item 7. Tests are in `crates/engine/tests/configuration_matrix/` unless
+      stated.
+      - **1 (blocker): no carry.** See "Live replacement" above. Commit
+        `59ac70743`. Tests `silencing_edits.rs` (4), `edit_gap.rs`,
+        `alignment_runtime.rs` rewritten. Edit-gap numbers are in the table
+        there; F43 (Fun Voice Changer) is the one exception.
+      - **2 (privacy): a muted side-chain key empties the lines it reaches.**
+        Commit `0c02553a5`; see "Privacy".
+      - **3: real plugin flags reach the planner.** Commit `875f09cf8`; see
+        "Plugin latency". Stated limit: the control call sites are not under
+        a dispatch test.
+      - **4: scoped merges, ID order.** Commit `85c2f2c7b`; see "Design"
+        above. Tests: `the_plan_does_not_depend_on_the_order_of_nodes_and_connections`,
+        `a_conflict_delays_only_the_feeds_it_involves` (`b>q` 0, `lq>q` 0,
+        `a>m1` 240, `b>m2` 240),
+        `a_second_chain_is_planned_on_its_own_whichever_mixer_comes_first`
+        (`b>m3` 0, `m3>c2` 240, `z>c2` 480).
+      - **5 (P1), not fixed, for 4c with Q1: an off or bypassed Output Switch
+        (or a muted Mute) still delays the live dry feed beside it.** The
+        planner still plans the live copy as if the processed copy played
+        beside it (a mechanism not traced further; it is pinned, not fixed).
+        `alignment_scenarios::an_output_switch_moved_by_a_replacement_plays_one_gap_and_no_recorded_sound`
+        pins today's behaviour: after the move there is a 240-frame gap of
+        zeros, the processed copy fades out over about 6 quanta to the dry
+        copy alone, and the dry copy keeps its planned 240-frame delay. 4c
+        removes it when off switches pass the selected side (Q1).
+      - **6: invariant upgrades.** Commits `447faab0f`, `6bc07ed5e`.
+        `alignment_invariant.rs` now checks the **prepared** paths
+        (`audiorouter_engine::prepared_paths_for_differential_tests`, public
+        and `doc(hidden)`; reading the saved session had reported splits on
+        unfed tools that are pruned and never play), uses real plugin latency
+        (a plugin renamed "latent" or "pipelined") and FIR latency (a
+        `mediaId`), prints counts, and has a needless-delay check: setting
+        any planned delay to 0 must split some source. Counts: layers a and i
+        plan **0** delayed feeds (their tools are Gain only, so those layers
+        assert `Delays::None`, not a vacuous pass); layer b 1,200 graphs, 1,580
+        plans, 28 with a delay, 820 refused (`AtLeast(20)`); the new delay
+        corpus (`DELAY_SEEDS` 1000..1040 x 300 cases) 12,000 graphs, 16,032 to
+        16,036 plans, 351 with a delay, about 7,964 refused (`AtLeast(300)`),
+        no needless delay, no split. New `alignment_scenarios.rs` (5 tests, all
+        sample-level): four feeds on one Mixer, four feeds on connected Mixers
+        in the product dispatch, a source fanned out to several Mixers and
+        outputs, a Recorder on an aligned chain, an Output Switch moved by a
+        replacement.
+      - **7 (F40, separate commit `66c58333a`, SHIPPED BEHAVIOUR): the privacy
+        latch silences what every tool takes, in both Mixer workers.**
+        `stage_path_inputs` (`crates/engine/src/lib.rs`) clears each staged
+        source while the latch is on, as well as the final output. Statements:
+        input meters (native) **still read the live microphone** under the
+        latch, as before (UI-27: a capture mute must not hide measured signal
+        flow; `observe_live` reads the source before the clear, and
+        `mix_inputs` skips its own observe so a reading is taken once); the
+        Mixer meter, every tool-internal meter and everything after staging
+        read silence; a Duck keyed on a microphone input meter behaves as
+        before (it still dips on the live level); generators keep their
+        present behaviour (their own sound still flows through tools, the
+        final output is cleared); taps and recordings read the cleared final
+        output, and side-chain keys and raw input branches read the staged,
+        silenced source; a Time Shift now records silence under the latch
+        (tested with a `Back` command after the release). One-source workers
+        already silenced the tool input and never leaked. **Result:** the
+        sound captured under the latch never comes out of any tool in any
+        worker, bit for bit (a run with the live microphone against a run with
+        the microphone silent for the latch window) across all tool kinds and
+        a plugin stand-in, 6 worlds (one-source graph plus a Mixer after,
+        before and beside the tool, shipped and connected) and 5 latches.
+        What a tool still plays that it heard **before** the latch is pinned
+        in `what_every_tool_plays_from_before_the_latch_is_the_recorded_table`
+        and is now the same in every world (plays during the latch / frames
+        after the release): Limiter true/0, Delay false/11,488, Pitch
+        true/1,248, Declick true/0, Denoise false/512, Speech Denoise
+        false/1,277, Spectral Gate false/512, Fun Voice Changer false/512.
+        Meter test: `the_input_meter_keeps_reading_the_microphone_while_the_tools_after_it_hear_silence`
+        (the input meter reads above -60 dB, the Mixer below -100 dB; it fails
+        with -120 dB when `observe_live` is removed). `the_privacy_latch_empties_the_delay_line_both_ways`
+        now expects 0 for 240 frames after the release.
+      - **8: corrections.** Hazard N (above), the order independence, the
+        merge description, the 250 ms refusal, the chain head and the
+        carry text are corrected in place. New findings:
+        - **F41 (open, reviewer's numbers, not re-run by me):**
+          `harmonize_chain_widths` adds +6 dB: stereo plugin, mono Gain,
+          stereo Mixer, stereo Gain, mono plugin plays 0.003 where the right
+          channel is 0.0015. 4c, with F24, F36 and F37.
+        - **F42 (open):** plugin pipeline depth grows and never drains (see
+          "Plugin latency"). Routes with a dry copy beside a plugin that are
+          refused today **stay refused in 4c** until it is fixed.
+        - **F43 (open, accepted):** Fun Voice Changer's dry gap after an edit
+          (see "Live replacement").
+      - **Mutations (each caught, then restored with `git checkout --`).**
+        M1 re-introduce the carry (swap the output chain's lines and the
+        quantum sequence): 15 matrix tests fail (`alignment_runtime` 11, the
+        Output Switch scenario, `silencing_edits` 3); the swap alone was masked
+        by the sequence-mismatch reset, so the sequence is copied too. M2 drop
+        the keys from the watch list (`line_fed_by` to `chain_fed_by`):
+        `a_muted_side_chain_key_empties_the_lines_it_reaches` fails. M3 plan
+        with rewritten flags (an empty set in the `plugin_flags` compile
+        call): 2 of 4 `plugin_flags` tests fail. **Caveat:** that mutates the
+        test's own call, not the control call sites, which no test covers. M4
+        the latch silences the output only (remove the staging clear): every
+        tool kind, every Mixer world and each latch leak (2 to 5 latch cases per
+        kind in each of the four Mixer worlds, Time Shift included); the
+        one-source graph does not. M5 remove `observe_live`: the meter test
+        fails.
+      - **Verification (final tree).** Engine: lib 211 passed (1 ignored),
+        `configuration_matrix` 163 passed (1 ignored), the other engine test
+        binaries pass. Plugin-host: all pass (`pipeline_depth` uses the real
+        worker exe). Control: 607 passed (33 ignored). `cargo fmt --all` and
+        `cargo fmt --manifest-path src-tauri/Cargo.toml` clean under `--check`;
+        clippy `-D warnings` clean for the workspace and for `src-tauri` (with
+        a stub `ui/dist`, removed afterwards); contracts drift: 159 methods,
+        38 node kinds, 20 processors, 25 event categories; `docs.ps1`: 383
+        files, 2,266 local links.
+      - **Timing (release, 2 jobs, below normal priority, Discord open).** One
+        feed line 241 ns per quantum (min 215, max 290). Layer h, 31 sessions,
+        9 alternating rounds: A (shipped) 11,057 ns (min 10,701, max 11,355);
+        B (connected) 13,339 ns (min 12,758, max 13,782); the two as-saved
+        sessions A 11,142 / B 15,049 and A 11,444 / B 13,505. This run is
+        higher than rounds 1 and 2 (B 12,590 and 12,133, A 10,378 and 9,978),
+        including A, whose code did not change, so most of the difference is
+        the machine; the code on this path added the staging branch and the
+        `QuantumMutes` snapshot.
     - **Not done, for the record:** UI vitest, lint and format were not run (this
       worktree has no `ui/node_modules`; only a fixture number in
       `processorCatalog.test.ts` changed); a release-build plugin worker and a
-      real plugin were not measured; the in-flight depth cap is a proposal; a
-      bypassed chain head keeps alignment 128 frames short; no live pump, no
-      app launch.
+      real plugin were not measured; the in-flight depth cap is a proposal
+      (F42); alignment of a plugin chain with a bypassed head is reasoned from
+      the code and tested with one stub bridge only; no `ControlPlane::dispatch`
+      test for the plugin flags at the control call sites; a residual
+      over-merge inside a conflict's scope; the `muted-tail` cause is not
+      bound by an energy rule; item 5 (P1) is for 4c; no live pump, no app
+      launch, no run of the owner's saved routes.
 - **4c. Switch over, and fix the preparation steps:** widths
   (`harmonize_chain_widths`: F24, F36, F37), unfed nodes (F21, F34), dangling
   tools stay (a Meter reads, a Duck may listen), an unfinished path is skipped
@@ -1059,4 +1275,4 @@ or the owner.
 
 WP4 (engine) before WP3, because WP3's shared rule depends on what the engine accepts after WP4. WP4 should start from the F33 root cause (`crates/engine/src/lib.rs` ~8118–8150, a non-input kind taken for a capture input; the open failures above are its other faces), F36 and F37 (`harmonize_chain_widths` ~8541–8561), F23 (`compile_direct_entry`, `lib.rs` ~8258, `[edge] if !generator`), the F24 family (mono Mixer and switches keeping left and right, mono Output Switch failing at run time, F32 and F34), F22 (latency compensation) and the rest of the gap table; each fix deletes its entry, and the layer g arrival check wakes up when F2 closes. Name the open failures first if a random seed is to return to the nightly. The WP2 fixture is `ui/src/configurationMatrix.fixture.json` (57 named cases, both compilers' answers). WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; F29 is fixed. Decisions Q1–Q5 are recorded under WP2. Opening a pull request needs separate approval.
 
-**WP4 stages 4a and 4b (with review round 1 fixes A to N) are done locally (not pushed).** Next: 4c (4b is in the connected compiler only: the shipped dispatch does not align until it moves). 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.
+**WP4 stages 4a and 4b (with review round 1 fixes A to N and review round 3, items 1 to 8) are done locally (not pushed).** Next: 4c (4b is in the connected compiler only: the shipped dispatch does not align until it moves). 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Also decide in 4c: routes needing more than 250 ms of compensation (refused by the connected compiler since 4b), the off or bypassed Output Switch delay (item 5, with Q1), the all-0.5 composed matrix of hazard N, F41 and F42 (routes with a dry copy beside a plugin stay refused until the pipeline depth is fixed). Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.
