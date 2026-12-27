@@ -2795,6 +2795,7 @@ fn tool_preset_schema() -> Value {
 fn setup_finding_codes() -> Vec<&'static str> {
     let mut codes = vec![
         "outputFormat",
+        "inputFormat",
         "surroundDevice",
         "deviceMissing",
         "crossSessionLoop",

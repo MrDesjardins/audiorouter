@@ -26,6 +26,7 @@ pub(crate) struct DeviceFacts {
     pub sample_rate_hz: u32,
     pub channels: u16,
     pub is_float32: bool,
+    pub bits_per_sample: u16,
     pub channel_mask: u32,
     /// The virtual cable the device belongs to (both ends share it).
     pub cable_key: Option<String>,
@@ -221,7 +222,14 @@ fn check_session_devices(
         };
         let Some(endpoint_id) = node.parameters.get("endpointId").and_then(Value::as_str) else {
             // A loopback that follows a Windows default role has no fixed
-            // device; an unchosen device is already shown on the node.
+            // device. An input or output with none chosen is refused at Play
+            // ("choose the device for ... in its Properties").
+            if matches!(usage, DeviceUse::Input | DeviceUse::Output) {
+                findings.push(refusal_finding(
+                    session,
+                    &crate::refusals::device_not_chosen(session, &node.id),
+                ));
+            }
             continue;
         };
         let surround = node_spatial_options(node).is_some();
@@ -321,7 +329,49 @@ fn check_session_devices(
                     ),
                 ));
             }
-            DeviceUse::Input if surround => {
+            DeviceUse::Input if !surround => {
+                // The same check Play makes (`capture_format_problem`): a
+                // mono or stereo node reads a mono or stereo float device.
+                let node_channels = node
+                    .ports
+                    .iter()
+                    .find(|port| port.direction == PortDirection::Output)
+                    .map_or(2, |port| usize::from(port.channels));
+                let channels = match (device.channels, node_channels) {
+                    (1, 2) | (2, 1) => usize::from(device.channels),
+                    _ => node_channels,
+                };
+                let endpoint = audiorouter_windows_audio::EndpointInfo {
+                    id: device.id.clone(),
+                    direction: audiorouter_windows_audio::EndpointDirection::Capture,
+                    default_period_100ns: 0,
+                    minimum_period_100ns: 0,
+                    sample_rate_hz: device.sample_rate_hz,
+                    channels: device.channels,
+                    bits_per_sample: device.bits_per_sample,
+                    format_tag: if device.is_float32 { 3 } else { 1 },
+                    channel_mask: device.channel_mask,
+                    subformat_guid: String::new(),
+                };
+                if let Some(problem) =
+                    crate::native_paths::capture_format_problem(&endpoint, channels)
+                {
+                    findings.push(finding(
+                        "inputFormat",
+                        Severity::Problem,
+                        Some(device),
+                        format!(
+                            "\"{}\" cannot use {}: {problem}. Play is refused.",
+                            node.name, device.name
+                        ),
+                        format!(
+                            "Choose another input for \"{}\", or change {} in Windows Sound settings (Properties, Advanced).",
+                            node.name, device.name
+                        ),
+                    ));
+                }
+            }
+            DeviceUse::Input => {
                 if let Some(refusal) = surround_capture_refusal(
                     device.is_float32,
                     device.channels,
@@ -639,7 +689,16 @@ impl ControlPlane {
         // be judged (every bound device would look missing): say so instead
         // of failing the whole check.
         #[cfg(windows)]
-        let devices = self.while_servicing_audio(|| setup_devices().ok());
+        let devices = {
+            #[cfg(test)]
+            let fake = self.fake_devices.as_ref().map(|fake| fake.facts());
+            #[cfg(not(test))]
+            let fake: Option<Vec<DeviceFacts>> = None;
+            match fake {
+                Some(facts) => Some(facts),
+                None => self.while_servicing_audio(|| setup_devices().ok()),
+            }
+        };
         #[cfg(not(windows))]
         let devices: Option<Vec<DeviceFacts>> = None;
         let sessions = by_id
@@ -702,6 +761,7 @@ fn setup_devices() -> Result<Vec<DeviceFacts>, ControlError> {
                 sample_rate_hz: endpoint.sample_rate_hz,
                 channels: endpoint.channels,
                 is_float32: endpoint.is_ieee_float32(),
+                bits_per_sample: endpoint.bits_per_sample,
                 channel_mask: endpoint.channel_mask,
                 cable_key: info.and_then(|info| {
                     audiorouter_windows_audio::known_virtual_cable_key(
@@ -735,6 +795,7 @@ fn setup_devices() -> Result<Vec<DeviceFacts>, ControlError> {
                         sample_rate_hz: 0,
                         channels: 0,
                         is_float32: false,
+                        bits_per_sample: 0,
                         channel_mask: 0,
                         cable_key: None,
                     }

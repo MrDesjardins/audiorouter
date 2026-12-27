@@ -879,15 +879,26 @@ impl ControlPlane {
             };
             bindings.insert(node.id.clone(), binding);
         }
-        self.native_multi_input_device_channels = mono_nodes;
-        let prepared = self.prepare_native_path_worker(
+        // The widening belongs to the route that is prepared. A refused
+        // prepare (another route already plays) must not replace the playing
+        // route's own list: its next live edit would compile for the wrong
+        // device width.
+        let playing_channels =
+            std::mem::replace(&mut self.native_multi_input_device_channels, mono_nodes);
+        let prepared = match self.prepare_native_path_worker(
             session_id.clone(),
             generation,
             MultiInputBindings::ByNode(&bindings),
             0,
             3,
             100,
-        )?;
+        ) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                self.native_multi_input_device_channels = playing_channels;
+                return Err(error);
+            }
+        };
         let (branch_node_ids, path_count) = {
             let worker = self
                 .native_multi_input_worker
