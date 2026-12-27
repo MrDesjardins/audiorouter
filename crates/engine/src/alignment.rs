@@ -464,8 +464,17 @@ fn conflict_scope(session: &Session, at: &EntityId, sources: &[String]) -> HashS
     upstream.intersection(&downstream).cloned().collect()
 }
 
+/// Where a source arrives by two ways that do not cross the same Plugin cards.
+pub(crate) struct DryBesidePlugin {
+    /// The Mixer or Input Switch where the two copies meet.
+    pub convergence: EntityId,
+    /// The Plugin cards crossed by one copy and not by the other.
+    pub plugins: Vec<EntityId>,
+}
+
 /// The Mixer or Input Switch where one source arrives by two ways that do not
-/// cross the same Plugin cards, if there is one: a dry copy beside a plugin
+/// cross the same Plugin cards, with those cards, if there is one: a dry copy
+/// beside a plugin
 /// (F42, WP4 stage 4c). Such a route is refused until the plugin worker's
 /// pipeline depth is bounded: the figure the plan uses for the plugin cannot
 /// follow a depth that moves, so the dry copy would drift out of step.
@@ -474,7 +483,7 @@ fn conflict_scope(session: &Session, at: &EntityId, sources: &[String]) -> HashS
 /// so an edit of a flag cannot turn a playing route into a refused one. A
 /// Plugin counts whether it is on, off or bypassed: its worker keeps the
 /// pipeline either way.
-pub(crate) fn dry_copy_beside_plugin(session: &Session) -> Option<EntityId> {
+pub(crate) fn dry_copy_beside_plugin(session: &Session) -> Option<DryBesidePlugin> {
     // For each node: every source that reaches it, with the Plugin cards that
     // sound crosses on the way (over every connection that reaches it).
     type Carried = BTreeMap<String, BTreeSet<String>>;
@@ -511,7 +520,15 @@ pub(crate) fn dry_copy_beside_plugin(session: &Session) -> Option<EntityId> {
         for edge in &feeds {
             for (source, plugins) in &carried[&edge.source_node] {
                 match merged.get(source) {
-                    Some(seen) if seen != plugins => return Some(node.id.clone()),
+                    Some(seen) if seen != plugins => {
+                        return Some(DryBesidePlugin {
+                            convergence: node.id.clone(),
+                            plugins: seen
+                                .symmetric_difference(plugins)
+                                .map(|id| EntityId::new(id.as_str()))
+                                .collect(),
+                        });
+                    }
                     Some(_) => {}
                     None => {
                         merged.insert(source.clone(), plugins.clone());

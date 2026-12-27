@@ -5,11 +5,12 @@
 //!
 //! * the compiler plays the session  =>  no specific refusal reason (a reason
 //!   that blames a session that plays would be a false alarm in Setup check);
-//! * the compiler refuses the session  =>  a specific reason, or the session
-//!   is on [`FALLBACK_ONLY`], the gap entries whose refusal only the generic
-//!   `unsupportedRoute` text explains today. An entry that gains a specific
-//!   reason, or stops being refused (WP4c), fails the test until it leaves the
-//!   list, so the list can only shrink.
+//! * the compiler refuses the session  =>  a specific reason. The generic
+//!   `unsupportedRoute` text may never be all there is, for any generated graph
+//!   or gap entry (the list of exceptions that used to sit here is empty and
+//!   gone);
+//! * the compiler leaves a path out  =>  a `skippedPath` note names it, and no
+//!   note exists when no path is left out.
 use std::collections::{BTreeMap, BTreeSet};
 
 use audiorouter_domain::{NodeKind, Session};
@@ -20,17 +21,16 @@ use audiorouter_engine::{compile_native_paths_with_plugins_and_audio, RuntimeGen
 
 use crate::graph::{connect, find_mut, new_session, node};
 use crate::harness::{bindings, drive_all, fresh};
-use crate::judge::matching_entries;
-
-/// Gap entries (`gaps.rs`) that the compiler refuses with only the generic
-/// text. Empty since WP4c made F2 to F10 play: a new refusal needs a reason.
-pub const FALLBACK_ONLY: &[&str] = &[];
 
 /// What the compiler and the diagnosis say about one session.
 pub struct Verdict {
     pub refused: bool,
     pub reasons: Vec<RefusalReason>,
     pub compile_error: Option<audiorouter_engine::GraphCompileError>,
+    /// The cards the compiler left out (`skipped_nodes`), when it played.
+    pub skipped: Vec<audiorouter_domain::EntityId>,
+    /// `skipped_path_notes` for them, as Play gives them.
+    pub play_notes: Vec<RefusalReason>,
 }
 
 /// Compiles `session` as the product does and diagnoses it with the facts the
@@ -53,15 +53,22 @@ pub fn verdict(session: &Session) -> Verdict {
         &media,
     );
     match result {
-        Ok(_) => Verdict {
+        Ok(set) => Verdict {
             refused: false,
             reasons,
             compile_error: None,
+            skipped: set.skipped_nodes().to_vec(),
+            play_notes: audiorouter_engine::refusal_reason::skipped_path_notes(
+                &session,
+                set.skipped_nodes(),
+            ),
         },
         Err(error) => Verdict {
             refused: true,
             reasons,
             compile_error: Some(error),
+            skipped: Vec::new(),
+            play_notes: Vec::new(),
         },
     }
 }
@@ -77,11 +84,10 @@ fn refusing(reasons: &[RefusalReason]) -> Vec<&RefusalReason> {
 pub struct Tally {
     pub played: usize,
     pub explained: usize,
-    pub fallback_only: usize,
+    /// Sessions that play with a path left out and noted.
+    pub noted: usize,
     /// Codes seen, with how many sessions gave each.
     pub codes: BTreeMap<&'static str, usize>,
-    /// Gap entries of sessions only the fallback explains.
-    pub fallback_entries: BTreeSet<&'static str>,
     pub failures: Vec<String>,
 }
 
@@ -92,6 +98,11 @@ impl Tally {
         for reason in &reasons {
             *self.codes.entry(reason.code.as_str()).or_default() += 1;
         }
+        let notes: Vec<&RefusalReason> = seen
+            .reasons
+            .iter()
+            .filter(|reason| reason.severity() == RefusalSeverity::Note)
+            .collect();
         if !seen.refused {
             self.played += 1;
             if !reasons.is_empty() {
@@ -101,24 +112,54 @@ impl Tally {
                     crate::graph::describe(session)
                 ));
             }
+            // A note exists exactly when the compiler left a path out, and
+            // names cards of that path; Play gives the same notes.
+            let noted_ids: BTreeSet<&str> = notes
+                .iter()
+                .flat_map(|note| note.node_ids.iter().map(|id| id.as_str()))
+                .collect();
+            let skipped: BTreeSet<&str> = seen.skipped.iter().map(|id| id.as_str()).collect();
+            let play_ids: BTreeSet<&str> = seen
+                .play_notes
+                .iter()
+                .flat_map(|note| note.node_ids.iter().map(|id| id.as_str()))
+                .collect();
+            // A path whose input is off says nothing: it is left out, silently.
+            let live_left_out = session.nodes.iter().any(|node| {
+                skipped.contains(node.id.as_str())
+                    && audiorouter_engine::is_audio_source(node.kind)
+                    && node.enabled
+                    && !node.bypass
+            });
+            if live_left_out == notes.is_empty()
+                || !noted_ids.is_subset(&skipped)
+                || noted_ids != play_ids
+            {
+                self.failures.push(format!(
+                    "notes {noted_ids:?} do not match the left-out cards {skipped:?} (Play: {play_ids:?})\n{}",
+                    crate::graph::describe(session)
+                ));
+            }
+            if !notes.is_empty() {
+                self.noted += 1;
+            }
             return;
         }
-        if !reasons.is_empty() {
-            self.explained += 1;
-            return;
-        }
-        self.fallback_only += 1;
-        let entries = matching_entries(session);
-        if entries.is_empty() {
+        if !notes.is_empty() {
             self.failures.push(format!(
-                "refused with no specific reason and no gap entry ({:?})\n{}",
-                seen.compile_error,
+                "a refused session carries a note\n{}",
                 crate::graph::describe(session)
             ));
         }
-        for entry in entries {
-            self.fallback_entries.insert(entry);
+        if reasons.is_empty() {
+            self.failures.push(format!(
+                "refused with no specific reason ({:?})\n{}",
+                seen.compile_error,
+                crate::graph::describe(session)
+            ));
+            return;
         }
+        self.explained += 1;
     }
 }
 
@@ -135,20 +176,14 @@ fn check(tally: &Tally) {
         tally.failures.len(),
         tally.failures[0]
     );
-    for entry in &tally.fallback_entries {
-        assert!(
-            FALLBACK_ONLY.contains(entry),
-            "{entry} is refused with no specific reason but is not on FALLBACK_ONLY"
-        );
-    }
 }
 
 #[test]
 fn reasons_agree_with_the_compiler_on_random_graphs() {
     let tally = run(|each| crate::layer_b::for_each_graph(each));
     println!(
-        "layer k, random: played {}, explained {}, fallback only {}, codes {:?}, entries {:?}",
-        tally.played, tally.explained, tally.fallback_only, tally.codes, tally.fallback_entries
+        "layer k, random: played {} (noted {}), explained {}, codes {:?}",
+        tally.played, tally.noted, tally.explained, tally.codes
     );
     check(&tally);
 }
@@ -161,8 +196,8 @@ fn reasons_agree_with_the_compiler_on_the_covering_arrays() {
         }
     });
     println!(
-        "layer k, arrays: played {}, explained {}, fallback only {}, codes {:?}, entries {:?}",
-        tally.played, tally.explained, tally.fallback_only, tally.codes, tally.fallback_entries
+        "layer k, arrays: played {} (noted {}), explained {}, codes {:?}",
+        tally.played, tally.noted, tally.explained, tally.codes
     );
     check(&tally);
 }
@@ -195,32 +230,14 @@ fn reasons_agree_with_the_compiler_on_the_limits() {
 }
 
 #[test]
-fn the_fallback_list_has_no_stale_entries() {
-    // Each listed entry's own example must still be refused with only the
-    // generic text. F6 is the exception: its example is the explained
-    // unfinished path (see the note on the list).
+fn no_gap_entry_is_refused_with_only_the_generic_text() {
     for entry in crate::gaps::ENTRIES {
-        let listed = FALLBACK_ONLY.contains(&entry.id);
         let session = (entry.example)();
         let seen = verdict(&session);
-        let explained = !refusing(&seen.reasons).is_empty();
-        if entry.id == "F6" {
+        if seen.refused {
             assert!(
-                explained,
-                "F6's example should be an explained unfinished path"
-            );
-            continue;
-        }
-        if listed {
-            assert!(
-                seen.refused && !explained,
-                "{} is explained or plays now: remove it from FALLBACK_ONLY",
-                entry.id
-            );
-        } else if seen.refused {
-            assert!(
-                explained,
-                "{} is refused with only the generic text: add it to FALLBACK_ONLY or give it a reason",
+                !refusing(&seen.reasons).is_empty(),
+                "{} is refused with only the generic text: give it a reason",
                 entry.id
             );
         }
@@ -279,7 +296,7 @@ fn an_input_with_no_output_says_so_and_names_the_card() {
 }
 
 #[test]
-fn an_unfinished_path_beside_a_complete_one_is_named() {
+fn an_unfinished_path_beside_a_complete_one_is_a_note_not_a_refusal() {
     let mut session = new_session(vec![
         node("a", NodeKind::PhysicalInput, 2),
         node("o", NodeKind::PhysicalOutput, 2),
@@ -289,9 +306,90 @@ fn an_unfinished_path_beside_a_complete_one_is_named() {
     find_mut(&mut session, "m").name = "Side mix".into();
     connect(&mut session, "a", "o");
     connect(&mut session, "b", "m");
+    let seen = verdict(&session);
+    assert!(!seen.refused, "the rest of the session plays");
+    assert!(refusing(&seen.reasons).is_empty(), "{:?}", seen.reasons);
+    let [note] = seen.reasons.as_slice() else {
+        panic!("one note, got {:?}", seen.reasons);
+    };
+    assert_eq!(note.code, RefusalCode::SkippedPath);
+    assert_eq!(note.severity(), RefusalSeverity::Note);
+    assert_eq!(note.node_ids[0].as_str(), "m");
+    assert!(note.message.contains("Side mix"), "{}", note.message);
+    assert!(note.message.contains("left out"), "{}", note.message);
+    assert!(note.fix.contains("output"), "{}", note.fix);
+    // Play gives the same note from what the compiler left out.
+    assert_eq!(seen.play_notes.len(), 1);
+    assert_eq!(seen.play_notes[0].node_ids, note.node_ids);
+    assert_eq!(seen.play_notes[0].message, note.message);
+    let skipped: Vec<_> = seen.skipped.iter().map(|id| id.as_str()).collect();
+    assert_eq!(skipped, ["b", "m"]);
+}
+
+#[test]
+fn a_session_with_nothing_left_out_has_no_note() {
+    let mut session = new_session(vec![
+        node("a", NodeKind::PhysicalInput, 2),
+        node("o", NodeKind::PhysicalOutput, 2),
+    ]);
+    connect(&mut session, "a", "o");
+    let seen = verdict(&session);
+    assert!(!seen.refused && seen.reasons.is_empty() && seen.skipped.is_empty());
+    assert!(audiorouter_engine::refusal_reason::skipped_path_notes(&session, &[]).is_empty());
+}
+
+#[test]
+fn when_every_path_is_unfinished_the_end_card_is_named_even_with_an_output_card_beside() {
+    // Mic to Gain, and an Output card that nothing is connected to. The Output
+    // is a receiver, but no path reaches it.
+    let mut session = new_session(vec![
+        node("s", NodeKind::PhysicalInput, 2),
+        node("g", NodeKind::Gain, 2),
+        node("o", NodeKind::PhysicalOutput, 2),
+    ]);
+    find_mut(&mut session, "g").name = "Gain".into();
+    connect(&mut session, "s", "g");
     let reason = only(&session, RefusalCode::UnfinishedPath);
-    assert_eq!(reason.node_ids[0].as_str(), "m");
-    assert!(reason.message.contains("Side mix"), "{}", reason.message);
+    assert_eq!(reason.node_ids.len(), 1);
+    assert_eq!(reason.node_ids[0].as_str(), "g");
+    assert!(reason.message.contains("\"Gain\""), "{}", reason.message);
+    assert!(reason.fix.contains("output"), "{}", reason.fix);
+    // Two such paths: plural verbs.
+    let mut two = new_session(vec![
+        node("s", NodeKind::PhysicalInput, 2),
+        node("g", NodeKind::Gain, 2),
+        node("t", NodeKind::PhysicalInput, 2),
+        node("h", NodeKind::Gain, 2),
+        node("o", NodeKind::PhysicalOutput, 2),
+    ]);
+    connect(&mut two, "s", "g");
+    connect(&mut two, "t", "h");
+    let reason = only(&two, RefusalCode::UnfinishedPath);
+    assert_eq!(reason.node_ids.len(), 2);
+    assert!(
+        reason.message.contains(" lead nowhere"),
+        "{}",
+        reason.message
+    );
+    assert!(reason.fix.contains("them"), "{}", reason.fix);
+}
+
+#[test]
+fn several_cards_that_lead_nowhere_get_plural_verbs() {
+    let mut session = new_session(vec![
+        node("s", NodeKind::PhysicalInput, 2),
+        node("g", NodeKind::Gain, 2),
+        node("h", NodeKind::Gain, 2),
+    ]);
+    connect(&mut session, "s", "g");
+    connect(&mut session, "s", "h");
+    let reason = only(&session, RefusalCode::NoOutput);
+    assert_eq!(reason.node_ids.len(), 2);
+    assert!(
+        reason.message.contains(" have nowhere to play"),
+        "{}",
+        reason.message
+    );
 }
 
 #[test]
@@ -327,6 +425,12 @@ fn each_limit_names_the_card_the_limit_and_the_count() {
         RefusalCode::TooManyTools,
         16,
         17,
+    );
+    probe(
+        crate::layer_e::chain_before_mixer(18),
+        RefusalCode::TooManyTools,
+        16,
+        18,
     );
 }
 
@@ -396,6 +500,11 @@ fn plugin_beside_dry() -> Session {
 }
 
 fn verdict_with_latency(session: &Session, frames: u32) -> Verdict {
+    verdict_with_latency_in(session, frames, true)
+}
+
+/// `product` compiles as the product does; without it, with no F42 rule.
+fn verdict_with_latency_in(session: &Session, frames: u32, product: bool) -> Verdict {
     let session = fresh(session);
     let workers: crate::harness::Workers = [(
         audiorouter_domain::EntityId::new("p"),
@@ -412,29 +521,68 @@ fn verdict_with_latency(session: &Session, frames: u32) -> Verdict {
         audio_media: Some(&media),
     };
     let reasons = diagnose(&session, RefusalTarget::NativePaths, &facts);
-    let refused = compile_native_paths_with_plugins_and_audio(
-        &session,
-        RuntimeGeneration::new(1),
-        &workers,
-        &media,
-    )
-    .is_err();
+    let refused = if product {
+        compile_native_paths_with_plugins_and_audio(
+            &session,
+            RuntimeGeneration::new(1),
+            &workers,
+            &media,
+        )
+        .is_err()
+    } else {
+        audiorouter_engine::compile_native_paths_always_connected_for_differential_tests(
+            &session,
+            RuntimeGeneration::new(1),
+            &workers,
+            &media,
+        )
+        .is_err()
+    };
     Verdict {
         refused,
         reasons,
         compile_error: None,
+        skipped: Vec::new(),
+        play_notes: Vec::new(),
     }
 }
 
 #[test]
+fn a_plugin_beside_its_dry_copy_names_the_plugin_and_the_mixer() {
+    let mut session = plugin_beside_dry();
+    find_mut(&mut session, "p").name = "Reverb".into();
+    find_mut(&mut session, "m1").name = "Blend".into();
+    let reason = only(&session, RefusalCode::DryBesidePlugin);
+    let ids: Vec<_> = reason.node_ids.iter().map(|id| id.as_str()).collect();
+    assert_eq!(ids, ["m1", "p"]);
+    assert!(reason.message.contains("\"Blend\""), "{}", reason.message);
+    assert!(reason.message.contains("\"Reverb\""), "{}", reason.message);
+    assert!(reason.fix.contains("only one"), "{}", reason.fix);
+    // Whatever the plugin's delay: the rule is about the structure.
+    assert!(verdict_with_latency(&session, 0).refused);
+    assert!(verdict_with_latency(&session, 14_400).refused);
+}
+
+#[test]
 fn a_plugin_that_needs_more_than_250_ms_names_the_mixer_and_the_milliseconds() {
+    // The dry copy beside a plugin is refused on its own (F42), so this needs
+    // the compile that has no such rule, and ignores that one reason.
     let session = plugin_beside_dry();
-    let ok = verdict_with_latency(&session, 480);
-    assert!(!ok.refused && refusing(&ok.reasons).is_empty());
+    let only_alignment = |frames: u32| {
+        let seen = verdict_with_latency_in(&session, frames, false);
+        let reasons: Vec<RefusalReason> = seen
+            .reasons
+            .into_iter()
+            .filter(|reason| reason.code != RefusalCode::DryBesidePlugin)
+            .collect();
+        (seen.refused, reasons)
+    };
+    let (refused, reasons) = only_alignment(480);
+    assert!(!refused && refusing(&reasons).is_empty());
     // 14,400 frames at 48 kHz are 300 ms.
-    let over = verdict_with_latency(&session, 14_400);
-    assert!(over.refused);
-    let reasons = refusing(&over.reasons);
+    let (refused, reasons) = only_alignment(14_400);
+    assert!(refused);
+    let reasons = refusing(&reasons);
     assert_eq!(reasons.len(), 1, "{reasons:?}");
     assert_eq!(reasons[0].code, RefusalCode::LatencyTooLong);
     assert_eq!(reasons[0].node_ids[0].as_str(), "m1");
