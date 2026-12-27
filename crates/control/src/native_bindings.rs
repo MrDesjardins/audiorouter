@@ -356,8 +356,24 @@ impl ControlPlane {
         self.endpoint_monitor = Some(monitor);
         if result.is_ok() {
             self.pending_endpoint_changes.clear();
+            // The refreshed capture device may hand over another packet
+            // size; the route's plugin bridges are lined up by it from the
+            // next start (a bridge of another depth is not reused).
+            self.note_rebound_capture_period(session_id, &capture);
         }
         result
+    }
+
+    /// Record the packet of a capture device a route was just rebound to.
+    pub(crate) fn note_rebound_capture_period(
+        &mut self,
+        session_id: &EntityId,
+        capture: &audiorouter_windows_audio::EndpointInfo,
+    ) {
+        let packet_frames =
+            crate::plugin_depth::packet_frames_from_period_100ns(capture.default_period_100ns)
+                .unwrap_or(crate::plugin_depth::FALLBACK_PACKET_FRAMES);
+        self.set_route_packet_frames(session_id, packet_frames);
     }
 
     #[cfg(windows)]
