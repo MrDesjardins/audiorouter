@@ -4,6 +4,40 @@
 use super::*;
 use audiorouter_domain::{EntityId, NodeKind, PortDirection, Session};
 
+/// The matrix a connection carries into a tool.
+///
+/// The one the editor writes by itself that is not the identity at equal
+/// width is the all-0.5 one: removing a mono Mixer between two stereo
+/// nodes composes `[.5 .5]` and `[1 1]` into it (`removeSinglePathDraftMixer`).
+/// The single-path compiler applied a matrix only on the connection from a
+/// source into the first tool; behind a tool, a Mixer or a switch it ignored
+/// it, so a saved route with this matrix there has always played stereo, and
+/// a route written by hand cannot be told from it. It stays the identity
+/// there so such a route sounds as it did (Q6); on the connection from a
+/// source it folds to mono as it always did. A narrowing or widening matrix
+/// (the editor's mono defaults) and every other matrix is applied. A zero
+/// matrix (a disabled node's connection) is applied too, so it stays silent.
+fn tool_entry_matrix(
+    session: &Session,
+    node: &audiorouter_domain::Node,
+    edge: &audiorouter_domain::Edge,
+) -> Vec<f32> {
+    let from_a_source = session
+        .nodes
+        .iter()
+        .find(|upstream| upstream.id == edge.source_node)
+        .is_none_or(|upstream| {
+            !upstream
+                .ports
+                .iter()
+                .any(|port| port.direction == PortDirection::Input)
+        });
+    if is_chain_processor(node.kind) && !from_a_source && edge.matrix == [0.5; 4] {
+        return vec![1.0, 0.0, 0.0, 1.0];
+    }
+    edge.matrix.clone()
+}
+
 /// Whether anything in `session` can receive sound: an output, a virtual
 /// capture sink, a Recorder or a network send. A path without one has no way
 /// to play (F6: left out beside a path that plays, refused alone).
@@ -545,7 +579,7 @@ pub(super) fn compile(
                 })
                 .transpose()?,
             source: source_of(feeds[0]),
-            entry_matrix: feeds[0].matrix.clone(),
+            entry_matrix: tool_entry_matrix(session, node, feeds[0]),
             graph: runtime,
             channels: usize::from(output_channels),
             block: RealtimeDsp::new(
@@ -1803,6 +1837,78 @@ mod tests {
         plugins.extend(plugin_node(&mut session, "p2"));
         let levels = play_small_with(&session, &plugins).unwrap();
         assert!((levels["out"] - 0.5).abs() < 1e-6, "{levels:?}");
+    }
+
+    // Step 5 of 4c (Q6): the all-0.5 matrix that removing a mono Mixer composes
+    // into a connection between two stereo nodes keeps the sound the single-path
+    // compiler gave it: it folds to mono on the connection from a source into
+    // a tool, and plays stereo through behind a tool or a Mixer. Any other
+    // matrix into a tool is applied wherever it is.
+    #[test]
+    fn the_composed_fold_keeps_its_sound_and_other_matrices_apply() {
+        use NodeKind::{Gain, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
+        // (nodes, links, the connection that carries the matrix)
+        type Shape<'a> = (
+            &'a [(&'a str, NodeKind)],
+            &'a [(&'a str, &'a str)],
+            (&'a str, &'a str),
+        );
+        let shapes: [Shape; 3] = [
+            (
+                &[("mic", Mic), ("t1", Gain), ("out", Out)],
+                &[("mic", "t1"), ("t1", "out")],
+                ("mic", "t1"),
+            ),
+            (
+                &[("mic", Mic), ("t1", Gain), ("t2", Gain), ("out", Out)],
+                &[("mic", "t1"), ("t1", "t2"), ("t2", "out")],
+                ("t1", "t2"),
+            ),
+            (
+                &[("mic", Mic), ("mix", Mixer), ("t1", Gain), ("out", Out)],
+                &[("mic", "mix"), ("mix", "t1"), ("t1", "out")],
+                ("mix", "t1"),
+            ),
+        ];
+        for (shape, (nodes, links, (from, to))) in shapes.into_iter().enumerate() {
+            let behind = shape > 0;
+            for (matrix, folded, other) in [
+                ([0.5, 0.5, 0.5, 0.5], [0.6, 0.6], false),
+                ([1.0, 0.0, 1.0, 0.0], [0.8, 0.8], true),
+                ([0.5, 0.5, 0.0, 0.0], [0.6, 0.0], true),
+                ([0.0; 4], [0.0, 0.0], true),
+            ] {
+                let mut session = small(nodes, links, &[]);
+                with_matrix(&mut session, from, to, &matrix);
+                let set = compile_native_paths_choosing(
+                    &session,
+                    RuntimeGeneration::new(5),
+                    &HashMap::new(),
+                    &HashMap::new(),
+                    PathCompiler::Connected,
+                    crate::alignment::DEFAULT_ALIGNMENT_RULE,
+                    &std::collections::HashSet::new(),
+                )
+                .unwrap();
+                let mut input = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                input.channel_mut(0).unwrap().fill(0.8);
+                input.channel_mut(1).unwrap().fill(0.4);
+                let mut scratch = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                let mut output = AudioBlock::new(2, PROCESSING_QUANTUM_FRAMES).unwrap();
+                set.paths()[0]
+                    .process(&[input], &mut scratch, &mut [&mut output])
+                    .unwrap();
+                // The composed fold is the identity behind a tool or a Mixer.
+                let expected = if behind && !other { [0.8, 0.4] } else { folded };
+                for (channel, want) in expected.iter().enumerate() {
+                    assert!(
+                        (output.channel(channel).unwrap()[0] - want).abs() < 1e-6,
+                        "shape {shape} {matrix:?} channel {channel}: {}",
+                        output.channel(channel).unwrap()[0]
+                    );
+                }
+            }
+        }
     }
 
     // F4: a second output taken between two plugins. The run of plugins is

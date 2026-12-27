@@ -257,7 +257,7 @@ fn a_duplicated_or_late_block_is_seen_by_the_stream_not_the_last_quantum() {
 #[test]
 fn the_decision_quirk_and_gap_tables_are_the_documented_size() {
     let decisions: Vec<_> = DECISIONS.iter().map(|(id, _)| *id).collect();
-    assert_eq!(decisions, ["Q1", "Q2", "Q3", "Q4", "Q5"]);
+    assert_eq!(decisions, ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]);
     let quirks: Vec<_> = QUIRKS.iter().map(|(id, _)| *id).collect();
     assert_eq!(quirks, ["W4"]);
     let ids: Vec<_> = ENTRIES.iter().map(|entry| entry.id).collect();

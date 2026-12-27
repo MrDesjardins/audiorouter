@@ -43,6 +43,10 @@ pub const DECISIONS: &[(&str, &str)] = &[
         "Q5",
         "A Mixer declared mono mixes its inputs down by 0.5L + 0.5R (GRAPH-03).",
     ),
+    (
+        "Q6",
+        "The all-0.5 stereo matrix (what removing a mono Mixer composes) on a connection into a tool from anything but a source plays as the identity, as a saved route always did; from a source it folds to mono.",
+    ),
 ];
 
 /// Ways the engine is known to differ from the decisions, each one named and
@@ -369,7 +373,12 @@ impl<'a> Model<'a> {
             .collect();
         for edge in edges {
             let upstream = self.output(edge.source_node.as_str(), &edge.source_port);
-            let mapped = map_through(&upstream, &edge.matrix, width, false);
+            let mapped = map_through(
+                &upstream,
+                &tool_entry_matrix(target, find(self.session, edge.source_node.as_str()), &edge),
+                width,
+                false,
+            );
             // A Mixer scales each connection by its own volume.
             let mapped = if target.kind == NodeKind::Mixer {
                 mapped.scaled(mixer_volume(target, &edge.source_node))
@@ -598,4 +607,19 @@ pub fn evaluate(row: &[Coef], columns: &[Column], values: &[f32]) -> Option<Expe
         }
     }
     Some(expect)
+}
+
+/// The matrix a connection carries into a node. Into a tool behind a tool, a
+/// Mixer or a switch (not from a source), the all-0.5 stereo matrix that
+/// removing a mono Mixer composes (the one non-identity matrix of equal width
+/// the editor writes) stays the identity, so a saved route sounds as it did
+/// (Q6, WP4 4c step 5); every other matrix applies.
+fn tool_entry_matrix(target: &Node, upstream: &Node, edge: &Edge) -> Vec<f32> {
+    if role(target.kind) == Role::Tool
+        && role(upstream.kind) != Role::Source
+        && edge.matrix == [0.5; 4]
+    {
+        return vec![1.0, 0.0, 0.0, 1.0];
+    }
+    edge.matrix.clone()
 }
