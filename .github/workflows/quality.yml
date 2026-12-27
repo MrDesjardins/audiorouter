@@ -285,7 +285,11 @@ jobs:
             @{ Name = 'engine';      Arguments = @('-p', 'audiorouter-engine', '--test', 'bounded_fuzz', '--test', 'configuration_matrix') },
             @{ Name = 'storage';     Arguments = @('-p', 'audiorouter-storage', '--test', 'bounded_fuzz') },
             @{ Name = 'recording';   Arguments = @('-p', 'audiorouter-recording', '--test', 'bounded_fuzz') },
-            @{ Name = 'control';     Arguments = @('-p', 'audiorouter-control', '--lib', 'bounded_fuzz_tests') }
+            @{ Name = 'control';     Arguments = @('-p', 'audiorouter-control', '--lib', 'bounded_fuzz_tests') },
+            # WP6: seeded edit sequences through ControlPlane::dispatch on fake
+            # devices (a failure prints its replay seed; AUDIOROUTER_EDIT_SEQ_SEED
+            # replays one) and the device table.
+            @{ Name = 'edit-sequences'; Arguments = @('-p', 'audiorouter-control', '--lib', '--', 'edit_sequence_tests', 'device_table_tests') }
           )
           # The configuration matrix runs its three fixed seeds, which pass at
           # scale 10. It no longer adds the run date as a fourth seed: a sweep of
