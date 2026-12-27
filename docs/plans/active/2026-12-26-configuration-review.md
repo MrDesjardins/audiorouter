@@ -91,7 +91,7 @@ progress section below and an entry in `crates/engine/tests/configuration_matrix
 | F19 | A Recorder with anything after it is refused, even `mic → Recorder → output` ("record and pass on") | Confirmed |
 | F20 | (Withdrawn: an Output Switch with one side unconnected plays.) | Withdrawn |
 | F21 | A session where every node would be pruned is compiled as written. An unfed Mixer or switch that is on is then refused; an unfed one that is off or bypassed plays silence. An unfed Output Switch with a connection leaving its side b to something that can be heard is refused the same way (to an output that is off it plays). Round 4 removed "an unfed Recorder with two or more branches": it plays (probed with 1 to 3 outputs, on, off, bypassed, mono and stereo); the refusal seed 13 showed was an off tool left dangling beside the Recorder (F5, F27) | Confirmed, narrowed in round 4 |
-| F22 | GRAPH-10 latency compensation is not applied by any compiler (`calculate_latency_compensation` and `FixedDelay` are used only in tests). With the exact judge, 24 of 69 alignment layouts arrive apart (a deliberate Delay is excluded, Q3), for example a Limiter beside a dry input arrives at frames `[240, 0]`. The same holds for a plugin that reports latency (stand-in reports 128 frames: arrivals `[128, 0]`). Pitch also arrives at 896 while it declares 1024 | Confirmed |
+| F22 | GRAPH-10 latency compensation is not applied by any compiler (`calculate_latency_compensation` and `FixedDelay` are used only in tests). With the exact judge, 24 of 69 alignment layouts arrive apart (a deliberate Delay is excluded, Q3), for example a Limiter beside a dry input arrives at frames `[240, 0]`. The same holds for a plugin that reports latency (stand-in reports 128 frames: arrivals `[128, 0]`). Pitch also arrives at 896 while it declares 1024 | Fixed in the connected compiler by WP4 4b (shared-source rule, open question to the owner); the shipped single-path compiler still does not align until 4c |
 | F23 | A generated sound (Test Signal, file, Soundboard, instrument) with a single connection straight into a tool narrower than itself (a mono Plugin card, or a mono Gain), with no Mixer first: refused. A second live connection beside the generator, or a Mixer first, plays (a second connection that only goes to something off is left out first, so the generator still has one; when every branch is dead, or the session is kept as written, it counts); only the first tool after the generator matters. Root cause: `compile_direct_entry`, `crates/engine/src/lib.rs` ~8258, the arm `[edge] if !generator` gives a generator with one connection no first processor | Confirmed (corrected in round 3) |
 | F24 | A mono tool, or a mono Mixer, next to a wider node keeps left and right in some shapes instead of mixing down (decided Q5: 0.5L + 0.5R). **User-reachable**: the round-1 note "API only" was wrong, because `insertDraftMixer`, `insertDraftProcessor` and `insertDraftPluginProcessor` copy the source's port width. The same holds for a mono Input Switch before a stereo tool (`mic(2) → Input Switch(1).a → Gain(2) → out` keeps L and R; pinned in layer f), and a mono Output Switch in front of a stereo output fails while processing when nothing feeds it (F34). Pinned: stereo mic → Gain(mono) → Gain → out keeps L ≠ R; stereo mic → Mixer(mono) → Gain → out too | Confirmed |
 | F25 | The single-chain compiler plays an input to an output that no enabled connection reaches (decided: no sound) | Confirmed, pinned in layer f |
@@ -399,7 +399,7 @@ the shard layers run in parallel; the straight chains are sharded 4 ways.
 | d (control) | Every setting of 21 tools: `*Enabled` switches on first, "maximum" means true or last choice, pairs of the first 6 settings at min and max, monotone settings (Gain, Volume, Compressor makeup, Bass & Treble) | 1,090 runs, finite and ≤ 64 |
 | e | Limits at N and N+1 (Mixer inputs 8/9, outputs 8/9, routes 8/9, tools before a Mixer 16/17, nodes 64/65, edges 128/129, delay) | all N play, all N+1 refused (unnamed, F12) |
 | f | Widths, matrices, `channelMode`, disabled connections, mono tools and Mixers, F24 (including the Input Switch form), F25, F29 pins | 119 graphs (`LAYER_F_GRAPHS`) |
-| g | Exact **uncompensated** arrivals from a deterministic 128-frame noise burst, tolerance 0, Pitch by broadband cross-correlation, FIR with a real impulse response, declared against real latency | 69 layouts pinned in `layer_g_pins.txt`; 24 arrive apart (F22; Delay excluded, Q3); Q4 holds; one declared difference (Pitch arrives at 896, declares 1024) |
+| g | Exact **uncompensated** arrivals from a deterministic 128-frame noise burst, tolerance 0, Pitch by broadband cross-correlation, FIR with a real impulse response, declared against real latency | 69 layouts pinned in `layer_g_pins.txt`; 24 arrive apart (F22; Delay excluded, Q3); Q4 holds; one declared difference (Pitch arrives at 896, declares 1024), fixed in 4b: the declared figure is now 896 and the test compares the figure alignment uses with the measured arrival for every tool |
 | effects | Every tool held to a stated effect (Gain −6 dB, Volume 25 %, Mute, Compressor makeup, Gate, Limiter, Bass & Treble, Parametric EQ, Plugin, Graphic EQ, Dehum); the rest named | 11 held, 11 named (`EFFECT_HELD`, `EFFECT_NAMED`) |
 | time | Duplicated, dropped, reordered or late blocks, in 15 layouts on both compilers, among them a Recorder that passes audio on before connected Mixers (mono and stereo) and a Recorder before a Mixer; the refused Recorder and Output Switch shapes are pinned as refusals (`the_timing_of_the_refused_recorder_and_switch_shapes_is_pinned_as_refused`) | 19 compiler runs, 1,080 blocks |
 | effects (off/bypass) | Every tool with a stated effect, set to it, then off, bypassed and both, in the single-chain, one-Mixer and connected-Mixer compilers, must equal the route without the tool (Q1–Q4) | 99 runs (`OFF_BYPASS_RUNS`) |
@@ -672,10 +672,141 @@ The WP3 fixture is regenerated with
   carries it; no test compares it), plugin side-chain keys other than the
   Duck, the real devices and the running app, the oracle's verdict on the
   Output Switch entry, and the residue of the 190 unchecked sessions.
-- **4b. Alignment (F22) before F2 opens.** A preallocated delay on each
-  convergence feed, from real latencies (Pitch 896), without a deliberate
-  Delay (Q3) and without off or bypassed tools (Q4). A live edit must not
-  empty the delay and drop the dry path.
+- **4b. Alignment (F22) before F2 opens — done locally (2026-12-26, not
+  pushed).** Planned in `crates/engine/src/alignment.rs`, run by
+  `crates/engine/src/feed_delay.rs`, wired in `connected_mixers::compile` and
+  `prepare_output_chains`. Dispatch is unchanged (4c): the shipped compiler
+  `compile_path_graph` still does not align, so F2 and F3 stay refused there;
+  the connected compiler (which the product already uses for two or more
+  Mixers or switches, or a plugin side-chain) now does.
+  - **Open question for the owner (provisional rule in force).** GRAPH-10 read
+    literally aligns *every* feed of a Mixer. That would delay a game by the
+    latency of an unrelated voice chain on routes that play today, so the
+    product aligns only feeds that carry the **same source** (transitively; an
+    Input Switch always aligns its two feeds so its output has one latency and
+    the crossfade is clean). The choice is one predicate, `feeds_pair_up`, and
+    one constant, `DEFAULT_ALIGNMENT_RULE` (`SharedSource`); the literal rule is
+    `AlignmentRule::EveryFeed` and is a one-line change. Both are tested: sample
+    by sample in `alignment_runtime.rs`, and the literal arrivals of all 69
+    layouts are pinned in `layer_g_literal_pins.txt` (each differs from
+    `layer_g_pins.txt` only where sources meet in a Mixer; a deliberate Delay's
+    10 ms stays on top, e.g. Delay beside a Limiter arrives `[720, 240]`).
+  - **Design.** Each node carries an arrival per source (`BTreeMap<source id,
+    frames>`). At a Mixer or Input Switch, feeds that share a source are tied by
+    difference constraints (`delay[j] − delay[i] = arrival_i − arrival_j` for
+    each shared source), solved by search, normalised so the earliest feed in a
+    tied group waits 0. Feeds that share nothing get no delay. When one delay
+    per feed cannot satisfy two sources that are early on one feed and late on
+    the other (**the one unsolved shape, solved by a fallback**), the Mixers
+    upstream of that convergence, and the convergence itself, are aligned
+    literally (every feed together), which makes each of their outputs a single
+    arrival; this is deterministic (all upstream convergences at once) and
+    pinned by `two_sources_with_opposite_offsets_are_solved_by_aligning_the_mixers_before`.
+    If even that cannot be solved the route is refused (`UnsupportedPath`,
+    "the inputs of <name> cannot be lined up"); nothing the matrix plays reaches
+    it. More than 250 ms (12,000 frames) is refused with `UnsupportedPath`
+    ("<Mixer name> would need N ms of delay to line up its inputs; the most is
+    250 ms"), tested at 12,000 (plays) and 12,001 (refused) through a plugin
+    that reports its latency. WP5 words it for people.
+  - **Real latency.** `alignment_latency_samples` (exhaustive `match`, no `_`
+    arm) is the number alignment uses: the domain's figure for Limiter (follows
+    `lookaheadMs`), Pitch, Declick, Denoise, Speech Denoise, Spectral Gate, Fun
+    Voice Changer; FIR Filter only with its impulse response loaded (0 without
+    one: the compiler pushes a unity gain); a plugin's latency as its worker
+    reports at compile time; 0 for a deliberate Delay and Time Shift (Q3, the
+    domain figure for a Delay includes `delayMs` and stays that for route
+    inspection) and for any off or bypassed tool (Q4). Layer g
+    `alignment_uses_the_real_arrival_of_every_tool` measures every tool alone
+    and compares; `alignment_follows_the_settings_that_move_a_latency` sweeps
+    Pitch (neutral exact; within 128 frames off neutral) and Limiter
+    `lookaheadMs` 0 to 10 ms in fractions, all equal to the arrival.
+  - **Pitch.** It arrived at 896 while the domain declared 1,024: the real
+    latency is the vocoder's window less one hop (`IN_LAST_HOP = 1024 − 128`,
+    `crates/dsp/src/pitch_shift.rs`). Fixed at the owner of the number:
+    `StreamingPitchShifter::LATENCY_FRAMES` (new, dsp) and
+    `PITCH_LATENCY_SAMPLES = 896` (domain; a test holds them equal). The domain
+    value feeds route inspection (`latency_samples_with`), the catalog
+    (`node_registry`) and the UI through `latencySamples`, so they now show 896
+    and one domain test changed (`896 + 480`). With a shift the real arrival
+    moves a little (855 at +7 st, 793 at −12 st, 869 at +12 st, 894 at +50 ct):
+    896 is exact at neutral and within 103 frames at the extremes; Pitch is a
+    smear, so that stays inside what the matrix already tolerates.
+  - **Limiter rounding.** The DSP rounds `lookahead_ms as f32 × 0.001 × rate`,
+    the domain an f64 `ms × rate / 1000`; the sweep above found no setting where
+    they differ, so the formula is unchanged and the sweep guards it.
+  - **Run time.** A feed that is tied to another gets a `FeedDelay` (a
+    `FixedDelay` of 12,000 frames, 250 ms, per feed, plus a scratch block, made
+    when the graph is compiled), **even while its delay is 0** — a deliberate
+    deviation from "none where the delay is 0": a live edit that adds latency
+    to the other feed can then start delaying this one from real history
+    instead of from a gap. Feeds tied to nothing have none. The source block is
+    shared, so it is copied to the scratch block and the scratch is delayed
+    and mixed; nothing is allocated, locked or logged while processing (the
+    allocation test covers one Mixer, connected Mixers and an Input Switch).
+    One line costs 200 ns per 128-frame quantum (release); memory 96 KB per
+    stereo line. A feed whose connection is silenced or whose sources are all
+    off or bypassed writes silence into its line (the source block is raw).
+  - **Privacy (hard rule).** A line is emptied when (1) any input that feeds it
+    becomes muted, in the quantum of the mute, before the sound is written;
+    (2) the privacy latch changes either way (`last_privacy`; sound recorded
+    during the latch never plays after it); (3) a live replacement would carry
+    history for a source that is no longer audible. A merged feed that carries
+    one muted and one live input loses its live sound for one delay length too
+    (accepted). Not covered: a latch that goes on and off inside one quantum.
+    **Seen, not changed:** a tool's own tail (a Limiter's 240-frame lookahead)
+    still plays old sound for up to 5 ms after the privacy latch is released,
+    on every route today; the dry line no longer adds to that. Worth a decision
+    in WP1's follow-up.
+  - **Live replacement.** `replace_paths` carries each line by Mixer node ID and
+    edge ID, only when the shape is equal and no previously audible source went
+    silent; the new delay applies to the same history (`adopt_history_from`,
+    `set_delay_frames_keeping_history`), so the delay is re-read, not reset. Else
+    the line starts empty (a gap, never old sound). Sample-by-sample tests: a
+    slider edit (Limiter 5 to 2.5 ms), the latency tool bypassed and back on, an
+    unrelated gain edit and a rename. Tool state is not carried (a new
+    Limiter starts empty, as before), so its own copy is 240 frames late after
+    an edit while the dry copy keeps playing.
+  - **Plugin latency while running.** Read at compile time only. The plugin
+    host polls it and updates an atomic (`plugin-host` ~2333), but nothing
+    recompiles when it changes, so a plugin that changes its reported latency
+    after Start is misaligned until the next edit. GRAPH-10 says recompile
+    before use; **not implemented**, to be decided with 4c/4d.
+  - **Timing of routes that play today.** The census in `differential.rs`
+    (`CENSUS_EXPECTED`) counts, per corpus, the sessions the product's own
+    dispatch plays that have delay lines and those that really wait. Only layer
+    b has any that wait: 16 of 440 (Input Switches with one side through a tool,
+    and one source reaching two converging Mixers at different latencies; delays
+    of 64, 240, 896 and 1,024 frames, i.e. 1.3 to 21 ms). Layers a (29,812
+    played, 18,473 with lines), i (12,254) and the 3,790 named sessions, and
+    the straight chains: none waits. Many sessions have lines at delay 0 (an
+    Input Switch always ties its feeds); they play as before.
+  - **Mutations (each caught, then restored):** delay off by one frame (9 of
+    the 10 `alignment_runtime` tests of that run fail); compensation on the wrong feed (9
+    fail); ring not carried over on replacement (3 fail); ring not cleared on a
+    mute (1 fails); ring not cleared on the privacy latch (1); a silenced feed
+    keeping the raw source sound in its line (1; **found by the first run**, a
+    bypassed source came back with 240 frames of old microphone).
+  - **Layer g.** The dormant dry-plus-processed check
+    (`same_input_dry_and_processed_must_arrive_together_once_it_plays`) now
+    runs every latency tool (except a deliberate Delay) in one Mixer, connected
+    Mixers and an Input Switch (both sides selected), under both rules,
+    through the forced-connected entry: 2 × 9 × 4 = 72 runs, all one copy at the
+    latest arrival. Through the shipped dispatch F2 and F3 are still refused
+    (4c). `layer_g_pins.txt` is unchanged and the connected compiler under the
+    shared-source rule reproduces it exactly (the feeds in those layouts share
+    no source); `layer_g_literal_pins.txt` is new. 4a's differential is
+    unchanged (it compares A against B where A plays, and no such graph has
+    delayed feeds in its static corpora).
+  - **Cost (release, layer h, 31 sessions, 9 alternating rounds).** B 12,590 ns
+    per quantum (min 12,209, max 13,123) against 12,026 ns in 4a; A, whose code
+    did not change, measured 10,378 against 9,985 in the same run, so about 4%
+    of the 4.7% is machine noise. Layer h contains no shared-source feed, so its
+    sessions have no lines; the line itself is 200 ns.
+  - **Not checked:** a real plugin whose latency changes; a live pump with real
+    devices or the running app; the 8-input and 8-output limits with lines in
+    every Mixer; privacy through the real worker and the app (the worker-level
+    mutes are `fanout_trace`); the owner's own saved routes (none was loaded);
+    `src-tauri` clippy (no public signature changed, only items added).
 - **4c. Switch over, and fix the preparation steps:** widths
   (`harmonize_chain_widths`: F24, F36, F37), unfed nodes (F21, F34), dangling
   tools stay (a Meter reads, a Duck may listen), an unfinished path is skipped
@@ -763,4 +894,4 @@ or the owner.
 
 WP4 (engine) before WP3, because WP3's shared rule depends on what the engine accepts after WP4. WP4 should start from the F33 root cause (`crates/engine/src/lib.rs` ~8118–8150, a non-input kind taken for a capture input; the open failures above are its other faces), F36 and F37 (`harmonize_chain_widths` ~8541–8561), F23 (`compile_direct_entry`, `lib.rs` ~8258, `[edge] if !generator`), the F24 family (mono Mixer and switches keeping left and right, mono Output Switch failing at run time, F32 and F34), F22 (latency compensation) and the rest of the gap table; each fix deletes its entry, and the layer g arrival check wakes up when F2 closes. Name the open failures first if a random seed is to return to the nightly. The WP2 fixture is `ui/src/configurationMatrix.fixture.json` (57 named cases, both compilers' answers). WP1 and WP2 are finished locally on `fix/configuration-review` and not pushed; F29 is fixed. Decisions Q1–Q5 are recorded under WP2. Opening a pull request needs separate approval.
 
-**WP4 stage 4a is done locally (not pushed).** Next: 4b, then 4c. 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.
+**WP4 stages 4a and 4b are done locally (not pushed).** Next: 4c (4b is in the connected compiler only: the shipped dispatch does not align until it moves). 4c begins with the three entries where A is right (`no-live-output`, `unfed-root`, `off-output-switch-ends-a-feed`; F18, F21, F38): B must play silence or the live output instead of refusing, before the switch-over; then re-point `compile_mixer_fanout_session*` and delete `compile_path_graph`. Decide at 4c whether the positional `nativeEndpoints` multi-input source list (`MultiInputBindings::Ordered`) keeps A's order or becomes ID-keyed, and drop the stale comment in `normalize_live_path_flags`.
