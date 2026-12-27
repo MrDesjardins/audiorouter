@@ -312,15 +312,17 @@ fn first_difference(live: &Quanta, silent: &Quanta) -> Option<String> {
 
 /// The privacy tails the one-source graph has around [`TABLE_LATCH`], as
 /// `(kind, audible during the latch, frames after the release)`. Sound from
-/// before the latch: a tool shorter than the latch plays its tail during it, a
-/// longer one after it. A tool not listed has no memory. Every kind is
+/// before the latch. The one-source graph clears its output while the latch is
+/// on, like the Mixer workers (merge of the configuration review: it used to
+/// play a short tail during the latch), so nothing is audible then and a long
+/// tail plays after the release. A tool not listed has no memory. Every kind is
 /// checked: a new tool that remembers sound fails here until it is measured and
 /// listed.
 const KNOWN: &[(NodeKind, bool, usize)] = &[
-    (NodeKind::Limiter, true, 0),
+    (NodeKind::Limiter, false, 0),
     (NodeKind::Delay, false, 11_488),
-    (NodeKind::Pitch, true, 1_248),
-    (NodeKind::Declick, true, 0),
+    (NodeKind::Pitch, false, 1_248),
+    (NodeKind::Declick, false, 0),
     (NodeKind::Denoise, false, 512),
     (NodeKind::SpeechDenoise, false, 1_277),
     (NodeKind::SpectralGate, false, 512),
