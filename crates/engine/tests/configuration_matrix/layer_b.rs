@@ -34,13 +34,32 @@ pub const CASES: usize = 400;
 const GAINS_DB: [f64; 4] = [-6.0206, -3.0103, 2.0, -9.5424];
 const VOLUMES: [f64; 5] = [0.0, 25.0, 50.0, 75.0, 100.0];
 
-/// The seeds of this run: the fixed ones, and the nightly one if set.
+/// A seed as written in `AUDIOROUTER_MATRIX_SEED`: decimal (`20261226`) or
+/// hex (`0xC0FFEE`). Anything else is an error, never a silent default: a
+/// run that quietly drops the seed it was asked to replay proves nothing.
+pub fn parse_seed(text: &str) -> Result<u64, String> {
+    let text = text.trim();
+    let parsed = match text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        Some(hex) => u64::from_str_radix(hex, 16),
+        None => text.parse::<u64>(),
+    };
+    parsed.map_err(|error| {
+        format!(
+            "AUDIOROUTER_MATRIX_SEED {text:?} is neither a decimal nor a 0x hex number ({error})"
+        )
+    })
+}
+
+/// The seeds of this run: the fixed ones, and the nightly one if set. A blank
+/// variable counts as unset; any other value that is not a number stops the
+/// run.
 pub fn seeds() -> Vec<u64> {
     let mut all = SEEDS.to_vec();
-    if let Some(extra) = std::env::var("AUDIOROUTER_MATRIX_SEED")
+    if let Some(text) = std::env::var("AUDIOROUTER_MATRIX_SEED")
         .ok()
-        .and_then(|text| text.trim().parse::<u64>().ok())
+        .filter(|text| !text.trim().is_empty())
     {
+        let extra = parse_seed(&text).unwrap_or_else(|message| panic!("{message}"));
         println!("configuration matrix: extra seed {extra} (AUDIOROUTER_MATRIX_SEED)");
         all.push(extra);
     }
@@ -305,9 +324,19 @@ fn differs(a: &Session, b: &Session) -> bool {
 }
 
 fn report(seed: u64, case: usize, session: Session, failure: &Failure) -> ! {
-    let small = shrink(session, &failure.signature());
+    let original = session.clone();
+    let signature = failure.signature();
+    let small = shrink(session, &signature);
     panic!(
-        "configuration matrix (random) failed: {failure:?}\nseed {seed:#x} case {case}\nsmallest session: {}\n{}",
+        "configuration matrix (random) failed: {failure:?}\nseed {seed} ({seed:#x}) case {case}\nsignature: {signature}\n\
+         original session ({} nodes, {} edges): {}\n{}\n\
+         smallest session with the same signature ({} nodes, {} edges): {}\n{}",
+        original.nodes.len(),
+        original.edges.len(),
+        describe(&original),
+        serde_json::to_string(&original).unwrap(),
+        small.nodes.len(),
+        small.edges.len(),
         describe(&small),
         serde_json::to_string(&small).unwrap()
     );
@@ -387,4 +416,24 @@ fn random_graphs_no_gap_matches_all_play() {
     }
     println!("layer b (clean): {played} played");
     assert_eq!(played, all.len() * fuzz::iterations(CASES));
+}
+
+#[test]
+fn a_seed_is_read_as_decimal_or_hex_and_anything_else_is_an_error() {
+    assert_eq!(parse_seed("20261226"), Ok(20_261_226));
+    assert_eq!(parse_seed(" 3735928559 "), Ok(0xDEAD_BEEF));
+    assert_eq!(parse_seed("0xDEADBEEF"), Ok(0xDEAD_BEEF));
+    assert_eq!(parse_seed("0Xc0ffee"), Ok(0x00C0_FFEE));
+    for bad in [
+        "",
+        "0x",
+        "deadbeef",
+        "12ab",
+        "-1",
+        "0xZZ",
+        "1.5",
+        "99999999999999999999",
+    ] {
+        assert!(parse_seed(bad).is_err(), "{bad:?} must be refused");
+    }
 }

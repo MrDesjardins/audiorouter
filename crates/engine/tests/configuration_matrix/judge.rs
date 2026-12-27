@@ -95,8 +95,62 @@ impl Failure {
                     .collect::<BTreeSet<_>>();
                 format!("{}: {kinds:?}", self.class())
             }
+            // A refusal or a processing error: the kind of error and the path
+            // it names, so a shrunk graph cannot drift to a different refusal.
+            Failure::Unexplained(text) | Failure::Processing(text) => {
+                format!(
+                    "{}: {} at {}",
+                    self.class(),
+                    error_kind(text),
+                    error_start(text)
+                )
+            }
             _ => self.class().to_owned(),
         }
+    }
+}
+
+/// The error variant a failure text names (`UnsupportedPath`, `ShapeMismatch`,
+/// ...), or `unknown`.
+fn error_kind(text: &str) -> &'static str {
+    [
+        "InvalidGraph",
+        "UnsupportedTopology",
+        "UnsupportedPath",
+        "ShapeMismatch",
+    ]
+    .into_iter()
+    .find(|kind| text.contains(kind))
+    .unwrap_or("unknown")
+}
+
+/// The node the engine names as the start of the path it refused
+/// (`starting at "x"`), or `no named start`.
+fn error_start(text: &str) -> String {
+    // The text is a `Debug` rendering, so the quotes may arrive escaped.
+    text.split_once("starting at ")
+        .map(|(_, rest)| rest.trim_start_matches(['\\', '"']))
+        .and_then(|rest| rest.split(['\\', '"']).next())
+        .filter(|name| !name.is_empty())
+        .map_or_else(|| "no named start".to_owned(), str::to_owned)
+}
+
+#[cfg(test)]
+mod signature_tests {
+    use super::Failure;
+
+    #[test]
+    fn a_refusal_signature_names_the_error_kind_and_the_start() {
+        let a = Failure::Unexplained(
+            "UnsupportedPath(\"path 2 (starting at \\\"x\\\") reads...\")".into(),
+        );
+        let b = Failure::Unexplained(
+            "UnsupportedPath(\"path 1 (starting at \\\"y\\\") reads...\")".into(),
+        );
+        let c = Failure::Unexplained("UnsupportedTopology".into());
+        assert_ne!(a.signature(), b.signature());
+        assert_ne!(a.signature(), c.signature());
+        assert!(a.signature().contains("UnsupportedPath"));
     }
 }
 
