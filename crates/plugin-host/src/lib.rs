@@ -85,6 +85,55 @@ pub struct ProAudioThread {
 unsafe extern "system" {
     fn AvSetMmThreadCharacteristicsW(task_name: *const u16, task_index: *mut u32) -> isize;
     fn AvRevertMmThreadCharacteristics(handle: isize) -> i32;
+    fn AvSetMmThreadPriority(handle: isize, priority: i32) -> i32;
+}
+
+/// `AVRT_PRIORITY_LOW`: one step below the audio callback's own relative
+/// priority (`AVRT_PRIORITY_NORMAL`, which the audio service thread keeps).
+#[cfg(windows)]
+const AVRT_PRIORITY_LOW: i32 = -1;
+
+/// Whether the bridge threads sit below the audio thread inside the MMCSS
+/// task. On by default; the switch exists so a measurement can compare.
+static BRIDGE_BELOW_AUDIO: AtomicBool = AtomicBool::new(true);
+
+/// The wake override: 0 follows the rule (`wake_wanted`), 1 never wakes,
+/// 2 always wakes. Only a measurement sets it.
+static WAKE_MODE: AtomicU8 = AtomicU8::new(0);
+
+/// A fixed pipeline of more quanta than this is not woken: its result is not
+/// due for at least two quanta (5 ms), far longer than the 1 ms the bridge
+/// thread's poll takes at worst, so the wake buys nothing, and under desktop
+/// load the woken thread was seen to preempt the audio callback for
+/// 0.3-2 ms. A one-quantum pipeline (a device that hands over a quantum at a
+/// time) has 2.7 ms and still needs it.
+const WAKE_UP_TO_DEPTH: u32 = 1;
+
+/// Whether the callback wakes the bridge thread after handing it an input:
+/// always for a depth that is still being learned, else only for a
+/// one-quantum pipeline.
+fn wake_wanted(fixed_depth: Option<u32>) -> bool {
+    match WAKE_MODE.load(Ordering::Relaxed) {
+        1 => false,
+        2 => true,
+        _ => WAKE_WORKER_FROM_CALLBACK && fixed_depth.is_none_or(|depth| depth <= WAKE_UP_TO_DEPTH),
+    }
+}
+
+/// Measurement hook: force the wake on or off (`None` follows the rule) and
+/// choose whether bridge threads started afterwards rank below the audio
+/// thread.
+#[doc(hidden)]
+pub fn set_measurement_scheduling(wake: Option<bool>, bridge_below_audio: bool) {
+    WAKE_MODE.store(
+        match wake {
+            None => 0,
+            Some(false) => 1,
+            Some(true) => 2,
+        },
+        Ordering::Relaxed,
+    );
+    BRIDGE_BELOW_AUDIO.store(bridge_below_audio, Ordering::Relaxed);
 }
 
 impl ProAudioThread {
@@ -107,6 +156,24 @@ impl ProAudioThread {
         Self {
             _not_send: std::marker::PhantomData,
         }
+    }
+
+    /// Register as Pro Audio, then rank this thread below the audio callback
+    /// thread (which keeps the normal relative priority). The audio thread
+    /// hands this thread work and must never be preempted by it: with equal
+    /// ranks a woken bridge thread could take the core the callback is on.
+    pub fn enter_below_audio() -> Self {
+        let guard = Self::enter();
+        #[cfg(windows)]
+        if guard.handle != 0 && BRIDGE_BELOW_AUDIO.load(Ordering::Relaxed) {
+            // SAFETY: the handle came from the successful registration above
+            // on this thread; the call only changes this thread's rank, and
+            // a failure leaves the normal rank.
+            unsafe {
+                AvSetMmThreadPriority(guard.handle, AVRT_PRIORITY_LOW);
+            }
+        }
+        guard
     }
 
     pub fn registered(&self) -> bool {
@@ -2063,6 +2130,10 @@ impl SupervisedBusWorkerLoop {
         let join = std::thread::Builder::new()
             .name("audiorouter-vst3-bus-worker".into())
             .spawn(move || {
+                // Like the ordinary bridge thread: a side-chain plugin's
+                // answers cannot wait behind desktop load, and the audio
+                // thread that wakes this one must never be preempted by it.
+                let _scheduling = ProAudioThread::enter_below_audio();
                 run_supervised_bus_worker(
                     worker,
                     thread_scheduler,
@@ -2112,7 +2183,7 @@ impl SupervisedBusWorkerLoop {
     /// to a whole tick, which a one-quantum side-chain pipeline cannot
     /// absorb). Never blocks.
     pub fn wake(&self) {
-        if !WAKE_WORKER_FROM_CALLBACK {
+        if !WAKE_WORKER_FROM_CALLBACK || WAKE_MODE.load(Ordering::Relaxed) == 1 {
             return;
         }
         if let Some(join) = &self.join {
@@ -6198,7 +6269,7 @@ impl PluginRuntimeBridge {
         let worker_thread = std::thread::Builder::new()
             .name("audiorouter-plugin-runtime".into())
             .spawn(move || {
-                let _scheduling = ProAudioThread::enter();
+                let _scheduling = ProAudioThread::enter_below_audio();
                 let mut sequence = 1_u64;
                 let mut samples = vec![0.0_f32; channels * frames];
                 // A chain is watched as one unit, its input against its final
@@ -6790,7 +6861,7 @@ impl audiorouter_engine::RealtimePluginProcessor for PluginRuntimeBridge {
         // this input over; never waits. Waking the runtime thread is an
         // unpark: no lock, no allocation, no wait (and no OS call at all
         // when the thread is not parked).
-        if self.pipeline.exchange(block) && WAKE_WORKER_FROM_CALLBACK {
+        if self.pipeline.exchange(block) && wake_wanted(self.pipeline.fixed_depth()) {
             self.wake.unpark();
         }
         if self.failed.load(Ordering::Acquire) {

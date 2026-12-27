@@ -21,6 +21,32 @@ use audiorouter_plugin_host::{
 
 const QUANTUM: usize = 128;
 
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn timeBeginPeriod(milliseconds: u32) -> u32;
+    fn timeEndPeriod(milliseconds: u32) -> u32;
+}
+
+/// The timer resolution the audio service thread sets while a route plays.
+/// Without it a thread that polls every 100 us wakes once per 15.6 ms tick,
+/// longer than a 10 ms packet; the product never runs a plugin without it.
+struct OneMillisecondTimer;
+
+impl OneMillisecondTimer {
+    fn begin() -> Self {
+        // SAFETY: a plain winmm call, balanced by `timeEndPeriod` on drop.
+        unsafe { timeBeginPeriod(1) };
+        Self
+    }
+}
+
+impl Drop for OneMillisecondTimer {
+    fn drop(&mut self) {
+        // SAFETY: balances the `timeBeginPeriod(1)` in `begin`.
+        unsafe { timeEndPeriod(1) };
+    }
+}
+
 fn bridge(slots: usize, depth: usize) -> std::sync::Arc<SidechainRuntimeBridge> {
     try_bridge(slots, depth).expect("bridge")
 }
@@ -77,7 +103,7 @@ fn run_packets(bridge: &SidechainRuntimeBridge, passes: usize) -> Vec<usize> {
             heard.push(main.channel(0).unwrap()[0] as usize);
         }
         // The rest of the 10 ms packet: the worker answers meanwhile.
-        std::thread::sleep(Duration::from_millis(15));
+        std::thread::sleep(Duration::from_millis(10));
     }
     heard
 }
@@ -102,6 +128,7 @@ fn assert_constant_delay(heard: &[usize], depth: usize) {
 /// 10 ms packet is silent. The figure is the engine's own 73%.
 #[test]
 fn a_one_quantum_stage_is_silent_for_most_of_a_ten_millisecond_packet() {
+    let _timer = OneMillisecondTimer::begin();
     let bridge = bridge(8, 1);
     std::thread::sleep(Duration::from_millis(100));
     let heard = run_packets(&bridge, 60);
@@ -117,6 +144,7 @@ fn a_one_quantum_stage_is_silent_for_most_of_a_ten_millisecond_packet() {
 
 #[test]
 fn a_four_quantum_stage_plays_every_quantum_of_a_ten_millisecond_packet() {
+    let _timer = OneMillisecondTimer::begin();
     let bridge = bridge(8, 4);
     assert_eq!(bridge.pipeline_depth_quanta(), 4);
     // The figure the route is lined up by says what the stage really adds.

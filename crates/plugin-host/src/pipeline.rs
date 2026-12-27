@@ -159,6 +159,12 @@ impl PluginPipeline {
     }
 
     /// Quanta between a quantum going in and its result coming out.
+    /// The depth when it was fixed at the start and never moves; `None` while
+    /// it is being learned.
+    pub(crate) fn fixed_depth(&self) -> Option<u32> {
+        (self.learn_max == 0).then(|| self.depth())
+    }
+
     pub(crate) fn depth(&self) -> u32 {
         self.depth.load(Ordering::Relaxed)
     }

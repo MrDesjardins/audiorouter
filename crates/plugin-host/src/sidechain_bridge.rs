@@ -235,7 +235,9 @@ impl RealtimePluginProcessor for SidechainRuntimeBridge {
             return;
         };
         self.stage.process(identity, main, key);
-        self.owner.wake();
+        if crate::wake_wanted(u32::try_from(self.stage.depth()).ok()) {
+            self.owner.wake();
+        }
     }
 
     fn health(&self) -> PluginWorkerHealth {
