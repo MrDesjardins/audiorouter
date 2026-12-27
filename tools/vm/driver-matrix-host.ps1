@@ -8,6 +8,11 @@
     2. Driver Verifier, 2 x 30 min fuzz (d3v.ps1, silence limit 150 min).
     3. Tagged pool with 16 cables enabled for the time left (d3v.ps1).
   The STOP file in the results folder ends the run between steps.
+  -ContinueOnError (2026-12-26, 16-cable audio run) moves on to the next phase
+  when a phase finished with an 'error: ...' marker, so one failed audio check
+  does not end a long unattended run. A timeout, a silent guest or a failed
+  restart still ends the matrix. A phase whose wait cannot end before
+  -Deadline is skipped, and a later, shorter phase may still run.
 #>
 param(
     [string] $Bundle = 'rc-0.2.9-p12-r4',
@@ -20,7 +25,16 @@ param(
     [string] $Phases = 'install:30,cables:20,high:30,routes:20,rm-wasapi:15,reinstall:25,rm-route:15,reinstall:25,rm-none:15',
     [string] $OutName = 'matrix',
     # run-stage-a.ps1 arguments for the verifier block (2026-12-02: '-FuzzSeconds 1800 -FuzzCables 16').
-    [string] $VerifierExtra = '-FuzzSeconds 1800'
+    [string] $VerifierExtra = '-FuzzSeconds 1800',
+    [switch] $ContinueOnError,
+    # vCPUs to set after the snapshot restore, which brings back the
+    # snapshot's 4 (2026-12-27: both 16-cable trials ran on 4 and the second
+    # wedged under NEM). 0 keeps the restored count.
+    [ValidateRange(0, 8)][int] $Cpus = 0,
+    # Unplug the guest's virtual network cable after the restore (d3v.ps1,
+    # 2026-12-23: Windows Update installed and restarted the guest mid-run).
+    # The guest needs no network: guest control and the VBoxSvr share are HGCM.
+    [switch] $Offline
 )
 $ErrorActionPreference = 'Continue'
 $vbox = 'C:\Program Files\Oracle\VirtualBox\VBoxManage.exe'
@@ -66,7 +80,10 @@ function Start-AdminJob([string] $body) {
     for ($i = 1; $i -le 8; $i++) {
         $r = Invoke-Guest @('schtasks', '/run', '/tn', 'ArAdmin')
         Log "ArAdmin start try $i exit $($r.Code) $(($r.Text -replace '\s+', ' ').Trim())"
-        if ($r.Code -eq 0) { return }
+        # 2026-12-27: a start 2 s after a marker met the previous phase's task
+        # still finishing; schtasks said 'currently running' with exit 0 and
+        # dropped the start. That is not a start: wait and try again.
+        if ($r.Code -eq 0 -and $r.Text -notmatch 'currently running') { return }
         if ($i -eq 4) { $q = Invoke-Guest @('schtasks', '/query', '/tn', 'ArAdmin', '/v', '/fo', 'list'); Log ('ArAdmin state: ' + (($q.Text -split "`n" | Select-String 'Status|Last Result') -join ' | ')); $null = Invoke-Guest @('schtasks', '/end', '/tn', 'ArAdmin') }
         Start-Sleep 30
     }
@@ -130,13 +147,17 @@ try {
     if ($Skip -notmatch 'matrix') {
         Log (VB controlvm $vm poweroff); Start-Sleep 8
         Log (VB snapshot $vm restore '04-signed-in')
+        if ($Offline) { Log (VB modifyvm $vm --cableconnected1 off); Log ('network: ' + [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cableconnected1=')) }
+        if ($Cpus -gt 0) { Log (VB modifyvm $vm --cpus $Cpus); Log ("vCPUs requested $Cpus : " + [string](& $vbox showvminfo $vm --machinereadable 2>$null | Select-String '^cpus=')) }
         Log (VB startvm $vm --type headless)
         if (-not (Wait-Guest 15)) { Keep-Evidence 'guest never ready' }
         else {
             Start-Sleep 60
             foreach ($step in @($Phases -split ',' | ForEach-Object { , @(($_ -split ':')[0], [int](($_ -split ':')[1])) })) {
                 if (Stop-Requested) { Log 'stop requested'; break }
+                if ((Get-Date).AddMinutes($step[1]) -gt $deadlineAt) { Log "deadline: $($step[0]) ($($step[1]) min) would end after $deadlineAt; skipped"; continue }
                 $r = Invoke-Phase $step[0] $step[1]
+                if ($r -like 'error*' -and $ContinueOnError) { Log "phase $($step[0]) failed ($r); continuing (-ContinueOnError)"; continue }
                 if ($r -ne 'ok') { Log "matrix stage ends at $($step[0]): $r"; break }
             }
         }

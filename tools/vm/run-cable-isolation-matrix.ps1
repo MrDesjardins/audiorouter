@@ -1,8 +1,10 @@
 <# Measure ordered Cable Input -> different Cable Output isolation pairs.
    Expands to eight cables only for this guarded VM session and restores the
-   original cable count in finally. This is not full A16 qualification. #>
+   original cable count in finally. This is not full A16 qualification.
+   -Cables 16 measures all 240 ordered pairs of sixteen cables (2026-12-26). #>
 [CmdletBinding()]
-param([ValidateRange(1, 60)][int] $Seconds = 5)
+param([ValidateRange(1, 60)][int] $Seconds = 5,
+    [ValidateSet(8, 16)][int] $Cables = 8)
 $ErrorActionPreference = 'Stop'
 $bundle = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')
 if ($env:COMPUTERNAME -ine 'AR-DriverTest' -or $bundle -notlike 'C:\ar\*') {
@@ -26,7 +28,7 @@ foreach ($path in @($probe,$quality,$helper)) {
 $run = 'quality-isolation-matrix-' + [Guid]::NewGuid().ToString('N')
 $evidence = Join-Path 'C:\ar\evidence' $run
 New-Item -ItemType Directory -Path $evidence | Out-Null
-$letters = @('A','B','C','D','E','F','G','H')
+$letters = @(0..($Cables - 1) | ForEach-Object { [string][char](65 + $_) })
 $results = @()
 $failure = $null
 $originalCount = $null
@@ -62,15 +64,15 @@ function Get-CableCount([string] $Text) {
 try {
     $before = Get-Inventory 'inventory-before'
     $originalCount = Get-CableCount $before
-    if ($originalCount -lt 2 -or $originalCount -gt 8) { throw "Expected between two and eight complete cables, found $originalCount." }
-    if ($originalCount -ne 8) {
-        $set = Invoke-Helper 8 'set-cables-8'
-        if ($set.Code -ne 0) { throw "Could not enable eight cables (exit $($set.Code))." }
+    if ($originalCount -lt 2 -or $originalCount -gt $Cables) { throw "Expected between two and $Cables complete cables, found $originalCount." }
+    if ($originalCount -ne $Cables) {
+        $set = Invoke-Helper $Cables "set-cables-$Cables"
+        if ($set.Code -ne 0) { throw "Could not enable $Cables cables (exit $($set.Code))." }
         $countChanged = $true
         Start-Sleep -Seconds 3
     }
-    $inventory = Get-Inventory 'inventory-eight'
-    if ((Get-CableCount $inventory) -ne 8) { throw 'Eight complete cables were not enumerated after set-cables.' }
+    $inventory = Get-Inventory "inventory-$Cables"
+    if ((Get-CableCount $inventory) -ne $Cables) { throw "$Cables complete cables were not enumerated after set-cables." }
     foreach ($source in $letters) {
         $renderIndex = Get-Index $inventory 'render' $source
         foreach ($sink in $letters) {
@@ -108,7 +110,8 @@ try {
     Write-PairedTraceJson (Join-Path $evidence 'result.json') @{ Run = $run; Passed = (-not [bool]$failure -and -not [bool]$restoreError)
         Error = [string]$failure; RestoreError = [string]$restoreError; OriginalCableCount = $originalCount
         Results = $results; Qualification = $false
-        Scope = '56 ordered float32 cable isolation pairs at the available shared mix rate; diagnostic subset, not complete A16/VCAB-26 qualification' }
+        Cables = $Cables
+        Scope = "$($Cables * ($Cables - 1)) ordered float32 cable isolation pairs at the available shared mix rate; diagnostic subset, not complete A16/VCAB-26 qualification" }
     $zip = Join-Path $bundle "$run.zip"
     Compress-Archive -LiteralPath $evidence -DestinationPath $zip
     Copy-Item -LiteralPath $zip -Destination $peer

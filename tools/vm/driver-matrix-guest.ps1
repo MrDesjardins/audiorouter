@@ -36,6 +36,29 @@
                --maintenance-*, fix/cable-maintenance-window) around
                set-cables 4 / configure DefaultPeriodFrames=128 / update to
                driver-next / remove, while the product route plays
+    cables16   set-cables 16, then (when no restart is asked) all 32 endpoints
+               enumerate (owner request 2026-12-26: every cable, not only A)
+    bitexact16 run-cable-bitexact.ps1 on 16 product routes, A->B ... O->P and
+               B->A ... P->O, so every Input and every Output is checked
+    iso16 / iso16q
+               run-cable-isolation-matrix.ps1 -Cables 16 (240 ordered pairs;
+               iso16q is the 1-second trial)
+    cont16f / cont16r / cont16q
+               run-cable-continuity.ps1 -Cables 16, 8 routes at once, forward
+               (A->B ... O->P) or reverse (B->A ... P->O), 60 minutes;
+               cont16q is the 2-minute forward trial
+    cables2    set-cables 2 (restores the snapshot's count)
+    bitexactab run-cable-bitexact.ps1 A->B and B->A three times each at the
+               current cable count (2026-12-27 control: 2 cables vs 16)
+    cont2f<g> / cont2r<g> / cont2q
+               run-cable-continuity.ps1 -Cables 16 -RouteCount 2 -FirstPair
+               2*g, 60 minutes: group g of two routes (g=0 A/B and C/D ...
+               g=3 M/N and O/P), forward or reverse. 2026-12-27: eight routes
+               lost ~97% of impulses on one vCPU. cont2q is group 0 forward
+               for 2 minutes (trial).
+    quiet      quiet-guest.ps1 -Apply -SettleSeconds 600 (Defender, Windows
+               Update and maintenance paused; the snapshot restore undoes it).
+               2026-12-27: without it the route saw 100-590 ms service gaps.
 
   W1 item 3 / owner decision 4: a removal (or update) that returns exit 5
   needs a restart. Each rm-* phase saves the Kernel-PnP events written during
@@ -46,7 +69,7 @@
 #>
 param(
     [Parameter(Mandatory)][string] $Bundle,
-    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove')][string] $Phase,
+    [Parameter(Mandatory)][ValidateSet('install', 'reinstall', 'cables', 'high', 'routes', 'rm-none', 'rm-wasapi', 'rm-route', 'up-none', 'up-wasapi', 'up-route', 'after-up', 'fuzz-smoke', 'up-handle', 'up-route-stopped', 'cfg-handle-count', 'cfg-handle-param', 'cfg-route-count', 'cfg-route-param', 'cfg-stopped', 'cfg-none-param', 'mw-count', 'mw-lowlat', 'mw-update', 'mw-remove', 'cables16', 'bitexact16', 'iso16', 'iso16q', 'cont16f', 'cont16r', 'cont16q', 'cables2', 'bitexactab', 'quiet', 'cont2q', 'cont2f0', 'cont2f1', 'cont2f2', 'cont2f3', 'cont2r0', 'cont2r1', 'cont2r2', 'cont2r3')][string] $Phase,
     [Parameter(Mandatory)][string] $Out,
     [int] $RouteSeconds = 60
 )
@@ -271,6 +294,42 @@ function Invoke-HelperUnderRoute([string[]] $Arguments, [string] $Name) {
     Log "${Name}: route $state 25 s after 'helper $($Arguments -join ' ')' (exit $($r.Code), $count Kernel-PnP events); last progress: $last"
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; $null = $p.WaitForExit(15000) }
     $r.Code
+}
+# Runs one of the bundle's cable runners from C:\ar\<Bundle>. They copy their
+# evidence zip to Z:\<Bundle>, so the share is mapped first; the zip is also
+# copied to this phase's results folder.
+function Invoke-BundleRunner([string] $Script, [string[]] $Arguments, [string] $Name, [int] $TimeoutMinutes) {
+    if (-not (Test-Path -LiteralPath 'Z:\')) { & net.exe use Z: $share /persistent:no | Out-Null }
+    if (-not (Test-Path -LiteralPath "Z:\$Bundle" -PathType Container)) { throw "Z:\$Bundle is not reachable" }
+    $before = @(Get-ChildItem -LiteralPath $local -Filter '*.zip' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+    $o = Join-Path $outDir "$Name.txt"
+    $e = Join-Path $outDir "$Name-stderr.txt"
+    $argText = (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $local $Script)) + $Arguments | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    Log "${Name}: $Script $($Arguments -join ' ')"
+    $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argText -WorkingDirectory $local -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput $o -RedirectStandardError $e
+    $null = $p.Handle
+    if (-not $p.WaitForExit($TimeoutMinutes * 60000)) {
+        Log "${Name}: still running after $TimeoutMinutes min; stopped"
+        Stop-Process -Id $p.Id -Force
+        foreach ($n in 'm00-probe', 'm03_bridge_tone', 'm03_cable_session') { Get-Process -Name $n -ErrorAction SilentlyContinue | Stop-Process -Force }
+        $code = -1
+    } else { $code = $p.ExitCode }
+    $zips = @(Get-ChildItem -LiteralPath $local -Filter '*.zip' -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Name })
+    foreach ($z in $zips) { Copy-Item -LiteralPath $z.FullName -Destination $outDir -Force }
+    $text = if (Test-Path -LiteralPath $o) { Get-Content -LiteralPath $o -Raw } else { '' }
+    $err = if (Test-Path -LiteralPath $e) { (Get-Content -LiteralPath $e -Raw) } else { '' }
+    $last = @(($text + "`n" + $err) -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -Last 3
+    Log "${Name}: exit $code; zips $(@($zips | ForEach-Object { $_.Name }) -join ', '); last: $($last -join ' | ')"
+    [pscustomobject]@{ Code = $code; Text = $text; Error = $err; Zips = @($zips | ForEach-Object { $_.Name }) }
+}
+function Assert-SixteenCables {
+    foreach ($i in 0..15) {
+        $letter = [string][char](65 + $i)
+        $null = Get-EndpointIndex 'render' "AudioRouter Cable $letter Input"
+        $null = Get-EndpointIndex 'capture' "AudioRouter Cable $letter Output"
+    }
+    Log 'all 16 cables enumerate (32 endpoints)'
 }
 $marker = Join-Path $outDir "done-$Phase.txt"
 try {
@@ -543,6 +602,73 @@ try {
             Start-Sleep 30
             $code = Invoke-CountChange 2 'fuzz-smoke-set-2'
             Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables 2 exit $code" })
+        }
+        'quiet' {
+            Assert-Identity
+            $o = Join-Path $outDir 'quiet-guest.txt'
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $local 'quiet-guest.ps1') -Apply -SettleSeconds 600 *> $o
+            $code = $LASTEXITCODE
+            Log "quiet-guest -Apply exit $code; last: $((@(Get-Content -LiteralPath $o -ErrorAction SilentlyContinue) | Select-Object -Last 2) -join ' | ')"
+            Set-Content $marker $(if ($code -eq 0) { 'ok' } else { "error: quiet-guest exit $code" })
+        }
+        { $_ -in 'cables16', 'cables2' } {
+            Assert-Identity
+            $count = if ($Phase -eq 'cables16') { 16 } else { 2 }
+            $code = Invoke-CountChange $count "$Phase-set"
+            if ($code -eq 0 -and $count -eq 16) { Assert-SixteenCables }
+            Set-Content $marker $(if ($code -eq 5) { 'ok restart' } elseif ($code -eq 0) { 'ok' } else { "error: set-cables $count exit $code" })
+        }
+        { $_ -in 'bitexact16', 'bitexactab' } {
+            Assert-Identity
+            if ($Phase -eq 'bitexact16') { Assert-SixteenCables }
+            $rows = @()
+            $groups = if ($Phase -eq 'bitexact16') { 0..7 } else { 0, 0, 0 }
+            foreach ($i in $groups) {
+                $first = [string][char](65 + 2 * $i); $second = [string][char](66 + 2 * $i)
+                foreach ($pair in @(@($first, $second), @($second, $first))) {
+                    $r = Invoke-BundleRunner 'run-cable-bitexact.ps1' @('-Channels', '2', '-Seconds', '10', '-Render', $pair[0], '-Capture', $pair[1]) "bitexact-$($pair[0])-to-$($pair[1])" 5
+                    $verdict = ([regex]::Match($r.Text, '(?m)^2 channels, float32: (PASS|FAIL)')).Groups[1].Value
+                    $samples = ([regex]::Match($r.Text, '(?m)^  samples: .*$')).Value.Trim()
+                    $rows += [pscustomobject]@{ Render = $pair[0]; Capture = $pair[1]; Exit = $r.Code; Verdict = $verdict; Samples = $samples; Zips = $r.Zips }
+                    Save-Json "$Phase-progress.json" $rows
+                }
+            }
+            $passed = @($rows | Where-Object { $_.Exit -eq 0 -and $_.Verdict -eq 'PASS' }).Count
+            Log "${Phase}: $passed of $($rows.Count) routes bit-exact"
+            Save-Json "$Phase.json" $rows
+            Set-Content $marker $(if ($passed -eq $rows.Count) { 'ok' } else { "error: $Phase $passed of $($rows.Count) passed" })
+        }
+        { $_ -in 'iso16', 'iso16q' } {
+            Assert-Identity
+            Assert-SixteenCables
+            $sec = if ($Phase -eq 'iso16q') { '1' } else { '5' }
+            $r = Invoke-BundleRunner 'run-cable-isolation-matrix.ps1' @('-Cables', '16', '-Seconds', $sec) $Phase 70
+            $pass = @([regex]::Matches($r.Text, '(?m)^cable-[A-P]-to-[A-P]: PASS')).Count
+            $fail = @([regex]::Matches($r.Text, '(?m)^cable-[A-P]-to-[A-P]: FAIL.*$') | ForEach-Object { $_.Value.Trim() })
+            Save-Json "$Phase.json" ([ordered]@{ exit = $r.Code; pass = $pass; fail = $fail; zips = $r.Zips })
+            Log "${Phase}: $pass of 240 pairs passed; failures: $($fail -join '; ')"
+            Set-Content $marker $(if ($r.Code -eq 0 -and $pass -eq 240) { 'ok' } else { "error: $Phase exit $($r.Code), $pass of 240 passed" })
+        }
+        { $_ -match '^cont2([fr][0-3]|q)$' } {
+            Assert-Identity
+            Assert-SixteenCables
+            $dir = if ($Phase -like 'cont2r*') { 'reverse' } else { 'forward' }
+            $group = if ($Phase -eq 'cont2q') { 0 } else { [int][string]$Phase[-1] }
+            $min = if ($Phase -eq 'cont2q') { 2 } else { 60 }
+            $r = Invoke-BundleRunner 'run-cable-continuity.ps1' @('-Cables', '16', '-RouteCount', '2', '-FirstPair', [string](2 * $group), '-Direction', $dir, '-Minutes', [string]$min) $Phase ($min + 12)
+            Save-Json "$Phase.json" ([ordered]@{ exit = $r.Code; direction = $dir; group = $group; minutes = $min; zips = $r.Zips
+                    lines = @($r.Text -split "`r?`n" | Where-Object { $_ -match '-to-.*lost|Event causes|PASS|FAIL' } | Select-Object -Last 20) })
+            Set-Content $marker $(if ($r.Code -eq 0) { 'ok' } else { "error: $Phase exit $($r.Code)" })
+        }
+        { $_ -in 'cont16f', 'cont16r', 'cont16q' } {
+            Assert-Identity
+            Assert-SixteenCables
+            $dir = if ($Phase -eq 'cont16r') { 'reverse' } else { 'forward' }
+            $min = if ($Phase -eq 'cont16q') { 2 } else { 60 }
+            $r = Invoke-BundleRunner 'run-cable-continuity.ps1' @('-Cables', '16', '-Direction', $dir, '-Minutes', [string]$min) $Phase ($min + 12)
+            Save-Json "$Phase.json" ([ordered]@{ exit = $r.Code; direction = $dir; minutes = $min; zips = $r.Zips
+                    lines = @($r.Text -split "`r?`n" | Where-Object { $_ -match '-to-|impulse|loss|corrupt|PASS|FAIL' } | Select-Object -Last 40) })
+            Set-Content $marker $(if ($r.Code -eq 0) { 'ok' } else { "error: $Phase exit $($r.Code)" })
         }
     }
     $bug = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1001, 41 } -ErrorAction SilentlyContinue |
