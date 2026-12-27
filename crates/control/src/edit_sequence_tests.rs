@@ -1659,3 +1659,142 @@ fn a_live_edit_that_changes_the_worker_kind_restarts_with_the_privacy_mute_in_pl
         }
     }
 }
+
+/// A route that must not restart (the owner forbade opening devices, or a
+/// recording would be split) keeps playing its old graph when a live edit
+/// changes the shape the endpoint worker plays. The saved route is then ahead
+/// of the sound by design; it must still sound, and the privacy mute must
+/// still silence it.
+#[test]
+fn a_held_restart_keeps_the_endpoint_route_sounding_and_silenceable() {
+    let (_, template) = templates()
+        .into_iter()
+        .find(|(name, _)| *name == "fan-out")
+        .unwrap();
+    let mut lab = Lab::start(&template).unwrap();
+    let saved = lab.saved("a");
+    listen_settled(&mut lab.rig, &saved).unwrap();
+    let edit = |lab: &mut Lab, method: &str| {
+        lab.call(
+            method,
+            json!({
+                "sessionId": "a", "from": "gain", "to": "out2",
+                "fromOutput": "out", "toInput": "in",
+            }),
+        )
+        .unwrap()
+    };
+    // Paths to endpoint, allowed: the route restarts on the endpoint worker.
+    let result = edit(&mut lab, "connections.remove");
+    assert_eq!(result["activation"]["native"]["state"], "restarted");
+    assert_eq!(lab.rig.attached(), Some(Attached::Endpoint));
+    let now = lab.saved("a");
+    listen_settled(&mut lab.rig, &now).unwrap();
+    // Now the restart is forbidden, and the edit needs the other worker.
+    lab.rig.plane.active_device_restart_allowed = Some(false);
+    let result = edit(&mut lab, "connections.add");
+    assert_eq!(
+        result["activation"]["native"]["state"], "restartRequired",
+        "{result}"
+    );
+    assert_eq!(lab.rig.attached(), Some(Attached::Endpoint));
+    let now = lab.saved("a");
+    reset_highest(&lab.rig);
+    for _ in 0..8 {
+        listen(&mut lab.rig, &now).unwrap_or_else(|error| {
+            panic!("the held route stopped sounding (a dead running route): {error}")
+        });
+    }
+    assert!(
+        lab.rig.fake.tap("spk-ok").highest() > 0.1,
+        "the held route is silent"
+    );
+    lab.apply(Op::Privacy { on: true }).unwrap();
+    reset_highest(&lab.rig);
+    for _ in 0..8 {
+        listen(&mut lab.rig, &now).unwrap();
+    }
+    assert!(
+        lab.rig.fake.tap("spk-ok").highest() < 1e-4,
+        "the privacy mute did not silence the held route"
+    );
+}
+
+/// The same on the endpoint worker: a restart that is held leaves the older
+/// graph playing, and then the input gate is the only thing that can silence a
+/// microphone that is turned off, bypassed or disconnected.
+#[test]
+fn the_input_gate_alone_silences_a_microphone_on_a_stale_endpoint_route() {
+    let edits: [(&str, Op); 3] = [
+        (
+            "input off",
+            Op::Flag {
+                node: 0,
+                bypass: false,
+            },
+        ),
+        (
+            "input bypassed",
+            Op::Flag {
+                node: 0,
+                bypass: true,
+            },
+        ),
+        ("input disconnected", Op::Disconnect { edge: 0 }),
+    ];
+    let (_, template) = templates()
+        .into_iter()
+        .find(|(name, _)| *name == "fan-out")
+        .unwrap();
+    for (mode, silencing_edit) in edits {
+        let mut lab = Lab::start(&template).unwrap();
+        let at = |what: &str| format!("endpoint, {mode}: {what}");
+        let edit = |lab: &mut Lab, method: &str| {
+            lab.call(
+                method,
+                json!({
+                    "sessionId": "a", "from": "gain", "to": "out2",
+                    "fromOutput": "out", "toInput": "in",
+                }),
+            )
+            .unwrap()
+        };
+        let result = edit(&mut lab, "connections.remove");
+        assert_eq!(result["activation"]["native"]["state"], "restarted");
+        assert_eq!(lab.rig.attached(), Some(Attached::Endpoint));
+        lab.rig.plane.active_device_restart_allowed = Some(false);
+        let result = edit(&mut lab, "connections.add");
+        assert_eq!(
+            result["activation"]["native"]["state"],
+            "restartRequired",
+            "{}",
+            at("the first edit must leave a stale route")
+        );
+        let saved = lab.saved("a");
+        let before = listen_settled(&mut lab.rig, &saved).unwrap();
+        assert!(
+            before.values().any(|[left, _]| *left > 0.1),
+            "{}",
+            at("a stale route should keep playing its old graph")
+        );
+        reset_highest(&lab.rig);
+        let outcome = lab.apply(silencing_edit).unwrap();
+        assert!(
+            outcome == "restartRequired" || outcome == "applied",
+            "{}",
+            at(&format!("the silencing edit came back as {outcome}"))
+        );
+        let silenced = lab.saved("a");
+        for _ in 0..4 {
+            listen(&mut lab.rig, &silenced).unwrap();
+        }
+        let heard = lab.rig.fake.tap("spk-ok").highest();
+        assert!(
+            heard < 1e-4,
+            "{}",
+            at(&format!(
+                "{heard:.4} came out after the microphone was silenced on a stale route"
+            ))
+        );
+    }
+}

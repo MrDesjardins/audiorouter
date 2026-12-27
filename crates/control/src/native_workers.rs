@@ -504,14 +504,21 @@ impl ControlPlane {
                 "recorderChunksDrained": recorder_chunks_drained,
             }));
         }
+        // A live edit the route could not take (a restart that is held, or a
+        // graph that failed to prepare) leaves the older graph playing under
+        // the older generation, and the saved session ahead of the sound: the
+        // stale marker says so. Refusing to pump it would leave a route that
+        // says it is running and is silent.
+        let playing_older_graph = self.live_graph_stale.contains(session_id);
         let pump = {
             let worker = self
                 .native_endpoint_worker_for_session_mut(session_id)
                 .ok_or_else(|| {
                     ControlError::InvalidRequest("native endpoint worker is not attached".into())
                 })?;
-            if worker.bridge().scheduler().telemetry().active_generation
-                != Some(RuntimeGeneration::new(generation))
+            let prepared = worker.bridge().scheduler().telemetry().active_generation;
+            if prepared != Some(RuntimeGeneration::new(generation))
+                && !(playing_older_graph && prepared.is_some())
             {
                 self.native_endpoint_rejections = self.native_endpoint_rejections.saturating_add(1);
                 return Err(ControlError::InvalidRequest(
