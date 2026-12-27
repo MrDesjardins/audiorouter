@@ -133,3 +133,5 @@ mod differential;
 mod alignment_invariant;
 #[path = "configuration_matrix/alignment_runtime.rs"]
 mod alignment_runtime;
+#[path = "configuration_matrix/privacy_tails.rs"]
+mod privacy_tails;

@@ -46,6 +46,10 @@ pub enum Signal {
     /// delay of one frame, a swapped channel or a block of one source heard
     /// through another changes the samples. Used by the differential test.
     Noise,
+    /// The voiced sound of [`Signal::Burst`] for the first six quanta only, then
+    /// silence for a long run: what a tool still plays after the sound has stopped
+    /// (the privacy-latch tails, finding F40).
+    Phrase,
 }
 
 /// The sample `frame` (counted from the start of the run) of a [`Signal::Noise`]
@@ -83,11 +87,15 @@ impl Drive {
         match self.signal {
             Signal::Constant | Signal::Counted | Signal::Noise => SETTLE_QUANTA,
             Signal::Burst => BURST_QUANTA,
+            Signal::Phrase => PHRASE_QUANTA,
         }
     }
 }
 
 pub const BURST_QUANTA: usize = 48;
+
+/// Quanta of a [`Signal::Phrase`] run: long enough for a 250 ms Delay to play out.
+pub const PHRASE_QUANTA: usize = 160;
 
 /// Levels with no accidental arithmetic between them: a golden-ratio spread
 /// between 0.004 and 0.016, so any two differ by far more than the tolerance
@@ -609,8 +617,12 @@ pub fn capture_block(
                         *sample = level * 25.0 * noise(id, channel, quantum * FRAMES + frame);
                     }
                 }
-                Signal::Burst => {
-                    let on = (quantum / 6) % 2 == 0;
+                Signal::Burst | Signal::Phrase => {
+                    let on = if drive.signal == Signal::Burst {
+                        (quantum / 6) % 2 == 0
+                    } else {
+                        quantum < 6
+                    };
                     for (frame, sample) in samples.iter_mut().enumerate() {
                         let n = (quantum * FRAMES + frame) as f64;
                         *sample = if on {
