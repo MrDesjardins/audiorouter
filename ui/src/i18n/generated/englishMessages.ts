@@ -4143,6 +4143,42 @@ export const ENGLISH_MESSAGES = {
       "message": "This route is wired in a way AudioRouter cannot play yet.",
       "fix": "Disconnect or turn off the cards you do not need until Play works, then add them back one at a time. Setup check lists the problems it can name."
     },
+    "applicationNotRunning": {
+      "message": "{{name}} captures an application that is not running.",
+      "fix": "Start the application, then press Play."
+    },
+    "applicationSeveralCopies": {
+      "message": "More than one copy of the application for {{name}} is running.",
+      "fix": "Open its Properties and choose which one."
+    },
+    "deviceNotConnected": {
+      "message": "The device chosen for {{name}} is not connected.",
+      "fix": "Plug it in, or choose another device in its Properties."
+    },
+    "cableCount": {
+      "message": "A cable route needs exactly one Cable input and one Cable output.",
+      "fix": "Keep one of each and remove the other Cable cards, then press Play."
+    },
+    "cableTool": {
+      "message": "{{name}} cannot be used in a cable-to-cable route yet.",
+      "fix": "Remove it, or use only built-in tools between the cables."
+    },
+    "cableNotChosen": {
+      "message": "No cable is chosen for {{names}}.",
+      "fix": "Open its Properties and choose the cable."
+    },
+    "cableFeedsItself": {
+      "message": "{{input}} and {{output}} use the same cable, so the audio would loop.",
+      "fix": "Choose a different cable for the output."
+    },
+    "cableStereoOnly": {
+      "message": "{{name}} works on stereo cable routes only.",
+      "fix": "Connect the two cables directly, or set both to 2 channels."
+    },
+    "cableDirectLink": {
+      "message": "The cables of this multichannel route must be joined by one direct connection.",
+      "fix": "Connect the Cable input to the Cable output with one connection, then press Play."
+    },
     "summary": "{{message}} {{fix}}",
     "summaryOneMore": "{{message}} {{fix}} (1 more problem also stops it from playing.)",
     "summaryMore": "{{message}} {{fix}} ({{count}} more problems also stop it from playing.)"

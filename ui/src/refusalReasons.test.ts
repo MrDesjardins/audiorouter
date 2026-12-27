@@ -45,6 +45,15 @@ const SAMPLES: Record<RefusalCode, RefusalReason> = {
   unusableSource: reason("unusableSource", ["mic"], {}),
   feedbackLoop: reason("feedbackLoop", ["mic", "out"], {}),
   unsupportedRoute: reason("unsupportedRoute", [], {}),
+  applicationNotRunning: reason("applicationNotRunning", ["mic"], {}),
+  applicationSeveralCopies: reason("applicationSeveralCopies", ["mic"], {}),
+  deviceNotConnected: reason("deviceNotConnected", ["mic"], {}),
+  cableCount: reason("cableCount", ["mic", "out"], {}),
+  cableTool: reason("cableTool", ["fx"], {}),
+  cableNotChosen: reason("cableNotChosen", ["mic"], {}),
+  cableFeedsItself: reason("cableFeedsItself", ["mic", "out"], {}),
+  cableStereoOnly: reason("cableStereoOnly", ["fx"], {}),
+  cableDirectLink: reason("cableDirectLink", ["mic", "out"], {}),
 };
 
 function reason(
@@ -112,7 +121,10 @@ describe("refusal reasons in the window", () => {
         expect(all, `${language}/${code}`).not.toMatch(/\{\{|\}\}/);
         expect(all, `${language}/${code}`).not.toContain(code);
         expect(all, `${language}/${code}`).not.toContain("English sentence");
-        for (const name of sample.nodeNames ?? []) expect(message, `${language}/${code}`).toContain(name);
+        // These two describe the whole route; the cards are marked, not quoted.
+        const quoted = code !== "cableCount" && code !== "cableDirectLink";
+        for (const name of quoted ? (sample.nodeNames ?? []) : [])
+          expect(message, `${language}/${code}`).toContain(name);
         if (sample.actual !== undefined) expect(message, `${language}/${code}`).toContain(String(sample.actual));
         // "mono and stereo" says what the limit of 2 channels means.
         if (sample.limit !== undefined && code !== "tooManyChannels")

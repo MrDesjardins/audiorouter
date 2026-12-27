@@ -840,7 +840,16 @@ fn refusal_finding(
             | RefusalCode::DeviceNotChosen
             | RefusalCode::UnusableSource
             | RefusalCode::FeedbackLoop
-            | RefusalCode::UnsupportedRoute => Severity::Problem,
+            | RefusalCode::UnsupportedRoute
+            | RefusalCode::ApplicationNotRunning
+            | RefusalCode::ApplicationSeveralCopies
+            | RefusalCode::DeviceNotConnected
+            | RefusalCode::CableCount
+            | RefusalCode::CableTool
+            | RefusalCode::CableNotChosen
+            | RefusalCode::CableFeedsItself
+            | RefusalCode::CableStereoOnly
+            | RefusalCode::CableDirectLink => Severity::Problem,
         },
         session_id: session.id.as_str().to_owned(),
         session_name: session.name.clone(),

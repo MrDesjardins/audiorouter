@@ -158,6 +158,128 @@ pub(crate) fn feedback_loop(
     .with_names(session)
 }
 
+/// An application source whose application is not running.
+pub(crate) fn application_not_running(session: &Session, id: &EntityId) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::ApplicationNotRunning,
+        vec![id.clone()],
+        format!(
+            "{} captures an application that is not running.",
+            named(session, id)
+        ),
+        "Start the application, then press Play.".into(),
+    )
+    .with_names(session)
+}
+
+/// An application source that matches several running copies.
+pub(crate) fn application_several_copies(session: &Session, id: &EntityId) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::ApplicationSeveralCopies,
+        vec![id.clone()],
+        format!(
+            "More than one copy of the application for {} is running.",
+            named(session, id)
+        ),
+        "Open its Properties and choose which one.".into(),
+    )
+    .with_names(session)
+}
+
+/// A card whose chosen device is not connected.
+pub(crate) fn device_not_connected(session: &Session, id: &EntityId) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::DeviceNotConnected,
+        vec![id.clone()],
+        format!(
+            "The device chosen for {} is not connected.",
+            named(session, id)
+        ),
+        "Plug it in, or choose another device in its Properties.".into(),
+    )
+    .with_names(session)
+}
+
+/// A cable route with other than one Cable input and one Cable output.
+pub(crate) fn cable_count(session: &Session, ids: Vec<EntityId>) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::CableCount,
+        ids,
+        "A cable route needs exactly one Cable input and one Cable output.".into(),
+        "Keep one of each and remove the other Cable cards, then press Play.".into(),
+    )
+    .with_names(session)
+}
+
+/// A card that cannot sit between two cables yet.
+pub(crate) fn cable_tool(session: &Session, id: &EntityId) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::CableTool,
+        vec![id.clone()],
+        format!(
+            "{} cannot be used in a cable-to-cable route yet.",
+            named(session, id)
+        ),
+        "Remove it, or use only built-in tools between the cables.".into(),
+    )
+    .with_names(session)
+}
+
+/// A Cable card with no cable chosen.
+pub(crate) fn cable_not_chosen(session: &Session, ids: Vec<EntityId>) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::CableNotChosen,
+        ids.clone(),
+        match ids.as_slice() {
+            [one] => format!("No cable is chosen for {}.", named(session, one)),
+            _ => "No cable is chosen for a Cable card.".into(),
+        },
+        "Open its Properties and choose the cable.".into(),
+    )
+    .with_names(session)
+}
+
+/// A cable route that reads and writes the same cable.
+pub(crate) fn cable_feeds_itself(
+    session: &Session,
+    input: &EntityId,
+    output: &EntityId,
+) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::CableFeedsItself,
+        vec![input.clone(), output.clone()],
+        format!(
+            "{} and {} use the same cable, so the audio would loop.",
+            named(session, input),
+            named(session, output)
+        ),
+        "Choose a different cable for the output.".into(),
+    )
+    .with_names(session)
+}
+
+/// A tool in a route whose cables have more than two channels.
+pub(crate) fn cable_stereo_only(session: &Session, id: &EntityId) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::CableStereoOnly,
+        vec![id.clone()],
+        format!("{} works on stereo cable routes only.", named(session, id)),
+        "Connect the two cables directly, or set both to 2 channels.".into(),
+    )
+    .with_names(session)
+}
+
+/// A multichannel cable route that is not one direct connection.
+pub(crate) fn cable_direct_link(session: &Session, ids: Vec<EntityId>) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::CableDirectLink,
+        ids,
+        "The cables of this multichannel route must be joined by one direct connection.".into(),
+        "Connect the Cable input to the Cable output with one connection, then press Play.".into(),
+    )
+    .with_names(session)
+}
+
 /// Every device card that is on, not bypassed and connected, with no device
 /// chosen: all of them at once, in node order, so one Play names every card
 /// the user must fix. The same rule Play applies when it binds the route.
@@ -203,10 +325,14 @@ pub(crate) fn route_reasons(session: &Session) -> Vec<RefusalReason> {
     };
     // A cable input feeds a cable-to-cable route (its own worker); with
     // anything else around it, the multi-path worker refuses it.
-    let cable_route = crate::cable_routes::cable_route_shape(
+    let cable_check = crate::cable_routes::cable_route_check(
         &audiorouter_engine::prune_inactive_upstream(session),
-    )
-    .is_some();
+    );
+    let cable_route = cable_check.is_some();
+    // The cable worker's own refusals, word for word what Play says.
+    if let Some(Err(cable_reasons)) = cable_check {
+        return cable_reasons;
+    }
     for node in session
         .nodes
         .iter()

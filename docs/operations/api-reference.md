@@ -419,6 +419,15 @@ the rest plays). A client that does not know a `code` shows `message` and
 | `deviceNotChosen` | An input or output has no device or application chosen. | | Choose one in its Properties. |
 | `unusableSource` | A source kind that cannot take part in the route. | | Use an Input device or Application input. |
 | `feedbackLoop` | An output feeds the input that captures it. | | Break the loop. |
+| `applicationNotRunning` | An Application input names a program that is not running. | | Start the application, then Play. |
+| `applicationSeveralCopies` | An Application input matches more than one running copy. | | Choose which one in its Properties. |
+| `deviceNotConnected` | The device chosen for an input or output is not connected. | | Plug it in or choose another. |
+| `cableCount` | A cable route needs exactly one Cable input and one Cable output. | | Keep one of each. |
+| `cableTool` | A card that cannot sit between two cables. | | Remove it or use built-in tools only. |
+| `cableNotChosen` | A Cable card has no cable chosen. | | Choose the cable in its Properties. |
+| `cableFeedsItself` | The Cable input and output use the same cable. | | Choose another cable for the output. |
+| `cableStereoOnly` | A tool on a multichannel cable route. | | Join the cables directly or use 2 channels. |
+| `cableDirectLink` | The cables of a multichannel route are not joined by one connection. | | Connect them directly. |
 | `unsupportedRoute` | A wiring AudioRouter cannot play yet and has no more specific reason for. | | Turn off cards until it plays. |
 
 The list is exported as `REFUSAL_CODES` in `contracts/src/index.ts` and a test

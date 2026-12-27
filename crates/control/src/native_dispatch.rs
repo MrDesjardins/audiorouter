@@ -709,12 +709,10 @@ impl ControlPlane {
             endpoints
                 .iter()
                 .find(|endpoint| endpoint.id == endpoint_id && endpoint.direction == direction)
-                .ok_or_else(|| ControlError::NodeNotReady {
-                    node_id: node.id.as_str().to_owned(),
-                    message: format!(
-                        "the device chosen for {} is not connected; choose it again in its Properties",
-                        node.name
-                    ),
+                .ok_or_else(|| {
+                    crate::refusals::refused(vec![crate::refusals::device_not_connected(
+                        target, &node.id,
+                    )])
                 })
         };
         // The one rule for which worker plays a session; the desktop, REST and
@@ -851,21 +849,32 @@ impl ControlPlane {
                         // not a process: bind to its one running root now. The
                         // process-tree loopback then captures its helpers too.
                         (Some(executable), true) => resolve_running_application(
-                            &node.name,
                             executable,
                             node.parameters
                                 .get("executablePath")
                                 .and_then(Value::as_str),
-                        )?,
+                        )?
+                        .map_err(|problem| {
+                            crate::refusals::refused(vec![match problem {
+                                AppChoiceError::NotRunning => {
+                                    crate::refusals::application_not_running(&session, &node.id)
+                                }
+                                AppChoiceError::SeveralCopies => {
+                                    crate::refusals::application_several_copies(&session, &node.id)
+                                }
+                                AppChoiceError::Unidentified => {
+                                    crate::refusals::device_not_chosen(&session, &node.id)
+                                }
+                            }])
+                        })?,
                         _ => (process_id, creation_time),
                     };
                     let (Some(process_id), Some(executable), Some(creation_time)) =
                         (process_id, executable, creation_time)
                     else {
-                        return Err(ControlError::InvalidRequest(format!(
-                            "Select a running application for {} in its Properties.",
-                            node.name
-                        )));
+                        return Err(crate::refusals::refused(vec![
+                            crate::refusals::device_not_chosen(&session, &node.id),
+                        ]));
                     };
                     NativeMultiInputSourceBinding::Application {
                         process_id,
@@ -1644,24 +1653,35 @@ impl ControlPlane {
 /// one running root process, using the same full-path rule as a restart.
 #[cfg(windows)]
 fn resolve_running_application(
-    node_name: &str,
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), ControlError> {
+) -> Result<Result<(Option<u32>, Option<u64>), AppChoiceError>, ControlError> {
     let applications =
         audiorouter_windows_audio::enumerate_applications().map_err(audio_control_error)?;
-    choose_running_application(&applications, node_name, executable, executable_path)
+    Ok(choose_running_application(
+        &applications,
+        executable,
+        executable_path,
+    ))
+}
+
+/// Why a named application could not be bound to one running process.
+#[cfg(windows)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum AppChoiceError {
+    NotRunning,
+    SeveralCopies,
+    Unidentified,
 }
 
 /// The choice behind [`resolve_running_application`], separated so it can be
-/// tested with a fixed process list. Errors name the source and say what to do.
+/// tested with a fixed process list.
 #[cfg(windows)]
 pub(crate) fn choose_running_application(
     applications: &[audiorouter_windows_audio::ApplicationInfo],
-    node_name: &str,
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), ControlError> {
+) -> Result<(Option<u32>, Option<u64>), AppChoiceError> {
     use audiorouter_windows_audio::AudioError;
     match audiorouter_windows_audio::resolve_application_restart_with_path(
         applications,
@@ -1672,19 +1692,9 @@ pub(crate) fn choose_running_application(
             Some(application.process_id),
             application.creation_time_100ns,
         )),
-        Err(AudioError::ApplicationRestartNotFound { .. }) => {
-            Err(ControlError::InvalidRequest(format!(
-                "{executable} is not running. Start it, then press Play again (source: {node_name})."
-            )))
-        }
-        Err(AudioError::ApplicationRestartAmbiguous { .. }) => {
-            Err(ControlError::InvalidRequest(format!(
-                "More than one copy of {executable} is running. Choose which one in the Properties of {node_name}."
-            )))
-        }
-        Err(_) => Err(ControlError::InvalidRequest(format!(
-            "AudioRouter cannot identify {executable}. Choose it again in the Properties of {node_name}."
-        ))),
+        Err(AudioError::ApplicationRestartNotFound { .. }) => Err(AppChoiceError::NotRunning),
+        Err(AudioError::ApplicationRestartAmbiguous { .. }) => Err(AppChoiceError::SeveralCopies),
+        Err(_) => Err(AppChoiceError::Unidentified),
     }
 }
 

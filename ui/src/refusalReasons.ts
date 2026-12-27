@@ -35,6 +35,21 @@ export const REFUSAL_TEXT: Record<RefusalCode, { message: MessageKey; fix: Messa
   unusableSource: { message: "refusals.unusableSource.message", fix: "refusals.unusableSource.fix" },
   feedbackLoop: { message: "refusals.feedbackLoop.message", fix: "refusals.feedbackLoop.fix" },
   unsupportedRoute: { message: "refusals.unsupportedRoute.message", fix: "refusals.unsupportedRoute.fix" },
+  applicationNotRunning: {
+    message: "refusals.applicationNotRunning.message",
+    fix: "refusals.applicationNotRunning.fix",
+  },
+  applicationSeveralCopies: {
+    message: "refusals.applicationSeveralCopies.message",
+    fix: "refusals.applicationSeveralCopies.fix",
+  },
+  deviceNotConnected: { message: "refusals.deviceNotConnected.message", fix: "refusals.deviceNotConnected.fix" },
+  cableCount: { message: "refusals.cableCount.message", fix: "refusals.cableCount.fix" },
+  cableTool: { message: "refusals.cableTool.message", fix: "refusals.cableTool.fix" },
+  cableNotChosen: { message: "refusals.cableNotChosen.message", fix: "refusals.cableNotChosen.fix" },
+  cableFeedsItself: { message: "refusals.cableFeedsItself.message", fix: "refusals.cableFeedsItself.fix" },
+  cableStereoOnly: { message: "refusals.cableStereoOnly.message", fix: "refusals.cableStereoOnly.fix" },
+  cableDirectLink: { message: "refusals.cableDirectLink.message", fix: "refusals.cableDirectLink.fix" },
 };
 
 /** What a sentence needs from a reason or a Setup check finding. */

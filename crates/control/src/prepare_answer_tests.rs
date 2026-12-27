@@ -377,3 +377,22 @@ fn a_stopped_session_whose_recorder_is_still_finishing_keeps_its_worker() {
     assert!(refusal.contains("recording"), "{refusal}");
     assert_eq!(attached_session(&rig).as_deref(), Some("a"));
 }
+
+#[test]
+fn a_chosen_device_that_is_not_connected_is_a_typed_reason_naming_the_card() {
+    let mut rig = Rig::new(standard_fake());
+    let mut route = plain_route("gone");
+    route.nodes[0] = device_node("mic", NodeKind::PhysicalInput, Some("unplugged"), 2);
+    route.nodes[0].name = "Studio mic".into();
+    rig.plane.insert_session(route).unwrap();
+    let response = rig.plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "nativePaths.prepare".into(),
+        params: Some(json!({ "sessionId": "gone" })),
+    });
+    let data = response.error.expect("Play refuses").data.expect("data");
+    assert_eq!(data["reasons"][0]["code"], "deviceNotConnected", "{data}");
+    assert_eq!(data["reasons"][0]["nodeIds"], json!(["mic"]));
+    assert_eq!(data["reasons"][0]["nodeNames"], json!(["Studio mic"]));
+}

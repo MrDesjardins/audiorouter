@@ -477,3 +477,91 @@ fn a_new_unsaved_card_without_a_device_is_called_by_its_name() {
     );
     assert_eq!(reasons_of(&data)[0]["nodeNames"], json!(["Podcast mic"]));
 }
+
+fn cable_node(id: &str, kind: NodeKind, bus: Option<&str>) -> Node {
+    let mut cable = node(id, kind);
+    if let Some(bus) = bus {
+        cable.parameters.insert("busId".into(), json!(bus));
+    }
+    cable
+}
+
+fn setup_findings(session: &Session) -> Vec<Value> {
+    let mut plane = ControlPlane::default();
+    plane.insert_session(session.clone()).unwrap();
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "system.checkSetup".into(),
+        params: Some(json!({ "sessionId": session.id })),
+    });
+    response.result.expect("Setup check answers")["findings"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+/// Every way a Cable route can be refused is a typed reason with its own
+/// code, and Setup check shows the same card with the same sentence.
+#[test]
+fn every_cable_route_refusal_is_typed_and_setup_check_says_the_same() {
+    let a = || cable_node("in", NodeKind::VirtualRenderSource, Some("cable-a"));
+    let b = || cable_node("out", NodeKind::VirtualCaptureSink, Some("cable-b"));
+    let mut second = a();
+    second.id = EntityId::new("in2");
+    let cases: Vec<(&str, Session)> = vec![
+        ("cableCount", route(vec![a()], &[])),
+        (
+            "cableCount",
+            route(vec![a(), second, b()], &[("in", "out")]),
+        ),
+        (
+            "cableTool",
+            route(
+                vec![a(), node("fx", NodeKind::Mixer), b()],
+                &[("in", "fx"), ("fx", "out")],
+            ),
+        ),
+        (
+            "cableFeedsItself",
+            route(
+                vec![
+                    a(),
+                    cable_node("out", NodeKind::VirtualCaptureSink, Some("cable-a")),
+                ],
+                &[("in", "out")],
+            ),
+        ),
+    ];
+    for (expected, session) in cases {
+        let (message, data) = prepare(session.clone());
+        let reasons = reasons_of(&data);
+        assert_eq!(
+            codes_of(&data).first().map(String::as_str),
+            Some(expected),
+            "{message}"
+        );
+        let finding = setup_findings(&session)
+            .into_iter()
+            .find(|finding| finding["code"] == expected)
+            .unwrap_or_else(|| panic!("Setup check names {expected}"));
+        assert_eq!(
+            finding["nodeIds"], reasons[0]["nodeIds"],
+            "{expected}: the same cards"
+        );
+        assert_eq!(
+            finding["message"], reasons[0]["message"],
+            "{expected}: the same sentence"
+        );
+    }
+    // A Cable card with no cable chosen cannot be saved, but an unsaved edit
+    // can carry one: Play names the card.
+    let unchosen = route(
+        vec![a(), cable_node("out", NodeKind::VirtualCaptureSink, None)],
+        &[("in", "out")],
+    );
+    let saved = route(vec![a(), b()], &[("in", "out")]);
+    let (_, data) = prepare_candidate(saved, unchosen);
+    assert_eq!(codes_of(&data), ["cableNotChosen"], "{data}");
+    assert_eq!(reasons_of(&data)[0]["nodeIds"], json!(["out"]));
+}

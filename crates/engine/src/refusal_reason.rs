@@ -69,11 +69,29 @@ pub enum RefusalCode {
     FeedbackLoop,
     /// The session cannot play, and no more specific reason applies.
     UnsupportedRoute,
+    /// An application source whose application is not running.
+    ApplicationNotRunning,
+    /// An application source that matches more than one running copy.
+    ApplicationSeveralCopies,
+    /// The device chosen for a card is not connected.
+    DeviceNotConnected,
+    /// A cable route needs exactly one Cable input and one Cable output.
+    CableCount,
+    /// A card that cannot be used in a cable-to-cable route.
+    CableTool,
+    /// A Cable card with no cable chosen.
+    CableNotChosen,
+    /// A cable route whose output is the cable it reads.
+    CableFeedsItself,
+    /// Tools in a cable route with more than two channels.
+    CableStereoOnly,
+    /// A multichannel cable route that is not one direct connection.
+    CableDirectLink,
 }
 
 impl RefusalCode {
     /// Every code, in a stable order (the contract and the catalogs list them).
-    pub const ALL: [RefusalCode; 18] = [
+    pub const ALL: [RefusalCode; 27] = [
         RefusalCode::NothingConnected,
         RefusalCode::NoOutput,
         RefusalCode::UnfinishedPath,
@@ -92,6 +110,15 @@ impl RefusalCode {
         RefusalCode::UnusableSource,
         RefusalCode::FeedbackLoop,
         RefusalCode::UnsupportedRoute,
+        RefusalCode::ApplicationNotRunning,
+        RefusalCode::ApplicationSeveralCopies,
+        RefusalCode::DeviceNotConnected,
+        RefusalCode::CableCount,
+        RefusalCode::CableTool,
+        RefusalCode::CableNotChosen,
+        RefusalCode::CableFeedsItself,
+        RefusalCode::CableStereoOnly,
+        RefusalCode::CableDirectLink,
     ];
 
     /// The stable wire name (camelCase).
@@ -115,6 +142,15 @@ impl RefusalCode {
             RefusalCode::UnusableSource => "unusableSource",
             RefusalCode::FeedbackLoop => "feedbackLoop",
             RefusalCode::UnsupportedRoute => "unsupportedRoute",
+            RefusalCode::ApplicationNotRunning => "applicationNotRunning",
+            RefusalCode::ApplicationSeveralCopies => "applicationSeveralCopies",
+            RefusalCode::DeviceNotConnected => "deviceNotConnected",
+            RefusalCode::CableCount => "cableCount",
+            RefusalCode::CableTool => "cableTool",
+            RefusalCode::CableNotChosen => "cableNotChosen",
+            RefusalCode::CableFeedsItself => "cableFeedsItself",
+            RefusalCode::CableStereoOnly => "cableStereoOnly",
+            RefusalCode::CableDirectLink => "cableDirectLink",
         }
     }
 
@@ -138,7 +174,16 @@ impl RefusalCode {
             | RefusalCode::DeviceNotChosen
             | RefusalCode::UnusableSource
             | RefusalCode::FeedbackLoop
-            | RefusalCode::UnsupportedRoute => RefusalSeverity::Refusal,
+            | RefusalCode::UnsupportedRoute
+            | RefusalCode::ApplicationNotRunning
+            | RefusalCode::ApplicationSeveralCopies
+            | RefusalCode::DeviceNotConnected
+            | RefusalCode::CableCount
+            | RefusalCode::CableTool
+            | RefusalCode::CableNotChosen
+            | RefusalCode::CableFeedsItself
+            | RefusalCode::CableStereoOnly
+            | RefusalCode::CableDirectLink => RefusalSeverity::Refusal,
         }
     }
 }

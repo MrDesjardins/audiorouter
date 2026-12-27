@@ -853,6 +853,15 @@ export const REFUSAL_CODES = [
   "unusableSource",
   "feedbackLoop",
   "unsupportedRoute",
+  "applicationNotRunning",
+  "applicationSeveralCopies",
+  "deviceNotConnected",
+  "cableCount",
+  "cableTool",
+  "cableNotChosen",
+  "cableFeedsItself",
+  "cableStereoOnly",
+  "cableDirectLink",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
