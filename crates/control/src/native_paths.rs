@@ -103,6 +103,19 @@ impl ControlPlane {
         Ok(())
     }
 
+    /// The active audio endpoints. A test replaces the system's list, so the
+    /// gate that picks and binds a worker runs without a sound card.
+    #[cfg(windows)]
+    pub(crate) fn active_endpoint_inventory(
+        &self,
+    ) -> Result<Vec<audiorouter_windows_audio::EndpointInfo>, ControlError> {
+        #[cfg(test)]
+        if let Some(inventory) = &self.test_endpoint_inventory {
+            return Ok(inventory.clone());
+        }
+        audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)
+    }
+
     pub(crate) fn native_endpoint_worker_for_session(
         &self,
         session_id: &EntityId,

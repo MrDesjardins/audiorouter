@@ -315,27 +315,49 @@ pub(crate) fn single_endpoint_devices(session: &Session) -> Option<(&Node, &Node
     Some((reached(Part::CaptureDevice)?, reached(Part::RenderDevice)?))
 }
 
+/// One named session of the engine's configuration matrix, with what the
+/// single-chain compiler and the multi-path compiler said about it.
+#[cfg(test)]
+pub(crate) struct FixtureCase {
+    pub(crate) name: String,
+    pub(crate) session: Session,
+    /// `plays`, `refused` or `notApplicable`.
+    pub(crate) single: String,
+    /// `plays` or `refused`.
+    pub(crate) multi: String,
+}
+
+/// The fixture the engine's configuration matrix writes (WP2): named sessions
+/// with both compilers' answers.
+#[cfg(test)]
+pub(crate) fn fixture_cases() -> Vec<FixtureCase> {
+    let text = include_str!("../../../ui/src/configurationMatrix.fixture.json");
+    let value: serde_json::Value = serde_json::from_str(text).unwrap();
+    value["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| FixtureCase {
+            name: case["name"].as_str().unwrap().to_owned(),
+            session: serde_json::from_value(case["session"].clone()).unwrap(),
+            single: case["singleChain"].as_str().unwrap().to_owned(),
+            multi: case["multiPath"]["result"].as_str().unwrap().to_owned(),
+        })
+        .collect()
+}
+
+#[cfg(all(test, windows))]
+#[path = "worker_parity_tests.rs"]
+mod parity;
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The fixture the engine's configuration matrix writes (WP2): named
-    /// sessions with both compilers' answers.
     fn fixture() -> Vec<(String, Session, String, String)> {
-        let text = include_str!("../../../ui/src/configurationMatrix.fixture.json");
-        let value: serde_json::Value = serde_json::from_str(text).unwrap();
-        value["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|case| {
-                (
-                    case["name"].as_str().unwrap().to_owned(),
-                    serde_json::from_value(case["session"].clone()).unwrap(),
-                    case["singleChain"].as_str().unwrap().to_owned(),
-                    case["multiPath"]["result"].as_str().unwrap().to_owned(),
-                )
-            })
+        fixture_cases()
+            .into_iter()
+            .map(|case| (case.name, case.session, case.single, case.multi))
             .collect()
     }
 

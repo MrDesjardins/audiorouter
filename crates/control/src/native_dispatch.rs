@@ -661,27 +661,27 @@ impl ControlPlane {
         if let Some(shape) = cable_route_shape(&session) {
             return self.prepare_cable_route(&session_id, generation, &shape?);
         }
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoint_inventory()?;
+        // A device the node has not chosen, or that is unplugged, is reported
+        // against that node, so the desktop marks it and REST/MCP name it.
         let endpoint_for = |node: &audiorouter_domain::Node, direction| {
             let endpoint_id = node
                 .parameters
                 .get("endpointId")
                 .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest(format!(
-                        "choose the device for {} in its Properties",
-                        node.name
-                    ))
+                .ok_or_else(|| ControlError::NodeNotReady {
+                    node_id: node.id.as_str().to_owned(),
+                    message: format!("choose the device for {} in its Properties", node.name),
                 })?;
             endpoints
                 .iter()
                 .find(|endpoint| endpoint.id == endpoint_id && endpoint.direction == direction)
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest(format!(
+                .ok_or_else(|| ControlError::NodeNotReady {
+                    node_id: node.id.as_str().to_owned(),
+                    message: format!(
                         "the device chosen for {} is not connected; choose it again in its Properties",
                         node.name
-                    ))
+                    ),
                 })
         };
         // The one rule for which worker plays a session; the desktop, REST and

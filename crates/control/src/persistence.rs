@@ -269,6 +269,8 @@ impl ControlPlane {
             recorder_shutdown_budget: None,
             #[cfg(test)]
             fail_next_session_activation: false,
+            #[cfg(all(test, windows))]
+            test_endpoint_inventory: None,
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),

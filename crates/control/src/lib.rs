@@ -472,6 +472,9 @@ pub struct ControlPlane {
     recorder_shutdown_budget: Option<Duration>,
     #[cfg(test)]
     fail_next_session_activation: bool,
+    /// Test only: the endpoint list `nativePaths.prepare` sees.
+    #[cfg(all(test, windows))]
+    test_endpoint_inventory: Option<Vec<audiorouter_windows_audio::EndpointInfo>>,
     recorder_node_workers: HashMap<RecorderNodeKey, Box<dyn RecorderWorker>>,
     /// Stable realtime inlet per Recorder node. Playback binds the inlet, so
     /// a route with a Recorder always plays; Record attaches a file worker
@@ -758,6 +761,8 @@ impl ControlPlane {
             recorder_shutdown_budget: None,
             #[cfg(test)]
             fail_next_session_activation: false,
+            #[cfg(all(test, windows))]
+            test_endpoint_inventory: None,
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
