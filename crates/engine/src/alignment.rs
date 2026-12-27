@@ -308,10 +308,13 @@ enum PlanError {
 /// What a connected Mixer or Input Switch does to one feed: the gain the mixer
 /// applies, from the same settings the compiler hands it. Zero is silence.
 pub(crate) fn feed_gain(convergence: &Node, edge: &Edge) -> f32 {
-    if !convergence.enabled || convergence.bypass {
-        0.0
-    } else if convergence.kind == NodeKind::InputSwitch {
+    if convergence.kind == NodeKind::InputSwitch {
+        // Q1: an Input Switch that is off or bypassed still passes its selected
+        // side, dry. The unselected side is silent either way (the switch's own
+        // state decides it), so the flags are not read.
         1.0
+    } else if !convergence.enabled || convergence.bypass {
+        0.0
     } else {
         audiorouter_domain::mixer_input_volume(convergence, &edge.source_node)
     }

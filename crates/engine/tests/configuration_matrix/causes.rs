@@ -152,6 +152,28 @@ fn has_recorder(session: &Session) -> bool {
     has_role(session, Role::Recorder)
 }
 
+/// An Output Switch that is off or bypassed, with something after it.
+pub fn an_inactive_output_switch_is_used(session: &Session) -> bool {
+    session.nodes.iter().any(|node| {
+        role(node.kind) == Role::OutputSwitch
+            && (!node.enabled || node.bypass)
+            && session.edges.iter().any(|edge| edge.source_node == node.id)
+    })
+}
+
+/// Every Output Switch turned on: what both dispatches should play once Q1 has
+/// the off one pass its selected side.
+pub fn output_switches_turned_on(session: &Session) -> Session {
+    let mut copy = session.clone();
+    for node in &mut copy.nodes {
+        if role(node.kind) == Role::OutputSwitch {
+            node.enabled = true;
+            node.bypass = false;
+        }
+    }
+    copy
+}
+
 fn recorders_become_gains(session: &Session) -> Session {
     let mut copy = session.clone();
     for node in &mut copy.nodes {
@@ -318,6 +340,16 @@ pub const CAUSES: &[Cause] = &[
         explains: &[Kind::MixerChannels],
         applies: width_other_than_two,
         neutralize: None,
+    },
+    Cause {
+        id: "inactive-output-switch",
+        right: Right::B,
+        why: "A fails an Output Switch that is off or bypassed closed on both sides (silence); B \
+              sends the audio to its selected side, dry (decision Q1, WP4 4c step 3). The \
+              residue is judged with the switch turned on.",
+        explains: AUDIO_KINDS,
+        applies: an_inactive_output_switch_is_used,
+        neutralize: Some(output_switches_turned_on),
     },
     Cause {
         id: "run-width",

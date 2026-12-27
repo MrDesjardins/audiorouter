@@ -391,7 +391,10 @@ const CENSUS_EXPECTED: &[(&str, usize, usize, usize)] = &[
     ("layer a shard 1", 9401, 5890, 0),
     ("layer a shard 2", 9401, 5924, 0),
     ("layer a shard 3", 9367, 5950, 0),
-    ("layer b", 483, 200, 10),
+    // 11, was 10 (step 3, Q1): an off or bypassed switch now passes its selected
+    // side, so a feed through it takes part in the alignment like the same
+    // switch turned on; it waited for nothing while the switch was silent.
+    ("layer b", 483, 200, 11),
     ("layer i shard 0", 3661, 1676, 0),
     ("layer i shard 1", 3652, 1680, 0),
     ("layer i shard 2", 3677, 1652, 0),
@@ -726,7 +729,23 @@ pub fn compare_worker(session: &Session) -> Outcome {
         if matches!(kind, Kind::MuteSamples | Kind::PrivacySamples) && found.len() > before {
             let window =
                 events.first().map_or(0, |(at, _)| *at)..events.last().map_or(0, |(at, _)| *at);
-            if let Some(how) = sound_where_a_is_silent(&a.run, &b.run, window) {
+            // A is silent for its own reason where it fails an inactive Output
+            // Switch closed (Q1: B passes the selected side). The leak is
+            // judged against A with those switches on; a mute or the latch
+            // that reaches B's output is still found.
+            let reference = if crate::causes::an_inactive_output_switch_is_used(session) {
+                fanout_trace(
+                    &crate::causes::output_switches_turned_on(session),
+                    &drive,
+                    false,
+                    &events,
+                )
+                .ok()
+            } else {
+                None
+            };
+            let reference = reference.as_ref().map_or(&a.run, |trace| &trace.run);
+            if let Some(how) = sound_where_a_is_silent(reference, &b.run, window) {
                 found.push(difference(Kind::LouderAfterMute, format!("{name}: {how}")));
             }
         }
@@ -1199,11 +1218,11 @@ const EXPECTED: &[(&str, &str, &str)] = &[
     ("layer a shard 2", "graphs=17242 same=641 onlyConnected=9004 aRefuses=7559 aFails=0 unchecked=0 causes[dangling-node-meter=4,input-order=3,output-order=33]", "graphs=29 same=16 onlyConnected=0 aRefuses=10 aFails=0 unchecked=0 causes[only-switch-off=3]"),
     ("layer a shard 3", "graphs=17242 same=628 onlyConnected=8995 aRefuses=7585 aFails=0 unchecked=0 causes[dangling-node-meter=3,input-order=1,output-order=30]", "graphs=24 same=10 onlyConnected=0 aRefuses=11 aFails=0 unchecked=0 causes[only-switch-off=3]"),
     ("layer b", "graphs=1200 same=143 onlyConnected=277 aRefuses=703 aFails=0 unchecked=0 causes[input-order=5,mixer-channels=59,output-order=21,recorder-in-chain=5]", "graphs=6 same=6 onlyConnected=0 aRefuses=0 aFails=0 unchecked=0 causes[]"),
-    ("layer i shard 0", "graphs=12553 same=853 onlyConnected=2648 aRefuses=8846 aFails=0 unchecked=52 causes[dangling-node-meter=49,input-order=2,output-order=147,output-switch-after-off-source=6,output-switch-feeds-convergence=8,recorder-in-chain=156]", "graphs=45 same=20 onlyConnected=0 aRefuses=6 aFails=0 unchecked=1 causes[only-switch-off=19,recorder-in-chain=1]"),
-    ("layer i shard 1", "graphs=12554 same=860 onlyConnected=2635 aRefuses=8845 aFails=0 unchecked=62 causes[dangling-node-meter=55,input-order=2,output-order=154,output-switch-after-off-source=7,output-switch-feeds-convergence=8,recorder-in-chain=170]", "graphs=59 same=28 onlyConnected=0 aRefuses=13 aFails=0 unchecked=1 causes[only-switch-off=18,recorder-in-chain=1]"),
-    ("layer i shard 2", "graphs=12553 same=855 onlyConnected=2652 aRefuses=8811 aFails=0 unchecked=50 causes[dangling-node-meter=46,input-order=14,output-order=169,output-switch-after-off-source=11,output-switch-feeds-convergence=12,recorder-in-chain=168]", "graphs=47 same=24 onlyConnected=0 aRefuses=5 aFails=0 unchecked=0 causes[only-switch-off=18,recorder-in-chain=1]"),
-    ("layer i shard 3", "graphs=12553 same=825 onlyConnected=2646 aRefuses=8860 aFails=0 unchecked=61 causes[dangling-node-meter=52,input-order=5,output-order=159,output-switch-after-off-source=6,output-switch-feeds-convergence=10,recorder-in-chain=170]", "graphs=46 same=24 onlyConnected=0 aRefuses=7 aFails=0 unchecked=1 causes[only-switch-off=15,recorder-in-chain=1]"),
-    ("named sessions", "graphs=3928 same=2932 onlyConnected=572 aRefuses=132 aFails=0 unchecked=0 causes[dangling-node-meter=182,duck-key-order=12,mixer-channels=20,run-width=8,tool-connection-matrix=260]", "graphs=404 same=129 onlyConnected=0 aRefuses=3 aFails=0 unchecked=0 causes[duck-key-order=2,muted-tail=66,only-switch-off=230,tool-connection-matrix=70]"),
+    ("layer i shard 0", "graphs=12553 same=805 onlyConnected=2648 aRefuses=8846 aFails=0 unchecked=83 causes[dangling-node-meter=53,inactive-output-switch=69,input-order=2,output-order=147,output-switch-after-off-source=7,output-switch-feeds-convergence=8,recorder-in-chain=177]", "graphs=45 same=19 onlyConnected=0 aRefuses=6 aFails=0 unchecked=2 causes[inactive-output-switch=2,only-switch-off=19,recorder-in-chain=2]"),
+    ("layer i shard 1", "graphs=12554 same=813 onlyConnected=2635 aRefuses=8845 aFails=0 unchecked=91 causes[dangling-node-meter=58,inactive-output-switch=68,input-order=2,output-order=154,output-switch-after-off-source=7,output-switch-feeds-convergence=8,recorder-in-chain=190]", "graphs=59 same=28 onlyConnected=0 aRefuses=13 aFails=0 unchecked=2 causes[inactive-output-switch=3,only-switch-off=18,recorder-in-chain=2]"),
+    ("layer i shard 2", "graphs=12553 same=817 onlyConnected=2652 aRefuses=8811 aFails=0 unchecked=77 causes[dangling-node-meter=49,inactive-output-switch=56,input-order=14,output-order=169,output-switch-after-off-source=11,output-switch-feeds-convergence=12,recorder-in-chain=187]", "graphs=47 same=21 onlyConnected=0 aRefuses=5 aFails=0 unchecked=2 causes[inactive-output-switch=4,only-switch-off=18,recorder-in-chain=3]"),
+    ("layer i shard 3", "graphs=12553 same=789 onlyConnected=2646 aRefuses=8860 aFails=0 unchecked=88 causes[dangling-node-meter=54,inactive-output-switch=56,input-order=5,output-order=159,output-switch-after-off-source=6,output-switch-feeds-convergence=10,recorder-in-chain=187]", "graphs=46 same=20 onlyConnected=0 aRefuses=7 aFails=0 unchecked=3 causes[inactive-output-switch=6,only-switch-off=15,recorder-in-chain=3]"),
+    ("named sessions", "graphs=3928 same=2915 onlyConnected=572 aRefuses=132 aFails=0 unchecked=0 causes[dangling-node-meter=182,duck-key-order=13,inactive-output-switch=18,mixer-channels=20,run-width=8,tool-connection-matrix=260]", "graphs=404 same=128 onlyConnected=0 aRefuses=3 aFails=0 unchecked=0 causes[duck-key-order=2,inactive-output-switch=1,muted-tail=66,only-switch-off=230,tool-connection-matrix=70]"),
     ("straight chains shard 0", "graphs=4248 same=618 onlyConnected=2187 aRefuses=1443 aFails=0 unchecked=0 causes[]", "graphs=28 same=4 onlyConnected=0 aRefuses=18 aFails=0 unchecked=0 causes[only-switch-off=6]"),
     ("straight chains shard 1", "graphs=4239 same=78 onlyConnected=3888 aRefuses=273 aFails=0 unchecked=0 causes[]", "graphs=3 same=0 onlyConnected=0 aRefuses=1 aFails=0 unchecked=0 causes[only-switch-off=2]"),
     ("straight chains shard 2", "graphs=4239 same=78 onlyConnected=3888 aRefuses=273 aFails=0 unchecked=0 causes[]", "graphs=3 same=0 onlyConnected=0 aRefuses=1 aFails=0 unchecked=0 causes[only-switch-off=2]"),

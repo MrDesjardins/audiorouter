@@ -316,8 +316,10 @@ pub(super) fn compile(
             graph
                 .output_switches
                 .push(OutputSwitchState::for_node(node));
-            // A disabled or bypassed routing node fails closed on both sides.
-            let muted = !node.enabled || node.bypass;
+            // Q1: off or bypassed, the switch still sends the audio to its
+            // selected side, dry; the other side is silent as always. What
+            // silences a microphone is the source's own flag, not this one.
+            let muted = false;
             let parent = source_of(feeds[0]);
             let mut sides = Vec::new();
             for side in ["a", "b"] {
@@ -1576,6 +1578,79 @@ mod tests {
                 panic!("switch on={enabled} bypass={bypass} refuses the route: {error:?}")
             });
             assert_eq!(levels["out"], 0.5);
+        }
+    }
+
+    // Q1: an Input Switch that is off or bypassed passes its selected side dry
+    // (one source, not the sum of both, not silence).
+    #[test]
+    fn an_off_or_bypassed_input_switch_passes_its_selected_side() {
+        for (enabled, bypass) in [(true, false), (false, false), (true, true), (false, true)] {
+            for selected in ["a", "b"] {
+                let mut session = small(
+                    &[
+                        ("m1", NodeKind::PhysicalInput),
+                        ("m2", NodeKind::PhysicalInput),
+                        ("sw", NodeKind::InputSwitch),
+                        ("out", NodeKind::PhysicalOutput),
+                    ],
+                    &[("m1", "sw.a"), ("m2", "sw.b"), ("sw", "out")],
+                    &[("sw", enabled, bypass)],
+                );
+                session
+                    .nodes
+                    .iter_mut()
+                    .find(|node| node.id.as_str() == "sw")
+                    .unwrap()
+                    .parameters
+                    .insert("selected".into(), selected.into());
+                let levels = play_small(&session).unwrap();
+                assert!(
+                    (levels["out"] - 0.5).abs() < 1e-3,
+                    "on={enabled} bypass={bypass} {selected}: {levels:?}"
+                );
+            }
+        }
+    }
+
+    // Q1: an Output Switch that is off or bypassed sends the audio to its
+    // selected side only, and nowhere else.
+    #[test]
+    fn an_off_or_bypassed_output_switch_passes_its_selected_side() {
+        for (enabled, bypass) in [(true, false), (false, false), (true, true), (false, true)] {
+            for selected in ["a", "b"] {
+                let mut session = small(
+                    &[
+                        ("mic", NodeKind::PhysicalInput),
+                        ("sw", NodeKind::OutputSwitch),
+                        ("oa", NodeKind::PhysicalOutput),
+                        ("ob", NodeKind::PhysicalOutput),
+                    ],
+                    &[("mic", "sw"), ("sw.a", "oa"), ("sw.b", "ob")],
+                    &[("sw", enabled, bypass)],
+                );
+                session
+                    .nodes
+                    .iter_mut()
+                    .find(|node| node.id.as_str() == "sw")
+                    .unwrap()
+                    .parameters
+                    .insert("selected".into(), selected.into());
+                let levels = play_small(&session).unwrap();
+                let (heard, silent) = if selected == "a" {
+                    ("oa", "ob")
+                } else {
+                    ("ob", "oa")
+                };
+                assert_eq!(
+                    levels[heard], 0.5,
+                    "on={enabled} bypass={bypass} {selected}"
+                );
+                assert_eq!(
+                    levels[silent], 0.0,
+                    "on={enabled} bypass={bypass} {selected}"
+                );
+            }
         }
     }
 
