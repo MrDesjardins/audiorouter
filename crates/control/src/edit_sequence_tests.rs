@@ -34,8 +34,7 @@ use audiorouter_domain::{Edge, Node};
 use audiorouter_windows_audio::EndpointDirection::{Capture, Render};
 use std::collections::BTreeMap;
 
-#[path = "../../../tests/support/fuzz.rs"]
-mod fuzz;
+use crate::bounded_fuzz_tests::fuzz;
 
 const MIC_LEVELS: [(f32, f32); 3] = [(0.5, 0.3), (0.2, 0.7), (0.9, 0.1)];
 const GAME_LEVELS: (f32, f32) = (0.2, 0.1);
@@ -607,7 +606,7 @@ impl Lab {
             .map(str::to_owned)
     }
 
-    fn pick<'a, T>(items: &'a [T], index: usize) -> Option<&'a T> {
+    fn pick<T>(items: &[T], index: usize) -> Option<&T> {
         (!items.is_empty()).then(|| &items[index % items.len()])
     }
 
@@ -819,10 +818,10 @@ impl Lab {
 fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, String> {
     let mut lab = Lab::start(template)?;
     let mut stats = Stats::default();
-    let mut previous = {
+    {
         let saved = lab.saved("a");
-        listen_settled(&mut lab.rig, &saved)?
-    };
+        listen_settled(&mut lab.rig, &saved)?;
+    }
     for (step, op) in ops.iter().enumerate() {
         stats.steps += 1;
         let at = |what: &str| format!("{name} step {step} {op:?}: {what}");
@@ -917,7 +916,6 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
                     }
                 }
             }
-            previous = live;
             continue;
         }
         stats.judged += 1;
@@ -966,7 +964,6 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
                 lab.seen.insert(key, live.clone());
             }
         }
-        previous = live;
     }
     Ok(stats)
 }

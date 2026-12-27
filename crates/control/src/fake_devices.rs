@@ -236,10 +236,6 @@ impl FakeDevices {
         self.inner().opened.clone()
     }
 
-    pub(crate) fn clear_opened(&self) {
-        self.inner().opened.clear();
-    }
-
     /// The feed a capture endpoint delivers; created at 0 level on first use.
     pub(crate) fn feed(&self, id: &str) -> Arc<CaptureFeed> {
         self.inner()
