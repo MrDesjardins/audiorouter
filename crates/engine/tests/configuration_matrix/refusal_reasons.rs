@@ -500,11 +500,6 @@ fn plugin_beside_dry() -> Session {
 }
 
 fn verdict_with_latency(session: &Session, frames: u32) -> Verdict {
-    verdict_with_latency_in(session, frames, true)
-}
-
-/// `product` compiles as the product does; without it, with no F42 rule.
-fn verdict_with_latency_in(session: &Session, frames: u32, product: bool) -> Verdict {
     let session = fresh(session);
     let workers: crate::harness::Workers = [(
         audiorouter_domain::EntityId::new("p"),
@@ -521,23 +516,13 @@ fn verdict_with_latency_in(session: &Session, frames: u32, product: bool) -> Ver
         audio_media: Some(&media),
     };
     let reasons = diagnose(&session, RefusalTarget::NativePaths, &facts);
-    let refused = if product {
-        compile_native_paths_with_plugins_and_audio(
-            &session,
-            RuntimeGeneration::new(1),
-            &workers,
-            &media,
-        )
-        .is_err()
-    } else {
-        audiorouter_engine::compile_native_paths_always_connected_for_differential_tests(
-            &session,
-            RuntimeGeneration::new(1),
-            &workers,
-            &media,
-        )
-        .is_err()
-    };
+    let refused = compile_native_paths_with_plugins_and_audio(
+        &session,
+        RuntimeGeneration::new(1),
+        &workers,
+        &media,
+    )
+    .is_err();
     Verdict {
         refused,
         reasons,
@@ -548,34 +533,13 @@ fn verdict_with_latency_in(session: &Session, frames: u32, product: bool) -> Ver
 }
 
 #[test]
-fn a_plugin_beside_its_dry_copy_names_the_plugin_and_the_mixer() {
-    let mut session = plugin_beside_dry();
-    find_mut(&mut session, "p").name = "Reverb".into();
-    find_mut(&mut session, "m1").name = "Blend".into();
-    let reason = only(&session, RefusalCode::DryBesidePlugin);
-    let ids: Vec<_> = reason.node_ids.iter().map(|id| id.as_str()).collect();
-    assert_eq!(ids, ["m1", "p"]);
-    assert!(reason.message.contains("\"Blend\""), "{}", reason.message);
-    assert!(reason.message.contains("\"Reverb\""), "{}", reason.message);
-    assert!(reason.fix.contains("only one"), "{}", reason.fix);
-    // Whatever the plugin's delay: the rule is about the structure.
-    assert!(verdict_with_latency(&session, 0).refused);
-    assert!(verdict_with_latency(&session, 14_400).refused);
-}
-
-#[test]
 fn a_plugin_that_needs_more_than_250_ms_names_the_mixer_and_the_milliseconds() {
-    // The dry copy beside a plugin is refused on its own (F42), so this needs
-    // the compile that has no such rule, and ignores that one reason.
+    // A dry copy beside a plugin plays (F42 is closed), so the delay of the
+    // plugin is what the Mixer lines the dry copy up with, up to 250 ms.
     let session = plugin_beside_dry();
     let only_alignment = |frames: u32| {
-        let seen = verdict_with_latency_in(&session, frames, false);
-        let reasons: Vec<RefusalReason> = seen
-            .reasons
-            .into_iter()
-            .filter(|reason| reason.code != RefusalCode::DryBesidePlugin)
-            .collect();
-        (seen.refused, reasons)
+        let seen = verdict_with_latency(&session, frames);
+        (seen.refused, seen.reasons)
     };
     let (refused, reasons) = only_alignment(480);
     assert!(!refused && refusing(&reasons).is_empty());

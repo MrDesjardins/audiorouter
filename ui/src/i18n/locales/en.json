@@ -4120,11 +4120,6 @@
         "message": "The same sound reaches {{name}} by routes that take different times, and AudioRouter cannot line them up.",
         "fix": "Feed the Mixer from only one of those routes, for example the dry copy or the plugin copy, not both."
       },
-      "dryBesidePlugin": {
-        "message_one": "The same sound reaches {{name}} both through {{plugins}} and without it, and a plugin’s delay is not fixed yet, so AudioRouter cannot keep the two copies in step.",
-        "message_other": "The same sound reaches {{name}} both through {{plugins}} and without them, and a plugin’s delay is not fixed yet, so AudioRouter cannot keep the two copies in step.",
-        "fix": "Feed the Mixer from only one of those routes, the dry copy or the plugin copy, or put the plugin on every route into it."
-      },
       "latencyTooLong": {
         "message": "Lining up the inputs of {{name}} would need {{actual}} ms of delay, and the most is {{limit}} ms.",
         "fix": "Remove or turn off the tool with the long delay (a plugin, Pitch or a FIR filter) on one of its inputs."

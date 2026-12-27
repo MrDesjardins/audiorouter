@@ -260,12 +260,8 @@ fn every_entry_matches_a_graph_of_this_layer() {
         .map(|entry| entry.id)
         .filter(|id| !seen.contains(id))
         .collect();
-    // F11 needs more nodes (layer e) and F42 needs a plugin (layers b and c).
-    assert_eq!(
-        missing,
-        vec!["F11", "F42"],
-        "entries this layer does not reach"
-    );
+    // F11 needs more nodes (layer e).
+    assert_eq!(missing, vec!["F11"], "entries this layer does not reach");
 }
 
 #[test]

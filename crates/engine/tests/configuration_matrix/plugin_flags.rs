@@ -11,7 +11,7 @@
 //!
 //! The control layer now records the real flags before the rewrite and hands
 //! them to `compile_native_paths_with_plugin_flags` (here its differential twin,
-//! which does not refuse a dry copy beside a plugin: F42). These tests stand in for
+//! which compiles the same way). These tests stand in for
 //! the bridge with a worker that delays the audio exactly as the real one does
 //! (a quantum always, the plugin's own latency only while it is active) and
 //! look at where an impulse arrives.

@@ -849,7 +849,6 @@ export const REFUSAL_CODES = [
   "tooManyTools",
   "tooManyChannels",
   "cannotLineUp",
-  "dryBesidePlugin",
   "latencyTooLong",
   "pluginNotChosen",
   "pluginNotReady",

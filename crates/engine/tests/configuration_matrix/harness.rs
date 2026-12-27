@@ -478,9 +478,8 @@ pub struct Compiled {
     pub set: CompiledPathSet,
 }
 
-/// Compiles `session` as the product does (`connected` false: with its one
-/// named refusal, F42) or without that refusal (`connected` true, so the
-/// alignment of a dry copy beside a plugin can be tested), under an ID
+/// Compiles `session` as the product does (`connected` false) or through the
+/// always-connected entry point (`connected` true; the two now agree), under an ID
 /// of its own and with stand-in workers of its own. With `keep_id` the session
 /// keeps the ID it has: a live edit of a running route does.
 pub fn compile_choosing(

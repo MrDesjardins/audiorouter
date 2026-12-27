@@ -383,11 +383,11 @@ fn run_seed(seed: u64, clean: bool) -> Batch {
 }
 
 /// The graphs of the default seeds, played and refused (760 refused before WP4
-/// stage 4c: F2 to F10, F18 and the rest closed; 73 are nothing-receives or
-/// plugin-beside-dry), so a test can assert
-/// them and a plan can quote them.
-pub const ANY_PLAYED: usize = 1127;
-pub const ANY_REFUSED: usize = 73;
+/// stage 4c: F2 to F10, F18 and the rest closed; 70 are nothing-receives or
+/// over a limit; the 3 dry-copy-beside-plugin graphs play since F42 closed),
+/// so a test can assert them and a plan can quote them.
+pub const ANY_PLAYED: usize = 1130;
+pub const ANY_REFUSED: usize = 70;
 
 /// Any buildable graph: it plays right, or a named gap explains the refusal.
 #[test]

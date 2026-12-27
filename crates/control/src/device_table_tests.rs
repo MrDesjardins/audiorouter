@@ -522,18 +522,23 @@ impl Rig {
     /// Pump the playing worker until the listener at `output` has had 12 more
     /// blocks, then read the peak of its latest block per channel.
     fn heard(&mut self, output: &str) -> [f32; 2] {
+        self.heard_or_error(output).expect("the worker pumps")
+    }
+
+    /// [`Self::heard`], or what the worker said when it could not be pumped.
+    pub(crate) fn heard_or_error(&mut self, output: &str) -> Result<[f32; 2], String> {
         let tap = self.fake.tap(output);
         let before = tap.blocks();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while tap.blocks() < before + 12 {
-            self.pump_once().expect("the worker pumps");
+            self.pump_once()?;
             assert!(
                 std::time::Instant::now() < deadline,
                 "no audio reached {output}"
             );
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
-        [tap.peak(0), tap.peak(1)]
+        Ok([tap.peak(0), tap.peak(1)])
     }
 
     pub(crate) fn play(&mut self, id: &str) -> Result<Value, String> {
@@ -923,5 +928,249 @@ fn mono_and_stereo_devices_play_at_the_right_level_on_the_worker_each_route_gets
             (heard[0] - expected[0]).abs() < 2e-3 && (heard[1] - expected[1]).abs() < 2e-3,
             "{name}: heard {heard:?}, expected {expected:?}"
         );
+    }
+}
+
+/// What a listener should hear for a signal that passes cards of the given
+/// widths: a mono signal is copied to both ears, a stereo one folded as
+/// 0.5 left + 0.5 right, and nothing else changes the level.
+fn reference_levels(device_in: usize, cards: &[usize], device_out: usize) -> [f32; 2] {
+    fn convert(signal: &[f32], width: usize) -> Vec<f32> {
+        match (signal.len(), width) {
+            (from, to) if from == to => signal.to_vec(),
+            (1, to) => vec![signal[0]; to],
+            (from, 1) => vec![signal.iter().sum::<f32>() / from as f32],
+            _ => unreachable!("only 1 and 2 channels are modelled"),
+        }
+    }
+    let fed = [0.5_f32, 0.3];
+    let mut signal = fed[..device_in].to_vec();
+    for width in cards {
+        signal = convert(&signal, *width);
+    }
+    let signal = convert(&signal, device_out);
+    [signal[0], signal.get(1).copied().unwrap_or(0.0)]
+}
+
+/// Every mix of one- and two-channel cards (microphone, tool, output) on mono
+/// and stereo microphones, played through `sessions.play` on the fake devices:
+/// whichever worker the route gets, it is heard on both ears at the level the
+/// card widths imply (a mono signal copied, a stereo one folded as
+/// 0.5 left + 0.5 right). Before the output cards were widened, every mono
+/// output card was silent on the endpoint worker and refused or failing on the
+/// multi-path worker.
+///
+/// An output DEVICE with one channel is not played at all (Windows shared mode
+/// gives AudioRouter float devices with 2 to 32 channels); the row at the end
+/// checks the refusal names the card.
+#[test]
+fn every_mix_of_mono_and_stereo_cards_is_heard_on_both_ears_on_both_workers() {
+    let mut wrong = Vec::new();
+    let mut workers = std::collections::BTreeSet::new();
+    for device_in in [1_u16, 2] {
+        for card_in in [1_u8, 2] {
+            for tool in [1_u8, 2] {
+                for card_out in [1_u8, 2] {
+                    let name = format!(
+                        "mic device {device_in} ch, mic card {card_in}, tool {tool}, output card {card_out}"
+                    );
+                    let fake = standard_fake();
+                    fake.add(
+                        endpoint_info("mic-x", Capture, device_in, 32, true, 48_000),
+                        "Mic",
+                    );
+                    let mut rig = Rig::new(fake.clone());
+                    let mut session = mic_to_out(Some("mic-x"), Some("spk-ok"), card_in, card_out);
+                    session
+                        .nodes
+                        .push(device_node("gain", NodeKind::Gain, None, tool));
+                    session.edges = vec![
+                        edge("mic", "gain", card_in, tool),
+                        edge("gain", "out", tool, card_out),
+                    ];
+                    rig.plane.insert_session(session).unwrap();
+                    fake.feed("mic-x").set(0.5, 0.3);
+                    if let Err(error) = rig.play("table") {
+                        wrong.push(format!("{name}: refused: {error}"));
+                        continue;
+                    }
+                    let worker = rig.attached();
+                    workers.insert(format!("{worker:?}"));
+                    let want = reference_levels(
+                        usize::from(device_in),
+                        &[
+                            usize::from(card_in),
+                            usize::from(tool),
+                            usize::from(card_out),
+                        ],
+                        2,
+                    );
+                    match rig.heard_or_error("spk-ok") {
+                        Err(error) => wrong.push(format!("{name}: {worker:?}: {error}")),
+                        Ok(heard) => {
+                            if (heard[0] - want[0]).abs() > 2e-3
+                                || (heard[1] - want[1]).abs() > 2e-3
+                            {
+                                wrong.push(format!(
+                                    "{name}: {worker:?}: heard {heard:?}, expected {want:?}"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} of 16 rows wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+    assert_eq!(
+        workers.len(),
+        2,
+        "the rows should reach both workers, reached {workers:?}"
+    );
+
+    // An output device with one channel is refused in words that name the card.
+    let fake = standard_fake();
+    fake.add(
+        endpoint_info("spk-mono", Render, 1, 32, true, 48_000),
+        "Mono speaker",
+    );
+    let mut rig = Rig::new(fake);
+    rig.plane
+        .insert_session(mic_to_out(Some("mic-ok"), Some("spk-mono"), 2, 2))
+        .unwrap();
+    let refusal = rig.play("table").unwrap_err();
+    assert!(
+        refusal.contains("1 channel") && !refusal.contains("frame size"),
+        "{refusal}"
+    );
+}
+
+/// A hub in the route (a Mixer) and a tap beside the output (a Recorder) with
+/// one-channel cards, through `sessions.play`. A route of mono cards with a
+/// Mixer cannot be widened for the endpoint worker, so it goes to the
+/// multi-path worker (`MonoBesideMixerSwitchOrPlugin`); a mono Recorder beside
+/// the output used to be refused with "tap-only output branches must be stereo".
+#[test]
+fn mono_cards_beside_a_mixer_or_a_recorder_are_heard_on_both_ears() {
+    let mut wrong = Vec::new();
+    for hub in [1_u8, 2] {
+        for card_in in [1_u8, 2] {
+            for card_out in [1_u8, 2] {
+                let name = format!("mixer {hub}: mic card {card_in}, output card {card_out}");
+                let fake = standard_fake();
+                let mut rig = Rig::new(fake.clone());
+                let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), card_in, card_out);
+                session
+                    .nodes
+                    .push(device_node("hub", NodeKind::Mixer, None, hub));
+                session.edges = vec![
+                    edge("mic", "hub", card_in, hub),
+                    edge("hub", "out", hub, card_out),
+                ];
+                rig.plane.insert_session(session).unwrap();
+                fake.feed("mic-ok").set(0.5, 0.3);
+                if let Err(error) = rig.play("table") {
+                    wrong.push(format!("{name}: refused: {error}"));
+                    continue;
+                }
+                let want = reference_levels(
+                    2,
+                    &[
+                        usize::from(card_in),
+                        usize::from(hub),
+                        usize::from(card_out),
+                    ],
+                    2,
+                );
+                match rig.heard_or_error("spk-ok") {
+                    Err(error) => wrong.push(format!("{name}: {error}")),
+                    Ok(heard) => {
+                        if (heard[0] - want[0]).abs() > 2e-3 || (heard[1] - want[1]).abs() > 2e-3 {
+                            wrong.push(format!("{name}: heard {heard:?}, expected {want:?}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for card_in in [1_u8, 2] {
+        for recorder in [1_u8, 2] {
+            let name = format!("mic card {card_in}, recorder beside the output {recorder}");
+            let fake = standard_fake();
+            let mut rig = Rig::new(fake.clone());
+            let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), card_in, 2);
+            session
+                .nodes
+                .push(device_node("rec", NodeKind::Recorder, None, recorder));
+            session.edges.push(edge("mic", "rec", card_in, recorder));
+            rig.plane.insert_session(session).unwrap();
+            fake.feed("mic-ok").set(0.5, 0.3);
+            if let Err(error) = rig.play("table") {
+                wrong.push(format!("{name}: refused: {error}"));
+                continue;
+            }
+            let want = reference_levels(2, &[usize::from(card_in), 2], 2);
+            match rig.heard_or_error("spk-ok") {
+                Err(error) => wrong.push(format!("{name}: {error}")),
+                Ok(heard) => {
+                    if (heard[0] - want[0]).abs() > 2e-3 || (heard[1] - want[1]).abs() > 2e-3 {
+                        wrong.push(format!("{name}: heard {heard:?}, expected {want:?}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// An unsaved edit is previewed on the endpoint worker only. A mono chain of
+/// plain tools is widened for it and is heard on both ears; a mono chain with a
+/// Mixer is not prepared at all (the caller is told to save it), never played
+/// silent.
+#[test]
+fn a_preview_of_an_unsaved_mono_chain_plays_or_is_not_prepared_never_silent() {
+    for hub in [false, true] {
+        let fake = standard_fake();
+        let mut rig = Rig::new(fake.clone());
+        let saved = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+        rig.plane.insert_session(saved.clone()).unwrap();
+        let mut candidate = mic_to_out(Some("mic-ok"), Some("spk-ok"), 1, 1);
+        candidate.revision = saved.revision;
+        let kind = if hub { NodeKind::Mixer } else { NodeKind::Gain };
+        candidate.nodes.push(device_node("tool", kind, None, 1));
+        candidate.edges = vec![edge("mic", "tool", 1, 1), edge("tool", "out", 1, 1)];
+        fake.feed("mic-ok").set(0.5, 0.3);
+        let started = rig
+            .call(
+                "nativePaths.prepare",
+                json!({ "sessionId": "table", "candidate": candidate }),
+            )
+            .unwrap_or_else(|error| panic!("mixer {hub}: prepare failed: {error}"));
+        if hub {
+            assert_eq!(started["state"], "not-prepared", "{started}");
+            assert_eq!(started["prepared"], false, "{started}");
+        } else {
+            rig.call(
+                "sessions.start",
+                json!({ "sessionId": "table", "candidate": candidate, "idempotencyKey": "preview" }),
+            )
+            .unwrap_or_else(|error| panic!("the preview did not start: {error} ({started})"));
+            let heard = rig.heard("spk-ok");
+            let want = reference_levels(2, &[1, 1, 1], 2);
+            assert!(
+                (heard[0] - want[0]).abs() < 2e-3 && (heard[1] - want[1]).abs() < 2e-3,
+                "a mono preview is silent or off: heard {heard:?}, expected {want:?} ({started})"
+            );
+        }
     }
 }

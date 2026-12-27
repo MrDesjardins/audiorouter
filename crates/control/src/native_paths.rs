@@ -576,7 +576,10 @@ impl ControlPlane {
                 };
             }
         }
-        Ok(session)
+        // Every worker takes stereo blocks from its output cards, so a card saved
+        // with one channel is played at two (engine `output_cards`): one place
+        // for the prepare and for every live republish.
+        Ok(audiorouter_engine::widen_output_cards(&session).into_owned())
     }
 
     #[cfg(windows)]

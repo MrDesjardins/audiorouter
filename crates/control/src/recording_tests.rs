@@ -1968,3 +1968,96 @@ fn a_drain_failure_is_reported_and_still_finalizes_the_prefix() {
     assert!(!plane.recorder_node_workers.contains_key(&key));
     assert!(!plane.recorder_node_failures.contains_key(&key));
 }
+
+/// A Recorder card saved with ONE channel plays on the multi-path worker, whose
+/// tap-only branches always hand over stereo blocks (`widen_output_cards`). The
+/// take must still be a playable stereo WAV (the card is played at stereo, so the
+/// file is too) of the right length and level. Before, the file followed the
+/// saved card (1 channel) and the take failed on the first stereo block.
+#[test]
+fn a_mono_recorder_card_records_a_playable_file_from_the_stereo_tap() {
+    for card_channels in [1_u8, 2] {
+        let root = std::env::temp_dir().join(format!(
+            "audiorouter-monorec-{}-{}-{}",
+            card_channels,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        let mut graph = session();
+        graph.nodes.push(Node {
+            id: EntityId::new("rec"),
+            kind: NodeKind::Recorder,
+            type_version: 1,
+            name: "Recorder".into(),
+            enabled: true,
+            bypass: false,
+            parameters: serde_json::from_value(json!({ "format": "wavPcm16" })).unwrap(),
+            ports: vec![Port {
+                name: "in".into(),
+                direction: PortDirection::Input,
+                channels: card_channels,
+            }],
+        });
+        let session_id = graph.id.clone();
+        let node_id = EntityId::new("rec");
+        let mut plane = ControlPlane::default();
+        plane.insert_session(graph).unwrap();
+        plane.configure_recording_root(&root).unwrap();
+        let tap = plane
+            .recorder_tap_set_for_node(&session_id, &node_id)
+            .unwrap();
+        let request = |plane: &mut ControlPlane, method: &str, key: &str| {
+            plane.dispatch(JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: method.into(),
+                params: Some(
+                    json!({ "sessionId": session_id, "nodeId": "rec", "idempotencyKey": key }),
+                ),
+            })
+        };
+        let started = request(&mut plane, "recorders.startRecording", "start")
+            .result
+            .unwrap();
+        let path = std::path::PathBuf::from(started["path"].as_str().unwrap());
+        // The branch is stereo (a mono card copied to both ears): 0.4 on both.
+        let mut block = AudioBlock::new(2, 128).unwrap();
+        block.channel_mut(0).unwrap().fill(0.4);
+        block.channel_mut(1).unwrap().fill(0.4);
+        let mut frame = 5_000_u64;
+        for _ in 0..40 {
+            tap.on_processed_block(frame, &block);
+            frame += 128;
+            let _ = plane.drain_attached_recorders();
+        }
+        let stopped = request(&mut plane, "recorders.stopRecording", "stop");
+        assert!(
+            stopped.error.is_none(),
+            "card {card_channels}: Stop failed: {:?}",
+            stopped.error
+        );
+        let stopped = stopped.result.unwrap();
+        assert_eq!(
+            stopped["state"], "completed",
+            "card {card_channels}: {stopped}"
+        );
+        let data = assert_playable_wav(&path);
+        let bytes = std::fs::read(&path).unwrap();
+        let channels = u16::from_le_bytes(bytes[22..24].try_into().unwrap());
+        assert_eq!(channels, 2, "card {card_channels}: WAV channel count");
+        // Every block arrived: 40 blocks of 128 frames, 16-bit.
+        assert_eq!(data, 40 * 128 * 2 * 2, "card {card_channels}: length");
+        // The level of the first sample (the file starts at the first block).
+        let offset = bytes.len() - data as usize;
+        let sample = i16::from_le_bytes(bytes[offset + 2..offset + 4].try_into().unwrap());
+        assert!(
+            (f32::from(sample) / 32768.0 - 0.4).abs() < 0.01,
+            "card {card_channels}: level {sample}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

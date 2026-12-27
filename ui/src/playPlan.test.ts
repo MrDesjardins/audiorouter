@@ -12,7 +12,7 @@ const cases = fixture.cases as unknown as { name: string; session: Session }[];
 
 describe("Play sends every configuration-matrix session to the backend", () => {
   it("has the matrix sessions", () => {
-    expect(cases.length).toBeGreaterThanOrEqual(39);
+    expect(cases.length).toBeGreaterThanOrEqual(38);
   });
 
   for (const { name, session } of cases) {

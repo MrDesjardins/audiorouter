@@ -827,7 +827,6 @@ fn refusal_finding(
             | RefusalCode::TooManyTools
             | RefusalCode::TooManyChannels
             | RefusalCode::CannotLineUp
-            | RefusalCode::DryBesidePlugin
             | RefusalCode::LatencyTooLong
             | RefusalCode::PluginNotChosen
             | RefusalCode::PluginNotReady

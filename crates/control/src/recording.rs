@@ -44,11 +44,11 @@ pub(crate) fn recorder_node_settings(node: &audiorouter_domain::Node) -> Recorde
         "mp3" => (FileRecorderFormat::Mp3, "mp3"),
         _ => (FileRecorderFormat::Wav(WavFormat::Pcm24), "wavPcm24"),
     };
-    let channels = node
-        .ports
-        .iter()
-        .find(|port| port.direction == PortDirection::Input)
-        .map_or(2, |port| u16::from(port.channels).clamp(1, 2));
+    // Every worker plays a Recorder card at stereo (engine `output_cards`: a mono
+    // card is copied to both ears), so its tap always carries two channels,
+    // whatever the card was saved with. A file of the saved width failed the
+    // take on the first block.
+    let channels = 2;
     RecorderNodeSettings {
         format,
         format_name,

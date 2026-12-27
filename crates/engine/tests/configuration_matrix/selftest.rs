@@ -7,7 +7,7 @@ use audiorouter_domain::{
     Session,
 };
 
-use crate::gaps::{build, Standing, ENTRIES};
+use crate::gaps::{build, ENTRIES};
 use crate::harness::Run;
 use crate::judge::gather_runs;
 use crate::oracle::{Rules, DECISIONS, QUIRKS};
@@ -261,12 +261,7 @@ fn the_decision_quirk_and_gap_tables_are_the_documented_size() {
     let quirks: Vec<_> = QUIRKS.iter().map(|(id, _)| *id).collect();
     assert_eq!(quirks, ["W4"]);
     let ids: Vec<_> = ENTRIES.iter().map(|entry| entry.id).collect();
-    assert_eq!(ids, ["F11", "F42", "I1", "I2"]);
-    let intended = ENTRIES
-        .iter()
-        .filter(|entry| entry.standing == Standing::Intended)
-        .count();
-    assert_eq!(intended, 3, "F11, I1 and I2 are the intended refusals");
+    assert_eq!(ids, ["F11", "I1", "I2"]);
 }
 
 #[test]
