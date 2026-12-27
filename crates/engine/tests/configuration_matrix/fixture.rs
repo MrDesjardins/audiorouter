@@ -42,7 +42,7 @@ const PATH: &str = concat!(
 /// The largest the committed file may be.
 pub const MAX_BYTES: usize = 400_000;
 /// Cases in the fixture, asserted so a removed case is noticed.
-pub const CASES: usize = 54;
+pub const CASES: usize = 53;
 
 fn set(session: &mut Session, id: &str, settings: Value) {
     let node = find_mut(session, id);

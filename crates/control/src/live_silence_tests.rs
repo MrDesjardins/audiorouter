@@ -2258,3 +2258,26 @@ fn the_restart_is_held_for_an_input_play_would_refuse_or_the_owners_veto() {
         );
     }
 }
+
+/// F29: a Recorder in the chain before connected Mixers. The worker's own mute
+/// silences the microphone whatever the compiled graph does behind it.
+#[test]
+fn a_microphone_through_a_recorder_and_connected_mixers_is_silent_when_bypassed() {
+    let saved = session(
+        "recorder-connected",
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("rec", NodeKind::Recorder),
+            node("m1", NodeKind::Mixer),
+            node("m2", NodeKind::Mixer),
+            node("out", NodeKind::PhysicalOutput),
+        ],
+        &[("mic", "rec"), ("rec", "m1"), ("m1", "m2"), ("m2", "out")],
+    );
+    let mut playing = Playing::new(saved);
+    assert_level("as saved", &playing.heard(), MIC_LEVEL);
+    assert_eq!(playing.commit(|s| mic_mut(s).bypass = true), "applied");
+    assert_level("bypassed", &playing.heard(), 0.0);
+    assert_eq!(playing.commit(|s| mic_mut(s).bypass = false), "applied");
+    assert_level("back on", &playing.heard(), MIC_LEVEL);
+}

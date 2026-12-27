@@ -70,10 +70,6 @@ pub enum Reason {
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
     DanglingOutputSwitch,
-    /// F26: with two or more Mixers or switches on the path, a Recorder with
-    /// something after it whose width is not the width of what feeds it. Compiles, then fails while
-    /// processing ("ShapeMismatch").
-    RecorderWidthMismatch,
     /// F21: nothing in the session can sound, and a connection leaves an active
     /// Mixer or switch that nothing feeds.
     StartsAtUnfedNode,
@@ -371,26 +367,6 @@ pub fn analyse(session: &Session) -> Analysis {
             }
             if sinks == 0 {
                 found.insert(Reason::NoEnabledOutput);
-            }
-            // An output that is off after the Recorder is left out, so it is
-            // not "something after it" (seed 22 at scale 3).
-            for recorder in members.iter().filter(|m| {
-                role(m.kind) == Role::Recorder
-                    && consumers(session, m.id.as_str()).iter().any(|edge| {
-                        let after = node(session, edge.destination_node.as_str());
-                        after.enabled || role(after.kind) != Role::Sink
-                    })
-            }) {
-                let width = recorder.ports.iter().map(|p| p.channels).max().unwrap_or(0);
-                if feeds(session, recorder.id.as_str()).iter().any(|edge| {
-                    node(session, edge.source_node.as_str())
-                        .ports
-                        .iter()
-                        .find(|port| port.name == edge.source_port)
-                        .is_some_and(|port| port.channels != width)
-                }) {
-                    found.insert(Reason::RecorderWidthMismatch);
-                }
             }
             // The general compiler takes every node nothing feeds as a source
             // and refuses one that is not an input kind. Pruning removes such

@@ -346,8 +346,8 @@ fn run_seed(seed: u64, clean: bool) -> Batch {
 
 /// The graphs of the default seeds, played and refused, so a test can assert
 /// them and a plan can quote them.
-pub const ANY_PLAYED: usize = 402;
-pub const ANY_REFUSED: usize = 798;
+pub const ANY_PLAYED: usize = 440;
+pub const ANY_REFUSED: usize = 760;
 
 /// Any buildable graph: it plays right, or a named gap explains the refusal.
 #[test]

@@ -56,25 +56,19 @@ pub struct Rules {
     pub switch_inactive_silent: bool,
     /// W2 (Q2): a bypassed Recorder still records its input.
     pub recorder_bypass_records: bool,
-    /// W5 (F29): in a path with two or more Mixers or switches, an input that
-    /// is off or bypassed still sounds when a Recorder follows it directly.
-    pub recorder_leaks_inactive_source: bool,
     /// W4 (Q1, single-chain compiler only): an off or bypassed Input or Output
     /// Switch passes whichever side is connected, not the selected one.
     pub input_switch_inactive_any_side: bool,
 }
 
-/// What each quirk is, in the order of [`Rules`], for messages and the plan.
+/// What each quirk is, for messages and the plan. (W5, the F29 leak through a
+/// Recorder, was removed when the engine was fixed.)
 pub const QUIRKS: &[(&str, &str)] = &[
     (
         "W1",
         "an off or bypassed Input/Output Switch is silent in the multi-path compiler (Q1: dry)",
     ),
     ("W2", "a bypassed Recorder keeps recording (Q2: it stops)"),
-    (
-        "W5",
-        "an off or bypassed input still sounds through a Recorder placed straight after it, with two or more Mixers or switches on the path (privacy)",
-    ),
     (
         "W4",
         "the single-chain compiler passes either side of an off or bypassed Input Switch (Q1: the selected one)",
@@ -87,7 +81,6 @@ impl Rules {
         switch_inactive_silent: false,
         recorder_bypass_records: false,
         input_switch_inactive_any_side: false,
-        recorder_leaks_inactive_source: false,
     };
 
     /// The quirk of the single-chain compiler.
@@ -102,7 +95,7 @@ impl Rules {
     }
 
     /// Every single quirk of the multi-path compiler, with its ID.
-    pub fn each() -> [(&'static str, Rules); 3] {
+    pub fn each() -> [(&'static str, Rules); 2] {
         [
             (
                 "W1",
@@ -118,13 +111,6 @@ impl Rules {
                     ..Rules::SPEC
                 },
             ),
-            (
-                "W5",
-                Rules {
-                    recorder_leaks_inactive_source: true,
-                    ..Rules::SPEC
-                },
-            ),
         ]
     }
 
@@ -134,8 +120,6 @@ impl Rules {
             recorder_bypass_records: self.recorder_bypass_records || other.recorder_bypass_records,
             input_switch_inactive_any_side: self.input_switch_inactive_any_side
                 || other.input_switch_inactive_any_side,
-            recorder_leaks_inactive_source: self.recorder_leaks_inactive_source
-                || other.recorder_leaks_inactive_source,
         }
     }
 }
@@ -408,22 +392,7 @@ impl<'a> Model<'a> {
             .cloned()
             .collect();
         for edge in edges {
-            // W5 brings an inactive input back into what a Recorder passes on
-            // to a Mixer, a switch or an output; a Recorder fed straight from
-            // that Recorder records without it (seed 11: two Mixers and no
-            // output beside it, silence recorded).
-            let upstream = if self.rules.recorder_leaks_inactive_source
-                && target.kind == NodeKind::Recorder
-                && find(self.session, edge.source_node.as_str()).kind == NodeKind::Recorder
-            {
-                let calm = Rules {
-                    recorder_leaks_inactive_source: false,
-                    ..self.rules
-                };
-                Model::new(self.session, calm).output(edge.source_node.as_str(), &edge.source_port)
-            } else {
-                self.output(edge.source_node.as_str(), &edge.source_port)
-            };
+            let upstream = self.output(edge.source_node.as_str(), &edge.source_port);
             let mapped = if unpredictable && upstream.rows.len() > width {
                 opaque(&map_through(&upstream, &edge.matrix, width, false))
             } else {
@@ -542,49 +511,7 @@ impl<'a> Model<'a> {
             Role::Recorder => {
                 // A Recorder sits in the chain: it passes audio on whether or
                 // not it records (WP1: an off Recorder must not mute the mic).
-                let mut through = self.input(node_id, "in");
-                // W5: with two or more Mixers or switches on the path, it
-                // also brings back an off or bypassed input that feeds it.
-                if self.rules.recorder_leaks_inactive_source
-                    && convergence_nodes_in_path(self.session, node_id) >= 2
-                {
-                    let edges: Vec<Edge> = edges_into(self.session, node_id, "in")
-                        .into_iter()
-                        .filter(|edge| edge.enabled)
-                        .cloned()
-                        .collect();
-                    for edge in edges {
-                        let source = find(self.session, edge.source_node.as_str());
-                        // A bypassed input stays in the path; an off one stays
-                        // only when nothing is enabled and the session is kept whole.
-                        let nothing_on = kept_nodes(self.session).len() == self.session.nodes.len()
-                            && !self
-                                .session
-                                .nodes
-                                .iter()
-                                .any(|n| role(n.kind) == Role::Source && n.enabled);
-                        // Only a capture input leaks. A bypassed file, test
-                        // signal, Soundboard or instrument stays silent (seen
-                        // with seeds 11 to 66: engine silent where it was
-                        // predicted to leak).
-                        if role(source.kind) == Role::Source
-                            && !crate::graph::is_generator(source.kind)
-                            && (source.bypass || (!source.enabled && nothing_on))
-                        {
-                            let mut copy = self.session.clone();
-                            set_active(&mut copy, source.id.as_str());
-                            let revived = Model::new(&copy, Rules::SPEC)
-                                .output(source.id.as_str(), &edge.source_port);
-                            through.add(&map_through(
-                                &revived,
-                                &edge.matrix,
-                                width_of(&node, "in"),
-                                false,
-                            ));
-                        }
-                    }
-                }
-                through
+                self.input(node_id, "in")
             }
             Role::InputSwitch => {
                 // Q1: off or bypassed, a switch still passes the selected side
@@ -614,17 +541,6 @@ impl<'a> Model<'a> {
         self.memo.insert(key, signal.clone());
         signal
     }
-}
-
-/// Turns a node on and takes its bypass off.
-fn set_active(session: &mut Session, id: &str) {
-    let node = session
-        .nodes
-        .iter_mut()
-        .find(|node| node.id.as_str() == id)
-        .expect("a node to revive");
-    node.enabled = true;
-    node.bypass = false;
 }
 
 /// The same signal with every contribution unpredictable (zero stays zero).

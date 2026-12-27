@@ -210,10 +210,52 @@ pub(super) fn compile(
                 graph.output_meters.push(BlockMeter::default());
                 graph.output_gates.push(gates.clone());
             }
-            // Sinks are not legal parents, but recording an identity here allows
-            // the compile-time progress check to diagnose malformed topology.
+            // A Recorder passes on what it receives, whether or not it records:
+            // its input through its own connection, at its own width. Wiring
+            // its children to its source instead skipped that connection, so an
+            // input silenced there was heard again behind the Recorder (F29).
             let parent = source_of(feeds[0]);
-            prepared.insert(node.id.clone(), parent);
+            let passes_on = session
+                .edges
+                .iter()
+                .any(|edge| edge.enabled && edge.source_node == node.id);
+            let source = if passes_on {
+                let channels = node
+                    .ports
+                    .iter()
+                    .find(|port| port.direction == PortDirection::Input)
+                    .ok_or_else(unsupported)?
+                    .channels;
+                let index = graph.output_chains.len();
+                graph.output_chains.push(OutputProcessorChain {
+                    source: parent,
+                    entry_matrix: feeds[0].matrix.clone(),
+                    graph: compile_processor_chain(
+                        session.id.as_str(),
+                        &format!("cache_{index}"),
+                        &[],
+                        channels,
+                        generation,
+                        plugins,
+                        audio_media,
+                    )?,
+                    channels: usize::from(channels),
+                    block: RealtimeDsp::new(
+                        AudioBlock::new(usize::from(channels), PROCESSING_QUANTUM_FRAMES)
+                            .map_err(|_| unsupported())?,
+                    ),
+                    ready: AtomicBool::new(false),
+                    convergence: None,
+                    gate: None,
+                    sidechain: None,
+                });
+                OutputBranchSource::Chain(index)
+            } else {
+                // Not a legal parent; the identity only lets the progress check
+                // above order the nodes.
+                parent
+            };
+            prepared.insert(node.id.clone(), source);
             inherited_gates.insert(node.id.clone(), gates);
             continue;
         }

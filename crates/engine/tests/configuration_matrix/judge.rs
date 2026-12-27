@@ -301,21 +301,6 @@ fn judge_multi(session: &Session) -> (Judgement, Option<Runs>) {
     let analysis = analyse(session);
     let entries = matching_entries(session);
     match play_and_check(session) {
-        // F26: a known failure while processing, on the path that has it.
-        Play::Failed(Failure::Processing(_))
-            if analysis
-                .components
-                .iter()
-                .any(|reasons| reasons.contains(&Reason::RecorderWidthMismatch)) =>
-        {
-            (
-                Judgement::Refused {
-                    entries,
-                    counts: Counts::default(),
-                },
-                None,
-            )
-        }
         Play::Failed(failure) => (Judgement::Failed(failure), None),
         Play::Played {
             counts,

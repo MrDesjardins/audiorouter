@@ -460,11 +460,11 @@ mod pins {
         assert_exactly(&out, &drive.values, "F25 today (the input is audible)");
     }
 
-    /// F29 (privacy): a bypassed input still sounds when a Recorder follows it
-    /// directly and two Mixers come after. Decided (GRAPH-05): silence. Without
-    /// the Recorder the bypass works.
+    /// F29 (fixed in the engine): a bypassed input followed by a Recorder and
+    /// two Mixers is silent, with and without the Recorder (it used to sound
+    /// through the Recorder).
     #[test]
-    fn f29_a_bypassed_input_followed_by_a_recorder_still_sounds() {
+    fn f29_a_bypassed_input_followed_by_a_recorder_is_silent() {
         let build_it = |recorder: bool| {
             let mut nodes = vec![node("s", Mic, 2)];
             if recorder {
@@ -483,8 +483,8 @@ mod pins {
             set_flags(&mut session, "s", true, true);
             session
         };
-        let (levels, out) = two(&build_it(true));
-        assert_exactly(&out, &levels, "F29 today (the bypassed input is audible)");
+        let (_, out) = two(&build_it(true));
+        assert_exactly(&out, &[0.0, 0.0], "F29: the bypassed input stays silent");
         let (_, silent) = two(&build_it(false));
         assert_exactly(
             &silent,

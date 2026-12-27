@@ -322,7 +322,10 @@ fn process_quantum(
     let mut outputs = path
         .output_node_ids()
         .iter()
-        .map(|_| AudioBlock::new(2, FRAMES).unwrap())
+        .map(|id| {
+            let node = session.nodes.iter().find(|node| &node.id == id).unwrap();
+            AudioBlock::new(usize::from(node.ports[0].channels), FRAMES).unwrap()
+        })
         .collect::<Vec<_>>();
     path.process(
         &inputs,
@@ -332,7 +335,7 @@ fn process_quantum(
     .unwrap_or_else(|error| panic!("{label}: {error:?}"));
     for (id, block) in path.output_node_ids().iter().zip(&outputs) {
         let entry = samples.entry(id.as_str().to_owned()).or_default();
-        for channel in 0..2 {
+        for channel in 0..block.channels() {
             entry.extend_from_slice(block.channel(channel).unwrap());
         }
     }
@@ -555,6 +558,45 @@ fn layouts(a: NodeKind) -> Vec<Layout> {
             silent: vec![],
             live: vec!["o1", "o2"],
         },
+        // A Recorder in the chain records and passes its input on (F29: what
+        // followed it was wired past the silenced connection).
+        Layout {
+            name: "Recorder before connected Mixers",
+            nodes: vec![
+                a_node(),
+                through("r1", NodeKind::Recorder),
+                mix("m1"),
+                mix("m2"),
+                output("o1"),
+            ],
+            edges: vec![("a", "r1"), ("r1", "m1"), ("m1", "m2"), ("m2", "o1")],
+            a_reaches: vec!["o1", "r1"],
+            silent: vec!["o1", "r1"],
+            live: vec![],
+        },
+        Layout {
+            name: "two Recorders in a row before connected Mixers",
+            nodes: vec![
+                a_node(),
+                through("r1", NodeKind::Recorder),
+                through("r2", NodeKind::Recorder),
+                b_node(),
+                mix("m1"),
+                mix("m2"),
+                output("o1"),
+            ],
+            edges: vec![
+                ("a", "r1"),
+                ("r1", "r2"),
+                ("r2", "m1"),
+                ("b", "m1"),
+                ("m1", "m2"),
+                ("m2", "o1"),
+            ],
+            a_reaches: vec!["o1", "r1", "r2"],
+            silent: vec!["r1", "r2"],
+            live: vec!["o1"],
+        },
         // Input Switch, on the side of the source and on the other side.
         Layout {
             name: "Input Switch on this source's side",
@@ -655,7 +697,7 @@ fn fed_only_by_a(layout: &Layout, output: &str) -> bool {
 /// count the silence test checks is derived from these, so a layout or a
 /// source that stops being exercised (or a table that silently grows) shows up.
 const SOURCE_KINDS: usize = 9;
-const LAYOUTS: usize = 23;
+const LAYOUTS: usize = 25;
 
 /// The layouts must be real routes: with every node on, `a` reaches the
 /// outputs the table says it does (a generator once it plays), the other
@@ -701,6 +743,48 @@ fn every_layout_plays_when_everything_is_on() {
             }
         }
     }
+}
+
+/// What a Recorder passes on is its input through its own connection: the
+/// saved matrix (here only the left channel) applies, and a Recorder narrower
+/// than its feeder is not a processing error.
+#[test]
+fn a_recorder_passes_on_its_input_through_its_own_connection() {
+    let base = |label: &str| {
+        session(
+            label,
+            vec![
+                source_node("a", NodeKind::PhysicalInput),
+                through("r1", NodeKind::Recorder),
+                through("m1", NodeKind::Mixer),
+                through("m2", NodeKind::Mixer),
+                output("o1"),
+            ],
+            &[("a", "r1"), ("r1", "m1"), ("m1", "m2"), ("m2", "o1")],
+        )
+    };
+    let channels = |s: &Session, label: &str| {
+        let out = run(s, label, &compile(s).unwrap());
+        let samples = &out["o1"];
+        let last = &samples[samples.len() - 2 * FRAMES..];
+        (last[FRAMES - 1], last[2 * FRAMES - 1])
+    };
+    let mut left_only = base("recorder-left-only");
+    left_only.edges[0].matrix = vec![1.0, 0.0, 0.0, 0.0];
+    assert_eq!(
+        channels(&left_only, "recorder-left-only"),
+        (SILENCED_LEVEL, 0.0)
+    );
+    let mut mono = base("recorder-mono");
+    for port in &mut mono.nodes[1].ports {
+        port.channels = 1;
+    }
+    mono.edges[0].matrix = vec![0.5, 0.0];
+    mono.edges[1].matrix = vec![1.0, 1.0];
+    assert_eq!(
+        channels(&mono, "recorder-mono"),
+        (SILENCED_LEVEL * 0.5, SILENCED_LEVEL * 0.5)
+    );
 }
 
 #[test]
@@ -757,9 +841,9 @@ fn an_off_or_bypassed_source_is_exactly_silent_in_every_layout() {
         failures.len(),
         failures.join("\n")
     );
-    // 9 source kinds x 3 ways of being silent x 23 layouts, written out so the
+    // 9 source kinds x 3 ways of being silent x 25 layouts, written out so the
     // loop's own bookkeeping is not the only judge.
-    assert_eq!(checked, 621, "the checks that ran");
+    assert_eq!(checked, 675, "the checks that ran");
     assert_eq!(checked, SOURCE_KINDS * SILENCES.len() * LAYOUTS);
 }
 
