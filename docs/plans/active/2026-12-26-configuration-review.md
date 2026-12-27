@@ -91,7 +91,7 @@ progress section below and an entry in `crates/engine/tests/configuration_matrix
 | F19 | A Recorder with anything after it is refused, even `mic → Recorder → output` ("record and pass on") | Confirmed |
 | F20 | (Withdrawn: an Output Switch with one side unconnected plays.) | Withdrawn |
 | F21 | A session where every node would be pruned is compiled as written. An unfed Mixer or switch that is on is then refused; an unfed one that is off or bypassed plays silence. An unfed Output Switch with a connection leaving its side b to something that can be heard is refused the same way (to an output that is off it plays). Round 4 removed "an unfed Recorder with two or more branches": it plays (probed with 1 to 3 outputs, on, off, bypassed, mono and stereo); the refusal seed 13 showed was an off tool left dangling beside the Recorder (F5, F27) | Confirmed, narrowed in round 4 |
-| F22 | GRAPH-10 latency compensation is not applied by any compiler (`calculate_latency_compensation` and `FixedDelay` are used only in tests). With the exact judge, 24 of 69 alignment layouts arrive apart (a deliberate Delay is excluded, Q3), for example a Limiter beside a dry input arrives at frames `[240, 0]`. The same holds for a plugin that reports latency (stand-in reports 128 frames: arrivals `[128, 0]`). Pitch also arrives at 896 while it declares 1024 | Fixed in the connected compiler by WP4 4b (shared-source rule, open question to the owner); the shipped single-path compiler still does not align until 4c |
+| F22 | GRAPH-10 latency compensation is not applied by any compiler (`calculate_latency_compensation` and `FixedDelay` are used only in tests). With the exact judge, 24 of 69 alignment layouts arrive apart (a deliberate Delay is excluded, Q3), for example a Limiter beside a dry input arrives at frames `[240, 0]`. The same holds for a plugin that reports latency (stand-in reports 128 frames: arrivals `[128, 0]`). Pitch also arrives at 896 while it declares 1024 | Fixed in the connected compiler by WP4 4b (shared-source rule, owner-decided 2026-12-27); stage 4c made that compiler the product dispatch |
 | F23 | A generated sound (Test Signal, file, Soundboard, instrument) with a single connection straight into a tool narrower than itself (a mono Plugin card, or a mono Gain), with no Mixer first: refused. A second live connection beside the generator, or a Mixer first, plays (a second connection that only goes to something off is left out first, so the generator still has one; when every branch is dead, or the session is kept as written, it counts); only the first tool after the generator matters. Root cause: `compile_direct_entry`, `crates/engine/src/lib.rs` ~8258, the arm `[edge] if !generator` gives a generator with one connection no first processor | Confirmed (corrected in round 3) |
 | F24 | A mono tool, or a mono Mixer, next to a wider node keeps left and right in some shapes instead of mixing down (decided Q5: 0.5L + 0.5R). **User-reachable**: the round-1 note "API only" was wrong, because `insertDraftMixer`, `insertDraftProcessor` and `insertDraftPluginProcessor` copy the source's port width. The same holds for a mono Input Switch before a stereo tool (`mic(2) → Input Switch(1).a → Gain(2) → out` keeps L and R; pinned in layer f), and a mono Output Switch in front of a stereo output fails while processing when nothing feeds it (F34). Pinned: stereo mic → Gain(mono) → Gain → out keeps L ≠ R; stereo mic → Mixer(mono) → Gain → out too | Confirmed |
 | F25 | The single-chain compiler plays an input to an output that no enabled connection reaches (decided: no sound) | Confirmed, pinned in layer f |
@@ -679,7 +679,17 @@ The WP3 fixture is regenerated with
   `compile_path_graph` still does not align, so F2 and F3 stay refused there;
   the connected compiler (which the product already uses for two or more
   Mixers or switches, or a plugin side-chain) now does.
-  - **Open question for the owner (provisional rule in force).** GRAPH-10 read
+  - **Owner decision (2026-12-27): a Mixer lines up only copies of the same
+    sound.** GRAPH-10 now states the shared-source rule: a Mixer or Input
+    Switch aligns feeds that carry the same source (transitively); feeds that
+    share no source are not delayed. Why: aligning unrelated live sources
+    would add delay to a microphone or monitor path for no audible benefit.
+    Consequence: `DEFAULT_ALIGNMENT_RULE` (`AlignmentRule::SharedSource`) is
+    the specified behaviour, not a provisional reading of an open question;
+    `AlignmentRule::EveryFeed` remains a test-only comparison with
+    `layer_g_literal_pins.txt` as the literal-rule fixture. No code change was
+    needed.
+  - **The question before the decision (now closed).** GRAPH-10 read
     literally aligns *every* feed of a Mixer. That would delay a game by the
     latency of an unrelated voice chain on routes that play today, so the
     product aligns only feeds that carry the **same source** (transitively). An
@@ -1455,8 +1465,8 @@ or the owner.
 
 ## Next action
 
-Owner: run the remaining hardware, plugin and keyboard checks below, answer
-the Mixer alignment question (GRAPH-10), then approve or decline a push and PR.
+Owner: run the remaining hardware, plugin and keyboard checks below, then
+approve or decline a push and PR.
 The desktop app has not been rebuilt since the bypassed-card changes; rebuild
 it before trying those checks.
 
