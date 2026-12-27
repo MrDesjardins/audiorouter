@@ -10,6 +10,7 @@ pub(super) fn compile(
     plugins: &HashMap<EntityId, Arc<dyn RealtimePluginProcessor>>,
     audio_media: &HashMap<String, Arc<DecodedAudio>>,
     alignment_rule: crate::alignment::AlignmentRule,
+    inactive_plugins: &std::collections::HashSet<EntityId>,
 ) -> Result<CompiledMixerFanoutGraph, GraphCompileError> {
     let unsupported = || GraphCompileError::UnsupportedTopology;
     let incoming = |id: &EntityId| {
@@ -34,6 +35,10 @@ pub(super) fn compile(
             plugin_latency_samples: plugins
                 .get(&node.id)
                 .map_or(0, |plugin| plugin.alignment_latency_samples()),
+            plugin_pipeline_samples: plugins
+                .get(&node.id)
+                .map_or(0, |plugin| plugin.alignment_pipeline_samples()),
+            plugin_inactive: inactive_plugins.contains(&node.id),
             media_loaded: node
                 .parameters
                 .get("mediaId")

@@ -374,20 +374,25 @@ impl ControlPlane {
         // pass audio dry. Leaving it out made a later live un-bypass insert a
         // stage whose worker pipeline was empty: a quantum of silence and a
         // latency step. Live flag changes then only flip the bridge flag.
+        // The planner is told which plugins the session really has bypassed:
+        // the rewrite below hides it, and a bypassed plugin does not add its
+        // own latency (it keeps the worker's pipeline only).
+        let mut inactive_plugins = std::collections::HashSet::new();
         for node in session.nodes.iter_mut().filter(|node| {
             audiorouter_engine::hosts_plugin_worker(node.kind) && node.enabled && node.bypass
         }) {
             if plugin_stages.deactivate_started_bridge(&node.id) {
-                node.bypass = false;
+                crate::plugins::turn_plugin_on_for_compile(node, &mut inactive_plugins);
             }
         }
         let media =
             self.session_audio_media(&session, audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ)?;
-        let compiled = audiorouter_engine::compile_native_paths_with_plugins_and_audio(
+        let compiled = audiorouter_engine::compile_native_paths_with_plugin_flags(
             &session,
             RuntimeGeneration::new(generation),
             &plugin_stages.stages,
             &media,
+            &inactive_plugins,
         )
         .map_err(|error| match error {
             audiorouter_engine::GraphCompileError::UnsupportedPath(path) => ControlError::InvalidRequest(format!(

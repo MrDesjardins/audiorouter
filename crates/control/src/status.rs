@@ -384,6 +384,7 @@ impl ControlPlane {
         // matches the playing graph.
         normalize_live_path_flags(&mut session, worker_inputs, worker_outputs);
         session = audiorouter_engine::prune_inactive_upstream(&session).into_owned();
+        let mut inactive_plugins = std::collections::HashSet::new();
         let plugin_stages = if live == LiveEdit::FlagsOnly
             && self.live_plugin_bridges_are_complete(session_id, &session)
         {
@@ -425,8 +426,7 @@ impl ControlPlane {
                     }
                 }
                 if !compiler_owns_flags {
-                    node.enabled = true;
-                    node.bypass = false;
+                    crate::plugins::turn_plugin_on_for_compile(node, &mut inactive_plugins);
                 }
             }
             stages
@@ -442,11 +442,12 @@ impl ControlPlane {
             .unwrap_or(generation);
         let media =
             self.session_audio_media(&session, audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ)?;
-        let mut compiled = audiorouter_engine::compile_native_paths_with_plugins_and_audio(
+        let mut compiled = audiorouter_engine::compile_native_paths_with_plugin_flags(
             &session,
             RuntimeGeneration::new(worker_generation),
             &plugin_stages.stages,
             &media,
+            &inactive_plugins,
         )
         .map_err(|error| {
             ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))

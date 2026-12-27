@@ -1105,6 +1105,24 @@ pub(crate) fn plugin_silences_unchanged_audio(session: &Session, node_id: &Entit
     false
 }
 
+/// Keep a plugin node in the graph by turning its flags on, and record it in
+/// `inactive` first when the session really has it off or bypassed. The
+/// compiler must see the node on (a bypassed plugin still runs, with its
+/// bridge passing the audio dry, so a later live un-bypass inserts no stage),
+/// but the alignment plan must count what arrives: the worker's pipeline and
+/// not the plugin's own latency. The bridge's `active` flag is not read for
+/// this; the saved flags are the fact.
+pub(crate) fn turn_plugin_on_for_compile(
+    node: &mut audiorouter_domain::Node,
+    inactive: &mut std::collections::HashSet<EntityId>,
+) {
+    if !node.enabled || node.bypass {
+        inactive.insert(node.id.clone());
+    }
+    node.enabled = true;
+    node.bypass = false;
+}
+
 /// The plugin nodes of `session` whose unchanged audio is silenced, computed
 /// before a live commit rewrites the nodes' flags.
 pub(crate) fn plugin_unchanged_guards(session: &Session) -> std::collections::HashSet<EntityId> {

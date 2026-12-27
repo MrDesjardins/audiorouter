@@ -28,6 +28,14 @@ pub const MAX_ALIGNMENT_FRAMES: usize =
 pub struct AlignmentFacts {
     /// The latency a loaded plugin worker reports.
     pub plugin_latency_samples: u32,
+    /// What the plugin's worker pipeline holds when the plugin itself is off
+    /// (the quantum its queue keeps), with no plugin latency.
+    pub plugin_pipeline_samples: u32,
+    /// The plugin is off or bypassed in the saved session although the node
+    /// handed to the planner says on: the control layer keeps such a plugin
+    /// running in the graph, passing the audio dry (see
+    /// `compile_native_paths_with_plugin_flags`). Only the pipeline remains.
+    pub plugin_inactive: bool,
     /// Whether the impulse response a FIR Filter names is loaded.
     pub media_loaded: bool,
 }
@@ -43,7 +51,9 @@ pub struct AlignmentFacts {
 ///   inspection and is never compensated.
 /// * FIR Filter: its block length, but only with its impulse response loaded;
 ///   without one it passes the audio through.
-/// * Plugin: what its worker reports now. The figure is read when the graph is
+/// * Plugin: what its worker reports now. A plugin that the saved session has
+///   off or bypassed (`plugin_inactive`) still takes the worker's pipeline, and
+///   only that. The figure is read when the graph is
 ///   compiled, so a plugin whose latency changes needs a new compile (see
 ///   `RealtimePluginProcessor::latency_samples`).
 pub fn alignment_latency_samples(node: &Node, facts: AlignmentFacts) -> u32 {
@@ -76,6 +86,7 @@ pub fn alignment_latency_samples(node: &Node, facts: AlignmentFacts) -> u32 {
                 0
             }
         }
+        NodeKind::Plugin if facts.plugin_inactive => facts.plugin_pipeline_samples,
         NodeKind::Plugin => facts.plugin_latency_samples,
         NodeKind::Delay
         | NodeKind::TimeShift

@@ -81,6 +81,9 @@ fn the_alignment_figure_is_one_quantum_before_and_after_the_pipeline_moves() {
         "a burst of eight quanta leaves the pipeline at least four deep, got {}",
         bridge.latency_samples()
     );
+    // What an off or bypassed plugin still holds: the same quantum, whatever
+    // latency the plugin reports for itself.
+    assert_eq!(bridge.alignment_pipeline_samples(), QUANTUM as u32);
     assert_eq!(bridge.alignment_latency_samples(), QUANTUM as u32);
 }
 

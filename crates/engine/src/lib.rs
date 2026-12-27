@@ -1090,6 +1090,14 @@ pub trait RealtimePluginProcessor: Send + Sync + std::fmt::Debug {
     fn alignment_latency_samples(&self) -> u32 {
         self.latency_samples()
     }
+
+    /// What this plugin's worker pipeline holds when the plugin itself is off
+    /// or bypassed: the audio still goes through the same queue, so it arrives
+    /// one quantum late on a run's first instance, with no plugin latency
+    /// added. Zero for a stage that has no pipeline.
+    fn alignment_pipeline_samples(&self) -> u32 {
+        0
+    }
 }
 
 /// Isolated-worker lifecycle state surfaced to diagnostics for a `plugin`
@@ -8986,6 +8994,34 @@ pub fn compile_native_paths_with_plugins_and_audio(
     >,
     audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
 ) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_with_plugin_flags(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        &std::collections::HashSet::new(),
+    )
+}
+
+/// As `compile_native_paths_with_plugins_and_audio`, for a caller that turned
+/// plugin nodes on before compiling. A plugin that is off or bypassed in the
+/// saved session still runs in the graph (its bridge passes the audio dry), so
+/// the caller rewrites its flags to on; the audio still goes through the
+/// worker's pipeline (one quantum on a run's first instance), but the plugin's
+/// own latency is not added. `inactive_plugins` names those nodes, from the
+/// flags as saved, so the alignment plan counts what really arrives. The
+/// bridge's own `active` flag is deliberately not read: it is not a session
+/// fact, and a live change must not need a recompile to be right.
+pub fn compile_native_paths_with_plugin_flags(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
+) -> Result<CompiledPathSet, GraphCompileError> {
     compile_native_paths_choosing(
         session,
         generation,
@@ -8993,6 +9029,7 @@ pub fn compile_native_paths_with_plugins_and_audio(
         audio_media,
         PathCompiler::Shipped,
         DEFAULT_ALIGNMENT_RULE,
+        inactive_plugins,
     )
 }
 
@@ -9067,6 +9104,7 @@ pub fn compile_native_paths_always_connected_for_differential_tests(
         audio_media,
         PathCompiler::Connected,
         DEFAULT_ALIGNMENT_RULE,
+        &std::collections::HashSet::new(),
     )
 }
 
@@ -9091,6 +9129,7 @@ pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
         audio_media,
         PathCompiler::Connected,
         rule,
+        &std::collections::HashSet::new(),
     )
 }
 
@@ -9139,6 +9178,7 @@ fn compile_native_paths_choosing(
     audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
     compiler: PathCompiler,
     alignment_rule: AlignmentRule,
+    inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
 ) -> Result<CompiledPathSet, GraphCompileError> {
     use audiorouter_domain::NodeKind;
 
@@ -9166,6 +9206,7 @@ fn compile_native_paths_choosing(
                     plugins,
                     audio_media,
                     alignment_rule,
+                    inactive_plugins,
                 )
                 .map_err(|error| match error {
                     GraphCompileError::UnsupportedTopology => unsupported(),

@@ -6701,6 +6701,17 @@ impl audiorouter_engine::RealtimePluginProcessor for PluginRuntimeBridge {
             .saturating_add(own)
     }
 
+    /// A plugin that is off or bypassed still runs in the graph, passing the
+    /// audio dry through the same queue: the first instance of a run is one
+    /// quantum late, the plugin's own latency is not added, later instances
+    /// add nothing.
+    fn alignment_pipeline_samples(&self) -> u32 {
+        if self.instance_index != 0 {
+            return 0;
+        }
+        u32::try_from(self.quantum_frames).unwrap_or(u32::MAX)
+    }
+
     fn process(&self, block: &mut audiorouter_engine::AudioBlock) {
         if self.failed.load(Ordering::Acquire) {
             block.clear();

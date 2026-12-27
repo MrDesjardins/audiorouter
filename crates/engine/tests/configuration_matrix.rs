@@ -135,6 +135,8 @@ mod alignment_invariant;
 mod alignment_runtime;
 #[path = "configuration_matrix/edit_gap.rs"]
 mod edit_gap;
+#[path = "configuration_matrix/plugin_flags.rs"]
+mod plugin_flags;
 #[path = "configuration_matrix/privacy_tails.rs"]
 mod privacy_tails;
 #[path = "configuration_matrix/silencing_edits.rs"]

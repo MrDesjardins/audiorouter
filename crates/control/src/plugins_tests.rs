@@ -2125,3 +2125,37 @@ fn an_instrument_node_starts_a_worker_and_plays_midi() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn a_plugin_kept_in_the_graph_is_recorded_as_inactive_with_its_saved_flags() {
+    // The two places that keep an off or bypassed plugin running (play, and a
+    // live flag edit) turn its flags on before compiling. The alignment plan
+    // must still see what the session saved, or it counts the plugin's own
+    // latency that no longer arrives (review round 4b, third review).
+    let mut inactive = std::collections::HashSet::new();
+    for (enabled, bypass, expected_inactive) in [
+        (true, false, false),
+        (true, true, true),
+        (false, false, true),
+        (false, true, true),
+    ] {
+        let mut node = audiorouter_domain::Node {
+            id: EntityId::new("plug"),
+            kind: NodeKind::Plugin,
+            type_version: 1,
+            name: "plug".into(),
+            enabled,
+            bypass,
+            parameters: Default::default(),
+            ports: Vec::new(),
+        };
+        inactive.clear();
+        turn_plugin_on_for_compile(&mut node, &mut inactive);
+        assert!(node.enabled && !node.bypass, "{enabled} {bypass}");
+        assert_eq!(
+            inactive.contains(&EntityId::new("plug")),
+            expected_inactive,
+            "enabled {enabled}, bypass {bypass}"
+        );
+    }
+}
