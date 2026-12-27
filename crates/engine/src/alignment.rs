@@ -15,7 +15,7 @@
 //! (DSP-05, Q3): the user asked for that delay. An off or bypassed tool adds
 //! nothing either (Q4).
 use audiorouter_domain::{Edge, EntityId, Node, NodeKind, Session};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::{GraphCompileError, INTERNAL_SAMPLE_RATE_HZ, MAX_EXTRA_COMPENSATION_MS};
 
@@ -30,6 +30,9 @@ pub struct AlignmentFacts {
     pub plugin_latency_samples: u32,
     /// Whether the impulse response a FIR Filter names is loaded.
     pub media_loaded: bool,
+    /// Which worker a plugin node has (its address), so a live edit can tell
+    /// a kept worker from a replaced one. 0 for anything else.
+    pub plugin_identity: usize,
 }
 
 /// The latency, in samples at the internal rate, that alignment counts for
@@ -98,7 +101,7 @@ pub fn alignment_latency_samples(node: &Node, facts: AlignmentFacts) -> u32 {
     }
 }
 
-/// Which feeds of a Mixer are aligned with each other.
+/// Which feeds of a Mixer or Input Switch are aligned with each other.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AlignmentRule {
     /// Feeds that carry the same source (transitively) arrive together.
@@ -111,51 +114,107 @@ pub enum AlignmentRule {
 /// rule is `AlignmentRule::EveryFeed`; changing this one line selects it.
 pub const DEFAULT_ALIGNMENT_RULE: AlignmentRule = AlignmentRule::SharedSource;
 
-/// How two feeds of one convergence are tied together.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Pairing {
-    /// Not aligned with each other.
-    Apart,
-    /// Each source they share arrives together.
-    SharedSources,
-    /// Their latest sounds arrive together.
-    Latest,
-}
-
-/// The one place that decides which feeds of a Mixer or Input Switch are
-/// aligned. An Input Switch always aligns its two feeds: its output has one
-/// latency, so choosing a side never moves the sound and the crossfade is clean.
-fn feeds_pair_up(
-    rule: AlignmentRule,
-    convergence: NodeKind,
-    first: &Arrival,
-    second: &Arrival,
-) -> Pairing {
-    if convergence == NodeKind::InputSwitch || rule == AlignmentRule::EveryFeed {
-        return Pairing::Latest;
-    }
-    if first.keys().any(|source| second.contains_key(source)) {
-        Pairing::SharedSources
-    } else {
-        Pairing::Apart
-    }
-}
-
-/// When the sound of each source arrives at a node's output, in frames.
+/// When the sound of each audible source arrives at a node's output, in frames.
 type Arrival = BTreeMap<String, i64>;
+
+/// Groups of sources whose sound must arrive together wherever they meet.
+///
+/// This is the one place that says which feeds of a Mixer or Input Switch
+/// are aligned: two feeds are tied when they carry sources of one class.
+/// Every source starts in a class of its own, so only a source carried on two
+/// feeds ties them (the shared-source rule); the literal reading of GRAPH-10
+/// starts with every source in one class, so every feed ties to every other.
+/// An Input Switch has no special case: its two sides are tied exactly when
+/// they carry a source of one class.
+///
+/// When one delay per feed cannot give every class one arrival at a
+/// convergence (two sources early on one feed and late on the other), the
+/// sources involved are merged into one class and the plan is made again.
+/// Every Mixer where members of that class meet then aligns them too, which is
+/// what makes the earlier arrivals agree. Each merge shrinks the number of
+/// classes, so planning ends, and the result does not depend on any order.
+struct Classes {
+    index: BTreeMap<String, usize>,
+    parent: Vec<usize>,
+}
+
+impl Classes {
+    fn new(sources: &[String], rule: AlignmentRule) -> Self {
+        let index: BTreeMap<String, usize> = sources
+            .iter()
+            .enumerate()
+            .map(|(position, source)| (source.clone(), position))
+            .collect();
+        let mut classes = Self {
+            parent: (0..sources.len()).collect(),
+            index,
+        };
+        if rule == AlignmentRule::EveryFeed {
+            classes.merge(sources);
+        }
+        classes
+    }
+
+    fn find(&mut self, mut at: usize) -> usize {
+        while self.parent[at] != at {
+            self.parent[at] = self.parent[self.parent[at]];
+            at = self.parent[at];
+        }
+        at
+    }
+
+    fn of(&mut self, source: &str) -> usize {
+        match self.index.get(source).copied() {
+            Some(at) => self.find(at),
+            None => usize::MAX,
+        }
+    }
+
+    /// Puts every one of `sources` in one class; whether that changed anything.
+    fn merge(&mut self, sources: &[String]) -> bool {
+        let mut changed = false;
+        let mut first: Option<usize> = None;
+        for source in sources {
+            let Some(at) = self.index.get(source).copied() else {
+                continue;
+            };
+            let root = self.find(at);
+            match first {
+                None => first = Some(root),
+                Some(target) if target != root => {
+                    self.parent[root] = target;
+                    changed = true;
+                }
+                Some(_) => {}
+            }
+        }
+        changed
+    }
+}
 
 /// What one feed of a Mixer or Input Switch gets.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct FeedPlan {
     /// Frames the feed is delayed by.
     pub delay_frames: usize,
-    /// The feed is aligned with another one, so it keeps a delay line (a live
-    /// edit can start delaying it without a gap) even while its delay is 0.
+    /// The feed shares a source (or a class of sources) with another feed, so
+    /// it keeps a delay line: a live edit that adds latency to the other feed
+    /// can then delay this one from real history instead of from a gap. It
+    /// holds even while the delay is 0 and while the other feed is silent.
     pub keeps_ring: bool,
-    /// The sources that are audible on this feed (on, not bypassed, reaching
-    /// it through a connection that is not silenced): history may be carried
-    /// across a live replacement only if none of them went silent.
-    pub audible_sources: Vec<String>,
+    /// The connection, the convergence and the input volume let sound through
+    /// (the effective gain the mixer applies is not zero).
+    pub gain_live: bool,
+    /// Sound reaches the feed now: the gain is live and a source is on. A feed
+    /// that is not recording writes silence into its line, because its source
+    /// block is raw and only the mixer's gain would silence it.
+    pub records: bool,
+    /// Everything upstream of the feed, as prepared: nodes with their settings,
+    /// on and bypass flags and ports, and every connection with its matrix.
+    /// A live replacement carries a line's history only when this is equal on
+    /// both sides, so an edit that silences or changes what the line recorded
+    /// (a Mute tool, a volume, a switch) starts the line empty.
+    pub upstream: String,
 }
 
 #[derive(Debug, Default)]
@@ -165,37 +224,46 @@ pub(crate) struct AlignmentPlan {
 }
 
 enum PlanError {
-    /// The feeds of this convergence cannot be aligned by one delay each.
-    Inconsistent(EntityId),
+    /// The feeds of this convergence cannot be aligned by one delay each; the
+    /// sources whose classes must be merged to align them.
+    Conflict(Vec<String>),
     Refused(GraphCompileError),
 }
 
+/// What a connected Mixer or Input Switch does to one feed: the gain the mixer
+/// applies, from the same settings the compiler hands it. Zero is silence.
+pub(crate) fn feed_gain(convergence: &Node, edge: &Edge) -> f32 {
+    if !convergence.enabled || convergence.bypass {
+        0.0
+    } else if convergence.kind == NodeKind::InputSwitch {
+        1.0
+    } else {
+        audiorouter_domain::mixer_input_volume(convergence, &edge.source_node)
+    }
+}
+
 /// Plans the compensation of every Mixer and Input Switch of `session`.
-///
-/// When one delay per feed cannot align every shared source (two sources that
-/// are early on one feed and late on the other, meeting again downstream),
-/// the Mixers upstream of that convergence are aligned literally, every feed
-/// together, which makes each of their outputs one arrival; that always
-/// solves it. The choice is deterministic: all upstream Mixers, in one step.
 pub(crate) fn plan_alignment(
     session: &Session,
     rule: AlignmentRule,
     facts_of: &dyn Fn(&Node) -> AlignmentFacts,
 ) -> Result<AlignmentPlan, GraphCompileError> {
-    let mut literal: HashSet<EntityId> = HashSet::new();
+    let sources: Vec<String> = session
+        .nodes
+        .iter()
+        .filter(|node| feeds_of(session, &node.id).is_empty())
+        .map(|node| node.id.as_str().to_owned())
+        .collect();
+    let mut classes = Classes::new(&sources, rule);
     loop {
-        match plan_with(session, rule, &literal, facts_of) {
+        match plan_with(session, &mut classes, facts_of) {
             Ok(plan) => return Ok(plan),
             Err(PlanError::Refused(error)) => return Err(error),
-            Err(PlanError::Inconsistent(at)) => {
-                let before = literal.len();
-                literal.extend(convergences_upstream_of(session, &at));
-                literal.insert(at.clone());
-                if literal.len() == before {
-                    return Err(GraphCompileError::UnsupportedPath(format!(
-                        "the inputs of {} cannot be lined up",
-                        name_of(session, &at)
-                    )));
+            Err(PlanError::Conflict(involved)) => {
+                if !classes.merge(&involved) {
+                    return Err(GraphCompileError::UnsupportedPath(
+                        "the inputs of a Mixer cannot be lined up".into(),
+                    ));
                 }
             }
         }
@@ -210,7 +278,7 @@ fn name_of(session: &Session, id: &EntityId) -> String {
         .map_or_else(|| id.as_str().to_owned(), |node| node.name.clone())
 }
 
-fn is_convergence(kind: NodeKind) -> bool {
+pub(crate) fn is_convergence(kind: NodeKind) -> bool {
     matches!(kind, NodeKind::Mixer | NodeKind::InputSwitch)
 }
 
@@ -224,37 +292,81 @@ fn feeds_of<'a>(session: &'a Session, id: &EntityId) -> Vec<&'a Edge> {
         .collect()
 }
 
-/// Every Mixer or Input Switch that sound reaches `id` through.
-fn convergences_upstream_of(session: &Session, id: &EntityId) -> Vec<EntityId> {
-    let mut seen: HashSet<EntityId> = HashSet::new();
-    let mut found = Vec::new();
-    let mut stack = vec![id.clone()];
+/// Everything upstream of `edge` (its own source node and port, every node
+/// and every connection that can reach it, with side-chain keys) as one
+/// string, for comparing a feed before and after a live edit. Names are left
+/// out; a plugin counts by its worker's identity.
+fn upstream_fingerprint(
+    session: &Session,
+    edge: &Edge,
+    facts_of: &dyn Fn(&Node) -> AlignmentFacts,
+) -> String {
+    let mut nodes: BTreeSet<&str> = BTreeSet::new();
+    let mut stack = vec![edge.source_node.as_str()];
     while let Some(next) = stack.pop() {
-        for edge in feeds_of(session, &next) {
-            if seen.insert(edge.source_node.clone()) {
-                if session
-                    .nodes
-                    .iter()
-                    .any(|node| node.id == edge.source_node && is_convergence(node.kind))
-                {
-                    found.push(edge.source_node.clone());
-                }
-                stack.push(edge.source_node.clone());
-            }
+        if !nodes.insert(next) {
+            continue;
+        }
+        for incoming in session
+            .edges
+            .iter()
+            .filter(|incoming| incoming.destination_node.as_str() == next)
+        {
+            stack.push(incoming.source_node.as_str());
         }
     }
-    found.sort_by(|a, b| a.as_str().cmp(b.as_str()));
-    found
+    let mut text = format!("{}.{}", edge.source_node.as_str(), edge.source_port);
+    for node in session
+        .nodes
+        .iter()
+        .filter(|node| nodes.contains(node.id.as_str()))
+    {
+        let identity = if node.kind == NodeKind::Plugin {
+            facts_of(node).plugin_identity
+        } else {
+            0
+        };
+        text.push_str(&format!(
+            "|N{}:{:?}:{}:{}:{}:{}:{}",
+            node.id.as_str(),
+            node.kind,
+            node.enabled,
+            node.bypass,
+            serde_json::to_string(&node.parameters).unwrap_or_default(),
+            serde_json::to_string(&node.ports).unwrap_or_default(),
+            identity
+        ));
+    }
+    let mut edges: Vec<&Edge> = session
+        .edges
+        .iter()
+        .filter(|incoming| nodes.contains(incoming.destination_node.as_str()))
+        .collect();
+    edges.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+    for incoming in edges {
+        text.push_str(&format!(
+            "|E{}:{}.{}>{}.{}:{}:{:?}",
+            incoming.id.as_str(),
+            incoming.source_node.as_str(),
+            incoming.source_port,
+            incoming.destination_node.as_str(),
+            incoming.destination_port,
+            incoming.enabled,
+            incoming.matrix
+        ));
+    }
+    text
 }
 
 fn plan_with(
     session: &Session,
-    rule: AlignmentRule,
-    literal: &HashSet<EntityId>,
+    classes: &mut Classes,
     facts_of: &dyn Fn(&Node) -> AlignmentFacts,
 ) -> Result<AlignmentPlan, PlanError> {
+    // What is audible at each node's output, and every source that reaches it
+    // by any connection that is on (for deciding which feeds keep a line).
     let mut arrivals: HashMap<EntityId, Arrival> = HashMap::new();
-    let mut audible: HashMap<EntityId, BTreeSet<String>> = HashMap::new();
+    let mut structural: HashMap<EntityId, BTreeSet<String>> = HashMap::new();
     let mut plan = AlignmentPlan::default();
     let mut pending: Vec<&Node> = session.nodes.iter().collect();
     while !pending.is_empty() {
@@ -269,76 +381,89 @@ fn plan_with(
         let node = pending.remove(position);
         let feeds = feeds_of(session, &node.id);
         let silenced = |edge: &Edge| edge.matrix.iter().all(|value| *value == 0.0);
-        let feed_audible = |edge: &Edge| -> BTreeSet<String> {
-            if silenced(edge) {
-                BTreeSet::new()
-            } else {
-                audible.get(&edge.source_node).cloned().unwrap_or_default()
-            }
-        };
         if feeds.is_empty() {
+            let own = node.id.as_str().to_owned();
             arrivals.insert(
                 node.id.clone(),
-                Arrival::from([(node.id.as_str().to_owned(), 0)]),
-            );
-            audible.insert(
-                node.id.clone(),
                 if node.enabled && !node.bypass {
-                    BTreeSet::from([node.id.as_str().to_owned()])
+                    Arrival::from([(own.clone(), 0)])
                 } else {
-                    BTreeSet::new()
+                    Arrival::new()
                 },
             );
+            structural.insert(node.id.clone(), BTreeSet::from([own]));
             continue;
         }
         if !is_convergence(node.kind) {
-            let mut arrival = arrivals[&feeds[0].source_node].clone();
+            let mut arrival = if silenced(feeds[0]) {
+                Arrival::new()
+            } else {
+                arrivals[&feeds[0].source_node].clone()
+            };
             let added = i64::from(alignment_latency_samples(node, facts_of(node)));
             for frames in arrival.values_mut() {
                 *frames += added;
             }
             arrivals.insert(node.id.clone(), arrival);
-            audible.insert(node.id.clone(), feed_audible(feeds[0]));
+            structural.insert(node.id.clone(), structural[&feeds[0].source_node].clone());
             continue;
         }
-        let feed_arrivals: Vec<&Arrival> = feeds
+        // A Mixer or Input Switch. A feed counts only while sound can reach it.
+        let gains: Vec<bool> = feeds
             .iter()
-            .map(|edge| &arrivals[&edge.source_node])
+            .map(|edge| feed_gain(node, edge) != 0.0 && !silenced(edge))
             .collect();
-        let delays = solve(
-            node,
-            if literal.contains(&node.id) {
-                AlignmentRule::EveryFeed
-            } else {
-                rule
-            },
-            &feed_arrivals,
-            session,
-        )?;
+        let feed_arrivals: Vec<Arrival> = feeds
+            .iter()
+            .zip(&gains)
+            .map(|(edge, live)| {
+                if *live {
+                    arrivals[&edge.source_node].clone()
+                } else {
+                    Arrival::new()
+                }
+            })
+            .collect();
+        let solved = solve(node, &feed_arrivals, classes, session)?;
+        // Which feeds share a source class, whether or not it is audible now.
+        let structural_classes: Vec<BTreeSet<usize>> = feeds
+            .iter()
+            .map(|edge| {
+                structural[&edge.source_node]
+                    .iter()
+                    .map(|source| classes.of(source))
+                    .collect()
+            })
+            .collect();
         let mut out = Arrival::new();
-        for ((arrival, delay), edge) in feed_arrivals.iter().zip(&delays).zip(&feeds) {
-            for (source, frames) in *arrival {
+        let mut union = BTreeSet::new();
+        for (position, edge) in feeds.iter().enumerate() {
+            let delay = &solved[position];
+            for (source, frames) in &feed_arrivals[position] {
                 let at = out.entry(source.clone()).or_insert(i64::MIN);
                 *at = (*at).max(frames + delay.frames as i64);
             }
+            union.extend(structural[&edge.source_node].iter().cloned());
+            let shares_structurally = (0..feeds.len()).any(|other| {
+                other != position
+                    && structural_classes[position]
+                        .intersection(&structural_classes[other])
+                        .next()
+                        .is_some()
+            });
             plan.feeds.insert(
                 edge.id.clone(),
                 FeedPlan {
                     delay_frames: delay.frames,
-                    keeps_ring: delay.paired,
-                    audible_sources: feed_audible(edge).into_iter().collect(),
+                    keeps_ring: delay.tied || shares_structurally,
+                    gain_live: gains[position],
+                    records: gains[position] && !feed_arrivals[position].is_empty(),
+                    upstream: upstream_fingerprint(session, edge, facts_of),
                 },
             );
         }
         arrivals.insert(node.id.clone(), out);
-        audible.insert(
-            node.id.clone(),
-            if node.enabled && !node.bypass {
-                feeds.iter().flat_map(|edge| feed_audible(edge)).collect()
-            } else {
-                BTreeSet::new()
-            },
-        );
+        structural.insert(node.id.clone(), union);
     }
     Ok(plan)
 }
@@ -346,37 +471,39 @@ fn plan_with(
 struct FeedDelaySolution {
     frames: usize,
     /// Tied to at least one other feed.
-    paired: bool,
+    tied: bool,
 }
 
-/// The delay of every feed of one convergence, or why none exists.
+/// The delay of every feed of one convergence, or why none exists. A feed with
+/// nothing audible is left alone.
 fn solve(
     node: &Node,
-    rule: AlignmentRule,
-    feeds: &[&Arrival],
+    feeds: &[Arrival],
+    classes: &mut Classes,
     session: &Session,
 ) -> Result<Vec<FeedDelaySolution>, PlanError> {
-    // `delay[j] - delay[i] == difference` for each (i, j, difference).
-    let mut constraints: Vec<(usize, usize, i64)> = Vec::new();
-    let mut paired = vec![false; feeds.len()];
-    let latest = |arrival: &Arrival| arrival.values().copied().max().unwrap_or(0);
+    // The latest arrival of each class of source on each feed.
+    let by_class: Vec<BTreeMap<usize, i64>> = feeds
+        .iter()
+        .map(|arrival| {
+            let mut latest = BTreeMap::new();
+            for (source, frames) in arrival {
+                let at = latest.entry(classes.of(source)).or_insert(i64::MIN);
+                *at = (*at).max(*frames);
+            }
+            latest
+        })
+        .collect();
+    // `delay[j] - delay[i] == difference` for each (i, j, difference, class).
+    let mut constraints: Vec<(usize, usize, i64, usize)> = Vec::new();
+    let mut tied = vec![false; feeds.len()];
     for i in 0..feeds.len() {
         for j in i + 1..feeds.len() {
-            match feeds_pair_up(rule, node.kind, feeds[i], feeds[j]) {
-                Pairing::Apart => {}
-                Pairing::SharedSources => {
-                    paired[i] = true;
-                    paired[j] = true;
-                    for (source, first) in feeds[i] {
-                        if let Some(second) = feeds[j].get(source) {
-                            constraints.push((i, j, first - second));
-                        }
-                    }
-                }
-                Pairing::Latest => {
-                    paired[i] = true;
-                    paired[j] = true;
-                    constraints.push((i, j, latest(feeds[i]) - latest(feeds[j])));
+            for (class, first) in &by_class[i] {
+                if let Some(second) = by_class[j].get(class) {
+                    tied[i] = true;
+                    tied[j] = true;
+                    constraints.push((i, j, first - second, *class));
                 }
             }
         }
@@ -395,7 +522,7 @@ fn solve(
         let mut stack = vec![start];
         while let Some(at) = stack.pop() {
             let here = potential[at].expect("set before it is pushed");
-            for &(i, j, difference) in &constraints {
+            for &(i, j, difference, _) in &constraints {
                 let (other, value) = if i == at {
                     (j, here + difference)
                 } else if j == at {
@@ -412,9 +539,27 @@ fn solve(
         }
         groups += 1;
     }
-    for &(i, j, difference) in &constraints {
+    for &(i, j, difference, _) in &constraints {
         if potential[j].unwrap_or(0) - potential[i].unwrap_or(0) != difference {
-            return Err(PlanError::Inconsistent(node.id.clone()));
+            // Every source of the group that broke is merged into one class.
+            let broken = group[i];
+            let involved_classes: BTreeSet<usize> = constraints
+                .iter()
+                .filter(|(a, _, _, _)| group[*a] == broken)
+                .map(|(_, _, _, class)| *class)
+                .collect();
+            let mut involved = Vec::new();
+            for (position, arrival) in feeds.iter().enumerate() {
+                if group[position] != broken {
+                    continue;
+                }
+                for source in arrival.keys() {
+                    if involved_classes.contains(&classes.of(source)) {
+                        involved.push(source.clone());
+                    }
+                }
+            }
+            return Err(PlanError::Conflict(involved));
         }
     }
     let mut solutions = Vec::with_capacity(feeds.len());
@@ -437,7 +582,7 @@ fn solve(
         }
         solutions.push(FeedDelaySolution {
             frames,
-            paired: paired[feed],
+            tied: tied[feed],
         });
     }
     Ok(solutions)
@@ -512,10 +657,13 @@ mod tests {
         session
     }
 
+    fn plan(session: &Session, rule: AlignmentRule) -> Result<AlignmentPlan, String> {
+        plan_alignment(session, rule, &|_| AlignmentFacts::default())
+            .map_err(|error| format!("{error:?}"))
+    }
+
     fn delays(session: &Session, rule: AlignmentRule) -> Result<Vec<(String, usize)>, String> {
-        let plan = plan_alignment(session, rule, &|_| AlignmentFacts::default())
-            .map_err(|error| format!("{error:?}"))?;
-        let mut found: Vec<(String, usize)> = plan
+        let mut found: Vec<(String, usize)> = plan(session, rule)?
             .feeds
             .iter()
             .map(|(edge, feed)| (edge.as_str().to_owned(), feed.delay_frames))
@@ -567,9 +715,11 @@ mod tests {
         );
     }
 
+    /// An Input Switch is a Mixer as far as alignment goes: its sides are tied
+    /// only through a source they both carry.
     #[test]
-    fn an_input_switch_always_lines_up_its_two_feeds() {
-        let s = session(
+    fn an_input_switch_has_no_special_case() {
+        let unrelated = session(
             &[
                 ("s", NodeKind::PhysicalInput),
                 ("p", NodeKind::PhysicalInput),
@@ -580,8 +730,21 @@ mod tests {
             &[("s", "t"), ("t", "w.a"), ("p", "w.b"), ("w", "o")],
         );
         assert_eq!(
-            delays(&s, AlignmentRule::SharedSource).unwrap(),
-            vec![("e1".into(), 0), ("e2".into(), LIMITER as usize)]
+            delays(&unrelated, AlignmentRule::SharedSource).unwrap(),
+            vec![("e1".into(), 0), ("e2".into(), 0)]
+        );
+        let shared = session(
+            &[
+                ("s", NodeKind::PhysicalInput),
+                ("t", NodeKind::Limiter),
+                ("w", NodeKind::InputSwitch),
+                ("o", NodeKind::PhysicalOutput),
+            ],
+            &[("s", "w.a"), ("s", "t"), ("t", "w.b"), ("w", "o")],
+        );
+        assert_eq!(
+            delays(&shared, AlignmentRule::SharedSource).unwrap(),
+            vec![("e0".into(), LIMITER as usize), ("e2".into(), 0)]
         );
     }
 
@@ -651,11 +814,12 @@ mod tests {
         );
     }
 
+    /// m1 takes a dry and b through a Limiter; m2 takes a through a Limiter and
+    /// b dry; c takes m1 and m2. a is early on m1's feed and late on m2's, b
+    /// the other way round: no delay per feed fixes both at c. The two sources
+    /// become one class, so m1 and m2 align them too, and c has nothing to fix.
     #[test]
-    fn two_sources_with_opposite_offsets_are_solved_by_aligning_the_mixers_before() {
-        // m1 takes a dry and b through a Limiter; m2 takes a through a Limiter
-        // and b dry; c takes m1 and m2. a is early on m1's feed and late on
-        // m2's, b the other way round: no delay per feed fixes both.
+    fn two_sources_with_opposite_offsets_are_solved_by_one_class() {
         let s = session(
             &[
                 ("a", NodeKind::PhysicalInput),
@@ -679,12 +843,8 @@ mod tests {
                 ("c", "o"),
             ],
         );
-        let found = delays(&s, AlignmentRule::SharedSource).unwrap();
-        // m1 and m2 are aligned literally (a dry waits for b's Limiter, and
-        // b dry for a's), which makes both outputs arrive at 240; c then has
-        // nothing to fix.
         assert_eq!(
-            found,
+            delays(&s, AlignmentRule::SharedSource).unwrap(),
             vec![
                 ("e0".into(), 240),
                 ("e2".into(), 0),
@@ -694,6 +854,51 @@ mod tests {
                 ("e7".into(), 0),
             ]
         );
+    }
+
+    /// A Mixer no source of the conflict reaches is left alone: `z` is
+    /// unrelated to a and b, so its Mixer ties nothing.
+    #[test]
+    fn the_fallback_only_touches_mixers_where_the_conflicting_sources_meet() {
+        let s = session(
+            &[
+                ("a", NodeKind::PhysicalInput),
+                ("b", NodeKind::PhysicalInput),
+                ("z", NodeKind::PhysicalInput),
+                ("la", NodeKind::Limiter),
+                ("lb", NodeKind::Limiter),
+                ("lz", NodeKind::Limiter),
+                ("m1", NodeKind::Mixer),
+                ("m2", NodeKind::Mixer),
+                ("c", NodeKind::Mixer),
+                ("q", NodeKind::Mixer),
+                ("o", NodeKind::PhysicalOutput),
+                ("p", NodeKind::PhysicalOutput),
+            ],
+            &[
+                ("a", "m1"),  // e0
+                ("b", "lb"),  // e1
+                ("lb", "m1"), // e2
+                ("a", "la"),  // e3
+                ("la", "m2"), // e4
+                ("b", "m2"),  // e5
+                ("m1", "c"),  // e6
+                ("m2", "c"),  // e7
+                ("c", "o"),   // e8
+                ("z", "lz"),  // e9
+                ("lz", "q"),  // e10
+                ("z", "q"),   // e11: z dry and through a Limiter, unrelated to a, b
+                ("q", "p"),   // e12
+            ],
+        );
+        let found: HashMap<String, usize> = delays(&s, AlignmentRule::SharedSource)
+            .unwrap()
+            .into_iter()
+            .collect();
+        assert_eq!(found["e0"], 240);
+        // q is a separate group: z dry waits for its own Limiter only.
+        assert_eq!(found["e11"], 240);
+        assert_eq!(found["e10"], 0);
     }
 
     #[test]
@@ -712,7 +917,7 @@ mod tests {
         s.nodes[1].kind = NodeKind::Plugin;
         let error = plan_alignment(&s, AlignmentRule::SharedSource, &|_| AlignmentFacts {
             plugin_latency_samples: 14_400,
-            media_loaded: false,
+            ..AlignmentFacts::default()
         })
         .unwrap_err();
         let GraphCompileError::UnsupportedPath(message) = error else {
@@ -726,32 +931,130 @@ mod tests {
         assert!(
             plan_alignment(&s, AlignmentRule::SharedSource, &|_| AlignmentFacts {
                 plugin_latency_samples: 12_000,
-                media_loaded: false,
+                ..AlignmentFacts::default()
             })
             .is_ok()
         );
     }
 
+    /// A feed with nothing audible is not tied to anything (a silent branch
+    /// must not make a live feed wait), writes silence, and still keeps a line
+    /// so turning the branch on later does not open a gap on the live feed.
     #[test]
-    fn a_feed_that_is_silenced_does_not_count_as_audible() {
+    fn a_silent_feed_is_not_tied_and_does_not_record() {
         let mut s = session(
             &[
                 ("s", NodeKind::PhysicalInput),
+                ("x", NodeKind::Mixer),
+                ("d", NodeKind::Denoise),
                 ("m", NodeKind::Mixer),
                 ("o", NodeKind::PhysicalOutput),
             ],
-            &[("s", "m"), ("m", "o")],
+            &[("s", "x"), ("x", "d"), ("d", "m"), ("s", "m"), ("m", "o")],
         );
-        let plan = plan_alignment(&s, AlignmentRule::SharedSource, &|_| {
-            AlignmentFacts::default()
-        })
-        .unwrap();
-        assert_eq!(plan.feeds[&EntityId::new("e0")].audible_sources.len(), 1);
-        s.nodes[0].bypass = true;
-        let plan = plan_alignment(&s, AlignmentRule::SharedSource, &|_| {
-            AlignmentFacts::default()
-        })
-        .unwrap();
-        assert!(plan.feeds[&EntityId::new("e0")].audible_sources.is_empty());
+        s.nodes[1].enabled = false;
+        let planned = plan(&s, AlignmentRule::SharedSource).unwrap();
+        // e0 s>x, e1 x>d, e2 d>m, e3 s>m
+        assert_eq!(planned.feeds[&EntityId::new("e3")].delay_frames, 0);
+        assert!(planned.feeds[&EntityId::new("e3")].keeps_ring);
+        assert!(planned.feeds[&EntityId::new("e3")].records);
+        assert!(!planned.feeds[&EntityId::new("e2")].records);
+        // Turned on, the dry feed waits for the Denoise.
+        s.nodes[1].enabled = true;
+        assert_eq!(
+            plan(&s, AlignmentRule::SharedSource).unwrap().feeds[&EntityId::new("e3")].delay_frames,
+            1024
+        );
+    }
+
+    /// A feed whose effective gain is zero (a Mixer volume at 0, a zeroed
+    /// connection, a Mixer that is off) does not record and is not live.
+    #[test]
+    fn a_feed_with_no_gain_writes_silence() {
+        let base = session(
+            &[
+                ("s", NodeKind::PhysicalInput),
+                ("t", NodeKind::Limiter),
+                ("m", NodeKind::Mixer),
+                ("o", NodeKind::PhysicalOutput),
+            ],
+            &[("s", "m"), ("s", "t"), ("t", "m"), ("m", "o")],
+        );
+        let live = plan(&base, AlignmentRule::SharedSource).unwrap();
+        assert!(
+            live.feeds[&EntityId::new("e0")].records && live.feeds[&EntityId::new("e0")].gain_live
+        );
+        let mut volume = base.clone();
+        volume.nodes[2]
+            .parameters
+            .insert("inputVolume:s".into(), serde_json::json!(0.0));
+        let planned = plan(&volume, AlignmentRule::SharedSource).unwrap();
+        assert!(!planned.feeds[&EntityId::new("e0")].gain_live);
+        assert!(!planned.feeds[&EntityId::new("e0")].records);
+        assert!(planned.feeds[&EntityId::new("e2")].records);
+        let mut off = base.clone();
+        off.nodes[2].enabled = false;
+        let planned = plan(&off, AlignmentRule::SharedSource).unwrap();
+        assert!(planned
+            .feeds
+            .values()
+            .all(|feed| !feed.records && !feed.gain_live));
+        let mut zeroed = base;
+        zeroed.edges[0].matrix = vec![0.0; 4];
+        let planned = plan(&zeroed, AlignmentRule::SharedSource).unwrap();
+        assert!(!planned.feeds[&EntityId::new("e0")].gain_live);
+    }
+
+    /// What a live replacement may carry: the upstream fingerprint of a feed
+    /// moves with anything upstream of it and with nothing else.
+    #[test]
+    fn the_upstream_fingerprint_follows_only_what_is_upstream() {
+        let base = session(
+            &[
+                ("s", NodeKind::PhysicalInput),
+                ("u", NodeKind::Mute),
+                ("t", NodeKind::Limiter),
+                ("m", NodeKind::Mixer),
+                ("o", NodeKind::PhysicalOutput),
+            ],
+            &[("s", "u"), ("u", "m"), ("u", "t"), ("t", "m"), ("m", "o")],
+        );
+        let print = |session: &Session, edge: &str| {
+            plan(session, AlignmentRule::SharedSource).unwrap().feeds[&EntityId::new(edge)]
+                .upstream
+                .clone()
+        };
+        // e0 s>u, e1 u>m (dry), e2 u>t, e3 t>m (wet), e4 m>o
+        let before = print(&base, "e1");
+        let mut renamed = base.clone();
+        renamed.nodes[2].name = "other name".into();
+        assert_eq!(print(&renamed, "e1"), before, "a name is not upstream");
+        let mut slider = base.clone();
+        slider.nodes[2]
+            .parameters
+            .insert("lookaheadMs".into(), serde_json::json!(2.5));
+        assert_eq!(
+            print(&slider, "e1"),
+            before,
+            "the other branch is not upstream"
+        );
+        assert_ne!(print(&slider, "e3"), print(&base, "e3"));
+        let mut muted = base.clone();
+        muted.nodes[1]
+            .parameters
+            .insert("muted".into(), serde_json::json!(true));
+        assert_ne!(print(&muted, "e1"), before);
+        let mut matrix = base.clone();
+        matrix.edges[0].matrix = vec![0.5, 0.0, 0.0, 0.5];
+        assert_ne!(print(&matrix, "e1"), before);
+        let mut mixer = base;
+        mixer.nodes[3]
+            .parameters
+            .insert("inputVolume:u".into(), serde_json::json!(50.0));
+        assert_eq!(
+            print(&mixer, "e1"),
+            before,
+            "the convergence is its gain, not upstream"
+        );
     }
 }

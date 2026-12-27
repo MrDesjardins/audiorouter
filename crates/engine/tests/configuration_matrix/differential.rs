@@ -359,22 +359,31 @@ pub fn compare_static(session: &Session) -> Outcome {
 }
 
 /// Per corpus: the sessions the shipped dispatch plays, how many of them have
-/// feed delay lines (feeds aligned with another, GRAPH-10), and how many of those
-/// really wait. Only layer b has any that wait: sixteen routes with an Input
-/// Switch or the same source reaching two converging Mixers at different
-/// latencies; every other corpus plays on time, so the shipped timing of those
-/// is unchanged (stage 4b, plan).
+/// feed delay lines (feeds that share a source, or a class of sources, with
+/// another feed: GRAPH-10), and how many of those really wait. Only layer b has
+/// any that wait: eight routes where the same source reaches one Mixer, or two
+/// converging Mixers, at different latencies; every other corpus plays on time,
+/// so the shipped timing of those is unchanged (stage 4b, plan).
+///
+/// Review round 1 changed three lines, each for one stated reason, and added
+/// no session that waits: an Input Switch is no longer a special case, so its
+/// two sides keep a line only when they carry a source in common (layer i lost
+/// 76, 75, 81 and 66 lines, named sessions lost the 40 that were all switches,
+/// layer b lost 11 lines and 5 waits); and a feed that lets nothing through (an
+/// input volume of 0, an off or bypassed Mixer) is not tied to a live feed, so
+/// it no longer makes the live one wait (layer b lost 3 more waits, for 8 in
+/// all). Layer a is untouched: it has neither.
 const CENSUS_EXPECTED: &[(&str, usize, usize, usize)] = &[
     ("layer a shard 0", 7487, 4649, 0),
     ("layer a shard 1", 7438, 4576, 0),
     ("layer a shard 2", 7498, 4650, 0),
     ("layer a shard 3", 7389, 4598, 0),
-    ("layer b", 440, 187, 16),
-    ("layer i shard 0", 3060, 1407, 0),
-    ("layer i shard 1", 3084, 1416, 0),
-    ("layer i shard 2", 3087, 1380, 0),
-    ("layer i shard 3", 3023, 1381, 0),
-    ("named sessions", 3790, 40, 0),
+    ("layer b", 440, 176, 8),
+    ("layer i shard 0", 3060, 1331, 0),
+    ("layer i shard 1", 3084, 1341, 0),
+    ("layer i shard 2", 3087, 1299, 0),
+    ("layer i shard 3", 3023, 1315, 0),
+    ("named sessions", 3790, 0, 0),
     ("straight chains shard 0", 2076, 0, 0),
     ("straight chains shard 1", 2670, 0, 0),
     ("straight chains shard 2", 2670, 0, 0),

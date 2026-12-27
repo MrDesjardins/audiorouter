@@ -259,6 +259,7 @@ fn alignment_uses_the_real_arrival_of_every_tool() {
         let facts = audiorouter_engine::AlignmentFacts {
             plugin_latency_samples: 0,
             media_loaded: kind == FirFilter,
+            ..Default::default()
         };
         let used =
             audiorouter_engine::alignment_latency_samples(find(&session, "t"), facts) as usize;

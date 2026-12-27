@@ -39,6 +39,9 @@ pub(super) fn compile(
                 .get("mediaId")
                 .and_then(|value| value.as_str())
                 .is_some_and(|media_id| audio_media.contains_key(media_id)),
+            plugin_identity: plugins
+                .get(&node.id)
+                .map_or(0, |plugin| Arc::as_ptr(plugin).cast::<()>() as usize),
         }
     })?;
     let mut graph = CompiledMixerFanoutGraph {
@@ -79,8 +82,9 @@ pub(super) fn compile(
         mixer_node_id: None,
         mixer_meter: BlockMeter::default(),
         input_mutes: Vec::new(),
+        input_stamps: Vec::new(),
         chain_fed_by: Vec::new(),
-        last_privacy: AtomicBool::new(false),
+        quantum_sequence: AtomicU64::new(0),
     };
     let mut prepared = HashMap::<EntityId, OutputBranchSource>::new();
     let mut inherited_gates = HashMap::<EntityId, Vec<OutputSwitchGate>>::new();
@@ -386,7 +390,9 @@ pub(super) fn compile(
                                 graph.input_output_branches[index].channels
                             }
                             OutputBranchSource::Chain(chain) => graph.output_chains[chain].channels,
-                            OutputBranchSource::Mixed => return Ok(None),
+                            // A feed from the mixed signal is not a branch the
+                            // planner knows; it never gets a plan.
+                            OutputBranchSource::Mixed => return Err(unsupported()),
                         };
                         crate::feed_delay::FeedDelay::new(edge.id.clone(), channels, plan).map(Some)
                     })
@@ -396,14 +402,7 @@ pub(super) fn compile(
                     feeds
                         .iter()
                         .map(|edge| {
-                            let gain = if !node.enabled || node.bypass {
-                                0.0
-                            } else if is_switch {
-                                1.0
-                            } else {
-                                audiorouter_domain::mixer_input_volume(node, &edge.source_node)
-                            };
-                            scaled_matrix(&edge.matrix, gain)
+                            scaled_matrix(&edge.matrix, crate::alignment::feed_gain(node, edge))
                         })
                         .collect(),
                 )

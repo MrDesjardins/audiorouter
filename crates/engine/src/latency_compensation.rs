@@ -26,6 +26,11 @@ pub struct FixedDelay {
     delay_frames: usize,
     buffer: Vec<f32>,
     write_frame: usize,
+    /// How many of the frames behind the write position were written since
+    /// the last reset (at most the capacity). A read from before that is
+    /// silence whatever the buffer still holds, which is what lets a reset
+    /// cost nothing: nothing is zeroed, the old frames just stop counting.
+    valid_frames: usize,
 }
 
 impl FixedDelay {
@@ -43,6 +48,7 @@ impl FixedDelay {
             delay_frames: 0,
             buffer: vec![0.0; capacity_frames * channels],
             write_frame: 0,
+            valid_frames: 0,
         })
     }
 
@@ -63,36 +69,24 @@ impl FixedDelay {
         Ok(())
     }
 
+    /// Forgets everything written: the next `delay` frames come out silent.
+    /// Constant time, so it is safe to call on the audio thread.
     pub fn reset(&mut self) {
-        self.buffer.fill(0.0);
-        self.write_frame = 0;
-    }
-
-    /// Changes the delay and keeps what was written. The ring holds the last
-    /// `capacity` input frames whatever the delay is, so a new delay reads the
-    /// same history from another distance and no sample is invented or lost.
-    /// (`set_delay_frames` clears the ring instead.)
-    pub fn set_delay_frames_keeping_history(
-        &mut self,
-        delay_frames: usize,
-    ) -> Result<(), FixedDelayError> {
-        if delay_frames >= self.capacity_frames {
-            return Err(FixedDelayError::InvalidDelay);
-        }
-        self.delay_frames = delay_frames;
-        Ok(())
+        self.valid_frames = 0;
     }
 
     /// Takes over what `other` has written (a live graph replacement carrying
     /// a feed's history to its successor). `other` is left holding this ring's
-    /// old contents. Only rings of the same shape can swap; the delay stays this
-    /// ring's own. Returns whether it swapped.
+    /// old contents. Only rings of the same shape can swap; the delay stays
+    /// this ring's own, so a changed delay reads the same history from another
+    /// distance. Returns whether it swapped.
     pub fn adopt_history_from(&mut self, other: &mut FixedDelay) -> bool {
         if self.channels != other.channels || self.capacity_frames != other.capacity_frames {
             return false;
         }
         std::mem::swap(&mut self.buffer, &mut other.buffer);
         std::mem::swap(&mut self.write_frame, &mut other.write_frame);
+        std::mem::swap(&mut self.valid_frames, &mut other.valid_frames);
         true
     }
 
@@ -103,21 +97,31 @@ impl FixedDelay {
         let (channels, capacity, delay) = (self.channels, self.capacity_frames, self.delay_frames);
         let frames = block.frames();
         let start = self.write_frame;
+        // The first frames of this block whose delayed sample was written
+        // before the last reset (or never) come out silent.
+        let silent = delay.saturating_sub(self.valid_frames).min(frames);
         // Channels are independent, so each planar channel runs through the
         // ring on its own; the ring keeps its interleaved layout.
         for (channel, samples) in block.samples.chunks_exact_mut(frames).enumerate() {
             let mut write = start;
             let mut read = (start + capacity - delay) % capacity;
-            for sample in samples {
+            for (frame, sample) in samples.iter_mut().enumerate() {
                 let input = if sample.is_finite() { *sample } else { 0.0 };
                 let delayed = self.buffer[read * channels + channel];
                 self.buffer[write * channels + channel] = input;
-                *sample = if delay == 0 { input } else { delayed };
+                *sample = if delay == 0 {
+                    input
+                } else if frame < silent {
+                    0.0
+                } else {
+                    delayed
+                };
                 write = if write + 1 == capacity { 0 } else { write + 1 };
                 read = if read + 1 == capacity { 0 } else { read + 1 };
             }
         }
         self.write_frame = (start + frames) % capacity;
+        self.valid_frames = (self.valid_frames + frames).min(capacity);
         Ok(())
     }
 }

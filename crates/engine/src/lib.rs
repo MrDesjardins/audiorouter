@@ -1291,26 +1291,129 @@ pub struct GainRamp {
     remaining_frames: usize,
 }
 
+/// Most inputs one prepared path can have, which is how much of a quantum's
+/// mute snapshot is kept on the stack.
+pub const MAX_PATH_INPUTS: usize = 64;
+
+/// A latch that counts its own changes. The count is the whole state: odd
+/// means muted, and every real change adds one. A reader that remembers the
+/// count it last acted on therefore sees a mute that came and went between two
+/// quanta, which comparing two on/off readings cannot.
+#[derive(Debug, Default)]
+pub struct MuteStamp(AtomicU64);
+
+impl MuteStamp {
+    /// Sets the latch; whether it changed. Only a change moves the count.
+    pub fn set(&self, muted: bool) -> bool {
+        let mut current = self.0.load(Ordering::Acquire);
+        loop {
+            if (current & 1 == 1) == muted {
+                return false;
+            }
+            match self.0.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(actual) => current = actual,
+            }
+        }
+    }
+
+    pub fn is_muted(&self) -> bool {
+        self.0.load(Ordering::Acquire) & 1 == 1
+    }
+
+    /// The change count; its lowest bit is the state.
+    pub fn stamp(&self) -> u64 {
+        self.0.load(Ordering::Acquire)
+    }
+
+    /// Takes `other`'s count as it is, so a replacement graph continues the
+    /// count of the graph it replaces and a delay line that remembers a count
+    /// still compares against the same sequence.
+    pub fn adopt(&self, other: &MuteStamp) {
+        self.0.store(other.stamp(), Ordering::Release);
+    }
+}
+
 /// Process-local privacy gate. It silences blocks at a boundary and does not
 /// alter Windows privacy permissions or other applications' microphone use.
 #[derive(Debug, Default)]
 pub struct PrivacyMute {
-    muted: std::sync::atomic::AtomicBool,
+    latch: MuteStamp,
 }
 
 impl PrivacyMute {
     pub fn set_muted(&self, muted: bool) {
-        self.muted.store(muted, Ordering::Release);
+        self.latch.set(muted);
     }
 
     pub fn is_muted(&self) -> bool {
-        self.muted.load(Ordering::Acquire)
+        self.latch.is_muted()
+    }
+
+    /// The latch's change count (see [`MuteStamp`]).
+    pub fn stamp(&self) -> u64 {
+        self.latch.stamp()
+    }
+
+    /// Continues `previous`'s count and state (a live graph replacement).
+    pub(crate) fn adopt(&self, previous: &PrivacyMute) {
+        self.latch.adopt(&previous.latch);
     }
 
     pub fn apply(&self, block: &mut AudioBlock) {
         if self.is_muted() {
             block.clear();
         }
+    }
+}
+
+/// What the mutes and the privacy latch were at the start of one quantum,
+/// read once so staging, the input chains, the shared chains, the delay lines
+/// and the outputs all act on the same moment.
+#[derive(Clone, Copy)]
+pub(crate) struct QuantumMutes {
+    inputs: [u64; MAX_PATH_INPUTS],
+    count: usize,
+    privacy: u64,
+}
+
+impl QuantumMutes {
+    pub(crate) fn take(stamps: &[Arc<MuteStamp>], privacy: &PrivacyMute) -> Self {
+        let mut inputs = [0; MAX_PATH_INPUTS];
+        let count = stamps.len().min(MAX_PATH_INPUTS);
+        for (slot, stamp) in inputs.iter_mut().zip(stamps) {
+            *slot = stamp.stamp();
+        }
+        Self {
+            inputs,
+            count,
+            privacy: privacy.stamp(),
+        }
+    }
+
+    pub(crate) fn input_muted(&self, index: usize) -> bool {
+        self.input_stamp(index) & 1 == 1
+    }
+
+    pub(crate) fn input_stamp(&self, index: usize) -> u64 {
+        if index < self.count {
+            self.inputs[index]
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn privacy_muted(&self) -> bool {
+        self.privacy & 1 == 1
+    }
+
+    pub(crate) fn privacy_stamp(&self) -> u64 {
+        self.privacy
     }
 }
 
@@ -3140,15 +3243,17 @@ pub struct CompiledMixerFanoutGraph {
     /// owns this graph (empty for a graph used on its own). Bound when the
     /// graph is adopted, so a recompiled graph never forgets a mute.
     input_mutes: Vec<Arc<AtomicBool>>,
+    /// The change counts of the same mutes, which is what a quantum reads (the
+    /// flag above only feeds stages that run inside a chain).
+    input_stamps: Vec<Arc<MuteStamp>>,
     /// For each shared output chain, the inputs that feed it through any
     /// chain before it (empty when unknown). A chain whose inputs are all
     /// muted is cleared, so a tool's tail ends with its last live source.
     /// Computed when the mutes are bound; read without allocating.
     chain_fed_by: Vec<Vec<usize>>,
-    /// Whether the privacy latch was on at the last quantum, so a change either
-    /// way empties every feed delay line (what was recorded while it changed
-    /// must not play after it).
-    last_privacy: AtomicBool,
+    /// How many quanta this graph has prepared its shared chains in, so a feed
+    /// delay line can tell that it missed one.
+    quantum_sequence: AtomicU64,
 }
 
 struct InputOutputBranch {
@@ -3990,10 +4095,9 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
-    fn input_is_muted(&self, index: usize) -> bool {
-        self.input_mutes
-            .get(index)
-            .is_some_and(|flag| flag.load(Ordering::Acquire))
+    /// The mutes and the privacy latch right now, for one quantum to act on.
+    fn take_mutes(&self) -> QuantumMutes {
+        QuantumMutes::take(&self.input_stamps, &self.privacy_mute)
     }
 
     /// The inputs that feed each shared output chain. Chains are prepared in
@@ -4029,15 +4133,16 @@ impl CompiledMixerFanoutGraph {
     }
 
     /// Whether every input that feeds output chain `index` is muted.
-    fn chain_is_silenced(&self, index: usize) -> bool {
+    fn chain_is_silenced(&self, mutes: &QuantumMutes, index: usize) -> bool {
         self.chain_fed_by.get(index).is_some_and(|inputs| {
-            !inputs.is_empty() && inputs.iter().all(|i| self.input_is_muted(*i))
+            !inputs.is_empty() && inputs.iter().all(|i| mutes.input_muted(*i))
         })
     }
 
     /// Tells each feed delay line which inputs reach it (control time), so a
     /// mute of one of them empties the line.
     fn bind_feed_delays(&mut self) {
+        let input_count = self.input_stamps.len();
         let mut fed_by: Vec<Vec<Vec<usize>>> = Vec::with_capacity(self.output_chains.len());
         for chain in &self.output_chains {
             let mut per_feed = Vec::new();
@@ -4058,7 +4163,7 @@ impl CompiledMixerFanoutGraph {
             if let Some(convergence) = &mut chain.convergence {
                 for (delay, inputs) in convergence.delays.iter_mut().zip(per_feed) {
                     if let Some(delay) = delay {
-                        delay.set_fed_by(&inputs);
+                        delay.set_fed_by(&inputs, input_count);
                     }
                 }
             }
@@ -4068,8 +4173,9 @@ impl CompiledMixerFanoutGraph {
     /// Adopt the owner's per-input mute flags (control time). A generator's
     /// stage gets its own flag so its meter, and a Duck keyed on it, also see
     /// silence.
-    fn bind_input_mutes(&mut self, mutes: &[Arc<AtomicBool>]) {
+    fn bind_input_mutes(&mut self, mutes: &[Arc<AtomicBool>], stamps: &[Arc<MuteStamp>]) {
         self.input_mutes = mutes.to_vec();
+        self.input_stamps = stamps.to_vec();
         self.chain_fed_by = self.compute_chain_feeds();
         self.bind_feed_delays();
         for (index, flag) in mutes.iter().enumerate() {
@@ -4143,7 +4249,11 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
-    fn prepare_output_chains(&self, mixed: &AudioBlock) -> Result<(), BlockError> {
+    fn prepare_output_chains(
+        &self,
+        mutes: &QuantumMutes,
+        mixed: &AudioBlock,
+    ) -> Result<(), BlockError> {
         for switch in &self.output_switches {
             switch.advance(mixed.frames());
         }
@@ -4152,15 +4262,13 @@ impl CompiledMixerFanoutGraph {
             chain.ready.store(false, Ordering::Release);
         }
         // A feed delay line holds sound from before a mute or a privacy change:
-        // it is told which inputs are muted now, and whether the latch moved.
-        let privacy = self.privacy_mute.is_muted();
-        let flush_delays = self.last_privacy.swap(privacy, Ordering::AcqRel) != privacy;
-        let muted_inputs = (0..self.input_mutes.len().min(32))
-            .filter(|index| self.input_is_muted(*index))
-            .fold(0_u32, |mask, index| mask | (1 << index));
+        // it is told the counts of both and which quantum this is.
         let delay_quantum = feed_delay::DelayQuantum {
-            muted_inputs,
-            flush: flush_delays,
+            mutes,
+            sequence: self
+                .quantum_sequence
+                .fetch_add(1, Ordering::AcqRel)
+                .wrapping_add(1),
         };
         for (chain_index, chain) in self.output_chains.iter().enumerate() {
             let processed = chain.block.try_with(|block| {
@@ -4248,7 +4356,7 @@ impl CompiledMixerFanoutGraph {
                 // The tools of a muted input (a Delay's tail, however many
                 // tools it passes through) end here too: a chain is silent
                 // once every input that feeds it is.
-                if self.chain_is_silenced(chain_index) {
+                if self.chain_is_silenced(mutes, chain_index) {
                     block.clear();
                 }
                 if let Some(gate) = &chain.gate {
@@ -4266,6 +4374,7 @@ impl CompiledMixerFanoutGraph {
 
     fn map_output(
         &self,
+        mutes: &QuantumMutes,
         index: usize,
         destination: &mut AudioBlock,
         mixed: &AudioBlock,
@@ -4288,7 +4397,9 @@ impl CompiledMixerFanoutGraph {
         }
         // Branch DSP may generate or retain audio even with a muted input.
         // Enforce privacy after every branch, including pre-Mixer captures.
-        self.privacy_mute.apply(destination);
+        if mutes.privacy_muted() {
+            destination.clear();
+        }
         Ok(())
     }
 
@@ -4339,6 +4450,7 @@ impl CompiledMixerFanoutGraph {
     /// that input silent for the quantum instead of waiting.
     fn mix_inputs(
         &self,
+        mutes: &QuantumMutes,
         mixer_scratch: &mut AudioBlock,
         sources: &[AudioBlock],
     ) -> Result<(), MixerError> {
@@ -4390,7 +4502,7 @@ impl CompiledMixerFanoutGraph {
                         // A muted input ends here: no tail of its own tools
                         // (a Delay) and no generator sound reaches a Mixer, an
                         // output or a Recorder.
-                        if self.input_is_muted(index) {
+                        if mutes.input_muted(index) {
                             block.clear();
                         }
                         self.capture_input_branches(index, block);
@@ -4695,6 +4807,19 @@ impl CompiledMixerFanoutGraph {
         mixer_scratch: &mut AudioBlock,
         destinations: &mut [&mut AudioBlock],
     ) -> Result<(), MixerFanoutError> {
+        let mutes = self.take_mutes();
+        self.process_at(&mutes, sources, mixer_scratch, destinations)
+    }
+
+    /// [`Self::process`] with the mutes of a quantum already read, so the
+    /// staging that came before and every stage after see the same moment.
+    pub(crate) fn process_at(
+        &self,
+        mutes: &QuantumMutes,
+        sources: &[AudioBlock],
+        mixer_scratch: &mut AudioBlock,
+        destinations: &mut [&mut AudioBlock],
+    ) -> Result<(), MixerFanoutError> {
         if destinations.len() != self.output_matrices.len() {
             return Err(MixerFanoutError::BranchCount);
         }
@@ -4716,16 +4841,18 @@ impl CompiledMixerFanoutGraph {
         {
             return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
         }
-        self.mix_inputs(mixer_scratch, sources)
+        self.mix_inputs(mutes, mixer_scratch, sources)
             .map_err(MixerFanoutError::Mixer)?;
         if let Some(processing_graph) = &self.processing_graph {
             processing_graph.process(mixer_scratch);
         }
-        self.prepare_output_chains(mixer_scratch)
+        self.prepare_output_chains(mutes, mixer_scratch)
             .map_err(MixerFanoutError::Block)?;
-        self.privacy_mute.apply(mixer_scratch);
+        if mutes.privacy_muted() {
+            mixer_scratch.clear();
+        }
         for (index, destination) in destinations.iter_mut().enumerate() {
-            self.map_output(index, destination, mixer_scratch)
+            self.map_output(mutes, index, destination, mixer_scratch)
                 .map_err(MixerFanoutError::Block)?;
             destination.sanitize_non_finite();
             self.output_meters[index].observe(destination);
@@ -4740,6 +4867,18 @@ impl CompiledMixerFanoutGraph {
     /// method performs no allocation, waiting, endpoint access, or logging.
     pub fn process_to_rings(
         &self,
+        sources: &[AudioBlock],
+        mixer_scratch: &mut AudioBlock,
+        destinations: &[&AudioBlockRing],
+    ) -> Result<usize, MixerFanoutError> {
+        let mutes = self.take_mutes();
+        self.process_to_rings_at(&mutes, sources, mixer_scratch, destinations)
+    }
+
+    /// [`Self::process_to_rings`] with the mutes of a quantum already read.
+    pub(crate) fn process_to_rings_at(
+        &self,
+        mutes: &QuantumMutes,
         sources: &[AudioBlock],
         mixer_scratch: &mut AudioBlock,
         destinations: &[&AudioBlockRing],
@@ -4765,21 +4904,26 @@ impl CompiledMixerFanoutGraph {
         {
             return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
         }
-        self.mix_inputs(mixer_scratch, sources)
+        self.mix_inputs(mutes, mixer_scratch, sources)
             .map_err(MixerFanoutError::Mixer)?;
         if let Some(processing_graph) = &self.processing_graph {
             processing_graph.process(mixer_scratch);
         }
-        self.prepare_output_chains(mixer_scratch)
+        self.prepare_output_chains(mutes, mixer_scratch)
             .map_err(MixerFanoutError::Block)?;
-        self.privacy_mute.apply(mixer_scratch);
+        if mutes.privacy_muted() {
+            mixer_scratch.clear();
+        }
         let mut delivered = 0;
         for (index, destination) in destinations.iter().enumerate() {
             let Some(mut block) = destination.try_acquire() else {
                 destination.record_full_drop();
                 continue;
             };
-            if self.map_output(index, &mut block, mixer_scratch).is_err() {
+            if self
+                .map_output(mutes, index, &mut block, mixer_scratch)
+                .is_err()
+            {
                 let _ = destination.try_recycle(block);
                 return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
             }
@@ -4798,6 +4942,28 @@ impl CompiledMixerFanoutGraph {
     /// its branch after channel mapping, before the ring ownership transfer.
     pub fn process_to_rings_with_tap_sets(
         &self,
+        sources: &[AudioBlock],
+        mixer_scratch: &mut AudioBlock,
+        destinations: &[&AudioBlockRing],
+        tap_sets: &[&AudioTapSet],
+        start_frame: u64,
+    ) -> Result<usize, MixerFanoutError> {
+        let mutes = self.take_mutes();
+        self.process_to_rings_with_tap_sets_at(
+            &mutes,
+            sources,
+            mixer_scratch,
+            destinations,
+            tap_sets,
+            start_frame,
+        )
+    }
+
+    /// [`Self::process_to_rings_with_tap_sets`] with the mutes of a quantum
+    /// already read.
+    pub(crate) fn process_to_rings_with_tap_sets_at(
+        &self,
+        mutes: &QuantumMutes,
         sources: &[AudioBlock],
         mixer_scratch: &mut AudioBlock,
         destinations: &[&AudioBlockRing],
@@ -4826,21 +4992,26 @@ impl CompiledMixerFanoutGraph {
         {
             return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
         }
-        self.mix_inputs(mixer_scratch, sources)
+        self.mix_inputs(mutes, mixer_scratch, sources)
             .map_err(MixerFanoutError::Mixer)?;
         if let Some(processing_graph) = &self.processing_graph {
             processing_graph.process(mixer_scratch);
         }
-        self.prepare_output_chains(mixer_scratch)
+        self.prepare_output_chains(mutes, mixer_scratch)
             .map_err(MixerFanoutError::Block)?;
-        self.privacy_mute.apply(mixer_scratch);
+        if mutes.privacy_muted() {
+            mixer_scratch.clear();
+        }
         let mut delivered = 0;
         for (index, (destination, tap_set)) in destinations.iter().zip(tap_sets).enumerate() {
             let Some(mut block) = destination.try_acquire() else {
                 destination.record_full_drop();
                 continue;
             };
-            if self.map_output(index, &mut block, mixer_scratch).is_err() {
+            if self
+                .map_output(mutes, index, &mut block, mixer_scratch)
+                .is_err()
+            {
                 let _ = destination.try_recycle(block);
                 return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
             }
@@ -4874,6 +5045,11 @@ pub struct RealtimeMixerFanout {
     /// everything downstream (see [`Self::set_input_muted`]). Owned here, not
     /// by a graph, so a recompiled or replaced graph cannot lose it.
     input_mutes: Vec<Arc<AtomicBool>>,
+    /// The change counts of those mutes: what every quantum actually reads.
+    /// The count is the state (odd is muted), so a mute that came and went
+    /// between two quanta is still seen, and the flag above is only a copy for
+    /// the stages inside chains.
+    input_stamps: Vec<Arc<MuteStamp>>,
     input_node_ids: Vec<audiorouter_domain::EntityId>,
     output_node_ids: Vec<audiorouter_domain::EntityId>,
     branch_count: usize,
@@ -4903,7 +5079,7 @@ fn stage_path_inputs(
     inputs: &[AudioBlockRing],
     pending_inputs: &mut [Option<AudioBlock>],
     sources: &mut [AudioBlock],
-    mutes: &[Arc<AtomicBool>],
+    mutes: &QuantumMutes,
     generation: u64,
 ) -> bool {
     for (ring, pending) in inputs.iter().zip(pending_inputs.iter_mut()) {
@@ -4925,8 +5101,8 @@ fn stage_path_inputs(
         let previous = std::mem::replace(source, incoming);
         let _ = ring.try_recycle(previous);
     }
-    for (source, mute) in sources.iter_mut().zip(mutes) {
-        if mute.load(Ordering::Acquire) {
+    for (index, source) in sources.iter_mut().enumerate() {
+        if mutes.input_muted(index) {
             source.clear();
         }
     }
@@ -4968,6 +5144,9 @@ impl RealtimeMixerFanout {
         let input_mutes = (0..source_channels.len())
             .map(|_| Arc::new(AtomicBool::new(false)))
             .collect::<Vec<_>>();
+        let input_stamps = (0..source_channels.len())
+            .map(|_| Arc::new(MuteStamp::default()))
+            .collect::<Vec<_>>();
         for &channels in source_channels {
             inputs.push(AudioBlockRing::new(input_capacity, channels, frames)?);
             sources.push(AudioBlock::new(channels, frames).map_err(|_| QueueError::InvalidShape)?);
@@ -4986,8 +5165,11 @@ impl RealtimeMixerFanout {
             }
             let mixer_scratch = AudioBlock::new(graph.mixer_channels(), frames)
                 .map_err(|_| QueueError::InvalidShape)?;
+            if count > MAX_PATH_INPUTS {
+                return Err(QueueError::InvalidShape);
+            }
             if let Some(mutes) = input_mutes.get(next_input..next_input + count) {
-                graph.bind_input_mutes(mutes);
+                graph.bind_input_mutes(mutes, &input_stamps[next_input..next_input + count]);
             }
             paths.push(RealtimePath {
                 graph,
@@ -5011,6 +5193,7 @@ impl RealtimeMixerFanout {
             pending_inputs,
             sources,
             input_mutes,
+            input_stamps,
             input_node_ids: set.input_node_ids,
             output_node_ids: set.output_node_ids,
             branch_count,
@@ -5027,6 +5210,9 @@ impl RealtimeMixerFanout {
     pub fn set_input_muted(&self, index: usize, muted: bool) -> bool {
         match self.input_mutes.get(index) {
             Some(flag) => {
+                // The count first, then the copy: whoever sees the flag has
+                // already been able to see the count.
+                self.input_stamps[index].set(muted);
                 flag.store(muted, Ordering::Release);
                 true
             }
@@ -5050,7 +5236,7 @@ impl RealtimeMixerFanout {
     /// Whether the input with this node ID is muted. `None` for an unknown ID.
     pub fn input_muted_by_node(&self, node_id: &audiorouter_domain::EntityId) -> Option<bool> {
         let index = self.input_node_ids.iter().position(|id| id == node_id)?;
-        Some(self.input_mutes[index].load(Ordering::Acquire))
+        Some(self.input_stamps[index].is_muted())
     }
 
     /// Replace the prepared graph with a recompiled one of the same shape
@@ -5089,14 +5275,17 @@ impl RealtimeMixerFanout {
         }
         for (mut graph, path) in set.paths.into_iter().zip(&mut self.paths) {
             // The new graph adopts this worker's mutes before it can run.
-            graph.bind_input_mutes(&self.input_mutes[path.inputs.clone()]);
+            graph.bind_input_mutes(
+                &self.input_mutes[path.inputs.clone()],
+                &self.input_stamps[path.inputs.clone()],
+            );
             graph.carry_voice_changers_from(&path.graph);
             graph.carry_feed_delays_from(&path.graph);
-            graph
-                .privacy_mute
-                .set_muted(path.graph.privacy_mute.is_muted());
-            graph.last_privacy.store(
-                path.graph.last_privacy.load(Ordering::Acquire),
+            // The privacy count continues, so a delay line that remembers the
+            // old graph's count still compares against the same sequence.
+            graph.privacy_mute.adopt(&path.graph.privacy_mute);
+            graph.quantum_sequence.store(
+                path.graph.quantum_sequence.load(Ordering::Acquire),
                 Ordering::Release,
             );
             if let (Some(next), Some(previous)) = (&graph.input_switch, &path.graph.input_switch) {
@@ -5361,17 +5550,19 @@ impl RealtimeMixerFanout {
             inputs,
             pending_inputs,
             sources,
-            input_mutes,
+            input_stamps,
             ..
         } = self;
         let mut delivered = 0;
         for path in paths.iter_mut() {
             let range = path.inputs.clone();
+            // One reading of the mutes and the latch serves this whole quantum.
+            let mutes = QuantumMutes::take(&input_stamps[range.clone()], &path.graph.privacy_mute);
             if !stage_path_inputs(
                 &inputs[range.clone()],
                 &mut pending_inputs[range.clone()],
                 &mut sources[range.clone()],
-                &input_mutes[range.clone()],
+                &mutes,
                 generation,
             ) {
                 continue;
@@ -5391,7 +5582,8 @@ impl RealtimeMixerFanout {
                         std::array::from_fn(|index| {
                             tap_sets[outputs.get(index).copied().unwrap_or(outputs[0])]
                         });
-                    path.graph.process_to_rings_with_tap_sets(
+                    path.graph.process_to_rings_with_tap_sets_at(
+                        &mutes,
                         &sources[range],
                         &mut path.mixer_scratch,
                         &path_destinations[..count],
@@ -5399,7 +5591,8 @@ impl RealtimeMixerFanout {
                         path_frame,
                     )?
                 }
-                None => path.graph.process_to_rings(
+                None => path.graph.process_to_rings_at(
+                    &mutes,
                     &sources[range],
                     &mut path.mixer_scratch,
                     &path_destinations[..count],
@@ -5411,18 +5604,20 @@ impl RealtimeMixerFanout {
 
     /// Stage one coherent quantum for a single-path set. The caller-owned
     /// block methods below serve one path only; several paths use rings.
-    fn stage_single_path(&mut self) -> Result<bool, MixerFanoutError> {
+    fn stage_single_path(&mut self) -> Result<Option<QuantumMutes>, MixerFanoutError> {
         if self.paths.len() != 1 {
             return Err(MixerFanoutError::BranchCount);
         }
         let generation = self.generation().value();
+        let mutes = QuantumMutes::take(&self.input_stamps, &self.paths[0].graph.privacy_mute);
         Ok(stage_path_inputs(
             &self.inputs,
             &mut self.pending_inputs,
             &mut self.sources,
-            &self.input_mutes,
+            &mutes,
             generation,
-        ))
+        )
+        .then_some(mutes))
     }
 
     /// Process one coherent quantum into caller-owned branch blocks and
@@ -5440,12 +5635,12 @@ impl RealtimeMixerFanout {
         if destinations.len() != self.branch_count || taps.len() != destinations.len() {
             return Err(MixerFanoutError::BranchCount);
         }
-        if !self.stage_single_path()? {
+        let Some(mutes) = self.stage_single_path()? else {
             return Ok(0);
-        }
+        };
         let path = &mut self.paths[0];
         path.graph
-            .process(&self.sources, &mut path.mixer_scratch, destinations)?;
+            .process_at(&mutes, &self.sources, &mut path.mixer_scratch, destinations)?;
         for (tap, destination) in taps.iter().zip(destinations.iter()) {
             tap.on_processed_block(start_frame, destination);
         }
@@ -5465,12 +5660,12 @@ impl RealtimeMixerFanout {
         if destinations.len() != self.branch_count || tap_sets.len() != destinations.len() {
             return Err(MixerFanoutError::BranchCount);
         }
-        if !self.stage_single_path()? {
+        let Some(mutes) = self.stage_single_path()? else {
             return Ok(0);
-        }
+        };
         let path = &mut self.paths[0];
         path.graph
-            .process(&self.sources, &mut path.mixer_scratch, destinations)?;
+            .process_at(&mutes, &self.sources, &mut path.mixer_scratch, destinations)?;
         for (tap_set, destination) in tap_sets.iter().zip(destinations.iter()) {
             tap_set.notify(start_frame, destination);
         }
@@ -8111,8 +8306,9 @@ fn compile_path_graph(
         mixer_node_id: mixer_id,
         mixer_meter: BlockMeter::default(),
         input_mutes: Vec::new(),
+        input_stamps: Vec::new(),
         chain_fed_by: Vec::new(),
-        last_privacy: AtomicBool::new(false),
+        quantum_sequence: AtomicU64::new(0),
         output_meters: (0..output_node_ids.len())
             .map(|_| BlockMeter::default())
             .collect(),

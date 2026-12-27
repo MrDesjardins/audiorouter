@@ -619,3 +619,340 @@ fn more_than_250_ms_of_compensation_is_refused_naming_the_mixer() {
         );
     }
 }
+
+// ---- Review round 1 (2026-12-26): a carried line must never replay what a tool
+// ---- silenced after it was recorded (reviewer probes, now regression tests) ----
+
+fn silenced_after(label: &str, session: Session, edited: Session) {
+    let change = 8;
+    let output = run(
+        &session,
+        AlignmentRule::SharedSource,
+        &[(change, Event::Replace(edited))],
+    );
+    let loud: Vec<usize> = (change * FRAMES..output.len())
+        .filter(|n| output[*n].abs() > EXACT)
+        .collect();
+    assert!(
+        loud.is_empty(),
+        "{label}: {} non-zero frames after the silencing edit, first {:?}, last {:?}",
+        loud.len(),
+        loud.first().map(|n| n - change * FRAMES),
+        loud.last().map(|n| n - change * FRAMES)
+    );
+}
+
+#[test]
+fn mute_tool_engaged_upstream_of_an_aligned_pair() {
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("u", NodeKind::Mute),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[("s", "u"), ("u", "m"), ("u", "t"), ("t", "m"), ("m", "o")],
+        &[],
+    );
+    find_mut(&mut session, "u")
+        .parameters
+        .insert("muted".into(), serde_json::json!(false));
+    let mut edited = session.clone();
+    find_mut(&mut edited, "u")
+        .parameters
+        .insert("muted".into(), serde_json::json!(true));
+    silenced_after("Mute tool", session, edited);
+}
+
+#[test]
+fn upstream_mixer_volume_to_zero() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("m1", Mixer),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "m1"),
+            ("m1", "m"),
+            ("m1", "t"),
+            ("t", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    let mut edited = session.clone();
+    find_mut(&mut edited, "m1")
+        .parameters
+        .insert("inputVolume:s".into(), serde_json::json!(0.0));
+    silenced_after("upstream Mixer volume 0", session, edited);
+}
+
+#[test]
+fn upstream_output_switch_turned_off() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("w", NodeKind::OutputSwitch),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "w"),
+            ("w.a", "m"),
+            ("w.a", "t"),
+            ("t", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    let mut edited = session.clone();
+    set_flags(&mut edited, "w", false, false);
+    silenced_after("upstream Output Switch off", session, edited);
+}
+
+#[test]
+fn control_mute_tool_without_an_aligned_pair() {
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("u", NodeKind::Mute),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[("s", "u"), ("u", "t"), ("t", "m"), ("m", "o")],
+        &[],
+    );
+    find_mut(&mut session, "u")
+        .parameters
+        .insert("muted".into(), serde_json::json!(false));
+    let mut edited = session.clone();
+    find_mut(&mut edited, "u")
+        .parameters
+        .insert("muted".into(), serde_json::json!(true));
+    silenced_after("control: Mute tool, no tie", session, edited);
+}
+
+#[test]
+fn mute_tool_engaged_under_the_literal_rule_too() {
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("u", NodeKind::Mute),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[("s", "u"), ("u", "m"), ("u", "t"), ("t", "m"), ("m", "o")],
+        &[],
+    );
+    find_mut(&mut session, "u")
+        .parameters
+        .insert("muted".into(), serde_json::json!(false));
+    let mut edited = session.clone();
+    find_mut(&mut edited, "u")
+        .parameters
+        .insert("muted".into(), serde_json::json!(true));
+    let output = run(
+        &session,
+        AlignmentRule::EveryFeed,
+        &[(8, Event::Replace(edited))],
+    );
+    let loud = (8 * FRAMES..output.len())
+        .filter(|n| output[*n].abs() > EXACT)
+        .count();
+    assert_eq!(loud, 0, "EveryFeed: {loud} non-zero frames");
+}
+
+#[test]
+fn upstream_output_switch_off_with_an_extra_silent_feed() {
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("x", Mic),
+            ("w", NodeKind::OutputSwitch),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "w"),
+            ("w.a", "m"),
+            ("w.a", "t"),
+            ("t", "m"),
+            ("x", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    find_mut(&mut session, "m")
+        .parameters
+        .insert("inputVolume:x".into(), serde_json::json!(0.0));
+    let mut edited = session.clone();
+    set_flags(&mut edited, "w", false, false);
+    silenced_after(
+        "upstream Output Switch off, gate not common",
+        session,
+        edited,
+    );
+}
+
+fn back_from_silence(label: &str, silenced: Session) {
+    let session = dry_and_wet();
+    let (quiet, back) = (8, 14);
+    let output = run(
+        &session,
+        AlignmentRule::SharedSource,
+        &[
+            (quiet, Event::Replace(silenced)),
+            (back, Event::Replace(session.clone())),
+        ],
+    );
+    let silent_phase = (quiet * FRAMES..back * FRAMES)
+        .filter(|n| output[*n].abs() > EXACT)
+        .count();
+    let replayed = (back * FRAMES..back * FRAMES + LIMITER)
+        .filter(|n| output[*n].abs() > EXACT)
+        .count();
+    assert_eq!(
+        (silent_phase, replayed),
+        (0, 0),
+        "{label}: (frames heard while silenced, frames recorded while silenced heard after) "
+    );
+}
+
+#[test]
+fn mixer_sliders_at_zero_then_restored() {
+    let mut silenced = dry_and_wet();
+    for upstream in ["s", "t"] {
+        find_mut(&mut silenced, "m")
+            .parameters
+            .insert(format!("inputVolume:{upstream}"), serde_json::json!(0.0));
+    }
+    back_from_silence("Mixer sliders at 0", silenced);
+}
+
+#[test]
+fn mixer_bypassed_then_restored() {
+    let mut silenced = dry_and_wet();
+    set_flags(&mut silenced, "m", true, true);
+    back_from_silence("Mixer bypassed", silenced);
+}
+
+#[test]
+fn upstream_mixer_volume_to_zero_through_the_product_dispatch() {
+    let session = build(
+        &[
+            ("s", Mic),
+            ("m1", Mixer),
+            ("t", Limiter),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[
+            ("s", "m1"),
+            ("m1", "m"),
+            ("m1", "t"),
+            ("t", "m"),
+            ("m", "o"),
+        ],
+        &[],
+    );
+    let mut edited = session.clone();
+    find_mut(&mut edited, "m1")
+        .parameters
+        .insert("inputVolume:s".into(), serde_json::json!(0.0));
+    let output = fanout_trace(
+        &session,
+        &drive(&session),
+        false,
+        &[(8, Event::Replace(edited))],
+    )
+    .expect("plays")
+    .run
+    .stream("o")
+    .expect("o")
+    .remove(0);
+    let loud = (8 * FRAMES..output.len())
+        .filter(|n| output[*n].abs() > EXACT)
+        .count();
+    assert_eq!(
+        loud, 0,
+        "product dispatch: {loud} non-zero frames after volume 0"
+    );
+}
+
+// ---- Review round 1 (2026-12-26), items E and G ----
+
+/// An Input Switch is tied to nothing special: only a source that reaches both
+/// of its sides is aligned. Side `b` is `s` alone and side `a` is a Mixer of
+/// `s` and `u` (through a Denoise); `s` arrives at 0 on both, so nothing waits,
+/// and a second Mixer that takes the switch beside `s` hears one copy.
+#[test]
+fn an_input_switch_delays_only_a_source_it_carries_on_both_sides() {
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("u", Mic),
+            ("d", NodeKind::Denoise),
+            ("m1", Mixer),
+            ("w", NodeKind::InputSwitch),
+            ("m2", Mixer),
+            ("o", Out),
+            ("p", Out),
+        ],
+        &[
+            ("s", "m1"),
+            ("u", "d"),
+            ("d", "m1"),
+            ("m1", "w.a"),
+            ("s", "w.b"),
+            ("w", "o"),
+            ("w", "m2"),
+            ("s", "m2"),
+            ("m2", "p"),
+        ],
+        &[],
+    );
+    find_mut(&mut session, "w")
+        .parameters
+        .insert("selected".into(), serde_json::json!("b"));
+    let s = source_stream(&session, "s");
+    for rule in [AlignmentRule::SharedSource] {
+        let drive = drive(&session);
+        let trace =
+            with_alignment_rule(rule, || fanout_trace(&session, &drive, true, &[])).expect("plays");
+        let o = trace.run.stream("o").unwrap().remove(0);
+        first_difference("switch output", &o, |n| at(&s, n, 0), 0..o.len()).unwrap();
+        let p = trace.run.stream("p").unwrap().remove(0);
+        first_difference("beside the source", &p, |n| 2.0 * at(&s, n, 0), 0..p.len()).unwrap();
+    }
+}
+
+/// A feed that carries nothing audible (its Mixer is off) must not make a live
+/// feed wait for its Denoise.
+#[test]
+fn a_silent_branch_does_not_delay_a_live_feed() {
+    let mut session = build(
+        &[
+            ("s", Mic),
+            ("x", Mixer),
+            ("d", NodeKind::Denoise),
+            ("m", Mixer),
+            ("o", Out),
+        ],
+        &[("s", "x"), ("x", "d"), ("d", "m"), ("s", "m"), ("m", "o")],
+        &[],
+    );
+    set_flags(&mut session, "x", false, false);
+    let s = source_stream(&session, "s");
+    for rule in [AlignmentRule::SharedSource] {
+        let output = run(&session, rule, &[]);
+        first_difference("live feed", &output, |n| at(&s, n, 0), 0..output.len()).unwrap();
+    }
+}
