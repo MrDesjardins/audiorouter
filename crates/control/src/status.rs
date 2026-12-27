@@ -216,6 +216,22 @@ impl ControlPlane {
             ));
         }
         if self.native_endpoint_session_is_attached(session_id) {
+            // The endpoint worker plays one chain. A saved shape that
+            // `choose_native_worker` gives to the multi-path worker (an output
+            // added, a second source) cannot be published here: the single-chain
+            // compiler would refuse it and leave a route that sounds nothing.
+            // Ask for the restart, which prepares the other worker.
+            let target = match candidate {
+                Some(candidate) => candidate,
+                None => self.get_session(session_id)?,
+            };
+            if crate::worker_choice::choose_native_worker(target).worker
+                != crate::worker_choice::NativeWorker::SingleEndpoint
+            {
+                return Err(ControlError::RestartRequired(
+                    "the route's sources or outputs changed; stop and press Play to apply".into(),
+                ));
+            }
             let sample_rate_hz = self
                 .native_endpoint_worker_for_session(session_id)
                 .ok_or(ControlError::Internal("attached native worker missing"))?
@@ -491,21 +507,28 @@ impl ControlPlane {
         session_id: &EntityId,
         generation: u64,
     ) -> Option<Result<u64, ControlError>> {
-        if self.native_multi_input_worker_session.as_ref() != Some(session_id)
-            || self.native_multi_input_worker.is_none()
-        {
+        let on_paths = self.native_multi_input_worker_session.as_ref() == Some(session_id)
+            && self.native_multi_input_worker.is_some();
+        let on_endpoint = self.native_endpoint_session_is_attached(session_id);
+        if !on_paths && !on_endpoint {
             return None;
         }
         // Play refuses an input that is bypassed (or the only input, off), so
         // a restart would stop the route and not bring it back. The old graph
         // keeps playing, with those inputs silenced, until Stop and Play.
         if self.multi_input_restart_held(session_id) {
-            self.native_multi_input_applied_generation = Some(generation);
+            if on_paths {
+                self.native_multi_input_applied_generation = Some(generation);
+            }
             return None;
         }
         Some((|| {
             self.session_stop(session_id)?;
-            self.detach_native_multi_input_worker()?;
+            if on_endpoint {
+                self.detach_native_endpoint_worker_for_session(session_id)?;
+            } else {
+                self.detach_native_multi_input_worker()?;
+            }
             self.dispatch_native_paths_prepare(Some(json!({ "sessionId": session_id.as_str() })))?;
             let started = self.session_start(session_id)?;
             Ok(started

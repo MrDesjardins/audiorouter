@@ -28,7 +28,7 @@
 //! `AUDIOROUTER_FUZZ_SCALE` multiplies the number of sequences (nightly).
 
 use super::*;
-use crate::device_table_tests::{standard_fake, Rig};
+use crate::device_table_tests::{standard_fake, Attached, Rig};
 use crate::fake_devices::endpoint_info;
 use audiorouter_domain::{Edge, Node};
 use audiorouter_windows_audio::EndpointDirection::{Capture, Render};
@@ -355,7 +355,8 @@ fn listen(rig: &mut Rig, session: &Session) -> Result<Heard, String> {
         .collect();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
-        rig.pump_once().expect("the worker pumps");
+        rig.pump_once()
+            .map_err(|error| format!("the attached worker cannot be pumped: {error}"))?;
         let settled = outputs
             .iter()
             .zip(&before)
@@ -755,7 +756,10 @@ impl Lab {
                 let present = saved.edges.iter().any(|edge| {
                     edge.source_node.as_str() == from && edge.destination_node.as_str() == to
                 });
-                if !has(&from) || !has(&to) || present {
+                let input_taken = saved.edges.iter().any(|edge| {
+                    edge.destination_node.as_str() == to && edge.destination_port == to_port
+                });
+                if !has(&from) || !has(&to) || present || input_taken {
                     return Ok("noop".into());
                 }
                 state(self.call(
@@ -1535,6 +1539,121 @@ fn the_input_gate_alone_silences_a_microphone_on_a_stale_route() {
                 "{}",
                 at(&format!(
                     "{heard:.4} came out after the microphone was silenced on a stale route"
+                ))
+            );
+        }
+    }
+}
+
+/// A live edit that changes which worker the route needs restarts it on the
+/// other kind, in both directions, with the privacy mute applied before any
+/// audio passes (a microphone privacy matter), and the route sounds again when
+/// the mute is lifted, at the level the feed has then, not what it had.
+///
+/// The fan-out route plays on the multi-path worker. Removing one output cable
+/// leaves a plain chain, which the endpoint worker plays; adding the cable
+/// back needs the multi-path worker again.
+#[test]
+fn a_live_edit_that_changes_the_worker_kind_restarts_with_the_privacy_mute_in_place() {
+    const LOUD: (f32, f32) = (0.9, 0.8);
+    const QUIET: (f32, f32) = (0.05, 0.04);
+    let (_, template) = templates()
+        .into_iter()
+        .find(|(name, _)| *name == "fan-out")
+        .unwrap();
+    for privacy in [false, true] {
+        let mut lab = Lab::start(&template).unwrap();
+        let at = |what: &str| format!("privacy {privacy}: {what}");
+        assert_eq!(lab.rig.attached(), Some(Attached::Paths), "{}", at("start"));
+        let saved = lab.saved("a");
+        listen_settled(&mut lab.rig, &saved).unwrap();
+        lab.rig.fake.feed("mic-ok").set(LOUD.0, LOUD.1);
+        if privacy {
+            lab.apply(Op::Privacy { on: true }).unwrap();
+            for _ in 0..4 {
+                listen(&mut lab.rig, &saved).unwrap();
+            }
+        }
+        for (direction, expected_worker, edit_method) in [
+            (
+                "paths to endpoint",
+                Attached::Endpoint,
+                "connections.remove",
+            ),
+            ("endpoint to paths", Attached::Paths, "connections.add"),
+        ] {
+            reset_highest(&lab.rig);
+            let result = lab
+                .call(
+                    edit_method,
+                    json!({
+                        "sessionId": "a", "from": "gain", "to": "out2",
+                        "fromOutput": "out", "toInput": "in",
+                    }),
+                )
+                .unwrap_or_else(|error| panic!("{}", at(&format!("{direction}: {error}"))));
+            assert_eq!(
+                result["activation"]["native"]["state"],
+                "restarted",
+                "{}",
+                at(&format!("{direction}: {result}"))
+            );
+            assert_eq!(
+                lab.rig.attached(),
+                Some(expected_worker),
+                "{}",
+                at(direction)
+            );
+            let now = lab.saved("a");
+            for _ in 0..8 {
+                listen(&mut lab.rig, &now)
+                    .unwrap_or_else(|error| panic!("{}", at(&format!("{direction}: {error}"))));
+            }
+            let heard = ["spk-ok", "hp-ok"]
+                .iter()
+                .map(|endpoint| lab.rig.fake.tap(endpoint).highest())
+                .fold(0.0_f32, f32::max);
+            if privacy {
+                assert!(
+                    heard < 1e-4,
+                    "{}",
+                    at(&format!(
+                        "{direction}: {heard:.4} passed while the privacy mute was on"
+                    ))
+                );
+            } else {
+                assert!(
+                    heard > 0.5,
+                    "{}",
+                    at(&format!(
+                        "{direction}: the restarted route is silent ({heard:.4})"
+                    ))
+                );
+            }
+        }
+        if privacy {
+            // Lifting the mute: the feed has been quiet meanwhile.
+            lab.rig.fake.feed("mic-ok").set(QUIET.0, QUIET.1);
+            for _ in 0..6 {
+                let now = lab.saved("a");
+                listen(&mut lab.rig, &now).unwrap();
+            }
+            reset_highest(&lab.rig);
+            lab.apply(Op::Privacy { on: false }).unwrap();
+            let now = lab.saved("a");
+            for _ in 0..8 {
+                listen(&mut lab.rig, &now).unwrap();
+            }
+            let heard = ["spk-ok", "hp-ok"]
+                .iter()
+                .map(|endpoint| lab.rig.fake.tap(endpoint).highest())
+                .fold(0.0_f32, f32::max);
+            assert!(
+                heard > 0.01 && heard <= QUIET.0 + 0.02,
+                "{}",
+                at(&format!(
+                    "{heard:.4} after the mute was lifted; the feed is {:.2}",
+                    QUIET.0
                 ))
             );
         }
