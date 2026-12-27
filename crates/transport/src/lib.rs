@@ -797,10 +797,15 @@ fn refusal_logs_keep_codes_and_numbers_but_no_text_or_card_names() {
     let many = rpc_failure_log_summary(&serde_json::json!({
         "data": {"reasons": (0..50).map(|_| serde_json::json!({"code": "noOutput"})).collect::<Vec<_>>()}
     }));
-    assert_eq!(many["refusals"].as_array().unwrap().len(), MAX_LOGGED_REFUSALS);
-    assert!(rpc_failure_log_summary(&serde_json::json!({"data": {"code": "x"}}))
-        .get("refusals")
-        .is_none());
+    assert_eq!(
+        many["refusals"].as_array().unwrap().len(),
+        MAX_LOGGED_REFUSALS
+    );
+    assert!(
+        rpc_failure_log_summary(&serde_json::json!({"data": {"code": "x"}}))
+            .get("refusals")
+            .is_none()
+    );
 }
 
 #[test]
