@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **A simple route comes back by itself after an unplugged device or Windows
+  sleep.** Until now only routes with a Mixer, a second output or a Recorder
+  restarted when the same device returned; a plain microphone-to-speakers
+  route stayed stopped. Both kinds now use the same recovery: the exact same
+  devices only (never another microphone), not while recording, not after you
+  pressed Stop or changed the route, and with the privacy mute still on before
+  the first sound. A preview of an unsaved edit does not come back as the older
+  saved route: it stops, and a notice says so.
 - **The × on a tool card asks before it deletes.** One click
   turns the card's title row into a red "Click again to delete" bar with a
   short countdown; click the bar to delete. A double-click, waiting three

@@ -145,13 +145,13 @@ impl Rig {
     }
 }
 
-fn cable(id: &str, kind: NodeKind, bus: &str) -> audiorouter_domain::Node {
+pub(crate) fn cable(id: &str, kind: NodeKind, bus: &str) -> audiorouter_domain::Node {
     let mut node = device_node(id, kind, None, 2);
     node.parameters.insert("busId".into(), json!(bus));
     node
 }
 
-fn session_of(
+pub(crate) fn session_of(
     name: &str,
     nodes: Vec<audiorouter_domain::Node>,
     edges: Vec<audiorouter_domain::Edge>,
@@ -166,7 +166,7 @@ fn session_of(
     }
 }
 
-fn cable_to_cable() -> Session {
+pub(crate) fn cable_to_cable() -> Session {
     session_of(
         "cables",
         vec![
@@ -205,7 +205,7 @@ fn a_cable_to_cable_route_prepares_as_a_cable_worker() {
     assert_eq!(answer["state"], "configured-stopped");
 }
 
-fn plain_route(name: &str) -> Session {
+pub(crate) fn plain_route(name: &str) -> Session {
     session_of(
         name,
         vec![
@@ -266,7 +266,7 @@ fn an_unsaved_cable_edit_is_not_prepared_and_a_saved_cable_route_judges_the_edit
 
 /// A route through a Mixer: it plays on the multi-path worker, of which there
 /// is one, so a second session cannot play beside it.
-fn named_route(id: &str, name: &str) -> Session {
+pub(crate) fn named_route(id: &str, name: &str) -> Session {
     let (_, ports, _) = crate::simple::node_template(NodeKind::Mixer).expect("a Mixer template");
     let mixer = audiorouter_domain::Node {
         id: EntityId::new("mix"),
@@ -298,13 +298,13 @@ fn named_route(id: &str, name: &str) -> Session {
 
 /// A new idempotency key each time: a repeated key replays the first answer
 /// and does nothing, which would make a second Stop or Play look like it worked.
-fn fresh_key(what: &str, id: &str) -> String {
+pub(crate) fn fresh_key(what: &str, id: &str) -> String {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
     format!("{what}-{id}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
-fn stop(rig: &mut Rig, id: &str) {
+pub(crate) fn stop(rig: &mut Rig, id: &str) {
     rig.call(
         "sessions.stop",
         json!({ "sessionId": id, "idempotencyKey": fresh_key("stop", id) }),
@@ -312,14 +312,14 @@ fn stop(rig: &mut Rig, id: &str) {
     .expect("Stop works");
 }
 
-fn play_again(rig: &mut Rig, id: &str) -> Result<Value, String> {
+pub(crate) fn play_again(rig: &mut Rig, id: &str) -> Result<Value, String> {
     rig.call(
         "sessions.play",
         json!({ "sessionId": id, "idempotencyKey": fresh_key("play", id) }),
     )
 }
 
-fn attached_session(rig: &Rig) -> Option<String> {
+pub(crate) fn attached_session(rig: &Rig) -> Option<String> {
     rig.plane
         .native_multi_input_worker_session
         .clone()

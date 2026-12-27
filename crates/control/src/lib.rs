@@ -71,6 +71,8 @@ mod configuration_review_tests;
 mod contract_cases;
 #[cfg(test)]
 mod contract_tests;
+#[cfg(all(test, windows))]
+mod device_recovery_tests;
 #[cfg(test)]
 mod device_table_tests;
 mod dispatch_methods;
@@ -82,6 +84,8 @@ mod edit_soak_tests;
 mod fake_devices;
 mod graph;
 mod input_silence;
+#[cfg(all(test, windows))]
+mod live_save_worker_tests;
 mod mcp_verification;
 mod midi;
 mod native_application;
@@ -206,7 +210,7 @@ const MAX_PLAN_REQUIRED_SCOPES: usize = 1;
 const MAX_PLAN_WARNINGS: usize = 1;
 const AUDIO_UPLOAD_CHUNK_BYTES: usize = 192 * 1024;
 const AUDIO_UPLOAD_TTL: Duration = Duration::from_secs(30 * 60);
-const STATE_CATEGORIES: [&str; 25] = [
+const STATE_CATEGORIES: [&str; 26] = [
     "session.created",
     "session.deleted",
     "session.selectionChanged",
@@ -231,6 +235,7 @@ const STATE_CATEGORIES: [&str; 25] = [
     "application.captureStateChanged",
     "runtime.recovered",
     "runtime.recoveryFailed",
+    "runtime.previewStopped",
     "comparison.restoreFailed",
 ];
 const APPLICATION_SNAPSHOT_TTL: std::time::Duration = std::time::Duration::from_millis(100);
@@ -645,7 +650,11 @@ pub struct ControlPlane {
     os_suspended_sessions: Vec<EntityId>,
     os_suspended_native_sessions: Vec<EntityId>,
     #[cfg(windows)]
-    sleep_route_recovery: Option<safety::SleepRouteRecovery>,
+    /// Pending automatic restarts, one per session (device loss or sleep).
+    route_recoveries: Vec<safety::SleepRouteRecovery>,
+    /// Sessions playing an unsaved edit (a preview), with the saved revision
+    /// it was started against. Cleared by Stop, and void once the revision moves.
+    preview_sessions: HashMap<EntityId, u64>,
     /// Lost-device Start is refused until Stop retires the interrupted runtime.
     #[cfg(windows)]
     device_lost_sessions: Vec<EntityId>,
@@ -863,8 +872,9 @@ impl ControlPlane {
             os_suspended_sessions: Vec::new(),
             os_suspended_native_sessions: Vec::new(),
             #[cfg(windows)]
-            sleep_route_recovery: None,
+            route_recoveries: Vec::new(),
             #[cfg(windows)]
+            preview_sessions: HashMap::new(),
             device_lost_sessions: Vec::new(),
             #[cfg(windows)]
             device_recovery_arms: VecDeque::new(),

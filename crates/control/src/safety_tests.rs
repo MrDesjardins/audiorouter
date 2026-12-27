@@ -755,7 +755,7 @@ fn device_loss_arms_a_bounded_recovery_of_the_exact_saved_route() {
     let mut plane = ControlPlane::default();
     let session_id = running_multi_path_route(&mut plane);
     plane.arm_device_loss_recovery();
-    let recovery = plane.sleep_route_recovery.as_ref().unwrap();
+    let recovery = plane.route_recoveries.first().unwrap();
     assert_eq!(recovery.session_id, session_id);
     assert_eq!(
         recovery.revision,
@@ -775,7 +775,7 @@ fn device_loss_never_arms_recovery_for_a_recording_route() {
     recorder.start(0).unwrap();
     plane.recorders.insert(session_id, recorder);
     plane.arm_device_loss_recovery();
-    assert!(plane.sleep_route_recovery.is_none());
+    assert!(plane.route_recoveries.is_empty());
 }
 
 #[cfg(windows)]
@@ -784,13 +784,13 @@ fn a_flapping_device_stops_rearming_recovery() {
     let mut plane = ControlPlane::default();
     running_multi_path_route(&mut plane);
     for _ in 0..crate::native_dispatch::MAX_DEVICE_RECOVERY_ARMS {
-        plane.sleep_route_recovery = None;
+        plane.route_recoveries.clear();
         plane.arm_device_loss_recovery();
-        assert!(plane.sleep_route_recovery.is_some());
+        assert!(!plane.route_recoveries.is_empty());
     }
-    plane.sleep_route_recovery = None;
+    plane.route_recoveries.clear();
     plane.arm_device_loss_recovery();
-    assert!(plane.sleep_route_recovery.is_none());
+    assert!(plane.route_recoveries.is_empty());
 }
 
 #[cfg(windows)]
@@ -800,7 +800,7 @@ fn a_user_stop_cancels_a_pending_device_recovery() {
     let session_id = running_multi_path_route(&mut plane);
     plane.arm_device_loss_recovery();
     plane.session_stop(&session_id).unwrap();
-    assert!(plane.sleep_route_recovery.is_none());
+    assert!(plane.route_recoveries.is_empty());
 }
 
 #[cfg(windows)]
@@ -809,7 +809,7 @@ fn device_recovery_silences_the_route_then_gives_up_when_the_device_never_return
     let mut plane = ControlPlane::default();
     let session_id = running_multi_path_route(&mut plane);
     plane.arm_device_loss_recovery();
-    if let Some(recovery) = plane.sleep_route_recovery.as_mut() {
+    if let Some(recovery) = plane.route_recoveries.first_mut() {
         recovery.max_attempts = 2;
     }
     // First pass: the interrupted runtime is stopped, and the restart fails
@@ -819,11 +819,11 @@ fn device_recovery_silences_the_route_then_gives_up_when_the_device_never_return
         plane.status_snapshot().unwrap()["activeSessionIds"],
         json!([])
     );
-    let recovery = plane.sleep_route_recovery.as_ref().unwrap();
+    let recovery = plane.route_recoveries.first().unwrap();
     assert_eq!(recovery.attempts, 1);
     // Second (last) failure reports runtime.recoveryFailed and ends it.
     plane.service_sleep_route_recovery(Instant::now() + std::time::Duration::from_secs(2));
-    assert!(plane.sleep_route_recovery.is_none());
+    assert!(plane.route_recoveries.is_empty());
     let categories = plane
         .events
         .since(0, 500)
@@ -906,7 +906,7 @@ fn sleep_never_arms_recovery_for_an_unavailable_plugin() {
         .unwrap()
         .insert((id, EntityId::new("failed-plugin")), std::sync::Weak::new());
     plane.handle_os_transition(OsTransition::Sleep).unwrap();
-    assert!(plane.sleep_route_recovery.is_none());
+    assert!(plane.route_recoveries.is_empty());
 }
 
 #[cfg(windows)]
@@ -927,5 +927,5 @@ fn recovery_witness_excludes_an_unavailable_sidechain_worker() {
     assert!(witness.lock().unwrap().is_empty());
     plane.native_multi_input_worker_session = Some(id);
     plane.handle_os_transition(OsTransition::Sleep).unwrap();
-    assert!(plane.sleep_route_recovery.is_none());
+    assert!(plane.route_recoveries.is_empty());
 }

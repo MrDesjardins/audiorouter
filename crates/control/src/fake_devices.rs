@@ -312,10 +312,10 @@ impl FakeDevices {
     /// Open a capture endpoint: logged, possibly refused, then a fed silence.
     pub(crate) fn open_capture(&self, id: &str) -> Result<MultiInputCaptureSource, ControlError> {
         self.check_open(id)?;
-        Ok(MultiInputCaptureSource::Silence(SilentCapture::with_feed(
-            audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
-            self.feed(id),
-        )))
+        Ok(MultiInputCaptureSource::Silence(
+            SilentCapture::with_feed(audiorouter_engine::PROCESSING_QUANTUM_FRAMES, self.feed(id))
+                .pretending_to_be(id),
+        ))
     }
 
     /// The endpoint worker's microphone: the same feed, as a plain capture.

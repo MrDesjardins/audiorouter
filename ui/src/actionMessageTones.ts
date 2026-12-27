@@ -303,6 +303,7 @@ export const MESSAGE_TONES = {
   "workspaceEvents.comparisonRestoreFailed": ERROR,
   "workspaceEvents.recovered": INFO,
   "workspaceEvents.recoveryFailed": ERROR,
+  "workspaceEvents.previewStopped": ERROR,
 } as const satisfies Partial<Record<MessageKey, Declared>>;
 
 export type ToneKey = keyof typeof MESSAGE_TONES;

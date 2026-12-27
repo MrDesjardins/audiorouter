@@ -4005,6 +4005,7 @@
     "workspaceEvents": {
       "recoveryFailed": "AudioRouter n’a pas pu redémarrer la route : le périphérique utilisé n’est pas revenu avec la même identité. Vérifiez le périphérique dans Propriétés, puis appuyez sur Lecture.",
       "recovered": "Le périphérique audio est revenu, AudioRouter a donc redémarré la route.",
+      "previewStopped": "L’audio s’est arrêté parce qu’un périphérique a changé pendant l’aperçu d’une modification non enregistrée. AudioRouter ne redémarre pas un aperçu et ne lancera pas à sa place l’ancienne route enregistrée. Appuyez sur Lecture pour relancer la route.",
       "deviceChanged": "Un périphérique audio utilisé par cette route a été déconnecté ou modifié, l’audio s’est donc arrêté. Reconnectez le même périphérique. Si le son ne revient pas, appuyez sur Arrêter, puis sur Lecture.",
       "deviceChangedNamed": "L’audio s’est arrêté car {{devices}} a été déconnecté ou modifié. Reconnectez le même périphérique. Si le son ne revient pas, appuyez sur Arrêter, puis sur Lecture.",
       "bridgeTimedOut": "La liaison du câble virtuel pour {{bus}} a expiré, ce qui coupe le son concerné. Appuyez sur Arrêter, puis sur Lecture pour la relancer.",
