@@ -73,9 +73,9 @@ pub enum Reason {
     /// processing (`Mixer(Block(ShapeMismatch))`); probed with a stereo and a
     /// mono source (seed 0x0a0d10fe, scale 10).
     NarrowSwitchBeforeMixer,
-    /// F34: nothing in the session can sound, and an Output Switch that nothing
-    /// feeds is narrower than the node it feeds. Judged as written, the switch
-    /// is a silent source, and the route fails while processing.
+    /// F34: nothing in the session can sound, and a mono Output Switch that
+    /// nothing feeds has a connection leaving it. Judged as written, the switch
+    /// is a silent stereo source, and the route fails while processing.
     UnfedNarrowSwitch,
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
@@ -450,12 +450,15 @@ pub fn analyse(session: &Session) -> Analysis {
                 .max()
                 .unwrap_or(0)
         };
+        // The silent stand-in of an unfed Output Switch is stereo: a mono one
+        // fails every block whatever it feeds (probed with 1 and 2 channel
+        // outputs and a virtual capture sink, seeds 645974 and 741002; a stereo
+        // switch plays into either).
         if session.nodes.iter().any(|switch| {
             role(switch.kind) == Role::OutputSwitch
                 && feeds(session, switch.id.as_str()).is_empty()
-                && consumers(session, switch.id.as_str()).iter().any(|edge| {
-                    width(node(session, edge.destination_node.as_str())) > width(switch)
-                })
+                && !consumers(session, switch.id.as_str()).is_empty()
+                && width(switch) < 2
         }) {
             analysis.global.insert(Reason::UnfedNarrowSwitch);
         }
@@ -571,6 +574,34 @@ pub fn analyse(session: &Session) -> Analysis {
             found.insert(Reason::InactiveConvergence);
         }
         single_convergence(session, &members, &active_convergence, &gone, &mut found);
+        // Seed 0x0a0d10fe and 630136: an Output Switch narrower than the Mixer
+        // it feeds, on a route that compiles (a shared source, or a session
+        // kept as written because nothing in it can sound), fails every block.
+        if let [mixer] = active_convergence.as_slice().iter().as_slice() {
+            for edge in feeds(session, mixer.id.as_str()) {
+                let switch = node(session, edge.source_node.as_str());
+                let after_recorder = feeds(session, switch.id.as_str()).iter().any(|feed| {
+                    role(node(session, feed.source_node.as_str()).kind) == Role::Recorder
+                });
+                if role(switch.kind) == Role::OutputSwitch
+                    && !after_recorder
+                    && ![
+                        Reason::SharedUpstreamMixer,
+                        Reason::SharedUpstreamSwitch,
+                        Reason::OutputSwitchBeforeMixer,
+                        Reason::TapFromOrigin,
+                        Reason::TapFromChain,
+                        Reason::RecorderInChain,
+                    ]
+                    .iter()
+                    .any(|reason| found.contains(reason))
+                    && switch.ports.iter().map(|port| port.channels).max()
+                        < mixer.ports.iter().map(|port| port.channels).max()
+                {
+                    found.insert(Reason::NarrowSwitchBeforeMixer);
+                }
+            }
+        }
         // A Recorder in front of an Output Switch that feeds the Mixer: the
         // engine compiles the route (probed in both widths, seed 55), so F2,
         // F19 and F28 do not apply to it; a narrow switch fails later (F32).
@@ -615,25 +646,6 @@ pub fn analyse(session: &Session) -> Analysis {
                             found.insert(Reason::NarrowSwitchBeforeMixer);
                         }
                     }
-                }
-                // No Recorder in front: a switch narrower than the Mixer it
-                // feeds is the same failure when the route compiles at all.
-                if role(switch.kind) == Role::OutputSwitch
-                    && recorder.is_none()
-                    && ![
-                        Reason::SharedUpstreamMixer,
-                        Reason::SharedUpstreamSwitch,
-                        Reason::OutputSwitchBeforeMixer,
-                        Reason::TapFromOrigin,
-                        Reason::TapFromChain,
-                        Reason::RecorderInChain,
-                    ]
-                    .iter()
-                    .any(|reason| found.contains(reason))
-                    && switch.ports.iter().map(|port| port.channels).max()
-                        < mixer.ports.iter().map(|port| port.channels).max()
-                {
-                    found.insert(Reason::NarrowSwitchBeforeMixer);
                 }
             }
         }
@@ -710,6 +722,38 @@ pub fn analyse(session: &Session) -> Analysis {
             });
             if !refused_anyway {
                 component.remove(&Reason::OutputSwitchBeforeMixer);
+            }
+            // A switch that plays here (F28 removed) and is narrower than its
+            // Mixer fails every block, as it does on a route with a shared
+            // source (F32; seed 630136: off source, mono switch, stereo Mixer).
+            let blocked = [
+                Reason::SharedUpstreamMixer,
+                Reason::SharedUpstreamSwitch,
+                Reason::OutputSwitchBeforeMixer,
+                Reason::TapFromOrigin,
+                Reason::TapFromChain,
+                Reason::RecorderInChain,
+            ];
+            if blocked.iter().any(|reason| component.contains(reason)) {
+                continue;
+            }
+            let width = |node: &Node| node.ports.iter().map(|port| port.channels).max();
+            let narrow = group.iter().any(|id| {
+                let mixer = node(original, id);
+                role(mixer.kind) == Role::Mixer
+                    && active(mixer)
+                    && feeds(original, id).iter().any(|edge| {
+                        let switch = node(original, edge.source_node.as_str());
+                        role(switch.kind) == Role::OutputSwitch
+                            && !feeds(original, switch.id.as_str()).iter().any(|feed| {
+                                role(node(original, feed.source_node.as_str()).kind)
+                                    == Role::Recorder
+                            })
+                            && width(switch) < width(mixer)
+                    })
+            });
+            if narrow {
+                component.insert(Reason::NarrowSwitchBeforeMixer);
             }
         }
     }
@@ -971,10 +1015,21 @@ fn single_convergence(
         // A second connection that goes only to something off does not count:
         // the compiler leaves that branch out first (seed 99999: an off
         // SpeechDenoise beside a mono Gain still refused).
-        let live: Vec<&Edge> = consumers(session, generator.id.as_str())
-            .into_iter()
-            .filter(|edge| !dead_end(session, node(session, edge.destination_node.as_str())))
+        // Not when the session is kept as written (nothing in it can sound):
+        // then nothing is left out and an off branch counts (seed 527189).
+        let as_written = dropped(session).len() == session.nodes.len();
+        let all = consumers(session, generator.id.as_str());
+        let live: Vec<&Edge> = all
+            .iter()
+            .copied()
+            .filter(|edge| {
+                as_written || !dead_end(session, node(session, edge.destination_node.as_str()))
+            })
             .collect();
+        // Every branch dead (an AudioFile into an off Gain into an off output,
+        // seed 527189): nothing is left to prune toward, and the route is
+        // refused as it is when the branches are live.
+        let live = if live.is_empty() { all } else { live };
         if live.len() != 1 {
             continue;
         }

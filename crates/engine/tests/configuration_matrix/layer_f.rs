@@ -855,4 +855,49 @@ mod pins {
         }
         assert!(matches!(judge(&shape(2)), Judgement::Played { .. }));
     }
+    /// Round 4 sweep (seeds 645974, 741002, 527189, 630136), one pin each.
+    #[test]
+    fn narrow_switches_and_dead_branches_in_a_session_that_cannot_sound() {
+        use crate::judge::judge;
+        use NodeKind::{AudioFile, OutputSwitch, VirtualCaptureSink};
+        let refused_by = |name: &str, session: &Session, entry: &str| match judge(session) {
+            Judgement::Refused { entries, .. } => {
+                assert!(entries.contains(entry), "{name}: {entry}: {entries:?}")
+            }
+            other => panic!("{name}: should be refused by {entry}: {other:?}"),
+        };
+        // F34: a mono Output Switch nothing feeds fails every block, into a
+        // mono output or a virtual capture sink as into a stereo output.
+        for (name, kind) in [("output", Out), ("capture sink", VirtualCaptureSink)] {
+            let mut session = new_session(vec![node("x", OutputSwitch, 1), node("o", kind, 1)]);
+            connect(&mut session, "x.a", "o");
+            refused_by(name, &session, "F34");
+        }
+        let mut stereo = new_session(vec![node("x", OutputSwitch, 2), node("o", Out, 1)]);
+        connect(&mut stereo, "x.a", "o");
+        assert!(matches!(judge(&stereo), Judgement::Played { .. }));
+        // F23: a file into an off mono Gain into an off output is refused.
+        let mut dead = new_session(vec![
+            node("s", AudioFile, 2),
+            node("t", Gain, 1),
+            node("o", Out, 2),
+        ]);
+        connect(&mut dead, "s", "t");
+        connect(&mut dead, "t", "o");
+        set_flags(&mut dead, "t", false, false);
+        set_flags(&mut dead, "o", false, false);
+        refused_by("file into dead branch", &dead, "F23");
+        // F32: an off source, a mono Output Switch, a stereo Mixer.
+        let mut narrow = new_session(vec![
+            node("s", Mic, 2),
+            node("x", OutputSwitch, 1),
+            node("m", Mixer, 2),
+            node("o", Out, 1),
+        ]);
+        connect(&mut narrow, "s", "x");
+        connect(&mut narrow, "x.a", "m");
+        connect(&mut narrow, "m", "o");
+        set_flags(&mut narrow, "s", false, false);
+        refused_by("narrow switch, off source", &narrow, "F32");
+    }
 }

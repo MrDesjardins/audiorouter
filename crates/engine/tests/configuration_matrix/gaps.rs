@@ -292,7 +292,7 @@ pub const ENTRIES: &[Entry] = &[
         id: "F34",
         reason: Reason::UnfedNarrowSwitch,
         standing: Standing::Gap,
-        summary: "an Output Switch that nothing feeds, narrower than the output after it, in a session where nothing can sound: it starts, then every block fails (ShapeMismatch)",
+        summary: "a mono Output Switch that nothing feeds, in a session where nothing can sound: it starts, then every block fails (ShapeMismatch), whatever it feeds (its silent stand-in is stereo)",
         example: || {
             let mut session = new_session(vec![node("x", OutputSwitch, 1), node("o", Out, 2)]);
             connect(&mut session, "x.a", "o");
