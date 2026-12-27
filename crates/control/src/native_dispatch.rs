@@ -1675,7 +1675,7 @@ impl ControlPlane {
 fn resolve_running_application(
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<Result<(Option<u32>, Option<u64>), AppChoiceError>, ControlError> {
+) -> Result<AppChoice, ControlError> {
     let applications =
         audiorouter_windows_audio::enumerate_applications().map_err(audio_control_error)?;
     Ok(choose_running_application(
@@ -1684,6 +1684,10 @@ fn resolve_running_application(
         executable_path,
     ))
 }
+
+/// The process and start time a named application is bound to, or why not.
+#[cfg(windows)]
+pub(crate) type AppChoice = Result<(Option<u32>, Option<u64>), AppChoiceError>;
 
 /// Why a named application could not be bound to one running process.
 #[cfg(windows)]
@@ -1701,7 +1705,7 @@ pub(crate) fn choose_running_application(
     applications: &[audiorouter_windows_audio::ApplicationInfo],
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), AppChoiceError> {
+) -> AppChoice {
     use audiorouter_windows_audio::AudioError;
     match audiorouter_windows_audio::resolve_application_restart_with_path(
         applications,
