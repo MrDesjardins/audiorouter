@@ -9133,6 +9133,18 @@ pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
     )
 }
 
+/// The independent paths of the session after the preparation steps, as the
+/// compilers receive them (unfed tools pruned, widths harmonised, silent
+/// sources silenced). The alignment plan is made on these, so a check of it
+/// must read these and not the saved session. `None` when preparation refuses
+/// the session. Differential testing only.
+#[doc(hidden)]
+pub fn prepared_paths_for_differential_tests(
+    session: &audiorouter_domain::Session,
+) -> Option<Vec<audiorouter_domain::Session>> {
+    prepare_native_path_components(session).ok()
+}
+
 /// How many independent paths of the session (after the preparation steps)
 /// the shipped dispatch gives to `compile_path_graph`, and how many to the
 /// connected compiler. `None` when preparation refuses the session.

@@ -700,3 +700,32 @@ pub fn play_single(session: &Session, drive: &Drive) -> Result<Run, RunError> {
     }
     Ok(run)
 }
+
+/// What the stand-in workers and files of `session` tell the alignment plan:
+/// each plugin's reported latency and whether each FIR Filter's impulse
+/// response is loaded. The same facts the compile in `compile_choosing` uses,
+/// so a check can count a tool's latency as the planner did.
+pub fn alignment_facts(
+    session: &Session,
+    drive: &Drive,
+) -> HashMap<EntityId, audiorouter_engine::AlignmentFacts> {
+    let (workers, media) = bindings(session, drive);
+    session
+        .nodes
+        .iter()
+        .map(|node| {
+            let facts = audiorouter_engine::AlignmentFacts {
+                plugin_latency_samples: workers
+                    .get(&node.id)
+                    .map_or(0, |worker| worker.alignment_latency_samples()),
+                media_loaded: node
+                    .parameters
+                    .get("mediaId")
+                    .and_then(|value| value.as_str())
+                    .is_some_and(|id| media.contains_key(id)),
+                ..Default::default()
+            };
+            (node.id.clone(), facts)
+        })
+        .collect()
+}

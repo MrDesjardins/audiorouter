@@ -26,11 +26,11 @@ use crate::harness::{with_alignment_rule, Drive, Signal, FRAMES};
 use crate::oracle::columns;
 
 /// The Limiter's lookahead at its defaults, in frames (5 ms at 48 kHz).
-const LIMITER: usize = 240;
+pub(crate) const LIMITER: usize = 240;
 /// How close samples must be: the noise is at most 0.25, so rounding only.
-const EXACT: f32 = 1e-5;
+pub(crate) const EXACT: f32 = 1e-5;
 
-fn drive(session: &Session) -> Drive {
+pub(crate) fn drive(session: &Session) -> Drive {
     Drive {
         values: vec![0.01; columns(session).len()],
         signal: Signal::Noise,
@@ -39,7 +39,7 @@ fn drive(session: &Session) -> Drive {
 
 /// Channel 0 of output `o` across a whole run of `session`, compiled by the
 /// connected-Mixer compiler under `rule`, with `events` applied.
-fn run(session: &Session, rule: AlignmentRule, events: &[(usize, Event)]) -> Vec<f32> {
+pub(crate) fn run(session: &Session, rule: AlignmentRule, events: &[(usize, Event)]) -> Vec<f32> {
     run_driving(session, drive(session), rule, events)
 }
 
@@ -58,7 +58,7 @@ fn run_driving(
 }
 
 /// The stream of source `id` alone, as the worker delivers it.
-fn source_stream(session: &Session, id: &str) -> Vec<f32> {
+pub(crate) fn source_stream(session: &Session, id: &str) -> Vec<f32> {
     let alone = build(&[(id, Mic), ("o", Out)], &[(id, "o")], &[]);
     let drive = Drive {
         values: vec![0.01; columns(&alone).len()],
@@ -73,11 +73,11 @@ fn source_stream(session: &Session, id: &str) -> Vec<f32> {
         .remove(0)
 }
 
-fn at(stream: &[f32], frame: usize, delay: usize) -> f32 {
+pub(crate) fn at(stream: &[f32], frame: usize, delay: usize) -> f32 {
     frame.checked_sub(delay).map_or(0.0, |index| stream[index])
 }
 
-fn first_difference(
+pub(crate) fn first_difference(
     what: &str,
     actual: &[f32],
     expected: impl Fn(usize) -> f32,

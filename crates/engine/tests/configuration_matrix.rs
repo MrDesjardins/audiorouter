@@ -133,6 +133,8 @@ mod differential;
 mod alignment_invariant;
 #[path = "configuration_matrix/alignment_runtime.rs"]
 mod alignment_runtime;
+#[path = "configuration_matrix/alignment_scenarios.rs"]
+mod alignment_scenarios;
 #[path = "configuration_matrix/edit_gap.rs"]
 mod edit_gap;
 #[path = "configuration_matrix/plugin_flags.rs"]
