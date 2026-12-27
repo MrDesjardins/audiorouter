@@ -668,3 +668,61 @@ fn known_defect_play_after_stop_without_detach_is_refused() {
     )
     .expect("Play after a detach works");
 }
+
+/// A freshly dropped card is a common state: a healthy route plus one spare
+/// input that nothing is connected to. Setup check must not report a Problem
+/// that Play does not raise (the new `deviceNotChosen` and `inputFormat`
+/// rules apply only to a node Play would bind).
+#[test]
+fn a_spare_input_that_is_not_connected_raises_no_problem_that_play_does_not() {
+    let wide = || {
+        let fake = standard_fake();
+        fake.add(
+            endpoint_info("mic-8ch", Capture, 8, 32, true, 48_000),
+            "Interface",
+        );
+        fake.add(
+            endpoint_info("mic-int", Capture, 2, 16, false, 44_100),
+            "Headset",
+        );
+        fake
+    };
+    let spare = |endpoint: Option<&str>, channels: u8, tweak: fn(&mut Node)| {
+        let mut session = mic_to_out(Some("mic-ok"), Some("spk-ok"), 2, 2);
+        let mut node = device_node("spare", NodeKind::PhysicalInput, endpoint, channels);
+        tweak(&mut node);
+        session.nodes.push(node);
+        session
+    };
+    let rows: Vec<(&str, Session)> = vec![
+        ("spare input, no device", spare(None, 2, |_| {})),
+        (
+            "spare input, no device, off",
+            spare(None, 2, |node| node.enabled = false),
+        ),
+        (
+            "spare input, no device, bypassed",
+            spare(None, 2, |node| node.bypass = true),
+        ),
+        ("spare 8-channel input", spare(Some("mic-8ch"), 2, |_| {})),
+        ("spare 16-bit input", spare(Some("mic-int"), 2, |_| {})),
+        (
+            "spare input whose device is gone",
+            spare(Some("mic-gone"), 2, |_| {}),
+        ),
+    ];
+    for (name, session) in rows {
+        let mut rig = Rig::new(wide());
+        let verdict = rig.judge(session);
+        println!(
+            "{name:48} | agree={} | play={:?} | problems={:?}",
+            verdict.agrees(),
+            verdict.play,
+            verdict.problems
+        );
+        assert!(
+            verdict.agrees(),
+            "{name}: Play and Setup check disagree: {verdict:?}"
+        );
+    }
+}

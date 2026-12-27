@@ -269,6 +269,41 @@ fn templates() -> Vec<(&'static str, Session)> {
 /// shape that starts to play fails `known_refused_shapes_still_refuse`.
 const KNOWN_REFUSED_SHAPES: &[(&str, &str)] = &[];
 
+/// Every refusal or stop a sequence may meet, matched on the start of the
+/// product's own message, with why it is expected. A sequence that meets any
+/// other refusal or stop fails (and shrinks), so a new refusal cannot hide in a
+/// count. `known_reasons_still_happen` replays one small sequence per entry and
+/// fails when an entry no longer occurs.
+const KNOWN_REASONS: &[(&str, &str)] = &[
+    (
+        "native worker is already attached",
+        "a second session's Play while one plays (one route at a time)",
+    ),
+    (
+        "multi-input capture sources must be enabled and not bypassed",
+        "F9: Play refuses a bypassed input; WP3/WP4 make it play silent",
+    ),
+    (
+        "no device or application is chosen for",
+        "F9: Play refuses an input that is off, with a message about the device",
+    ),
+    (
+        "multi-input graph rejected: UnsupportedTopology",
+        "F6: a route with an input connected to nothing is refused as a shape",
+    ),
+    (
+        "the route's sources or outputs changed; stop and press Play to apply",
+        "a live edit on a route whose saved shape Play refuses (F6) stops it and says so",
+    ),
+];
+
+fn known_reason(reason: &str) -> Option<&'static str> {
+    KNOWN_REASONS
+        .iter()
+        .find(|(prefix, _)| reason.starts_with(prefix))
+        .map(|(_, why)| *why)
+}
+
 fn lab_fake() -> Arc<crate::fake_devices::FakeDevices> {
     let fake = standard_fake();
     fake.add(
@@ -513,6 +548,12 @@ struct Stats {
     stopped_by_edit: usize,
     undone: usize,
     plays: usize,
+    /// What the product did that a sequence cannot judge against a fresh Play:
+    /// refused edits, stale routes, routes stopped by an edit. Keyed by
+    /// `<kind>: <operation> <reason>`.
+    events: BTreeMap<String, usize>,
+    /// Refusals and stops whose reason is not in `KNOWN_REASONS`.
+    unlisted: Vec<String>,
 }
 
 struct Lab {
@@ -704,6 +745,14 @@ impl Lab {
                 let Some((from, from_port, to, to_port)) = self.removed.take() else {
                     return Ok("noop".into());
                 };
+                // Only a connection that is gone and whose ends still exist.
+                let has = |id: &str| saved.nodes.iter().any(|node| node.id.as_str() == id);
+                let present = saved.edges.iter().any(|edge| {
+                    edge.source_node.as_str() == from && edge.destination_node.as_str() == to
+                });
+                if !has(&from) || !has(&to) || present {
+                    return Ok("noop".into());
+                }
                 state(self.call(
                     "connections.add",
                     json!({
@@ -814,6 +863,21 @@ impl Lab {
     }
 }
 
+/// Count something a sequence cannot judge against a fresh Play, under the
+/// operation's name and the first words of the product's reason.
+fn note(stats: &mut Stats, kind: &str, op: &Op, reason: &str) {
+    let debug = format!("{op:?}");
+    let name = debug.split([' ', '{']).next().unwrap_or("");
+    let short: String = reason.chars().take(70).collect();
+    if kind != "stale" && known_reason(reason).is_none() {
+        stats.unlisted.push(format!("{kind}: {name} {reason}"));
+    }
+    *stats
+        .events
+        .entry(format!("{kind}: {name} {short}").trim_end().to_owned())
+        .or_default() += 1;
+}
+
 /// Run `ops` on `template`; the failure text names the step.
 fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, String> {
     let mut lab = Lab::start(template)?;
@@ -839,13 +903,17 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
                 // The product stopped the route and said so; the user presses
                 // Play again. Counted and listed, not hidden.
                 stats.stopped_by_edit += 1;
-                let short: String = reason.chars().take(90).collect();
-                *stats
-                    .refusals
-                    .entry(format!("edit stopped the route: {short}"))
-                    .or_default() += 1;
+                note(&mut stats, "stopped", op, reason);
                 lab.playing = false;
                 lab.stale = false;
+                // If a fresh Play of the saved session plays, the automatic
+                // restart should have worked: that is a defect, not a shape
+                // the product refuses.
+                if let Oracle::Heard(_) = lab.oracle() {
+                    return Err(at(&format!(
+                        "the edit stopped the route (\"{reason}\") although a fresh Play of the saved session plays: the automatic restart failed"
+                    )));
+                }
                 continue;
             }
         }
@@ -853,6 +921,7 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
         // 3. A refused edit changes nothing.
         if let Err(reason) = &outcome {
             stats.edit_refused += 1;
+            note(&mut stats, "refused", op, reason);
             let unchanged = serde_json::to_value(&before_saved).unwrap()
                 == serde_json::to_value(&after_saved).unwrap();
             if !unchanged
@@ -878,6 +947,7 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
         );
         if went_stale {
             stats.stale += 1;
+            note(&mut stats, "stale", op, "");
             lab.stale = true;
         }
         if lab.stale {
@@ -923,6 +993,9 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
             Oracle::Refused(reason) => {
                 stats.oracle_refused += 1;
                 let short: String = reason.chars().take(90).collect();
+                if known_reason(&reason).is_none() {
+                    stats.unlisted.push(format!("fresh Play refused: {reason}"));
+                }
                 *stats.refusals.entry(short).or_default() += 1;
             }
             Oracle::Heard(fresh) => {
@@ -964,6 +1037,11 @@ fn run_sequence(name: &str, template: &Session, ops: &[Op]) -> Result<Stats, Str
                 lab.seen.insert(key, live.clone());
             }
         }
+    }
+    if let Some(first) = stats.unlisted.first() {
+        return Err(format!(
+            "{name}: a refusal or stop that KNOWN_REASONS does not list: {first}"
+        ));
     }
     Ok(stats)
 }
@@ -1017,10 +1095,11 @@ fn shrink(name: &str, template: &Session, ops: Vec<Op>, budget: usize) -> Vec<Op
 }
 
 /// Run every seed over one template. `(judged, oracle_refused, steps)`.
-fn run_template(index: usize) -> (usize, usize, usize, usize) {
+fn run_template(index: usize) -> (usize, usize, usize, usize, BTreeMap<String, usize>) {
     let (name, template) = templates().swap_remove(index);
     let scale = fuzz::iterations(1);
     let mut totals = (0, 0, 0, 0);
+    let mut events = BTreeMap::new();
     let mut seeds_to_run = seeds(&SEEDS);
     // Scaled runs (nightly) add derived seeds.
     if std::env::var("AUDIOROUTER_EDIT_SEQ_SEED").is_err() {
@@ -1037,6 +1116,12 @@ fn run_template(index: usize) -> (usize, usize, usize, usize) {
                 totals.1 += stats.oracle_refused;
                 totals.2 += stats.steps;
                 totals.3 += stats.undone;
+                for (event, count) in &stats.events {
+                    if event.starts_with("stopped") {
+                        println!("{name} seed {seed:#x}: {event}");
+                    }
+                    *events.entry(event.clone()).or_default() += count;
+                }
                 for (reason, count) in &stats.refusals {
                     println!("{name} seed {seed:#x}: fresh Play refused {count}x: {reason}");
                 }
@@ -1051,11 +1136,14 @@ fn run_template(index: usize) -> (usize, usize, usize, usize) {
             }
         }
     }
-    totals
+    (totals.0, totals.1, totals.2, totals.3, events)
 }
 
 fn check_template(index: usize) {
-    let (judged, refused, steps, undone) = run_template(index);
+    let (judged, refused, steps, undone, events) = run_template(index);
+    for (event, count) in &events {
+        println!("template {index}: {count}x {event}");
+    }
     println!(
         "template {index}: {steps} steps, {judged} judged, {refused} with the fresh Play refused"
     );
@@ -1164,4 +1252,66 @@ fn close_within(a: &Heard, b: &Heard, tolerance: f32) -> bool {
                 (left - other_left).abs() <= tolerance && (right - other_right).abs() <= tolerance
             })
         })
+}
+
+/// One small sequence per `KNOWN_REASONS` entry (template, operations). Each
+/// is the shrunk form of a refusal or stop met in a real run.
+fn reason_repros() -> Vec<(&'static str, Vec<Op>)> {
+    let flag = |bypass| Op::Flag { node: 0, bypass };
+    vec![
+        // Press Play for the other session while this one plays.
+        ("direct", vec![Op::SwitchSession, Op::Play]),
+        // The microphone is bypassed, then the route is stopped and played.
+        ("direct", vec![flag(true), Op::Stop, Op::Play]),
+        // The microphone is switched off.
+        ("direct", vec![flag(false), Op::Stop, Op::Play]),
+        // The tool the microphone's connections run through is removed (the
+        // harness undoes that at once), then the undo is undone: no connection
+        // is left. Shrunk from nightly seed 0x867be2e66, scale 20.
+        (
+            "recorder",
+            vec![Op::Remove { node: 24 }, Op::Stop, Op::Undo, Op::Play],
+        ),
+        // A live edit after a cable was removed from one of two paths: the
+        // shrunk sequence of a nightly seed (0xa42649b91, scale 20).
+        (
+            "two-paths",
+            vec![
+                Op::Flag {
+                    node: 13,
+                    bypass: true,
+                },
+                Op::AddTool { edge: 40, kind: 0 },
+                Op::Remove { node: 33 },
+                Op::Disconnect { edge: 54 },
+                Op::Undo,
+                Op::Flag {
+                    node: 45,
+                    bypass: false,
+                },
+            ],
+        ),
+    ]
+}
+
+#[test]
+fn known_reasons_still_happen() {
+    let mut seen: Vec<String> = Vec::new();
+    for (name, ops) in reason_repros() {
+        let (_, template) = templates()
+            .into_iter()
+            .find(|(candidate, _)| *candidate == name)
+            .unwrap_or_else(|| panic!("no template {name}"));
+        let stats = run_sequence(name, &template, &ops).unwrap_or_else(|failure| {
+            panic!("{name} {ops:?}: {failure}");
+        });
+        seen.extend(stats.events.into_keys());
+        seen.extend(stats.refusals.into_keys());
+    }
+    for (prefix, why) in KNOWN_REASONS {
+        assert!(
+            seen.iter().any(|event| event.contains(prefix)),
+            "no sequence meets {prefix:?} any more ({why}): delete its entry\nmet: {seen:#?}"
+        );
+    }
 }
