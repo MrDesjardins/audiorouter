@@ -16,7 +16,7 @@ use crate::oracle::{columns, evaluate, Model, Rules};
 use crate::verdict::observed_ids;
 
 use NodeKind::{
-    Gain, InputSwitch, Mixer, OutputSwitch, PhysicalInput as Mic, PhysicalOutput as Out,
+    Gain, InputSwitch, Mixer, OutputSwitch, PhysicalInput as Mic, PhysicalOutput as Out, Recorder,
 };
 
 /// One layout: a name and the session. Every capture source is driven.
@@ -140,6 +140,76 @@ fn layouts() -> Vec<(&'static str, Session)> {
             &[],
         ),
     ));
+    // A Recorder that passes the audio on (F29): its own chain in the
+    // connected-Mixer compiler, at its own width.
+    layouts.push((
+        "a Recorder before connected Mixers",
+        build(
+            &[
+                ("s", Mic),
+                ("p", Mic),
+                ("q", Mic),
+                ("r", Recorder),
+                ("m", Mixer),
+                ("n", Mixer),
+                ("o", Out),
+            ],
+            &[
+                ("s", "r"),
+                ("r", "m"),
+                ("p", "m"),
+                ("m", "n"),
+                ("q", "n"),
+                ("n", "o"),
+            ],
+            &[],
+        ),
+    ));
+    layouts.push((
+        "a Recorder passing on to two connected Mixers and a tool",
+        build(
+            &[
+                ("s", Mic),
+                ("p", Mic),
+                ("r", Recorder),
+                ("g", Gain),
+                ("m", Mixer),
+                ("n", Mixer),
+                ("o", Out),
+            ],
+            &[
+                ("s", "r"),
+                ("r", "g"),
+                ("g", "m"),
+                ("p", "m"),
+                ("m", "n"),
+                ("p", "n"),
+                ("n", "o"),
+            ],
+            &[],
+        ),
+    ));
+    // A mono Recorder between stereo neighbours.
+    let mut mono = new_session(vec![
+        node("s", Mic, 2),
+        node("p", Mic, 2),
+        node("q", Mic, 2),
+        node("r", Recorder, 1),
+        node("m", Mixer, 2),
+        node("n", Mixer, 2),
+        node("o", Out, 2),
+    ]);
+    for (from, to) in [
+        ("s", "r"),
+        ("r", "m"),
+        ("p", "m"),
+        ("m", "n"),
+        ("q", "n"),
+        ("n", "o"),
+    ] {
+        connect(&mut mono, from, to);
+    }
+    layouts.push(("a mono Recorder before connected Mixers", mono));
     let mut outputs = new_session(vec![
         node("s", Mic, 2),
         node("x", OutputSwitch, 2),
@@ -207,8 +277,8 @@ fn hold(name: &str, how: &str, session: &Session, drive: &Drive, run: &Run) -> u
     held
 }
 
-pub const BLOCKS_HELD: usize = 816;
-pub const COMPILERS_RUN: usize = 16;
+pub const BLOCKS_HELD: usize = 1080;
+pub const COMPILERS_RUN: usize = 19;
 
 #[test]
 fn every_quantum_carries_its_own_block_in_every_compiler_and_mixer_depth() {
@@ -278,4 +348,46 @@ fn a_dropped_block_is_caught() {
     run.quanta.remove(9);
     run.quanta.push(run.quanta[22].clone());
     hold("dropped", "self-test", &session, &drive, &run);
+}
+
+/// Shapes whose timing cannot be held today because the engine refuses them
+/// (a pass-through Recorder on a plain chain, an Output Switch feeding a
+/// Mixer beside a shared source). Pinned so that the day they play, the
+/// timing check must be extended to them: this test then fails.
+#[test]
+fn the_timing_of_the_refused_recorder_and_switch_shapes_is_pinned_as_refused() {
+    use crate::graph::set_flags;
+    use crate::judge::{judge, Judgement};
+    let mut passthrough = new_session(vec![
+        node("s", Mic, 2),
+        node("r", Recorder, 2),
+        node("o", Out, 2),
+    ]);
+    connect(&mut passthrough, "s", "r");
+    connect(&mut passthrough, "r", "o");
+    let mut switch = new_session(vec![
+        node("s", Mic, 2),
+        node("x", OutputSwitch, 2),
+        node("m", Mixer, 2),
+        node("o", Out, 2),
+    ]);
+    connect(&mut switch, "s", "x");
+    connect(&mut switch, "x.a", "m");
+    connect(&mut switch, "s", "m");
+    connect(&mut switch, "m", "o");
+    set_flags(&mut switch, "x", true, false);
+    for (name, session, entry) in [
+        ("Recorder pass-through", &passthrough, "F19"),
+        ("Output Switch before a Mixer", &switch, "F28"),
+    ] {
+        match judge(session) {
+            Judgement::Refused { entries, .. } => assert!(
+                entries.contains(entry),
+                "{name}: refused for {entry} expected, got {entries:?}"
+            ),
+            other => panic!(
+                "{name} is no longer refused ({other:?}): hold its timing in `layouts` and drop this pin"
+            ),
+        }
+    }
 }
