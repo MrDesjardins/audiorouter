@@ -5341,7 +5341,9 @@ impl SupervisedWorkerProcess {
     }
 }
 
-const MAX_PLUGIN_PIPELINE_SLOTS: usize = 8;
+/// The most quanta a bridge preallocates: a fixed depth of up to 12 (a 32 ms
+/// packet) plus room for a catch-up pass.
+pub const MAX_PLUGIN_PIPELINE_SLOTS: usize = 16;
 
 /// Whether the audio callback wakes a bridge's worker thread (`Thread::unpark`)
 /// after handing it an input. The thread otherwise polls every 100 us, which
@@ -6017,10 +6019,22 @@ impl PluginRuntimeBridge {
         frames: usize,
         depth: usize,
     ) -> Result<Arc<Self>, PluginRuntimeBridgeError> {
+        Self::start_instrument_with_pipeline(worker, channels, frames, depth, PipelineDepth::Learn)
+    }
+
+    /// [`PluginRuntimeBridge::start_instrument`] with the pipeline depth
+    /// stated (see [`PluginRuntimeBridge::start_with_pipeline`]).
+    pub fn start_instrument_with_pipeline(
+        worker: SupervisedWorkerProcess,
+        channels: usize,
+        frames: usize,
+        slots: usize,
+        pipeline: PipelineDepth,
+    ) -> Result<Arc<Self>, PluginRuntimeBridgeError> {
         if worker.process.chain_members > 0 || !worker.instrument {
             return Err(PluginRuntimeBridgeError::InvalidDepth);
         }
-        Self::start_internal(worker, channels, frames, depth, 1, PipelineDepth::Learn)
+        Self::start_internal(worker, channels, frames, slots, 1, pipeline)
     }
 
     /// The MIDI queue of this bridge (used by instruments).
@@ -6035,19 +6049,35 @@ impl PluginRuntimeBridge {
         depth: usize,
         members: usize,
     ) -> Result<Vec<Arc<Self>>, PluginRuntimeBridgeError> {
-        if !(2..=MAX_PLUGIN_CHAIN_MEMBERS).contains(&members)
-            || worker.process.chain_members != members
-        {
-            return Err(PluginRuntimeBridgeError::InvalidDepth);
-        }
-        let head = Self::start_internal(
+        Self::start_chain_with_pipeline(
             worker,
             channels,
             frames,
             depth,
             members,
             PipelineDepth::Learn,
-        )?;
+        )
+    }
+
+    /// [`PluginRuntimeBridge::start_chain`] with the pipeline depth stated
+    /// (see [`PluginRuntimeBridge::start_with_pipeline`]). The chain's
+    /// members share one pipeline, so the depth is the chain's, not each
+    /// member's.
+    pub fn start_chain_with_pipeline(
+        worker: SupervisedWorkerProcess,
+        channels: usize,
+        frames: usize,
+        slots: usize,
+        members: usize,
+        pipeline: PipelineDepth,
+    ) -> Result<Vec<Arc<Self>>, PluginRuntimeBridgeError> {
+        if !(2..=MAX_PLUGIN_CHAIN_MEMBERS).contains(&members)
+            || worker.process.chain_members != members
+        {
+            return Err(PluginRuntimeBridgeError::InvalidDepth);
+        }
+        let depth = slots;
+        let head = Self::start_internal(worker, channels, frames, depth, members, pipeline)?;
         let mut bridges = vec![Arc::clone(&head)];
         for instance_index in 1..members {
             bridges.push(Arc::new(Self {

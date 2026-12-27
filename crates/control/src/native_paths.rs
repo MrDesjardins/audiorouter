@@ -401,6 +401,16 @@ impl ControlPlane {
             ));
         }
         let mut session = self.native_paths_session(&session_id)?;
+        // The packets this route's sources hand the worker per pass fix how
+        // many quanta its plugin bridges hold in flight, from the first
+        // block and for the life of the route.
+        let packet_frames = match &bindings {
+            MultiInputBindings::Ordered(list) => crate::plugin_depth::route_packet_frames_of(*list),
+            MultiInputBindings::ByNode(map) => {
+                crate::plugin_depth::route_packet_frames_of(map.values())
+            }
+        };
+        self.set_route_packet_frames(&session_id, packet_frames);
         let plugin_stages = self.prepare_plugin_stages(
             &session,
             audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
@@ -973,6 +983,8 @@ impl ControlPlane {
             .remove(bus_id)
             .ok_or(ControlError::Internal("native binding missing"))?;
         self.deactivate_virtual_bridge(bus_id);
+        // A cable's blocks are the driver's period; one pass reads one block.
+        self.set_route_packet_frames(&session_id, u32::from(binding.frames_per_quantum()));
         let worker = audiorouter_windows_audio::NativeBridgeInputWorker::from_render_source_binding(
             binding, render, bridge,
         );
@@ -1007,6 +1019,13 @@ impl ControlPlane {
                 "native endpoint worker limit reached or session is already attached".into(),
             ));
         }
+        // The capture device's period is the packet this route's plugin
+        // bridges are lined up by, from the first block and for the life of
+        // the route (see `plugin_depth`).
+        let packet_frames =
+            crate::plugin_depth::packet_frames_from_period_100ns(capture.default_period_100ns)
+                .unwrap_or(crate::plugin_depth::FALLBACK_PACKET_FRAMES);
+        self.set_route_packet_frames(&session_id, packet_frames);
         let bridge =
             audiorouter_windows_audio::WasapiSchedulerBridge::new_for_endpoints_at_graph_rate(
                 2,
