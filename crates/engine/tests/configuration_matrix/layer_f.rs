@@ -775,4 +775,59 @@ mod pins {
             );
         }
     }
+    /// Seed 0xc0ffee at scale 4 and above (case 1525): a stereo Plugin card
+    /// followed by a mono one, in one run of tools, is refused (F37), through a
+    /// Gain too; a tap between them, equal widths, or two Mixers play.
+    #[test]
+    fn f37_two_plugin_cards_of_different_widths_in_one_run() {
+        use crate::judge::judge;
+        let chain = |first: u8, second: u8, tap: bool, middle: Option<NodeKind>| {
+            let mut nodes = vec![
+                node("s", Mic, 2),
+                node("a", Plugin, first),
+                node("b", Plugin, second),
+                node("o", Out, 2),
+            ];
+            let mut links = vec![("s", "a"), ("b", "o")];
+            match middle {
+                Some(kind) => {
+                    nodes.push(node("g", kind, 2));
+                    links.extend([("a", "g"), ("g", "b")]);
+                }
+                None => links.push(("a", "b")),
+            }
+            if tap {
+                nodes.push(node("p", Out, 2));
+                links.push(("a", "p"));
+            }
+            let mut session = new_session(nodes);
+            for (from, to) in links {
+                connect(&mut session, from, to);
+            }
+            session
+        };
+        for (name, session) in [
+            ("2 then 1", chain(2, 1, false, None)),
+            ("1 then 2", chain(1, 2, false, None)),
+            ("2, Gain, 1", chain(2, 1, false, Some(Gain))),
+        ] {
+            match judge(&session) {
+                Judgement::Refused { entries, .. } => {
+                    assert!(entries.contains("F37"), "{name}: {entries:?}")
+                }
+                other => panic!("{name}: F37 expected: {other:?}"),
+            }
+        }
+        for (name, session) in [
+            ("2 then 2", chain(2, 2, false, None)),
+            ("1 then 1", chain(1, 1, false, None)),
+            ("2 then 1 with a tap between", chain(2, 1, true, None)),
+        ] {
+            assert!(
+                matches!(judge(&session), Judgement::Played { .. }),
+                "{name}: {}",
+                describe(&session)
+            );
+        }
+    }
 }

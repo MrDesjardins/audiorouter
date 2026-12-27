@@ -321,6 +321,24 @@ pub const ENTRIES: &[Entry] = &[
         },
     },
     Entry {
+        id: "F37",
+        reason: Reason::MixedWidthPlugins,
+        standing: Standing::Gap,
+        summary: "with one Mixer or none, two Plugin cards of different widths in one run of tools (a stereo card then a mono one, even through a Gain, off or bypassed): refused; a tap between them, or two Mixers, and it plays (`harmonize_chain_widths` lib.rs ~8561 sizes the run by its first plugin; the other card's worker no longer fits)",
+        example: || {
+            let mut session = new_session(vec![
+                node("s", Mic, 2),
+                node("a", Plugin, 2),
+                node("b", Plugin, 1),
+                node("o", Out, 2),
+            ]);
+            for (from, to) in [("s", "a"), ("a", "b"), ("b", "o")] {
+                connect(&mut session, from, to);
+            }
+            session
+        },
+    },
+    Entry {
         id: "F32",
         reason: Reason::RecorderIntoNarrowSwitch,
         standing: Standing::Gap,
@@ -363,9 +381,9 @@ pub fn allowed_kinds(reason: Reason) -> &'static [&'static str] {
     match reason {
         Reason::NothingConnected | Reason::NothingLeft => &["UnsupportedTopology"],
         Reason::OverLimit => &["UnsupportedPath", "UnsupportedTopology", "InvalidGraph"],
-        Reason::StartsAtUnfedNode | Reason::MixedWidthChainCutByOffTap => {
-            &["UnsupportedPath", "UnsupportedTopology"]
-        }
+        Reason::StartsAtUnfedNode
+        | Reason::MixedWidthChainCutByOffTap
+        | Reason::MixedWidthPlugins => &["UnsupportedPath", "UnsupportedTopology"],
         Reason::InactiveConvergence
         | Reason::SharedUpstreamMixer
         | Reason::SharedUpstreamSwitch
@@ -407,6 +425,7 @@ pub fn entry_for(reason: Reason) -> &'static Entry {
         Reason::DanglingOutputSwitch => "F27",
         Reason::OutputSwitchBeforeMixer => "F28",
         Reason::MixedWidthChainCutByOffTap => "F36",
+        Reason::MixedWidthPlugins => "F37",
         Reason::RecorderIntoNarrowSwitch => "F32",
         Reason::UnfedNarrowSwitch => "F34",
         Reason::NoOutputAlone => "I1",

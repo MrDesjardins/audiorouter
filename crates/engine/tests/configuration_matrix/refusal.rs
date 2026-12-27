@@ -78,6 +78,10 @@ pub enum Reason {
     /// F27: an Output Switch with nothing connected to either side, on a path
     /// that has other work to do.
     DanglingOutputSwitch,
+    /// F37: with one Mixer or none, a linear run of tools holds two Plugin
+    /// cards of different widths (`harmonize_chain_widths` sizes a run by its
+    /// first plugin, then the other plugin's worker no longer fits).
+    MixedWidthPlugins,
     /// F36: a Mixer input chain of two or more tools whose first tool has
     /// another width than its last, and a tool in it other than the last also
     /// feeds something that is off (a tap the compiler drops). The off branch
@@ -274,6 +278,53 @@ fn forward(session: &Session, start: &str, gone: &BTreeSet<String>) -> BTreeSet<
         }
     }
     visited
+}
+
+/// F37: a run of tools (each with one feed and one connection on, as the
+/// compiler's `harmonize_chain_widths` reads it) that holds two Plugin cards
+/// of different input widths. Probed (seed 0xc0ffee): plugin 2 then plugin 1
+/// is refused with a mic or loopback in front, through a Gain, with a Mixer
+/// before or after, even with the second plugin off or bypassed; a tap between
+/// them splits the run and the route plays; with two Mixers it plays too.
+fn mixed_width_plugin_run(session: &Session, members: &[&Node]) -> bool {
+    let in_chain = |node: &Node| role(node.kind) == Role::Tool;
+    let width = |node: &Node| {
+        node.ports
+            .iter()
+            .find(|port| port.direction == PortDirection::Input)
+            .map(|port| port.channels)
+    };
+    members
+        .iter()
+        .copied()
+        .filter(|n| in_chain(n))
+        .any(|start| {
+            let into = feeds(session, start.id.as_str());
+            let continues = into.len() == 1 && {
+                let upstream = node(session, into[0].source_node.as_str());
+                in_chain(upstream) && consumers(session, upstream.id.as_str()).len() == 1
+            };
+            if continues {
+                return false;
+            }
+            let mut run = vec![start];
+            while let [edge] = consumers(session, run[run.len() - 1].id.as_str()).as_slice() {
+                let next = node(session, edge.destination_node.as_str());
+                if !in_chain(next)
+                    || feeds(session, next.id.as_str()).len() != 1
+                    || run.iter().any(|member| member.id == next.id)
+                {
+                    break;
+                }
+                run.push(next);
+            }
+            let mut plugin_widths = run
+                .iter()
+                .filter(|member| member.kind == audiorouter_domain::NodeKind::Plugin)
+                .map(|member| width(member));
+            let first = plugin_widths.next().flatten();
+            plugin_widths.any(|other| other != first)
+        })
 }
 
 /// Whether an input chain of `mixer` is a run of tools of two widths with an
@@ -498,6 +549,9 @@ pub fn analyse(session: &Session) -> Analysis {
         // start there; an inactive one is met on the way (F7).
         let active_convergence: Vec<&Node> =
             convergence.iter().copied().filter(|n| active(n)).collect();
+        if mixed_width_plugin_run(session, &members) {
+            found.insert(Reason::MixedWidthPlugins);
+        }
         // F7 also when the off Mixer or switch is not in the region the walk
         // visits, because a Recorder ends the walk before it (seed 40006: two
         // mics, each through a Recorder, into one Mixer that is off). With no
