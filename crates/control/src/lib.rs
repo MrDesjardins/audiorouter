@@ -69,9 +69,15 @@ mod catalog;
 mod contract_cases;
 #[cfg(test)]
 mod contract_tests;
+#[cfg(test)]
+mod device_table_tests;
 mod dispatch_methods;
 #[cfg(test)]
+mod edit_sequence_tests;
+#[cfg(test)]
 mod edit_soak_tests;
+#[cfg(test)]
+mod fake_devices;
 mod graph;
 mod input_silence;
 mod mcp_verification;
@@ -623,6 +629,10 @@ pub struct ControlPlane {
     test_cable_route: Option<(EntityId, EntityId)>,
     #[cfg(test)]
     test_cable_latch: std::sync::atomic::AtomicBool,
+    /// Test only: fake audio devices, so Play, prepare and Setup check run
+    /// through `dispatch` without opening Windows endpoints.
+    #[cfg(test)]
+    fake_devices: Option<std::sync::Arc<fake_devices::FakeDevices>>,
     startup_enabled: bool,
     /// The user's persisted consent for the desktop app to open audio
     /// devices on Play (see `ClientGrant::accepts_device_consent`).
@@ -804,6 +814,8 @@ impl ControlPlane {
             test_cable_route: None,
             #[cfg(test)]
             test_cable_latch: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            fake_devices: None,
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),

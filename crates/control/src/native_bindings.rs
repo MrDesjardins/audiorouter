@@ -93,9 +93,10 @@ impl ControlPlane {
                 "render endpoint IDs exceed the bounded control string limit".into(),
             ));
         }
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoint_inventory()?;
         let mut outputs = Vec::with_capacity(render_endpoint_ids.len());
+        #[cfg(test)]
+        let mut fake_taps = Vec::new();
         for (index, endpoint_id) in render_endpoint_ids.iter().enumerate() {
             if !allow_shared_endpoints
                 && render_endpoint_ids[..index]
@@ -126,6 +127,13 @@ impl ControlPlane {
                 return Err(ControlError::InvalidRequest(
                     "output fan-out endpoints must be IEEE float32 with 2 to 32 channels at 8–192 kHz".into(),
                 ));
+            }
+            // A test's fake device opens as a listener on a tap-only branch;
+            // nothing reaches WASAPI (see `fake_devices`).
+            #[cfg(test)]
+            if let Some(fake) = self.fake_devices.clone() {
+                fake_taps.push(fake.open_render(endpoint_id)?);
+                continue;
             }
             // 50 ms device headroom and an 8-quantum ring absorb capture
             // bursts and late plugin blocks. They are capacity, not delay:
@@ -167,6 +175,18 @@ impl ControlPlane {
         .map_err(|error| {
             ControlError::InvalidRequest(format!("output fan-out preparation failed: {error:?}"))
         })?;
+        #[cfg(test)]
+        for tap in &fake_taps {
+            let mut taps = AudioTapSet::new();
+            taps.add_shared(tap.clone()).map_err(|_| {
+                ControlError::InvalidRequest("fake output tap capacity exceeded".into())
+            })?;
+            fanout
+                .append_tap_branch(taps, 2, audiorouter_engine::PROCESSING_QUANTUM_FRAMES)
+                .map_err(|error| {
+                    ControlError::InvalidRequest(format!("fake output branch failed: {error:?}"))
+                })?;
+        }
         if multi_owner {
             let branch_node_ids = self
                 .native_multi_input_worker
@@ -309,6 +329,13 @@ impl ControlPlane {
                 })?;
             (capture, render)
         };
+        crate::native_paths::endpoint_pair_refusal(
+            "the input",
+            &capture,
+            2,
+            "the output",
+            &render,
+        )?;
         let mut monitor = self.endpoint_monitor.take().ok_or_else(|| {
             ControlError::InvalidRequest("endpoint monitor is not available".into())
         })?;

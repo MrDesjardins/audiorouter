@@ -878,6 +878,7 @@ export interface RefusalReason {
 export interface SetupFinding {
   code:
     | "outputFormat"
+    | "inputFormat"
     | "surroundDevice"
     | "deviceMissing"
     | "feedbackLoop"

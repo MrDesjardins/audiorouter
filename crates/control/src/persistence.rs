@@ -294,6 +294,8 @@ impl ControlPlane {
             test_cable_route: None,
             #[cfg(test)]
             test_cable_latch: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            fake_devices: None,
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
