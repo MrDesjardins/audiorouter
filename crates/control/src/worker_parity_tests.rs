@@ -166,3 +166,66 @@ fn the_chosen_workers_own_compiler_gives_the_answer_the_matrix_recorded() {
     assert!(differ.is_empty(), "{differ:#?}");
     assert!(on_endpoint >= 8);
 }
+
+/// The default Microphone card has no device and is connected to nothing. It
+/// must not stop Play of another route: the answer with it must be the answer
+/// without it, on both workers, through the dispatcher.
+#[test]
+fn a_card_with_no_device_that_is_connected_to_nothing_does_not_stop_another_route() {
+    let mut checked_single = false;
+    let mut checked_paths = false;
+    for case in fixture_cases() {
+        let (session, inventory) = bound(&case);
+        let worker = choose_native_worker(&session).worker;
+        if (worker == NativeWorker::SingleEndpoint && checked_single)
+            || (worker == NativeWorker::Paths && checked_paths)
+        {
+            continue;
+        }
+        let Some(template) = session
+            .nodes
+            .iter()
+            .find(|node| node.kind == NodeKind::PhysicalInput)
+        else {
+            continue;
+        };
+        let mut with_idle = session.clone();
+        for (index, kind) in [NodeKind::PhysicalInput, NodeKind::PhysicalOutput]
+            .into_iter()
+            .enumerate()
+        {
+            let mut idle = session
+                .nodes
+                .iter()
+                .find(|node| node.kind == kind)
+                .unwrap_or(template)
+                .clone();
+            idle.kind = kind;
+            idle.id = EntityId::new(format!("idle-card-{index}"));
+            idle.name = format!("Idle card {index}");
+            idle.parameters.remove("endpointId");
+            with_idle.nodes.push(idle);
+        }
+        let id = session.id.clone();
+        let params = || json!({ "sessionId": id });
+        let without = answer(
+            &mut plane_with(&session, inventory.clone()),
+            "nativePaths.prepare",
+            params(),
+        );
+        let with = answer(
+            &mut plane_with(&with_idle, inventory),
+            "nativePaths.prepare",
+            params(),
+        );
+        assert_eq!(with, without, "{}", case.name);
+        if let Some((_, message)) = &with {
+            assert!(!message.contains("Idle card"), "{}: {message}", case.name);
+        }
+        match worker {
+            NativeWorker::SingleEndpoint => checked_single = true,
+            NativeWorker::Paths => checked_paths = true,
+        }
+    }
+    assert!(checked_single && checked_paths);
+}
