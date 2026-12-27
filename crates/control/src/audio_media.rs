@@ -306,7 +306,13 @@ impl ControlPlane {
             &media,
         )
         .map_err(|error| {
-            ControlError::InvalidRequest(format!("native graph rejected: {error:?}"))
+            crate::refusals::compile_refusal(
+                session,
+                audiorouter_engine::refusal_reason::RefusalTarget::SingleEndpoint,
+                &audiorouter_engine::refusal_reason::RefusalFacts::default(),
+                error,
+                |error| ControlError::InvalidRequest(format!("native graph rejected: {error:?}")),
+            )
         })?;
         if let Some(handles) = self.reusable_source_transports(session, retention) {
             graph.retain_unchanged_source_transports(&handles);

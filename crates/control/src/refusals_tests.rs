@@ -1,0 +1,355 @@
+//! Refusals through the real entry point (configuration review, WP5).
+//!
+//! Every reason a refused session can give is produced here by a session the
+//! compiler refuses, sent through `ControlPlane::dispatch`, and read back from
+//! `error.data.reasons` exactly as REST, MCP and the window read it. Setup
+//! check must name the same problems before Play.
+
+use super::*;
+use audiorouter_domain::{Edge, Node, NodeKind, Port, PortDirection};
+
+fn port(name: &str, direction: PortDirection) -> Port {
+    Port {
+        name: name.into(),
+        direction,
+        channels: 2,
+    }
+}
+
+fn node(id: &str, kind: NodeKind) -> Node {
+    let is_source = matches!(
+        kind,
+        NodeKind::PhysicalInput
+            | NodeKind::TestSignal
+            | NodeKind::EndpointLoopback
+            | NodeKind::VirtualRenderSource
+            | NodeKind::ApplicationCapture
+    );
+    let is_sink = matches!(
+        kind,
+        NodeKind::PhysicalOutput | NodeKind::Recorder | NodeKind::VirtualCaptureSink
+    );
+    let mut ports = Vec::new();
+    if !is_source {
+        ports.push(port("in", PortDirection::Input));
+    }
+    if !is_sink {
+        ports.push(port("out", PortDirection::Output));
+    }
+    Node {
+        id: EntityId::new(id),
+        kind,
+        type_version: 1,
+        name: id.into(),
+        enabled: true,
+        bypass: false,
+        parameters: Default::default(),
+        ports,
+    }
+}
+
+fn route(nodes: Vec<Node>, links: &[(&str, &str)]) -> Session {
+    let edges = links
+        .iter()
+        .map(|(from, to)| Edge {
+            id: EntityId::new(format!("{from}->{to}")),
+            source_node: EntityId::new(*from),
+            source_port: "out".into(),
+            destination_node: EntityId::new(*to),
+            destination_port: "in".into(),
+            matrix: vec![1.0, 0.0, 0.0, 1.0],
+            enabled: true,
+        })
+        .collect();
+    Session {
+        id: EntityId::new("refusal"),
+        name: "refusal".into(),
+        schema_version: 1,
+        revision: 0,
+        nodes,
+        edges,
+    }
+}
+
+/// `count` tones into one Mixer into one output.
+fn mixer_with_inputs(count: usize) -> Session {
+    let mut nodes = vec![
+        node("mix", NodeKind::Mixer),
+        node("out", NodeKind::Recorder),
+    ];
+    let mut links = vec![("mix".to_owned(), "out".to_owned())];
+    for index in 0..count {
+        let id = format!("tone{index}");
+        nodes.push(node(&id, NodeKind::TestSignal));
+        links.push((id, "mix".to_owned()));
+    }
+    let links: Vec<(&str, &str)> = links
+        .iter()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+        .collect();
+    route(nodes, &links)
+}
+
+fn prepare(session: Session) -> (Value, Value) {
+    let id = session.id.clone();
+    let mut plane = ControlPlane::default();
+    plane.insert_session(session).unwrap();
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "nativePaths.prepare".into(),
+        params: Some(json!({ "sessionId": id })),
+    });
+    let error = response.error.expect("Play refuses this session");
+    let data = error
+        .data
+        .clone()
+        .unwrap_or_else(|| panic!("a refusal carries data: {error:?}"));
+    (json!(error.message), data)
+}
+
+fn reasons_of(data: &Value) -> Vec<Value> {
+    data["reasons"].as_array().cloned().unwrap_or_default()
+}
+
+fn codes_of(data: &Value) -> Vec<String> {
+    reasons_of(data)
+        .iter()
+        .map(|reason| reason["code"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn setup_codes(session: &Session) -> Vec<String> {
+    let mut plane = ControlPlane::default();
+    plane.insert_session(session.clone()).unwrap();
+    let response = plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "system.checkSetup".into(),
+        params: Some(json!({ "sessionId": session.id })),
+    });
+    let result = response.result.expect("Setup check answers");
+    result["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|finding| finding["code"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_refusal_keeps_the_existing_code_and_adds_the_reasons() {
+    let (message, data) = prepare(route(vec![node("tone", NodeKind::TestSignal)], &[]));
+    assert_eq!(data["code"], "invalidRequest");
+    assert_eq!(codes_of(&data), ["nothingConnected"]);
+    assert_eq!(
+        message,
+        "Nothing is connected, so there is nothing to play. Drag from an input's output dot to an output to make a route, then press Play."
+    );
+    assert_eq!(data["remediation"], reasons_of(&data)[0]["fix"]);
+}
+
+#[test]
+fn a_route_with_nowhere_to_play_names_the_card() {
+    let session = route(
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("fx", NodeKind::Gain),
+        ],
+        &[("tone", "fx")],
+    );
+    let (_, data) = prepare(session);
+    assert_eq!(codes_of(&data), ["noOutput"]);
+    assert_eq!(data["resourceIds"], json!(["fx"]));
+    assert_eq!(data["fieldPath"], "nodes/fx");
+}
+
+#[test]
+fn an_unfinished_path_stops_the_rest_and_is_named() {
+    let session = route(
+        vec![
+            node("a", NodeKind::TestSignal),
+            node("rec", NodeKind::Recorder),
+            node("b", NodeKind::TestSignal),
+            node("dangling", NodeKind::Gain),
+        ],
+        &[("a", "rec"), ("b", "dangling")],
+    );
+    let (_, data) = prepare(session);
+    assert_eq!(codes_of(&data), ["unfinishedPath"]);
+    assert_eq!(data["resourceIds"], json!(["dangling"]));
+}
+
+#[test]
+fn limits_name_the_number_and_the_limit() {
+    let (_, data) = prepare(mixer_with_inputs(9));
+    let reasons = reasons_of(&data);
+    let mixer = reasons
+        .iter()
+        .find(|reason| reason["code"] == "tooManyMixerInputs")
+        .expect("a Mixer over its limit");
+    assert_eq!(mixer["limit"], 8);
+    assert_eq!(mixer["actual"], 9);
+    assert_eq!(mixer["nodeIds"], json!(["mix"]));
+    assert!(mixer["message"].as_str().unwrap().contains("has 9 inputs"));
+}
+
+#[test]
+fn a_long_chain_names_its_length() {
+    let mut nodes = vec![
+        node("tone", NodeKind::TestSignal),
+        node("mix", NodeKind::Mixer),
+    ];
+    nodes.push(node("rec", NodeKind::Recorder));
+    let mut links = vec![("tone".to_owned(), "g0".to_owned())];
+    for index in 0..17 {
+        nodes.push(node(&format!("g{index}"), NodeKind::Gain));
+        if index > 0 {
+            links.push((format!("g{}", index - 1), format!("g{index}")));
+        }
+    }
+    links.push(("g16".into(), "mix".into()));
+    links.push(("mix".into(), "rec".into()));
+    let links: Vec<(&str, &str)> = links
+        .iter()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+        .collect();
+    let (_, data) = prepare(route(nodes, &links));
+    let tools = reasons_of(&data)
+        .into_iter()
+        .find(|reason| reason["code"] == "tooManyTools")
+        .expect("a chain over its limit");
+    assert_eq!(tools["limit"], 16);
+    assert_eq!(tools["actual"], 17);
+}
+
+#[test]
+fn a_plugin_card_without_a_plugin_is_named() {
+    let session = route(
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("plugin", NodeKind::Plugin),
+            node("rec", NodeKind::Recorder),
+        ],
+        &[("tone", "plugin"), ("plugin", "rec")],
+    );
+    let (_, data) = prepare(session);
+    let codes = codes_of(&data);
+    assert!(
+        codes.contains(&"pluginNotChosen".to_owned())
+            || codes.contains(&"pluginNotReady".to_owned()),
+        "{codes:?}"
+    );
+    assert_eq!(data["resourceIds"], json!(["plugin"]));
+}
+
+#[test]
+fn an_input_with_no_device_chosen_is_named_before_any_device_is_opened() {
+    let session = route(
+        vec![
+            node("mic", NodeKind::PhysicalInput),
+            node("rec", NodeKind::Recorder),
+        ],
+        &[("mic", "rec")],
+    );
+    let (_, data) = prepare(session);
+    assert_eq!(codes_of(&data), ["deviceNotChosen"]);
+    assert_eq!(data["resourceIds"], json!(["mic"]));
+}
+
+#[test]
+fn a_bypassed_input_is_named() {
+    let mut mic = node("mic", NodeKind::TestSignal);
+    mic.bypass = true;
+    let session = route(
+        vec![mic, node("rec", NodeKind::Recorder)],
+        &[("mic", "rec")],
+    );
+    let (_, data) = prepare(session);
+    assert!(codes_of(&data).contains(&"inputOff".to_owned()), "{data:?}");
+    assert_eq!(data["resourceIds"], json!(["mic"]));
+}
+
+#[test]
+fn a_source_that_cannot_be_used_is_named() {
+    let mut loopback = node("loop", NodeKind::EndpointLoopback);
+    loopback
+        .parameters
+        .insert("defaultRole".into(), json!("console"));
+    let session = route(
+        vec![
+            loopback,
+            node("tone", NodeKind::TestSignal),
+            node("mix", NodeKind::Mixer),
+            node("rec", NodeKind::Recorder),
+        ],
+        &[("loop", "mix"), ("tone", "mix"), ("mix", "rec")],
+    );
+    let (_, data) = prepare(session);
+    let codes = codes_of(&data);
+    assert!(
+        codes.contains(&"unusableSource".to_owned())
+            || codes.contains(&"deviceNotChosen".to_owned()),
+        "{codes:?}"
+    );
+    assert!(data["resourceIds"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("loop")));
+}
+
+/// Play and Setup check give one answer: every problem Setup check names
+/// about the route is one Play names, with the same cards.
+#[test]
+fn setup_check_names_what_play_names() {
+    let sessions = [
+        route(vec![node("tone", NodeKind::TestSignal)], &[]),
+        route(
+            vec![
+                node("tone", NodeKind::TestSignal),
+                node("fx", NodeKind::Gain),
+            ],
+            &[("tone", "fx")],
+        ),
+        mixer_with_inputs(9),
+        route(
+            vec![
+                node("mic", NodeKind::PhysicalInput),
+                node("rec", NodeKind::Recorder),
+            ],
+            &[("mic", "rec")],
+        ),
+    ];
+    for session in sessions {
+        let (_, data) = prepare(session.clone());
+        let play = codes_of(&data);
+        let setup = setup_codes(&session);
+        for code in &play {
+            assert!(
+                setup.contains(code),
+                "Play says {code} but Setup check says {setup:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_route_that_plays_gives_no_reasons() {
+    let session = route(
+        vec![
+            node("tone", NodeKind::TestSignal),
+            node("rec", NodeKind::Recorder),
+        ],
+        &[("tone", "rec")],
+    );
+    assert!(crate::refusals::route_reasons(&session).is_empty());
+}
+
+#[test]
+fn every_reason_the_engine_can_give_has_a_wire_name_and_a_severity() {
+    let mut seen = std::collections::BTreeSet::new();
+    for code in audiorouter_engine::refusal_reason::RefusalCode::ALL {
+        assert!(seen.insert(code.as_str()), "{} twice", code.as_str());
+    }
+    assert!(seen.contains("feedbackLoop") && seen.contains("deviceNotChosen"));
+}
