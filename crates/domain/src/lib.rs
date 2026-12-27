@@ -113,7 +113,15 @@ fn latency_samples_with(kind: NodeKind, parameter: impl Fn(&str) -> Option<f64>)
     };
     match kind {
         NodeKind::Pitch => PITCH_LATENCY_SAMPLES,
-        NodeKind::Limiter => milliseconds("lookaheadMs", LIMITER_DEFAULT_LOOKAHEAD_MS),
+        // The same formula, in the same precision, as the limiter itself
+        // (`audiorouter_dsp::limiter_lookahead_frames`); a test in the engine
+        // holds the two together.
+        NodeKind::Limiter => {
+            let ms = parameter("lookaheadMs")
+                .filter(|ms| ms.is_finite() && *ms >= 0.0)
+                .unwrap_or(LIMITER_DEFAULT_LOOKAHEAD_MS) as f32;
+            (ms * 0.001 * GRAPH_SAMPLE_RATE_HZ as f32).round() as u32
+        }
         NodeKind::Delay => milliseconds("delayMs", 0.0),
         NodeKind::Declick => DECLICK_LATENCY_SAMPLES,
         NodeKind::Denoise | NodeKind::SpeechDenoise | NodeKind::SpectralGate => {

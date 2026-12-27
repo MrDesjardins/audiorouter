@@ -54,8 +54,19 @@ pub fn alignment_latency_samples(node: &Node, facts: AlignmentFacts) -> u32 {
         return 0;
     }
     match node.kind {
+        // The limiter's own formula, fed what the compiler feeds the limiter, so
+        // the count and the delay cannot differ by a frame.
+        NodeKind::Limiter => {
+            let lookahead_ms = node
+                .parameters
+                .get("lookaheadMs")
+                .and_then(|value| value.as_f64())
+                .unwrap_or(audiorouter_domain::LIMITER_DEFAULT_LOOKAHEAD_MS)
+                as f32;
+            audiorouter_dsp::limiter_lookahead_frames(lookahead_ms, INTERNAL_SAMPLE_RATE_HZ as f32)
+                as u32
+        }
         NodeKind::Pitch
-        | NodeKind::Limiter
         | NodeKind::Declick
         | NodeKind::Denoise
         | NodeKind::SpeechDenoise
@@ -746,6 +757,47 @@ mod tests {
             delays(&shared, AlignmentRule::SharedSource).unwrap(),
             vec![("e0".into(), LIMITER as usize), ("e2".into(), 0)]
         );
+    }
+
+    /// The Limiter's delay is counted by the formula the limiter uses, for every
+    /// lookahead from 0 to 10 ms in steps of a microsecond-thousandth of a
+    /// second: the count, the limiter's own delay and the route inspection's
+    /// figure never differ, not even by one frame.
+    #[test]
+    fn the_limiter_count_equals_the_limiter_delay_at_every_lookahead() {
+        // The steps of a thousandth of a millisecond, and every half-frame
+        // point (where rounding in one precision and another part ways: at
+        // 0.0729 ms the old route-inspection formula said 4 frames, the limiter
+        // delays 3).
+        let steps = (0..=10_000).map(|step| f64::from(step) * 0.001);
+        let half_frames = (0..480).map(|frame| (f64::from(frame) + 0.5) / 48.0);
+        for lookahead_ms in steps.chain(half_frames) {
+            let mut limiter = node("t", NodeKind::Limiter);
+            limiter
+                .parameters
+                .insert("lookaheadMs".into(), serde_json::json!(lookahead_ms));
+            let delay = audiorouter_dsp::PeakLimiter::new_at_sample_rate(
+                audiorouter_dsp::LimiterParams {
+                    ceiling_db: -1.0,
+                    lookahead_ms: lookahead_ms as f32,
+                    release_ms: 100.0,
+                },
+                INTERNAL_SAMPLE_RATE_HZ as f32,
+                1,
+            )
+            .unwrap()
+            .lookahead_frames() as u32;
+            assert_eq!(
+                alignment_latency_samples(&limiter, AlignmentFacts::default()),
+                delay,
+                "alignment at {lookahead_ms} ms"
+            );
+            assert_eq!(
+                audiorouter_domain::node_latency_samples(&limiter),
+                delay,
+                "route inspection at {lookahead_ms} ms"
+            );
+        }
     }
 
     #[test]
