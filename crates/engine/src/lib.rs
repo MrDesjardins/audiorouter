@@ -8648,8 +8648,51 @@ pub fn compile_native_paths_with_plugins_and_audio(
     >,
     audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
 ) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        PathCompiler::Shipped,
+    )
+}
+
+/// Which compiler `compile_native_paths_choosing` hands each path to. The
+/// product always uses `Shipped`; `Connected` exists so the differential test
+/// (configuration review, WP4 stage 4a) can compile the same prepared path both
+/// ways. It is private: only the two `_for_differential_tests` functions below
+/// can pick it, and a test fails if any crate outside the engine names them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum PathCompiler {
+    /// A path with two or more Mixers or Input Switches, or a plugin
+    /// side-chain, goes to `connected_mixers::compile`; every other path to
+    /// `compile_path_graph`.
+    Shipped,
+    /// Every path goes to `connected_mixers::compile`.
+    Connected,
+}
+
+/// The dispatch rule of `PathCompiler::Shipped`, in one place.
+fn shipped_compiler_is_connected(component: &audiorouter_domain::Session) -> bool {
     use audiorouter_domain::NodeKind;
 
+    component
+        .nodes
+        .iter()
+        .filter(|node| matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch))
+        .count()
+        > 1
+        || component
+            .nodes
+            .iter()
+            .any(|node| node.plugin_sidechain_port().is_some())
+}
+
+/// The preparation steps of the multi-path compiler and the split into
+/// independent paths, shared by the product and the differential test.
+fn prepare_native_path_components(
+    session: &audiorouter_domain::Session,
+) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
     validate_for_engine(session)?;
     let session = prune_inactive_upstream(session);
     let session = session.as_ref();
@@ -8662,7 +8705,79 @@ pub fn compile_native_paths_with_plugins_and_audio(
     // After the steps above: they rebuild matrices and would undo the silence.
     let session = silence_inactive_sources(session);
     let session = session.as_ref();
-    let components = independent_path_sessions(session);
+    Ok(independent_path_sessions(session))
+}
+
+/// Compile the session the way `compile_native_paths_with_plugins_and_audio`
+/// does, except that every path goes to the connected-Mixer compiler.
+/// Differential testing only; nothing in the product may call it.
+#[doc(hidden)]
+pub fn compile_native_paths_always_connected_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        PathCompiler::Connected,
+    )
+}
+
+/// How many independent paths of the session (after the preparation steps)
+/// the shipped dispatch gives to `compile_path_graph`, and how many to the
+/// connected compiler. `None` when preparation refuses the session.
+/// Differential testing only.
+#[doc(hidden)]
+pub fn shipped_compiler_split_for_differential_tests(
+    session: &audiorouter_domain::Session,
+) -> Option<(usize, usize)> {
+    let components = prepare_native_path_components(session).ok()?;
+    let connected = components
+        .iter()
+        .filter(|component| shipped_compiler_is_connected(component))
+        .count();
+    Some((components.len() - connected, connected))
+}
+
+/// The levels the compiled graphs of `session_id` publish for Duck triggers,
+/// by node ID (`link_node_levels`), as a sorted list. Differential testing only.
+#[doc(hidden)]
+pub fn published_node_levels_for_differential_tests(session_id: &str) -> Vec<(String, f32)> {
+    let owner = owning_session_id(session_id).to_owned();
+    let registry = node_level_registry()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut levels = registry
+        .iter()
+        .filter(|((session, _), _)| *session == owner)
+        .filter_map(|((_, node), level)| {
+            level.upgrade().map(|level| (node.clone(), level.read().0))
+        })
+        .collect::<Vec<_>>();
+    levels.sort_by(|a, b| a.0.cmp(&b.0));
+    levels
+}
+
+fn compile_native_paths_choosing(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    compiler: PathCompiler,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    use audiorouter_domain::NodeKind;
+
+    let components = prepare_native_path_components(session)?;
     if components.is_empty() {
         return Err(GraphCompileError::UnsupportedTopology);
     }
@@ -8678,17 +8793,7 @@ pub fn compile_native_paths_with_plugins_and_audio(
                     .map_or("", |node| node.name.as_str())
             ))
         };
-        let convergence_count = component
-            .nodes
-            .iter()
-            .filter(|node| matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch))
-            .count();
-        if convergence_count > 1
-            || component
-                .nodes
-                .iter()
-                .any(|node| node.plugin_sidechain_port().is_some())
-        {
+        if compiler == PathCompiler::Connected || shipped_compiler_is_connected(component) {
             paths.push(
                 connected_mixers::compile(component, generation, plugins, audio_media).map_err(
                     |error| match error {
@@ -8747,10 +8852,12 @@ pub fn compile_native_paths_with_plugins_and_audio(
         return Err(GraphCompileError::UnsupportedTopology);
     }
     let is_physical = |id: &audiorouter_domain::EntityId| {
-        session
-            .nodes
-            .iter()
-            .any(|node| &node.id == id && node.kind == NodeKind::PhysicalOutput)
+        components.iter().any(|component| {
+            component
+                .nodes
+                .iter()
+                .any(|node| &node.id == id && node.kind == NodeKind::PhysicalOutput)
+        })
     };
     let mut output_node_ids = Vec::with_capacity(output_count);
     for physical in [true, false] {
