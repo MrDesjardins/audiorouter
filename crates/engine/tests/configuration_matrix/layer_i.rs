@@ -672,18 +672,33 @@ fn the_arrays_cover_what_they_claim() {
     assert_eq!(PLAN, (units, triples, graphs, rows, extras));
 }
 
-/// An entry the layer is meant to reach: it matches a graph here, or says why.
+/// The layer exists for Recorders and switches (the shapes of F10, F19, F27, F28,
+/// all closed in WP4 stage 4c): it must still generate them, and the one
+/// refusal that remains for its graphs (nothing receives the route) must be reached.
 #[test]
-fn the_layer_reaches_the_recorder_and_switch_gaps() {
+fn the_layer_still_reaches_the_recorder_and_switch_shapes() {
+    use audiorouter_domain::NodeKind;
     let mut seen = std::collections::BTreeSet::new();
+    let mut kinds: Vec<NodeKind> = Vec::new();
     for unit in units() {
         for session in graphs_of(&unit) {
             seen.extend(crate::judge::matching_entries(&session));
+            for node in &session.nodes {
+                if !kinds.contains(&node.kind) {
+                    kinds.push(node.kind);
+                }
+            }
         }
     }
-    for id in ["F10", "F19", "F27", "F28"] {
-        assert!(seen.contains(id), "{id} is not reached by layer i");
+    for kind in [
+        NodeKind::Recorder,
+        NodeKind::InputSwitch,
+        NodeKind::OutputSwitch,
+        NodeKind::Mixer,
+    ] {
+        assert!(kinds.contains(&kind), "{kind:?} is not in layer i");
     }
+    assert!(seen.contains("I1"), "I1 is not reached by layer i");
 }
 
 /// Lists every failing graph of the layer, one smallest example for each class

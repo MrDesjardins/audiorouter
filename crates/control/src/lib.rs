@@ -65,6 +65,8 @@ mod bounded_fuzz_tests;
 mod cable_maintenance;
 mod cable_routes;
 mod catalog;
+#[cfg(all(test, windows))]
+mod configuration_review_tests;
 #[cfg(test)]
 mod contract_cases;
 #[cfg(test)]

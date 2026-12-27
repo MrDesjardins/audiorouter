@@ -6407,8 +6407,16 @@ fn prune_unfed_nodes(
             break;
         }
     }
-    // Preserve the processor-only compile API, whose caller supplies blocks.
-    let keeps_nothing = removed.len() == session.nodes.len();
+    // Preserve the processor-only compile API, whose caller supplies blocks,
+    // and let a route whose inputs are all off or bypassed play silence (F9):
+    // when no connection would survive, the session is kept as written.
+    let keeps_nothing = removed.len() == session.nodes.len()
+        || (drop_disabled_sources
+            && !session.edges.iter().any(|edge| {
+                edge.enabled
+                    && !removed.contains(&edge.source_node)
+                    && !removed.contains(&edge.destination_node)
+            }));
     if removed.is_empty() || keeps_nothing {
         return std::borrow::Cow::Borrowed(session);
     }
@@ -8716,6 +8724,7 @@ pub struct CompiledPathSet {
     output_positions: Vec<Vec<usize>>,
     input_node_ids: Vec<audiorouter_domain::EntityId>,
     output_node_ids: Vec<audiorouter_domain::EntityId>,
+    skipped_nodes: Vec<audiorouter_domain::EntityId>,
 }
 
 impl CompiledPathSet {
@@ -8738,6 +8747,7 @@ impl CompiledPathSet {
             input_node_ids: graph.input_node_ids().to_vec(),
             output_node_ids: outputs,
             paths: vec![graph],
+            skipped_nodes: Vec::new(),
         }
     }
 
@@ -8747,6 +8757,14 @@ impl CompiledPathSet {
 
     pub fn path_count(&self) -> usize {
         self.paths.len()
+    }
+
+    /// The nodes of the paths that were left out because nothing receives
+    /// their sound while another path plays (F6, WP4 stage 4c), in path order.
+    /// Empty when every path plays. A message for the person is the control
+    /// layer's to write.
+    pub fn skipped_nodes(&self) -> &[audiorouter_domain::EntityId] {
+        &self.skipped_nodes
     }
 
     /// The compiled independent paths, in input order (read-only; used by
@@ -9061,28 +9079,58 @@ pub fn compile_native_paths_with_plugin_flags(
         generation,
         plugins,
         audio_media,
-        PathCompiler::Shipped,
+        PathCompiler::Product,
         DEFAULT_ALIGNMENT_RULE,
         inactive_plugins,
     )
 }
 
+/// Compile as the product did before WP4 stage 4c: only a path with two or
+/// more Mixers or Input Switches, or a plugin side-chain, goes to the
+/// connected compiler; every other path to `compile_path_graph`. Differential
+/// testing only (it is the "A" side until the golden recordings replace it).
+#[doc(hidden)]
+pub fn compile_native_paths_with_legacy_dispatch_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        PathCompiler::Legacy,
+        DEFAULT_ALIGNMENT_RULE,
+        &std::collections::HashSet::new(),
+    )
+}
+
 /// Which compiler `compile_native_paths_choosing` hands each path to. The
-/// product always uses `Shipped`; `Connected` exists so the differential test
-/// (configuration review, WP4 stage 4a) can compile the same prepared path both
-/// ways. It is private: only the two `_for_differential_tests` functions below
-/// can pick it, and a test fails if any crate outside the engine names them.
+/// product always uses `Connected`; `Legacy` exists so the differential test
+/// (configuration review, WP4 stage 4a) can still compile a prepared path the
+/// way the product did. It is private: only the `_for_differential_tests`
+/// functions can pick it, and a test fails if any crate outside the engine
+/// names them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum PathCompiler {
     /// A path with two or more Mixers or Input Switches, or a plugin
     /// side-chain, goes to `connected_mixers::compile`; every other path to
     /// `compile_path_graph`.
-    Shipped,
+    Legacy,
     /// Every path goes to `connected_mixers::compile`.
     Connected,
+    /// As `Connected`, with the rules only the product enforces: a dry copy
+    /// beside a plugin is refused until F42 is fixed (see
+    /// `alignment::dry_copy_beside_plugin`).
+    Product,
 }
 
-/// The dispatch rule of `PathCompiler::Shipped`, in one place.
+/// The dispatch rule of `PathCompiler::Legacy`, in one place.
 fn shipped_compiler_is_connected(component: &audiorouter_domain::Session) -> bool {
     use audiorouter_domain::NodeKind;
 
@@ -9103,19 +9151,43 @@ fn shipped_compiler_is_connected(component: &audiorouter_domain::Session) -> boo
 fn prepare_native_path_components(
     session: &audiorouter_domain::Session,
 ) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
+    Ok(split_native_paths(session)?
+        .into_iter()
+        .map(|component| finish_path(component, false))
+        .collect())
+}
+
+/// Validation, pruning (before `drop_keys_of_pruned_nodes`, which reads what is
+/// left) and the split into independent paths.
+fn split_native_paths(
+    session: &audiorouter_domain::Session,
+) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
     validate_for_engine(session)?;
     let session = prune_inactive_upstream(session);
     let session = session.as_ref();
     let session = drop_keys_of_pruned_nodes(session);
-    let session = session.as_ref();
-    let session = harmonize_chain_widths(session);
-    let session = session.as_ref();
+    Ok(independent_path_sessions(session.as_ref()))
+}
+
+/// The matrix steps of one path. `harmonize` is for the shipped single-path
+/// compiler only: it needs a run of tools at one width, and it must run before
+/// the channel-mode fold (which reads the matrices it resizes). The connected
+/// compiler works node by node at each node's own width (F24, F36, F37).
+fn finish_path(
+    component: audiorouter_domain::Session,
+    harmonize: bool,
+) -> audiorouter_domain::Session {
+    let harmonized;
+    let session = if harmonize {
+        harmonized = harmonize_chain_widths(&component);
+        harmonized.as_ref()
+    } else {
+        &component
+    };
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
     // After the steps above: they rebuild matrices and would undo the silence.
-    let session = silence_inactive_sources(session);
-    let session = session.as_ref();
-    Ok(independent_path_sessions(session))
+    silence_inactive_sources(session).into_owned()
 }
 
 /// Compile the session the way `compile_native_paths_with_plugins_and_audio`
@@ -9164,6 +9236,32 @@ pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
         PathCompiler::Connected,
         rule,
         &std::collections::HashSet::new(),
+    )
+}
+
+/// As `compile_native_paths_with_plugin_flags`, without the one rule only the
+/// product enforces (a dry copy beside a plugin is refused until F42 is fixed),
+/// so the alignment of such a route can still be tested. Differential testing
+/// only.
+#[doc(hidden)]
+pub fn compile_native_paths_with_plugin_flags_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        PathCompiler::Connected,
+        DEFAULT_ALIGNMENT_RULE,
+        inactive_plugins,
     )
 }
 
@@ -9228,11 +9326,20 @@ fn compile_native_paths_choosing(
 ) -> Result<CompiledPathSet, GraphCompileError> {
     use audiorouter_domain::NodeKind;
 
-    let components = prepare_native_path_components(session)?;
+    let components = split_native_paths(session)?
+        .into_iter()
+        .map(|component| {
+            let harmonize =
+                compiler == PathCompiler::Legacy && !shipped_compiler_is_connected(&component);
+            finish_path(component, harmonize)
+        })
+        .collect::<Vec<_>>();
     if components.is_empty() {
         return Err(GraphCompileError::UnsupportedTopology);
     }
     let mut paths = Vec::with_capacity(components.len());
+    let mut skipped_nodes = Vec::new();
+    let mut first_unfinished = None;
     for (index, component) in components.iter().enumerate() {
         let unsupported = || {
             GraphCompileError::UnsupportedPath(format!(
@@ -9244,7 +9351,23 @@ fn compile_native_paths_choosing(
                     .map_or("", |node| node.name.as_str())
             ))
         };
-        if compiler == PathCompiler::Connected || shipped_compiler_is_connected(component) {
+        if compiler != PathCompiler::Legacy || shipped_compiler_is_connected(component) {
+            if compiler == PathCompiler::Product
+                && alignment::dry_copy_beside_plugin(component).is_some()
+            {
+                return Err(GraphCompileError::UnsupportedPath(format!(
+                    "path {} (starting at \"{}\") sends one input beside a plugin and without it to the same Mixer",
+                    index + 1,
+                    component.nodes.first().map_or("", |node| node.name.as_str())
+                )));
+            }
+            // F6: a path with nothing to receive its sound is left out when
+            // another path plays, and reported; alone it is still refused.
+            if compiler != PathCompiler::Legacy && !connected_mixers::has_receiver(component) {
+                skipped_nodes.extend(component.nodes.iter().map(|node| node.id.clone()));
+                first_unfinished.get_or_insert_with(unsupported);
+                continue;
+            }
             paths.push(
                 connected_mixers::compile(
                     component,
@@ -9296,6 +9419,9 @@ fn compile_native_paths_choosing(
                 other => other,
             })?;
         paths.push(graph);
+    }
+    if paths.is_empty() {
+        return Err(first_unfinished.unwrap_or(GraphCompileError::UnsupportedTopology));
     }
     let input_count = paths
         .iter()
@@ -9352,6 +9478,7 @@ fn compile_native_paths_choosing(
         output_positions,
         input_node_ids,
         output_node_ids,
+        skipped_nodes,
     })
 }
 
@@ -9755,9 +9882,20 @@ pub fn is_capture_source(kind: audiorouter_domain::NodeKind) -> bool {
 fn silence_inactive_sources(
     session: &audiorouter_domain::Session,
 ) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    // Also a root that is no audio source: an unfed Mixer, switch, Recorder or
+    // tool. The pruning leaves one only when nothing in the session can sound
+    // (it is then compiled as written), and what it hands on is silence (F21).
     let inactive = |id: &audiorouter_domain::EntityId| {
         session.nodes.iter().any(|node| {
-            &node.id == id && is_audio_source(node.kind) && (!node.enabled || node.bypass)
+            &node.id == id
+                && if is_audio_source(node.kind) {
+                    !node.enabled || node.bypass
+                } else {
+                    !session
+                        .edges
+                        .iter()
+                        .any(|edge| edge.enabled && &edge.destination_node == id)
+                }
         })
     };
     if !session.edges.iter().any(|edge| inactive(&edge.source_node)) {
@@ -13228,8 +13366,8 @@ mod tests {
                 )
                 .unwrap();
             let expected = if bypass { 0.8 } else { 0.4 };
-            assert!((outputs[1].channel(0).unwrap()[0] - expected).abs() < 1e-5);
-            assert!((outputs[0].channel(0).unwrap()[0] - expected * 0.5).abs() < 1e-5);
+            assert!((outputs[0].channel(0).unwrap()[0] - expected).abs() < 1e-5);
+            assert!((outputs[1].channel(0).unwrap()[0] - expected * 0.5).abs() < 1e-5);
             // The Mixer reports the level of its mixed output.
             let mixer = graph
                 .meter_snapshot_for_node(&audiorouter_domain::EntityId::new("mix"))
@@ -13275,7 +13413,7 @@ mod tests {
                     .iter()
                     .map(|id| id.as_str())
                     .collect::<Vec<_>>(),
-                ["monitor", "speakers"]
+                ["speakers", "monitor"]
             );
             let mut runtime = RealtimeMixerFanout::from_paths(set, 4, &[1, 2], frames).unwrap();
             let mixed = AudioBlockRing::new(4, 2, frames).unwrap();
@@ -13289,7 +13427,7 @@ mod tests {
                 runtime.set_privacy_muted(muted);
                 assert!(runtime.try_submit_input(0, generation, &discord).unwrap());
                 assert!(runtime.try_submit_input(1, generation, &game).unwrap());
-                assert_eq!(runtime.process_once(&[&mixed, &direct]).unwrap(), 2);
+                assert_eq!(runtime.process_once(&[&direct, &mixed]).unwrap(), 2);
                 let mixed_block = mixed.try_receive().unwrap();
                 let direct_block = direct.try_receive().unwrap();
                 let expected_mixed = if muted { [0.0, 0.0] } else { [0.3, 0.2] };
@@ -13365,7 +13503,7 @@ mod tests {
                 sources[1].channel_mut(1).unwrap()[frame] = tone;
             }
             graph
-                .process(&sources, &mut scratch, &mut [&mut mixed, &mut direct])
+                .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
                 .unwrap();
             for frame in 0..frames {
                 let signal = direct.channel(0).unwrap()[frame];
@@ -13438,18 +13576,18 @@ mod tests {
         let mut mixed = AudioBlock::new(2, frames).unwrap();
         let mut direct = AudioBlock::new(2, frames).unwrap();
         graph
-            .process(&sources, &mut scratch, &mut [&mut mixed, &mut direct])
+            .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
             .unwrap();
         assert_eq!(processor.0.load(Ordering::Relaxed), 1);
         assert!((direct.channel(0).unwrap()[0] - 0.4).abs() < 1e-6);
         assert!((mixed.channel(0).unwrap()[0] - 0.3).abs() < 1e-6);
-        // A branch scratch already borrowed by another invocation must be
+        // The plugin chain scratch already borrowed by another invocation must be
         // silent rather than replaying the preceding quantum.
-        graph.input_output_branches[0]
+        graph.output_chains[1]
             .block
             .try_with(|_| {
                 graph
-                    .process(&sources, &mut scratch, &mut [&mut mixed, &mut direct])
+                    .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
                     .unwrap();
                 assert!(direct
                     .channel(0)
@@ -13457,6 +13595,11 @@ mod tests {
                     .iter()
                     .all(|sample| *sample == 0.0));
             })
+            .unwrap();
+        // The tool does not run for a chain whose scratch is busy.
+        assert_eq!(processor.0.load(Ordering::Relaxed), 1);
+        graph
+            .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
             .unwrap();
         assert_eq!(processor.0.load(Ordering::Relaxed), 2);
     }

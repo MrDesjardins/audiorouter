@@ -327,10 +327,13 @@ pub(crate) enum AlignmentRefusal {
 /// What a connected Mixer or Input Switch does to one feed: the gain the mixer
 /// applies, from the same settings the compiler hands it. Zero is silence.
 pub(crate) fn feed_gain(convergence: &Node, edge: &Edge) -> f32 {
-    if !convergence.enabled || convergence.bypass {
-        0.0
-    } else if convergence.kind == NodeKind::InputSwitch {
+    if convergence.kind == NodeKind::InputSwitch {
+        // Q1: an Input Switch that is off or bypassed still passes its selected
+        // side, dry. The unselected side is silent either way (the switch's own
+        // state decides it), so the flags are not read.
         1.0
+    } else if !convergence.enabled || convergence.bypass {
+        0.0
     } else {
         audiorouter_domain::mixer_input_volume(convergence, &edge.source_node)
     }
@@ -459,6 +462,66 @@ fn conflict_scope(session: &Session, at: &EntityId, sources: &[String]) -> HashS
         true,
     );
     upstream.intersection(&downstream).cloned().collect()
+}
+
+/// The Mixer or Input Switch where one source arrives by two ways that do not
+/// cross the same Plugin cards, if there is one: a dry copy beside a plugin
+/// (F42, WP4 stage 4c). Such a route is refused until the plugin worker's
+/// pipeline depth is bounded: the figure the plan uses for the plugin cannot
+/// follow a depth that moves, so the dry copy would drift out of step.
+///
+/// Read from the structure alone (what is connected, never whether it is on),
+/// so an edit of a flag cannot turn a playing route into a refused one. A
+/// Plugin counts whether it is on, off or bypassed: its worker keeps the
+/// pipeline either way.
+pub(crate) fn dry_copy_beside_plugin(session: &Session) -> Option<EntityId> {
+    // For each node: every source that reaches it, with the Plugin cards that
+    // sound crosses on the way (over every connection that reaches it).
+    type Carried = BTreeMap<String, BTreeSet<String>>;
+    let mut carried: HashMap<EntityId, Carried> = HashMap::new();
+    let mut pending: Vec<&Node> = session.nodes.iter().collect();
+    pending.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+    while !pending.is_empty() {
+        // A cycle cannot be validated; the compiler refuses it on its own.
+        let position = pending.iter().position(|node| {
+            feeds_of(session, &node.id)
+                .iter()
+                .all(|edge| carried.contains_key(&edge.source_node))
+        })?;
+        let node = pending.remove(position);
+        let feeds = feeds_of(session, &node.id);
+        if feeds.is_empty() {
+            carried.insert(
+                node.id.clone(),
+                Carried::from([(node.id.as_str().to_owned(), BTreeSet::new())]),
+            );
+            continue;
+        }
+        if !is_convergence(node.kind) {
+            let mut through = carried[&feeds[0].source_node].clone();
+            if node.kind == NodeKind::Plugin {
+                for plugins in through.values_mut() {
+                    plugins.insert(node.id.as_str().to_owned());
+                }
+            }
+            carried.insert(node.id.clone(), through);
+            continue;
+        }
+        let mut merged = Carried::new();
+        for edge in &feeds {
+            for (source, plugins) in &carried[&edge.source_node] {
+                match merged.get(source) {
+                    Some(seen) if seen != plugins => return Some(node.id.clone()),
+                    Some(_) => {}
+                    None => {
+                        merged.insert(source.clone(), plugins.clone());
+                    }
+                }
+            }
+        }
+        carried.insert(node.id.clone(), merged);
+    }
+    None
 }
 
 fn plan_with(

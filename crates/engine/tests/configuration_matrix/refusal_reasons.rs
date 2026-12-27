@@ -22,16 +22,9 @@ use crate::graph::{connect, find_mut, new_session, node};
 use crate::harness::{bindings, drive_all, fresh};
 use crate::judge::matching_entries;
 
-/// Gap entries (`gaps.rs`) that the compiler refuses and no specific reason
-/// explains yet. WP4c deletes most of them (they become playing routes); each
-/// one that stays refused needs a reason of its own. (F6 is here because the
-/// model matches it in sessions whose refusal is another listed entry; the
-/// real unfinished path has its own reason. F32 and F34 fail while processing,
-/// so the compiler accepts them.)
-pub const FALLBACK_ONLY: &[&str] = &[
-    "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F18", "F19", "F21", "F23", "F27",
-    "F28", "F36", "F37",
-];
+/// Gap entries (`gaps.rs`) that the compiler refuses with only the generic
+/// text. Empty since WP4c made F2 to F10 play: a new refusal needs a reason.
+pub const FALLBACK_ONLY: &[&str] = &[];
 
 /// What the compiler and the diagnosis say about one session.
 pub struct Verdict {

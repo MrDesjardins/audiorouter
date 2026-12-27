@@ -724,11 +724,7 @@ fn alignment_reasons(
     };
     let none = HashSet::new();
     let inactive = facts.inactive_plugins.unwrap_or(&none);
-    for component in components
-        .iter()
-        // Only the connected compiler lines inputs up today (WP4c: every path).
-        .filter(|component| crate::shipped_compiler_is_connected(component))
-    {
+    for component in components {
         let refusal = plan_alignment_typed(
             component,
             crate::alignment::DEFAULT_ALIGNMENT_RULE,

@@ -410,12 +410,12 @@ mod pins {
         }
     }
 
-    /// F24: a tool declared mono straight after a stereo one keeps the two
-    /// channels. Decided (GRAPH-03, Q5): both channels carry 0.5 L + 0.5 R.
+    /// F24 (closed in WP4 stage 4c): a tool declared mono straight after a
+    /// stereo one folds the two channels (GRAPH-03, Q5): both carry 0.5 L + 0.5 R.
     /// Built in the UI by `insertDraftProcessor` (draft.ts:1517), which copies
     /// the source port's width.
     #[test]
-    fn f24_a_mono_tool_after_a_stereo_tool_keeps_both_channels() {
+    fn f24_a_mono_tool_after_a_stereo_tool_plays_the_mono_mix() {
         let mut session = new_session(vec![
             node("s", Mic, 2),
             node("g", Gain, 2),
@@ -428,17 +428,17 @@ mod pins {
         assert!(ui_buildable(&session));
         let (levels, out) = two(&session);
         let mixed = 0.5 * (levels[0] + levels[1]);
-        assert_exactly(&out, &levels, "F24 today (left and right kept)");
-        assert!(
-            (out[0] - mixed).abs() > 1.0e-3,
-            "the decided value is reached: delete this pin"
+        assert_exactly(
+            &out,
+            &[mixed, mixed],
+            "F24: both channels carry the mono mix",
         );
     }
 
     /// F24, the Input Switch form (seed 33): a mono switch with a stereo input,
-    /// then a stereo tool, keeps left and right.
+    /// then a stereo tool, plays the mono mix.
     #[test]
-    fn f24_a_mono_input_switch_before_a_stereo_tool_keeps_both_channels() {
+    fn f24_a_mono_input_switch_before_a_stereo_tool_plays_the_mono_mix() {
         let mut session = new_session(vec![
             node("s", Mic, 2),
             node("w", NodeKind::InputSwitch, 1),
@@ -450,16 +450,12 @@ mod pins {
         }
         let (levels, out) = two(&session);
         let mixed = 0.5 * (levels[0] + levels[1]);
-        assert_exactly(&out, &levels, "F24 Input Switch today");
-        assert!(
-            (out[0] - mixed).abs() > 1.0e-3,
-            "the decided value is reached: delete this pin"
-        );
+        assert_exactly(&out, &[mixed, mixed], "F24 Input Switch: the mono mix");
     }
 
     /// F24, the Mixer form: a mono Mixer followed by a stereo tool.
     #[test]
-    fn f24_a_mono_mixer_before_a_stereo_tool_keeps_both_channels() {
+    fn f24_a_mono_mixer_before_a_stereo_tool_plays_the_mono_mix() {
         let mut session = new_session(vec![
             node("s", Mic, 2),
             node("m", Mixer, 1),
@@ -472,11 +468,7 @@ mod pins {
         assert!(ui_buildable(&session));
         let (levels, out) = two(&session);
         let mixed = 0.5 * (levels[0] + levels[1]);
-        assert_exactly(&out, &levels, "F24 Mixer today");
-        assert!(
-            (out[0] - mixed).abs() > 1.0e-3,
-            "the decided value is reached: delete this pin"
-        );
+        assert_exactly(&out, &[mixed, mixed], "F24 Mixer: the mono mix");
     }
 
     /// F25: the single-chain compiler plays an input to an output that no
@@ -523,31 +515,16 @@ mod pins {
         );
     }
 
-    /// F19, F28, W6 (root cause: `compile_path_entry`, lib.rs ~8118): a Recorder
-    /// or Output Switch that ends a Mixer's input chain is taken for a capture
-    /// input. Probed outcomes, pinned so a change in either direction fails:
-    /// it plays with that feed dropped (quirk W6) when the Recorder is off, or
-    /// when another feed already walks up to everything above the switch, and
-    /// is refused when a Recorder that is on, or a switch, shares its source
-    /// with a plain feed.
+    /// F19, F28, W6 (closed in WP4 stage 4c): a Recorder or Output Switch that
+    /// ends a Mixer's input chain used to be taken for a capture input, so the
+    /// feed was dropped or the route refused. Every node is compiled as itself
+    /// now: all four shapes play, and the sound is what the decisions say.
     #[test]
-    fn f33_a_recorder_or_switch_ending_an_input_chain_plays_dropped_or_is_refused() {
+    fn f33_a_recorder_or_switch_ending_an_input_chain_plays_as_drawn() {
         use crate::judge::judge;
-        let plays_dropped = |name: &str, session: &Session| match judge(session) {
+        let plays = |name: &str, session: &Session| match judge(session) {
             Judgement::Played { quirks, .. } => {
-                assert!(
-                    quirks.contains("W6"),
-                    "{name}: plays, dropped (W6): {quirks:?}"
-                )
-            }
-            other => panic!("{name}: {other:?}"),
-        };
-        let refused_by = |name: &str, session: &Session, entry: &str| match judge(session) {
-            Judgement::Refused { entries, .. } => {
-                assert!(
-                    entries.contains(entry),
-                    "{name}: {entry} expected: {entries:?}"
-                )
+                assert!(quirks.is_empty(), "{name}: plays with a quirk: {quirks:?}")
             }
             other => panic!("{name}: {other:?}"),
         };
@@ -582,32 +559,29 @@ mod pins {
             set_flags(&mut session, "x", on, false);
             session
         };
-        plays_dropped(
+        plays(
             "off Recorder, shared source",
             &shared(NodeKind::Recorder, false, false),
         );
-        plays_dropped(
+        plays(
             "Output Switch covered by a Gain feed",
             &shared(NodeKind::OutputSwitch, true, true),
         );
-        refused_by(
+        plays(
             "Recorder on, shared source",
             &shared(NodeKind::Recorder, true, false),
-            "F19",
         );
-        refused_by(
+        plays(
             "Output Switch, shared source",
             &shared(NodeKind::OutputSwitch, true, false),
-            "F28",
         );
     }
     /// Seeds 20261231, 65537 and 13 (round 4). Nothing in the session can
     /// sound, so the compiler keeps it as written. An unfed Recorder with two
-    /// or more branches plays (the old F21 predicate refused it); an unfed
-    /// Output Switch whose side b goes only to an output that is off plays too;
-    /// an off tool or Output Switch left dangling on a Recorder that has
-    /// another branch is refused (F5, F27), while the same off end on a
-    /// Recorder with one branch plays.
+    /// or more branches plays; so does an unfed Output Switch whose side b goes
+    /// to an output, and an off tool or Output Switch left dangling on a
+    /// Recorder (F5, F21, F27: closed in WP4 stage 4c, all of them play).
+    /// Nothing in these routes can sound, so what is judged is that they play.
     #[test]
     fn unfed_recorders_and_switches_in_a_session_that_cannot_sound() {
         use crate::judge::judge;
@@ -615,12 +589,6 @@ mod pins {
         let played = |name: &str, session: &Session| match judge(session) {
             Judgement::Played { .. } => {}
             other => panic!("{name}: should play: {other:?}"),
-        };
-        let refused_by = |name: &str, session: &Session, entry: &str| match judge(session) {
-            Judgement::Refused { entries, .. } => {
-                assert!(entries.contains(entry), "{name}: {entry}: {entries:?}")
-            }
-            other => panic!("{name}: should be refused by {entry}: {other:?}"),
         };
         for on in [true, false] {
             let mut two = build(
@@ -638,13 +606,13 @@ mod pins {
         );
         played("unfed Output Switch, side b into an off output", &switch);
         set_flags(&mut switch, "o", true, false);
-        refused_by("unfed Output Switch, side b into an output", &switch, "F21");
+        played("unfed Output Switch, side b into an output", &switch);
         let mut tool = build(
             &[("r", Recorder), ("y", Out), ("p", Pitch)],
             &[("r", "y"), ("r", "p")],
             &[("p", false, false)],
         );
-        refused_by("unfed Recorder, an output and an off tool", &tool, "F5");
+        played("unfed Recorder, an output and an off tool", &tool);
         tool = build(
             &[("r", Recorder), ("p", Pitch), ("y", Out)],
             &[("r", "p"), ("p", "y")],
@@ -682,10 +650,11 @@ mod pins {
             connect(&mut session, a, b);
         }
         set_flags(&mut session, "x", false, false);
-        match judge(&session) {
-            Judgement::Refused { entries, .. } => assert!(entries.contains("F23"), "{entries:?}"),
-            other => panic!("F23 expected: {other:?}"),
-        }
+        assert!(
+            matches!(judge(&session), Judgement::Played { .. }),
+            "F23: a generator into a mono Gain plays: {}",
+            describe(&session)
+        );
         // A live second connection makes the route play (seed 33).
         let mut live = new_session(vec![
             node("s", NodeKind::Instrument, 2),
@@ -707,7 +676,7 @@ mod pins {
     /// takes the path as direct and needs one source (F7). With one Recorder
     /// the route plays.
     #[test]
-    fn f7_an_off_mixer_behind_two_recorders_is_refused_and_behind_one_plays() {
+    fn f7_an_off_mixer_behind_one_or_two_recorders_plays() {
         use crate::judge::judge;
         use NodeKind::Recorder;
         let build_with = |two: bool| {
@@ -729,21 +698,20 @@ mod pins {
             set_flags(&mut session, "m", false, false);
             session
         };
-        match judge(&build_with(true)) {
-            Judgement::Refused { entries, .. } => assert!(entries.contains("F7"), "{entries:?}"),
-            other => panic!("F7 expected: {other:?}"),
+        for two in [true, false] {
+            assert!(
+                matches!(judge(&build_with(two)), Judgement::Played { .. }),
+                "an off Mixer behind {} Recorder(s) plays silence",
+                if two { "two" } else { "one" }
+            );
         }
-        assert!(matches!(
-            judge(&build_with(false)),
-            Judgement::Played { .. }
-        ));
     }
 
     /// Seed 0xdeadbeef (round 4): `s -> Gain(1) -> {Recorder(1) off, Gain(2)} ->
     /// Mixer -> out` is refused although `s -> Gain(1) -> Gain(2) -> Mixer`
     /// and the same shape with every width 2 both play (F36).
     #[test]
-    fn f36_a_mono_then_stereo_chain_with_an_off_branch_is_refused() {
+    fn f36_a_mono_then_stereo_chain_with_an_off_branch_plays() {
         use crate::judge::judge;
         use NodeKind::Recorder;
         let shape = |mono: u8, tap: bool| {
@@ -768,11 +736,8 @@ mod pins {
             }
             session
         };
-        match judge(&shape(1, true)) {
-            Judgement::Refused { entries, .. } => assert!(entries.contains("F36"), "{entries:?}"),
-            other => panic!("F36 expected: {other:?}"),
-        }
         for (name, session) in [
+            ("with the off branch", shape(1, true)),
             ("without the off branch", shape(1, false)),
             ("all stereo, with the off branch", shape(2, true)),
         ] {
@@ -818,15 +783,6 @@ mod pins {
             ("2 then 1", chain(2, 1, false, None)),
             ("1 then 2", chain(1, 2, false, None)),
             ("2, Gain, 1", chain(2, 1, false, Some(Gain))),
-        ] {
-            match judge(&session) {
-                Judgement::Refused { entries, .. } => {
-                    assert!(entries.contains("F37"), "{name}: {entries:?}")
-                }
-                other => panic!("{name}: F37 expected: {other:?}"),
-            }
-        }
-        for (name, session) in [
             ("2 then 2", chain(2, 2, false, None)),
             ("1 then 1", chain(1, 1, false, None)),
             ("2 then 1 with a tap between", chain(2, 1, true, None)),
@@ -842,7 +798,7 @@ mod pins {
     /// (mono)} -> Mixer` is accepted and then fails every block; the same
     /// route with a stereo switch plays (F32, no Recorder needed).
     #[test]
-    fn f32_a_mono_switch_into_a_stereo_mixer_with_a_shared_source() {
+    fn f32_a_mono_switch_into_a_stereo_mixer_with_a_shared_source_plays() {
         use crate::judge::judge;
         let shape = |switch: u8| {
             let mut session = new_session(vec![
@@ -857,34 +813,34 @@ mod pins {
             }
             session
         };
-        match judge(&shape(1)) {
-            Judgement::Refused { entries, .. } => assert!(entries.contains("F32"), "{entries:?}"),
-            other => panic!("F32 expected: {other:?}"),
+        for switch in [1, 2] {
+            assert!(
+                matches!(judge(&shape(switch)), Judgement::Played { .. }),
+                "an Output Switch of width {switch} plays"
+            );
         }
-        assert!(matches!(judge(&shape(2)), Judgement::Played { .. }));
     }
     /// Round 4 sweep (seeds 645974, 741002, 527189, 630136), one pin each.
     #[test]
     fn narrow_switches_and_dead_branches_in_a_session_that_cannot_sound() {
         use crate::judge::judge;
         use NodeKind::{AudioFile, OutputSwitch, VirtualCaptureSink};
-        let refused_by = |name: &str, session: &Session, entry: &str| match judge(session) {
-            Judgement::Refused { entries, .. } => {
-                assert!(entries.contains(entry), "{name}: {entry}: {entries:?}")
-            }
-            other => panic!("{name}: should be refused by {entry}: {other:?}"),
+        let plays = |name: &str, session: &Session| match judge(session) {
+            Judgement::Played { .. } => {}
+            other => panic!("{name}: should play: {other:?}"),
         };
-        // F34: a mono Output Switch nothing feeds fails every block, into a
-        // mono output or a virtual capture sink as into a stereo output.
+        // F34 (closed in WP4 stage 4c): a mono Output Switch nothing feeds used
+        // to fail every block, into a mono output or a virtual capture sink as
+        // into a stereo output. It plays silence.
         for (name, kind) in [("output", Out), ("capture sink", VirtualCaptureSink)] {
             let mut session = new_session(vec![node("x", OutputSwitch, 1), node("o", kind, 1)]);
             connect(&mut session, "x.a", "o");
-            refused_by(name, &session, "F34");
+            plays(name, &session);
         }
         let mut stereo = new_session(vec![node("x", OutputSwitch, 2), node("o", Out, 1)]);
         connect(&mut stereo, "x.a", "o");
         assert!(matches!(judge(&stereo), Judgement::Played { .. }));
-        // F23: a file into an off mono Gain into an off output is refused.
+        // F23: a file into an off mono Gain into an off output plays silence.
         let mut dead = new_session(vec![
             node("s", AudioFile, 2),
             node("t", Gain, 1),
@@ -894,7 +850,7 @@ mod pins {
         connect(&mut dead, "t", "o");
         set_flags(&mut dead, "t", false, false);
         set_flags(&mut dead, "o", false, false);
-        refused_by("file into dead branch", &dead, "F23");
+        plays("file into dead branch", &dead);
         // F32: an off source, a mono Output Switch, a stereo Mixer.
         let mut narrow = new_session(vec![
             node("s", Mic, 2),
@@ -906,6 +862,6 @@ mod pins {
         connect(&mut narrow, "x.a", "m");
         connect(&mut narrow, "m", "o");
         set_flags(&mut narrow, "s", false, false);
-        refused_by("narrow switch, off source", &narrow, "F32");
+        plays("narrow switch, off source", &narrow);
     }
 }

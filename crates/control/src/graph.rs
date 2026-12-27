@@ -159,11 +159,14 @@ pub(crate) fn normalize_live_path_flags(
             node.bypass = false;
             continue;
         }
-        if !node.enabled || node.bypass {
-            // A Mixer's or switch's own input matrices are always applied; a
-            // tool after it does not apply its input connection's matrix, so
-            // silence what the Mixer takes in as well as what it sends on.
-            let converges = matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch);
+        // Q1: an Input Switch that is off or bypassed still passes its selected
+        // side, dry, in every compiler, so nothing around it is silenced (the
+        // engine does not read its flags either). The flags below are set on.
+        if (!node.enabled || node.bypass) && node.kind != NodeKind::InputSwitch {
+            // A Mixer's own input matrices are always applied; a tool after it
+            // does not apply its input connection's matrix, so silence what
+            // the Mixer takes in as well as what it sends on.
+            let converges = node.kind == NodeKind::Mixer;
             for edge in &mut session.edges {
                 if edge.source_node == node.id
                     || ((node.kind == NodeKind::PhysicalOutput || converges)
