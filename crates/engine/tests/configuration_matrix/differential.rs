@@ -70,6 +70,9 @@ pub enum Kind {
     ReplaceOutcome,
     /// Audio around a live edit that both accept.
     LiveSamples,
+    /// B plays more sound than A in a mute or privacy scenario: never excused
+    /// (a muted microphone or a privacy latch that lets sound through).
+    LouderAfterMute,
 }
 
 /// One difference: its kind and the words that say how.
@@ -615,6 +618,38 @@ fn scenarios(session: &Session) -> Vec<Scenario> {
     found
 }
 
+/// Where, inside the quanta `window` (from the mute to its release), A's output
+/// is silent and B's is not: a muted microphone or a latched privacy mute must
+/// be silent at once, whatever the dispatch. (Sound that merely moves in time
+/// between the two dispatches shows as a louder or quieter quantum in the other
+/// comparisons; only silence against sound is a leak.)
+fn sound_where_a_is_silent(a: &Run, b: &Run, window: std::ops::Range<usize>) -> Option<String> {
+    let energy = |block: &Block| -> f64 {
+        block
+            .iter()
+            .flat_map(|channel| channel.iter())
+            .map(|sample| f64::from(*sample).powi(2))
+            .sum()
+    };
+    for (quantum, (qa, qb)) in a.quanta.iter().zip(&b.quanta).enumerate() {
+        if !window.contains(&quantum) {
+            continue;
+        }
+        for (id, block_a) in qa {
+            let Some(block_b) = qb.get(id) else {
+                continue;
+            };
+            let (ea, eb) = (energy(block_a), energy(block_b));
+            if ea <= 1e-18 && eb > 1e-12 {
+                return Some(format!(
+                    "quantum {quantum}, output {id}: A is silent, B plays energy {eb:e}"
+                ));
+            }
+        }
+    }
+    None
+}
+
 /// Compares the two dispatches in the product's worker under every scenario.
 pub fn compare_worker(session: &Session) -> Outcome {
     match shipped_compiler_split_for_differential_tests(session) {
@@ -654,7 +689,17 @@ pub fn compare_worker(session: &Session) -> Outcome {
         } else {
             kind
         };
+        let before = found.len();
         compare_runs(&name, samples, &a.run, &b.run, &mut found);
+        // While a mute or the privacy latch holds, B must be silent wherever A is:
+        // sound there is a leak, whatever cause is named for the difference.
+        if matches!(kind, Kind::MuteSamples | Kind::PrivacySamples) && found.len() > before {
+            let window =
+                events.first().map_or(0, |(at, _)| *at)..events.last().map_or(0, |(at, _)| *at);
+            if let Some(how) = sound_where_a_is_silent(&a.run, &b.run, window) {
+                found.push(difference(Kind::LouderAfterMute, format!("{name}: {how}")));
+            }
+        }
     }
     if !compared {
         return Outcome::Skipped(Skip::ARefuses);
@@ -971,6 +1016,31 @@ fn run_corpus(name: &str, worker_every: usize, each: impl FnOnce(&mut dyn FnMut(
     check(name, &statics, &workers);
 }
 
+/// The leak check itself: sound in B where A is silent inside the mute window
+/// is reported; the same sound outside the window, or where A also plays, is not.
+#[test]
+fn sound_where_a_is_silent_reports_only_a_leak_inside_the_window() {
+    let quiet = || vec![vec![0.0f32; 4]; 2];
+    let loud = || vec![vec![0.5f32; 4]; 2];
+    let run = |blocks: Vec<Vec<Vec<f32>>>| Run {
+        quanta: blocks
+            .into_iter()
+            .map(|block| Outputs::from([("o".to_owned(), block)]))
+            .collect(),
+    };
+    let a = run(vec![loud(), quiet(), quiet(), loud()]);
+    let leak = run(vec![loud(), loud(), quiet(), loud()]);
+    let clean = run(vec![loud(), quiet(), quiet(), loud()]);
+    assert!(sound_where_a_is_silent(&a, &leak, 1..3).is_some());
+    assert!(sound_where_a_is_silent(&a, &clean, 1..3).is_none());
+    assert!(
+        sound_where_a_is_silent(&a, &leak, 2..3).is_none(),
+        "sound outside the window is another check's business"
+    );
+    let a_plays = run(vec![loud(), loud(), loud(), loud()]);
+    assert!(sound_where_a_is_silent(&a_plays, &leak, 0..4).is_none());
+}
+
 /// Prints how one named session differs, quantum by quantum. Exploration aid:
 /// `AUDIOROUTER_DIFF_EXPLORE=<name substring>`.
 #[test]
@@ -1099,10 +1169,10 @@ const EXPECTED: &[(&str, &str, &str)] = &[
     ("layer a shard 2", "graphs=17242 same=369 onlyConnected=9004 aRefuses=7585 aFails=0 unchecked=0 causes[dangling-node-meter=2,input-order=3,no-live-output=248,output-order=33,unfed-root=86]", "graphs=29 same=16 onlyConnected=0 aRefuses=10 aFails=0 unchecked=0 causes[only-switch-off=3]"),
     ("layer a shard 3", "graphs=17242 same=389 onlyConnected=8995 aRefuses=7604 aFails=0 unchecked=0 causes[dangling-node-meter=1,no-live-output=224,output-order=29,unfed-root=66]", "graphs=22 same=10 onlyConnected=0 aRefuses=9 aFails=0 unchecked=0 causes[only-switch-off=3]"),
     ("layer b", "graphs=1200 same=127 onlyConnected=277 aRefuses=706 aFails=0 unchecked=0 causes[input-order=5,mixer-channels=53,no-live-output=20,output-order=20,recorder-in-chain=4,unfed-root=7]", "graphs=6 same=6 onlyConnected=0 aRefuses=0 aFails=0 unchecked=0 causes[]"),
-    ("layer i shard 0", "graphs=12553 same=690 onlyConnected=2648 aRefuses=8852 aFails=0 unchecked=41 causes[dangling-node-meter=41,input-order=2,no-live-output=161,off-output-switch-ends-a-feed=15,output-order=147,output-switch-after-off-source=4,output-switch-feeds-convergence=6,recorder-in-chain=148]", "graphs=44 same=20 onlyConnected=0 aRefuses=5 aFails=0 unchecked=1 causes[only-switch-off=19,recorder-in-chain=1]"),
-    ("layer i shard 1", "graphs=12554 same=681 onlyConnected=2635 aRefuses=8853 aFails=0 unchecked=49 causes[dangling-node-meter=45,input-order=2,no-live-output=168,off-output-switch-ends-a-feed=18,output-order=154,output-switch-after-off-source=5,output-switch-feeds-convergence=8,recorder-in-chain=160]", "graphs=59 same=27 onlyConnected=0 aRefuses=14 aFails=0 unchecked=1 causes[only-switch-off=18,recorder-in-chain=1]"),
-    ("layer i shard 2", "graphs=12553 same=678 onlyConnected=2652 aRefuses=8821 aFails=0 unchecked=43 causes[dangling-node-meter=42,input-order=12,no-live-output=173,off-output-switch-ends-a-feed=17,output-order=164,output-switch-after-off-source=9,output-switch-feeds-convergence=9,recorder-in-chain=159]", "graphs=47 same=24 onlyConnected=0 aRefuses=5 aFails=0 unchecked=0 causes[only-switch-off=18,recorder-in-chain=1]"),
-    ("layer i shard 3", "graphs=12553 same=659 onlyConnected=2646 aRefuses=8871 aFails=0 unchecked=54 causes[dangling-node-meter=48,input-order=5,no-live-output=154,off-output-switch-ends-a-feed=18,output-order=153,output-switch-after-off-source=6,output-switch-feeds-convergence=10,recorder-in-chain=160]", "graphs=46 same=24 onlyConnected=0 aRefuses=7 aFails=0 unchecked=1 causes[only-switch-off=15,recorder-in-chain=1]"),
+    ("layer i shard 0", "graphs=12553 same=690 onlyConnected=2648 aRefuses=8852 aFails=0 unchecked=43 causes[dangling-node-meter=41,input-order=2,no-live-output=161,off-output-switch-ends-a-feed=15,output-order=147,output-switch-after-off-source=4,output-switch-feeds-convergence=6,recorder-in-chain=148]", "graphs=44 same=20 onlyConnected=0 aRefuses=5 aFails=0 unchecked=1 causes[only-switch-off=19,recorder-in-chain=1]"),
+    ("layer i shard 1", "graphs=12554 same=681 onlyConnected=2635 aRefuses=8853 aFails=0 unchecked=53 causes[dangling-node-meter=45,input-order=2,no-live-output=168,off-output-switch-ends-a-feed=18,output-order=154,output-switch-after-off-source=5,output-switch-feeds-convergence=8,recorder-in-chain=160]", "graphs=59 same=27 onlyConnected=0 aRefuses=14 aFails=0 unchecked=1 causes[only-switch-off=18,recorder-in-chain=1]"),
+    ("layer i shard 2", "graphs=12553 same=678 onlyConnected=2652 aRefuses=8821 aFails=0 unchecked=45 causes[dangling-node-meter=42,input-order=12,no-live-output=173,off-output-switch-ends-a-feed=17,output-order=164,output-switch-after-off-source=9,output-switch-feeds-convergence=9,recorder-in-chain=159]", "graphs=47 same=24 onlyConnected=0 aRefuses=5 aFails=0 unchecked=0 causes[only-switch-off=18,recorder-in-chain=1]"),
+    ("layer i shard 3", "graphs=12553 same=659 onlyConnected=2646 aRefuses=8871 aFails=0 unchecked=57 causes[dangling-node-meter=48,input-order=5,no-live-output=154,off-output-switch-ends-a-feed=18,output-order=153,output-switch-after-off-source=6,output-switch-feeds-convergence=10,recorder-in-chain=160]", "graphs=46 same=24 onlyConnected=0 aRefuses=7 aFails=0 unchecked=1 causes[only-switch-off=15,recorder-in-chain=1]"),
     ("named sessions", "graphs=3928 same=2910 onlyConnected=572 aRefuses=132 aFails=0 unchecked=0 causes[dangling-node-meter=182,duck-key-order=12,mixer-channels=20,no-live-output=22,tool-connection-matrix=260]", "graphs=404 same=129 onlyConnected=0 aRefuses=3 aFails=0 unchecked=0 causes[duck-key-order=2,muted-tail=66,only-switch-off=230,tool-connection-matrix=70]"),
     ("straight chains shard 0", "graphs=4248 same=309 onlyConnected=2187 aRefuses=1443 aFails=0 unchecked=0 causes[no-live-output=309]", "graphs=28 same=4 onlyConnected=0 aRefuses=18 aFails=0 unchecked=0 causes[only-switch-off=6]"),
     ("straight chains shard 1", "graphs=4239 same=39 onlyConnected=3888 aRefuses=273 aFails=0 unchecked=0 causes[no-live-output=39]", "graphs=3 same=0 onlyConnected=0 aRefuses=1 aFails=0 unchecked=0 causes[only-switch-off=2]"),

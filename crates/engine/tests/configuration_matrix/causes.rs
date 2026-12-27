@@ -250,8 +250,15 @@ fn unkey_ducks(session: &Session) -> Session {
     copy
 }
 
-fn has_a_mixer_or_switch(session: &Session) -> bool {
-    has_role(session, Role::Mixer) || has_role(session, Role::InputSwitch)
+/// Exactly one Mixer or Input Switch in the session: the live edit that turns it
+/// off leaves no convergence at all, the only case A cannot recompile (F7).
+fn has_exactly_one_mixer_or_switch(session: &Session) -> bool {
+    session
+        .nodes
+        .iter()
+        .filter(|node| matches!(role(node.kind), Role::Mixer | Role::InputSwitch))
+        .count()
+        == 1
 }
 
 fn has_a_tool_with_memory(session: &Session) -> bool {
@@ -298,6 +305,45 @@ fn output_switch_after_an_off_source(session: &Session) -> bool {
             && kind(&edge.destination_node).is_some_and(|n| role(n.kind) == Role::OutputSwitch)
             && kind(&edge.source_node).is_some_and(|n| role(n.kind) == Role::Source && !n.enabled)
     })
+}
+
+/// Every Output Switch an enabled connection leads into a Mixer or Input Switch
+/// becomes a Gain at its input width, with its connections leaving from `out`:
+/// the shape both compilers read the same way, so the residue shows whatever the
+/// switch-as-capture-input cause does not account for (a muted or latched path
+/// that still plays).
+fn output_switches_into_a_convergence_become_gains(session: &Session) -> Session {
+    let mut copy = session.clone();
+    let switches: Vec<_> = copy
+        .edges
+        .iter()
+        .filter(|edge| edge.enabled)
+        .filter(|edge| {
+            node_of(session, &edge.source_node).is_some_and(|n| role(n.kind) == Role::OutputSwitch)
+                && node_of(session, &edge.destination_node)
+                    .is_some_and(|n| matches!(role(n.kind), Role::Mixer | Role::InputSwitch))
+        })
+        .map(|edge| edge.source_node.clone())
+        .collect();
+    for node in &mut copy.nodes {
+        if !switches.contains(&node.id) {
+            continue;
+        }
+        let width = node
+            .ports
+            .iter()
+            .find(|port| port.name == "in")
+            .map_or(2, |port| port.channels);
+        node.kind = NodeKind::Gain;
+        node.parameters.clear();
+        node.ports = crate::graph::ports_for(NodeKind::Gain, width);
+    }
+    for edge in &mut copy.edges {
+        if switches.contains(&edge.source_node) {
+            edge.source_port = "out".into();
+        }
+    }
+    copy
 }
 
 fn tools_with_memory_become_gains(session: &Session) -> Session {
@@ -414,8 +460,8 @@ pub const CAUSES: &[Cause] = &[
         right: Right::B,
         why: "A takes an Output Switch that feeds a Mixer for a second capture input of the path 
               (F33/W6, compile_path_entry), so it lists the switch as an input and plays the 
-              branch dropped or doubled; B treats it as the tool it is. B's audio is not 
-              judged against the oracle here (no neutraliser: a switch has two outputs).",
+              branch dropped or doubled; B treats it as the tool it is. The residue is
+              judged with the switch turned into a Gain (it may not excuse a mute or a privacy difference).",
         explains: &[
             Kind::InputIds,
             Kind::InputOrder,
@@ -427,7 +473,7 @@ pub const CAUSES: &[Cause] = &[
             Kind::LiveSamples,
         ],
         applies: output_switch_feeds_a_convergence,
-        neutralize: None,
+        neutralize: Some(output_switches_into_a_convergence_become_gains),
     },
     Cause {
         id: "off-output-switch-ends-a-feed",
@@ -472,10 +518,10 @@ pub const CAUSES: &[Cause] = &[
     Cause {
         id: "only-switch-off",
         right: Right::B,
-        why: "A cannot recompile a session whose only Mixer or Input Switch is off (F7); B can, \
+        why: "A cannot recompile a session whose only Mixer or Input Switch is off (F7; the cause applies only to a session with exactly one); B can, \
               so replace_paths accepts the live edit in B only (GRAPH-05).",
         explains: &[Kind::ReplaceOutcome],
-        applies: has_a_mixer_or_switch,
+        applies: has_exactly_one_mixer_or_switch,
         neutralize: None,
     },
 ];
