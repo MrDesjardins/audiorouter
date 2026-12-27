@@ -1295,6 +1295,39 @@ The WP3 fixture is regenerated with
       because a closed gap now plays (the header comments say which); the
       differential causes added are `unfinished-path-skipped`, `run-width`
       and `inactive-output-switch`.
+    - **Reasons after the merge with WP3, WP5 and the plugin branch
+      (2026-12-27).** WP5's reasons described the old compiler; they now
+      follow the new rules.
+      - **Skipped path.** An unfinished path beside one that plays is the note
+        `skippedPath` (severity `note`), never a refusal. Play, `nativePaths.prepare`
+        and `nativeMultiInputs.prepare` carry it as an optional `notes` array
+        built from `CompiledPathSet::skipped_nodes()`
+        (`refusal_reason::skipped_path_notes`); Setup check shows it as a tip
+        from `diagnose`, and a matrix test requires the two to name the same
+        cards and no note to exist when nothing is left out. A path whose input
+        is off is left out silently (no note).
+      - **All paths unfinished.** Mic to Gain plus an Output card nothing
+        reaches now gives `unfinishedPath` naming the end card ("Gain"), in
+        the engine and in control (Play and Setup check); before, only the
+        generic text appeared.
+      - **F42** has its own code `dryBesidePlugin` (Mixer first, then the
+        plugin cards; contract, UI, three catalogs, API reference, MCP
+        recipe 8). The `latencyTooLong` test now compiles without F42.
+      - **`inputOff`** is no longer given by Play or Setup check (a bypassed
+        or off input plays silence); only `nativeMultiInputs.prepare`, whose
+        caller lists the sources, still gives it.
+      - **`tooManyTools`** reports the true count (18, not 17). Plural verbs
+        in the engine text, en, fr and zh-Hans (plural catalog keys).
+      - **No generic text left for any matrix session:** the agreement tests
+        fail on any refusal without a specific reason (the `FALLBACK_ONLY`
+        list is gone).
+      - **Previews.** An unsaved preview (`candidate`) is only possible on the
+        endpoint worker, which `choose_native_worker` gives a straight chain
+        of one width with no off or bypassed Mixer or Input Switch. The two
+        differences found against the connected compiler (stereo through a
+        mono tool mid-chain, quirk W4: an off Input Switch) are exactly the
+        shapes that rule sends to the multi-path worker, so a preview sounds
+        like the saved route; no code change was needed.
 - **4d. Runtime parity:** state carried over a live replacement, mutes for one
   microphone feeding several places, no allocation, processor load on
   11 to 12 node sessions.
