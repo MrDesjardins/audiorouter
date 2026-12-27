@@ -90,6 +90,8 @@ mod native_workers;
 mod network;
 mod network_paths;
 mod persistence;
+#[allow(dead_code)] // wired in the next commit
+mod pipeline_watch;
 mod plugin_depth;
 mod plugins;
 #[cfg(test)]
