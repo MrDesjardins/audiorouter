@@ -210,6 +210,7 @@ impl RealtimePluginProcessor for SidechainRuntimeBridge {
             return;
         };
         self.stage.process(identity, main, key);
+        self.owner.wake();
     }
 
     fn health(&self) -> PluginWorkerHealth {

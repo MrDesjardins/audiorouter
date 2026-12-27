@@ -2633,7 +2633,11 @@ fn runtime_bridge_counts_the_plugin_reported_latency() {
     .expect("spawn latency fixture");
     let bridge = audiorouter_plugin_host::PluginRuntimeBridge::start(worker, 1, 128, 4)
         .expect("start bridge");
-    assert_eq!(bridge.latency_samples(), 64);
+    // The plugin's own 64 samples plus the pipeline's constant one quantum,
+    // from before the first block (the depth no longer grows with misses).
+    assert_eq!(bridge.reported_latency_samples(), 64);
+    assert_eq!(bridge.latency_samples(), 64 + 128);
+    assert_eq!(bridge.alignment_latency_samples(), 64 + 128);
 }
 
 #[cfg(feature = "test-fixtures")]
