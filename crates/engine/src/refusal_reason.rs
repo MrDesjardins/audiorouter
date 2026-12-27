@@ -61,8 +61,8 @@ pub enum RefusalCode {
     PluginNotReady,
     /// Every input that feeds the route is off or bypassed.
     InputOff,
-    /// An input card has no device or application chosen.
-    InputNotChosen,
+    /// A card has no device or application chosen.
+    DeviceNotChosen,
     /// A source kind that cannot be used in a route yet.
     UnusableSource,
     /// Audio would loop from an output back into an input.
@@ -88,7 +88,7 @@ impl RefusalCode {
         RefusalCode::PluginNotChosen,
         RefusalCode::PluginNotReady,
         RefusalCode::InputOff,
-        RefusalCode::InputNotChosen,
+        RefusalCode::DeviceNotChosen,
         RefusalCode::UnusableSource,
         RefusalCode::FeedbackLoop,
         RefusalCode::UnsupportedRoute,
@@ -111,7 +111,7 @@ impl RefusalCode {
             RefusalCode::PluginNotChosen => "pluginNotChosen",
             RefusalCode::PluginNotReady => "pluginNotReady",
             RefusalCode::InputOff => "inputOff",
-            RefusalCode::InputNotChosen => "inputNotChosen",
+            RefusalCode::DeviceNotChosen => "deviceNotChosen",
             RefusalCode::UnusableSource => "unusableSource",
             RefusalCode::FeedbackLoop => "feedbackLoop",
             RefusalCode::UnsupportedRoute => "unsupportedRoute",
@@ -135,7 +135,7 @@ impl RefusalCode {
             | RefusalCode::PluginNotChosen
             | RefusalCode::PluginNotReady
             | RefusalCode::InputOff
-            | RefusalCode::InputNotChosen
+            | RefusalCode::DeviceNotChosen
             | RefusalCode::UnusableSource
             | RefusalCode::FeedbackLoop
             | RefusalCode::UnsupportedRoute => RefusalSeverity::Refusal,
@@ -152,7 +152,7 @@ pub enum RefusalSeverity {
 }
 
 /// One reason, with everything a client needs to explain it and mark the cards.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RefusalReason {
     pub code: RefusalCode,
     /// The cards at fault, to mark. Never empty except for session-wide codes.
@@ -246,6 +246,20 @@ pub struct RefusalFacts<'a> {
     pub inactive_plugins: Option<&'a HashSet<EntityId>>,
     /// Decoded audio by media ID (FIR impulse responses).
     pub audio_media: Option<&'a HashMap<String, Arc<crate::DecodedAudio>>>,
+}
+
+const PLUGIN_NOT_CHOSEN_FIX: &str =
+    "Open its Properties and choose a plugin, or turn the card off.";
+
+/// A plugin card that has no plugin chosen, for callers that find it before
+/// the compiler runs (the control plane prepares plugins first).
+pub fn plugin_not_chosen(node: &Node) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::PluginNotChosen,
+        vec![node.id.clone()],
+        format!("{} has no plugin chosen.", quoted(node)),
+        PLUGIN_NOT_CHOSEN_FIX.to_owned(),
+    )
 }
 
 fn quoted(node: &Node) -> String {
@@ -387,7 +401,7 @@ pub fn diagnose(
     let Ok(components) = crate::prepare_native_path_components(session) else {
         return found;
     };
-    output_reasons(session, &components, &mut found);
+    output_reasons(session, &components, target, &mut found);
     if target == RefusalTarget::NativePaths {
         limit_reasons(&components, &mut found);
         plugin_reasons(session, &components, facts, &mut found);
@@ -435,7 +449,12 @@ fn channel_reasons(session: &Session, found: &mut Vec<RefusalReason>) {
 }
 
 /// Live inputs with nothing to play into.
-fn output_reasons(session: &Session, components: &[Session], found: &mut Vec<RefusalReason>) {
+fn output_reasons(
+    session: &Session,
+    components: &[Session],
+    target: RefusalTarget,
+    found: &mut Vec<RefusalReason>,
+) {
     let has_receiver = |component: &Session| {
         component
             .nodes
@@ -488,7 +507,7 @@ fn output_reasons(session: &Session, components: &[Session], found: &mut Vec<Ref
         ));
         return;
     }
-    if unfinished.len() < components.len() {
+    if target == RefusalTarget::NativePaths && unfinished.len() < components.len() {
         for component in unfinished.into_iter().filter(|c| live_sources(c)) {
             let ends = ends(component);
             found.push(RefusalReason::new(
@@ -659,7 +678,7 @@ fn plugin_reasons(
             (Some(false) | None, false) => (
                 RefusalCode::PluginNotChosen,
                 format!("{} has no plugin chosen.", quoted(node)),
-                "Open its Properties and choose a plugin, or turn the card off.".to_owned(),
+                PLUGIN_NOT_CHOSEN_FIX.to_owned(),
             ),
         };
         found.push(RefusalReason::new(
