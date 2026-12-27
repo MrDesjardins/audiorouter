@@ -17,7 +17,7 @@ use crate::judge::{judge, matching_entries, Judgement};
 use NodeKind::{Delay, Gain, Mixer, PhysicalInput as Mic, PhysicalOutput as Out};
 
 /// `count` inputs into one Mixer, then one output.
-fn mixer_inputs(count: usize) -> Session {
+pub fn mixer_inputs(count: usize) -> Session {
     let mut nodes = vec![node("m", Mixer, 2), node("o", Out, 2)];
     nodes.extend((0..count).map(|i| node(&format!("s{i}"), Mic, 2)));
     let mut session = new_session(nodes);
@@ -30,7 +30,7 @@ fn mixer_inputs(count: usize) -> Session {
 }
 
 /// One input to `count` outputs.
-fn outputs(count: usize) -> Session {
+pub fn outputs(count: usize) -> Session {
     let mut nodes = vec![node("s", Mic, 2)];
     nodes.extend((0..count).map(|i| node(&format!("o{i}"), Out, 2)));
     let mut session = new_session(nodes);
@@ -41,7 +41,7 @@ fn outputs(count: usize) -> Session {
 }
 
 /// `count` separate input to output routes.
-fn separate_routes(count: usize) -> Session {
+pub fn separate_routes(count: usize) -> Session {
     let mut nodes = Vec::new();
     for i in 0..count {
         nodes.push(node(&format!("s{i}"), Mic, 2));
@@ -55,7 +55,7 @@ fn separate_routes(count: usize) -> Session {
 }
 
 /// An input, `count` Gains, a Mixer (with a second input) and an output.
-fn chain_before_mixer(count: usize) -> Session {
+pub fn chain_before_mixer(count: usize) -> Session {
     let mut nodes = vec![
         node("s", Mic, 2),
         node("p", Mic, 2),

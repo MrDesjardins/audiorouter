@@ -46,6 +46,7 @@ mod audio_file_source;
 mod connected_mixers;
 mod feed_delay;
 mod latency_compensation;
+pub mod refusal_reason;
 pub use alignment::{
     alignment_latency_samples, AlignmentFacts, AlignmentRule, DEFAULT_ALIGNMENT_RULE,
 };
