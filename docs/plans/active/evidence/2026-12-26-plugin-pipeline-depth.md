@@ -272,14 +272,120 @@ audiorouter-control --lib plugin` (48 pass), `cargo fmt --all -- --check` and
   `exchange`. Not exercised live.
 - The stop/pause/live-replacement behaviour in the app was read from the code
   (`windows-audio` `stop()`, `set_pumping`, Hold-to-compare reuse), not run.
-- The side-chain with 480-frame packets (73% silent) is not fixed (engine).
+- (Superseded: the side-chain is fixed, see "Follow-up" below.)
 - Timings ran while other builds shared the PC; ranges are given where runs
   differed. The wake's callback outliers need a quiet-machine confirmation.
-- `control` does not yet pass `PipelineDepth::Fixed`; telemetry, UI and MCP
+- (Superseded: control passes `Fixed` now, see "Follow-up".) `control` did not pass `PipelineDepth::Fixed`; telemetry, UI and MCP
   read the same trait methods and were not run against the change.
 - The step-down skips quanta once per step (a click); not listened to.
-- `worker_process::supervised_bus_worker_loop_keeps_repeated_quanta_bounded`
-  (side-chain bus loop, not the bridge) takes about 250 s in every run. Run
-  alone on the code before this branch it also took 256 s and **failed**; on
-  this branch it passes. Not investigated; it uses the bus loop whose owner
-  thread now gets the same wake.
+- (Superseded: the slow bus-loop test is explained and fixed, see "Follow-up".)
+
+## Follow-up (2026-12-27): control passes the depth, side-chain, wake, slow test
+
+Commits on `fix/cfgrev-plugin-delay`: `c8209aaf4` (control), `375f43bb8`
+(side-chain), `076d759f3` (slow test), `3ed07d438` (wake and rank), then the
+dry-beside-plugin helper test.
+
+### Control passes the depth (`c8209aaf4`)
+
+Every bridge (single, chain, instrument, side-chain) now starts with
+`PipelineDepth::Fixed(n)`, `n = ceil(packet / 128)` clamped to 1..=12, and
+`n + 4` slots (at most 16). The packet is what the worker really receives per
+pass, stored per session when the worker is prepared and cleared at detach, so
+an edit, Hold-to-compare, reload or restart finds the same figure:
+
+| Route | Packet used |
+| --- | --- |
+| Endpoint worker (plain capture to output) | capture `default_period_100ns` at 48 kHz (480 for 10 ms: depth 4) |
+| Paths worker, device inputs | the largest endpoint period over its inputs |
+| Paths worker, application capture | 480 (assumed, not measured) |
+| Paths worker, generated source | 128 |
+| Paths worker, network receive | 256 (assumed) |
+| Cable route (render source) | the bridge hello's `frames_per_quantum` |
+| Unknown (editor-only worker, direct attach, tests) | 480, depth 4 |
+
+Tests: `plugin_depth` unit tests, `the_prepared_route_records_the_packet_its_devices_hand_over`
+(both worker kinds through `nativePaths.prepare`), `every_start_of_a_route_asks_for_the_packet_it_was_prepared_with`,
+`a_live_bridge_with_another_depth_is_not_reused`. Risk: a depth of 12 with many
+plugins in series can reach the alignment cap (250 ms); typical depth 4 is far under.
+
+### Side-chain stage (`375f43bb8`)
+
+`SidechainStage` now numbers its calls and plays the result of call `c - depth`
+(same rule as the bridge), `depth` 1..=12; the bridge reports the latency figure
+as reported + `depth * 128`. On 480-frame bursts (4, 4, 4, 3 quanta per pass),
+10 ms apart:
+
+| | silent quanta |
+| --- | --- |
+| Before (depth 1), engine simulation and real fixture worker | 73% (165 of 225) |
+| After (depth 4), both | 0% (0 of 225), constant delay |
+
+A late pass costs exactly its own quanta; a lost result costs one; a failed
+plugin stays silent; nothing old plays after reset or a pause; a result of the
+wrong generation or identity is never played. The unchanged-audio privacy watch
+runs in the worker on the same quantum's input and output, so the depth does
+not touch it. Mutations (each caught): wrong depth, no idle gap, older result
+played, newer result dropped, any generation accepted, wrong identity played.
+One equivalent survivor (reset keeping the floor; reset also clears history).
+
+### Wake (`3ed07d438`)
+
+The audio thread can be preempted by the thread it wakes (release build, Pro
+Audio caller, 1 ms timer, ~30,000 calls per variant, other activity on the PC
+not controlled):
+
+| Variant | calls over 100 us, quiet | calls over 100 us, one spinner per core |
+| --- | --- | --- |
+| No wake | 0 | 1 (a 2.0 ms gap) |
+| Wake, bridge at audio rank | 0 | about 8 (0.15 to 2.0 ms) |
+| Wake, bridge below audio (MMCSS low) | 0 | 3 to 4 (up to 2.0 ms) |
+| Product rule (wake only at depth 1, below rank) | 0 | 0 in 6,000 calls (small sample) |
+
+Lowering the rank helps but does not remove it. So the wake stays only at depth
+1 (a result is due in 2.7 ms), and is dropped for depth 2 and more (results due
+in 5 ms or more, against a poll of 1 ms). Depth 2 and more rely on the 1 ms
+timer the audio service thread sets while a route plays. Caveat: a 2 ms outlier
+also appeared without the wake, so not every long call is the wake's doing.
+
+### Slow test (`076d759f3`)
+
+`supervised_bus_worker_loop_keeps_repeated_quanta_bounded` took about 250 s: 16,384
+serial round trips, each waiting with `sleep(1 ms)`, which at the default timer
+is a whole 15.6 ms tick. The test now wakes the loop itself and spins; same
+quanta, same 100 ms bound: 1.6 s.
+
+### Dry copy beside a plugin (F42 follow-up)
+
+`crates/engine/tests/dry_beside_plugin.rs` plays a stand-in plugin with a fixed
+delay (1, 2, 4 and 8 quanta) beside the dry copy:
+
+- Two Mixers (shipped compiler): dry copy and plugin copy are in step; an
+  independent mic stays undelayed (`SharedSource` rule). Passes today.
+- One Mixer through the connected compiler: in step. Passes today.
+- One Mixer through the shipped compiler: **refused** (`UnsupportedPath`).
+  The test is `#[ignore]`d.
+
+**Which check to remove.** The refusal is not about plugins. In
+`compile_native_paths_choosing` a component with one Mixer goes to
+`compile_path_graph` and `compile_mixer_entry`, which returns
+`UnsupportedTopology` when the node that produces an input has already been
+used by another input of that Mixer (`participants.insert(source.id)` at the
+"An off or bypassed source keeps its input" step: the same source reached by two
+feeds). The smallest change is not to delete that check but to make
+`shipped_compiler_is_connected` also return true when two enabled feeds of a
+one-Mixer component trace back to one source. Tried locally (temporarily forcing
+the connected compiler for every component): the ignored test passes for
+depths 1, 2, 4 and 8, nothing else blocks it; `lib.rs` was restored. WP4c must
+then re-check its gap list (F2, F3, F4) and the configuration-matrix oracle.
+
+
+### Still not checked after the follow-up
+
+- No real device, plugin or app launch. Application-capture (480) and network
+  (256) packets are assumptions modelled in tests; the cable packet comes from
+  the hello but was not run against the driver.
+- The endpoint period is taken as the packet the capture hands over; the
+  polling fallback hands over smaller packets, so the depth is then higher than
+  needed (a little more delay, never a silent quantum).
+- Wake measurements were taken with other builds and activity on the PC.
