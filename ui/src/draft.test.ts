@@ -6,19 +6,13 @@ import {
   appendApplicationCaptureNode,
   appendApplicationCapturePathNode,
   applicationCaptureChoices,
-  applicationOnlyRouteSource,
   independentPaths,
-  generatedOnlyRoute,
-  needsNativePaths,
-  unboundDeviceNodes,
   isParameterOnlyChange,
   pluginCatalog,
   STANDARD_PLUGIN_FOLDERS,
   mixerInputs,
-  mixerRouteSources,
   pruneInactiveUpstream,
   mixerInputVolumeKey,
-  mixedApplicationRouteOtherSources,
   rebindApplicationCaptureNode,
   appendDraftConnection,
   appendEndpointLoopbackNode,
@@ -193,7 +187,6 @@ describe("source-less playback branches", () => {
     expect(pruned.nodes.some((node) => node.id === gate.id || node.id === eq.id)).toBe(false);
     expect(unfedRouteNodes(session).map((node) => node.id)).toContain(gate.id);
     expect(independentPaths(session)).toHaveLength(1);
-    expect(unboundDeviceNodes(session).map((node) => node.id)).toContain("mic");
     expect(JSON.stringify(session)).toBe(before);
   });
 });
@@ -603,34 +596,6 @@ describe("application capture identity", () => {
     expect(applicationCaptureChoices([voice, media, root])).toEqual({ withAudio: [root], other: [] });
   });
 
-  it("identifies a route whose only enabled source is one bound application", () => {
-    const withApp = appendApplicationCaptureNode(
-      {
-        ...demoSession,
-        nodes: demoSession.nodes.filter((node) => !["physicalInput", "testSignal", "audioFile"].includes(node.kind)),
-      },
-      app(7, "Discord.exe", "C:\\Discord\\app-1\\Discord.exe", "1"),
-    );
-    expect(applicationOnlyRouteSource(withApp)?.kind).toBe("applicationCapture");
-    expect(applicationOnlyRouteSource(demoSession)).toBeNull();
-    const withMic = {
-      ...withApp,
-      nodes: [
-        ...withApp.nodes,
-        { ...withApp.nodes.at(-1)!, id: "mic", kind: "physicalInput" as const, parameters: {} },
-      ],
-    };
-    expect(applicationOnlyRouteSource(withMic)).toBeNull();
-    const disabledMic = {
-      ...withMic,
-      nodes: withMic.nodes.map((node) => (node.id === "mic" ? { ...node, enabled: false } : node)),
-    };
-    expect(applicationOnlyRouteSource(disabledMic)?.kind).toBe("applicationCapture");
-    const appId = withApp.nodes.at(-1)!.id;
-    expect(mixedApplicationRouteOtherSources(withMic, appId).map((node) => node.id)).toEqual(["mic"]);
-    expect(mixedApplicationRouteOtherSources(disabledMic, appId)).toEqual([]);
-  });
-
   it("rebinds a node in place, keeping its id, connections, and custom settings", () => {
     const withNode = appendApplicationCaptureNode(
       demoSession,
@@ -814,79 +779,6 @@ describe("per-source volume", () => {
   });
 });
 
-describe("Mixer route sources", () => {
-  const app = (processId: number): ApplicationInfo => ({
-    processId,
-    executable: "Discord.exe",
-    executablePath: "C:\\Discord\\app-1\\Discord.exe",
-    creationTime100ns: "1",
-    audioActivity: "active",
-    captureCapability: "notObserved",
-    audioSessionCount: 1,
-    activeAudioSessionCount: 1,
-    captureSessionCount: 0,
-    renderSessionCount: 1,
-    audioDisplayNames: [],
-    audioEndpoints: [],
-  });
-  const route = (): Session => {
-    let next = appendLibraryNode(
-      { ...demoSession, nodes: demoSession.nodes.filter((node) => node.kind !== "gain"), edges: [] },
-      "mixer",
-    );
-    next = appendLibraryNode(next, "testSignal");
-    next = appendApplicationCaptureNode(next, app(7));
-    next = appendLibraryNode(next, "volume");
-    const id = (kind: string) => next.nodes.find((node) => node.kind === kind)!.id;
-    next = appendDraftConnection(next, id("applicationCapture"), "out", id("volume"), "in");
-    next = appendDraftConnection(next, id("volume"), "out", id("mixer"), "in");
-    next = appendDraftConnection(next, "mic", "out", id("mixer"), "in");
-    next = appendDraftConnection(next, id("testSignal"), "out", id("mixer"), "in");
-    return next;
-  };
-
-  it("walks processor chains to the real sources in Mixer connection order", () => {
-    expect(mixerRouteSources(route())?.map((node) => node.kind)).toEqual([
-      "applicationCapture",
-      "physicalInput",
-      "testSignal",
-    ]);
-  });
-
-  it("prunes disabled sources that nothing feeds, like the engine", () => {
-    const session = route();
-    const withoutTone = {
-      ...session,
-      nodes: session.nodes.map((node) => (node.kind === "testSignal" ? { ...node, enabled: false } : node)),
-    };
-    expect(mixerRouteSources(withoutTone)?.map((node) => node.kind)).toEqual(["applicationCapture", "physicalInput"]);
-    expect(pruneInactiveUpstream(withoutTone).edges.some((edge) => edge.sourceNode.startsWith("testSignal"))).toBe(
-      false,
-    );
-    expect(pruneInactiveUpstream(session).nodes.some((node) => node.id === "headphones")).toBe(false);
-  });
-
-  it("returns null without exactly one enabled Mixer", () => {
-    expect(mixerRouteSources(demoSession)).toBeNull();
-  });
-
-  // Issue #123: microphone → Mixer, Firefox → Duck → Mixer. The walk stopped
-  // at Duck, so Play saw no application source and refused the route.
-  it("walks through a Duck to the application it ducks", () => {
-    let next = appendLibraryNode(
-      { ...demoSession, nodes: demoSession.nodes.filter((node) => node.kind !== "gain"), edges: [] },
-      "mixer",
-    );
-    next = appendApplicationCaptureNode(next, app(9));
-    next = appendLibraryNode(next, "duck");
-    const id = (kind: string) => next.nodes.find((node) => node.kind === kind)!.id;
-    next = appendDraftConnection(next, "mic", "out", id("mixer"), "in");
-    next = appendDraftConnection(next, id("applicationCapture"), "out", id("duck"), "in");
-    next = appendDraftConnection(next, id("duck"), "out", id("mixer"), "in");
-    expect(mixerRouteSources(next)?.map((node) => node.kind)).toEqual(["physicalInput", "applicationCapture"]);
-  });
-});
-
 describe("isParameterOnlyChange", () => {
   it("ignores parameter key order, so a playing route is not saved again and again", () => {
     const draft = appendLibraryNode(demoSession, "spectralGate");
@@ -951,7 +843,6 @@ describe("Input Switch routes", () => {
     next = appendDraftConnection(next, appId, "out", switchId, "a");
     next = appendDraftConnection(next, "mic", "out", switchId, "b");
     expect(next.nodes.find((node) => node.id === switchId)!.parameters).toEqual({ selected: "a", fade: "normal" });
-    expect(mixerRouteSources(next)?.map((node) => node.kind)).toEqual(["applicationCapture", "physicalInput"]);
     expect(() => appendDraftConnection(next, "mic", "out", switchId, "a")).toThrow(/already has a connection/);
   });
 });
@@ -1148,58 +1039,6 @@ describe("independent paths", () => {
       ["mic", "voice", "cable-a"],
       ["cable-b", "eq", "scarlett"],
     ]);
-    expect(needsNativePaths(twoPaths)).toBe(true);
-  });
-
-  it("uses the multi-path worker for one path with two outputs but not for a plain chain", () => {
-    const single: Session = { ...twoPaths, nodes: twoPaths.nodes.slice(0, 3), edges: twoPaths.edges.slice(0, 2) };
-    expect(needsNativePaths(single)).toBe(false);
-    const monitored: Session = {
-      ...single,
-      nodes: [...single.nodes, node("monitor", "physicalOutput")],
-      edges: [...single.edges, edge("e5", "voice", "monitor")],
-    };
-    expect(needsNativePaths(monitored)).toBe(true);
-  });
-
-  it("plays an Audio File or Soundboard that shares a Mixer on the multi-path worker", () => {
-    const route = (source: Session["nodes"][number]["kind"], other: Session["nodes"][number]["kind"]): Session => ({
-      ...twoPaths,
-      nodes: [node("a", source), node("b", other), node("mix", "mixer"), node("out", "physicalOutput")],
-      edges: [edge("e1", "a", "mix"), edge("e2", "b", "mix"), edge("e3", "mix", "out")],
-    });
-    for (const source of ["audioFile", "soundboard"] as const) {
-      for (const other of ["physicalInput", "testSignal", "audioFile", "soundboard"] as const) {
-        expect(needsNativePaths(route(source, other)), source + " + " + other).toBe(true);
-      }
-    }
-    // The single-endpoint chain still handles a microphone with a Test Signal.
-    expect(needsNativePaths(route("physicalInput", "testSignal"))).toBe(false);
-  });
-
-  it("uses the multi-path worker when a connection changes the channel width", () => {
-    const withPorts = (id: string, kind: Session["nodes"][number]["kind"], input?: 1 | 2, output?: 1 | 2) => ({
-      ...node(id, kind),
-      ports: [
-        ...(input ? [{ name: "in", direction: "input" as const, channels: input }] : []),
-        ...(output ? [{ name: "out", direction: "output" as const, channels: output }] : []),
-      ],
-    });
-    const route = (mic: 1 | 2, plugin: 1 | 2, out: 1 | 2): Session => ({
-      ...demoSession,
-      nodes: [
-        withPorts("mic", "physicalInput", undefined, mic),
-        withPorts("fx", "plugin", plugin, plugin),
-        withPorts("headphones", "physicalOutput", out),
-      ],
-      edges: [edge("e1", "mic", "fx"), edge("e2", "fx", "headphones")],
-    });
-    // The owner's UADx route: mono microphone, mono plugin, stereo headphones.
-    expect(needsNativePaths(route(1, 1, 2))).toBe(true);
-    // Default stereo devices around a mono plugin block.
-    expect(needsNativePaths(route(2, 1, 2))).toBe(true);
-    expect(needsNativePaths(route(2, 2, 2))).toBe(false);
-    expect(needsNativePaths(route(1, 1, 1))).toBe(false);
   });
 
   it("reuses a fed Mixer when routing its source branch to an already occupied output", () => {
@@ -1242,67 +1081,5 @@ describe("independent paths", () => {
       ],
     };
     expect(routeFedMixerToOccupiedOutput(session, "eq-output", "mixer", "out")).toBeNull();
-  });
-
-  it("recognizes generated-only routes that need no input device", () => {
-    const tone: Session = {
-      ...twoPaths,
-      nodes: [node("tone", "testSignal"), node("voice", "gain"), node("cable-a", "physicalOutput")],
-      edges: [edge("e1", "tone", "voice"), edge("e2", "voice", "cable-a")],
-    };
-    expect(generatedOnlyRoute(tone)).toBe(true);
-    const file: Session = { ...tone, nodes: [node("tone", "audioFile"), ...tone.nodes.slice(1)] };
-    expect(generatedOnlyRoute(file)).toBe(true);
-    const withMic: Session = {
-      ...tone,
-      nodes: [...tone.nodes, node("mic", "physicalInput"), node("mix", "mixer")],
-      edges: [
-        edge("e1", "tone", "mix"),
-        edge("e3", "mic", "mix"),
-        edge("e4", "mix", "voice"),
-        edge("e2", "voice", "cable-a"),
-      ],
-    };
-    expect(generatedOnlyRoute(withMic)).toBe(false);
-    const noOutput: Session = { ...tone, nodes: tone.nodes.slice(0, 2), edges: tone.edges.slice(0, 1) };
-    expect(generatedOnlyRoute(noOutput)).toBe(false);
-  });
-
-  it("uses the multi-path worker for a route with a connected Recorder branch", () => {
-    const single: Session = { ...twoPaths, nodes: twoPaths.nodes.slice(0, 3), edges: twoPaths.edges.slice(0, 2) };
-    const recorded: Session = {
-      ...single,
-      nodes: [...single.nodes, node("take", "recorder")],
-      edges: [...single.edges, edge("e6", "voice", "take")],
-    };
-    expect(needsNativePaths(recorded)).toBe(true);
-    const unconnected: Session = { ...single, nodes: [...single.nodes, node("take", "recorder")] };
-    expect(needsNativePaths(unconnected)).toBe(false);
-  });
-
-  it("uses the multi-path worker for a route through an Output Switch", () => {
-    const single: Session = { ...twoPaths, nodes: twoPaths.nodes.slice(0, 3), edges: twoPaths.edges.slice(0, 2) };
-    expect(needsNativePaths(single)).toBe(false);
-    const switched: Session = {
-      ...single,
-      nodes: [...single.nodes, node("switch", "outputSwitch")],
-      edges: [...single.edges, edge("e7", "voice", "switch")],
-    };
-    expect(needsNativePaths(switched)).toBe(true);
-  });
-
-  it("lists device nodes that still need a saved endpoint", () => {
-    const bound: Session = {
-      ...twoPaths,
-      nodes: twoPaths.nodes.map((item) =>
-        item.id === "scarlett"
-          ? item
-          : {
-              ...item,
-              parameters: item.kind.startsWith("physical") ? { endpointId: `${item.id}-endpoint` } : item.parameters,
-            },
-      ),
-    };
-    expect(unboundDeviceNodes(bound).map((item) => item.id)).toEqual(["scarlett"]);
   });
 });

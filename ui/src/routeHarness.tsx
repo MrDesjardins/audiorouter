@@ -562,6 +562,45 @@ const previewBackend: UiBackend = {
     sequence += 1;
     return { sessionId, captureEndpointId, renderEndpointId, state: "configured-stopped" };
   },
+  // The backend picks the worker and refuses a device node with no device; the
+  // fixture answers like the one-microphone, one-output worker.
+  async prepareNativePaths(sessionId, candidate) {
+    if (!deviceAccess)
+      throw new AudioRouterRpcError({
+        code: -32001,
+        message: "permission denied: DeviceAdministration",
+        data: {
+          code: "permissionDenied",
+          fieldPath: null,
+          resourceIds: [],
+          retryable: false,
+          remediation: "request the required permission scope for the target operation",
+          permissionScope: "deviceAdministration",
+        },
+      });
+    const target = candidate ?? committed;
+    const unbound = target.nodes.find(
+      (node) =>
+        node.enabled &&
+        (node.kind === "physicalInput" || node.kind === "physicalOutput") &&
+        typeof node.parameters.endpointId !== "string",
+    );
+    if (unbound)
+      throw new AudioRouterRpcError({
+        code: -32000,
+        message: `choose the device for ${unbound.name} in its Properties`,
+        data: {
+          code: "nodeNotReady",
+          fieldPath: null,
+          resourceIds: [unbound.id],
+          retryable: false,
+          remediation: "choose the device",
+        },
+      });
+    prepared = true;
+    sequence += 1;
+    return { sessionId, state: "configured-stopped", worker: "endpoint", prepared: true };
+  },
   async startSession(sessionId, _idempotencyKey, candidate) {
     lifecycleCalls.push("start");
     if (injected.__routeFixtureLifecycleDelayMs)
