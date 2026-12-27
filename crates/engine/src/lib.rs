@@ -3262,6 +3262,8 @@ pub struct CompiledMixerFanoutGraph {
     /// muted is cleared, so a tool's tail ends with its last live source.
     /// Computed when the mutes are bound; read without allocating.
     chain_fed_by: Vec<Vec<usize>>,
+    /// As `chain_fed_by`, with side-chain keys: what the delay lines watch.
+    line_fed_by: Vec<Vec<usize>>,
     /// How many quanta this graph has prepared its shared chains in, so a feed
     /// delay line can tell that it missed one.
     quantum_sequence: AtomicU64,
@@ -4116,6 +4118,20 @@ impl CompiledMixerFanoutGraph {
     /// that reads the mixed output (or nothing) has no known feeds and is
     /// never cleared.
     fn compute_chain_feeds(&self) -> Vec<Vec<usize>> {
+        self.compute_feeds(false)
+    }
+
+    /// The inputs whose sound can be in what each chain plays, **side-chain keys
+    /// included** (a keyed plugin's output carries the key's sound). Only the
+    /// delay lines use it: a muted key must empty them. It is kept apart from
+    /// [`Self::compute_chain_feeds`], which decides what a mute silences, because
+    /// a muted key does not silence the chain it keys (the plugin still plays its
+    /// own input). A Duck's key is not here: it carries a level, not sound.
+    fn compute_line_feeds(&self) -> Vec<Vec<usize>> {
+        self.compute_feeds(true)
+    }
+
+    fn compute_feeds(&self, with_keys: bool) -> Vec<Vec<usize>> {
         let mut feeds: Vec<Vec<usize>> = Vec::with_capacity(self.output_chains.len());
         for chain in &self.output_chains {
             let mut inputs = Vec::new();
@@ -4135,6 +4151,11 @@ impl CompiledMixerFanoutGraph {
                     }
                 }
                 None => add(chain.source, &feeds),
+            }
+            if with_keys {
+                if let Some(key) = chain.sidechain.as_ref().and_then(|key| key.source) {
+                    add(key, &feeds);
+                }
             }
             inputs.sort_unstable();
             inputs.dedup();
@@ -4162,7 +4183,7 @@ impl CompiledMixerFanoutGraph {
                     per_feed.push(match source {
                         OutputBranchSource::Input(index) => vec![*index],
                         OutputBranchSource::Chain(other) => {
-                            self.chain_fed_by.get(*other).cloned().unwrap_or_default()
+                            self.line_fed_by.get(*other).cloned().unwrap_or_default()
                         }
                         OutputBranchSource::Mixed => Vec::new(),
                     });
@@ -4188,6 +4209,7 @@ impl CompiledMixerFanoutGraph {
         self.input_mutes = mutes.to_vec();
         self.input_stamps = stamps.to_vec();
         self.chain_fed_by = self.compute_chain_feeds();
+        self.line_fed_by = self.compute_line_feeds();
         self.bind_feed_delays();
         for (index, flag) in mutes.iter().enumerate() {
             let Some(node_id) = self.input_node_ids.get(index) else {
@@ -8284,6 +8306,7 @@ fn compile_path_graph(
         input_mutes: Vec::new(),
         input_stamps: Vec::new(),
         chain_fed_by: Vec::new(),
+        line_fed_by: Vec::new(),
         quantum_sequence: AtomicU64::new(0),
         output_meters: (0..output_node_ids.len())
             .map(|_| BlockMeter::default())

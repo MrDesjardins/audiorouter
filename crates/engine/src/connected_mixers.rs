@@ -81,6 +81,7 @@ pub(super) fn compile(
         input_mutes: Vec::new(),
         input_stamps: Vec::new(),
         chain_fed_by: Vec::new(),
+        line_fed_by: Vec::new(),
         quantum_sequence: AtomicU64::new(0),
     };
     let mut prepared = HashMap::<EntityId, OutputBranchSource>::new();

@@ -270,3 +270,66 @@ fn an_input_switch_moved_by_a_replacement_lets_no_recorded_sound_return() {
         .insert("selected".into(), serde_json::json!("b"));
     assert_no_recorded_sound_returns("Input Switch moved to b and back", &normal, &silenced);
 }
+
+/// A muted side-chain key must empty the delay lines the keyed plugin's output
+/// reaches: the stand-in plugin mixes a quarter of its key into its output, so
+/// the line of that feed holds sound that came from the key.
+#[test]
+fn a_muted_side_chain_key_empties_the_lines_it_reaches() {
+    use crate::graph::{connect, new_session, node};
+    use audiorouter_domain::{Port, PortDirection};
+    let mut session = new_session(vec![
+        node("s", Mic, 2),
+        node("k", Mic, 2),
+        node("keyed", NodeKind::Plugin, 2),
+        node("t", Limiter, 2),
+        node("m", Mixer, 2),
+        node("o", NodeKind::PhysicalOutput, 2),
+    ]);
+    find_mut(&mut session, "keyed").ports.push(Port {
+        name: "sidechain".into(),
+        direction: PortDirection::Input,
+        channels: 2,
+    });
+    connect(&mut session, "s", "keyed");
+    connect(&mut session, "k", "keyed.sidechain");
+    connect(&mut session, "keyed", "m");
+    connect(&mut session, "s", "t");
+    connect(&mut session, "t", "m");
+    connect(&mut session, "m", "o");
+    // Only the key makes sound; the microphone `s` is silent.
+    let columns = crate::oracle::columns(&session);
+    let mut drive = noise_drive(&session);
+    drive.values = columns
+        .iter()
+        .map(|column| {
+            if column.node.as_str() == "k" {
+                0.01
+            } else {
+                0.0
+            }
+        })
+        .collect();
+    let mute_at = 8;
+    let trace = fanout_trace(
+        &session,
+        &drive,
+        true,
+        &[(mute_at, Event::MuteInput("k".into(), true))],
+    )
+    .expect("plays");
+    let out = trace.run.stream("o").expect("o").remove(0);
+    let before = out[(mute_at - 4) * FRAMES..mute_at * FRAMES]
+        .iter()
+        .filter(|sample| sample.abs() > 1e-7)
+        .count();
+    assert!(before > 0, "the key makes sound before the mute");
+    let leaked = out[mute_at * FRAMES..]
+        .iter()
+        .position(|sample| sample.abs() > 1e-7);
+    assert!(
+        leaked.is_none(),
+        "sound that came from the muted key played {} frames after the mute",
+        leaked.unwrap_or(0)
+    );
+}
