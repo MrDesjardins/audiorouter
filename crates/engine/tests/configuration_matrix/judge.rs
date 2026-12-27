@@ -448,6 +448,11 @@ fn judge_refusal(
                 continue;
             }
             let alone = path_session(session, group);
+            // A path nothing receives is left out beside a path that plays (F6) and
+            // refused alone (I1): it is not one that "must play".
+            if !alone.nodes.iter().any(crate::refusal::is_sink) {
+                continue;
+            }
             match play_and_check(&alone) {
                 Play::Played { counts: c, .. } => counts.add(c),
                 Play::Refused(error) => {
