@@ -145,28 +145,36 @@ fn a_one_quantum_stage_is_silent_for_most_of_a_ten_millisecond_packet() {
 #[test]
 fn a_four_quantum_stage_plays_every_quantum_of_a_ten_millisecond_packet() {
     let _timer = OneMillisecondTimer::begin();
-    let bridge = bridge(8, 4);
-    assert_eq!(bridge.pipeline_depth_quanta(), 4);
-    // The figure the route is lined up by says what the stage really adds.
-    assert_eq!(
-        bridge.latency_samples(),
-        bridge.reported_latency_samples() + 4 * QUANTUM as u32
-    );
-    std::thread::sleep(Duration::from_millis(100));
-    let heard = run_packets(&bridge, 60);
-    assert_eq!(heard.len(), 60 * 15 / 4);
-    // The first four quanta have nothing to play yet.
-    assert!(heard[..4].iter().all(|heard| *heard == 0));
-    // The worker is a process on a loaded machine, so a pass can be late; what
-    // it must never be is persistently silent, or a different delay.
-    let silent = silent_after(&heard, 4);
-    eprintln!("depth 4: {silent} of {} quanta silent", heard.len());
-    assert!(
-        silent * 10 <= heard.len(),
-        "{silent} of {} quanta silent after warm-up",
-        heard.len()
-    );
-    assert_constant_delay(&heard, 4);
+    // The worker is a process on a shared machine, so one attempt can lose a
+    // pass to a descheduled thread. The stage holds when a clean attempt
+    // loses at most 1% (two of 225), within three attempts; a stage that is
+    // persistently silent or has another delay fails every attempt.
+    let mut last = String::new();
+    for attempt in 1..=3 {
+        let bridge = bridge(8, 4);
+        assert_eq!(bridge.pipeline_depth_quanta(), 4);
+        // The figure the route is lined up by says what the stage really adds.
+        assert_eq!(
+            bridge.latency_samples(),
+            bridge.reported_latency_samples() + 4 * QUANTUM as u32
+        );
+        std::thread::sleep(Duration::from_millis(100));
+        let heard = run_packets(&bridge, 60);
+        assert_eq!(heard.len(), 60 * 15 / 4);
+        // The first four quanta have nothing to play yet.
+        assert!(heard[..4].iter().all(|heard| *heard == 0));
+        assert_constant_delay(&heard, 4);
+        let silent = silent_after(&heard, 4);
+        eprintln!(
+            "depth 4, attempt {attempt}: {silent} of {} quanta silent",
+            heard.len()
+        );
+        if silent * 100 <= heard.len() {
+            return;
+        }
+        last = format!("{silent} of {} quanta silent after warm-up", heard.len());
+    }
+    panic!("no attempt held within 1%: {last}");
 }
 
 #[test]

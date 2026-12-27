@@ -41,6 +41,13 @@ fn product_timer() {
     });
 }
 
+/// The tests spin to pace a device, so they take turns: two of them racing
+/// for cores on a shared machine would make each other late.
+fn serial() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn new_bridge(depth: PipelineDepth) -> std::sync::Arc<PluginRuntimeBridge> {
     product_timer();
     let identity = PluginIdentity {
@@ -119,6 +126,7 @@ fn assert_exactly_late(heard: &[Option<usize>], first: usize, depth: usize) {
 
 #[test]
 fn the_figure_a_route_is_lined_up_by_is_the_depth_from_before_the_first_quantum() {
+    let _turn = serial();
     let bridge = new_bridge(PipelineDepth::Fixed(4));
     let figure = 4 * QUANTUM as u32;
     assert_eq!(bridge.latency_samples(), figure);
@@ -138,6 +146,7 @@ fn the_figure_a_route_is_lined_up_by_is_the_depth_from_before_the_first_quantum(
 
 #[test]
 fn whatever_the_timing_an_audible_quantum_is_exactly_the_depth_late() {
+    let _turn = serial();
     // Passes of 1 to 4 quanta, short spins and the odd long stall, from a
     // fixed pseudo-random sequence.
     let bridge = new_bridge(PipelineDepth::Fixed(3));
@@ -166,8 +175,44 @@ fn whatever_the_timing_an_audible_quantum_is_exactly_the_depth_late() {
     assert_eq!(bridge.latency_samples(), 3 * QUANTUM as u32);
 }
 
+/// With the product's 1 ms timer request in force, a device-paced bridge of
+/// each depth plays every quantum it has an answer for: at most 1% silence
+/// after warm-up in a clean attempt, within three attempts (the worker is a
+/// process on a shared machine). The default-timer twin is in
+/// `default_timer.rs`.
+#[test]
+fn a_paced_bridge_loses_at_most_one_percent_with_the_product_timer() {
+    let _turn = serial();
+    for depth in [2_usize, 4, 8] {
+        let mut last = String::new();
+        let mut held = false;
+        for _ in 0..3 {
+            let bridge = new_bridge(PipelineDepth::Fixed(depth as u32));
+            std::thread::sleep(Duration::from_millis(30));
+            let quanta = 600;
+            // One quantum every 2.667 ms, as a 48 kHz device hands them over.
+            let start = Instant::now();
+            let heard = pump(&bridge, 0, quanta, |call| {
+                let due = start + Duration::from_micros(call as u64 * 2_667);
+                while Instant::now() < due {
+                    std::hint::spin_loop();
+                }
+            });
+            assert_exactly_late(&heard, 0, depth);
+            let silent = heard[depth + 16..].iter().filter(|n| n.is_none()).count();
+            if silent * 100 <= heard.len() {
+                held = true;
+                break;
+            }
+            last = format!("{silent} of {} quanta silent", heard.len());
+        }
+        assert!(held, "depth {depth}: no attempt held within 1%: {last}");
+    }
+}
+
 #[test]
 fn bypassing_the_plugin_and_back_keeps_the_delay() {
+    let _turn = serial();
     let bridge = new_bridge(PipelineDepth::Fixed(2));
     std::thread::sleep(Duration::from_millis(30));
     let heard = pump(&bridge, 0, 900, |call| {
@@ -189,6 +234,7 @@ fn bypassing_the_plugin_and_back_keeps_the_delay() {
 
 #[test]
 fn a_reset_never_lets_audio_from_before_it_out() {
+    let _turn = serial();
     let bridge = new_bridge(PipelineDepth::Fixed(3));
     std::thread::sleep(Duration::from_millis(30));
     let mut heard = pump(&bridge, 0, 300, |_| spin(Duration::from_micros(700)));
@@ -208,6 +254,7 @@ fn a_reset_never_lets_audio_from_before_it_out() {
 
 #[test]
 fn a_learned_depth_is_frozen_after_the_first_calls() {
+    let _turn = serial();
     // Passes of four quanta back to back every few ms, as a 480-frame device
     // delivers: depth one cannot work, so the bridge learns about four (a
     // scheduling hiccup while learning may add one), and then keeps it

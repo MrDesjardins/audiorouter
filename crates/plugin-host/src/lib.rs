@@ -10991,7 +10991,12 @@ mod tests {
             let mut next = audiorouter_engine::AudioBlock::new(1, 128).unwrap();
             next.channel_mut(0).unwrap().fill(0.5);
             bridge.process(&mut next);
-            if next.channel(0).unwrap() == [0.25; 128] {
+            // The first answer plays when it is back before the call it is
+            // due at; a late one is never played (it would break the constant
+            // delay), so on a loaded machine the next answer, 0.5, is the
+            // first one heard. Either proves the hand-off.
+            let heard = next.channel(0).unwrap();
+            if heard == [0.25; 128] || heard == [0.5; 128] {
                 received = true;
                 break;
             }
