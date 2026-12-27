@@ -8281,7 +8281,7 @@ fn prepare_native_path_components(
 ) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
     Ok(split_native_paths(session)?
         .into_iter()
-        .map(|component| finish_path(component))
+        .map(finish_path)
         .collect())
 }
 

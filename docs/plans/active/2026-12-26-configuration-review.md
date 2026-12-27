@@ -1194,12 +1194,24 @@ The WP3 fixture is regenerated with
   only when another plays and is reported (F6), all outputs off plays silence
   (F18), off switches pass the selected side (Q1) in Play and live edits.
   - **4c progress (2026-12-27, worker, branch `fix/cfgrev-4c`, from `6a3edda45`, not pushed).**
-    Steps 1 to 5 and 7 and 8 are done; **step 6 (delete the single-path
-    compiler) is not started**: the differential still has its "A" side
-    (`compile_native_paths_with_legacy_dispatch_for_differential_tests`),
-    `compile_path_graph`, `compile_mixer_entry` and `compile_direct_entry`
-    are still in `lib.rs`, and the golden recordings of today's sound have not
-    been made.
+    All eight steps are done. **Step 6 (delete the single-path compiler)**:
+    `compile_path_graph`, `compile_mixer_entry`, `compile_direct_entry`, the
+    legacy dispatch entry and `PathCompiler::Legacy` are gone from `lib.rs`
+    (`26532c94e`); `compile_mixer_fanout_session*` (one Mixer or Input Switch,
+    else `UnsupportedTopology`) now calls `connected_mixers::compile`. Before
+    deleting, `9bdfa8143` recorded what the shipped dispatch and the product
+    play for 982 named graphs (`golden_sound.tsv`, columns A and B; 939 agree,
+    34 A refused or failed, the rest differ and are the decided changes). The
+    differential is replaced by `trace.rs` (same trace, allocation and cost
+    tests, B only) and the golden recordings: `the_product_still_plays_what_was_recorded`
+    fails when the product's sound moves. Worker-scenario A-versus-B coverage
+    now rests on `silencing_edits`, `privacy_tails`, `edit_gap` and
+    `alignment_runtime`. Still in `RealtimeMixerFanoutGraph`: the old runtime
+    fields (`input_chains`, `mixer`, `output_matrices`) that the process code
+    uses; `compile_fanout_session` and `compile_mixer_session` are untouched.
+    Tests that built a Mixer graph by hand now size scratch with
+    `graph.mixer_channels()` and use 128-frame quanta (engine
+    `deterministic_audio`, windows-audio feeder and drift simulations).
     - **Commits.** `958351f08` connected compiler plays all-outputs-off,
       unfed roots, dead-end Output Switch (F18, F21, F27, F34, F38);
       `576482a39` width harmonising only for the single-chain compiler (F24,
@@ -1211,9 +1223,8 @@ The WP3 fixture is regenerated with
       input and for an unfed root, tests for F2 to F10 through
       `nativePaths.prepare`; `043ab8d5d` Q6 (step 5); `b2ced9786` judge fix
       from seed 432161.
-    - **What the dispatch does now.** `PathCompiler` has three values: `Legacy`
-      (the old choice by route shape, only for the differential), `Connected`
-      (always B) and `Product` (B plus the one named refusal below). An
+    - **What the dispatch does now.** `PathCompiler` has two values: `Connected`
+      (always B, for the tests) and `Product` (B plus the one named refusal below). An
       unfinished path (nothing receives it) is left out when another path
       plays and listed in `CompiledPathSet::skipped_nodes()`; alone it is
       still refused (I1). A session whose inputs are all off or bypassed keeps
