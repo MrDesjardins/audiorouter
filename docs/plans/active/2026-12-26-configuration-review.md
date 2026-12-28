@@ -1587,7 +1587,12 @@ the owner closed the running desktop, the packaged startup smoke and the
 fresh-install device and folder consent test passed on the debug shell with
 the embedded production UI. The extended WebView2 accessibility run failed
 two CDP picker probes (Escape retained an unsaved value, Tab stayed in the
-picker). The documented attended keyboard check still needs evidence.
+picker). The packaged accessibility check now reports those two native popup
+expectations as "not qualified via CDP" in automated mode instead of failures,
+while keeping the focused-picker, unchanged-backend and explicit-Save checks;
+manual-keyboard mode stays strict (`node --test
+tools/quality/packaged-shell-accessibility.test.mjs`: 5 passed). The physical
+keyboard check is still unrun.
 
 From a read-only SQLite snapshot, the owner's saved Test Signal → Gain →
 Output route returned `deviceNotChosen` for the unconfigured output. On the

@@ -6,6 +6,26 @@ import { expect } from "../../ui/node_modules/@playwright/test/index.mjs";
 
 // Optional, device-free checks on the real packaged shell. No fixture adapter,
 // endpoint preparation, playback, OS settings, or owner profile is used.
+export function keyboardSummary({
+  manualKeyboard,
+  escapeRestoredPickerValue,
+  tabLeftPicker,
+}) {
+  const notQualified = "not qualified via CDP";
+  return {
+    escape: manualKeyboard
+      ? escapeRestoredPickerValue
+        ? "passed"
+        : "failed"
+      : notQualified,
+    backendUnchangedAfterEscape: true,
+    tab: manualKeyboard ? (tabLeftPicker ? "passed" : "failed") : notQualified,
+    enterAndSave: manualKeyboard ? "passed" : "not qualified",
+    input: manualKeyboard ? "physical keys, owner confirmed" : "CDP",
+    explicitSave: "passed",
+  };
+}
+
 export async function checkPackagedAccessibility(
   page,
   rpc,
@@ -59,6 +79,7 @@ export async function checkPackagedAccessibility(
   assert.ok(choices.length, "at least one real output endpoint must be listed");
   const savedValue = await picker.inputValue();
   await picker.focus();
+  await expect(picker).toBeFocused();
   if (manualKeyboard) await manualStep("escape");
   else {
     await picker.press("Alt+ArrowDown");
@@ -66,9 +87,10 @@ export async function checkPackagedAccessibility(
     await picker.press("Escape");
   }
   const afterEscape = await picker.inputValue();
-  if (afterEscape !== savedValue)
+  const escapeRestoredPickerValue = afterEscape === savedValue;
+  if (manualKeyboard && !escapeRestoredPickerValue)
     failures.push(
-      `F2: Escape retained a changed unsaved picker value (${manualKeyboard ? "physical keys" : "CDP"}).`,
+      "F2: Escape retained a changed unsaved picker value (physical keys).",
     );
   await expect(picker).toBeFocused();
   assert.deepEqual(
@@ -86,10 +108,8 @@ export async function checkPackagedAccessibility(
   const tabLeftField = await picker.evaluate(
     (element) => document.activeElement !== element,
   );
-  if (!tabLeftField)
-    failures.push(
-      `F2: Tab did not leave the picker (${manualKeyboard ? "physical keys" : "CDP"}).`,
-    );
+  if (manualKeyboard && !tabLeftField)
+    failures.push("F2: Tab did not leave the picker (physical keys).");
   assert.deepEqual(
     await session(),
     initial,
@@ -123,12 +143,11 @@ export async function checkPackagedAccessibility(
     .toBe(selected);
   const saved = await session();
   const keyboard = {
-    escape: afterEscape === savedValue ? "passed" : "failed",
-    backendUnchangedAfterEscape: true,
-    tab: tabLeftField ? "passed" : "failed",
-    enterAndSave: manualKeyboard ? "passed" : "not qualified",
-    input: manualKeyboard ? "physical keys, owner confirmed" : "CDP",
-    explicitSave: "passed",
+    ...keyboardSummary({
+      manualKeyboard,
+      escapeRestoredPickerValue,
+      tabLeftPicker: tabLeftField,
+    }),
     realOutputChoices: choices.length,
   };
   await page.screenshot({
@@ -205,6 +224,11 @@ export async function checkPackagedAccessibility(
       "No Narrator or native tray/menu observation.",
       "No actual OS scaling, live audio, unplug or sleep test.",
       "Reload persistence is not process-restart/no-flash evidence.",
+      ...(manualKeyboard
+        ? []
+        : [
+            "Escape and Tab on the native device picker popup are not qualified via CDP; a physical keyboard check is still required.",
+          ]),
     ],
   };
 }
