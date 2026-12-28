@@ -142,6 +142,46 @@ describe("visibility-aware polling", () => {
     expect(refreshDiagnostics).toHaveBeenCalledTimes(afterUnmount);
   });
 
+  it("polls at the refresh period it is given, so a large route reads less often (#260)", async () => {
+    vi.useFakeTimers();
+    const diagnostics = {} as DiagnosticsSnapshot;
+    const refreshDiagnostics = vi.fn().mockResolvedValue(diagnostics);
+    const backend = { ...createDisconnectedBackend(), connected: true, refreshDiagnostics } as UiBackend;
+    const render = (intervalMs: number) =>
+      renderHook(
+        ({ intervalMs }) =>
+          useDiagnosticsRefresh({
+            backend,
+            sessionRunning: true,
+            telemetryStore: createTelemetryStore(),
+            diagnosticsRef: { current: diagnostics },
+            setSnapshotState: vi.fn(),
+            recordUiDiagnostic: vi.fn(),
+            intervalMs,
+          }),
+        { initialProps: { intervalMs } },
+      );
+    const fast = render(50);
+    await act(async () => {});
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const fastReads = refreshDiagnostics.mock.calls.length;
+    fast.unmount();
+    refreshDiagnostics.mockClear();
+    const large = render(100);
+    await act(async () => {});
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    // About 20 reads a second at 50 ms and 10 at 100 ms.
+    expect(fastReads).toBeGreaterThanOrEqual(18);
+    expect(refreshDiagnostics.mock.calls.length).toBeGreaterThanOrEqual(9);
+    expect(refreshDiagnostics.mock.calls.length).toBeLessThanOrEqual(12);
+    expect(refreshDiagnostics.mock.calls.length).toBeLessThan(fastReads * 0.65);
+    large.unmount();
+  });
+
   it("discards a diagnostics response that lands after the editor hides", async () => {
     vi.useFakeTimers();
     const diagnostics = await createDisconnectedBackend().refreshDiagnostics();

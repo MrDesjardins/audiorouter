@@ -19,6 +19,7 @@ export function useDiagnosticsRefresh({
   diagnosticsRef,
   setSnapshotState,
   recordUiDiagnostic,
+  intervalMs = DIAGNOSTICS_REFRESH_INTERVAL_MS,
 }: {
   backend: UiBackend;
   sessionRunning: boolean;
@@ -26,6 +27,8 @@ export function useDiagnosticsRefresh({
   diagnosticsRef: RefObject<DiagnosticsSnapshot | null>;
   setSnapshotState: Dispatch<SetStateAction<UiSnapshotState>>;
   recordUiDiagnostic: (message: string) => void;
+  /** Refresh period; larger routes use a longer one (see liveRefresh.ts). */
+  intervalMs?: number;
 }) {
   // Callbacks from the caller: always the latest, never a reason to restart the 20 Hz loop.
   const reportFailure = useEffectEvent((message: string) => recordUiDiagnostic(message));
@@ -62,10 +65,10 @@ export function useDiagnosticsRefresh({
         refreshing = false;
       }
     };
-    const stop = startVisiblePolling(DIAGNOSTICS_REFRESH_INTERVAL_MS, () => void refreshDiagnostics());
+    const stop = startVisiblePolling(intervalMs, () => void refreshDiagnostics());
     return () => {
       active = false;
       stop();
     };
-  }, [backend, sessionRunning, telemetryStore, diagnosticsRef]);
+  }, [backend, sessionRunning, telemetryStore, diagnosticsRef, intervalMs]);
 }

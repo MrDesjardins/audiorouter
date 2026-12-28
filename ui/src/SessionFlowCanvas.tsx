@@ -93,7 +93,8 @@ import { TestSignalPlaybackControls } from "./TestSignalPlaybackControls";
 import type { RecorderStatus } from "./backend";
 import { hasLearnedNoise } from "./SpectralGateEditor";
 import { CanvasGroupRenderer, type CanvasGroup } from "./CanvasGroups";
-import { FlowActiveLayers, FlowArrow, FlowComets, FlowMotionProvider } from "./flowLine";
+import { FlowActiveLayers, FlowArrow, FlowComets, FlowMotionProvider, MAX_COMETS } from "./flowLine";
+import { cometsPerConnection, liveFreshWindowMs, liveRefreshIntervalMs } from "./liveRefresh";
 import type { FlowAnimationMode, FlowBend } from "./preferences";
 import { RecordButton } from "./RecorderControls";
 import {
@@ -290,14 +291,17 @@ const LiveCanvasContext = createContext<LiveCanvas>({ diagnostics: null, fresh: 
 function LiveCanvasProvider({
   store,
   diagnostics,
+  freshMs,
   children,
 }: {
   store?: TelemetryStore;
   diagnostics: DiagnosticsSnapshot | null;
+  /** How long a reading counts as fresh; follows the refresh period of the route. */
+  freshMs: number;
   children: ReactNode;
 }) {
   const live = useLiveDiagnostics(store, diagnostics);
-  // Telemetry is fresh for 160 ms after each update; then connections show stale.
+  // Telemetry is fresh for `freshMs` after each update; then connections show stale.
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
     if (!live) {
@@ -305,9 +309,9 @@ function LiveCanvasProvider({
       return;
     }
     setFresh(true);
-    const timer = window.setTimeout(() => setFresh(false), 160);
+    const timer = window.setTimeout(() => setFresh(false), freshMs);
     return () => window.clearTimeout(timer);
-  }, [live]);
+  }, [live, freshMs]);
   const value = useMemo<LiveCanvas>(() => ({ diagnostics: live, fresh }), [live, fresh]);
   return <LiveCanvasContext.Provider value={value}>{children}</LiveCanvasContext.Provider>;
 }
@@ -3575,8 +3579,15 @@ export function SessionFlowCanvas({
   }
 
   return (
-    <LiveCanvasProvider store={telemetryStore} diagnostics={diagnostics ?? null}>
-      <FlowMotionProvider mode={flowAnimation}>
+    <LiveCanvasProvider
+      store={telemetryStore}
+      diagnostics={diagnostics ?? null}
+      freshMs={liveFreshWindowMs(liveRefreshIntervalMs(session.nodes.length))}
+    >
+      <FlowMotionProvider
+        mode={flowAnimation}
+        cometsPerConnection={cometsPerConnection(session.edges.length, MAX_COMETS)}
+      >
         <div className="canvas-layout-actions" role="group" aria-label={tr("canvasUi.layoutActions")}>
           <span className="muted" role="status" aria-live="polite">
             {tr("canvasUi.selected", { count: selectedNodeIds.length + selectedGroupIds.length })}

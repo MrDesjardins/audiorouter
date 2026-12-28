@@ -214,6 +214,7 @@ export { findVbCableEndpointPair, findVbCableCaptureEndpointId, deviceChoiceLabe
 import { useAudioFileStatus } from "./useAudioFileStatus";
 import { WORKSPACE_EVENT_CATEGORIES, useWorkspaceEvents } from "./useWorkspaceEvents";
 import { DIAGNOSTICS_REFRESH_INTERVAL_MS, useDiagnosticsRefresh } from "./useDiagnosticsRefresh";
+import { liveRefreshIntervalMs } from "./liveRefresh";
 import { formatNativePumpSummary, useNativeCounters, type NativePumpStats } from "./useNativeCounters";
 import { setupCheckRefreshKey } from "./setupCheckRefreshKey";
 import { useSetupCheck } from "./useSetupCheck";
@@ -1550,6 +1551,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     diagnosticsRef,
     setSnapshotState,
     recordUiDiagnostic,
+    intervalMs: liveRefreshIntervalMs(session?.nodes.length ?? 0),
   });
   useNativeCounters({ backend, nativeGenerations, snapshot, session, setNativePumpStats, recordUiDiagnostic });
   const outputPorts = draft.nodes.flatMap((node) =>

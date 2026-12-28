@@ -49,9 +49,9 @@ it("offers the three choices and explains the selected one", () => {
   expect(screen.getByText(/pause while you use another program/)).toBeTruthy();
 });
 
-function lights(mode: FlowAnimationMode) {
+function lights(mode: FlowAnimationMode, cometsPerConnection?: number) {
   return render(
-    <FlowMotionProvider mode={mode}>
+    <FlowMotionProvider mode={mode} cometsPerConnection={cometsPerConnection}>
       <svg>
         <FlowActiveLayers
           id="e1"
@@ -67,6 +67,20 @@ function lights(mode: FlowAnimationMode) {
     </FlowMotionProvider>,
   );
 }
+
+it("shows only the lights the route size allows (#260)", () => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  const comets = (view: ReturnType<typeof render>) => view.container.querySelectorAll(".flow-comet").length;
+  const full = lights("on");
+  expect(comets(full)).toBe(6);
+  full.unmount();
+  const few = lights("on", 2);
+  expect(comets(few)).toBe(2);
+  few.unmount();
+  const none = lights("on", 0);
+  expect(comets(none)).toBe(0);
+  expect(none.container.querySelector(".flow-glow"), "colour and glow stay").not.toBeNull();
+});
 
 it("moves comets when on, never when off, and pauses them while unfocused", () => {
   const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);

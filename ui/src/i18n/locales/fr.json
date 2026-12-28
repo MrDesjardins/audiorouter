@@ -1177,7 +1177,7 @@
         "heading": "Connexions animées",
         "label": "Lumières qui se déplacent le long des connexions",
         "on": "Activé",
-        "onHelp": "Les lumières suivent chaque connexion qui transporte du son.",
+        "onHelp": "Les lumières suivent chaque connexion qui transporte du son. Sur un routage comportant beaucoup de connexions, chacune affiche moins de lumières, et aucune au-delà de 48 connexions, pour ménager votre ordinateur.",
         "focus": "Quand la fenêtre AudioRouter est active",
         "focusHelp": "Les lumières s’arrêtent lorsque vous utilisez un autre programme, par exemple un jeu sur un autre écran. Elles reprennent lorsque vous revenez à AudioRouter. Les couleurs, la lueur et les vumètres continuent de s’actualiser.",
         "off": "Désactivé",

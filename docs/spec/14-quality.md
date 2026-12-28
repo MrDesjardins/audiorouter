@@ -19,7 +19,7 @@ Reference workload W1: 48 kHz graph, 128-frame quantum if M00 confirms it, mono 
 | NFR-05 | W1 backend plus recorder CPU average ≤10% of total machine capacity, p95 ≤20%; engine working set ≤250 MiB; idle stopped backend ≤60 MiB | M04/M08 |
 | NFR-06 | UI working set ≤400 MiB; aggregate plugin-free W1 process working set ≤750 MiB; report plugin workers separately; retained memory growth <10 MiB after warmup over 8 hours | M05/M08 |
 | NFR-07 | Warm local query p95 ≤100 ms; ordinary graph plan/commit acknowledgment p95 ≤200 ms for 32 nodes, excluding device open/plugin preparation; completion/status always distinguishes these | M01/M07 |
-| NFR-08 | Meter freshness p95 ≤150 ms; default 20 Hz and maximum 30 Hz; UI input-to-paint p95 ≤50 ms at 64 visible nodes on reference PC | M05/M08 |
+| NFR-08 | Meter freshness p95 ≤150 ms; default 20 Hz and maximum 30 Hz, except that a route with more than 24 nodes refreshes at 10 Hz and shows at most 48 travelling lights in total (decision 2026-12-28, issue #260); UI input-to-paint p95 ≤50 ms at 64 visible nodes on reference PC | M05/M08 |
 | NFR-09 | Emergency privacy mute applied within two audio blocks after backend receipt; input-to-effective mute p95 ≤100 ms locally; persistent latch survives restart | M02/M07 |
 | NFR-10 | Backend heartbeat loss silences virtual capture within 500 ms; ordinary device-return recovery ≤5 s after Windows announces readiness; no stale-frame replay | M03/M07 |
 | NFR-11 | Process-corruption-free 24-hour W1 operation, 8-hour W2 soak with injected worker/device failures, and 100 sleep/resume or reconnect cycles; no backend crash or unrecovered resource leak | M07/M08 |

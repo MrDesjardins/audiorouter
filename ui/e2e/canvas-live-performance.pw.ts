@@ -52,8 +52,10 @@ async function playWithChangingMeters(page: Page, routeSession: typeof session =
       });
       Object.defineProperty(window, "__routeFixtureTelemetry", {
         configurable: true,
-        get: () =>
-          session.nodes.map((node, index) => {
+        get: () => {
+          const counter = window as unknown as { __telemetryReads?: number };
+          counter.__telemetryReads = (counter.__telemetryReads ?? 0) + 1;
+          return session.nodes.map((node, index) => {
             const rmsDb = -30 + Math.sin(Date.now() / 200 + index) * 12;
             return {
               nodeId: node.id,
@@ -69,7 +71,8 @@ async function playWithChangingMeters(page: Page, routeSession: typeof session =
               processor: null,
               plugin: null,
             };
-          }),
+          });
+        },
       });
     },
     { session: routeSession },
@@ -221,8 +224,8 @@ for (const theme of ["dark", "light", "high-contrast"]) {
 test("a 36-node route stays within its allocation budget while playing", async ({ page, bundledAssets }) => {
   // #260 video: the owner's visible route had 40+ cards. Allocation (and the
   // renderer's CPU) grows with the card count, and the 12-node test above did
-  // not see it. Measured on the optimized bundle: ~104 MiB per 5 s after the
-  // #260 follow-up, ~130 MiB before it.
+  // not see it. Measured on the optimized bundle: ~53 MiB per 5 s with the
+  // 10 Hz refresh and reduced lights, ~104 MiB with the first #260 fix, ~130 MiB before.
   await playWithChangingMeters(page, sessionOf(LARGE_PATHS));
   await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
@@ -230,6 +233,53 @@ test("a 36-node route stays within its allocation budget while playing", async (
   console.log(`36-node canvas allocation while playing: ${megabytes.toFixed(1)} MB in 5 s`);
   if (bundledAssets) {
     expect(megabytes).toBeGreaterThan(0);
-    expect(megabytes).toBeLessThan(125);
+    expect(megabytes).toBeLessThan(75);
   }
+});
+
+// Counts getter reads of the injected telemetry: each diagnostics refresh reads it.
+const telemetryReads = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __telemetryReads?: number }).__telemetryReads ?? 0);
+
+async function readsIn(page: Page, ms: number) {
+  const before = await telemetryReads(page);
+  await page.waitForTimeout(ms);
+  return (await telemetryReads(page)) - before;
+}
+
+test("large routes refresh half as often, show fewer lights and keep every connection lit (#260 video)", async ({
+  page,
+  context,
+}) => {
+  await playWithChangingMeters(page, sessionOf(4));
+  await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  const smallReads = await readsIn(page, 2000);
+  const smallLights = await page.locator(".flow-comets").count();
+  expect(smallLights).toBe(8);
+  expect(await page.locator(".flow-comet").count()).toBe(smallLights * 6);
+
+  // 36 nodes: 10 Hz, two lights per connection.
+  const large = await context.newPage();
+  await playWithChangingMeters(large, sessionOf(LARGE_PATHS));
+  await expect.poll(() => large.locator(".flow-comets").count()).toBe(LARGE_PATHS * 2);
+  await large.waitForTimeout(500);
+  const largeReads = await readsIn(large, 2000);
+  expect(largeReads).toBeLessThan(smallReads * 0.65);
+  expect(largeReads).toBeGreaterThan(smallReads * 0.35);
+  expect(await large.locator(".flow-comet").count()).toBe(LARGE_PATHS * 2 * 2);
+  // A slower refresh must not make connections blink stale between ticks.
+  let lowest = Infinity;
+  for (let sample = 0; sample < 40; sample += 1) {
+    lowest = Math.min(lowest, await large.locator(".flow-comets").count());
+    await large.waitForTimeout(50);
+  }
+  expect(lowest).toBe(LARGE_PATHS * 2);
+
+  // 90 nodes: past the light budget, glow and colour stay, the lights go.
+  const huge = await context.newPage();
+  await playWithChangingMeters(huge, sessionOf(30));
+  await expect.poll(() => huge.locator(".flow-glow").count()).toBeGreaterThanOrEqual(60);
+  expect(await huge.locator(".flow-comet").count()).toBe(0);
+  await expect(huge.locator(".flow-glow").first()).toBeAttached();
 });
