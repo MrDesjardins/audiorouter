@@ -157,6 +157,29 @@ async function assertNoExistingInstance() {
   });
 }
 
+/** Cards in the route the nightly renderer monitor watches (#260 video: 40+). */
+const LARGE_ROUTE_NODES = 36;
+
+/** Grow the saved route to `nodes` cards through the backend and wait for the UI to draw them. */
+async function growRoute(rpc, page, nodes, timeoutMs) {
+  const cards = () => page.locator(".react-flow__node");
+  for (let index = await cards().count(); index < nodes; index++) {
+    const response = await rpc("nodes.add", {
+      kind: "gain",
+      after: "desktop-input",
+      idempotencyKey: `renderer-route-${index}`,
+    });
+    if (response?.error || !response?.result?.nodeId)
+      throw Error(`nodes.add for the large route failed: ${JSON.stringify(response?.error ?? response)}`);
+  }
+  await page.waitForFunction(
+    (count) => document.querySelectorAll(".react-flow__node").length >= count,
+    nodes,
+    { timeout: timeoutMs },
+  );
+  return await cards().count();
+}
+
 async function waitForFile(file, child, timeoutMs, errors = [], signal) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -1069,11 +1092,19 @@ async function main() {
       await boundedRendererCall(traceContext.tracing.stop(), 10000);
       traceStarted = false;
       metrics.renderer = {};
+      // #260 video: the reporter's route had 40+ cards. The nightly monitors a
+      // route of that size, not the 3-node starter, and requires the 10 Hz
+      // refresh a large route gets.
+      const large = options.rendererHealth && qualification?.case !== "reopen-hang";
+      if (large) {
+        metrics.renderer.nodes = await growRoute(rpc, page, LARGE_ROUTE_NODES, options.timeout);
+      }
       const reopen = await monitorEditor(
         page,
         child,
         abort.signal,
         metrics.renderer,
+        large ? { minHz: 7, maxHz: 12 } : {},
       );
       await boundedRendererCall(browser.close());
       await reopen();
@@ -1083,7 +1114,9 @@ async function main() {
       let endpoint, targets;
       do {
         if (Date.now() >= deadline)
-          throw Error("Tray Open did not recreate WebView2");
+          throw Error(
+            `Tray Open did not recreate WebView2 (last DevTools port ${endpoint?.port}; targets ${JSON.stringify(targets)}; shell running ${childIsRunning(child)})`,
+          );
         await delay(200, undefined, { signal: abort.signal });
         endpoint = await waitForFile(
           devToolsActivePort,

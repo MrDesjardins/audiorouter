@@ -149,7 +149,18 @@ export function gradeRenderer(rows) {
   };
 }
 
-export async function monitorEditor(page, child, signal, report) {
+/**
+ * Whether a phase read diagnostics at a rate the route size allows. A large
+ * route refreshes at 10 Hz (ui/src/liveRefresh.ts); a small one at 20 Hz.
+ */
+export function readRateProblem(count, seconds, { minHz = 10, maxHz = Infinity } = {}) {
+  if (count < seconds * minHz) return "Simulated live diagnostics did not run";
+  if (count > seconds * maxHz)
+    return `Live diagnostics ran ${(count / seconds).toFixed(1)}/s, above the ${maxHz}/s this route size allows`;
+  return null;
+}
+
+export async function monitorEditor(page, child, signal, report, { minHz = 10, maxHz = Infinity } = {}) {
   const run = async (action, seconds = 30) => {
     signal.throwIfAborted();
     if (child.exitCode !== null || child.signalCode !== null)
@@ -208,8 +219,10 @@ export async function monitorEditor(page, child, signal, report) {
     report[phase].diagnostics = count;
     if (hidden && count > 1)
       throw Error(`Hidden diagnostics still running: ${phase}`);
-    if (phase === "playing" && count < seconds * 10)
-      throw Error("Simulated live diagnostics did not run");
+    if (phase === "playing") {
+      const problem = readRateProblem(count, seconds, { minHz, maxHz });
+      if (problem) throw Error(problem);
+    }
     if (!report[phase].pass) throw Error(`Renderer budget exceeded: ${phase}`);
   };
   try {
