@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ObsStatus } from "@audiorouter/contracts";
 import type { UiBackend } from "./backend";
+import { EDITOR_HIDDEN_EVENT, isEditorHidden, startVisiblePolling } from "./editorVisibility";
 
 /** While the Apps tab is open. */
 export const OBS_STATUS_POLL_MS = 2_000;
@@ -46,13 +47,20 @@ export function useObsStatus(
   const currentBackend = useRef(backend);
 
   const poll = useCallback(() => {
-    if (!mounted.current || backend !== currentBackend.current || !backend?.obsStatus || inFlight.current) return;
+    if (
+      !mounted.current ||
+      backend !== currentBackend.current ||
+      !backend?.obsStatus ||
+      inFlight.current ||
+      isEditorHidden()
+    )
+      return;
     const current = generation.current;
     inFlight.current = true;
     backend
       .obsStatus()
       .then((status) => {
-        if (current !== generation.current) return;
+        if (current !== generation.current || isEditorHidden()) return;
         const fingerprint = JSON.stringify(status);
         if (fingerprint === last.current) {
           setState((previous) => (previous.stale ? { ...previous, stale: false } : previous));
@@ -62,7 +70,7 @@ export function useObsStatus(
         setState({ status, stale: false });
       })
       .catch(() => {
-        if (current !== generation.current) return;
+        if (current !== generation.current || isEditorHidden()) return;
         setState((previous) => (previous.stale ? previous : { ...previous, stale: true }));
       })
       .finally(() => {
@@ -71,7 +79,7 @@ export function useObsStatus(
   }, [backend]);
 
   const refresh = useCallback(() => {
-    if (!mounted.current || backend !== currentBackend.current) return;
+    if (!mounted.current || backend !== currentBackend.current || isEditorHidden()) return;
     if (!backend?.obsRefresh) {
       poll();
       return;
@@ -82,11 +90,11 @@ export function useObsStatus(
     backend
       .obsRefresh()
       .then(() => {
-        if (current !== generation.current) return;
+        if (current !== generation.current || isEditorHidden()) return;
         if (delayedPoll.current !== null) window.clearTimeout(delayedPoll.current);
         delayedPoll.current = window.setTimeout(() => {
           delayedPoll.current = null;
-          if (document.visibilityState === "visible") poll();
+          if (!isEditorHidden()) poll();
         }, OBS_STATUS_BUSY_POLL_MS);
       })
       .catch(() => {
@@ -105,14 +113,18 @@ export function useObsStatus(
     inFlight.current = false;
     refreshInFlight.current = false;
     setState({ status: null, stale: false });
-    poll();
+    if (!isEditorHidden()) poll();
     const onFocus = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (!isEditorHidden()) refresh();
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (!isEditorHidden()) refresh();
+    };
+    const onNativeVisibility = () => {
+      if (!isEditorHidden()) refresh();
     };
     window.addEventListener("focus", onFocus);
+    window.addEventListener(EDITOR_HIDDEN_EVENT, onNativeVisibility);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       mounted.current = false;
@@ -120,6 +132,7 @@ export function useObsStatus(
       if (delayedPoll.current !== null) window.clearTimeout(delayedPoll.current);
       delayedPoll.current = null;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(EDITOR_HIDDEN_EVENT, onNativeVisibility);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [backend, poll, refresh]);
@@ -128,26 +141,20 @@ export function useObsStatus(
   useEffect(() => {
     if (!backend?.obsStatus) return;
     const interval = inProgress ? OBS_STATUS_BUSY_POLL_MS : active ? OBS_STATUS_POLL_MS : OBS_STATUS_IDLE_POLL_MS;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") poll();
-    }, interval);
-    return () => window.clearInterval(timer);
+    return startVisiblePolling(interval, poll, { immediate: false, refreshOnRestore: false });
   }, [active, backend, inProgress, poll]);
 
   useEffect(() => {
     if (!backend?.obsRefresh || inProgress) return;
-    const timer = window.setInterval(
-      () => {
-        if (document.visibilityState === "visible") refresh();
-      },
-      active ? OBS_INSPECTION_POLL_MS : OBS_STATUS_IDLE_POLL_MS,
-    );
-    return () => window.clearInterval(timer);
+    return startVisiblePolling(active ? OBS_INSPECTION_POLL_MS : OBS_STATUS_IDLE_POLL_MS, refresh, {
+      immediate: false,
+      refreshOnRestore: false,
+    });
   }, [active, backend, inProgress, refresh]);
 
   // Opening the Apps tab reads OBS again.
   useEffect(() => {
-    if (active && document.visibilityState === "visible") refresh();
+    if (active && !isEditorHidden()) refresh();
   }, [active, refresh]);
 
   return { ...state, refresh, poll };

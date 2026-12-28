@@ -24,6 +24,8 @@ const caseNames = [
   "readiness",
   "page-error",
   "cleanup-fallback",
+  "renderer-hang",
+  "reopen-hang",
   "cancel-before-attach",
   "cancel-after-ready",
   "cancel-after-restart",
@@ -283,7 +285,7 @@ async function runCase(name, options) {
     runner.on("error", (error) => {
       checkpointFailure = error;
     });
-    exitCode = await exited(runner, 90_000);
+    exitCode = await exited(runner, name === "reopen-hang" ? 420_000 : 90_000);
     await checkpointWork;
     if (checkpointFailure) throw checkpointFailure;
     report = JSON.parse(
@@ -347,6 +349,8 @@ async function runCase(name, options) {
         readiness: /Usable canvas did not become ready \(initial\)/,
         "page-error": /Uncaught UI errors:.*packaged-smoke-seeded-page-error/s,
         "cleanup-fallback": /did not exit after a graceful quit/,
+        "renderer-hang": /Renderer heartbeat timed out/,
+        "reopen-hang": /Renderer heartbeat timed out/,
       }[name];
       assert.match(report.failure, expected);
       if (["missing-binary", "occupied-pipe"].includes(name))
@@ -357,7 +361,12 @@ async function runCase(name, options) {
           report.qualification.hits > 0,
           "Fault must have reached the native IPC boundary",
         );
-      if (name === "cleanup-fallback")
+      if (name === "reopen-hang") {
+        assert.ok(observedStages.includes("tray-open"));
+        assert.equal(report.metrics.renderer.released, true);
+        assert.ok(report.metrics.renderer.playing.rows.length > 0);
+      }
+      if (["cleanup-fallback", "renderer-hang", "reopen-hang"].includes(name))
         assert.ok(
           report.cleanupActions.some(
             (action) => action.method === "taskkill-tree",

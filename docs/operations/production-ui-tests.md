@@ -140,6 +140,26 @@ $out = Join-Path $env:TEMP ('audiorouter-packaged-smoke-' + [guid]::NewGuid().To
 node tools/quality/packaged-shell-smoke.mjs --shell src-tauri/target/release/audiorouter-shell.exe --output $out
 ```
 
+Append `--renderer-health true` to the Node command to run the nightly #260
+check. After the startup measurements it watches the restarted editor for
+30 s stopped, 60 s with simulated playback, 60 s minimized during that load,
+60 s closed with an unsaved rename while stopped and 10 s restored after
+saving. The disposable page decorates native status and diagnostics responses
+with changing meter readings, without opening devices or reloading the page.
+The helper signals the same per-user Open
+event as a second launch. Clean close must release the renderer, keep the
+shell alive and allow a fresh editor to retrieve the saved name. Inspect
+`metrics.renderer` in `result.json` for per-PID working set, private bytes
+and CPU seconds sampled about once per second. A renderer over 400 MiB
+resident or at least 30% of machine CPU in one interval fails. These are
+short regression checks, not the eight-hour NFR-06 retention measurement.
+
+The bundled Edge suite separately drives changing simulated meters. Its
+12-node fixture must allocate less than 75 MiB over five seconds while
+visible and less than 8 MiB over two seconds hidden. The latter also checks
+that levels stop updating and resume on restore. The desktop keeps a visible
+editor live even when another window has focus, including on a second monitor.
+
 The runner checks the production default control pipe and refuses to start if
 it is occupied. Close AudioRouter yourself before running it; the runner never
 closes or replaces an existing instance. It enables a loopback DevTools port

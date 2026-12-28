@@ -387,6 +387,40 @@ function positionFor(index: number) {
   };
 }
 
+// Resolve the bundled, plain interpolation templates once per language. Only
+// substitute live readings afterwards. Never cache user IDs or meter values.
+function buildLiveLabels() {
+  const first = "\ue000";
+  const second = "\ue001";
+  function one(template: string) {
+    return (value: string) => template.replaceAll(first, () => value);
+  }
+  function two(template: string) {
+    return (a: string, b: string) => template.replace(/[\ue000\ue001]/g, (token) => (token === first ? a : b));
+  }
+  return {
+    language: i18n.language,
+    actions: (id: string, enabled?: boolean) => ({
+      toggle: tx(enabled ? "g4Canvas.pauseConnection" : "g4Canvas.resumeConnection", { id }),
+      toggleHint: tx(enabled ? "g4Canvas.pauseHint" : "g4Canvas.resumeHint"),
+      remove: tx("g4Canvas.removeConnection", { id }),
+      removeHint: tx("g4Canvas.removeHint"),
+      insert: tx("g4Canvas.addProcessorTo", { id }),
+      insertHint: tx("g4Canvas.addToolHint"),
+    }),
+    edge: two(tx("g4Canvas.edgeLabel", { id: first, state: second })),
+    active: one(tx("g4Canvas.signalActive", { level: first })),
+    meter: two(tx("g4Canvas.meterAria", { peak: first, rms: second })),
+    rms: one(tx("g4Canvas.meterRms", { value: first })),
+    peak: one(tx("g4Canvas.meterPeak", { value: first })),
+  };
+}
+let labels: ReturnType<typeof buildLiveLabels> | undefined;
+function liveLabels() {
+  if (!labels || labels.language !== i18n.language) labels = buildLiveLabels();
+  return labels;
+}
+
 function AudioEdgeActions({
   id,
   source,
@@ -452,8 +486,11 @@ function AudioEdgeActions({
   // The live signal comes from the canvas context, so meter ticks redraw only
   // the connection lights, not the canvas.
   const live = useContext(LiveCanvasContext);
+  const session = rawData?.session;
+  const edge = rawData?.edge;
+  const route = useMemo(() => (session && edge ? edgeRoute(session, edge) : undefined), [session, edge]);
   const signal = rawData
-    ? edgeSignalForConnection(rawData.edge, rawData.session, live.diagnostics, rawData.running, live.fresh)
+    ? edgeSignalForConnection(rawData.edge, rawData.session, live.diagnostics, rawData.running, live.fresh, route)
     : null;
   const edgeData =
     rawData && signal
@@ -511,6 +548,10 @@ function AudioEdgeActions({
     ],
   );
   const stateClass = `flow-edge-${edgeData?.signalState ?? "configured"}${edgeData?.active ? " flow-edge-active" : ""}`;
+  const messages = liveLabels();
+  const edgeLabel = messages.edge(id, edgeData?.signalLabel ?? tr("g4Canvas.signalConfigured"));
+  const enabled = edgeData?.enabled;
+  const actions = useMemo(() => messages.actions(id, enabled), [id, enabled, messages]);
   useLayoutEffect(() => {
     if (!menuOpen) {
       setMenuPosition(null);
@@ -632,10 +673,10 @@ function AudioEdgeActions({
         <span
           className="sr-only"
           role="img"
-          aria-label={tr("g4Canvas.edgeLabel", { id, state: edgeData?.signalLabel ?? tr("g4Canvas.signalConfigured") })}
+          aria-label={edgeLabel}
           style={{ position: "absolute", transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
         >
-          {tr("g4Canvas.edgeLabel", { id, state: edgeData?.signalLabel ?? tr("g4Canvas.signalConfigured") })}
+          {edgeLabel}
         </span>
         <div
           ref={edgeActionsRef}
@@ -652,8 +693,8 @@ function AudioEdgeActions({
             type="button"
             className="edge-action-icon"
             disabled={!edgeData?.canEdit}
-            aria-label={tr(edgeData?.enabled ? "g4Canvas.pauseConnection" : "g4Canvas.resumeConnection", { id })}
-            title={tr(edgeData?.enabled ? "g4Canvas.pauseHint" : "g4Canvas.resumeHint")}
+            aria-label={actions.toggle}
+            title={actions.toggleHint}
             onClick={() => edgeData?.onToggle?.(id, !edgeData.enabled)}
           >
             <Icon name={edgeData?.enabled ? "pause" : "play"} />
@@ -662,8 +703,8 @@ function AudioEdgeActions({
             type="button"
             className="edge-action-icon edge-action-remove"
             disabled={!edgeData?.canEdit}
-            aria-label={tr("g4Canvas.removeConnection", { id })}
-            title={tr("g4Canvas.removeHint")}
+            aria-label={actions.remove}
+            title={actions.removeHint}
             onClick={() => edgeData?.onRemove?.(id)}
           >
             <Icon name="x" />
@@ -672,11 +713,11 @@ function AudioEdgeActions({
             type="button"
             className="edge-action-icon"
             disabled={!edgeData?.canEdit}
-            aria-label={tr("g4Canvas.addProcessorTo", { id })}
+            aria-label={actions.insert}
             ref={menuTriggerRef}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            title={tr("g4Canvas.addToolHint")}
+            title={actions.insertHint}
             onClick={() => setMenuOpen((open) => !open)}
           >
             <Icon name="plus" />
@@ -1005,25 +1046,25 @@ function DeviceUsersLine({
 }
 
 function MiniMeter({ telemetry }: { telemetry: ReturnType<typeof nodeTelemetryFor> }) {
-  const tr = useMessages();
+  useMessages();
+  const messages = liveLabels();
   const peak = telemetry?.meter?.currentPeakDb ?? telemetry?.meter?.peakDb ?? -60;
   const rms = telemetry?.meter?.rmsDb ?? -60;
   const active = peak > -60;
+  const peakText = formatDb(peak);
+  const rmsText = formatDb(rms);
   // The peak bar holds, then falls, so a spoken peak stays readable.
   const hold = useRef<PeakHold | null>(null);
   hold.current = nextPeakHold(hold.current, peak, performance.now());
   return (
-    <div
-      className={`node-meter ${active ? "is-active" : "is-silent"}`}
-      aria-label={tr("g4Canvas.meterAria", { peak: formatDb(peak), rms: formatDb(rms) })}
-    >
+    <div className={`node-meter ${active ? "is-active" : "is-silent"}`} aria-label={messages.meter(peakText, rmsText)}>
       <div className="node-meter-track">
         <span className="node-meter-rms" style={{ transform: `scaleY(${dbPercent(rms) / 100})` }} />
         <span className="node-meter-peak" style={{ transform: `scaleY(${dbPercent(hold.current.db) / 100})` }} />
       </div>
       <div className="node-meter-readout">
-        <span>{tr("g4Canvas.meterRms", { value: formatDb(rms) })}</span>
-        <span>{tr("g4Canvas.meterPeak", { value: formatDb(peak) })}</span>
+        <span>{messages.rms(rmsText)}</span>
+        <span>{messages.peak(peakText)}</span>
       </div>
     </div>
   );
@@ -1128,11 +1169,11 @@ function edgeMeterDb(
   edge: Session["edges"][number],
   session: Session,
   diagnostics: DiagnosticsSnapshot,
+  route: ReturnType<typeof edgeRoute>,
 ): number | null {
-  const nodeById = new Map(session.nodes.map((node) => [node.id, node]));
-  const directSource = nodeTelemetryFor(nodeById.get(edge.sourceNode), diagnostics)?.meter;
+  const directSource = nodeTelemetryFor(route.source, diagnostics)?.meter;
   if (directSource && Number.isFinite(directSource.rmsDb)) return directSource.rmsDb;
-  const directTarget = nodeTelemetryFor(nodeById.get(edge.destinationNode), diagnostics)?.meter;
+  const directTarget = nodeTelemetryFor(route.target, diagnostics)?.meter;
   if (directTarget && Number.isFinite(directTarget.rmsDb)) return directTarget.rmsDb;
 
   // Source and processor nodes are not all direct meter stages today. For an
@@ -1140,6 +1181,7 @@ function edgeMeterDb(
   // end-to-end witness. Stop at fan-out/mixers: attribution across a merge is
   // not truthful without a meter on that boundary.
   let currentId = edge.destinationNode;
+  const nodeById = new Map(session.nodes.map((node) => [node.id, node]));
   const visited = new Set<string>([edge.sourceNode, currentId]);
   for (let hop = 0; hop < session.nodes.length; hop += 1) {
     const current = nodeById.get(currentId);
@@ -1175,11 +1217,8 @@ function hasOnlyCaptureSources(session: Session, nodeId: string): boolean {
   return foundCapture;
 }
 
-function applicationCaptureStateForPath(
-  session: Session,
-  nodeId: string,
-  diagnostics: DiagnosticsSnapshot,
-): DiagnosticsSnapshot["applicationCaptureStates"][number] | null {
+function applicationCaptureForPath(session: Session, nodeId: string): string | null {
+  if (!session.nodes.some((node) => node.kind === "applicationCapture")) return null;
   const byId = new Map(session.nodes.map((node) => [node.id, node]));
   const pending = [nodeId];
   const visited = new Set<string>();
@@ -1188,19 +1227,24 @@ function applicationCaptureStateForPath(
     if (visited.has(id)) continue;
     visited.add(id);
     const node = byId.get(id);
-    if (node?.kind === "applicationCapture") {
-      return (
-        diagnostics.applicationCaptureStates.find((item) => item.nodeId === id) ?? {
-          sessionId: session.id,
-          nodeId: id,
-          state: "failed",
-          detail: tx("g4Canvas.appNoStatus"),
-        }
-      );
-    }
+    if (node?.kind === "applicationCapture") return id;
     for (const edge of session.edges) if (edge.enabled && edge.destinationNode === id) pending.push(edge.sourceNode);
   }
   return null;
+}
+
+// Immutable topology is shared across telemetry ticks. Only cache identities;
+// plugin failures, privacy state, capture state and readings remain live.
+function edgeRoute(session: Session, edge: Session["edges"][number]) {
+  const source = session.nodes.find((node) => node.id === edge.sourceNode);
+  const target = session.nodes.find((node) => node.id === edge.destinationNode);
+  return {
+    source,
+    target,
+    pathNodes: [source, target].filter((node): node is Node => Boolean(node)),
+    capture: applicationCaptureForPath(session, edge.destinationNode),
+    captureOnly: hasOnlyCaptureSources(session, edge.sourceNode),
+  };
 }
 
 export function edgeSignalForConnection(
@@ -1209,10 +1253,9 @@ export function edgeSignalForConnection(
   diagnostics: DiagnosticsSnapshot | null | undefined,
   running: boolean,
   fresh: boolean,
+  route = edgeRoute(session, edge),
 ): EdgeSignalState {
-  const source = session.nodes.find((node) => node.id === edge.sourceNode);
-  const target = session.nodes.find((node) => node.id === edge.destinationNode);
-  const pathNodes = [source, target].filter((node): node is Node => Boolean(node));
+  const { pathNodes, capture, captureOnly } = route;
   const faulted = pathNodes.some((node) => {
     const worker = nodeTelemetryFor(node, diagnostics)?.plugin;
     return worker?.state === "failed" || worker?.state === "quarantined";
@@ -1222,24 +1265,20 @@ export function edgeSignalForConnection(
     levelDb,
     state,
     label:
-      state === "active" ? tx("g4Canvas.signalActive", { level: levelDb?.toFixed(1) }) : tx(SIGNAL_STATE_KEYS[state]),
+      state === "active" && levelDb !== null ? liveLabels().active(levelDb.toFixed(1)) : tx(SIGNAL_STATE_KEYS[state]),
   });
   if (!edge.enabled || pathNodes.some((node) => !node.enabled)) return result("disabled");
   if (faulted) return result("faulted");
-  if (
-    (diagnostics?.privacyMute.muted && hasOnlyCaptureSources(session, edge.sourceNode)) ||
-    pathNodes.some((node) => node.parameters.muted === true)
-  )
+  if ((diagnostics?.privacyMute.muted && captureOnly) || pathNodes.some((node) => node.parameters.muted === true))
     return result("muted");
   if (!running) return result("stopped");
-  const appCaptureState = diagnostics
-    ? applicationCaptureStateForPath(session, edge.destinationNode, diagnostics)
-    : null;
-  if (appCaptureState && appCaptureState.state !== "connected")
-    return result(appCaptureState.state === "configured-stopped" ? "stopped" : "unavailable");
+  if (diagnostics && capture !== null) {
+    const state = diagnostics.applicationCaptureStates.find((item) => item.nodeId === capture)?.state;
+    if (state !== "connected") return result(state === "configured-stopped" ? "stopped" : "unavailable");
+  }
   if (!diagnostics || diagnostics.audio.state !== "available") return result("unavailable");
   if (!fresh) return result("stale");
-  const levelDb = edgeMeterDb(edge, session, diagnostics);
+  const levelDb = edgeMeterDb(edge, session, diagnostics, route);
   if (levelDb === null) return result("unmetered");
   return levelDb > -60 ? result("active", levelDb) : result("silent", levelDb);
 }
@@ -4322,7 +4361,7 @@ export function SessionFlowCanvas({
   );
 }
 import { useMessages } from "./i18n/useMessages";
-import { tx } from "./i18n";
+import { i18n, tx } from "./i18n";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 
 const FLOW_GROUP_KEYS = {

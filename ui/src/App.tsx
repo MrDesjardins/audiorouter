@@ -140,9 +140,10 @@ import {
   cableName,
   defaultCable,
   getVirtualCableStatus,
-  setVirtualCableStatus,
   useVirtualCableStatus,
 } from "./virtualCableStatus";
+import { useVirtualCableStatusPolling } from "./useVirtualCableStatusPolling";
+import { useTimeShiftStatusPolling } from "./useTimeShiftStatusPolling";
 import {
   readFlowAnimation,
   readFlowBend,
@@ -963,38 +964,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   // AudioRouter cable status (spec 17 §7.1), published to the library,
   // canvas palette, cable properties and Setup. The backend caches it until
   // Windows reports an endpoint change (at most 30 s), so this poll is cheap.
-  useEffect(() => {
-    const getStatus = backend.getVirtualCableStatus?.bind(backend);
-    if (!backend.connected || !getStatus) {
-      setVirtualCableStatus(null);
-      return;
-    }
-    let active = true;
-    let statusFailed = false;
-    const poll = () => {
-      getStatus()
-        .then((status) => {
-          if (active) {
-            statusFailed = false;
-            setVirtualCableStatus(status);
-          }
-        })
-        // Keep the last answer through a failed poll (UI-17); a backend
-        // without the method never answers, so the status stays unknown.
-        .catch(() => {
-          if (active && !statusFailed) {
-            statusFailed = true;
-            recordUiDiagnostic("Virtual cable status read failed");
-          }
-        });
-    };
-    poll();
-    const timer = window.setInterval(poll, 2000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [backend, backend.connected, recordUiDiagnostic]);
+  useVirtualCableStatusPolling(backend, recordUiDiagnostic);
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
       const row = describeWindowError(event);
@@ -2394,17 +2364,13 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     .map((node) => node.id)
     .join(",");
   useEffect(() => {
-    if (!sessionRunning || !timeShiftNodeIds) {
-      setTimeShiftStatuses({});
-      return;
-    }
-    const poll = () => {
-      for (const nodeId of timeShiftNodeIds.split(",")) void transportTimeShiftRef.current(nodeId, "status");
-    };
-    poll();
-    const timer = window.setInterval(poll, 1000);
-    return () => window.clearInterval(timer);
+    if (!sessionRunning || !timeShiftNodeIds) setTimeShiftStatuses({});
   }, [sessionRunning, timeShiftNodeIds]);
+  useTimeShiftStatusPolling({
+    enabled: sessionRunning,
+    nodeIds: timeShiftNodeIds,
+    pollStatus: (nodeId) => void transportTimeShiftRef.current(nodeId, "status"),
+  });
   const transportAudioSource = async (nodeId: string, action: "play" | "pause" | "stop" | "status") => {
     if (!backend.connected || (staleSnapshot && action === "play")) return;
     const key = JSON.stringify([session.id, nodeId]);

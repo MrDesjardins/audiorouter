@@ -393,7 +393,7 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'audiorouter-packaged-shell-smoke'
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $arguments = Join-Path $out 'launch-arguments.json'
-          @('tools/quality/packaged-shell-smoke.mjs', '--shell', 'src-tauri/target/release/audiorouter-shell.exe', '--output', $out, '--timeout-ms', '60000') |
+          @('tools/quality/packaged-shell-smoke.mjs', '--shell', 'src-tauri/target/release/audiorouter-shell.exe', '--output', $out, '--timeout-ms', '60000', '--renderer-health', 'true') |
             ConvertTo-Json | Set-Content -LiteralPath $arguments -Encoding UTF8
           ./tools/quality/standard-user-process.ps1 -Executable (Get-Command node).Source -ArgumentsFile $arguments -Report (Join-Path $out 'launch-token.json')
           if ($LASTEXITCODE -ne 0) { exit 1 }
@@ -402,6 +402,10 @@ jobs:
             "Fresh-profile usable canvas: $($result.metrics.coldUiReadyMs) ms.",
             "Usable canvas after restart: $($result.metrics.warmCanvasReadyMs) ms.",
             "Restart verification complete: $($result.metrics.restartVerifiedMs) ms.",
+            "Simulated playback: $($result.metrics.renderer.playing.peakWorkingMiB) MiB peak, $($result.metrics.renderer.playing.peakCpu)% peak CPU, $($result.metrics.renderer.playing.diagnostics) diagnostics reads.",
+            "Renderer peak working set (MiB), visible/minimized/hidden/restored: $($result.metrics.renderer.visible.peakWorkingMiB) / $($result.metrics.renderer.minimized.peakWorkingMiB) / $($result.metrics.renderer.unsavedTray.peakWorkingMiB) / $($result.metrics.renderer.restored.peakWorkingMiB).",
+            "Renderer peak CPU (% of machine), visible/minimized/hidden/restored: $($result.metrics.renderer.visible.peakCpu) / $($result.metrics.renderer.minimized.peakCpu) / $($result.metrics.renderer.unsavedTray.peakCpu) / $($result.metrics.renderer.restored.peakCpu).",
+            'Clean release and reopen passed. Per-second samples including private memory in result.json.',
             'Native bridge, stopped/no-grant state and session save/reload passed.',
             "Shell SHA-256: $($result.shellSha256)", '',
             'Timings are informational pending Q5 runner calibration; fresh-profile launch is not an OS-cold measurement.', '') |

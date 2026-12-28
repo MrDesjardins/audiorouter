@@ -638,6 +638,10 @@ describe("unsaved edits kept across a restart", () => {
     expect(await screen.findByRole("button", { name: "Use my edits" }, { timeout: 15000 })).toBeTruthy();
     fireEvent.click(await screen.findByRole("tab", { name: "Session" }));
     fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "desktop-session" } });
+    // The picker reflects the selection before the editor adopts its draft.
+    // Switching again in that gap hits the unsaved-edits guard. Wait for the
+    // same visible route change a user would see, not just the select value.
+    await screen.findByRole("heading", { name: "Desktop session" }, { timeout: 15000 });
     await waitFor(
       () => expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("desktop-session"),
       { timeout: 15000 },
@@ -648,6 +652,7 @@ describe("unsaved edits kept across a restart", () => {
     ).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText("Choose session"), { target: { value: "main-session" } });
+    await screen.findByRole("heading", { name: "Main session" }, { timeout: 15000 });
     await waitFor(
       () => expect((screen.getByLabelText("Choose session") as HTMLSelectElement).value).toBe("main-session"),
       { timeout: 15000 },
