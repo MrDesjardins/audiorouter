@@ -212,6 +212,26 @@ requires upstream bundler handling and does not fail the existing Edge tests.
 These are recorded limitations, not suppressed diagnostics.
 Next: push #251 and monitor both PRs to merge.
 
+### Dependabot #267 — 2026-12-28
+
+Owner asked to update the existing PR from main and confirm it still works.
+Scope: ENG-04 dependency maintenance; preserve unrelated checkouts. Merged
+origin/main (`913aa369b`) into the branch; the merge was clean. PR #267 proposed
+TypeScript 7.1.2 in contracts, ui and tools/streamdeck plus Rollup 5.2.1 in
+Stream Deck. TypeScript 7.1.2 repeats the PR #81 incompatibility: ui `npm ci`
+fails because typescript-eslint 8.75.0 requires typescript <6.1.0, and Stream
+Deck tests and build fail because the Rollup TypeScript plugin reads the
+TypeScript JavaScript API, which TypeScript 7 does not provide. Restore
+typescript 6.0.3 in all three projects, keep the typescript-7 alias (7.0.2) as
+the typechecker, and keep Rollup 5.2.1. Widen the Dependabot TypeScript ignore
+from 7.0.2 to >=7.0.0 so another 7.x proposal cannot reach a PR.
+Validation (Windows, Node 22.22.3): clean npm ci in contracts, ui and
+tools/streamdeck; contracts typecheck and drift check; UI format, lint,
+typecheck, all 1,458 tests and build; Stream Deck typecheck, all 43 tests and
+build; macro button test. Stream Deck's existing Zod Rollup warnings remain
+third-party. Rollback: revert the dependency and dependabot.yml changes.
+Next: push to #267 and confirm hosted checks.
+
 ### PR #247 Windows bindings compatibility (2026-12-09)
 
 Owner authorized repairing the existing dependency PR until its merge checks
