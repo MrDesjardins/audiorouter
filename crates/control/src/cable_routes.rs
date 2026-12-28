@@ -808,6 +808,17 @@ impl ControlPlane {
             .find(|node| node.enabled && node.kind == NodeKind::VirtualRenderSource)
             .map(|node| node.id.clone())
             .ok_or_else(|| ControlError::InvalidRequest("the session has no Cable input".into()))?;
+        // The latch the first block must already obey: the user's privacy
+        // mute, or this Cable input silent in the saved graph.
+        let initial_muted = matches!(
+            crate::input_silence::wanted_mutes(
+                crate::input_silence::Slot::Cable,
+                self.store.session(session_id).or(Some(&session)),
+                std::slice::from_ref(&source_id),
+                self.privacy_muted,
+            ),
+            crate::input_silence::Wanted::Whole(true)
+        );
         let mut route = ActiveCableRoute {
             session_id: session_id.clone(),
             source_id,
@@ -836,6 +847,7 @@ impl ControlPlane {
                 capture_block_samples,
                 // Half a block period (5 ms at 480 frames and 48 kHz).
                 silence_holdoff_us: u64::from(frames) * 1_000_000 / u64::from(rate) / 2,
+                privacy_muted: initial_muted,
             },
         );
         let worker = match worker {

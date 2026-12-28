@@ -165,6 +165,9 @@ pub struct CableRouteWorkerConfig {
     /// acknowledged, before it publishes silence ([`SilenceHoldoff`]); half
     /// a block period.
     pub silence_holdoff_us: u64,
+    /// The route's latch before its first block: the user's privacy mute, or
+    /// its Cable input silenced in the saved graph.
+    pub privacy_muted: bool,
 }
 
 /// What the render thread runs between the two cables.
@@ -211,7 +214,7 @@ impl CableRouteWorker {
             stop: AtomicBool::new(false),
             retiring: AtomicBool::new(false),
             armed: AtomicBool::new(false),
-            muted: AtomicBool::new(false),
+            muted: AtomicBool::new(config.privacy_muted),
             failed: AtomicBool::new(false),
             failure: OnceLock::new(),
             relay_free,
@@ -557,6 +560,7 @@ mod tests {
                 render_block_samples: BLOCK,
                 capture_block_samples: BLOCK,
                 silence_holdoff_us: 5_000,
+                privacy_muted: false,
             },
         )
         .unwrap();
@@ -681,6 +685,7 @@ mod tests {
                 render_block_samples: 0,
                 capture_block_samples: 0,
                 silence_holdoff_us: 5_000,
+                privacy_muted: false,
             },
         )
         .is_err());
@@ -708,6 +713,51 @@ mod tests {
         }
         let counters = worker.stop().unwrap();
         assert!(!published_audio, "muted route published audio");
+        assert!(
+            counters.forwarded > 0,
+            "the relay kept running: {counters:?}"
+        );
+    }
+
+    #[test]
+    fn a_route_started_muted_publishes_no_audio_from_the_first_block() {
+        let (render, capture) = (Mapping::new(), Mapping::new());
+        capture.peer().write_f64(2, 1, &[0.0; BLOCK]).unwrap();
+        let worker = CableRouteWorker::start(
+            render.view(),
+            capture.view(),
+            CableRouteStage::Engine(Box::new(processor())),
+            CableRouteWorkerConfig {
+                render_generation: 1,
+                capture_generation: 2,
+                render_block_samples: BLOCK,
+                capture_block_samples: BLOCK,
+                silence_holdoff_us: 5_000,
+                privacy_muted: true,
+            },
+        )
+        .unwrap();
+        assert!(worker.wait_armed(Duration::from_secs(5)));
+        let mut got = vec![1.0; BLOCK];
+        let mut capture_sequence = 0;
+        let mut published_audio = false;
+        for block in 1..=20_u64 {
+            render.peer().write_f64(1, block, &noise(block)).unwrap();
+            until(|| render.peer().consumer_sequence() == block);
+            until(|| {
+                capture
+                    .peer()
+                    .read_into_f64_after(2, capture_sequence, &mut got)
+                    .map(|header| capture_sequence = header.sequence)
+                    .is_ok()
+            });
+            published_audio |= got.iter().any(|sample| *sample != 0.0);
+        }
+        let counters = worker.stop().unwrap();
+        assert!(
+            !published_audio,
+            "a route started muted published audio before its latch was set"
+        );
         assert!(
             counters.forwarded > 0,
             "the relay kept running: {counters:?}"
@@ -751,6 +801,7 @@ mod tests {
                 render_block_samples: input_samples,
                 capture_block_samples: output_samples,
                 silence_holdoff_us: 5_000,
+                privacy_muted: false,
             },
         )
         .unwrap();
