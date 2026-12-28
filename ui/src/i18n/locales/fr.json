@@ -1184,6 +1184,19 @@
         "offHelp": "Les lumières ne se déplacent plus. Les couleurs, la lueur et les vumètres indiquent toujours le niveau. Cette option utilise le moins de ressources processeur lorsque la fenêtre est ouverte.",
         "closing": "Lorsque la fenêtre est réduite dans la zone de notification, l’affichage cesse de se mettre à jour."
       },
+      "connectionBend": {
+        "heading": "Courbure des connexions",
+        "label": "Forme des lignes de connexion",
+        "classic": "Courbe classique",
+        "classicHelp": "Les lignes courbes qu’AudioRouter utilise depuis toujours, avec une légère forme en S entre les outils.",
+        "arc": "Arc doux",
+        "arcHelp": "Une seule courbe régulière qui s’arrondit entre les deux outils.",
+        "elbow": "Angles droits",
+        "elbowHelp": "Des segments horizontaux et verticaux reliés par des coins arrondis.",
+        "straight": "Lignes droites",
+        "straightHelp": "Une ligne directe d’un outil au suivant.",
+        "closing": "Ce réglage change seulement le dessin des connexions. Le son et les commandes restent les mêmes."
+      },
       "liveAutosave": {
         "heading": "Enregistrement automatique en cours de lecture",
         "label": "Enregistrer les paramètres pendant la lecture",

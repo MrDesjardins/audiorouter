@@ -144,9 +144,7 @@ fn a_replayed_toggle_does_not_stop_a_route_started_under_another_key() {
     plane
         .insert_session(tone_recorder_session())
         .expect("fixture saved");
-    // Start without preparation so the toggle below only stops a route; a
-    // generated route's prepared worker cannot be re-prepared after a stop.
-    start(&mut plane, "start-k");
+    play(&mut plane, "start-k");
     let toggled = toggle(&mut plane, "toggle-k");
     assert_eq!(toggled["state"], "stopped", "{toggled}");
     let started = play(&mut plane, "play-again");
@@ -160,6 +158,66 @@ fn a_replayed_toggle_does_not_stop_a_route_started_under_another_key() {
     assert!(
         playing(&mut plane),
         "a replayed toggle must not stop a route started under another key"
+    );
+}
+
+#[test]
+fn withdrawing_device_consent_still_allows_the_controller_to_stop() {
+    let mut plane = ControlPlane::with_storage("withdraw", Storage::open_memory().unwrap());
+    plane.insert_session(tone_recorder_session()).unwrap();
+    let mut call = |method: &str, params| {
+        plane.dispatch_authorized_for_client(
+            JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: method.into(),
+                params: Some(params),
+            },
+            "consent-test",
+            &ClientGrant::for_desktop_shell(),
+        )
+    };
+    assert_eq!(
+        call(
+            "devices.setAccess",
+            json!({"allowed":true,"idempotencyKey":"on"})
+        )
+        .result
+        .unwrap()["allowed"],
+        true
+    );
+    assert_eq!(
+        call("sessions.togglePlay", json!({"idempotencyKey":"start"}))
+            .result
+            .unwrap()["state"],
+        "running"
+    );
+    assert_eq!(
+        call(
+            "devices.setAccess",
+            json!({"allowed":false,"idempotencyKey":"off"})
+        )
+        .result
+        .unwrap()["allowed"],
+        false
+    );
+    assert_eq!(
+        call("sessions.togglePlay", json!({"idempotencyKey":"blocked"}))
+            .error
+            .unwrap()
+            .data
+            .unwrap()["code"],
+        "permissionDenied"
+    );
+    assert_eq!(
+        call("sessions.summary", json!({})).result.unwrap()["playing"],
+        true
+    );
+    assert_eq!(
+        call("session.stop", json!({"idempotencyKey":"stop"}))
+            .result
+            .unwrap()["state"],
+        "stopped"
     );
 }
 

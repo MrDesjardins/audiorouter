@@ -32,6 +32,9 @@ the renderer graph validation or audio authority.
   a route edit or a layout change. Each history restores only its own data, so a
   layout undo never stands in for a route undo; the older one follows on the next
   press. Undo layout and Redo layout reach only the layout history.
+- Connection bends are a local appearance option across sessions. The curve,
+  action bar and animated signal follow the same path. The + menu scrolls
+  independently of canvas zoom.
 - Drag, resize, alignment, distribution, size matching, connector-side edits,
   right-panel width and Arrange use one layout history path. Resizing several
   selected groups is one step. Undo arrange is a temporary shortcut

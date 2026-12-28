@@ -60,12 +60,13 @@ export function arrangedCanvasSnapshot(
   snapshot: CanvasSnapshot,
   positions: LayoutPositions,
   sides: EdgeLayoutSides,
+  groupPositions: LayoutPositions = {},
 ): CanvasSnapshot {
   return {
     ...snapshot,
     items: snapshot.items.map((item) => {
-      const position = own(positions, item.id);
-      return !item.group && position ? { ...item, ...position } : item;
+      const position = own(item.group ? groupPositions : positions, item.id);
+      return position ? { ...item, ...position } : item;
     }),
     sides,
   };

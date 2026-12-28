@@ -15,6 +15,8 @@ import {
   type ReactNode,
 } from "react";
 import type { FlowAnimationMode } from "./preferences";
+import { flowPathPoints, type FlowSide } from "./flowGeometry";
+export type { FlowSide } from "./flowGeometry";
 
 /** Whether connection comets may move now (UI Options → Animated connections). */
 const FlowMotionContext = createContext(true);
@@ -50,7 +52,6 @@ export function FlowMotionProvider({ mode, children }: { mode: FlowAnimationMode
   return <FlowMotionContext.Provider value={moving}>{children}</FlowMotionContext.Provider>;
 }
 
-export type FlowSide = "left" | "right" | "top" | "bottom";
 type Point = { x: number; y: number };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -102,20 +103,24 @@ const ARROW_ROTATION: Record<FlowSide, number> = { left: 0, right: 180, top: 90,
 export function FlowArrow({
   at,
   side,
+  angle,
   className,
   style,
 }: {
   at: Point;
   side: FlowSide;
+  /** Direction of travel at the target; defaults to the side the line enters. */
+  angle?: number;
   className: string;
   style?: CSSProperties;
 }) {
+  const rotation = angle === undefined || !Number.isFinite(angle) ? ARROW_ROTATION[side] : angle;
   return (
     <path
       className={className}
       style={style}
       d="M-11,-6 L0,0 L-11,6 L-8,0 Z"
-      transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${ARROW_ROTATION[side]})`}
+      transform={`translate(${at.x.toFixed(1)} ${at.y.toFixed(1)}) rotate(${rotation.toFixed(1)})`}
     />
   );
 }
@@ -135,47 +140,19 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
-/** Approximate a cubic bezier path length from its "M x,y C ..." string. */
+/** Approximate a drawn path's length (cubic, quadratic, rounded-elbow or straight). */
 export function bezierLength(path: string): number {
-  const numbers = path.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi)?.map(Number) ?? [];
-  if (numbers.length < 8)
-    return Math.max(1, Math.hypot((numbers[2] ?? 0) - (numbers[0] ?? 0), (numbers[3] ?? 0) - (numbers[1] ?? 0)));
-  const [x0, y0, x1, y1, x2, y2, x3, y3] = numbers;
-  let length = 0,
-    px = x0,
-    py = y0;
-  for (let step = 1; step <= 24; step += 1) {
-    const t = step / 24,
-      u = 1 - t;
-    const x = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
-    const y = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
-    length += Math.hypot(x - px, y - py);
-    px = x;
-    py = y;
-  }
-  return length;
+  const points = flowPathPoints(path, 48);
+  if (!points.length) return 1;
+  let length = 0;
+  for (let index = 1; index < points.length; index += 1)
+    length += Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y);
+  return Math.max(1, length);
 }
 
-/** Points of an "M x,y C ..." path (or a straight "M x,y L x,y"), dense in t. */
+/** Points of a drawn path, dense along its length. */
 function pathPoints(path: string, count: number): Point[] {
-  const n = path.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/gi)?.map(Number) ?? [];
-  const [x0 = 0, y0 = 0] = n;
-  if (n.length < 8) {
-    const [x1 = x0, y1 = y0] = n.slice(2);
-    return Array.from({ length: count + 1 }, (_, i) => ({
-      x: x0 + ((x1 - x0) * i) / count,
-      y: y0 + ((y1 - y0) * i) / count,
-    }));
-  }
-  const [, , x1, y1, x2, y2, x3, y3] = n;
-  return Array.from({ length: count + 1 }, (_, i) => {
-    const t = i / count,
-      u = 1 - t;
-    return {
-      x: u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
-      y: u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3,
-    };
-  });
+  return flowPathPoints(path, count);
 }
 
 /**
@@ -292,6 +269,7 @@ export function FlowActiveLayers({
   source,
   target,
   targetSide,
+  endAngle,
   levelDb,
   core,
 }: {
@@ -300,6 +278,7 @@ export function FlowActiveLayers({
   source: Point;
   target: Point;
   targetSide: FlowSide;
+  endAngle?: number;
   levelDb: number | null;
   core: (style: CSSProperties) => ReactNode;
 }) {
@@ -329,7 +308,13 @@ export function FlowActiveLayers({
         style={{ stroke: color, strokeWidth: visual.glowWidth, opacity: visual.glowOpacity }}
       />
       {core({ stroke: `url(#flow-gradient-${safe})`, strokeWidth: visual.coreWidth })}
-      <FlowArrow at={target} side={targetSide} className="flow-arrow is-active" style={{ fill: color }} />
+      <FlowArrow
+        at={target}
+        side={targetSide}
+        angle={endAngle}
+        className="flow-arrow is-active"
+        style={{ fill: color }}
+      />
     </>
   );
 }

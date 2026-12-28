@@ -9,7 +9,10 @@ import { ApiError, AudioRouterClient, type Connection, type Fetch } from "./api.
 export type SummaryNode = { id: string; name: string; kind: string; enabled: boolean; bypass: boolean };
 export type Summary = { sessionId: string; name: string; revision: number; playing: boolean; privacyMuted: boolean; nodes: SummaryNode[] };
 export type Level = { nodeId: string; name: string; peakDb: number | null; rmsDb: number | null; clipped: boolean; reductionDb: number | null; active: boolean | null };
-export type ParameterSpec = { name: string; type?: string; enum?: unknown[]; default?: unknown; minimum?: number; maximum?: number; unit?: string };
+export type ParameterSpec = { name: string; namePattern?: string; type?: string; enum?: unknown[]; default?: unknown; minimum?: number; maximum?: number; step?: number; unit?: string };
+export function dialTarget(spec: ParameterSpec) {
+  return spec.type === "number" && typeof spec.default === "number" && !spec.step && !spec.namePattern;
+}
 export type SessionItem = { id: string; name: string };
 /** A Recorder node's state, from `recorders.list`. */
 export type RecorderState = "idle" | "armed" | "recording" | "paused" | "stopping" | "completed" | "failed";
@@ -56,6 +59,8 @@ export class AudioRouterStore {
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly fetcher?: Fetch) {}
+
+  get connectionGeneration() { return this.generation; }
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);

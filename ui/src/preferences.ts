@@ -80,6 +80,29 @@ export function writeFlowAnimation(storage: Pick<Storage, "setItem"> | null, mod
   }
 }
 
+/** How connection lines bend between tools. Presentation only; the default
+ * "classic" keeps the existing cubic curve. */
+export type FlowBend = "classic" | "arc" | "elbow" | "straight";
+const FLOW_BEND_KEY = "audiorouter.ui.flow-bend";
+const FLOW_BEND_VALUES: readonly FlowBend[] = ["classic", "arc", "elbow", "straight"];
+
+export function readFlowBend(storage: Pick<Storage, "getItem"> | null): FlowBend {
+  try {
+    const value = storage?.getItem(FLOW_BEND_KEY);
+    return FLOW_BEND_VALUES.includes(value as FlowBend) ? (value as FlowBend) : "classic";
+  } catch {
+    return "classic";
+  }
+}
+
+export function writeFlowBend(storage: Pick<Storage, "setItem"> | null, bend: FlowBend): void {
+  try {
+    if (FLOW_BEND_VALUES.includes(bend)) storage?.setItem(FLOW_BEND_KEY, bend);
+  } catch {
+    /* Optional presentation preference. */
+  }
+}
+
 /** Whether parameter edits are saved automatically while audio plays. A
  * topology edit still needs Save, and enabled/bypass changes remain live. */
 const LIVE_AUTOSAVE_KEY = "audiorouter.ui.live-autosave";

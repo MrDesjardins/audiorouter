@@ -145,18 +145,21 @@ import {
 } from "./virtualCableStatus";
 import {
   readFlowAnimation,
+  readFlowBend,
   readLastSession,
   readLanguagePreference,
   readLiveAutosave,
   readSidebarWidth,
   readTheme,
   writeFlowAnimation,
+  writeFlowBend,
   writeLanguagePreference,
   writeLastSession,
   writeLiveAutosave,
   writeSidebarWidth,
   writeTheme,
   type FlowAnimationMode,
+  type FlowBend,
   type ThemeMode,
 } from "./preferences";
 import { applyLanguage } from "./i18n";
@@ -471,6 +474,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   const changeFlowAnimation = (mode: FlowAnimationMode) => {
     setFlowAnimation(mode);
     writeFlowAnimation(optionalLocalStorage(), mode);
+  };
+  const [flowBend, setFlowBend] = useState<FlowBend>(() => readFlowBend(optionalLocalStorage()));
+  const changeFlowBend = (bend: FlowBend) => {
+    setFlowBend(bend);
+    writeFlowBend(optionalLocalStorage(), bend);
   };
   const [liveAutosave, setLiveAutosave] = useState(() => readLiveAutosave(optionalLocalStorage()));
   const changeLiveAutosave = (enabled: boolean) => {
@@ -3440,6 +3448,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       diagnostics={snapshot?.diagnostics ?? null}
       telemetryStore={telemetryStore}
       flowAnimation={flowAnimation}
+      flowBend={flowBend}
       sessionRunning={sessionRunning}
       sessionActionBusy={sessionActionBusy}
       testSignalPlaybackReady={testSignalPlaybackReady}
@@ -3577,6 +3586,8 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       onCustomThemes={changeCustomThemes}
       flowAnimation={flowAnimation}
       onFlowAnimation={changeFlowAnimation}
+      flowBend={flowBend}
+      onFlowBend={changeFlowBend}
       liveAutosave={liveAutosave}
       onLiveAutosave={changeLiveAutosave}
     />

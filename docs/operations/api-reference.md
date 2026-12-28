@@ -214,7 +214,7 @@ Finalized node-targeted recording rows from `recordings.list` and
 | `sessions.summary` | `read` | read-only; nodes with readable settings, connections by name with `fromOutput` and `toInput` ports, playing and mute state |
 | `safety.togglePrivacyMute` | `sessionControl` | mutating; flips privacy mute and returns the new state |
 | `nodes.catalog` | `read` | read-only; addable kinds with plain descriptions, inputs, outputs and settings |
-| `nodes.set` | `graphWrite` | mutating; node by ID or name; parameters, enabled, bypass or name; applied live and saved |
+| `nodes.set` | `graphWrite` | mutating; node by ID or name; parameters, enabled, bypass or name; applied live and saved. Optional `baseRevision` rejects stale updates with `revisionConflict` (HTTP 409) |
 | `nodes.toggle` | `graphWrite` | mutating; flips enabled, bypass, an on/off or a two-choice setting |
 | `nodes.add` | `graphWrite` | mutating; adds a kind, optionally between two nodes or after one, preserving the replaced connection's ports, mapping, enabled state and Mixer input volume |
 | `nodes.remove` | `graphWrite` | mutating; removes a node and by default bridges a single incoming/outgoing pair, preserving ports and Mixer volume and composing its edge mappings |

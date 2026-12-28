@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { formatUiError } from "./backend";
+import { ConnectionBendSetting } from "./ConnectionBendSetting";
 import { FlowAnimationSetting } from "./FlowAnimationSetting";
 import { LiveAutosaveSetting } from "./LiveAutosaveSetting";
-import { type FlowAnimationMode, type ThemeMode } from "./preferences";
+import { type FlowAnimationMode, type FlowBend, type ThemeMode } from "./preferences";
 import {
   DEFAULT_CUSTOM_THEME,
   MAX_THEME_BYTES,
@@ -83,6 +84,8 @@ export function UiOptionsWorkbench({
   onCustomThemes,
   flowAnimation,
   onFlowAnimation,
+  flowBend,
+  onFlowBend,
   liveAutosave,
   onLiveAutosave,
 }: {
@@ -95,6 +98,8 @@ export function UiOptionsWorkbench({
   onCustomThemes: (library: CustomThemeLibrary) => void;
   flowAnimation: FlowAnimationMode;
   onFlowAnimation: (mode: FlowAnimationMode) => void;
+  flowBend: FlowBend;
+  onFlowBend: (bend: FlowBend) => void;
   liveAutosave: boolean;
   onLiveAutosave: (enabled: boolean) => void;
 }) {
@@ -366,6 +371,7 @@ export function UiOptionsWorkbench({
           </div>
         )}
       </section>
+      <ConnectionBendSetting bend={flowBend} onChange={onFlowBend} />
       <FlowAnimationSetting mode={flowAnimation} onChange={onFlowAnimation} />
       <LiveAutosaveSetting enabled={liveAutosave} onChange={onLiveAutosave} />
     </div>

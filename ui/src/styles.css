@@ -4359,25 +4359,20 @@ input[aria-invalid="true"]:focus-visible {
   background: #d45d5d;
 }
 .edge-insert-menu {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 50%;
+  position: fixed;
+  z-index: 900;
   display: grid;
   grid-template-columns: repeat(2, max-content);
   gap: 0.25rem;
+  box-sizing: border-box;
   padding: 0.25rem;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-sm);
   background: var(--ambient-surface);
-  max-height: min(24rem, 50vh);
   overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
   box-shadow: 0 8px 20px rgb(0 0 0 / 38%);
-  transform: translateX(-50%);
-}
-/* Nodes and edge labels have separate stacking contexts in React Flow.
-   Raising just the popup itself cannot put it above a neighboring card. */
-.session-flow-canvas .react-flow__edgelabel-renderer:has(.edge-insert-menu) {
-  z-index: 20;
 }
 .edge-insert-menu button {
   min-height: var(--control-md);

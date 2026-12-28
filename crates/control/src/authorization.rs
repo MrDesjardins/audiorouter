@@ -444,6 +444,7 @@ pub(crate) fn validate_method_params(
         "safety.togglePrivacyMute" => &["idempotencyKey"],
         "nodes.set" => &[
             "sessionId",
+            "baseRevision",
             "node",
             "parameters",
             "enabled",
