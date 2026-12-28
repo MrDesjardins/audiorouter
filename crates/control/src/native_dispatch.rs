@@ -643,29 +643,6 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
-        let answer = self.dispatch_native_paths_prepare_excluding(params, &HashSet::new())?;
-        // Every answer any test receives must satisfy the published schema:
-        // the desktop reads `prepared` and `worker` from it, and a cable
-        // route once answered without them.
-        #[cfg(test)]
-        if let Err(mismatch) = crate::prepare_answer_tests::conforms(
-            &answer,
-            &crate::api_output_schema::method_output_schema("nativePaths.prepare"),
-            "result",
-        ) {
-            panic!("nativePaths.prepare answered {answer} against its schema: {mismatch}");
-        }
-        Ok(answer)
-    }
-
-    /// Prepare, with `forced_excluded` cards left as silent stand-ins whatever
-    /// their flags (the old stand-ins of a route whose restart failed).
-    #[cfg(windows)]
-    pub(crate) fn dispatch_native_paths_prepare_excluding(
-        &mut self,
-        params: Option<Value>,
-        forced_excluded: &HashSet<EntityId>,
-    ) -> Result<Value, ControlError> {
         let session_id = params
             .as_ref()
             .and_then(|params| params.get("sessionId"))
@@ -678,8 +655,7 @@ impl ControlPlane {
         // The retry's own error wins when it comes from an active card; the
         // first error stays when the retry failed only because the bypassed
         // cards were left out. No failed preparation leaves a worker attached.
-        let answer = match self.prepare_native_paths_answer(params.clone(), false, forced_excluded)
-        {
+        let answer = match self.prepare_native_paths_answer(params.clone(), false) {
             Ok(answer) => answer,
             Err(first_error) => {
                 if let Some(session_id) = session_id.as_ref() {
@@ -688,7 +664,7 @@ impl ControlPlane {
                 if !self.has_bypassed_device(params.as_ref()) {
                     return Err(first_error);
                 }
-                match self.prepare_native_paths_answer(params, true, forced_excluded) {
+                match self.prepare_native_paths_answer(params, true) {
                     Ok(answer) => answer,
                     Err(retry_error) => {
                         if let Some(session_id) = session_id.as_ref() {
@@ -706,6 +682,17 @@ impl ControlPlane {
                 }
             }
         };
+        // Every answer any test receives must satisfy the published schema:
+        // the desktop reads `prepared` and `worker` from it, and a cable
+        // route once answered without them.
+        #[cfg(test)]
+        if let Err(mismatch) = crate::prepare_answer_tests::conforms(
+            &answer,
+            &crate::api_output_schema::method_output_schema("nativePaths.prepare"),
+            "result",
+        ) {
+            panic!("nativePaths.prepare answered {answer} against its schema: {mismatch}");
+        }
         Ok(answer)
     }
 
@@ -793,7 +780,6 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
         skip_bypassed_devices: bool,
-        forced_excluded: &HashSet<EntityId>,
     ) -> Result<Value, ControlError> {
         let params =
             params.ok_or_else(|| ControlError::InvalidRequest("sessionId is required".into()))?;
@@ -942,7 +928,7 @@ impl ControlPlane {
         // card is judged or opened, so a feedback refusal names the loop even
         // when its input is a kind Play cannot open on its own.
         self.validate_endpoint_feedback(target)?;
-        let mut unavailable_bypassed_endpoints: HashSet<_> = session
+        let unavailable_bypassed_endpoints: HashSet<_> = session
             .nodes
             .iter()
             .filter(|node| {
@@ -962,13 +948,6 @@ impl ControlPlane {
             })
             .map(|node| node.id.clone())
             .collect();
-        unavailable_bypassed_endpoints.extend(
-            session
-                .nodes
-                .iter()
-                .filter(|node| forced_excluded.contains(&node.id))
-                .map(|node| node.id.clone()),
-        );
         let mut bindings = HashMap::new();
         let mut mono_nodes = Vec::new();
         for node in session.nodes.iter().filter(|node| {
@@ -1131,6 +1110,28 @@ impl ControlPlane {
                 return Err(error);
             }
         };
+        // The retry skipped every bypassed device card. Record the ones whose
+        // device was still listed: it was bound on the first attempt and
+        // failed to open, so turning its bypass on waits for Stop and Play.
+        if skip_bypassed_devices {
+            let failed_open: HashSet<EntityId> = session
+                .nodes
+                .iter()
+                .filter(|node| {
+                    node.enabled
+                        && node.bypass
+                        && matches!(
+                            node.kind,
+                            NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                        )
+                        && crate::native_paths::physical_endpoint_available(node, &endpoints)
+                })
+                .map(|node| node.id.clone())
+                .collect();
+            if let Some(worker) = self.native_multi_input_worker.as_mut() {
+                worker.bypassed_open_failures = failed_open;
+            }
+        }
         let mut answer = json!({
             "sessionId": session_id,
             "generation": generation,

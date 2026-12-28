@@ -1480,59 +1480,108 @@ or access-denied refused Play.
 Fixed:
 
 - A bypassed loopback or Cable input plays a silent stand-in on the multi-path
-  worker (the engine compiles it as off, like the card deleted). A bypassed
-  source does not cause a feedback-loop refusal; turning its bypass off still
-  refuses the loop. `route_reasons` judges it as off for Setup check.
-- `cable_route_check` ignores bypassed Cable inputs (and sinks) and bypassed
-  other cards beside a cable route; a pure cable-to-cable route whose only
-  input is bypassed stays on the cable worker, whose latch keeps it silent.
-  `ui/src/routeHarnessWorker.ts` mirrors the rule, and the Rust-generated
-  `ui/src/workerChoice.fixture.json` carries the bypassed Cable cases for
-  `ui/src/routeHarnessWorker.test.ts`.
+  worker (the engine compiles it as off, like the card deleted). Setup check
+  judges a bypassed loopback or Cable input as off; a bypassed Input Device is
+  not exempt: it is opened as a device, so a loop through it is refused at Play
+  and by Setup check again. Only a bypassed Endpoint Loopback (never opened) is
+  exempt (`graph.rs`, `reject_endpoint_feedback`). Turning a bypassed loopback
+  on while running is refused and stays silent, and Setup check names the loop.
+- `cable_route_check` ignores a bypassed Cable input beside another kind of
+  source (a mic) or with no active Cable output to feed, and a bypassed card
+  beside a cable route. A pure cable-to-cable route whose only input is
+  bypassed stays on the cable worker, whose latch keeps it silent. A pure
+  cable route with an active Cable input and an extra bypassed Cable input is
+  refused by name (`cableCount`, naming both inputs) as before `f6142f61f`:
+  Start compiles its own session and the mute latch had no single selected
+  input, so the named refusal is restored instead of filtering (the Start path
+  needs the driver and could not be tested through `sessions.start` without
+  one). Tested for 2 and 8 channels with the bypassed card before and after the
+  active one. `ui/src/routeHarnessWorker.ts` mirrors the rule, and the
+  Rust-generated `ui/src/workerChoice.fixture.json` carries the bypassed Cable
+  cases for `ui/src/routeHarnessWorker.test.ts`.
 - When preparing fails on a route with bypassed devices, Play prepares once
   more without opening them. A retry error naming an active card is reported
   instead of the bypassed card's; an error caused only by leaving bypassed
   cards out keeps the first error. No failed preparation leaves a worker
-  attached.
-- Switching the bypass off while the device cannot open (busy, access denied,
-  or a refused format) restarts the route; if the restart's prepare or start
-  fails and the old worker had stand-in cards, the route prepares and starts
-  again with exactly those cards excluded as silent stand-ins, so the
-  previous audio resumes. The commit reports `restartRequired` with the
-  original error as the reason and `activation.state` stays `running`. The new
-  worker remembers which active stand-in cards failed and why, so later
-  unrelated edits report that error without opening devices or restarting
-  until Stop and Play. No device is opened before the restart permission
-  check: an Editor or the desktop without device consent opens nothing. The
-  old open-and-close device probe is deleted.
+  attached. When the retry skipped a bypassed device card whose device was
+  still listed (it failed to open), the new worker records its node id.
+- Turning the bypass of such a recorded card on while the route plays is
+  refused with a typed refusal naming the card and the fix "saved; press Stop,
+  then Play to use this device". The old graph keeps playing at the same
+  level, no device is opened, and the route does not restart; the next Stop and
+  Play applies it. A bypassed card whose device was missing at Play and has
+  since returned still asks for the automatic restart (`b3def8cc5`). A client
+  that may not restart devices (an Editor, or the desktop without device
+  consent) opens nothing and keeps the old graph playing. The second
+  prepare/start after a failed restart, its forced-exclusion parameter, the
+  failed-start retry and the remembered-error cache are deleted; the
+  open-and-close device probe stays deleted.
 - `a_vetoed_restart_keeps_the_route_playing_with_the_bypassed_microphone_silent`
   stays covered.
 
-Regressions: `crates/control/src/bypassed_cards_tests.rs` (25 tests, fake
-devices, every fix through `ControlPlane::dispatch`), including Editor and
-desktop-without-consent unbypass, busy and access-denied devices, a mono
-output format refusal, a failed start, remembered errors on later edits, the
-bypassed feedback source, and the bypassed Cable layouts. The three bypassed
-Cable cases are also in the Rust-generated UI fixture.
+Regressions: `crates/control/src/bypassed_cards_tests.rs` (29 tests, fake
+devices, every fix through `ControlPlane::dispatch`), including busy->
+speakers without a Mixer, a busy microphone beside a playing Audio File, one
+save that un-bypasses a busy microphone and adds a disconnected output, an
+Editor grant, Editor and desktop-without-consent unbypass of a returned device,
+busy and access-denied devices, a mono output format refusal, remembered card
+refusals on later edits, the bypassed feedback source (Input Device refused,
+Endpoint Loopback allowed and refused when turned on while running), and the
+bypassed Cable layouts. The three bypassed Cable cases are also in the
+Rust-generated UI fixture.
 
 The other test names only on `fix/cfgrev-4c` are covered here by
 `the_owners_veto_holds_a_restart_even_with_an_input_bypassed`,
 `bypassed_devices_do_not_produce_format_or_missing_device_findings` and
 `an_input_card_with_no_connection_blocks_nothing`. Do not merge that branch.
 
+Top open defect (investigated, not fixed):
+
+- **The desktop UI does not register a virtual-bus route when a Cable output
+  card is added, so `mic -> Mixer -> Cable output` can report Play success from
+  the UI while writing nothing.** Adding a Cable output card calls
+  `addVirtualBusNode` (`ui/src/App.tsx:2601`), which only appends a
+  `virtualCaptureSink` node to the draft (`appendVirtualBusNode`,
+  `ui/src/draft.ts:873`) and never calls `virtualRoutes.replace`. No code in
+  `ui/src/App.tsx` calls `replaceVirtualRoutes`; the only place is the manual
+  JSON editor `VirtualRoutePanel` (`ui/src/NativeDevicePanels.tsx:326`, replace
+  at `:379`), shown under Device troubleshooting
+  (`ui/src/DeviceTroubleshooting.tsx:79`). The backend writes a
+  `VirtualCaptureSink` branch only through routes in `virtual_bus_routes`
+  matching the producer session and bus (`virtual_route_tap_set`,
+  `crates/control/src/native_workers.rs:905-920`; `prepare_virtual_route_bridges`,
+  `:832-846`), called from `audio_service.rs:720` and `sessions.rs:704`; with
+  no registered route the tap set is empty and
+  `attach_output_branch_tap_sets` (`audio_service.rs:746`) succeeds with no
+  writer, so Play reports success and the cable receives silence. Pre-existing
+  (the earlier entry below confirmed it in `b3def8cc5`).
+
 Remaining, not fixed in this change:
 
+- A device that was missing when Play ran and has since returned, but still
+  fails to restart when a save enables it, stops the audio (the restart stops
+  the old worker and the prepare or start fails): as before this work.
+- A bypassed device that opens but fails later at stream Start is not covered
+  by the Play-time open record; it follows the device-missing path.
 - Device inventory aborts when one endpoint denies access at activation
   (`enumerate_active_endpoints`; `read_inventory_endpoint_logged` skips only
   the vanished-endpoint HRESULTs, and another endpoint's `Activate`, period or
   mix-format error fails the whole list). This affects every Play, Setup check
   and device path that calls `active_endpoint_inventory`, and is pre-existing.
+- The generic mono-output message and the retry error-selection heuristic in
+  `dispatch_native_paths_prepare` / `retry_error_is_exclusion_only` are still
+  heuristic: the retry's error wins for an active card or a device open, and
+  the first error wins when the retry failed only because bypassed cards were
+  left out.
+- Feedback refusal for a bypassed Input Device that would form a loop is
+  intentional: its device is open, so one bypass toggle would make the loop
+  live. Only a bypassed Endpoint Loopback (never opened) is exempt.
 - Cable output writer on the multi-path worker: a plain `mic -> Mixer -> Cable
   output` route (`VirtualCaptureSink`) gets the `paths` worker and writes
   nothing unless a virtual-bus route for that bus and session is registered.
   Confirmed the same in `b3def8cc5`; a bypassed Cable input beside it behaves
   identically to the same route with the card deleted, so this is pre-existing
-  and unchanged.
+  and unchanged (see the top open defect for the UI path).
 - The cable worker used to start unmuted and wait for the latch after its first
   block. Fixed by giving `CableRouteWorkerConfig` the initial `privacy_muted`
   latch computed from the saved graph and the user privacy mute; regression

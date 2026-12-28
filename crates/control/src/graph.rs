@@ -188,15 +188,13 @@ pub(crate) fn reject_endpoint_feedback(
     returns: &[(String, String)],
 ) -> Result<(), ControlError> {
     for source in session.nodes.iter().filter(|node| {
-        // A bypassed source plays silence (it is never opened as a loopback),
-        // so it cannot feed an output back into its own device; turning the
-        // bypass off still refuses the loop.
+        // Only a bypassed Endpoint Loopback is exempt: Play never opens it
+        // (a silent stand-in takes its place). A bypassed Input Device is
+        // opened as a device, so one toggle makes its loop live and it is
+        // refused here already.
         node.enabled
-            && !node.bypass
-            && matches!(
-                node.kind,
-                NodeKind::PhysicalInput | NodeKind::EndpointLoopback
-            )
+            && (node.kind == NodeKind::PhysicalInput
+                || (node.kind == NodeKind::EndpointLoopback && !node.bypass))
     }) {
         let Some(capture) = source.parameters.get("endpointId").and_then(Value::as_str) else {
             continue;
@@ -823,23 +821,9 @@ impl ControlPlane {
                         match self.restart_or_keep_multi_input_route(&result.session_id, generation)
                         {
                             Some(Ok(restarted)) => {
-                                generation = restarted.generation;
-                                if let Some(blocked) = restarted.blocked_by {
-                                    // The route resumed on its previous stand-ins:
-                                    // the saved change is not applied, and the
-                                    // error that refused it is the reason.
-                                    self.live_graph_stale.insert(result.session_id.clone());
-                                    json!({
-                                        "state": "restartRequired",
-                                        "reason": format!(
-                                            "{reason}; automatic restart failed: {}",
-                                            control_error_message(&blocked)
-                                        ),
-                                    })
-                                } else {
-                                    self.live_graph_stale.remove(&result.session_id);
-                                    json!({ "state": "restarted", "adapter": "multi-input", "reason": reason })
-                                }
+                                generation = restarted;
+                                self.live_graph_stale.remove(&result.session_id);
+                                json!({ "state": "restarted", "adapter": "multi-input", "reason": reason })
                             }
                             Some(Err(restart)) => {
                                 self.live_graph_stale.insert(result.session_id.clone());

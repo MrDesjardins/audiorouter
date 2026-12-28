@@ -278,16 +278,17 @@ pub(crate) fn cable_route_check(
     if all_sources.is_empty() {
         return None;
     }
-    // A bypassed Cable input behaves like the card deleted. Beside another
-    // source, or with no Cable output to feed, the multi-path worker plays it
-    // as silence. A pure cable-to-cable route with only bypassed inputs stays
-    // on the cable worker, whose latch keeps it silent.
+    // A pure cable route with a bypassed Cable input beside an active one is
+    // refused by name: Start compiles the unfiltered session and the mute
+    // latch has no single selected input to follow, so a bypassed Cable card
+    // is only ignored beside another kind of source. A pure cable route whose
+    // only input is bypassed stays here, where its latch keeps it silent.
     let active_sources: Vec<&Node> = all_sources
         .iter()
         .copied()
         .filter(|node| !node.bypass)
         .collect();
-    let sources = if active_sources.is_empty() {
+    if active_sources.is_empty() {
         let another_source = session.nodes.iter().any(|node| {
             node.enabled
                 && node.kind != NodeKind::VirtualRenderSource
@@ -300,13 +301,9 @@ pub(crate) fn cable_route_check(
         if another_source || !cable_sink {
             return None;
         }
-        all_sources
-    } else {
-        active_sources
-    };
-    let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink)
-        .filter(|node| !node.bypass)
-        .collect();
+    }
+    let sources = all_sources;
+    let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink).collect();
     if sources.len() != 1 || sinks.len() != 1 {
         let ids = sources
             .iter()

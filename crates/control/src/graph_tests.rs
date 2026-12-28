@@ -142,11 +142,10 @@ fn discovered_sidechain_port_plans_commit_replay_and_undo_atomically() {
 fn endpoint_feedback_names_the_return_and_accepts_a_separate_recording_cable() {
     let mut session = feedback_fixture();
     let returns = vec![("cable-b-input".into(), "cable-b-output".into())];
-    // A bypassed source plays silence, so the loop is not refused until its
-    // bypass is turned off.
+    // A bypassed Physical Input is still a device that is opened, so the
+    // loop is refused at once; only a bypassed Endpoint Loopback is exempt
+    // because Play never opens it.
     session.nodes[0].bypass = true;
-    reject_endpoint_feedback(&session, &returns).unwrap();
-    session.nodes[0].bypass = false;
     let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
     let message = control_error_message(&error);
     assert!(
@@ -154,6 +153,11 @@ fn endpoint_feedback_names_the_return_and_accepts_a_separate_recording_cable() {
             && message.contains("recording")
             && message.contains("different output cable")
     );
+    session.nodes[0].kind = NodeKind::EndpointLoopback;
+    reject_endpoint_feedback(&session, &returns).unwrap();
+    session.nodes[0].bypass = false;
+    let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
+    assert!(control_error_message(&error).contains("different output cable"));
     session.nodes[3]
         .parameters
         .insert("endpointId".into(), json!("cable-c-input"));

@@ -203,6 +203,21 @@ pub(crate) fn device_not_connected(session: &Session, id: &EntityId) -> RefusalR
     .with_names(session)
 }
 
+/// A bypassed card whose device was listed when Play retried without it could
+/// not be opened then. Turning its bypass off waits for Stop and Play.
+pub(crate) fn device_saved_for_next_play(session: &Session, id: &EntityId) -> RefusalReason {
+    RefusalReason::new(
+        RefusalCode::DeviceNotConnected,
+        vec![id.clone()],
+        format!(
+            "{} could not be opened when Play started; the change is saved; press Stop, then Play to use this device.",
+            named(session, id)
+        ),
+        "Close the program using the device, or choose another device in its Properties, then press Stop and Play.".into(),
+    )
+    .with_names(session)
+}
+
 /// A cable route with other than one Cable input and one Cable output.
 pub(crate) fn cable_count(session: &Session, ids: Vec<EntityId>) -> RefusalReason {
     RefusalReason::new(

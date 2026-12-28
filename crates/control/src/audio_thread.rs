@@ -23,7 +23,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
-use crate::ControlError;
 use audiorouter_domain::EntityId;
 use audiorouter_windows_audio::{
     NativeMultiInputWorker, NativeMultiInputWorkerError, WasapiSchedulerPump,
@@ -439,26 +438,10 @@ pub(crate) struct MultiInputWorkerHandle {
     owner: u64,
     pub(crate) unavailable_bypassed_endpoints: std::collections::HashSet<EntityId>,
     pub(crate) unopened_capture_nodes: std::collections::HashSet<EntityId>,
-    /// Cards this worker left as silent stand-ins after a restart failed:
-    /// each carries the error that kept its device from opening, so a later
-    /// edit reports it instead of restarting again.
-    pub(crate) excluded_card_errors: std::collections::HashMap<EntityId, crate::ControlError>,
-}
-
-impl MultiInputWorkerHandle {
-    /// The remembered open failure of a card left as a silent stand-in, if
-    /// any. A remembered graph restart request is returned as a settled
-    /// refusal so preflight does not ask for another restart.
-    pub(crate) fn remembered_open_error(&self, node_id: &EntityId) -> Option<ControlError> {
-        self.excluded_card_errors
-            .get(node_id)
-            .map(|error| match error {
-                ControlError::RestartRequired(message) => {
-                    ControlError::InvalidRequest(message.clone())
-                }
-                other => other.clone(),
-            })
-    }
+    /// Bypassed device cards that were listed when Play retried without them
+    /// (their device failed to open). Turning one on is refused until Stop and
+    /// Play instead of opening it again or restarting.
+    pub(crate) bypassed_open_failures: std::collections::HashSet<EntityId>,
 }
 
 impl MultiInputWorkerHandle {
@@ -483,7 +466,7 @@ impl MultiInputWorkerHandle {
             owner,
             unavailable_bypassed_endpoints: Default::default(),
             unopened_capture_nodes: Default::default(),
-            excluded_card_errors: Default::default(),
+            bypassed_open_failures: Default::default(),
         }
     }
 

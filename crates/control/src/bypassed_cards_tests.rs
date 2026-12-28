@@ -422,6 +422,8 @@ fn turning_the_bypass_off_while_the_device_is_still_busy_keeps_the_rest_playing(
             let mut rig = Rig::new(fake());
             rig.fake.fail_open(busy, Some(failure));
             play(&mut rig, session).unwrap_or_else(|error| panic!("{what}: {error}"));
+            let opened_before = rig.fake.opened();
+            let worker_generation_before = rig.plane.native_multi_input_worker_generation;
             let result = rig
                 .call(
                     "nodes.toggle",
@@ -434,8 +436,22 @@ fn turning_the_bypass_off_while_the_device_is_still_busy_keeps_the_rest_playing(
                 .expect("the edit is saved");
             let native = &result["activation"]["native"];
             assert_eq!(native["state"], "restartRequired", "{what}: {result}");
+            assert_eq!(
+                result["activation"]["state"], "running",
+                "{what}: the old route keeps playing: {result}"
+            );
             let reason = native["reason"].as_str().unwrap();
-            assert!(!reason.is_empty(), "{what}: {result}");
+            let card = if output { "out2" } else { "a" };
+            assert!(
+                reason.contains(&format!("\"{card}\""))
+                    && reason.contains("saved; press Stop, then Play to use this device"),
+                "{what}: {result}"
+            );
+            assert_eq!(rig.fake.opened(), opened_before, "{what}: no device opened");
+            assert_eq!(
+                rig.plane.native_multi_input_worker_generation, worker_generation_before,
+                "{what}: the route did not restart"
+            );
             assert_level(&what, rig.heard("spk-ok"), before);
             // The device opens again: the next Play uses it.
             rig.fake.fail_open(busy, None);
@@ -512,37 +528,97 @@ fn setup_findings(rig: &mut Rig) -> String {
     findings["findings"].to_string()
 }
 
-/// A bypassed Cable input beside a pure Cable A -> Cable B route behaves like
-/// the card deleted: the route stays a cable route and Setup check is clean.
+/// A pure Cable A -> Cable B route with an extra bypassed Cable input is
+/// refused by name (both cards), before Stop or Play, as before f6142f61f:
+/// Start compiles its own session and has no single selected Cable input.
+/// The same route without the extra card prepares and plays.
 #[test]
-fn a_pure_cable_route_ignores_a_second_bypassed_cable_input() {
-    let nodes = vec![
-        cable_node("in", NodeKind::VirtualRenderSource, "cable-a", 2),
-        cable_node("in2", NodeKind::VirtualRenderSource, "cable-c", 2),
-        cable_node("out", NodeKind::VirtualCaptureSink, "cable-b", 2),
-    ];
-    let edges = vec![edge("in", "out", 2, 2)];
-    let mut bypassed = cable_session(nodes.clone(), edges.clone());
-    bypassed.nodes[1].bypass = true;
-    let mut deleted = cable_session(nodes, edges);
-    deleted.nodes.retain(|node| node.id.as_str() != "in2");
-    let mut answers = Vec::new();
-    for session in [bypassed, deleted] {
-        let mut rig = Rig::new(fake());
-        rig.plane.insert_session(session).unwrap();
-        let prepared = rig
-            .call(
-                "nativePaths.prepare",
-                json!({ "sessionId": "bypassed-cards" }),
-            )
-            .expect("prepare");
-        assert!(setup_findings(&mut rig) == "[]");
-        answers.push(prepared);
+fn a_pure_cable_route_with_an_extra_bypassed_cable_input_is_refused_by_name() {
+    for channels in [2u8, 8u8] {
+        for extra_first in [true, false] {
+            let what = format!("{channels} channels, extra first={extra_first}");
+            let active = cable_node("in", NodeKind::VirtualRenderSource, "cable-a", channels);
+            let mut extra = cable_node("extra", NodeKind::VirtualRenderSource, "cable-c", channels);
+            extra.bypass = true;
+            let mut nodes = Vec::new();
+            if extra_first {
+                nodes.push(extra);
+                nodes.push(active);
+            } else {
+                nodes.push(active);
+                nodes.push(extra);
+            }
+            nodes.push(cable_node(
+                "out",
+                NodeKind::VirtualCaptureSink,
+                "cable-b",
+                channels,
+            ));
+            let edges = vec![edge("in", "out", channels, channels)];
+            let mut rig = Rig::new(fake());
+            rig.plane
+                .insert_session(cable_session(nodes.clone(), edges.clone()))
+                .unwrap();
+            let response = rig.plane.dispatch(JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: "nativePaths.prepare".into(),
+                params: Some(json!({ "sessionId": "bypassed-cards" })),
+            });
+            let error = response
+                .error
+                .unwrap_or_else(|| panic!("{what}: prepare succeeded"));
+            let data = error.data.unwrap_or(Value::Null);
+            assert_eq!(data["reasons"][0]["code"], "cableCount", "{what}: {data}");
+            let ids = data["resourceIds"].as_array().unwrap();
+            assert!(
+                ids.iter().any(|id| id == "in") && ids.iter().any(|id| id == "extra"),
+                "{what}: {data}"
+            );
+            let findings = rig
+                .call(
+                    "system.checkSetup",
+                    json!({ "sessionId": "bypassed-cards" }),
+                )
+                .expect("Setup check answers");
+            let listed = findings["findings"].as_array().unwrap();
+            assert!(
+                listed.iter().any(|finding| {
+                    finding["code"] == "cableCount"
+                        && finding["nodeIds"].as_array().is_some_and(|ids| {
+                            ids.iter().any(|id| id == "in") && ids.iter().any(|id| id == "extra")
+                        })
+                }),
+                "{what}: Setup check agrees: {findings}"
+            );
+            let play_error = rig
+                .play("bypassed-cards")
+                .expect_err("Play refuses the same shape");
+            assert!(
+                play_error.contains("exactly one Cable input"),
+                "{what}: {play_error}"
+            );
+            // The same route without the bypassed extra card prepares as a
+            // cable route from Cable A to Cable B.
+            let mut deleted = cable_session(nodes, edges);
+            deleted.nodes.retain(|node| node.id.as_str() != "extra");
+            let mut clean = Rig::new(fake());
+            clean.plane.insert_session(deleted).unwrap();
+            let prepared = clean
+                .call(
+                    "nativePaths.prepare",
+                    json!({ "sessionId": "bypassed-cards" }),
+                )
+                .unwrap_or_else(|error| panic!("{what}: clean route refused: {error}"));
+            assert_eq!(prepared["worker"], "cable", "{what}: {prepared}");
+            assert_eq!(prepared["renderBus"], "cable-a", "{what}: {prepared}");
+            assert_eq!(prepared["captureBus"], "cable-b", "{what}: {prepared}");
+            let clean_findings = setup_findings(&mut clean);
+            if channels == 2 {
+                assert!(clean_findings == "[]", "{what}: {clean_findings}");
+            }
+        }
     }
-    assert_eq!(answers[0]["worker"], "cable", "{}", answers[0]);
-    assert_eq!(answers[0]["worker"], answers[1]["worker"]);
-    assert_eq!(answers[0]["renderBus"], answers[1]["renderBus"]);
-    assert_eq!(answers[0]["captureBus"], answers[1]["captureBus"]);
 }
 
 /// A bypassed 8-channel Cable input beside a working microphone behaves like
@@ -796,6 +872,8 @@ fn an_unbypass_without_device_permission_opens_no_device() {
         );
         rig.fake.feed("mic-back").set(MIC.0, MIC.1);
         let opened_before = rig.fake.opened();
+        let worker_generation_before = rig.plane.native_multi_input_worker_generation;
+        let worker_session_before = rig.plane.native_multi_input_worker_session.clone();
         let response = rig.plane.dispatch_authorized(
             JsonRpcRequest {
                 jsonrpc: "2.0".into(),
@@ -819,14 +897,22 @@ fn an_unbypass_without_device_permission_opens_no_device() {
             opened_before,
             "{what}: an unbypass opened a device without permission"
         );
+        assert_eq!(
+            rig.plane.native_multi_input_worker_generation, worker_generation_before,
+            "{what}: the route did not restart"
+        );
+        assert_eq!(
+            rig.plane.native_multi_input_worker_session, worker_session_before,
+            "{what}: the same worker stays attached"
+        );
         assert_level(&format!("{what}: after"), rig.heard("spk-ok"), GAME);
     }
 }
 
 /// Turning a bypass off when the device's format is refused keeps the old
-/// audio playing, reports the format error and leaves the card silent.
+/// audio playing, reports the card, and leaves the card silent.
 #[test]
-fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_is_remembered() {
+fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_later_edits_do_not_reopen_devices() {
     let fake = fake();
     fake.add(
         endpoint_info("hp-mono", Render, 1, 32, true, 48_000),
@@ -852,6 +938,8 @@ fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_is_remembered() {
         rig.heard("spk-ok"),
         (MIC.0 + GAME.0, MIC.1 + GAME.1),
     );
+    let opened_before = rig.fake.opened();
+    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
     let toggle = rig
         .call(
             "nodes.toggle",
@@ -867,24 +955,28 @@ fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_is_remembered() {
     );
     assert_eq!(
         toggle["activation"]["state"], "running",
-        "the route is playing again: {toggle}"
+        "the route keeps playing: {toggle}"
     );
     assert!(
         toggle["activation"]["native"]["reason"]
             .as_str()
-            .is_some_and(|reason| reason.contains("output fan-out endpoints")),
+            .is_some_and(|reason| reason.contains("\"out2\"")
+                && reason.contains("saved; press Stop, then Play to use this device")),
         "{toggle}"
+    );
+    assert_eq!(rig.fake.opened(), opened_before, "no device opened");
+    assert_eq!(
+        rig.plane.native_multi_input_worker_generation, worker_generation_before,
+        "the route did not restart"
     );
     assert!(!rig.fake.opened().iter().any(|id| id == "hp-mono"));
     assert_level(
-        "audio resumed",
+        "audio kept playing",
         rig.heard("spk-ok"),
         (MIC.0 + GAME.0, MIC.1 + GAME.1),
     );
-    // A later slider move reports the same remembered error and does not
-    // reopen the devices or restart the route again.
-    let opened_before = rig.fake.opened();
-    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
+    // A later slider move reports the same card and does not reopen the
+    // devices or restart the route again.
     let edited = rig
         .call(
             "nodes.set",
@@ -901,7 +993,8 @@ fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_is_remembered() {
     assert!(
         edited["activation"]["native"]["reason"]
             .as_str()
-            .is_some_and(|reason| reason.contains("output fan-out endpoints")),
+            .is_some_and(|reason| reason.contains("\"out2\"")
+                && reason.contains("saved; press Stop, then Play to use this device")),
         "{edited}"
     );
     assert_eq!(rig.fake.opened(), opened_before, "no device reopened");
@@ -914,10 +1007,10 @@ fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_is_remembered() {
 }
 
 /// A busy microphone whose bypass is turned off while it is still busy leaves
-/// the old route playing, reports the device error, and later edits do not
-/// reopen it or make the microphone audible.
+/// the old route playing, reports the card, and later edits do not reopen it
+/// or make the microphone audible.
 #[test]
-fn a_refused_unbypass_resumes_audio_and_later_edits_do_not_reopen_devices() {
+fn a_refused_unbypass_keeps_audio_playing_and_later_edits_do_not_reopen_devices() {
     let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
     session.nodes[0].bypass = true;
     session
@@ -932,6 +1025,8 @@ fn a_refused_unbypass_resumes_audio_and_later_edits_do_not_reopen_devices() {
     rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
     play(&mut rig, session).expect("Play");
     assert_level("bypassed mic silent", rig.heard("spk-ok"), GAME);
+    let opened_before = rig.fake.opened();
+    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
     let toggle = toggle_bypass(&mut rig);
     assert_eq!(
         toggle["activation"]["native"]["state"], "restartRequired",
@@ -939,22 +1034,21 @@ fn a_refused_unbypass_resumes_audio_and_later_edits_do_not_reopen_devices() {
     );
     assert_eq!(
         toggle["activation"]["state"], "running",
-        "the route is playing again: {toggle}"
+        "the old route keeps playing: {toggle}"
     );
     assert!(
         toggle["activation"]["native"]["reason"]
             .as_str()
-            .is_some_and(|reason| reason.contains("in use")),
+            .is_some_and(|reason| reason.contains("\"a\"")
+                && reason.contains("saved; press Stop, then Play to use this device")),
         "{toggle}"
     );
-    assert!(!rig
-        .fake
-        .opened()
-        .windows(2)
-        .any(|pair| pair == ["mic-ok", "mic-ok"]));
+    assert_eq!(rig.fake.opened(), opened_before, "no device opened");
+    assert_eq!(
+        rig.plane.native_multi_input_worker_generation, worker_generation_before,
+        "the route did not restart"
+    );
     assert_level("the mic stays a silent stand-in", rig.heard("spk-ok"), GAME);
-    let opened_before = rig.fake.opened();
-    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
     let edited = rig
         .call(
             "nodes.set",
@@ -971,7 +1065,8 @@ fn a_refused_unbypass_resumes_audio_and_later_edits_do_not_reopen_devices() {
     assert!(
         edited["activation"]["native"]["reason"]
             .as_str()
-            .is_some_and(|reason| reason.contains("in use")),
+            .is_some_and(|reason| reason.contains("\"a\"")
+                && reason.contains("saved; press Stop, then Play to use this device")),
         "{edited}"
     );
     assert_eq!(rig.fake.opened(), opened_before, "no device reopened");
@@ -982,22 +1077,100 @@ fn a_refused_unbypass_resumes_audio_and_later_edits_do_not_reopen_devices() {
     assert_level("the mic never became audible", rig.heard("spk-ok"), GAME);
 }
 
-/// A restart whose start fails after a good preparation also resumes the old
-/// audio with its stand-in cards excluded, and reports the original failure.
-#[test]
-fn a_failed_restart_start_resumes_audio_with_the_old_stand_ins() {
-    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
-    card.parameters
-        .insert("endpointId".into(), json!("mic-back"));
-    let mut rig = Rig::new(fake());
-    play(&mut rig, route(card)).expect("Play");
-    assert_level("silent first", rig.heard("spk-ok"), GAME);
-    rig.fake.add(
-        endpoint_info("mic-back", Capture, 2, 32, true, 48_000),
-        "Mic again",
+fn loop_fake() -> Arc<crate::fake_devices::FakeDevices> {
+    let fake = fake();
+    fake.add_cable_end(
+        endpoint_info("loop-out", Render, 2, 32, true, 48_000),
+        "Loop Out",
+        "loop-cable",
     );
-    rig.fake.feed("mic-back").set(MIC.0, MIC.1);
-    rig.plane.fail_next_session_activation = true;
+    fake.add_cable_end(
+        endpoint_info("loop-in", Capture, 2, 32, true, 48_000),
+        "Loop In",
+        "loop-cable",
+    );
+    fake
+}
+
+fn loop_session(kind: NodeKind, bypass: bool) -> Session {
+    let mut card = device_node("a", kind, None, 2);
+    card.bypass = bypass;
+    card.ports
+        .retain(|port| port.direction == audiorouter_domain::PortDirection::Output);
+    match kind {
+        NodeKind::PhysicalInput => {
+            card.parameters
+                .insert("endpointId".into(), json!("loop-in"));
+        }
+        NodeKind::EndpointLoopback => {
+            card.parameters
+                .insert("endpointId".into(), json!("loop-out"));
+        }
+        _ => unreachable!(),
+    }
+    Session {
+        id: EntityId::new("bypassed-cards"),
+        name: "bypassed-cards".into(),
+        schema_version: 1,
+        revision: 0,
+        nodes: vec![
+            card,
+            device_node("gain", NodeKind::Gain, None, 2),
+            device_node("out", NodeKind::PhysicalOutput, Some("loop-out"), 2),
+        ],
+        edges: vec![edge("a", "gain", 2, 2), edge("gain", "out", 2, 2)],
+    }
+}
+
+/// A bypassed Input Device whose route returns into its own device is still
+/// refused at Play and by Setup check: its device is opened, so one toggle
+/// would make the loop live.
+#[test]
+fn a_bypassed_physical_input_feeding_its_own_render_device_is_refused_at_play() {
+    let mut rig = Rig::new(loop_fake());
+    rig.plane
+        .insert_session(loop_session(NodeKind::PhysicalInput, true))
+        .unwrap();
+    let error = rig
+        .play("bypassed-cards")
+        .expect_err("a loop through an input device is refused even while bypassed");
+    assert!(error.to_lowercase().contains("feedback"), "{error}");
+    assert!(
+        rig.fake.opened().is_empty(),
+        "no device opened: {:?}",
+        rig.fake.opened()
+    );
+    let findings = rig
+        .call(
+            "system.checkSetup",
+            json!({ "sessionId": "bypassed-cards" }),
+        )
+        .expect("Setup check answers");
+    assert!(findings.to_string().contains("feedbackLoop"), "{findings}");
+}
+
+/// A bypassed Endpoint Loopback is never opened, so Play allows it as
+/// silence. Turning its bypass off while running is refused: it must not
+/// become audible, open a device, restart, or form a loop.
+#[test]
+fn a_bypassed_endpoint_loopback_plays_silent_and_unbypass_while_running_is_refused() {
+    let mut rig = Rig::new(loop_fake());
+    play(&mut rig, loop_session(NodeKind::EndpointLoopback, true))
+        .expect("a bypassed loopback plays silence");
+    let findings = rig
+        .call(
+            "system.checkSetup",
+            json!({ "sessionId": "bypassed-cards" }),
+        )
+        .expect("Setup check answers");
+    assert!(!findings.to_string().contains("feedbackLoop"), "{findings}");
+    assert_level(
+        "bypassed loopback silent",
+        rig.heard("loop-out"),
+        (0.0, 0.0),
+    );
+    let opened_before = rig.fake.opened();
+    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
     let toggle = toggle_bypass(&mut rig);
     assert_eq!(
         toggle["activation"]["native"]["state"], "restartRequired",
@@ -1005,104 +1178,282 @@ fn a_failed_restart_start_resumes_audio_with_the_old_stand_ins() {
     );
     assert_eq!(
         toggle["activation"]["state"], "running",
-        "the route is playing again: {toggle}"
+        "the old route keeps playing: {toggle}"
     );
     assert!(
         toggle["activation"]["native"]["reason"]
             .as_str()
-            .is_some_and(|reason| reason.contains("injected activation failure")),
+            .is_some_and(|reason| reason.contains("\"a\"")),
         "{toggle}"
     );
-    // The card that was a stand-in stays silent: only the game is heard.
-    assert_level("old audio resumed", rig.heard("spk-ok"), GAME);
+    assert_eq!(rig.fake.opened(), opened_before, "no device opened");
+    assert_eq!(
+        rig.plane.native_multi_input_worker_generation, worker_generation_before,
+        "the route did not restart"
+    );
+    assert_level("still silent", rig.heard("loop-out"), (0.0, 0.0));
+    let findings = rig
+        .call(
+            "system.checkSetup",
+            json!({ "sessionId": "bypassed-cards" }),
+        )
+        .expect("Setup check answers");
+    assert!(findings.to_string().contains("feedbackLoop"), "{findings}");
 }
 
-/// A bypassed source whose route returns into its own device plays silence
-/// and is not refused for feedback; turning its bypass off is.
+/// A PCM WAV of constant `sample` at 48 kHz mono, `frames` long.
+fn constant_wav(sample: i16, frames: usize) -> Vec<u8> {
+    let data_len = (frames * 2) as u32;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"RIFF");
+    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+    bytes.extend_from_slice(b"WAVEfmt ");
+    bytes.extend_from_slice(&16u32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&48_000u32.to_le_bytes());
+    bytes.extend_from_slice(&(48_000u32 * 2).to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&16u16.to_le_bytes());
+    bytes.extend_from_slice(b"data");
+    bytes.extend_from_slice(&data_len.to_le_bytes());
+    for _ in 0..frames {
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    bytes
+}
+
+fn audio_file_node(id: &str, media_id: &str) -> Node {
+    let mut node = device_node(id, NodeKind::AudioFile, None, 2);
+    node.parameters = serde_json::from_value(json!({
+        "mediaId": media_id,
+        "fileName": "tone.wav",
+        "loop": true
+    }))
+    .unwrap();
+    node.ports = vec![audiorouter_domain::Port {
+        name: "out".into(),
+        direction: audiorouter_domain::PortDirection::Output,
+        channels: 2,
+    }];
+    node
+}
+
+struct EditBaseline {
+    opened: Vec<String>,
+    worker_generation: Option<u64>,
+    worker_session: Option<EntityId>,
+}
+
+fn edit_baseline(rig: &Rig) -> EditBaseline {
+    EditBaseline {
+        opened: rig.fake.opened(),
+        worker_generation: rig.plane.native_multi_input_worker_generation,
+        worker_session: rig.plane.native_multi_input_worker_session.clone(),
+    }
+}
+
+fn assert_refused_unbypass_kept_playing(
+    rig: &mut Rig,
+    what: &str,
+    result: &Value,
+    card: &str,
+    want: (f32, f32),
+    before: &EditBaseline,
+) {
+    let native = &result["activation"]["native"];
+    assert_eq!(native["state"], "restartRequired", "{what}: {result}");
+    assert_eq!(
+        result["activation"]["state"], "running",
+        "{what}: the old route keeps playing: {result}"
+    );
+    let reason = native["reason"].as_str().unwrap_or_default();
+    assert!(
+        reason.contains(&format!("\"{card}\""))
+            && reason.contains("saved; press Stop, then Play to use this device"),
+        "{what}: {result}"
+    );
+    assert_eq!(rig.fake.opened(), before.opened, "{what}: no device opened");
+    assert_eq!(
+        rig.plane.native_multi_input_worker_generation, before.worker_generation,
+        "{what}: the route did not restart"
+    );
+    assert_eq!(
+        rig.plane.native_multi_input_worker_session, before.worker_session,
+        "{what}: the same worker stays attached"
+    );
+    assert_level(what, rig.heard("spk-ok"), want);
+}
+
+/// A busy microphone straight into the speakers, with no Mixer, keeps its
+/// silence when its bypass is turned off while it is still busy.
 #[test]
-fn a_bypassed_source_feeding_its_own_render_device_is_refused_only_when_turned_on() {
-    for kind in [NodeKind::PhysicalInput, NodeKind::EndpointLoopback] {
-        let what = format!("{kind:?}");
-        let fake = fake();
-        fake.add_cable_end(
-            endpoint_info("loop-out", Render, 2, 32, true, 48_000),
-            "Loop Out",
-            "loop-cable",
-        );
-        fake.add_cable_end(
-            endpoint_info("loop-in", Capture, 2, 32, true, 48_000),
-            "Loop In",
-            "loop-cable",
-        );
-        let mut card = device_node("a", kind, None, 2);
-        card.bypass = true;
-        card.ports
-            .retain(|port| port.direction == audiorouter_domain::PortDirection::Output);
-        match kind {
-            NodeKind::PhysicalInput => {
-                card.parameters
-                    .insert("endpointId".into(), json!("loop-in"));
-            }
-            NodeKind::EndpointLoopback => {
-                card.parameters
-                    .insert("endpointId".into(), json!("loop-out"));
-            }
-            _ => unreachable!(),
-        }
-        let session = Session {
-            id: EntityId::new("bypassed-cards"),
-            name: "bypassed-cards".into(),
-            schema_version: 1,
-            revision: 0,
-            nodes: vec![
-                card,
-                device_node("gain", NodeKind::Gain, None, 2),
-                device_node("out", NodeKind::PhysicalOutput, Some("loop-out"), 2),
-            ],
-            edges: vec![edge("a", "gain", 2, 2), edge("gain", "out", 2, 2)],
-        };
-        let mut rig = Rig::new(fake);
-        play(&mut rig, session).unwrap_or_else(|error| panic!("{what}: Play refused: {error}"));
-        let findings = rig
-            .call(
-                "system.checkSetup",
-                json!({ "sessionId": "bypassed-cards" }),
-            )
-            .expect("Setup check answers");
-        assert!(
-            !findings.to_string().contains("feedbackLoop"),
-            "{what}: {findings}"
-        );
-        // Stopped, the bypass goes off; Play and Setup check refuse the loop.
-        rig.call(
-            "sessions.stop",
-            json!({ "sessionId": "bypassed-cards", "idempotencyKey": "stop" }),
-        )
-        .expect("Stop");
-        rig.call(
-            "nodes.toggle",
+fn a_busy_mic_straight_to_speakers_with_no_mixer_keeps_silence_after_a_refused_unbypass() {
+    let mut rig = Rig::new(fake());
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    let mut session = route(card);
+    session.nodes.retain(|node| node.id.as_str() != "game");
+    session.nodes.retain(|node| node.id.as_str() != "mix");
+    session.edges = vec![edge("a", "out", 2, 2)];
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    play(&mut rig, session).expect("Play");
+    assert_level("silent first", rig.heard("spk-ok"), (0.0, 0.0));
+    let before = edit_baseline(&rig);
+    let result = toggle_bypass(&mut rig);
+    assert_refused_unbypass_kept_playing(
+        &mut rig,
+        "busy mic straight to speakers",
+        &result,
+        "a",
+        (0.0, 0.0),
+        &before,
+    );
+}
+
+/// A busy microphone beside a playing Audio File: turning its bypass off is
+/// refused and the Audio File keeps sounding at the same level.
+#[test]
+fn a_busy_mic_beside_a_playing_audio_file_keeps_the_audio_after_a_refused_unbypass() {
+    let storage = Storage::open_memory().unwrap();
+    storage
+        .store_audio_media("tone", "tone.wav", "wav", &constant_wav(8192, 16), None)
+        .unwrap();
+    let fake = fake();
+    let mut plane = ControlPlane::with_storage("bypassed-cards-tone", storage);
+    plane.fake_devices = Some(fake.clone());
+    let mut rig = Rig { plane, fake };
+    let mut card = device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2);
+    card.bypass = true;
+    let session = Session {
+        id: EntityId::new("bypassed-cards"),
+        name: "bypassed-cards".into(),
+        schema_version: 1,
+        revision: 0,
+        nodes: vec![
+            card,
+            audio_file_node("file", "tone"),
+            device_node("mix", NodeKind::Mixer, None, 2),
+            device_node("out", NodeKind::PhysicalOutput, Some("spk-ok"), 2),
+        ],
+        edges: vec![
+            edge("a", "mix", 2, 2),
+            edge("file", "mix", 2, 2),
+            edge("mix", "out", 2, 2),
+        ],
+    };
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    play(&mut rig, session).expect("Play");
+    rig.call(
+        "audioSources.transport",
+        json!({
+            "sessionId": "bypassed-cards", "nodeId": "file", "action": "play",
+        }),
+    )
+    .expect("the Audio File starts");
+    assert_level("file playing", rig.heard("spk-ok"), (0.25, 0.25));
+    let before = edit_baseline(&rig);
+    let result = toggle_bypass(&mut rig);
+    assert_refused_unbypass_kept_playing(
+        &mut rig,
+        "busy mic beside an Audio File",
+        &result,
+        "a",
+        (0.25, 0.25),
+        &before,
+    );
+}
+
+/// One save that un-bypasses the busy microphone AND adds a disconnected
+/// output: the old graph keeps playing at the same level, nothing opens, the
+/// route does not restart, and the save is kept with the card named.
+#[test]
+fn one_save_that_unbypasses_a_busy_mic_and_adds_a_disconnected_output_keeps_playing() {
+    let mut rig = Rig::new(fake());
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    play(&mut rig, route(card)).expect("Play");
+    assert_level("game playing", rig.heard("spk-ok"), GAME);
+    let before = edit_baseline(&rig);
+    let saved = rig
+        .plane
+        .get_session(&EntityId::new("bypassed-cards"))
+        .unwrap()
+        .clone();
+    let mut candidate = saved.clone();
+    candidate.nodes[0].bypass = false;
+    candidate.nodes.push(device_node(
+        "out2",
+        NodeKind::PhysicalOutput,
+        Some("out-missing"),
+        2,
+    ));
+    candidate.edges.push(edge("mix", "out2", 2, 2));
+    let plan = rig
+        .call(
+            "graph.plan",
             json!({
-                "sessionId": "bypassed-cards", "node": "a", "target": "bypass",
-                "idempotencyKey": "unbypass",
+                "sessionId": "bypassed-cards",
+                "baseRevision": saved.revision,
+                "candidate": candidate,
+            }),
+        )
+        .expect("plan");
+    let result = rig
+        .call(
+            "graph.commit",
+            json!({
+                "planId": plan["planId"],
+                "baseRevision": saved.revision,
+                "idempotencyKey": "one-save",
             }),
         )
         .expect("the edit is saved");
-        let error = rig
-            .call(
-                "nativePaths.prepare",
-                json!({ "sessionId": "bypassed-cards" }),
-            )
-            .expect_err("an active loop is refused");
-        assert!(error.to_lowercase().contains("feedback"), "{what}: {error}");
-        let findings = rig
-            .call(
-                "system.checkSetup",
-                json!({ "sessionId": "bypassed-cards" }),
-            )
-            .expect("Setup check answers");
-        assert!(
-            findings.to_string().contains("feedbackLoop"),
-            "{what}: {findings}"
-        );
-    }
+    assert_refused_unbypass_kept_playing(
+        &mut rig,
+        "un-bypass plus disconnected output",
+        &result,
+        "a",
+        GAME,
+        &before,
+    );
+    let saved = rig
+        .plane
+        .get_session(&EntityId::new("bypassed-cards"))
+        .unwrap()
+        .clone();
+    assert!(!saved.nodes[0].bypass, "the un-bypass was saved");
+    assert!(
+        saved.nodes.iter().any(|node| node.id.as_str() == "out2"),
+        "the disconnected output was saved"
+    );
+}
+
+/// An Editor grant turning the busy bypass off opens no device, keeps the old
+/// route playing at the same level, and names the card.
+#[test]
+fn a_busy_mic_unbypassed_by_an_editor_keeps_playing_without_opening_a_device() {
+    let mut rig = Rig::new(fake());
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    play(&mut rig, route(card)).expect("Play");
+    assert_level("game playing", rig.heard("spk-ok"), GAME);
+    let before = edit_baseline(&rig);
+    let response = rig.plane.dispatch_authorized(
+        JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(1)),
+            method: "nodes.toggle".into(),
+            params: Some(json!({
+                "sessionId": "bypassed-cards", "node": "a", "target": "bypass",
+                "idempotencyKey": "unbypass",
+            })),
+        },
+        &ClientGrant::for_role(ClientRole::Editor),
+    );
+    assert!(response.error.is_none(), "{:?}", response.error);
+    let result = response.result.expect("the edit is saved");
+    assert_refused_unbypass_kept_playing(&mut rig, "editor grant", &result, "a", GAME, &before);
 }
