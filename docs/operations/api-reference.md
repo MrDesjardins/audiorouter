@@ -47,7 +47,7 @@ See [network privacy and permissions](privacy-permissions.md#audio-privacy-bound
 | `system.handshake` | `read` | read-only |
 | `status.get` | `read` | read-only |
 | `system.diagnostics` | `read` | read-only |
-| `system.checkSetup` | `read` | read-only; judges saved sessions against the active devices (UI-27): outputs and Surround inputs Play would refuse, feedback loops (also across sessions), missing devices, cables not at 48 kHz; a missing Physical Input may include `suggestedEndpointId`/`suggestedEndpointName` for one exact friendly-name match; optional `sessionId`; MCP tool `check_setup` |
+| `system.checkSetup` | `read` | read-only; judges saved sessions against the active devices (UI-27): outputs and Surround inputs Play would refuse, feedback loops (also across sessions), missing devices, cables not at 48 kHz, and the same refusal reasons Play gives (see [Refusal reasons](#refusal-reasons)); a missing Physical Input may include `suggestedEndpointId`/`suggestedEndpointName` for one exact friendly-name match; optional `sessionId`; MCP tool `check_setup` |
 | `diagnostics.getVerbose` | `read` | read-only; whether opt-in verbose logging is on and the seconds left |
 | `diagnostics.setVerbose` | `sessionControl` | mutating; `{enabled}` turns verbose logging on for one hour (it expires by itself) or off; logs only, never audio or the saved graph |
 | `system.quit` | `sessionControl` | external operation; requires an idempotency key; finalizes active recorders before stopping running sessions |
@@ -131,7 +131,7 @@ Finalized node-targeted recording rows from `recordings.list` and
 | `nativeEndpoints.prepare` | `deviceAdministration` | external operation; prepares exact stopped clients |
 | `nativeOutputs.prepare` | `deviceAdministration` | external operation; prepares 1–8 exact stopped IEEE-float render clients with 2–32 channels at 8–192 kHz for a generation (default: the session's next start generation); each plays the stereo route on its first two channels |
 | `nativeMultiInputs.prepare` | `deviceAdministration` | external operation; prepares 2–8 exact stopped physical and/or application-capture clients for the committed mixer/fan-out source order, resolving any required pre-bound plugin stages; `generation` defaults to the next start generation, and a closed application input starts silent and reconnects |
-| `nativePaths.prepare` | `deviceAdministration` | external operation; prepares every independent path of a saved session (sources and explicit connected Mixers with shared tool caches and separate output branches; direct pre-Mixer outputs exclude other mixed inputs; up to 8 sources and 8 outputs in total) from the exact `endpointId` stored on each Physical Input/Output node and the identity stored on each Application Capture node; a mono endpoint feeding a stereo node is duplicated to both channels; one render endpoint may serve several paths; start, pump, stop and detach use the `nativeMultiInputs` methods |
+| `nativePaths.prepare` | `deviceAdministration` | external operation; chooses the worker for a saved session in the backend (`worker` in the result: one enabled microphone to one output device through a straight chain of one channel width plays on the single-endpoint worker, every other shape on the multi-path worker, and a route with a Cable input and a Cable output on the cable worker (`worker: "cable"`, `prepared: true`); desktop Play, `sessions.play` and this method share the one rule) and prepares it, replacing this session's own stopped worker and any other session's stopped worker (a worker is refused only while its session plays or its recorder is finishing, by that session's name); an optional `candidate` (an unsaved edit at the saved revision) is prepared only on the single-endpoint worker, otherwise the result says `prepared: false` (save the route, then Play). On the multi-path worker it prepares every independent path of a saved session (sources and explicit connected Mixers with shared tool caches and separate output branches; direct pre-Mixer outputs exclude other mixed inputs; up to 8 sources and 8 outputs in total) from the exact `endpointId` stored on each Physical Input/Output node and the identity stored on each Application Capture node; a mono endpoint feeding a stereo node is duplicated to both channels; one render endpoint may serve several paths; start, pump, stop and detach use the `nativeMultiInputs` methods |
 | `nativeBridges.prepare` | `deviceAdministration` | external operation; prepares an exact stopped project-driver render-source/capture-sink lease pair |
 | `nativeBridges.detach` | `deviceAdministration` | external operation; detaches an exact stopped project-driver lease pair |
 | `nativeBridges.heartbeat` | `deviceAdministration` | external operation; refreshes bounded project-driver leases |
@@ -342,7 +342,7 @@ The current node catalog is available through `nodes.describe` and contains:
 | `gate@1` | available | Downward gate/expander stage |
 | `limiter@1` | available | Sample-peak ceiling -12 to 0 dBFS; 240-sample default lookahead |
 | `delay@1` | available | Preallocated delay, 0–1,000 ms |
-| `pitch@1` | available | Streaming pitch stage; semitones -12 to +12, cents -100 to +100; 1,024-sample latency |
+| `pitch@1` | available | Streaming pitch stage; semitones -12 to +12, cents -100 to +100; 896-sample latency |
 | `dehum@1` | available | Mains hum and harmonics at 50/60 Hz |
 | `declick@1` | available | Click/crackle repair; 64-sample latency |
 | `denoise@1` | available | Learned noise-profile reduction; 1,024-sample latency |
@@ -361,9 +361,9 @@ available as graph dynamics nodes, `delay` is available as a preallocated graph
 time stage, `graphicEq` is available as a fixed ten-band graph EQ, and `pitch`
 is available as a fixed-quantum streaming graph stage. Pitch reset/reconnect
 semantics and measured realtime quality remain qualification items.
-The pitch entry reports its 1,024-sample algorithmic latency.
+The pitch entry reports its 896-sample algorithmic latency (a 1,024-frame window less its 128-frame hop).
 Route inspection paths also report accumulated `latencySamples`; this includes
-the declared 1,024-sample pitch warmup and configured built-in delay at the
+the declared 896-sample pitch warmup and configured built-in delay at the
 48 kHz portable graph baseline. The default limiter lookahead contributes 240
 samples at that baseline; changing lookahead or sample rate changes the
 effective latency and must be included by callers when budgeting the route.
@@ -382,6 +382,62 @@ stable numeric `version` alongside its ID, name, and explanation. It currently i
 the voice-chain presets `voiceNeutral` and `voiceGateAndCompression`, plus EQ
 starting points `voiceNeutral`, `hum50Hz`, and `hum60Hz`. Preset discovery is
 read-only; applying a graph change still requires an explicit plan and commit.
+
+## Refusal reasons
+
+`nativePaths.prepare` can return an empty `branchNodeIds` array for a route
+whose outputs are all off or whose bypassed outputs are unavailable. Play can
+start such a route in silence. An unavailable bypassed input also contributes
+silence. AudioRouter keeps the endpoint selected on each card.
+
+When a session cannot play, `nativePaths.prepare`, `nativeMultiInputs.prepare`,
+`session.start`, `sessions.play` and the other prepare methods fail with the
+existing code `invalidRequest` (JSON-RPC `-32602`) and add
+`error.data.reasons`. `error.data.resourceIds` lists the cards at fault,
+`fieldPath` marks the first one and `remediation` is the first fix.
+`system.checkSetup` returns the same reasons as findings, with the reason's
+`code`, `nodeIds`, `limit` and `actual`, so a script or assistant can read
+them before Play. Play and Setup check share one diagnosis; the log keeps
+only the code and the two numbers.
+
+Each reason is `{ code, severity, nodeIds, limit?, actual?, message, fix }`.
+`severity` is `refusal` (Play stops) or `note` (something was left out while
+the rest plays). A client that does not know a `code` shows `message` and
+`fix`.
+
+| `code` | Meaning | Numbers | Fix |
+| --- | --- | --- | --- |
+| `nothingConnected` | No card is connected. | | Connect an input to an output. |
+| `noOutput` | A route has no output or recorder to play into. | | Add an Output or Recorder after the card. |
+| `unfinishedPath` | Every path ends nowhere (an output card that nothing reaches does not count), so nothing plays. Names the cards the audio stops at. | | Connect it to an output or recorder. |
+| `skippedPath` | Note, never a refusal: an unfinished path was left out while the others play. Given as `notes` in the answer of `sessions.play`, `nativePaths.prepare` and `nativeMultiInputs.prepare`, and as a tip by Setup check. Absent when nothing was left out, or when the path's input is off. | | Connect or delete the path. |
+| `tooManyInputs` | More inputs in a session than it carries. | `limit` 8, `actual` | Turn off or delete inputs. |
+| `tooManyOutputs` | More outputs and recorders than it carries. | `limit` 8, `actual` | Turn off or delete outputs. |
+| `tooManyMixerInputs` | A Mixer has more inputs than it takes. | `limit` 8, `actual` | Combine inputs in a second Mixer. |
+| `tooManyTools` | One input passes through too many tools before a Mixer. | `limit` 16, `actual` | Remove tools or add a Mixer. |
+| `tooManyChannels` | A card has more than two channels. | `limit` 2, `actual` | Set the device to mono or stereo. |
+| `cannotLineUp` | The same sound reaches a Mixer by routes AudioRouter cannot line up. | | Feed the Mixer from one route. |
+| `latencyTooLong` | Lining up a Mixer needs more delay than allowed. | `limit` 250 (ms), `actual` | Remove the tool with the long delay. |
+| `pluginNotChosen` | A plugin card has no plugin. | | Choose a plugin or turn the card off. |
+| `pluginNotReady` | The chosen plugin is not loaded. | | Check it is installed, then Play again. |
+| `inputOff` | Only from `nativeMultiInputs.prepare`, whose caller lists the sources itself: a listed input is off or bypassed. Play by node plays an off or bypassed input as silence instead. | | Turn it on or delete it. |
+| `deviceNotChosen` | An input or output has no device or application chosen. | | Choose one in its Properties. |
+| `unusableSource` | A source kind that cannot take part in the route. | | Use an Input device or Application input. |
+| `feedbackLoop` | An output feeds the input that captures it. | | Break the loop. |
+| `applicationNotRunning` | An Application input names a program that is not running. | | Start the application, then Play. |
+| `applicationSeveralCopies` | An Application input matches more than one running copy. | | Choose which one in its Properties. |
+| `deviceNotConnected` | The device chosen for an input or output is not connected. | | Plug it in or choose another. |
+| `cableCount` | A cable route needs exactly one Cable input and one Cable output. | | Keep one of each. |
+| `cableTool` | A card that cannot sit between two cables. | | Remove it or use built-in tools only. |
+| `cableNotChosen` | A Cable card has no cable chosen. | | Choose the cable in its Properties. |
+| `cableFeedsItself` | The Cable input and output use the same cable. | | Choose another cable for the output. |
+| `cableStereoOnly` | A tool on a multichannel cable route. | | Join the cables directly or use 2 channels. |
+| `cableDirectLink` | The cables of a multichannel route are not joined by one connection. | | Connect them directly. |
+| `unsupportedRoute` | A wiring AudioRouter cannot play yet and has no more specific reason for. | | Turn off cards until it plays. |
+
+The list is exported as `REFUSAL_CODES` in `contracts/src/index.ts` and a test
+keeps it equal to the engine's. For assistants, `get_recipes` recipe 8 says what
+to do for each code.
 
 ## Adapter commands
 

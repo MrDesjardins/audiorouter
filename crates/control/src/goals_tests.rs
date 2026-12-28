@@ -248,12 +248,15 @@ fn play_looks_up_a_goal_app_and_says_plainly_when_it_is_not_running() {
         method: "nativePaths.prepare".into(),
         params: Some(json!({ "sessionId": session_id })),
     });
-    let message = response.error.expect("not running").message;
+    let error = response.error.expect("not running");
+    let message = error.message;
     assert!(
-        message.contains(
-            "audiorouter-no-such-app.exe is not running. Start it, then press Play again"
-        ),
+        message.contains("captures an application that is not running. Start the application"),
         "{message}"
+    );
+    assert_eq!(
+        error.data.expect("a typed refusal")["reasons"][0]["code"],
+        "applicationNotRunning"
     );
 }
 
@@ -279,7 +282,6 @@ fn a_goal_app_binds_to_its_one_running_root_process() {
     assert_eq!(
         crate::native_dispatch::choose_running_application(
             &root_and_helpers,
-            "Game",
             "firefox.exe",
             Some(path)
         )
@@ -287,18 +289,9 @@ fn a_goal_app_binds_to_its_one_running_root_process() {
         (Some(10), Some(100))
     );
     let two_roots = [process(10, 1, 100), process(20, 1, 200)];
-    let message = crate::native_dispatch::choose_running_application(
-        &two_roots,
-        "Game",
-        "firefox.exe",
-        Some(path),
-    )
-    .unwrap_err();
-    let ControlError::InvalidRequest(message) = message else {
-        panic!("expected an invalid-request message, got {message:?}");
-    };
-    assert!(
-        message.contains("More than one copy of firefox.exe is running"),
-        "{message}"
+    assert_eq!(
+        crate::native_dispatch::choose_running_application(&two_roots, "firefox.exe", Some(path))
+            .unwrap_err(),
+        crate::native_dispatch::AppChoiceError::SeveralCopies
     );
 }

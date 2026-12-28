@@ -1,0 +1,173 @@
+// Throwaway probe of 2026-12-26 (commit 06dd4be21), kept as the starting point for WP2.
+// Standalone crate: path dependencies on audiorouter-engine and audiorouter-domain, plus serde_json.
+use audiorouter_domain::*;
+use audiorouter_engine::*;
+use std::collections::*;
+use NodeKind::*;
+const F:usize=128;
+fn src(k:NodeKind)->bool{matches!(k,PhysicalInput|ApplicationCapture)}
+fn sink(k:NodeKind)->bool{matches!(k,PhysicalOutput|Recorder|NetworkSend)}
+fn n(id:&str,k:NodeKind,w:u8)->Node{
+ let p=|name:&str,d|Port{name:name.into(),direction:d,channels:w};
+ let ports=if src(k){vec![p("out",PortDirection::Output)]}else if sink(k){vec![p("in",PortDirection::Input)]}
+  else if k==InputSwitch{vec![p("a",PortDirection::Input),p("b",PortDirection::Input),p("out",PortDirection::Output)]}
+  else if k==OutputSwitch{vec![p("in",PortDirection::Input),p("a",PortDirection::Output),p("b",PortDirection::Output)]}
+  else{vec![p("in",PortDirection::Input),p("out",PortDirection::Output)]};
+ let par=match k{ApplicationCapture=>serde_json::json!({"executable":"g.exe","processPolicy":"allVerifiedInstances"}),
+  NetworkSend=>serde_json::json!({"host":"192.168.1.3","port":48000}),_=>serde_json::json!({})};
+ Node{id:EntityId::new(id),kind:k,type_version:1,name:id.into(),enabled:true,bypass:false,parameters:serde_json::from_value(par).unwrap(),ports}}
+fn mat(s:usize,d:usize)->Vec<f32>{let mut m=vec![0.0;s*d];if s<=d{for i in 0..d{m[i*s+i.min(s-1)]=1.0}}else{m.fill(1.0/s as f32)}m}
+fn sess(nodes:Vec<Node>,links:&[(&str,&str)])->Session{
+ let w=|id:&str,p:&str|nodes.iter().find(|x|x.id.as_str()==id).unwrap_or_else(||panic!("{id}")).ports.iter().find(|q|q.name==p).unwrap().channels as usize;
+ let sp=|s:&str,def:&str|{let mut i=s.split('.');(i.next().unwrap().to_string(),i.next().unwrap_or(def).to_string())};
+ let edges=links.iter().enumerate().map(|(i,(a,b))|{let(a,ap)=sp(a,"out");let(b,bp)=sp(b,"in");
+  Edge{id:EntityId::new(format!("e{i}")),matrix:mat(w(&a,&ap),w(&b,&bp)),source_node:EntityId::new(a),source_port:ap,destination_node:EntityId::new(b),destination_port:bp,enabled:true}}).collect();
+ Session{id:EntityId::new("s"),name:"s".into(),schema_version:1,revision:1,nodes,edges}}
+fn comp(s:&Session)->Result<CompiledPathSet,GraphCompileError>{compile_native_paths_with_plugins_and_audio(s,RuntimeGeneration::new(1),&HashMap::new(),&HashMap::new())}
+fn amp(id:&str)->f32{let k:i32=id[1..].parse().unwrap_or(0);0.4*0.5f32.powi(k)}
+fn run(set:&CompiledPathSet,s:&Session)->Result<HashMap<String,f32>,String>{
+ let mut last=HashMap::new();
+ for _ in 0..200{for p in set.paths(){
+  let ins:Vec<_>=p.input_node_ids().iter().map(|id|{let w=s.nodes.iter().find(|x|&x.id==id).unwrap().ports[0].channels as usize;let mut b=AudioBlock::new(w,F).unwrap();for c in 0..w{b.channel_mut(c).unwrap().fill(amp(id.as_str()))}b}).collect();
+  let mut sc=AudioBlock::new(p.mixer_channels(),F).unwrap();
+  let mut outs:Vec<_>=p.output_node_ids().iter().map(|id|{let w=s.nodes.iter().find(|x|&x.id==id).unwrap().ports[0].channels as usize;AudioBlock::new(w,F).unwrap()}).collect();
+  p.process(&ins,&mut sc,&mut outs.iter_mut().collect::<Vec<_>>()).map_err(|e|format!("{e:?}"))?;
+  for(id,b)in p.output_node_ids().iter().zip(&outs){last.insert(id.as_str().to_string(),b.channel(0).unwrap()[F-1]);}}}
+ Ok(last)}
+/// reference: constant-signal value at every sink, GRAPH-05 semantics.
+fn value(s:&Session,id:&EntityId)->f32{let x=s.nodes.iter().find(|x|&x.id==id).unwrap();
+ if src(x.kind){return if x.enabled&&!x.bypass{amp(id.as_str())}else{0.0}}
+ if matches!(x.kind,Mixer)&&(!x.enabled||x.bypass){return 0.0}
+ let v:f32=s.edges.iter().filter(|e|e.enabled&&&e.destination_node==id).map(|e|value(s,&e.source_node)).sum();
+ if x.kind==Gain&&x.enabled&&!x.bypass{v*0.5}else{v}}
+fn report(name:&str,s:&Session){
+ if let Err(e)=validate_session(s){println!("NOTVALID  {name}: {e:?}");return}
+ match comp(s){Err(e)=>println!("REFUSED   {name}: {e:?}"),Ok(c)=>println!("ok        {name}: {:?}",run(&c,s))}}
+fn off(mut s:Session,ids:&[&str])->Session{for x in &mut s.nodes{if ids.contains(&x.id.as_str()){x.enabled=false}}s}
+fn byp(mut s:Session,ids:&[&str])->Session{for x in &mut s.nodes{if ids.contains(&x.id.as_str()){x.bypass=true}}s}
+struct R(u64);impl R{fn n(&mut self,m:usize)->usize{self.0^=self.0<<13;self.0^=self.0>>7;self.0^=self.0<<17;(self.0>>11)as usize%m}}
+fn main(){
+ let two=||sess(vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("m",Mixer,2),n("o",PhysicalOutput,2)],&[("s1","m"),("s2","m"),("m","o")]);
+ report("two mics, Mixer",&two());
+ report("two mics, Mixer turned off",&off(two(),&["m"]));
+ report("two mics, Mixer bypassed",&byp(two(),&["m"]));
+ report("one mic of two bypassed",&byp(two(),&["s1"]));
+ let one=||sess(vec![n("s1",PhysicalInput,2),n("g",Meter,2),n("o",PhysicalOutput,2)],&[("s1","g"),("g","o")]);
+ report("single mic bypassed",&byp(one(),&["s1"]));
+ report("single mic off",&off(one(),&["s1"]));
+ report("single output off",&off(one(),&["o"]));
+ report("single output bypassed",&byp(one(),&["o"]));
+ report("mic->meter, no output",&sess(vec![n("s1",PhysicalInput,2),n("g",Meter,2)],&[("s1","g")]));
+ report("mic->out plus dangling meter",&sess(vec![n("s1",PhysicalInput,2),n("g",Meter,2),n("o",PhysicalOutput,2)],&[("s1","o"),("s1","g")]));
+ report("connected mixers plus dangling meter",&sess(vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("m",Mixer,2),n("m2",Mixer,2),n("g",Meter,2),n("o",PhysicalOutput,2)],&[("s1","m"),("s2","m2"),("m","m2"),("m2","o"),("m","g")]));
+ report("playable path + second path with no output",&sess(vec![n("s1",PhysicalInput,2),n("o",PhysicalOutput,2),n("s2",PhysicalInput,2),n("g",Gain,2)],&[("s1","o"),("s2","g")]));
+ report("dry+wet same mic into one Mixer",&sess(vec![n("s1",PhysicalInput,2),n("d",Meter,2),n("m",Mixer,2),n("o",PhysicalOutput,2)],&[("s1","m"),("s1","d"),("d","m"),("m","o")]));
+ report("processed to Mixer, raw mic to 2nd output",&sess(vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("d",Meter,2),n("m",Mixer,2),n("o",PhysicalOutput,2),n("o2",PhysicalOutput,2)],&[("s1","d"),("d","m"),("s2","m"),("m","o"),("s1","o2")]));
+ report("same, with raw mic to Recorder",&sess(vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("d",Meter,2),n("m",Mixer,2),n("o",PhysicalOutput,2),n("r",Recorder,2)],&[("s1","d"),("d","m"),("s2","m"),("m","o"),("s1","r")]));
+ report("mid-chain tap to 2nd output",&sess(vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("d",Meter,2),n("d2",Meter,2),n("m",Mixer,2),n("o",PhysicalOutput,2),n("o2",PhysicalOutput,2)],&[("s1","d"),("d","d2"),("d2","m"),("s2","m"),("m","o"),("d","o2")]));
+ for (w1,w2,wm,wo) in [(1,2,2,2),(2,1,1,2),(1,1,1,2),(1,1,1,1),(1,2,1,1),(2,2,2,1)]{
+  report(&format!("widths mics {w1},{w2} mixer {wm} out {wo}"),&sess(vec![n("s1",PhysicalInput,w1),n("s2",PhysicalInput,w2),n("m",Mixer,wm),n("o",PhysicalOutput,wo)],&[("s1","m"),("s2","m"),("m","o")]));
+  report(&format!("widths mic {w1} tool {w2} tool {wm} out {wo}"),&sess(vec![n("s1",PhysicalInput,w1),n("a",Meter,w2),n("b",Meter,wm),n("o",PhysicalOutput,wo)],&[("s1","a"),("a","b"),("b","o")]));}
+ for k in [8usize,9]{let ids:Vec<String>=(0..k).map(|i|format!("o{i}")).collect();let mut v=vec![n("s1",PhysicalInput,2)];v.extend(ids.iter().map(|i|n(i,PhysicalOutput,2)));let l:Vec<_>=ids.iter().map(|i|("s1",i.as_str())).collect();report(&format!("{k} outputs"),&sess(v,&l));
+  let ids:Vec<String>=(0..k).map(|i|format!("s{i}")).collect();let mut v=vec![n("m",Mixer,2),n("o",PhysicalOutput,2)];v.extend(ids.iter().map(|i|n(i,PhysicalInput,2)));let mut l:Vec<_>=ids.iter().map(|i|(i.as_str(),"m")).collect();l.push(("m","o"));report(&format!("{k} mixer inputs"),&sess(v,&l));}
+ for (k,mix) in [(16usize,true),(17,true),(40,false)]{let ids:Vec<String>=(0..k).map(|i|format!("t{i}")).collect();let mut v=vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("m",Mixer,2),n("o",PhysicalOutput,2)];v.extend(ids.iter().map(|i|n(i,Meter,2)));let mut l=vec![];let mut p=if mix{"s1"}else{"m"};for i in &ids{l.push((p,i.as_str()));p=i}l.push((p,if mix{"m"}else{"o"}));l.push(("s2","m"));l.push(if mix{("m","o")}else{("s1","m")});report(&format!("{k} tools {}",if mix{"before Mixer"}else{"after Mixer"}),&sess(v,&l));}
+ let sw=||sess(vec![n("s1",PhysicalInput,2),n("x",OutputSwitch,2),n("o",PhysicalOutput,2),n("o2",PhysicalOutput,2)],&[("s1","x"),("x.a","o"),("x.b","o2")]);
+ report("output switch",&sw());
+ report("output switch both sides into one Mixer",&sess(vec![n("s1",PhysicalInput,2),n("x",OutputSwitch,2),n("g",Gain,2),n("m",Mixer,2),n("o",PhysicalOutput,2)],&[("s1","x"),("x.a","m"),("x.b","g"),("g","m"),("m","o")]));
+ report("output switch, no side connected",&sess(vec![n("s1",PhysicalInput,2),n("x",OutputSwitch,2)],&[("s1","x")]));
+ let is=||sess(vec![n("s1",PhysicalInput,2),n("s2",PhysicalInput,2),n("x",InputSwitch,2),n("o",PhysicalOutput,2)],&[("s1","x.a"),("s2","x.b"),("x","o")]);
+ report("input switch",&is());report("input switch off",&off(is(),&["x"]));report("input switch bypass",&byp(is(),&["x"]));
+ report("same mic to both sides of input switch (A/B)",&sess(vec![n("s1",PhysicalInput,2),n("g",Gain,2),n("x",InputSwitch,2),n("o",PhysicalOutput,2)],&[("s1","x.a"),("s1","g"),("g","x.b"),("x","o")]));
+ // systematic: every random, validator-accepted, fully connected user graph
+ let mut r=R(0x9E3779B97F4A7C15);let(mut ok,mut bad,mut wrong)=(0,0,0);let mut why:BTreeMap<String,(usize,String)>=BTreeMap::new();let mut wr:Vec<String>=vec![];
+ let mut wc:BTreeMap<String,(usize,String)>=BTreeMap::new();let mut meta:BTreeMap<String,(usize,usize,usize,String)>=BTreeMap::new();
+ for _ in 0..40000{
+  let ns=1+r.n(3);let nt=r.n(5);let nm=r.n(3);let no=1+r.n(3);
+  let mut v=vec![];for i in 0..ns{v.push(n(&format!("s{i}"),PhysicalInput,2))}
+  let mut mid:Vec<Node>=(0..nt).map(|i|{let mut g=n(&format!("t{i}"),if r.n(2)==0{Gain}else{Meter},2);if g.kind==Gain{g.parameters=serde_json::from_value(serde_json::json!({"gainDb":-6.0205999})).unwrap()}g}).collect();mid.extend((0..nm).map(|i|n(&format!("m{i}"),Mixer,2)));
+  for i in(1..mid.len()).rev(){let j=r.n(i+1);mid.swap(i,j)}
+  v.extend(mid);let up=v.len();for i in 0..no{v.push(n(&format!("o{i}"),if r.n(4)==0{Recorder}else{PhysicalOutput},2))}
+  let ids:Vec<String>=v.iter().map(|x|x.id.as_str().to_string()).collect();let kinds:Vec<_>=v.iter().map(|x|x.kind).collect();
+  let mut l:Vec<(usize,usize)>=vec![];
+  for d in ns..v.len(){let lim=d.min(up);let c=if kinds[d]==Mixer{1+r.n(3)}else{1};for _ in 0..c{let s=r.n(lim);if !l.contains(&(s,d)){l.push((s,d))}}}
+  let dang=(ns..up).filter(|i|!l.iter().any(|e|e.0==*i)).count();
+  let mut fl="all on".to_string();
+  if r.n(3)==0{let i=r.n(v.len());if r.n(2)==0{v[i].enabled=false;fl=format!("{:?} off",kinds[i])}else{v[i].bypass=true;fl=format!("{:?} bypassed",kinds[i])}}
+  let links:Vec<(&str,&str)>=l.iter().map(|(a,b)|(ids[*a].as_str(),ids[*b].as_str())).collect();
+  let v2=v.clone();let s=sess(v,&links);if validate_session(&s).is_err(){continue}
+  let mixers=kinds.iter().filter(|k|**k==Mixer).count();
+  match comp(&s){Err(e)=>{bad+=1;
+    {let mut v2=v2.clone();let mut l2:Vec<(String,String)>=links.iter().map(|(a,b)|(a.to_string(),b.to_string())).collect();
+     for(q,w) in ["z1","z2"].iter().enumerate(){v2.push(n(w,Mixer,2));let _=q;}
+     let i=l2.iter().position(|x|x.1.starts_with('o')).unwrap();let d=l2[i].1.clone();l2[i].1="z1".into();l2.push(("z1".into(),"z2".into()));l2.push(("z2".into(),d));
+     let r:Vec<(&str,&str)>=l2.iter().map(|(a,b)|(a.as_str(),b.as_str())).collect();let s2=sess(v2,&r);
+     let en=meta.entry(fl.clone()).or_insert((0,0,0,String::new()));en.0+=1;
+     match comp(&s2){Ok(c)=>{en.1+=1;if let Ok(o)=run(&c,&s2){if s2.nodes.iter().filter(|x|sink(x.kind)&&x.enabled).all(|x|{let w=if x.bypass{0.0}else{value(&s2,&x.id)};(w-o.get(x.id.as_str()).copied().unwrap_or(0.0)).abs()<2e-3}){en.2+=1}}}
+       Err(e)=>{let d=format!("{e:?} {}",r.iter().map(|(a,b)|format!("{a}>{b}")).collect::<Vec<_>>().join(" "));if en.3.is_empty()||d.len()<en.3.len(){en.3=d}}}}let e=format!("{e:?}");let e=e.split('(').next().unwrap().to_string();let fanin=(0..ns).any(|i|l.iter().filter(|x|x.0==i).count()>1)||(ns..up).any(|i|l.iter().filter(|x|x.0==i).count()>1);
+    let key=format!("{e} | mixers={mixers} | unused tool={} | fan-out={fanin} | {fl}",dang>0);let en=why.entry(key).or_insert((0,String::new()));en.0+=1;let d=links.iter().map(|(a,b)|format!("{a}>{b}")).collect::<Vec<_>>().join(" ");if en.1.is_empty()||d.len()<en.1.len(){en.1=d}}
+   Ok(c)=>{ok+=1;match run(&c,&s){Err(e)=>{wrong+=1;wr.push(format!("process {e}"))}Ok(o)=>{for x in s.nodes.iter().filter(|x|sink(x.kind)&&x.enabled){let want=if x.bypass{0.0}else{value(&s,&x.id)};let got=o.get(x.id.as_str()).copied().unwrap_or(0.0);if(want-got).abs()>2e-3{wrong+=1;{let e=wc.entry(format!("mixers={mixers} {fl}")).or_insert((0,String::new()));e.0+=1;let d=format!("{} want {want} got {got}: {}",x.id.as_str(),links.iter().map(|(a,b)|format!("{a}>{b}")).collect::<Vec<_>>().join(" "));if e.1.is_empty()||d.len()<e.1.len(){e.1=d}}if wr.len()<400{wr.push(format!("{} want {want} got {got} mixers={mixers} {fl}: {}",x.id.as_str(),links.iter().map(|(a,b)|format!("{a}>{b}")).collect::<Vec<_>>().join(" ")))}break}}}}}}}
+ println!("\nRANDOM: ok={ok} refused={bad} wrong-audio={wrong}");let mut w:Vec<_>=why.into_iter().collect();w.sort_by_key(|x|std::cmp::Reverse(x.1 .0));for(k,(c,e))in w.iter().take(45){println!("{c:6} {k}  e.g. {e}")}
+ for(k,(c,e)) in &wc{println!("WRONGCLASS {c:5} {k}: {e}")} for(k,(a,b,c,e)) in &meta{println!("META {k}: refused={a} compiles-with-connected={b} correct={c} still-refused e.g. {e}")}
+ wr.sort_by_key(|x|x.len());for x in wr.iter().take(12){println!("WRONG {x}")}
+}
+
+/* OUTPUT
+ok        two mics, Mixer: Ok({"o": 0.3})
+REFUSED   two mics, Mixer turned off: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   two mics, Mixer bypassed: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   one mic of two bypassed: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   single mic bypassed: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   single mic off: UnsupportedPath("path 1 (starting at \"s1\")")
+ok        single output off: Ok({})
+REFUSED   single output bypassed: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   mic->meter, no output: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   mic->out plus dangling meter: UnsupportedPath("path 1 (starting at \"s1\")")
+ok        connected mixers plus dangling meter: Ok({"o": 0.3})
+REFUSED   playable path + second path with no output: UnsupportedPath("path 2 (starting at \"s2\")")
+REFUSED   dry+wet same mic into one Mixer: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   processed to Mixer, raw mic to 2nd output: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   same, with raw mic to Recorder: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   mid-chain tap to 2nd output: UnsupportedPath("path 1 (starting at \"s1\")")
+ok        widths mics 1,2 mixer 2 out 2: Ok({"o": 0.3})
+ok        widths mic 1 tool 2 tool 2 out 2: Ok({"o": 0.2})
+ok        widths mics 2,1 mixer 1 out 2: Ok({"o": 0.3})
+ok        widths mic 2 tool 1 tool 1 out 2: Ok({"o": 0.2})
+ok        widths mics 1,1 mixer 1 out 2: Ok({"o": 0.3})
+ok        widths mic 1 tool 1 tool 1 out 2: Ok({"o": 0.2})
+ok        widths mics 1,1 mixer 1 out 1: Ok({"o": 0.3})
+ok        widths mic 1 tool 1 tool 1 out 1: Ok({"o": 0.2})
+ok        widths mics 1,2 mixer 1 out 1: Ok({"o": 0.3})
+ok        widths mic 1 tool 2 tool 1 out 1: Ok({"o": 0.2})
+ok        widths mics 2,2 mixer 2 out 1: Ok({"o": 0.3})
+ok        widths mic 2 tool 2 tool 2 out 1: Ok({"o": 0.2})
+ok        8 outputs: Ok({"o7": 0.2, "o3": 0.2, "o1": 0.2, "o4": 0.2, "o5": 0.2, "o2": 0.2, "o6": 0.2, "o0": 0.2})
+ok        8 mixer inputs: Ok({"o": 0.79687506})
+REFUSED   9 outputs: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   9 mixer inputs: UnsupportedPath("path 1 (starting at \"m\")")
+ok        16 tools before Mixer: Ok({"o": 0.3})
+REFUSED   17 tools before Mixer: UnsupportedPath("path 1 (starting at \"s1\")")
+ok        40 tools after Mixer: Ok({"o": 0.3})
+ok        output switch: Ok({"o2": 0.0, "o": 0.2})
+REFUSED   output switch both sides into one Mixer: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   output switch, no side connected: UnsupportedPath("path 1 (starting at \"s1\")")
+ok        input switch: Ok({"o": 0.2})
+REFUSED   input switch off: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   input switch bypass: UnsupportedPath("path 1 (starting at \"s1\")")
+REFUSED   same mic to both sides of input switch (A/B): UnsupportedPath("path 1 (starting at \"s1\")")
+RANDOM: ok=16804 refused=23196 wrong-audio=423
+WRONGCLASS   317 mixers=2 PhysicalInput bypassed: o0 want 0 got 0.4: s0>m0 s0>m1 m1>o0
+WRONGCLASS   106 mixers=2 PhysicalInput off: o0 want 0 got 0.4: s0>m1 s0>m0 s0>o0
+META Gain bypassed: refused=576 compiles-with-connected=334 correct=334 still-refused e.g. UnsupportedPath("path 2 (starting at \"s1\")") s1>t0 s0>z1 z1>z2 z2>o0
+META Gain off: refused=641 compiles-with-connected=390 correct=390 still-refused e.g. UnsupportedPath("path 2 (starting at \"s2\")") s2>t0 s0>z1 z1>z2 z2>o0
+META Meter bypassed: refused=645 compiles-with-connected=388 correct=388 still-refused e.g. UnsupportedPath("path 1 (starting at \"s0\")") s0>t0 s1>z1 z1>z2 z2>o0
+META Meter off: refused=623 compiles-with-connected=346 correct=346 still-refused e.g. UnsupportedPath("path 2 (starting at \"s1\")") s1>t0 s0>z1 z1>z2 z2>o0
+META Mixer bypassed: refused=462 compiles-with-connected=282 correct=282 still-refused e.g. UnsupportedPath("path 1 (starting at \"s1\")") s1>m0 s2>z1 z1>z2 z2>o0
+META Mixer off: refused=444 compiles-with-connected=267 correct=267 still-refused e.g. UnsupportedPath("path 2 (starting at \"s1\")") s1>m0 s0>z1 z1>z2 z2>o0
+META PhysicalInput bypassed: refused=1394 compiles-with-connected=729 correct=142 still-refused e.g. UnsupportedPath("path 2 (starting at \"s1\")") s1>m0 s0>z1 z1>z2 z2>o0
+META PhysicalInput off: refused=1282 compiles-with-connected=634 correct=312 still-refused e.g. UnsupportedTopology s0>z1 z1>z2 z2>o0
+META PhysicalOutput bypassed: refused=1147 compiles-with-connected=779 correct=779 still-refused e.g. UnsupportedPath("path 2 (starting at \"s1\")") s1>t0 s0>z1 z1>z2 z2>o0
+META PhysicalOutput off: refused=807 compiles-with-connected=295 correct=295 still-refused e.g. UnsupportedPath("path 1 (starting at \"s0\")") s0>t0 s0>z1 z1>z2 z2>o0
+META Recorder bypassed: refused=390 compiles-with-connected=253 correct=253 still-refused e.g. UnsupportedPath("path 1 (starting at \"s0\")") s0>t0 s1>z1 z1>z2 z2>o0
+META Recorder off: refused=262 compiles-with-connected=101 correct=101 still-refused e.g. UnsupportedPath("path 1 (starting at \"s0\")") s0>m0 s0>z1 z1>z2 z2>o0
+META all on: refused=14523 compiles-with-connected=8111 correct=8111 still-refused e.g. UnsupportedPath("path 1 (starting at \"s1\")") s1>t0 s2>z1 z1>z2 z2>o0
+*/

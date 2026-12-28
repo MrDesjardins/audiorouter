@@ -107,9 +107,13 @@ Hosted runner results do not qualify NFR-14's reference-PC 3 s/8 s budgets.
 For device-free accessibility diagnostics on the real shell, append
 `--accessibility true` to the smoke command. It checks the real output picker,
 explicit route Save, native language preference persistence, translated reloads
-and three-theme screenshots. Failed keyboard probes remain failed in the report;
-CDP popup input does not replace physical-key qualification. For an attended
-run, also append `--manual-keyboard true`, using a new output directory. The runner
+and three-theme screenshots. In automated mode the two native picker popup
+keyboard probes whose input CDP cannot deliver (Escape and Tab) are reported as
+"not qualified via CDP", not as failures; the focused-picker, unchanged-backend
+and explicit-Save checks still run. A physical keyboard check is still required,
+and CDP popup input does not replace physical-key qualification. For an attended
+run, also append `--manual-keyboard true`, using a new output directory; manual
+mode stays strict and reports those probes as failed when they fail. The runner
 publishes `manual-keyboard-ready.json` for Escape, Tab and Enter/Save in turn.
 After the person completes each action, the operator writes the matching phase
 to `manual-keyboard-continue.json`. Each phase times out after three minutes and

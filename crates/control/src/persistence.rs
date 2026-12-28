@@ -269,6 +269,8 @@ impl ControlPlane {
             recorder_shutdown_budget: None,
             #[cfg(test)]
             fail_next_session_activation: false,
+            #[cfg(all(test, windows))]
+            test_endpoint_inventory: None,
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
@@ -286,6 +288,14 @@ impl ControlPlane {
             audio_media_cache: HashMap::new(),
             live_graph_stale: std::collections::HashSet::new(),
             live_publication_warnings: HashMap::new(),
+            #[cfg(test)]
+            test_single_workers: Vec::new(),
+            #[cfg(test)]
+            test_cable_route: None,
+            #[cfg(test)]
+            test_cable_latch: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            fake_devices: None,
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
@@ -313,6 +323,10 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
+            plugin_routes: HashMap::new(),
+            pipeline_watches: HashMap::new(),
+            pipeline_watch_sampled_at: None,
+            audio_service_nesting: 0,
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),
@@ -328,7 +342,8 @@ impl ControlPlane {
             os_suspended_sessions: Vec::new(),
             os_suspended_native_sessions: Vec::new(),
             #[cfg(windows)]
-            sleep_route_recovery: None,
+            route_recoveries: Vec::new(),
+            preview_sessions: HashMap::new(),
             #[cfg(windows)]
             device_lost_sessions: Vec::new(),
             #[cfg(windows)]

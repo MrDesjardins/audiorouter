@@ -8,7 +8,6 @@ import { createDisconnectedBackend, type UiBackend } from "./backend";
 import { demoSession } from "./fixtures";
 import { PluginNodeInspector } from "./PluginPanels";
 import { AudioFileNodeEditor } from "./AudioFileNodeEditor";
-import { generatedOnlyRoute, needsNativePaths } from "./draft";
 import { useSoundboardController } from "./soundboardLive";
 import { useState } from "react";
 
@@ -43,34 +42,6 @@ const deferred = <T,>() => {
   });
   return { promise, resolve };
 };
-
-it("selects native paths for a standalone instrument, even with remembered capture settings", () => {
-  const session: Session = {
-    ...demoSession,
-    nodes: [
-      instrument("synth"),
-      {
-        ...instrument("out"),
-        kind: "physicalOutput",
-        parameters: { endpointId: "headphones" },
-        ports: [{ name: "in", direction: "input", channels: 2 }],
-      },
-    ],
-    edges: [
-      {
-        id: "e",
-        sourceNode: "synth",
-        sourcePort: "out",
-        destinationNode: "out",
-        destinationPort: "in",
-        enabled: true,
-        matrix: [1, 0, 0, 1],
-      },
-    ],
-  };
-  expect(needsNativePaths(session)).toBe(true);
-  expect(generatedOnlyRoute(session)).toBe(true);
-});
 
 for (const change of ["node", "session", "disabled", "unmount"] as const) {
   it(`releases the original instrument after ${change}, behind an unacknowledged noteOn`, async () => {

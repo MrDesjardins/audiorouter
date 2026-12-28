@@ -58,7 +58,7 @@ it("refreshes after a failed subscription even when recovery has no events", asy
   }
 });
 
-it("reports an automatic route recovery and its failure", async () => {
+it("reports an automatic route recovery, its failure and a stopped preview", async () => {
   vi.useFakeTimers();
   const base = createDisconnectedBackend();
   const snapshot = await base.snapshot();
@@ -85,6 +85,12 @@ it("reports an automatic route recovery and its failure", async () => {
         backendEpoch: 1,
         nextSequence: 5,
         events: [event("runtime.recoveryFailed"), event("runtime.recovered")],
+        resyncRequired: false,
+      })
+      .mockResolvedValueOnce({
+        backendEpoch: 1,
+        nextSequence: 7,
+        events: [event("runtime.previewStopped"), event("devices.bindingInvalidated")],
         resyncRequired: false,
       })
       .mockResolvedValue({ backendEpoch: 1, nextSequence: 6, events: [], resyncRequired: false }),
@@ -128,6 +134,14 @@ it("reports an automatic route recovery and its failure", async () => {
     });
     expect(message).toHaveBeenLastCalledWith(
       expect.objectContaining({ text: expect.stringContaining("restarted the route"), tone: "info" }),
+    );
+    // A preview of an unsaved edit is not restarted: the notice says so and is
+    // not hidden by the device-change event that arrives in the same batch.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(message).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: expect.stringContaining("unsaved edit"), tone: "error" }),
     );
   } finally {
     hook.unmount();

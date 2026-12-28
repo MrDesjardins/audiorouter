@@ -460,7 +460,6 @@ export function NativeEndpointPanel({
   sessionRunning,
   onStart,
   onStop,
-  onAddEndpointLoopback,
   captureEndpointId,
   setCaptureEndpointId,
   renderEndpointId,
@@ -472,7 +471,6 @@ export function NativeEndpointPanel({
   sessionRunning: boolean;
   onStart: () => Promise<void>;
   onStop: () => Promise<void>;
-  onAddEndpointLoopback: (endpointId: string) => void;
   captureEndpointId: string;
   setCaptureEndpointId: (value: string) => void;
   renderEndpointId: string;
@@ -685,20 +683,6 @@ export function NativeEndpointPanel({
         </select>
       </label>
       <div className="actions">
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            if (!renderEndpointId) {
-              setMessage(say("g2.neNeedRenderLoopback"));
-              return;
-            }
-            onAddEndpointLoopback(renderEndpointId);
-          }}
-          disabled={!backend.connected || !renderEndpointId || sessionRunning}
-        >
-          {tr("g2.neAddLoopback")}
-        </button>
         <button
           type="button"
           className="secondary"

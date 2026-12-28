@@ -62,17 +62,32 @@ mod audio_thread;
 mod authorization;
 #[cfg(test)]
 mod bounded_fuzz_tests;
+#[cfg(all(test, windows))]
+mod bypassed_cards_tests;
 mod cable_maintenance;
 mod cable_routes;
 mod catalog;
+#[cfg(all(test, windows))]
+mod configuration_review_tests;
 #[cfg(test)]
 mod contract_cases;
 #[cfg(test)]
 mod contract_tests;
+#[cfg(all(test, windows))]
+mod device_recovery_tests;
+#[cfg(test)]
+mod device_table_tests;
 mod dispatch_methods;
 #[cfg(test)]
+mod edit_sequence_tests;
+#[cfg(test)]
 mod edit_soak_tests;
+#[cfg(test)]
+mod fake_devices;
 mod graph;
+mod input_silence;
+#[cfg(all(test, windows))]
+mod live_save_worker_tests;
 mod mcp_verification;
 mod midi;
 mod native_application;
@@ -83,16 +98,26 @@ mod native_workers;
 mod network;
 mod network_paths;
 mod persistence;
+mod pipeline_watch;
+mod pipeline_watch_service;
+mod plugin_depth;
 mod plugins;
+#[cfg(test)]
+mod prepare_answer_tests;
 #[cfg(test)]
 mod recorder_play_tests;
 mod recorder_workers;
 mod recording;
 mod recording_library;
+mod refusals;
+#[cfg(test)]
+mod refusals_tests;
 mod safety;
 #[cfg(test)]
 mod service_timing_tests;
 mod sessions;
+#[cfg(test)]
+mod settings_matrix_tests;
 mod setup_check;
 mod sound_library;
 mod soundboard;
@@ -101,9 +126,21 @@ mod status;
 mod test_support;
 mod virtual_cable;
 mod virtual_devices;
+mod worker_choice;
 
 use api_output_schema::*;
 pub use api_schema::*;
+
+/// Process start-up step for a process that hosts a control plane and so
+/// serves audio: keep the 1 ms timer request effective while the process is
+/// hidden. Returns the outcome's label (`applied`, `refused`, `notWindows`);
+/// a refusal is not fatal.
+pub fn opt_out_of_timer_throttling() -> &'static str {
+    #[cfg(windows)]
+    return audiorouter_windows_audio::opt_out_of_timer_throttling().label();
+    #[cfg(not(windows))]
+    "notWindows"
+}
 use audio_media::*;
 pub use audio_service::*;
 pub use authorization::*;
@@ -188,7 +225,7 @@ const MAX_PLAN_REQUIRED_SCOPES: usize = 1;
 const MAX_PLAN_WARNINGS: usize = 1;
 const AUDIO_UPLOAD_CHUNK_BYTES: usize = 192 * 1024;
 const AUDIO_UPLOAD_TTL: Duration = Duration::from_secs(30 * 60);
-const STATE_CATEGORIES: [&str; 25] = [
+const STATE_CATEGORIES: [&str; 26] = [
     "session.created",
     "session.deleted",
     "session.selectionChanged",
@@ -213,6 +250,7 @@ const STATE_CATEGORIES: [&str; 25] = [
     "application.captureStateChanged",
     "runtime.recovered",
     "runtime.recoveryFailed",
+    "runtime.previewStopped",
     "comparison.restoreFailed",
 ];
 const APPLICATION_SNAPSHOT_TTL: std::time::Duration = std::time::Duration::from_millis(100);
@@ -250,6 +288,14 @@ pub enum ControlError {
         node_id: String,
         message: String,
     },
+    /// The session cannot play, for reasons that name the cards at fault
+    /// (`refusals.rs`). `message` is the sentence a script or assistant reads;
+    /// the reasons travel in `error.data.reasons`. Reported like an invalid
+    /// request, with the existing `invalidRequest` code.
+    Refused {
+        reasons: Vec<audiorouter_engine::refusal_reason::RefusalReason>,
+        message: String,
+    },
     /// The saved change cannot be applied to the playing graph without a
     /// Stop and Play. The old route is still playing and intact; distinct
     /// from a failed preparation, which must never stop it.
@@ -283,7 +329,8 @@ impl std::fmt::Display for ControlError {
             Self::InvalidRequest(message)
             | Self::RestartRequired(message)
             | Self::Audio { message, .. }
-            | Self::NodeNotReady { message, .. } => write!(f, "{message}"),
+            | Self::NodeNotReady { message, .. }
+            | Self::Refused { message, .. } => write!(f, "{message}"),
             Self::SessionNotStopped => {
                 write!(f, "This graph commit requires its session to be stopped.")
             }
@@ -468,6 +515,9 @@ pub struct ControlPlane {
     recorder_shutdown_budget: Option<Duration>,
     #[cfg(test)]
     fail_next_session_activation: bool,
+    /// Test only: the endpoint list `nativePaths.prepare` sees.
+    #[cfg(all(test, windows))]
+    test_endpoint_inventory: Option<Vec<audiorouter_windows_audio::EndpointInfo>>,
     recorder_node_workers: HashMap<RecorderNodeKey, Box<dyn RecorderWorker>>,
     /// Stable realtime inlet per Recorder node. Playback binds the inlet, so
     /// a route with a Recorder always plays; Record attaches a file worker
@@ -551,6 +601,19 @@ pub struct ControlPlane {
     /// Named tool presets when there is no database.
     tool_presets: Vec<Value>,
     plugin_inventories: HashMap<String, Value>,
+    /// The pipeline of each session's prepared route (source packet and the
+    /// least depth its pacing allows), which fixes its plugin bridges' depth.
+    /// Set when the worker is prepared, read by every plugin start of the
+    /// route, cleared when the worker detaches (see `plugin_depth`).
+    plugin_routes: HashMap<EntityId, crate::plugin_depth::RoutePipeline>,
+    /// What watching each playing route's plugin pipelines decided: the
+    /// quanta added above its packet's depth, and a verdict when it stopped
+    /// adding them (see `pipeline_watch`). Kept while the route plays.
+    pipeline_watches: HashMap<EntityId, crate::pipeline_watch::PipelineWatch>,
+    pipeline_watch_sampled_at: Option<Instant>,
+    /// More than 0 while a service pass runs inside a request handler
+    /// (`while_servicing_audio`): the watch only looks there, never acts.
+    audio_service_nesting: u32,
     /// Live plugin runtime bridges by (session, node), for state capture and
     /// the native editor. Weak: a bridge lives only as long as its graph.
     plugin_bridges: std::sync::Mutex<
@@ -584,6 +647,24 @@ pub struct ControlPlane {
     >,
     plugin_inventory_order: VecDeque<String>,
     privacy_muted: bool,
+    /// Test only: one-source workers without a device. Each is a slot, the
+    /// session it plays and a real processor to publish graphs into.
+    #[cfg(test)]
+    test_single_workers: Vec<(
+        input_silence::Slot,
+        EntityId,
+        std::sync::Arc<audiorouter_engine::RuntimeProcessor>,
+    )>,
+    /// Test only: a cable route without the driver (session, its Cable input)
+    /// and the latch the control plane set on it.
+    #[cfg(test)]
+    test_cable_route: Option<(EntityId, EntityId)>,
+    #[cfg(test)]
+    test_cable_latch: std::sync::atomic::AtomicBool,
+    /// Test only: fake audio devices, so Play, prepare and Setup check run
+    /// through `dispatch` without opening Windows endpoints.
+    #[cfg(test)]
+    fake_devices: Option<std::sync::Arc<fake_devices::FakeDevices>>,
     startup_enabled: bool,
     /// The user's persisted consent for the desktop app to open audio
     /// devices on Play (see `ClientGrant::accepts_device_consent`).
@@ -592,7 +673,11 @@ pub struct ControlPlane {
     os_suspended_sessions: Vec<EntityId>,
     os_suspended_native_sessions: Vec<EntityId>,
     #[cfg(windows)]
-    sleep_route_recovery: Option<safety::SleepRouteRecovery>,
+    /// Pending automatic restarts, one per session (device loss or sleep).
+    route_recoveries: Vec<safety::SleepRouteRecovery>,
+    /// Sessions playing an unsaved edit (a preview), with the saved revision
+    /// it was started against. Cleared by Stop, and void once the revision moves.
+    preview_sessions: HashMap<EntityId, u64>,
     /// Lost-device Start is refused until Stop retires the interrupted runtime.
     #[cfg(windows)]
     device_lost_sessions: Vec<EntityId>,
@@ -740,6 +825,8 @@ impl ControlPlane {
             recorder_shutdown_budget: None,
             #[cfg(test)]
             fail_next_session_activation: false,
+            #[cfg(all(test, windows))]
+            test_endpoint_inventory: None,
             recorder_node_workers: HashMap::new(),
             recorder_inlets: Default::default(),
             recorder_node_states: HashMap::new(),
@@ -757,6 +844,14 @@ impl ControlPlane {
             audio_media_cache: HashMap::new(),
             live_graph_stale: std::collections::HashSet::new(),
             live_publication_warnings: HashMap::new(),
+            #[cfg(test)]
+            test_single_workers: Vec::new(),
+            #[cfg(test)]
+            test_cable_route: None,
+            #[cfg(test)]
+            test_cable_latch: std::sync::atomic::AtomicBool::new(false),
+            #[cfg(test)]
+            fake_devices: None,
             test_signal_sources: HashMap::new(),
             soundboard_sources: HashMap::new(),
             enrollments: HashMap::new(),
@@ -784,6 +879,10 @@ impl ControlPlane {
             revision_notes: HashMap::new(),
             tool_presets: Vec::new(),
             plugin_inventories: HashMap::new(),
+            plugin_routes: HashMap::new(),
+            pipeline_watches: HashMap::new(),
+            pipeline_watch_sampled_at: None,
+            audio_service_nesting: 0,
             plugin_bridges: Default::default(),
             #[cfg(windows)]
             sidechain_bridges: Default::default(),
@@ -799,7 +898,8 @@ impl ControlPlane {
             os_suspended_sessions: Vec::new(),
             os_suspended_native_sessions: Vec::new(),
             #[cfg(windows)]
-            sleep_route_recovery: None,
+            route_recoveries: Vec::new(),
+            preview_sessions: HashMap::new(),
             #[cfg(windows)]
             device_lost_sessions: Vec::new(),
             #[cfg(windows)]
@@ -1281,6 +1381,7 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         ControlError::Audio { code, .. } => code,
         ControlError::PluginScan(error) => error.code(),
         ControlError::NodeNotReady { .. } => "nodeNotReady",
+        ControlError::Refused { .. } => "invalidRequest",
     };
     // Plain text, never Rust debug syntax such as
     // `Store(RevisionConflict { .. })`: REST scripts and assistants read it.
@@ -1306,9 +1407,16 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         ControlError::NodeNotReady { node_id, .. } => Some(node_id.clone()),
         _ => None,
     };
+    let refusal_reasons = match &error {
+        ControlError::Refused { reasons, .. } => Some(reasons.clone()),
+        _ => None,
+    };
     let enrollment_conflict = matches!(error, ControlError::EnrollmentVersionConflict);
     let mut response = JsonRpcResponse::failure(id, -32000, message);
-    if matches!(error, ControlError::SessionNotStopped) {
+    if matches!(
+        error,
+        ControlError::SessionNotStopped | ControlError::Refused { .. }
+    ) {
         // Invalid input, as this refusal was before it gained a stable code.
         if let Some(error) = response.error.as_mut() {
             error.code = -32602;
@@ -1330,6 +1438,9 @@ fn application_error_response(id: Option<Value>, error: ControlError) -> JsonRpc
         if let Some(node_id) = &failed_node {
             data["fieldPath"] = json!(format!("nodes/{node_id}"));
             data["resourceIds"] = json!([node_id]);
+        }
+        if let Some(reasons) = &refusal_reasons {
+            refusals::add_to_error_data(&mut data, reasons);
         }
         error.data = Some(data);
     }

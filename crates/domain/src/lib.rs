@@ -86,9 +86,13 @@ pub const FIR_LATENCY_SAMPLES: u32 = 512;
 /// Fun Voice Changer delay (DSP-20), fixed whatever the preset; it must
 /// equal `audiorouter_dsp::voice_changer::VOICE_CHANGER_LATENCY_SAMPLES`.
 pub const VOICE_CHANGER_LATENCY_SAMPLES: u32 = 1_024;
-/// Pitch shifts in 1024-frame grains; output lags by one grain. It must
-/// equal `audiorouter_dsp::PitchShift::GRAIN_FRAMES`.
-pub const PITCH_LATENCY_SAMPLES: u32 = 1_024;
+/// Pitch shifts through a 1024-frame window with a 128-frame hop; the output
+/// lags by the window less one hop. Measured by the configuration matrix
+/// (layer g, 896 at a neutral setting; about 100 frames less at the extremes of
+/// the range). It must equal `audiorouter_dsp::StreamingPitchShifter::LATENCY_FRAMES`.
+/// It was 1024, the window, which is the "declared algorithmic" size and not the
+/// delay (F22).
+pub const PITCH_LATENCY_SAMPLES: u32 = 896;
 /// Default Limiter lookahead (`lookaheadMs`), which delays its output.
 pub const LIMITER_DEFAULT_LOOKAHEAD_MS: f64 = 5.0;
 /// The rate every route runs at inside the engine
@@ -109,7 +113,15 @@ fn latency_samples_with(kind: NodeKind, parameter: impl Fn(&str) -> Option<f64>)
     };
     match kind {
         NodeKind::Pitch => PITCH_LATENCY_SAMPLES,
-        NodeKind::Limiter => milliseconds("lookaheadMs", LIMITER_DEFAULT_LOOKAHEAD_MS),
+        // The same formula, in the same precision, as the limiter itself
+        // (`audiorouter_dsp::limiter_lookahead_frames`); a test in the engine
+        // holds the two together.
+        NodeKind::Limiter => {
+            let ms = parameter("lookaheadMs")
+                .filter(|ms| ms.is_finite() && *ms >= 0.0)
+                .unwrap_or(LIMITER_DEFAULT_LOOKAHEAD_MS) as f32;
+            (ms * 0.001 * GRAPH_SAMPLE_RATE_HZ as f32).round() as u32
+        }
         NodeKind::Delay => milliseconds("delayMs", 0.0),
         NodeKind::Declick => DECLICK_LATENCY_SAMPLES,
         NodeKind::Denoise | NodeKind::SpeechDenoise | NodeKind::SpectralGate => {
@@ -4589,7 +4601,7 @@ mod tests {
             ],
         );
         let inspection = inspect_routes(&graph, &EntityId::new("out")).unwrap();
-        assert_eq!(inspection.paths[0].latency_samples, 1_504);
+        assert_eq!(inspection.paths[0].latency_samples, 896 + 480);
     }
 
     /// Route inspection and the tool catalog use one latency per node

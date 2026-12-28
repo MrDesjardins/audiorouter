@@ -703,8 +703,14 @@ impl ControlPlane {
                 self.detach_native_multi_input_worker()?;
             }
         }
-        self.dispatch_native_paths_prepare(Some(json!({ "sessionId": session_id })))?;
+        let prepared =
+            self.dispatch_native_paths_prepare(Some(json!({ "sessionId": session_id })))?;
         let mut result = self.session_start(session_id)?;
+        // Paths left out beside the ones that play, so a script or an assistant
+        // learns it from the answer to Play itself.
+        if let (Some(notes), Some(answer)) = (prepared.get("notes"), result.as_object_mut()) {
+            answer.insert("notes".into(), notes.clone());
+        }
         self.start_auto_recordings(session_id, &mut result)?;
         Ok(result)
     }

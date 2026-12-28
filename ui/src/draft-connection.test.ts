@@ -142,6 +142,45 @@ describe("appendDraftConnection", () => {
     expect(removeSinglePathDraftMixer(inserted, "mixer-1").edges[0].matrix).toEqual([0.5]);
   });
 
+  it("keeps stereo when a mono Mixer with plain maps is removed between two stereo tools", () => {
+    const stereo = (node: (typeof demoSession.nodes)[number]) => ({
+      ...node,
+      ports: node.ports.map((port) => ({ ...port, channels: 2 as 1 | 2 })),
+    });
+    const base = {
+      ...demoSession,
+      nodes: demoSession.nodes.filter((node) => ["mic", "voice"].includes(node.id)).map(stereo),
+    };
+    const connected = appendDraftConnection(base, "mic", "out", "voice", "in");
+    const inserted = insertDraftMixer(connected, "edge-1");
+    // The Mixer was made mono by an earlier edit; its two maps are the plain ones.
+    const mono = {
+      ...inserted,
+      nodes: inserted.nodes.map((node) =>
+        node.id === "mixer-1"
+          ? { ...node, ports: node.ports.map((port) => ({ ...port, channels: 1 as 1 | 2 })) }
+          : node,
+      ),
+      edges: inserted.edges.map((edge) =>
+        edge.sourceNode === "mic"
+          ? { ...edge, matrix: defaultChannelMatrix(2, 1) }
+          : { ...edge, matrix: defaultChannelMatrix(1, 2) },
+      ),
+    };
+    expect(mono.edges.map((edge) => edge.matrix)).toEqual([
+      [0.5, 0.5],
+      [1, 1],
+    ]);
+    // Not [0.5, 0.5, 0.5, 0.5]: that would make the route mono once a tool's input map is applied.
+    expect(removeSinglePathDraftMixer(mono, "mixer-1").edges[0].matrix).toEqual([1, 0, 0, 1]);
+    // A map the user drew is still composed, not replaced by the plain one.
+    const custom = {
+      ...mono,
+      edges: mono.edges.map((edge) => (edge.sourceNode === "mic" ? { ...edge, matrix: [1, 0] } : edge)),
+    };
+    expect(removeSinglePathDraftMixer(custom, "mixer-1").edges[0].matrix).toEqual([1, 0, 1, 0]);
+  });
+
   it("inserts a built-in processor on an existing path and preserves its downstream map", () => {
     const connected = appendDraftConnection(demoSession, "mic", "out", "voice", "in");
     const custom = { ...connected, edges: connected.edges.map((edge) => ({ ...edge, matrix: [0.5] })) };

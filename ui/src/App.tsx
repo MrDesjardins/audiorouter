@@ -31,6 +31,8 @@ import {
 import type { CanvasRect, LayoutAction } from "./canvasGeometry";
 import { emptyEditOrder, nextEditKind, recordEdit, recordRestore } from "./editOrder";
 import type { Node, PluginParametersResult, Session } from "@audiorouter/contracts";
+import { issueApplies, nodeIssueKey, refusalMarks } from "./refusalReasons";
+import type { NodeIssue } from "./refusalReasons";
 import { LIBRARY_DROP_SOURCE, SessionFlowCanvas, type CanvasLayoutHistoryControls } from "./SessionFlowCanvas";
 import {
   SETTINGS_PAGE_ICONS,
@@ -79,16 +81,9 @@ import {
   appendApplicationCaptureNode,
   appendApplicationCapturePathNode,
   appendApplicationCaptureGroup,
-  applicationOnlyRouteSource,
-  generatedOnlyRoute,
-  needsNativePaths,
-  unboundDeviceNodes,
   isParameterOnlyChange,
-  mixedApplicationRouteOtherSources,
-  mixerRouteSources,
   rebindApplicationCaptureNode,
   appendDraftConnection,
-  appendEndpointLoopbackNode,
   appendEqPresetNode,
   appendLibraryNode,
   appendPluginPlaceholderNode,
@@ -129,7 +124,8 @@ import {
   WARNING_LIFETIME_MS,
   withTone,
 } from "./actionMessage";
-import { InputOccupiedError, rendersOwnAudio, supportsApplicationMixerRoute, unfedRouteNodes } from "./draft";
+import { InputOccupiedError, unfedRouteNodes } from "./draft";
+import { playPlan } from "./playPlan";
 import { demoSession, demoSessions } from "./fixtures";
 import {
   recordDraft,
@@ -209,7 +205,6 @@ import {
   rememberDeviceNameBinding,
   rememberSessionDeviceNames,
   rememberedDeviceName,
-  routeEndpointBinding,
 } from "./endpointBinding";
 
 import { PluginScanPanel, PluginToolsGroup } from "./PluginPanels";
@@ -2212,17 +2207,18 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     recordUiDiagnostic("Released the stopped audio adapter of another session");
     return backend.refreshDiagnostics();
   };
-  // Nodes the last Play refused (`nodeNotReady`), with the node's parameters
-  // at that moment: the mark stays until the node is changed or Play works.
+  // Nodes the last Play refused (`nodeNotReady`, or a reason from `refusalReasons`),
+  // with the node's state at that moment: the mark stays until the node is
+  // changed (its settings, switches or connections) or Play works.
   const [nodeIssues, setNodeIssues] = useState<{
     sessionId: string;
-    issues: Record<string, { message: string; parameters: string }>;
+    issues: Record<string, NodeIssue>;
   } | null>(null);
   const visibleNodeIssues: Record<string, string> = {};
   if (nodeIssues?.sessionId === draft.id)
     for (const [nodeId, issue] of Object.entries(nodeIssues.issues)) {
       const node = draft.nodes.find((candidate) => candidate.id === nodeId);
-      if (node && JSON.stringify(node.parameters) === issue.parameters) visibleNodeIssues[nodeId] = issue.message;
+      if (node && issueApplies(issue, node, draft)) visibleNodeIssues[nodeId] = issue.message;
     }
   const firstIssueNode = draft.nodes.find((node) => Object.hasOwn(visibleNodeIssues, node.id));
   // Messages offering a button stay until they change; the same conditions
@@ -2244,15 +2240,6 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     const timer = window.setTimeout(() => setActionMessage(null), actionMessageLifetime);
     return () => window.clearTimeout(timer);
   }, [actionMessageText, actionMessageLifetime, actionMessageHeld]);
-  // Mark the nodes that stopped Play before it reached the backend (a device
-  // not chosen yet); the mark clears when the node changes.
-  const flagNodes = (nodes: Node[], message: string) =>
-    setNodeIssues({
-      sessionId: draftRef.current.id,
-      issues: Object.fromEntries(
-        nodes.map((node) => [node.id, { message, parameters: JSON.stringify(node.parameters) }]),
-      ),
-    });
   const startSession = async (): Promise<boolean> => {
     if (sessionBusy.current || !backendReady) return false;
     if (graphBusy) {
@@ -2274,227 +2261,23 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         setActionMessage(say("g1.appReleasingDevices"));
         diagnostics = await releaseOtherSessionAudio(diagnostics, session.id);
       }
-      // Several independent paths (or several devices on one path) run as one
-      // session on the multi-path worker, which reads each device from its
-      // node. Every path starts and stops together.
-      // A Test Signal or Audio File route needs no input device. When no input
-      // was ever chosen, or the saved route has its output chosen on the node,
-      // it plays on the multi-path worker so no microphone is opened. An
-      // unsaved edit with a chosen input keeps the temporary preview below.
-      const generatedOnly = generatedOnlyRoute(draftRef.current);
-      const multiPathRoute =
-        needsNativePaths(draftRef.current) ||
-        (generatedOnly &&
-          (!routeEndpointBinding(draftRef.current, session.id).captureEndpointId ||
-            (sameSessionDraft(draftRef.current, session) && unboundDeviceNodes(draftRef.current).length === 0)));
-      if (multiPathRoute) {
-        if (generatedOnly && unboundDeviceNodes(draftRef.current).length > 0) {
-          flagNodes(unboundDeviceNodes(draftRef.current), tm("g1.appChooseDevice"));
-          setActionMessage(say("g1.appNoAudioPickOutput"));
-          return false;
-        }
-        if (!sameSessionDraft(draftRef.current, session)) {
-          setActionMessage(generatedOnly ? say("g1.appNoAudioSaveGenerated") : say("g1.appNoAudioSaveMulti"));
-          return false;
-        }
-        const unbound = unboundDeviceNodes(session);
-        if (unbound.length > 0) {
-          flagNodes(unbound, tm("g1.appChooseDevice"));
-          setActionMessage(say("g1.appNoAudioPickDevices", { names: unbound.map((node) => node.name).join(", ") }));
-          return false;
-        }
-        if (!backend.prepareNativePaths) {
-          setActionMessage(say("g1.appNoAudioNoMulti"));
-          return false;
-        }
-        if (diagnostics.nativeSessionId === session.id && backend.detachNativeEndpoint)
-          await backend.detachNativeEndpoint(session.id);
-        setActionMessage(say("g1.appPreparingPaths"));
-        await backend.prepareNativePaths(session.id);
-        diagnostics = await backend.refreshDiagnostics();
-      }
-      const applicationSource = multiPathRoute ? null : applicationOnlyRouteSource(draftRef.current);
-      const mixerSources = applicationSource || multiPathRoute ? null : mixerRouteSources(draftRef.current);
-      const mixerApplicationRoute =
-        mixerSources !== null &&
-        mixerSources.length >= 2 &&
-        mixerSources.some((node) => node.kind === "applicationCapture");
-      if (mixerApplicationRoute && mixerSources) {
-        // Applications mixed with a microphone run on the native multi-input
-        // Mixer, which keeps each application reconnecting after a restart.
-        // Test Signal and Audio File are generated inside the Mixer input;
-        // endpoint loopback and virtual sources are not supported here yet.
-        const unsupported = mixerSources.filter((node) => !supportsApplicationMixerRoute(node.kind));
-        const microphones = mixerSources.filter((node) => node.kind === "physicalInput");
-        if (unsupported.length > 0) {
-          setActionMessage(
-            say("g1.appNoAudioMixerUnsupported", { names: unsupported.map((node) => node.name).join(", ") }),
-          );
-          return false;
-        }
-        if (microphones.length > 1) {
-          setActionMessage(say("g1.appNoAudioOneInput"));
-          return false;
-        }
-        if (!sameSessionDraft(draftRef.current, session)) {
-          setActionMessage(say("g1.appNoAudioSaveApp"));
-          return false;
-        }
-        const endpoints = routeEndpointBinding(draftRef.current, session.id);
-        if (!endpoints.renderEndpointId || (microphones.length === 1 && !endpoints.captureEndpointId)) {
-          flagNodes(unboundDeviceNodes(draftRef.current), tm("g1.appChooseDevice"));
-          setActionMessage(
-            !endpoints.renderEndpointId ? say("g1.appNoAudioPickOutput") : say("g1.appNoAudioPickInput"),
-          );
-          return false;
-        }
-        const unbound = mixerSources.find(
-          (node) =>
-            node.kind === "applicationCapture" &&
-            (typeof node.parameters.processId !== "number" ||
-              typeof node.parameters.creationTime100ns !== "string" ||
-              typeof node.parameters.executable !== "string"),
-        );
-        if (unbound) {
-          setActionMessage(say("g1.appNoAudioPickApp", { name: unbound.name }));
-          return false;
-        }
-        if (!backend.prepareNativeMultiInputs || !backend.prepareNativeOutputs) {
-          setActionMessage(say("g1.appNoAudioNoMixerApp"));
-          return false;
-        }
-        if (!(
-          diagnostics.nativeSessionId === session.id &&
-          diagnostics.nativeAdapterKind === "multi-input" &&
-          ["configured-stopped", "running"].includes(diagnostics.nativeAdapter)
-        )) {
-          if (diagnostics.nativeSessionId === session.id && backend.detachNativeEndpoint)
-            await backend.detachNativeEndpoint(session.id);
-          const bindings = mixerSources.map((node): import("@audiorouter/contracts").NativeMultiInputSourceBinding =>
-            rendersOwnAudio(node.kind)
-              ? { kind: "generated" }
-              : node.kind === "physicalInput"
-                ? { kind: "physical", endpointId: endpoints.captureEndpointId ?? "" }
-                : {
-                    kind: "application",
-                    processId: Number(node.parameters.processId),
-                    executable: String(node.parameters.executable),
-                    executablePath:
-                      typeof node.parameters.executablePath === "string" ? node.parameters.executablePath : null,
-                    creationTime100ns: String(node.parameters.creationTime100ns),
-                    mode: "include",
-                  },
-          );
-          setActionMessage(say("g1.appPreparingMixer", { count: bindings.length }));
-          await backend.prepareNativeMultiInputs(session.id, undefined, bindings);
-          await backend.prepareNativeOutputs(session.id, undefined, [endpoints.renderEndpointId]);
-          diagnostics = await backend.refreshDiagnostics();
-        }
-      }
-      const mixedApplicationSource =
-        applicationSource || mixerApplicationRoute || multiPathRoute
-          ? null
-          : (draftRef.current.nodes.find((node) => node.kind === "applicationCapture" && node.enabled) ?? null);
-      if (mixedApplicationSource) {
-        const executable = String(mixedApplicationSource.parameters.executable ?? "an application");
-        const others = mixedApplicationRouteOtherSources(draftRef.current, mixedApplicationSource.id)
-          .map((node) => node.name)
-          .join(", ");
-        setActionMessage(
-          others ? say("g1.appNoAudioOnlySource", { executable, others }) : say("g1.appNoAudioPickExe", { executable }),
-        );
-        recordUiDiagnostic("Session start blocked: application capture mixed with other sources");
+      // The backend picks the worker for the route (one rule, shared with REST
+      // and MCP) and prepares it from the devices chosen on the nodes. The UI
+      // keeps no copy of that rule: it sends the saved route, or the unsaved
+      // edit as a candidate, and acts on the answer.
+      const route = playPlan(draftRef.current, session);
+      if (!backend.prepareNativePaths) {
+        setActionMessage(say("g1.appNoAudioNoMulti"));
         return false;
       }
-      if (applicationSource) {
-        // An application-only route runs on the process-loopback worker, which
-        // also reconnects the app after it restarts. It binds the saved node.
-        if (!sameSessionDraft(draftRef.current, session)) {
-          setActionMessage(say("g1.appNoAudioSaveApp"));
-          return false;
-        }
-        const outputEndpointId = routeEndpointBinding(draftRef.current, session.id).renderEndpointId;
-        if (!outputEndpointId) {
-          flagNodes(
-            draftRef.current.nodes.filter((node) => node.enabled && node.kind === "physicalOutput"),
-            tm("g1.appChooseDevice"),
-          );
-          setActionMessage(say("g1.appNoAudioPickOutput"));
-          return false;
-        }
-        if (!backend.prepareNativeApplication) {
-          setActionMessage(say("g1.appNoAudioNoAppCapture"));
-          return false;
-        }
-        if (!(
-          diagnostics.nativeSessionId === session.id &&
-          diagnostics.nativeAdapterKind === "process-loopback" &&
-          ["configured-stopped", "running"].includes(diagnostics.nativeAdapter)
-        )) {
-          if (diagnostics.nativeSessionId === session.id && backend.detachNativeEndpoint)
-            await backend.detachNativeEndpoint(session.id);
-          const executable = String(applicationSource.parameters.executable);
-          setActionMessage(say("g1.appPreparingCapture", { executable }));
-          await backend.prepareNativeApplication({
-            sessionId: session.id,
-            processId: Number(applicationSource.parameters.processId),
-            executable,
-            executablePath:
-              typeof applicationSource.parameters.executablePath === "string"
-                ? applicationSource.parameters.executablePath
-                : null,
-            creationTime100ns: String(applicationSource.parameters.creationTime100ns),
-            mode: "include",
-            renderEndpointId: outputEndpointId,
-          });
-          diagnostics = await backend.refreshDiagnostics();
-        }
-      } else if (
-        !mixerApplicationRoute &&
-        !multiPathRoute &&
-        (diagnostics.nativeSessionId !== session.id ||
-          !["configured-stopped", "running"].includes(diagnostics.nativeAdapter))
-      ) {
-        const binding = routeEndpointBinding(draftRef.current, session.id);
-        if (!binding.renderEndpointId || !binding.captureEndpointId) {
-          flagNodes(
-            draftRef.current.nodes.filter(
-              (node) =>
-                node.enabled &&
-                typeof node.parameters.endpointId !== "string" &&
-                node.kind === (binding.renderEndpointId ? "physicalInput" : "physicalOutput"),
-            ),
-            tm("g1.appChooseDevice"),
-          );
-          setActionMessage(!binding.renderEndpointId ? say("g1.appNoAudioPickOutput") : say("g1.appNoAudioNeedInput"));
-          recordUiDiagnostic("Session start blocked: exact endpoint selection is incomplete");
-          return false;
-        }
-        if (!backend.prepareNativeEndpoint) {
-          setActionMessage(say("g1.appNoAudioNoDevices"));
-          return false;
-        }
-        setActionMessage(say("g1.appPreparingDevices"));
-        await backend.prepareNativeEndpoint(session.id, binding.captureEndpointId, binding.renderEndpointId);
-        diagnostics = await backend.refreshDiagnostics();
+      setActionMessage(say("g1.appPreparingPaths"));
+      const prepared = await backend.prepareNativePaths(session.id, route.candidate);
+      if (!prepared.prepared) {
+        // Only the single-endpoint worker can play an unsaved edit.
+        setActionMessage(say("g1.appNoAudioSaveMulti"));
+        return false;
       }
-      if (
-        !multiPathRoute &&
-        !applicationSource &&
-        !mixerApplicationRoute &&
-        diagnostics.nativeSessionId === session.id &&
-        diagnostics.nativeAdapter === "configured-stopped" &&
-        diagnostics.nativeAdapterKind === "endpoint"
-      ) {
-        // A stopped WASAPI client may still reference the endpoints selected
-        // before a device restart or a changed UI binding. Reopen only the
-        // exact selected pair before activation; never substitute a default.
-        const binding = routeEndpointBinding(draftRef.current, session.id);
-        if (binding.captureEndpointId && binding.renderEndpointId && backend.rebindNativeEndpoint) {
-          setActionMessage(say("g1.appRefreshingDevices"));
-          await backend.rebindNativeEndpoint(session.id, binding.captureEndpointId, binding.renderEndpointId);
-        }
-      }
+      diagnostics = await backend.refreshDiagnostics();
       // Prepare the exact visible draft for this run. The backend validates it
       // and publishes it only to the in-memory native graph; no graph revision
       // is committed by preview playback.
@@ -2502,7 +2285,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
         setActionMessage(say("g1.appRouteChangedChecking"));
         return false;
       }
-      const candidate = sameSessionDraft(draftRef.current, session) ? undefined : draftRef.current;
+      const candidate = route.candidate;
       if (candidate) {
         setActionMessage(say("g1.appCheckingPreview"));
         const plan = await backend.planGraph(candidate);
@@ -2556,17 +2339,30 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       }
       const message = formatUiError(error, tm("g1.appStartFail"));
       setActionMessage(errorMessage(message));
+      // Marks from an earlier Play describe an earlier problem; this refusal
+      // names its own cards, or none.
+      setNodeIssues(null);
       const refused = notReadyNode(error);
       const refusedNode = refused ? draftRef.current.nodes.find((node) => node.id === refused.nodeId) : undefined;
       if (refused && refusedNode) {
         setNodeIssues({
           sessionId: draftRef.current.id,
           issues: {
-            [refused.nodeId]: { message: refused.message, parameters: JSON.stringify(refusedNode.parameters) },
+            [refused.nodeId]: {
+              message: refused.message,
+              parameters: nodeIssueKey(refusedNode, draftRef.current.edges),
+            },
           },
         });
         // Show which tool to fix: select it and open its Properties.
         selectNodeProperties(refused.nodeId);
+      }
+      // A session that cannot play: mark every card the reasons name, each
+      // with its own sentence, and open the first one.
+      const marks = refusalMarks(error, draftRef.current);
+      if (marks) {
+        setNodeIssues({ sessionId: draftRef.current.id, issues: marks.issues });
+        selectNodeProperties(marks.first);
       }
       recordUiDiagnostic("Session start failed; review the current error and backend activity.");
       return false;
@@ -2809,24 +2605,6 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     setSelectedNodeIds([inserted.id]);
     setActionMessage(say("g1.appAddedSave", { name: inserted.name }));
     return inserted.id;
-  };
-  const addEndpointLoopback = (endpointId: string) => {
-    if (!backend.connected) {
-      setActionMessage(say("g1.appReconnectEdit"));
-      return;
-    }
-    try {
-      const next = appendEndpointLoopbackNode(draft, endpointId);
-      const inserted = next.nodes.at(-1);
-      recordDraftChange(next);
-      if (inserted) {
-        setSelectedNodeId(inserted.id);
-        setSelectedNodeIds([inserted.id]);
-      }
-      setActionMessage(say("g1.appAddedSave", { name: inserted?.name ?? tm("g1.appEndpointLoopback") }));
-    } catch (error) {
-      setActionMessage(uiError(error, tm("g1.appEndpointLoopbackFail")));
-    }
   };
   const addVirtualBusNode = (busId: string, direction: "renderSource" | "captureSink") => {
     if (!backend.connected) {
@@ -3822,7 +3600,6 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       sessionRunning={sessionRunning}
       startSession={startSession}
       stopSession={stopSession}
-      addEndpointLoopback={addEndpointLoopback}
       captureEndpointId={captureEndpointId}
       setCaptureEndpointId={setCaptureEndpointId}
       renderEndpointId={renderEndpointId}

@@ -1617,9 +1617,9 @@
       "neTitle": "Endpoint binding",
       "neRunning": "running",
       "neStopped": "stopped",
-      "neStep1": "Saving is optional for a temporary preview. Save the route only when you want to keep it.",
-      "neStep2": "Select the capture and render endpoints below. The current adapter needs both, including for Test Signal; no microphone is chosen automatically.",
-      "neStep3": "Click Prepare native endpoints, then press Play to preview the current route. Save it in Session only if you want to keep these edits.",
+      "neStep1": "The devices of a route are chosen on its Input device and Output device cards, in Properties. Play uses those, not the choices on this page.",
+      "neStep2": "Use this page to try a capture and render pair by hand, for example to check a cable. It does not change the route.",
+      "neStep3": "Click Prepare native endpoints to open the pair and Detach stopped worker to release it. Play prepares the route's own devices itself.",
       "neMissingCapture": "Saved capture endpoint is unavailable. Select a replacement deliberately.",
       "neMissingRender": "Saved render endpoint is unavailable. Select a replacement deliberately.",
       "neTitleVbCapture": "Select the exact active VB-Cable capture endpoint",
@@ -1636,7 +1636,6 @@
       "neRenderAria": "Native render endpoint",
       "neSelectRender": "Select render endpoint",
       "neNeedRenderLoopback": "Select an exact active render endpoint before adding an endpoint-loopback source.",
-      "neAddLoopback": "Add loopback source to graph",
       "nePrepare": "Prepare native endpoints",
       "neRebind": "Rebind exact endpoints",
       "neDetach": "Detach stopped worker",
@@ -2056,11 +2055,9 @@
       "appOtherPlayingNamed": "No audio started. \"{{name}}\" is playing. Stop it first, then press Play.",
       "appOtherPlaying": "No audio started. Another session is playing. Stop it first, then press Play.",
       "appReleasingDevices": "Releasing the audio devices of the previous session...",
-      "appChooseDevice": "Choose a device",
       "appNoAudioPickOutput": "No audio started. Choose the speaker or headphones for your output in Properties, then press Play.",
       "appNoAudioSaveGenerated": "No audio started. Save the route, then press Play: a Test Signal or Audio File route plays its saved version, without any input device.",
-      "appNoAudioSaveMulti": "No audio started. Save the route, then press Play: a session with several paths plays its saved route.",
-      "appNoAudioPickDevices": "No audio started. Choose the device for {{names}} in Properties, save, then press Play.",
+      "appNoAudioSaveMulti": "No audio started. This route can only play once it is saved. Save the route, then press Play.",
       "appNoAudioNoMulti": "No audio started. This backend cannot prepare a session with several paths.",
       "appPreparingPaths": "Preparing every path of this session...",
       "appNoAudioMixerUnsupported": "No audio started. A Mixer that includes an application can combine applications, Test Signals, audio files, and one input device. Turn off {{names}}, save, then press Play.",
@@ -2106,8 +2103,6 @@
       "appSwitchStopped": "Stopped: {{names}}. Check Recordings for finalization results. Press Play to start \"{{name}}\".",
       "appReconnectEdit": "Reconnect to AudioRouter before editing the route.",
       "appAddedSave": "{{name}} added. Save to keep it.",
-      "appEndpointLoopback": "Endpoint loopback",
-      "appEndpointLoopbackFail": "Unable to add endpoint loopback.",
       "appVirtualBus": "Virtual bus",
       "appVirtualBusFail": "Unable to add the virtual bus.",
       "appPassThroughAdded": "Added {{from}} → {{to}}. Save, then Play; apps playing into {{input}} are heard on {{output}}.",
@@ -3621,6 +3616,11 @@
       "why": "Why: {{reason}}",
       "healthOnly": "Health is only observable while the session is running with this worker bound.",
       "continuity": "Audio continuity: {{misses}} missing output blocks (includes startup), {{drops}} dropped input blocks. These counts are shared by plugins in the same worker.",
+      "pipelineOk": "Delay added for this plugin: {{ms}} ms.",
+      "pipelineDeepened": "Delay raised to {{ms}} ms because this plugin's audio was arriving late.",
+      "pipelineTooSlow": "This plugin is too slow for live audio on this computer, so its sound drops out. Bypass or remove it.",
+      "pipelineStillLate": "This plugin's audio still arrives late, even with the longest delay allowed. Close other busy programs.",
+      "pipelineCouldNot": "The route could not take more plugin delay, so some of this plugin's sound may still drop out.",
       "removePlugin": "Remove plugin",
       "footnote": "This tool runs only this exact plugin file. If the file changes, scan and add it again from Plugin scan. Removing takes it and its connections out of the route; save to keep that. While the route plays, Open plugin window shows the plugin's own window; the sliders above work too."
     },
@@ -4008,6 +4008,7 @@
     "workspaceEvents": {
       "recoveryFailed": "AudioRouter could not restart the route: the device it uses did not come back with the same identity. Check the device in Properties, then press Play.",
       "recovered": "The audio device came back, so AudioRouter restarted the route.",
+      "previewStopped": "Audio stopped because a device changed while you were previewing an unsaved edit. AudioRouter does not restart a preview, and will not play the older saved route in its place. Press Play to start the route again.",
       "deviceChanged": "An audio device this route uses was disconnected or changed, so audio stopped. Reconnect the same device. If audio does not return, press Stop, then Play.",
       "deviceChangedNamed": "Audio stopped because {{devices}} disconnected or changed. Reconnect the same device. If audio does not return, press Stop, then Play.",
       "bridgeTimedOut": "The virtual cable link for {{bus}} timed out, so that audio is silent. Press Stop and Play to restart it.",
@@ -4090,6 +4091,125 @@
     },
     "svgHandle": {
       "hint": "{{label}}: {{value}} {{unit}}. Drag, or use the arrow keys (Shift for bigger steps)."
+    },
+    "refusals": {
+      "nothingConnected": {
+        "message": "Nothing is connected, so there is nothing to play.",
+        "fix": "Drag from an input's output dot to an output to make a route, then press Play."
+      },
+      "noOutput": {
+        "message_one": "{{names}} has nowhere to play: this session has no output or recorder.",
+        "message_other": "{{names}} have nowhere to play: this session has no output or recorder.",
+        "fix_one": "Add an Output or a Recorder and connect it after the card, then press Play.",
+        "fix_other": "Add an Output or a Recorder and connect it after these cards, then press Play."
+      },
+      "unfinishedPath": {
+        "message_one": "{{names}} leads nowhere: nothing after it plays or records, so nothing in this session plays.",
+        "message_other": "{{names}} lead nowhere: nothing after them plays or records, so nothing in this session plays.",
+        "fix_one": "Connect it to an output or recorder. An output card that nothing is connected to does not count.",
+        "fix_other": "Connect them to an output or recorder. An output card that nothing is connected to does not count."
+      },
+      "skippedPath": {
+        "message_one": "{{names}} leads nowhere, so it was left out. The rest of the session plays.",
+        "message_other": "{{names}} lead nowhere, so they were left out. The rest of the session plays.",
+        "fix_one": "Connect it to an output or recorder, or delete it.",
+        "fix_other": "Connect them to an output or recorder, or delete them."
+      },
+      "tooManyInputs": {
+        "message": "This session plays {{actual}} inputs at once, and AudioRouter carries up to {{limit}}.",
+        "fix": "Turn off or delete at least {{extra}} of the inputs you are not using."
+      },
+      "tooManyOutputs": {
+        "message": "This session has {{actual}} outputs and recorders, and AudioRouter carries up to {{limit}}.",
+        "fix": "Turn off or delete at least {{extra}} of the outputs or recorders you are not using."
+      },
+      "tooManyMixerInputs": {
+        "message": "{{name}} has {{actual}} inputs, and a Mixer takes up to {{limit}}.",
+        "fix": "Disconnect at least {{extra}} of them, or first combine some in a second Mixer and connect that Mixer to this one."
+      },
+      "tooManyTools": {
+        "message": "One input of {{name}} passes through {{actual}} tools in a row, and up to {{limit}} fit before a Mixer.",
+        "fix": "Remove the tools you do not need, or put a Mixer in the middle of the chain."
+      },
+      "tooManyChannels": {
+        "message": "{{name}} has {{actual}} channels, and AudioRouter processes mono and stereo.",
+        "fix": "Set the device to mono or stereo in Windows Sound settings, or choose another device."
+      },
+      "cannotLineUp": {
+        "message": "The same sound reaches {{name}} by routes that take different times, and AudioRouter cannot line them up.",
+        "fix": "Feed the Mixer from only one of those routes, for example the dry copy or the plugin copy, not both."
+      },
+      "latencyTooLong": {
+        "message": "Lining up the inputs of {{name}} would need {{actual}} ms of delay, and the most is {{limit}} ms.",
+        "fix": "Remove or turn off the tool with the long delay (a plugin, Pitch or a FIR filter) on one of its inputs."
+      },
+      "pluginNotChosen": {
+        "message": "{{name}} has no plugin chosen.",
+        "fix": "Open its Properties and choose a plugin, or turn the card off."
+      },
+      "pluginNotReady": {
+        "message": "The plugin for {{name}} is not loaded.",
+        "fix": "Open its Properties and check that the plugin is still installed, then press Play again."
+      },
+      "inputOff": {
+        "message": "{{name}} is off or bypassed, so Play cannot open it.",
+        "fix": "Turn it on, or delete the card, then press Play."
+      },
+      "deviceNotChosen": {
+        "message": "No device or application is chosen for {{name}}.",
+        "fix": "Open its Properties and choose one, or turn the card off."
+      },
+      "unusableSource": {
+        "message": "{{name}} cannot be used as an input in a route with other cards yet.",
+        "fix": "Use an Input device or an Application input instead, or delete the card."
+      },
+      "feedbackLoop": {
+        "message": "{{input}} feeds {{output}}, whose output returns to that input, so the audio would loop.",
+        "fix": "Choose a different output cable, or remove the return connection. Use separate cables for the source audio and the mixed or recording feed."
+      },
+      "unsupportedRoute": {
+        "message": "This route is wired in a way AudioRouter cannot play yet.",
+        "fix": "Disconnect or turn off the cards you do not need until Play works, then add them back one at a time. Setup check lists the problems it can name."
+      },
+      "applicationNotRunning": {
+        "message": "{{name}} captures an application that is not running.",
+        "fix": "Start the application, then press Play."
+      },
+      "applicationSeveralCopies": {
+        "message": "More than one copy of the application for {{name}} is running.",
+        "fix": "Open its Properties and choose which one."
+      },
+      "deviceNotConnected": {
+        "message": "The device chosen for {{name}} is not connected.",
+        "fix": "Plug it in, or choose another device in its Properties."
+      },
+      "cableCount": {
+        "message": "A cable route needs exactly one Cable input and one Cable output.",
+        "fix": "Keep one of each and remove the other Cable cards, then press Play."
+      },
+      "cableTool": {
+        "message": "{{name}} cannot be used in a cable-to-cable route yet.",
+        "fix": "Remove it, or use only built-in tools between the cables."
+      },
+      "cableNotChosen": {
+        "message": "No cable is chosen for {{names}}.",
+        "fix": "Open its Properties and choose the cable."
+      },
+      "cableFeedsItself": {
+        "message": "{{input}} and {{output}} use the same cable, so the audio would loop.",
+        "fix": "Choose a different cable for the output."
+      },
+      "cableStereoOnly": {
+        "message": "{{name}} works on stereo cable routes only.",
+        "fix": "Connect the two cables directly, or set both to 2 channels."
+      },
+      "cableDirectLink": {
+        "message": "The cables of this multichannel route must be joined by one direct connection.",
+        "fix": "Connect the Cable input to the Cable output with one connection, then press Play."
+      },
+      "summary": "{{message}} {{fix}}",
+      "summaryOneMore": "{{message}} {{fix}} (1 more problem also stops it from playing.)",
+      "summaryMore": "{{message}} {{fix}} ({{count}} more problems also stop it from playing.)"
     },
     "backendErrors": {
       "lostBackend": "AudioRouter cannot reach its audio engine right now. Wait a few seconds, then try again. If it keeps happening, close and reopen AudioRouter.",

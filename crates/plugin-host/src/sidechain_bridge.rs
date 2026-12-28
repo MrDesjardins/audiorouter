@@ -5,9 +5,9 @@ use crate::{
     WorkerState,
 };
 use audiorouter_engine::{
-    sidechain::SidechainStage, AudioBlock, PluginWorkerHealth, PluginWorkerState,
-    RealtimePluginProcessor, RuntimeBusLayout, RuntimeBusQuantumIdentity, RuntimeBusScheduler,
-    RuntimeGeneration,
+    sidechain::{SidechainStage, MAX_SIDECHAIN_QUEUE_DEPTH},
+    AudioBlock, PluginWorkerHealth, PluginWorkerState, RealtimePluginProcessor, RuntimeBusLayout,
+    RuntimeBusQuantumIdentity, RuntimeBusScheduler, RuntimeGeneration,
 };
 use std::sync::{
     atomic::{AtomicU64, Ordering},
@@ -20,7 +20,8 @@ pub struct SidechainRuntimeBridge {
     owner: SupervisedBusWorkerLoop,
     stage: SidechainStage,
     sequence: AtomicU64,
-    /// One scheduler quantum of pipeline delay, in frames.
+    /// The pipeline delay: `depth` quanta, in frames. The latency figure the
+    /// graph lines paths up by, and the delay the stage really adds.
     pipeline_frames: u32,
     worker_id: u64,
 }
@@ -42,11 +43,28 @@ impl SidechainRuntimeBridge {
         Self::spawn_with_parameters(worker, generation, frames, depth, Vec::new())
     }
 
+    /// A bridge with a one-quantum pipeline, for a source that hands over one
+    /// quantum at a time. `depth` is the number of quanta the scheduler stages.
     pub fn spawn_with_parameters(
-        mut worker: SupervisedWorkerProcess,
+        worker: SupervisedWorkerProcess,
         generation: RuntimeGeneration,
         frames: usize,
         depth: usize,
+        parameters: Vec<ParameterEvent>,
+    ) -> Result<Arc<Self>, WorkerLoopError> {
+        Self::spawn_with_pipeline(worker, generation, frames, depth, 1, parameters)
+    }
+
+    /// A bridge whose result comes back `pipeline_depth` quanta after its
+    /// input, for a route whose device hands over that many quanta per pass
+    /// (a 10 ms packet at 48 kHz is four). `slots` is the number of quanta the
+    /// scheduler stages in each direction and must exceed the depth.
+    pub fn spawn_with_pipeline(
+        mut worker: SupervisedWorkerProcess,
+        generation: RuntimeGeneration,
+        frames: usize,
+        slots: usize,
+        pipeline_depth: usize,
         parameters: Vec<ParameterEvent>,
     ) -> Result<Arc<Self>, WorkerLoopError> {
         if worker.instrument
@@ -74,15 +92,16 @@ impl SidechainRuntimeBridge {
                 .collect(),
         )
         .map_err(|_| WorkerLoopError::InvalidLayout)?;
-        if !(1..=8).contains(&depth) {
+        if !(1..=MAX_SIDECHAIN_QUEUE_DEPTH).contains(&slots) {
             return Err(WorkerLoopError::InvalidLayout);
         }
         let scheduler = Arc::new(
-            RuntimeBusScheduler::new(depth, engine_layout.clone(), engine_layout, frames)
+            RuntimeBusScheduler::new(slots, engine_layout.clone(), engine_layout, frames)
                 .map_err(|_| WorkerLoopError::InvalidLayout)?,
         );
-        let stage = SidechainStage::new(Arc::clone(&scheduler), generation, frames)
-            .map_err(|_| WorkerLoopError::InvalidLayout)?;
+        let stage =
+            SidechainStage::with_depth(Arc::clone(&scheduler), generation, frames, pipeline_depth)
+                .map_err(|_| WorkerLoopError::InvalidLayout)?;
         let rate = worker.sample_rate_hz;
         let latency = worker
             .report_latency(
@@ -105,7 +124,8 @@ impl SidechainRuntimeBridge {
             owner,
             stage,
             sequence: AtomicU64::new(0),
-            pipeline_frames: u32::try_from(frames).unwrap_or(u32::MAX),
+            pipeline_frames: u32::try_from(frames.saturating_mul(pipeline_depth))
+                .unwrap_or(u32::MAX),
             worker_id: NEXT_SIDECHAIN_WORKER_ID.fetch_add(1, Ordering::Relaxed),
         }))
     }
@@ -149,7 +169,12 @@ impl SidechainRuntimeBridge {
         self.owner.resume_after_unchanged()
     }
 
-    /// The delay the plugin itself reports, without the pipeline quantum.
+    /// Quanta between a quantum entering this bridge and its result leaving.
+    pub fn pipeline_depth_quanta(&self) -> usize {
+        self.stage.depth()
+    }
+
+    /// The delay the plugin itself reports, without the pipeline quanta.
     pub fn reported_latency_samples(&self) -> u32 {
         self.owner.reported_latency_samples()
     }
@@ -157,6 +182,19 @@ impl SidechainRuntimeBridge {
     /// Bounded callback counters; output misses include startup warm-up.
     pub fn continuity_counts(&self) -> (u32, u32) {
         self.owner.continuity_counts()
+    }
+
+    /// Calls with a result due, those that played silence for want of it, and
+    /// the worker's mean time per quantum: what decides whether the route
+    /// needs a deeper pipeline.
+    pub fn pipeline_health(&self) -> crate::PipelineHealth {
+        let (due_calls, due_misses) = self.stage.due_counts();
+        crate::PipelineHealth {
+            depth: u32::try_from(self.stage.depth()).unwrap_or(u32::MAX),
+            due_calls,
+            due_misses,
+            round_trip_micros: self.owner.round_trip_micros(),
+        }
     }
 
     pub fn failure_reason(&self) -> Option<String> {
@@ -210,6 +248,9 @@ impl RealtimePluginProcessor for SidechainRuntimeBridge {
             return;
         };
         self.stage.process(identity, main, key);
+        if crate::wake_wanted(u32::try_from(self.stage.depth()).ok()) {
+            self.owner.wake();
+        }
     }
 
     fn health(&self) -> PluginWorkerHealth {

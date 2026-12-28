@@ -262,49 +262,88 @@ fn cable_label(bus: &str) -> String {
 }
 
 /// `None` when the session has no enabled cable source (not a cable route).
-/// Otherwise the route's cables, or why this shape is not supported yet.
-pub(crate) fn cable_route_shape(
+/// Otherwise the route's cables, or why this shape is not supported yet, as
+/// typed reasons naming the cards (Setup check shows the same reasons).
+pub(crate) fn cable_route_check(
     session: &Session,
-) -> Option<Result<CableRouteShape, ControlError>> {
+) -> Option<Result<CableRouteShape, Vec<audiorouter_engine::refusal_reason::RefusalReason>>> {
+    use crate::refusals as reason;
     let enabled = |kind: NodeKind| {
         session
             .nodes
             .iter()
             .filter(move |node| node.enabled && node.kind == kind)
     };
-    let sources: Vec<&Node> = enabled(NodeKind::VirtualRenderSource).collect();
-    if sources.is_empty() {
+    let all_sources: Vec<&Node> = enabled(NodeKind::VirtualRenderSource).collect();
+    if all_sources.is_empty() {
         return None;
     }
-    let refuse = |reason: String| Some(Err(ControlError::InvalidRequest(reason)));
+    // A pure cable route with a bypassed Cable input beside an active one is
+    // refused by name: Start compiles the unfiltered session and the mute
+    // latch has no single selected input to follow, so a bypassed Cable card
+    // is only ignored beside another kind of source. A pure cable route whose
+    // only input is bypassed stays here, where its latch keeps it silent.
+    let active_sources: Vec<&Node> = all_sources
+        .iter()
+        .copied()
+        .filter(|node| !node.bypass)
+        .collect();
+    if active_sources.is_empty() {
+        let another_source = session.nodes.iter().any(|node| {
+            node.enabled
+                && node.kind != NodeKind::VirtualRenderSource
+                && audiorouter_engine::is_audio_source(node.kind)
+        });
+        let cable_sink = session
+            .nodes
+            .iter()
+            .any(|node| node.enabled && !node.bypass && node.kind == NodeKind::VirtualCaptureSink);
+        if another_source || !cable_sink {
+            return None;
+        }
+    }
+    let sources = all_sources;
     let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink).collect();
     if sources.len() != 1 || sinks.len() != 1 {
-        return refuse(
-            "a cable route needs exactly one Cable input and one Cable output; mixing several cables is not supported yet".into(),
-        );
+        let ids = sources
+            .iter()
+            .chain(sinks.iter())
+            .map(|node| node.id.clone())
+            .collect();
+        return Some(Err(vec![reason::cable_count(session, ids)]));
     }
-    if let Some(other) = session.nodes.iter().find(|node| {
-        node.enabled
-            && !matches!(
-                node.kind,
-                NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
-            )
-            && !CABLE_ROUTE_TOOLS.contains(&node.kind)
-    }) {
-        return refuse(format!(
-            "{} cannot be used in a cable-to-cable route yet; use built-in tools only",
-            other.name
-        ));
+    let others: Vec<&Node> = session
+        .nodes
+        .iter()
+        .filter(|node| {
+            node.enabled
+                && !node.bypass
+                && !matches!(
+                    node.kind,
+                    NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
+                )
+                && !CABLE_ROUTE_TOOLS.contains(&node.kind)
+        })
+        .collect();
+    if !others.is_empty() {
+        return Some(Err(others
+            .iter()
+            .map(|node| reason::cable_tool(session, &node.id))
+            .collect()));
     }
     let (source, sink) = (sources[0], sinks[0]);
     let (Some(render_bus), Some(capture_bus)) = (cable_bus(source), cable_bus(sink)) else {
-        return refuse("choose the cable for each cable node in its Properties".into());
+        let unchosen = [source, sink]
+            .into_iter()
+            .filter(|node| cable_bus(node).is_none())
+            .map(|node| node.id.clone())
+            .collect();
+        return Some(Err(vec![reason::cable_not_chosen(session, unchosen)]));
     };
     if render_bus == capture_bus {
-        return refuse(format!(
-            "{} cannot feed itself; choose a different cable for the output",
-            cable_label(&render_bus)
-        ));
+        return Some(Err(vec![reason::cable_feeds_itself(
+            session, &source.id, &sink.id,
+        )]));
     }
     let channels = |node: &Node, direction| {
         node.ports
@@ -316,7 +355,15 @@ pub(crate) fn cable_route_shape(
         channels(source, PortDirection::Output),
         channels(sink, PortDirection::Input),
     ) else {
-        return refuse("each cable node needs its audio port".into());
+        return Some(Err(vec![
+            audiorouter_engine::refusal_reason::RefusalReason::new(
+                audiorouter_engine::refusal_reason::RefusalCode::UnsupportedRoute,
+                vec![source.id.clone(), sink.id.clone()],
+                "A Cable card has no audio port.".into(),
+                "Delete the Cable card and add it again.".into(),
+            )
+            .with_names(session),
+        ]));
     };
     if render_channels == CABLE_ROUTE_CHANNELS && capture_channels == CABLE_ROUTE_CHANNELS {
         return Some(Ok(CableRouteShape {
@@ -329,25 +376,36 @@ pub(crate) fn cable_route_shape(
     }
     // Multichannel: the cables are connected directly and the edge's matrix
     // maps the channels (pass-through, up- or downmix); tools are stereo.
-    if session.nodes.iter().any(|node| {
-        node.enabled
-            && !matches!(
-                node.kind,
-                NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
-            )
-    }) {
-        return refuse(format!(
-            "tools work on stereo cable routes only; connect the {}-channel and {}-channel cables directly, or set both to 2 channels",
-            render_channels, capture_channels
-        ));
+    let tools: Vec<&Node> = session
+        .nodes
+        .iter()
+        .filter(|node| {
+            node.enabled
+                && !matches!(
+                    node.kind,
+                    NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink
+                )
+        })
+        .collect();
+    if !tools.is_empty() {
+        return Some(Err(tools
+            .iter()
+            .map(|node| reason::cable_stereo_only(session, &node.id))
+            .collect()));
     }
     let links: Vec<&audiorouter_domain::Edge> =
         session.edges.iter().filter(|edge| edge.enabled).collect();
     let [link] = links.as_slice() else {
-        return refuse("connect the two cables with one direct connection".into());
+        return Some(Err(vec![reason::cable_direct_link(
+            session,
+            vec![source.id.clone(), sink.id.clone()],
+        )]));
     };
     if link.source_node != source.id || link.destination_node != sink.id {
-        return refuse("connect the two cables with one direct connection".into());
+        return Some(Err(vec![reason::cable_direct_link(
+            session,
+            vec![source.id.clone(), sink.id.clone()],
+        )]));
     }
     Some(Ok(CableRouteShape {
         render_bus,
@@ -358,9 +416,20 @@ pub(crate) fn cable_route_shape(
     }))
 }
 
+/// [`cable_route_check`] as the error the control plane returns.
+pub(crate) fn cable_route_shape(
+    session: &Session,
+) -> Option<Result<CableRouteShape, ControlError>> {
+    cable_route_check(session).map(|result| result.map_err(crate::refusals::refused))
+}
+
 #[cfg(windows)]
 pub(crate) struct ActiveCableRoute {
     pub session_id: EntityId,
+    /// The route's one Cable input, as the session had it when the route
+    /// opened: what the saved graph is asked about, whatever a later save does
+    /// to the node.
+    pub source_id: EntityId,
     pub generation: u64,
     pub shape: CableRouteShape,
     pub block_frames: u16,
@@ -524,6 +593,9 @@ impl ControlPlane {
         Ok(json!({
             "sessionId": session_id,
             "generation": generation,
+            "state": "configured-stopped",
+            "worker": "cable",
+            "prepared": true,
             "adapter": "cable-route",
             "renderBus": shape.render_bus,
             "captureBus": shape.capture_bus,
@@ -554,16 +626,9 @@ impl ControlPlane {
         }
         let started = self.open_cable_route(session_id, session, generation);
         match &started {
-            // Privacy mute is a latch; a new route starts in its state.
-            Ok(()) => {
-                if let Some(worker) = self
-                    .cable_route
-                    .as_ref()
-                    .and_then(|route| route.worker.as_ref())
-                {
-                    worker.set_privacy_muted(self.privacy_muted);
-                }
-            }
+            // The route has one latch: the user's mute, or its Cable input
+            // silent in the saved graph. A new route starts in that state.
+            Ok(()) => self.apply_single_worker_mutes(false),
             // A failed start keeps nothing prepared: the next Play prepares
             // again from the session as it is then.
             Err(_) => self.cable_route_prepared = None,
@@ -645,7 +710,15 @@ impl ControlPlane {
                     audiorouter_engine::RuntimeGeneration::new(generation),
                     rate,
                 )
-                .map_err(|error| bridge_error("cable route compile", &error))?;
+                .map_err(|error| {
+                    crate::refusals::compile_refusal(
+                        &session,
+                        audiorouter_engine::refusal_reason::RefusalTarget::Cable,
+                        &audiorouter_engine::refusal_reason::RefusalFacts::default(),
+                        error,
+                        |error| bridge_error("cable route compile", &error),
+                    )
+                })?;
                 CableRouteStage::Engine(Box::new(
                     CableRouteProcessor::new(
                         usize::from(CABLE_ROUTE_CHANNELS),
@@ -726,8 +799,26 @@ impl ControlPlane {
                 return Err(bridge_error("cable mapping", &error));
             }
         };
+        let source_id = session
+            .nodes
+            .iter()
+            .find(|node| node.enabled && node.kind == NodeKind::VirtualRenderSource)
+            .map(|node| node.id.clone())
+            .ok_or_else(|| ControlError::InvalidRequest("the session has no Cable input".into()))?;
+        // The latch the first block must already obey: the user's privacy
+        // mute, or this Cable input silent in the saved graph.
+        let initial_muted = matches!(
+            crate::input_silence::wanted_mutes(
+                crate::input_silence::Slot::Cable,
+                self.store.session(session_id).or(Some(&session)),
+                std::slice::from_ref(&source_id),
+                self.privacy_muted,
+            ),
+            crate::input_silence::Wanted::Whole(true)
+        );
         let mut route = ActiveCableRoute {
             session_id: session_id.clone(),
+            source_id,
             generation,
             shape: shape.clone(),
             block_frames: frames,
@@ -753,6 +844,7 @@ impl ControlPlane {
                 capture_block_samples,
                 // Half a block period (5 ms at 480 frames and 48 kHz).
                 silence_holdoff_us: u64::from(frames) * 1_000_000 / u64::from(rate) / 2,
+                privacy_muted: initial_muted,
             },
         );
         let worker = match worker {
@@ -928,10 +1020,8 @@ impl ControlPlane {
             Ok(()) => {
                 if let Some(route) = self.cable_route.as_mut() {
                     route.last_reconnect = Some((now, tries));
-                    if let Some(worker) = route.worker.as_ref() {
-                        worker.set_privacy_muted(self.privacy_muted);
-                    }
                 }
+                self.apply_single_worker_mutes(false);
                 true
             }
             Err(error) => {
@@ -1000,6 +1090,9 @@ impl ControlPlane {
 
     #[cfg(windows)]
     pub(crate) fn set_cable_route_privacy_muted(&self, muted: bool) {
+        #[cfg(test)]
+        self.test_cable_latch
+            .store(muted, std::sync::atomic::Ordering::SeqCst);
         if let Some(worker) = self
             .cable_route
             .as_ref()
@@ -1014,6 +1107,20 @@ impl ControlPlane {
         self.cable_route
             .as_ref()
             .is_some_and(ActiveCableRoute::is_active)
+    }
+
+    /// The session of the cable route that exists (active or prepared) and
+    /// its one Cable input, for the saved graph to judge.
+    #[cfg(windows)]
+    pub(crate) fn cable_route_source(&self) -> Option<(&EntityId, &EntityId)> {
+        #[cfg(test)]
+        if let Some((session, source)) = self.test_cable_route.as_ref() {
+            return Some((session, source));
+        }
+        self.cable_route
+            .as_ref()
+            .filter(|route| route.worker.is_some())
+            .map(|route| (&route.session_id, &route.source_id))
     }
 
     #[cfg(windows)]
@@ -1110,7 +1217,7 @@ mod tests {
 
     fn reason(session: &Session) -> String {
         match cable_route_shape(session) {
-            Some(Err(ControlError::InvalidRequest(reason))) => reason,
+            Some(Err(ControlError::Refused { message, .. })) => message,
             other => panic!("expected a refusal, got {other:?}"),
         }
     }
@@ -1301,7 +1408,7 @@ mod tests {
             a(),
             cable("out", NodeKind::VirtualCaptureSink, "cable-a", 2)
         ]))
-        .contains("Cable A cannot feed itself"));
+        .contains("use the same cable"));
         assert!(reason(&session(vec![
             a(),
             cable("out", NodeKind::VirtualCaptureSink, "cable-q", 2)
@@ -1318,7 +1425,7 @@ mod tests {
             b(),
             tool(NodeKind::Compressor)
         ]))
-        .contains("tools work on stereo cable routes only"));
+        .contains("works on stereo cable routes only"));
     }
 
     fn link(matrix: Vec<f32>) -> audiorouter_domain::Edge {
@@ -1445,6 +1552,7 @@ mod tests {
     fn reopening_route(session_id: &str, now: std::time::Instant) -> ActiveCableRoute {
         ActiveCableRoute {
             session_id: EntityId::new(session_id),
+            source_id: EntityId::new("cable-in"),
             generation: 1,
             shape: stereo_shape(),
             block_frames: 480,

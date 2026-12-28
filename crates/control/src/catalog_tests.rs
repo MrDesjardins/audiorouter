@@ -460,7 +460,10 @@ fn describe_exposes_versions_methods_limits_and_unavailable_nodes() {
         .iter()
         .find(|processor| processor["id"] == "pitch")
         .unwrap();
-    assert_eq!(pitch["latencySamples"], 1024);
+    assert_eq!(
+        pitch["latencySamples"],
+        audiorouter_domain::PITCH_LATENCY_SAMPLES
+    );
     assert_eq!(pitch["availability"]["status"], "available");
     let parametric_eq = description["processors"]
         .as_array()

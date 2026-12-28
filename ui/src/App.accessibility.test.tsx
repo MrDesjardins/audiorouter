@@ -836,8 +836,21 @@ describe("VB-Cable endpoint selection", () => {
       },
     );
     const startSession = vi.fn(() => result);
+    const prepareNativePaths = async (sessionId: string) => ({
+      sessionId,
+      state: "configured-stopped" as const,
+      worker: "endpoint" as const,
+      prepared: true,
+    });
     await renderReady(
-      <App backend={{ ...connectedPreviewBackend(), startSession, refreshDiagnostics: preparedDiagnostics }} />,
+      <App
+        backend={{
+          ...connectedPreviewBackend(),
+          startSession,
+          prepareNativePaths,
+          refreshDiagnostics: preparedDiagnostics,
+        }}
+      />,
     );
     // The top bar's Play; a second click while starting must not start twice.
     const play = within(document.querySelector(".topbar") as HTMLElement).getByRole("button", { name: /^Play$/ });
@@ -1716,6 +1729,12 @@ describe("keyboard connection dialog", () => {
       ...connectedPreviewBackend(),
       listDevices: async () => [inactive, capture, renderDevice],
       prepareNativeEndpoint,
+      prepareNativePaths: async (sessionId: string) => ({
+        sessionId,
+        state: "configured-stopped" as const,
+        worker: "endpoint" as const,
+        prepared: true,
+      }),
       startSession,
       refreshDiagnostics: preparedDiagnostics,
     };

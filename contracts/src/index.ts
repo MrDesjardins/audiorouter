@@ -394,20 +394,37 @@ export interface NativeMultiInputPrepareResult {
   sources: NativeMultiInputPreparedSource[];
   sourceNodeIds: EntityId[];
   branchNodeIds: EntityId[];
+  /** Paths left out while the rest plays (`skippedPath`); absent when none. */
+  notes?: RefusalReason[];
 }
 
 /** Every independent path of a session, prepared from the devices stored on its nodes. */
 export interface NativePathsPrepareResult {
   sessionId: EntityId;
-  generation: number;
-  state: "configured-stopped";
-  pathCount: number;
+  /** The state of the prepared worker, or "not-prepared" when a `candidate` needs the multi-path worker. */
+  state: "configured-stopped" | "not-prepared";
+  /**
+   * The worker the backend chose for the route: "endpoint" (one microphone to one output through a straight
+   * chain), "cable" (one Cable input to one Cable output) or "paths" (everything else). The choice is made in the
+   * backend, once, for the desktop, REST and MCP.
+   */
+  worker: "paths" | "endpoint" | "cable";
+  /** False only for a `candidate` that cannot be previewed: save the route, then press Play. */
+  prepared: boolean;
+  generation?: number;
+  pathCount?: number;
   /** Source nodes in native input order, path by path. */
-  sourceNodeIds: EntityId[];
-  /** Output nodes in native output order, physical outputs first. */
-  branchNodeIds: EntityId[];
+  sourceNodeIds?: EntityId[];
+  /** Output nodes in native output order, physical outputs first. Empty when all outputs are off or unavailable and bypassed. */
+  branchNodeIds?: EntityId[];
   /** Exact render endpoints of the physical outputs, in branch order. */
-  renderEndpointIds: string[];
+  renderEndpointIds?: string[];
+  /** A cable route only: the cables it joins. */
+  adapter?: "cable-route";
+  renderBus?: string;
+  captureBus?: string;
+  /** Paths left out while the rest plays (`skippedPath`); absent when none. */
+  notes?: RefusalReason[];
 }
 
 export interface NativeBridgePrepareResult {
@@ -814,9 +831,78 @@ export interface StatusSnapshot {
   eventCursor: { backendEpoch: number; latestSequence: number };
 }
 
+/**
+ * Why AudioRouter cannot play a session (configuration review, WP5). The
+ * same codes appear in `error.data.reasons` when Play, Start or any prepare
+ * method refuses, and as `system.checkSetup` finding codes before Play.
+ * `crates/control/src/refusals_tests.rs` fails if this list and the engine's
+ * `RefusalCode::ALL` differ.
+ */
+export const REFUSAL_CODES = [
+  "nothingConnected",
+  "noOutput",
+  "unfinishedPath",
+  "skippedPath",
+  "tooManyInputs",
+  "tooManyOutputs",
+  "tooManyMixerInputs",
+  "tooManyTools",
+  "tooManyChannels",
+  "cannotLineUp",
+  "latencyTooLong",
+  "pluginNotChosen",
+  "pluginNotReady",
+  "inputOff",
+  "deviceNotChosen",
+  "unusableSource",
+  "feedbackLoop",
+  "unsupportedRoute",
+  "applicationNotRunning",
+  "applicationSeveralCopies",
+  "deviceNotConnected",
+  "cableCount",
+  "cableTool",
+  "cableNotChosen",
+  "cableFeedsItself",
+  "cableStereoOnly",
+  "cableDirectLink",
+] as const;
+
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+
+/** A refusal blocks Play; a note only tells what was left out. */
+export type RefusalSeverity = "refusal" | "note";
+
+/** One reason a session cannot play, with the cards, numbers and fix. */
+export interface RefusalReason {
+  /** Stable; a client that does not know it shows `message` and `fix`. */
+  code: RefusalCode | (string & {});
+  severity: RefusalSeverity;
+  /** The cards at fault (node IDs), never empty for a card problem. */
+  nodeIds: EntityId[];
+  /** Their names, in the same order, so a client can write the sentence itself. */
+  nodeNames?: string[];
+  /** The most the engine allows, for a limit. */
+  limit?: number;
+  /** What the session has, for a limit. */
+  actual?: number;
+  /** English sentence naming the cards. */
+  message: string;
+  /** English sentence saying what to do. */
+  fix: string;
+}
+
 /** One `system.checkSetup` finding (UI-27). */
 export interface SetupFinding {
-  code: "outputFormat" | "surroundDevice" | "deviceMissing" | "feedbackLoop" | "crossSessionLoop" | "cableRate";
+  code:
+    | "outputFormat"
+    | "inputFormat"
+    | "surroundDevice"
+    | "deviceMissing"
+    | "feedbackLoop"
+    | "crossSessionLoop"
+    | "cableRate"
+    | RefusalCode;
   /** problem: Play is refused or audio loops; warning: likely wrong; tip: optional. */
   severity: "problem" | "warning" | "tip";
   sessionId: string;
@@ -830,6 +916,12 @@ export interface SetupFinding {
   suggestedEndpointName?: string;
   /** The other session of a loop across sessions. */
   otherSessionId?: string;
+  /** Every card a refusal code names (the first is also `nodeId`). */
+  nodeIds?: EntityId[];
+  nodeNames?: string[];
+  /** The limit and the count of a limit refusal. */
+  limit?: number;
+  actual?: number;
   message: string;
   fix: string;
 }
@@ -940,6 +1032,23 @@ export interface DiagnosticsSnapshot {
       silencedUnchanged?: boolean;
       /** Why the plugin's worker stopped (one bounded line), once it has failed. */
       failureReason?: string | null;
+      /**
+       * How late this plugin's audio arrives and what the route did about it.
+       * `depthQuanta` is the delay the route holds for plugins, in 128-frame
+       * (2.67 ms) quanta; `addedQuanta` is the part added because results
+       * arrived late. `state`: `ok`, `deepened` (the route added delay),
+       * `pluginTooSlow` (no delay can hide this plugin: bypass or remove it),
+       * `stillLate` (every step was taken and results still arrive late) or
+       * `couldNotDeepen` (the route could not take more delay).
+       */
+      pipeline?: {
+        state: "ok" | "deepened" | "pluginTooSlow" | "stillLate" | "couldNotDeepen";
+        depthQuanta: number;
+        addedQuanta: number;
+        dueResults: number;
+        lateResults: number;
+        roundTripMs: number;
+      } | null;
     } | null;
     /** Present while a Denoise or FIR Filter Hz node is learning: its current noise profile. */
     noiseProfile?: string;
@@ -1313,6 +1422,7 @@ export type StateEventCategory =
   | "application.captureStateChanged"
   | "runtime.recovered"
   | "runtime.recoveryFailed"
+  | "runtime.previewStopped"
   | "comparison.restoreFailed";
 
 export interface StateEvent {
@@ -1503,6 +1613,11 @@ export interface ApplicationErrorData {
   /** Unsigned Windows HRESULT when the failure originated in the audio API. */
   hresult?: number;
   retryAfterMs?: number;
+  /**
+   * Set when a session cannot play: every problem found, the cards to mark
+   * (also in `resourceIds`) and the fix (also in `remediation`).
+   */
+  reasons?: RefusalReason[];
 }
 
 export type JsonRpcResponse<Result = unknown> =
@@ -1979,7 +2094,7 @@ export type MethodParams = {
   "nativeEndpoints.prepare": { sessionId: EntityId; captureEndpointId: string; renderEndpointId: string };
   "nativeOutputs.prepare": { sessionId: EntityId; generation?: number; renderEndpointIds: string[] };
   "nativeMultiInputs.prepare": { sessionId: EntityId; generation?: number; sources: NativeMultiInputSourceBinding[] };
-  "nativePaths.prepare": { sessionId: EntityId; generation?: number };
+  "nativePaths.prepare": { sessionId: EntityId; generation?: number; candidate?: Session };
   "nativeBridges.prepare": { busId: EntityId; generation: number; devicePath: string; renderMappingPath: string; captureMappingPath: string; leaseMs?: number };
   "nativeBridges.detach": { busId: EntityId };
   "nativeBridges.heartbeat": undefined;
@@ -2187,7 +2302,7 @@ export type MethodResult = {
   "recorders.split": RecorderLifecycleResult;
   "recorders.stop": RecorderLifecycleResult;
   "recorders.startRecording": NodeRecordingResult;
-  "sessions.play": { sessionId: EntityId; state: string; alreadyPlaying?: boolean; autoRecording?: unknown[]; [key: string]: unknown };
+  "sessions.play": { sessionId: EntityId; state: string; alreadyPlaying?: boolean; autoRecording?: unknown[]; notes?: RefusalReason[]; [key: string]: unknown };
   "sessions.togglePlay": { sessionId: EntityId; state: string; [key: string]: unknown };
   "sessions.summary": SessionSummary;
   "safety.togglePrivacyMute": { muted: boolean; [key: string]: unknown };

@@ -401,7 +401,7 @@ fn plugins_programs_dispatches_real_vst3_unit_hierarchy() {
         state: None,
         parameters: Vec::new(),
     };
-    let prepared = start_plugin_bridges(&session, vec![request], 48_000).unwrap();
+    let prepared = start_plugin_bridges(&session, vec![request], 48_000, 4).unwrap();
     let bridge = prepared[0]
         .1
         .standard()
@@ -903,7 +903,7 @@ fn exercise_real_sidechain_route(fixture: &str, vst2: bool) {
     session.nodes[2]
         .parameters
         .insert("classId".into(), json!("84E8DE5F92554F5396FAE4133C935A18"));
-    assert!(start_plugin_bridges(&session, vec![request()], 48_000).is_err());
+    assert!(start_plugin_bridges(&session, vec![request()], 48_000, 4).is_err());
     session.nodes[2]
         .parameters
         .insert("classId".into(), json!("41347FD6FED64094AFBB12B7DBA1D441"));
@@ -2049,7 +2049,7 @@ fn an_instrument_node_starts_a_worker_and_plays_midi() {
         state: None,
         parameters: Vec::new(),
     };
-    let started = start_plugin_bridges(&session, vec![request("piano")], 48_000).unwrap();
+    let started = start_plugin_bridges(&session, vec![request("piano")], 48_000, 4).unwrap();
     assert_eq!(started.len(), 1);
     let (id, bridge) = &started[0];
     let bridge = bridge
@@ -2121,7 +2121,41 @@ fn an_instrument_node_starts_a_worker_and_plays_midi() {
     }
     assert!(tail < 1e-6, "silent after all notes off (peak {tail})");
     // With no request for it, the instrument node starts nothing.
-    assert!(start_plugin_bridges(&session, vec![], 48_000)
+    assert!(start_plugin_bridges(&session, vec![], 48_000, 4)
         .unwrap()
         .is_empty());
+}
+
+#[test]
+fn a_plugin_kept_in_the_graph_is_recorded_as_inactive_with_its_saved_flags() {
+    // The two places that keep an off or bypassed plugin running (play, and a
+    // live flag edit) turn its flags on before compiling. The alignment plan
+    // must still see what the session saved, or it counts the plugin's own
+    // latency that no longer arrives (review round 4b, third review).
+    let mut inactive = std::collections::HashSet::new();
+    for (enabled, bypass, expected_inactive) in [
+        (true, false, false),
+        (true, true, true),
+        (false, false, true),
+        (false, true, true),
+    ] {
+        let mut node = audiorouter_domain::Node {
+            id: EntityId::new("plug"),
+            kind: NodeKind::Plugin,
+            type_version: 1,
+            name: "plug".into(),
+            enabled,
+            bypass,
+            parameters: Default::default(),
+            ports: Vec::new(),
+        };
+        inactive.clear();
+        turn_plugin_on_for_compile(&mut node, &mut inactive);
+        assert!(node.enabled && !node.bypass, "{enabled} {bypass}");
+        assert_eq!(
+            inactive.contains(&EntityId::new("plug")),
+            expected_inactive,
+            "enabled {enabled}, bypass {bypass}"
+        );
+    }
 }

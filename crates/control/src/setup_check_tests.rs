@@ -18,6 +18,7 @@ fn device(id: &str, render: bool, channels: u16, cable: Option<&str>) -> DeviceF
         sample_rate_hz: 48_000,
         channels,
         is_float32: true,
+        bits_per_sample: 32,
         channel_mask: if channels == 8 { MASK_7_1 } else { 0x3 },
         cable_key: cable.map(Into::into),
     }
@@ -298,7 +299,11 @@ fn a_playback_device_is_not_a_recording_device_without_surround() {
 fn disabled_or_unconnected_nodes_are_not_judged() {
     let mut route = route("test", "gone", false, "cable-b-in");
     route.edges[0].enabled = false;
-    assert!(check_setup(&[(&route, false)], &devices()).is_empty());
+    // No device finding; the route is only unfinished.
+    assert_eq!(
+        codes(&check_setup(&[(&route, false)], &devices())),
+        ["nothingConnected"]
+    );
     route.edges[0].enabled = true;
     route.nodes[0].enabled = false;
     route.nodes[1].enabled = false;
@@ -311,6 +316,8 @@ fn bypassed_devices_do_not_produce_format_or_missing_device_findings() {
     for node in &mut route.nodes {
         node.bypass = true;
     }
+    // Play plays a bypassed input as silence, so there is nothing to report
+    // (it used to say inputOff), and no device finding either.
     assert!(check_setup(&[(&route, false)], &devices()).is_empty());
 }
 

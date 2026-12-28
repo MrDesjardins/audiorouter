@@ -41,11 +41,21 @@ pub const MAX_DRIFT_CORRECTION_PPM: f64 = 999_999.0;
 /// This matches the DSP meter's ten-second configurable upper bound.
 pub const MAX_RMS_WINDOW_SAMPLES: usize = INTERNAL_SAMPLE_RATE_HZ as usize * 10;
 
+mod alignment;
 mod audio_file_source;
 mod connected_mixers;
+mod feed_delay;
 mod latency_compensation;
+mod output_cards;
+pub mod refusal_reason;
+pub use alignment::{
+    alignment_latency_samples, AlignmentFacts, AlignmentRule, DEFAULT_ALIGNMENT_RULE,
+};
 pub use latency_compensation::{
     calculate_latency_compensation, FixedDelay, FixedDelayError, LatencyCompensationError,
+};
+pub use output_cards::{
+    is_plain_chain, mono_connection_left, widen_output_cards, widen_plain_chain,
 };
 mod soundboard;
 pub use audio_file_source::{
@@ -1074,6 +1084,25 @@ pub trait RealtimePluginProcessor: Send + Sync + std::fmt::Debug {
     fn latency_samples(&self) -> u32 {
         0
     }
+
+    /// The delay to line this plugin up by (GRAPH-10), which must not change
+    /// while the route plays: a graph is compiled once, with this figure, and
+    /// nothing recompiles when a live read moves. By default the live figure;
+    /// an asynchronous worker pipeline answers with the plugin's own latency
+    /// plus the depth it keeps when the worker answers in time, not the depth
+    /// it has at the moment of the call (zero before the first quantum, deeper
+    /// after a late answer).
+    fn alignment_latency_samples(&self) -> u32 {
+        self.latency_samples()
+    }
+
+    /// What this plugin's worker pipeline holds when the plugin itself is off
+    /// or bypassed: the audio still goes through the same queue, so it arrives
+    /// one quantum late on a run's first instance, with no plugin latency
+    /// added. Zero for a stage that has no pipeline.
+    fn alignment_pipeline_samples(&self) -> u32 {
+        0
+    }
 }
 
 /// Isolated-worker lifecycle state surfaced to diagnostics for a `plugin`
@@ -1286,26 +1315,129 @@ pub struct GainRamp {
     remaining_frames: usize,
 }
 
+/// Most inputs one prepared path can have, which is how much of a quantum's
+/// mute snapshot is kept on the stack.
+pub const MAX_PATH_INPUTS: usize = 64;
+
+/// A latch that counts its own changes. The count is the whole state: odd
+/// means muted, and every real change adds one. A reader that remembers the
+/// count it last acted on therefore sees a mute that came and went between two
+/// quanta, which comparing two on/off readings cannot.
+#[derive(Debug, Default)]
+pub struct MuteStamp(AtomicU64);
+
+impl MuteStamp {
+    /// Sets the latch; whether it changed. Only a change moves the count.
+    pub fn set(&self, muted: bool) -> bool {
+        let mut current = self.0.load(Ordering::Acquire);
+        loop {
+            if (current & 1 == 1) == muted {
+                return false;
+            }
+            match self.0.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(actual) => current = actual,
+            }
+        }
+    }
+
+    pub fn is_muted(&self) -> bool {
+        self.0.load(Ordering::Acquire) & 1 == 1
+    }
+
+    /// The change count; its lowest bit is the state.
+    pub fn stamp(&self) -> u64 {
+        self.0.load(Ordering::Acquire)
+    }
+
+    /// Takes `other`'s count as it is, so a replacement graph continues the
+    /// count of the graph it replaces and a delay line that remembers a count
+    /// still compares against the same sequence.
+    pub fn adopt(&self, other: &MuteStamp) {
+        self.0.store(other.stamp(), Ordering::Release);
+    }
+}
+
 /// Process-local privacy gate. It silences blocks at a boundary and does not
 /// alter Windows privacy permissions or other applications' microphone use.
 #[derive(Debug, Default)]
 pub struct PrivacyMute {
-    muted: std::sync::atomic::AtomicBool,
+    latch: MuteStamp,
 }
 
 impl PrivacyMute {
     pub fn set_muted(&self, muted: bool) {
-        self.muted.store(muted, Ordering::Release);
+        self.latch.set(muted);
     }
 
     pub fn is_muted(&self) -> bool {
-        self.muted.load(Ordering::Acquire)
+        self.latch.is_muted()
+    }
+
+    /// The latch's change count (see [`MuteStamp`]).
+    pub fn stamp(&self) -> u64 {
+        self.latch.stamp()
+    }
+
+    /// Continues `previous`'s count and state (a live graph replacement).
+    pub(crate) fn adopt(&self, previous: &PrivacyMute) {
+        self.latch.adopt(&previous.latch);
     }
 
     pub fn apply(&self, block: &mut AudioBlock) {
         if self.is_muted() {
             block.clear();
         }
+    }
+}
+
+/// What the mutes and the privacy latch were at the start of one quantum,
+/// read once so staging, the input chains, the shared chains, the delay lines
+/// and the outputs all act on the same moment.
+#[derive(Clone, Copy)]
+pub(crate) struct QuantumMutes {
+    inputs: [u64; MAX_PATH_INPUTS],
+    count: usize,
+    privacy: u64,
+}
+
+impl QuantumMutes {
+    pub(crate) fn take(stamps: &[Arc<MuteStamp>], privacy: &PrivacyMute) -> Self {
+        let mut inputs = [0; MAX_PATH_INPUTS];
+        let count = stamps.len().min(MAX_PATH_INPUTS);
+        for (slot, stamp) in inputs.iter_mut().zip(stamps) {
+            *slot = stamp.stamp();
+        }
+        Self {
+            inputs,
+            count,
+            privacy: privacy.stamp(),
+        }
+    }
+
+    pub(crate) fn input_muted(&self, index: usize) -> bool {
+        self.input_stamp(index) & 1 == 1
+    }
+
+    pub(crate) fn input_stamp(&self, index: usize) -> u64 {
+        if index < self.count {
+            self.inputs[index]
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn privacy_muted(&self) -> bool {
+        self.privacy & 1 == 1
+    }
+
+    pub(crate) fn privacy_stamp(&self) -> u64 {
+        self.privacy
     }
 }
 
@@ -2884,6 +3016,16 @@ impl TestSignalSource {
         self.meter.observe(block);
     }
 
+    /// Let the tone's transport advance by `frames` without adding anything
+    /// (the mixed-in tone is muted); its meter reports silence.
+    fn skip_stereo(&self, frames: usize) {
+        if self.playing.load(Ordering::Acquire) {
+            self.emitted_frames
+                .fetch_add(frames as u64, Ordering::AcqRel);
+        }
+        self.meter.reset();
+    }
+
     /// Add a prepared stereo signal to an existing capture block. The two
     /// gains already include both explicit edge matrices; no scratch block,
     /// allocation, or control-plane access occurs on the callback path.
@@ -3121,6 +3263,23 @@ pub struct CompiledMixerFanoutGraph {
     /// output, observed once per quantum before the shared chain.
     mixer_node_id: Option<audiorouter_domain::EntityId>,
     mixer_meter: BlockMeter,
+    /// One mute flag per input, shared with the [`RealtimeMixerFanout`] that
+    /// owns this graph (empty for a graph used on its own). Bound when the
+    /// graph is adopted, so a recompiled graph never forgets a mute.
+    input_mutes: Vec<Arc<AtomicBool>>,
+    /// The change counts of the same mutes, which is what a quantum reads (the
+    /// flag above only feeds stages that run inside a chain).
+    input_stamps: Vec<Arc<MuteStamp>>,
+    /// For each shared output chain, the inputs that feed it through any
+    /// chain before it (empty when unknown). A chain whose inputs are all
+    /// muted is cleared, so a tool's tail ends with its last live source.
+    /// Computed when the mutes are bound; read without allocating.
+    chain_fed_by: Vec<Vec<usize>>,
+    /// As `chain_fed_by`, with side-chain keys: what the delay lines watch.
+    line_fed_by: Vec<Vec<usize>>,
+    /// How many quanta this graph has prepared its shared chains in, so a feed
+    /// delay line can tell that it missed one.
+    quantum_sequence: AtomicU64,
 }
 
 struct InputOutputBranch {
@@ -3135,15 +3294,12 @@ struct InputOutputBranch {
 enum InputMeterSource {
     /// The native input block (device, application or network audio).
     Native,
-    /// A generator rendered as stage 0 of this input's `input_chains` entry.
-    InputChain,
     /// A generator rendered by this `output_chains` entry (connected Mixers).
     OutputChain(usize),
 }
 
 #[derive(Clone, Copy)]
 enum OutputBranchSource {
-    Mixed,
     Input(usize),
     Chain(usize),
 }
@@ -3329,6 +3485,9 @@ struct CachedSidechain {
 struct CachedConvergence {
     node_id: audiorouter_domain::EntityId,
     sources: Vec<OutputBranchSource>,
+    /// The delay line of each feed that is aligned with another, parallel to
+    /// `sources` (GRAPH-10, `alignment`). `None` is a feed left as it is.
+    delays: Vec<Option<feed_delay::FeedDelay>>,
     mixer: MixerStage,
     switch: Option<InputSwitchState>,
     meter: BlockMeter,
@@ -3959,6 +4118,134 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
+    /// The live level of input `index`, read at staging while the privacy latch
+    /// is about to silence its block. Only an input whose own meter reads the
+    /// native block has anything to read; a generator's chain meters its own
+    /// sound.
+    fn observe_live_input(&self, index: usize, source: &AudioBlock) {
+        if self.input_meter_sources.get(index) == Some(&InputMeterSource::Native) {
+            if let Some(meter) = self.input_meters.get(index) {
+                meter.observe(source);
+            }
+        }
+    }
+
+    /// The mutes and the privacy latch right now, for one quantum to act on.
+    fn take_mutes(&self) -> QuantumMutes {
+        QuantumMutes::take(&self.input_stamps, &self.privacy_mute)
+    }
+
+    /// The inputs that feed each shared output chain. Chains are prepared in
+    /// dependency order, so every chain a chain reads comes before it. A chain
+    /// that reads the mixed output (or nothing) has no known feeds and is
+    /// never cleared.
+    fn compute_chain_feeds(&self) -> Vec<Vec<usize>> {
+        self.compute_feeds(false)
+    }
+
+    /// The inputs whose sound can be in what each chain plays, **side-chain keys
+    /// included** (a keyed plugin's output carries the key's sound). Only the
+    /// delay lines use it: a muted key must empty them. It is kept apart from
+    /// [`Self::compute_chain_feeds`], which decides what a mute silences, because
+    /// a muted key does not silence the chain it keys (the plugin still plays its
+    /// own input). A Duck's key is not here: it carries a level, not sound.
+    fn compute_line_feeds(&self) -> Vec<Vec<usize>> {
+        self.compute_feeds(true)
+    }
+
+    fn compute_feeds(&self, with_keys: bool) -> Vec<Vec<usize>> {
+        let mut feeds: Vec<Vec<usize>> = Vec::with_capacity(self.output_chains.len());
+        for chain in &self.output_chains {
+            let mut inputs = Vec::new();
+            let mut known = true;
+            let mut add = |source: OutputBranchSource, feeds: &[Vec<usize>]| match source {
+                OutputBranchSource::Input(index) => inputs.push(index),
+                OutputBranchSource::Chain(other) => match feeds.get(other) {
+                    Some(from) if !from.is_empty() => inputs.extend(from.iter().copied()),
+                    _ => known = false,
+                },
+            };
+            match &chain.convergence {
+                Some(convergence) => {
+                    for source in &convergence.sources {
+                        add(*source, &feeds);
+                    }
+                }
+                None => add(chain.source, &feeds),
+            }
+            if with_keys {
+                if let Some(key) = chain.sidechain.as_ref().and_then(|key| key.source) {
+                    add(key, &feeds);
+                }
+            }
+            inputs.sort_unstable();
+            inputs.dedup();
+            feeds.push(if known { inputs } else { Vec::new() });
+        }
+        feeds
+    }
+
+    /// Whether every input that feeds output chain `index` is muted.
+    fn chain_is_silenced(&self, mutes: &QuantumMutes, index: usize) -> bool {
+        self.chain_fed_by.get(index).is_some_and(|inputs| {
+            !inputs.is_empty() && inputs.iter().all(|i| mutes.input_muted(*i))
+        })
+    }
+
+    /// Tells each feed delay line which inputs reach it (control time), so a
+    /// mute of one of them empties the line.
+    fn bind_feed_delays(&mut self) {
+        let input_count = self.input_stamps.len();
+        let mut fed_by: Vec<Vec<Vec<usize>>> = Vec::with_capacity(self.output_chains.len());
+        for chain in &self.output_chains {
+            let mut per_feed = Vec::new();
+            if let Some(convergence) = &chain.convergence {
+                for source in &convergence.sources {
+                    per_feed.push(match source {
+                        OutputBranchSource::Input(index) => vec![*index],
+                        OutputBranchSource::Chain(other) => {
+                            self.line_fed_by.get(*other).cloned().unwrap_or_default()
+                        }
+                    });
+                }
+            }
+            fed_by.push(per_feed);
+        }
+        for (chain, per_feed) in self.output_chains.iter_mut().zip(fed_by) {
+            if let Some(convergence) = &mut chain.convergence {
+                for (delay, inputs) in convergence.delays.iter_mut().zip(per_feed) {
+                    if let Some(delay) = delay {
+                        delay.set_fed_by(&inputs, input_count);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Adopt the owner's per-input mute flags (control time). A generator's
+    /// stage gets its own flag so its meter, and a Duck keyed on it, also see
+    /// silence.
+    fn bind_input_mutes(&mut self, mutes: &[Arc<AtomicBool>], stamps: &[Arc<MuteStamp>]) {
+        self.input_mutes = mutes.to_vec();
+        self.input_stamps = stamps.to_vec();
+        self.chain_fed_by = self.compute_chain_feeds();
+        self.line_fed_by = self.compute_line_feeds();
+        self.bind_feed_delays();
+        for (index, flag) in mutes.iter().enumerate() {
+            let Some(node_id) = self.input_node_ids.get(index) else {
+                continue;
+            };
+            match self.input_meter_sources.get(index) {
+                Some(InputMeterSource::OutputChain(chain)) => {
+                    if let Some(chain) = self.output_chains.get_mut(*chain) {
+                        chain.graph.bind_source_mute(node_id, flag);
+                    }
+                }
+                Some(InputMeterSource::Native) | None => {}
+            }
+        }
+    }
+
     fn capture_input_branches(&self, input_index: usize, source: &AudioBlock) {
         for branch in &self.input_output_branches {
             if branch.input_index == input_index {
@@ -3970,9 +4257,8 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
-    fn output_source_channels(&self, index: usize, mixed_channels: usize) -> usize {
+    fn output_source_channels(&self, index: usize) -> usize {
         match self.output_sources[index] {
-            OutputBranchSource::Mixed => mixed_channels,
             OutputBranchSource::Input(input) => self
                 .input_output_branches
                 .iter()
@@ -3985,11 +4271,9 @@ impl CompiledMixerFanoutGraph {
     fn with_output_source<R>(
         &self,
         source: OutputBranchSource,
-        mixed: &AudioBlock,
         read: impl FnOnce(&AudioBlock) -> R,
     ) -> Option<R> {
         match source {
-            OutputBranchSource::Mixed => Some(read(mixed)),
             OutputBranchSource::Input(input) => {
                 let branch = self
                     .input_output_branches
@@ -4010,7 +4294,11 @@ impl CompiledMixerFanoutGraph {
         }
     }
 
-    fn prepare_output_chains(&self, mixed: &AudioBlock) -> Result<(), BlockError> {
+    fn prepare_output_chains(
+        &self,
+        mutes: &QuantumMutes,
+        mixed: &AudioBlock,
+    ) -> Result<(), BlockError> {
         for switch in &self.output_switches {
             switch.advance(mixed.frames());
         }
@@ -4018,7 +4306,16 @@ impl CompiledMixerFanoutGraph {
         for chain in &self.output_chains {
             chain.ready.store(false, Ordering::Release);
         }
-        for chain in &self.output_chains {
+        // A feed delay line holds sound from before a mute or a privacy change:
+        // it is told the counts of both and which quantum this is.
+        let delay_quantum = feed_delay::DelayQuantum {
+            mutes,
+            sequence: self
+                .quantum_sequence
+                .fetch_add(1, Ordering::AcqRel)
+                .wrapping_add(1),
+        };
+        for (chain_index, chain) in self.output_chains.iter().enumerate() {
             let processed = chain.block.try_with(|block| {
                 if let Some(convergence) = &chain.convergence {
                     block.clear();
@@ -4034,8 +4331,29 @@ impl CompiledMixerFanoutGraph {
                             ),
                             _ => (1.0, 1.0),
                         };
+                        if let Some(Some(delay)) = convergence.delays.get(index) {
+                            // An aligned feed waits in its own line; a parent
+                            // that is not there is a quantum of silence in it.
+                            let mut source_block = |source: Option<&AudioBlock>| {
+                                delay.mix(
+                                    &convergence.mixer,
+                                    block,
+                                    index,
+                                    source,
+                                    (start, end),
+                                    delay_quantum,
+                                )
+                            };
+                            let result = self
+                                .with_output_source(*source, |source| source_block(Some(source)))
+                                .unwrap_or_else(|| source_block(None));
+                            if result.is_err() {
+                                return Some(Err(BlockError::ShapeMismatch));
+                            }
+                            continue;
+                        }
                         // Unavailable parents contribute silence for this quantum.
-                        if let Some(result) = self.with_output_source(*source, mixed, |source| {
+                        if let Some(result) = self.with_output_source(*source, |source| {
                             convergence
                                 .mixer
                                 .mix_input_ramped(block, index, source, start, end)
@@ -4049,7 +4367,7 @@ impl CompiledMixerFanoutGraph {
                     convergence.meter.observe(block);
                     return Some(Ok::<_, BlockError>(()));
                 }
-                let mapped = self.with_output_source(chain.source, mixed, |source| {
+                let mapped = self.with_output_source(chain.source, |source| {
                     block.map_from(source, &chain.entry_matrix)
                 })?;
                 if let Err(error) = mapped {
@@ -4059,7 +4377,7 @@ impl CompiledMixerFanoutGraph {
                     let processed = key.block.try_with(|key_block| {
                         key_block.clear();
                         if let Some(source) = key.source {
-                            let Some(result) = self.with_output_source(source, mixed, |source| {
+                            let Some(result) = self.with_output_source(source, |source| {
                                 key_block.map_from(source, &key.matrix)
                             }) else {
                                 block.clear();
@@ -4078,6 +4396,12 @@ impl CompiledMixerFanoutGraph {
                 } else {
                     chain.graph.process(block);
                 }
+                // The tools of a muted input (a Delay's tail, however many
+                // tools it passes through) end here too: a chain is silent
+                // once every input that feeds it is.
+                if self.chain_is_silenced(mutes, chain_index) {
+                    block.clear();
+                }
                 if let Some(gate) = &chain.gate {
                     self.apply_switch_gate(gate, block);
                 }
@@ -4093,12 +4417,12 @@ impl CompiledMixerFanoutGraph {
 
     fn map_output(
         &self,
+        mutes: &QuantumMutes,
         index: usize,
         destination: &mut AudioBlock,
-        mixed: &AudioBlock,
     ) -> Result<(), BlockError> {
         destination.clear();
-        if let Some(result) = self.with_output_source(self.output_sources[index], mixed, |source| {
+        if let Some(result) = self.with_output_source(self.output_sources[index], |source| {
             destination.map_from(source, &self.output_matrices[index])
         }) {
             result?;
@@ -4115,7 +4439,9 @@ impl CompiledMixerFanoutGraph {
         }
         // Branch DSP may generate or retain audio even with a muted input.
         // Enforce privacy after every branch, including pre-Mixer captures.
-        self.privacy_mute.apply(destination);
+        if mutes.privacy_muted() {
+            destination.clear();
+        }
         Ok(())
     }
 
@@ -4166,6 +4492,7 @@ impl CompiledMixerFanoutGraph {
     /// that input silent for the quantum instead of waiting.
     fn mix_inputs(
         &self,
+        mutes: &QuantumMutes,
         mixer_scratch: &mut AudioBlock,
         sources: &[AudioBlock],
     ) -> Result<(), MixerError> {
@@ -4193,7 +4520,11 @@ impl CompiledMixerFanoutGraph {
         for (index, (source, chain)) in sources.iter().zip(&self.input_chains).enumerate() {
             // A generator's native input is only silent pacing; its chain's
             // generator stage meters the rendered sound.
-            if self.input_meter_sources[index] == InputMeterSource::Native {
+            // Under the privacy latch the staging step has already read the
+            // live level of an input that is not itself muted
+            // (`observe_live_input`); this block is silence.
+            let observed_at_staging = mutes.privacy_muted() && !mutes.input_muted(index);
+            if self.input_meter_sources[index] == InputMeterSource::Native && !observed_at_staging {
                 self.input_meters[index].observe(source);
             }
             let (start_gain, end_gain) = gains(index);
@@ -4214,6 +4545,12 @@ impl CompiledMixerFanoutGraph {
                             .map_from(source, &chain.entry_matrix)
                             .map_err(MixerError::Block)?;
                         chain.graph.process(block);
+                        // A muted input ends here: no tail of its own tools
+                        // (a Delay) and no generator sound reaches a Mixer, an
+                        // output or a Recorder.
+                        if mutes.input_muted(index) {
+                            block.clear();
+                        }
                         self.capture_input_branches(index, block);
                         self.mixer.mix_input_ramped(
                             mixer_scratch,
@@ -4318,9 +4655,6 @@ impl CompiledMixerFanoutGraph {
             // read before any tool after it, not the silent pacing input.
             let chain = match self.input_meter_sources[index] {
                 InputMeterSource::Native => None,
-                InputMeterSource::InputChain => {
-                    self.input_chains[index].as_ref().map(|chain| &chain.graph)
-                }
                 InputMeterSource::OutputChain(chain) => {
                     self.output_chains.get(chain).map(|chain| &chain.graph)
                 }
@@ -4485,6 +4819,19 @@ impl CompiledMixerFanoutGraph {
         mixer_scratch: &mut AudioBlock,
         destinations: &mut [&mut AudioBlock],
     ) -> Result<(), MixerFanoutError> {
+        let mutes = self.take_mutes();
+        self.process_at(&mutes, sources, mixer_scratch, destinations)
+    }
+
+    /// [`Self::process`] with the mutes of a quantum already read, so the
+    /// staging that came before and every stage after see the same moment.
+    pub(crate) fn process_at(
+        &self,
+        mutes: &QuantumMutes,
+        sources: &[AudioBlock],
+        mixer_scratch: &mut AudioBlock,
+        destinations: &mut [&mut AudioBlock],
+    ) -> Result<(), MixerFanoutError> {
         if destinations.len() != self.output_matrices.len() {
             return Err(MixerFanoutError::BranchCount);
         }
@@ -4498,24 +4845,24 @@ impl CompiledMixerFanoutGraph {
             .zip(&self.output_matrices)
             .enumerate()
             .any(|(index, (destination, matrix))| {
-                matrix.len()
-                    != destination.channels()
-                        * self.output_source_channels(index, mixer_scratch.channels())
+                matrix.len() != destination.channels() * self.output_source_channels(index)
                     || destination.frames() != mixer_scratch.frames()
             })
         {
             return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
         }
-        self.mix_inputs(mixer_scratch, sources)
+        self.mix_inputs(mutes, mixer_scratch, sources)
             .map_err(MixerFanoutError::Mixer)?;
         if let Some(processing_graph) = &self.processing_graph {
             processing_graph.process(mixer_scratch);
         }
-        self.prepare_output_chains(mixer_scratch)
+        self.prepare_output_chains(mutes, mixer_scratch)
             .map_err(MixerFanoutError::Block)?;
-        self.privacy_mute.apply(mixer_scratch);
+        if mutes.privacy_muted() {
+            mixer_scratch.clear();
+        }
         for (index, destination) in destinations.iter_mut().enumerate() {
-            self.map_output(index, destination, mixer_scratch)
+            self.map_output(mutes, index, destination)
                 .map_err(MixerFanoutError::Block)?;
             destination.sanitize_non_finite();
             self.output_meters[index].observe(destination);
@@ -4534,6 +4881,18 @@ impl CompiledMixerFanoutGraph {
         mixer_scratch: &mut AudioBlock,
         destinations: &[&AudioBlockRing],
     ) -> Result<usize, MixerFanoutError> {
+        let mutes = self.take_mutes();
+        self.process_to_rings_at(&mutes, sources, mixer_scratch, destinations)
+    }
+
+    /// [`Self::process_to_rings`] with the mutes of a quantum already read.
+    pub(crate) fn process_to_rings_at(
+        &self,
+        mutes: &QuantumMutes,
+        sources: &[AudioBlock],
+        mixer_scratch: &mut AudioBlock,
+        destinations: &[&AudioBlockRing],
+    ) -> Result<usize, MixerFanoutError> {
         if destinations.len() != self.output_matrices.len() {
             return Err(MixerFanoutError::BranchCount);
         }
@@ -4547,29 +4906,29 @@ impl CompiledMixerFanoutGraph {
             .zip(&self.output_matrices)
             .enumerate()
             .any(|(index, (destination, matrix))| {
-                matrix.len()
-                    != destination.channels()
-                        * self.output_source_channels(index, mixer_scratch.channels())
+                matrix.len() != destination.channels() * self.output_source_channels(index)
                     || destination.frames() != mixer_scratch.frames()
             })
         {
             return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
         }
-        self.mix_inputs(mixer_scratch, sources)
+        self.mix_inputs(mutes, mixer_scratch, sources)
             .map_err(MixerFanoutError::Mixer)?;
         if let Some(processing_graph) = &self.processing_graph {
             processing_graph.process(mixer_scratch);
         }
-        self.prepare_output_chains(mixer_scratch)
+        self.prepare_output_chains(mutes, mixer_scratch)
             .map_err(MixerFanoutError::Block)?;
-        self.privacy_mute.apply(mixer_scratch);
+        if mutes.privacy_muted() {
+            mixer_scratch.clear();
+        }
         let mut delivered = 0;
         for (index, destination) in destinations.iter().enumerate() {
             let Some(mut block) = destination.try_acquire() else {
                 destination.record_full_drop();
                 continue;
             };
-            if self.map_output(index, &mut block, mixer_scratch).is_err() {
+            if self.map_output(mutes, index, &mut block).is_err() {
                 let _ = destination.try_recycle(block);
                 return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
             }
@@ -4594,6 +4953,28 @@ impl CompiledMixerFanoutGraph {
         tap_sets: &[&AudioTapSet],
         start_frame: u64,
     ) -> Result<usize, MixerFanoutError> {
+        let mutes = self.take_mutes();
+        self.process_to_rings_with_tap_sets_at(
+            &mutes,
+            sources,
+            mixer_scratch,
+            destinations,
+            tap_sets,
+            start_frame,
+        )
+    }
+
+    /// [`Self::process_to_rings_with_tap_sets`] with the mutes of a quantum
+    /// already read.
+    pub(crate) fn process_to_rings_with_tap_sets_at(
+        &self,
+        mutes: &QuantumMutes,
+        sources: &[AudioBlock],
+        mixer_scratch: &mut AudioBlock,
+        destinations: &[&AudioBlockRing],
+        tap_sets: &[&AudioTapSet],
+        start_frame: u64,
+    ) -> Result<usize, MixerFanoutError> {
         if destinations.len() != self.output_matrices.len() || tap_sets.len() != destinations.len()
         {
             return Err(MixerFanoutError::BranchCount);
@@ -4608,29 +4989,29 @@ impl CompiledMixerFanoutGraph {
             .zip(&self.output_matrices)
             .enumerate()
             .any(|(index, (destination, matrix))| {
-                matrix.len()
-                    != destination.channels()
-                        * self.output_source_channels(index, mixer_scratch.channels())
+                matrix.len() != destination.channels() * self.output_source_channels(index)
                     || destination.frames() != mixer_scratch.frames()
             })
         {
             return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
         }
-        self.mix_inputs(mixer_scratch, sources)
+        self.mix_inputs(mutes, mixer_scratch, sources)
             .map_err(MixerFanoutError::Mixer)?;
         if let Some(processing_graph) = &self.processing_graph {
             processing_graph.process(mixer_scratch);
         }
-        self.prepare_output_chains(mixer_scratch)
+        self.prepare_output_chains(mutes, mixer_scratch)
             .map_err(MixerFanoutError::Block)?;
-        self.privacy_mute.apply(mixer_scratch);
+        if mutes.privacy_muted() {
+            mixer_scratch.clear();
+        }
         let mut delivered = 0;
         for (index, (destination, tap_set)) in destinations.iter().zip(tap_sets).enumerate() {
             let Some(mut block) = destination.try_acquire() else {
                 destination.record_full_drop();
                 continue;
             };
-            if self.map_output(index, &mut block, mixer_scratch).is_err() {
+            if self.map_output(mutes, index, &mut block).is_err() {
                 let _ = destination.try_recycle(block);
                 return Err(MixerFanoutError::Block(BlockError::ShapeMismatch));
             }
@@ -4660,6 +5041,15 @@ pub struct RealtimeMixerFanout {
     inputs: Vec<AudioBlockRing>,
     pending_inputs: Vec<Option<AudioBlock>>,
     sources: Vec<AudioBlock>,
+    /// One flag per input: while set, the input delivers exact silence to
+    /// everything downstream (see [`Self::set_input_muted`]). Owned here, not
+    /// by a graph, so a recompiled or replaced graph cannot lose it.
+    input_mutes: Vec<Arc<AtomicBool>>,
+    /// The change counts of those mutes: what every quantum actually reads.
+    /// The count is the state (odd is muted), so a mute that came and went
+    /// between two quanta is still seen, and the flag above is only a copy for
+    /// the stages inside chains.
+    input_stamps: Vec<Arc<MuteStamp>>,
     input_node_ids: Vec<audiorouter_domain::EntityId>,
     output_node_ids: Vec<audiorouter_domain::EntityId>,
     branch_count: usize,
@@ -4681,12 +5071,26 @@ struct RealtimePath {
 }
 
 /// Move one coherent quantum from every input of a path into its staged
-/// source blocks, or report that some input is not ready yet.
+/// source blocks, or report that some input is not ready yet. A muted input is
+/// drained like any other (timing and ring accounting do not change) and its
+/// staged block is cleared here, before any meter, Duck key, tap, plugin key
+/// or output can see it.
+///
+/// The privacy latch silences the same inputs, in the same snapshot (finding
+/// F40): every tool, tap, key and Mixer after staging takes silence, so no
+/// sound captured while the latch is on can be held by a tool and played after
+/// it is released (a Delay, a lookahead, a Time Shift buffer). The one thing
+/// that still reads the live microphone is the input's own level meter, which
+/// `observe_live` is handed before the block is cleared: a privacy mute must
+/// not hide measured signal flow, and a Duck keyed on that level behaves as it
+/// did. The final-output clear stays as it was.
 fn stage_path_inputs(
     inputs: &[AudioBlockRing],
     pending_inputs: &mut [Option<AudioBlock>],
     sources: &mut [AudioBlock],
+    mutes: &QuantumMutes,
     generation: u64,
+    observe_live: &dyn Fn(usize, &AudioBlock),
 ) -> bool {
     for (ring, pending) in inputs.iter().zip(pending_inputs.iter_mut()) {
         if pending.is_none() {
@@ -4706,6 +5110,15 @@ fn stage_path_inputs(
         };
         let previous = std::mem::replace(source, incoming);
         let _ = ring.try_recycle(previous);
+    }
+    for (index, source) in sources.iter_mut().enumerate() {
+        let muted = mutes.input_muted(index);
+        if mutes.privacy_muted() && !muted {
+            observe_live(index, source);
+        }
+        if muted || mutes.privacy_muted() {
+            source.clear();
+        }
     }
     true
 }
@@ -4742,6 +5155,12 @@ impl RealtimeMixerFanout {
         }
         let mut inputs = Vec::with_capacity(source_channels.len());
         let mut sources = Vec::with_capacity(source_channels.len());
+        let input_mutes = (0..source_channels.len())
+            .map(|_| Arc::new(AtomicBool::new(false)))
+            .collect::<Vec<_>>();
+        let input_stamps = (0..source_channels.len())
+            .map(|_| Arc::new(MuteStamp::default()))
+            .collect::<Vec<_>>();
         for &channels in source_channels {
             inputs.push(AudioBlockRing::new(input_capacity, channels, frames)?);
             sources.push(AudioBlock::new(channels, frames).map_err(|_| QueueError::InvalidShape)?);
@@ -4750,16 +5169,21 @@ impl RealtimeMixerFanout {
         let branch_count = set.output_node_ids.len();
         let mut paths = Vec::with_capacity(set.paths.len());
         let mut next_input = 0;
-        for (graph, outputs) in set.paths.into_iter().zip(set.output_positions) {
+        for (mut graph, outputs) in set.paths.into_iter().zip(set.output_positions) {
             let count = graph.input_count();
-            if outputs.is_empty()
-                || outputs.len() > MAX_FANOUT_BRANCHES
+            if outputs.len() > MAX_FANOUT_BRANCHES
                 || outputs.iter().any(|&position| position >= branch_count)
             {
                 return Err(QueueError::InvalidShape);
             }
             let mixer_scratch = AudioBlock::new(graph.mixer_channels(), frames)
                 .map_err(|_| QueueError::InvalidShape)?;
+            if count > MAX_PATH_INPUTS {
+                return Err(QueueError::InvalidShape);
+            }
+            if let Some(mutes) = input_mutes.get(next_input..next_input + count) {
+                graph.bind_input_mutes(mutes, &input_stamps[next_input..next_input + count]);
+            }
             paths.push(RealtimePath {
                 graph,
                 inputs: next_input..next_input + count,
@@ -4781,10 +5205,51 @@ impl RealtimeMixerFanout {
             inputs,
             pending_inputs,
             sources,
+            input_mutes,
+            input_stamps,
             input_node_ids: set.input_node_ids,
             output_node_ids: set.output_node_ids,
             branch_count,
         })
+    }
+
+    /// Silence one input by position (the order of [`Self::input_node_ids`]).
+    /// While set, the input is still drained at its own pace, but its staged
+    /// block is cleared before any graph code runs, so its meter, a Duck keyed
+    /// on it, a Recorder tap, a plugin key and every output get exact silence.
+    /// A generator's rendered sound is cleared at its own stage and again at
+    /// the end of its chain. Only atomics are written; safe from the control
+    /// thread while audio runs, and kept across `replace_paths`.
+    pub fn set_input_muted(&self, index: usize, muted: bool) -> bool {
+        match self.input_mutes.get(index) {
+            Some(flag) => {
+                // The count first, then the copy: whoever sees the flag has
+                // already been able to see the count.
+                self.input_stamps[index].set(muted);
+                flag.store(muted, Ordering::Release);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// [`Self::set_input_muted`] by authored node ID. `false` for an ID that
+    /// is not one of this worker's inputs.
+    pub fn set_input_muted_by_node(
+        &self,
+        node_id: &audiorouter_domain::EntityId,
+        muted: bool,
+    ) -> bool {
+        match self.input_node_ids.iter().position(|id| id == node_id) {
+            Some(index) => self.set_input_muted(index, muted),
+            None => false,
+        }
+    }
+
+    /// Whether the input with this node ID is muted. `None` for an unknown ID.
+    pub fn input_muted_by_node(&self, node_id: &audiorouter_domain::EntityId) -> Option<bool> {
+        let index = self.input_node_ids.iter().position(|id| id == node_id)?;
+        Some(self.input_stamps[index].is_muted())
     }
 
     /// Replace the prepared graph with a recompiled one of the same shape
@@ -4822,10 +5287,16 @@ impl RealtimeMixerFanout {
             return Err(MixerFanoutError::BranchCount);
         }
         for (mut graph, path) in set.paths.into_iter().zip(&mut self.paths) {
+            // The new graph adopts this worker's mutes before it can run.
+            graph.bind_input_mutes(
+                &self.input_mutes[path.inputs.clone()],
+                &self.input_stamps[path.inputs.clone()],
+            );
             graph.carry_voice_changers_from(&path.graph);
-            graph
-                .privacy_mute
-                .set_muted(path.graph.privacy_mute.is_muted());
+            // The latch itself carries over. The delay lines do not: a replacement
+            // graph starts with empty lines, so nothing a line recorded while its
+            // feed was silent can come out of it.
+            graph.privacy_mute.adopt(&path.graph.privacy_mute);
             if let (Some(next), Some(previous)) = (&graph.input_switch, &path.graph.input_switch) {
                 next.position
                     .store(previous.position.load(Ordering::Relaxed), Ordering::Relaxed);
@@ -5088,16 +5559,21 @@ impl RealtimeMixerFanout {
             inputs,
             pending_inputs,
             sources,
+            input_stamps,
             ..
         } = self;
         let mut delivered = 0;
         for path in paths.iter_mut() {
             let range = path.inputs.clone();
+            // One reading of the mutes and the latch serves this whole quantum.
+            let mutes = QuantumMutes::take(&input_stamps[range.clone()], &path.graph.privacy_mute);
             if !stage_path_inputs(
                 &inputs[range.clone()],
                 &mut pending_inputs[range.clone()],
                 &mut sources[range.clone()],
+                &mutes,
                 generation,
+                &|index, block| path.graph.observe_live_input(index, block),
             ) {
                 continue;
             }
@@ -5106,6 +5582,15 @@ impl RealtimeMixerFanout {
             // Taps see this path's own contiguous timeline (see next_frame).
             let path_frame = *path.next_frame.get_or_insert(start_frame);
             path.next_frame = Some(path_frame.saturating_add(path.mixer_scratch.frames() as u64));
+            if outputs.is_empty() {
+                path.graph.process_to_rings_at(
+                    &mutes,
+                    &sources[range],
+                    &mut path.mixer_scratch,
+                    &[],
+                )?;
+                continue;
+            }
             let path_destinations: [&AudioBlockRing; MAX_FANOUT_BRANCHES] =
                 std::array::from_fn(|index| {
                     destinations[outputs.get(index).copied().unwrap_or(outputs[0])]
@@ -5116,7 +5601,8 @@ impl RealtimeMixerFanout {
                         std::array::from_fn(|index| {
                             tap_sets[outputs.get(index).copied().unwrap_or(outputs[0])]
                         });
-                    path.graph.process_to_rings_with_tap_sets(
+                    path.graph.process_to_rings_with_tap_sets_at(
+                        &mutes,
                         &sources[range],
                         &mut path.mixer_scratch,
                         &path_destinations[..count],
@@ -5124,7 +5610,8 @@ impl RealtimeMixerFanout {
                         path_frame,
                     )?
                 }
-                None => path.graph.process_to_rings(
+                None => path.graph.process_to_rings_at(
+                    &mutes,
                     &sources[range],
                     &mut path.mixer_scratch,
                     &path_destinations[..count],
@@ -5136,17 +5623,22 @@ impl RealtimeMixerFanout {
 
     /// Stage one coherent quantum for a single-path set. The caller-owned
     /// block methods below serve one path only; several paths use rings.
-    fn stage_single_path(&mut self) -> Result<bool, MixerFanoutError> {
+    fn stage_single_path(&mut self) -> Result<Option<QuantumMutes>, MixerFanoutError> {
         if self.paths.len() != 1 {
             return Err(MixerFanoutError::BranchCount);
         }
         let generation = self.generation().value();
+        let graph = &self.paths[0].graph;
+        let mutes = QuantumMutes::take(&self.input_stamps, &graph.privacy_mute);
         Ok(stage_path_inputs(
             &self.inputs,
             &mut self.pending_inputs,
             &mut self.sources,
+            &mutes,
             generation,
-        ))
+            &|index, block| graph.observe_live_input(index, block),
+        )
+        .then_some(mutes))
     }
 
     /// Process one coherent quantum into caller-owned branch blocks and
@@ -5164,12 +5656,12 @@ impl RealtimeMixerFanout {
         if destinations.len() != self.branch_count || taps.len() != destinations.len() {
             return Err(MixerFanoutError::BranchCount);
         }
-        if !self.stage_single_path()? {
+        let Some(mutes) = self.stage_single_path()? else {
             return Ok(0);
-        }
+        };
         let path = &mut self.paths[0];
         path.graph
-            .process(&self.sources, &mut path.mixer_scratch, destinations)?;
+            .process_at(&mutes, &self.sources, &mut path.mixer_scratch, destinations)?;
         for (tap, destination) in taps.iter().zip(destinations.iter()) {
             tap.on_processed_block(start_frame, destination);
         }
@@ -5189,12 +5681,12 @@ impl RealtimeMixerFanout {
         if destinations.len() != self.branch_count || tap_sets.len() != destinations.len() {
             return Err(MixerFanoutError::BranchCount);
         }
-        if !self.stage_single_path()? {
+        let Some(mutes) = self.stage_single_path()? else {
             return Ok(0);
-        }
+        };
         let path = &mut self.paths[0];
         path.graph
-            .process(&self.sources, &mut path.mixer_scratch, destinations)?;
+            .process_at(&mutes, &self.sources, &mut path.mixer_scratch, destinations)?;
         for (tap_set, destination) in tap_sets.iter().zip(destinations.iter()) {
             tap_set.notify(start_frame, destination);
         }
@@ -5896,8 +6388,16 @@ fn prune_unfed_nodes(
             break;
         }
     }
-    // Preserve the processor-only compile API, whose caller supplies blocks.
-    let keeps_nothing = removed.len() == session.nodes.len();
+    // Preserve the processor-only compile API, whose caller supplies blocks,
+    // and let a route whose inputs are all off or bypassed play silence (F9):
+    // when no connection would survive, the session is kept as written.
+    let keeps_nothing = removed.len() == session.nodes.len()
+        || (drop_disabled_sources
+            && !session.edges.iter().any(|edge| {
+                edge.enabled
+                    && !removed.contains(&edge.source_node)
+                    && !removed.contains(&edge.destination_node)
+            }));
     if removed.is_empty() || keeps_nothing {
         return std::borrow::Cow::Borrowed(session);
     }
@@ -6087,6 +6587,8 @@ fn compile_capture_test_signal_mixer(
     graph.stage_meters = (0..graph.stages.len())
         .map(|_| BlockMeter::default())
         .collect();
+    graph.capture_node = Some(capture.id.clone());
+    graph.generator_node = Some(signal.id.clone());
     Some(Ok(graph))
 }
 
@@ -6166,6 +6668,8 @@ pub fn compile_session_at_sample_rate_with_plugins_and_audio(
     let session = harmonize_chain_widths(session);
     let session = session.as_ref();
     let session = fold_input_channel_modes(session);
+    let session = session.as_ref();
+    let session = bypassed_sources_as_off(session);
     let session = session.as_ref();
     if let Some(result) =
         compile_capture_test_signal_mixer(session, generation, sample_rate_hz, plugins, audio_media)
@@ -7194,6 +7698,7 @@ pub fn compile_session_at_sample_rate_with_plugins_and_audio(
         stage_node_ids,
     );
     graph.link_node_levels(session.id.as_str());
+    graph.record_sources(session);
     graph.has_virtual_capture_sink = session
         .nodes
         .iter()
@@ -7371,6 +7876,8 @@ pub fn compile_mixer_fanout_session_with_plugins_and_audio(
     validate_for_engine(session)?;
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
+    let session = silence_inactive_sources(session);
+    let session = session.as_ref();
     let mixers = session
         .nodes
         .iter()
@@ -7383,796 +7890,16 @@ pub fn compile_mixer_fanout_session_with_plugins_and_audio(
     if mixers.len() != 1 {
         return Err(GraphCompileError::UnsupportedTopology);
     }
-    compile_path_graph(
+    // The one Mixer or Input Switch route the portable boundary has always
+    // meant, built by the connected compiler like every route Play prepares.
+    connected_mixers::compile(
         session,
-        PathConvergence::Mixer(mixers[0]),
         generation,
         plugins,
         audio_media,
+        DEFAULT_ALIGNMENT_RULE,
+        &std::collections::HashSet::new(),
     )
-}
-
-/// Where one independent path's inputs converge before its shared chain.
-enum PathConvergence<'a> {
-    /// An enabled Mixer or Input Switch with 2..8 inputs.
-    Mixer(&'a audiorouter_domain::Node),
-    /// A single source with no Mixer: its audio feeds the chain directly.
-    Direct(&'a audiorouter_domain::Node),
-}
-
-/// The convergence half of a path: the prepared input stage and the point
-/// from which the shared chain and output branches are walked.
-struct PathEntry<'s> {
-    mixer: MixerStage,
-    input_chains: Vec<Option<MixerInputChain>>,
-    input_switch: Option<InputSwitchState>,
-    input_node_ids: Vec<audiorouter_domain::EntityId>,
-    branch_edges: Vec<&'s audiorouter_domain::Edge>,
-    branch_source_port: String,
-    branch_source_channels: u8,
-    current_node_id: audiorouter_domain::EntityId,
-}
-
-/// Compile one path: sources converge (Mixer or direct), then an optional
-/// linear chain, then 1..8 output branches. Every enabled node of `session`
-/// must take part, so callers pass one path's nodes and edges.
-struct OutputBranchCompiler<'a> {
-    session: &'a audiorouter_domain::Session,
-    generation: RuntimeGeneration,
-    plugins: &'a HashMap<audiorouter_domain::EntityId, Arc<dyn RealtimePluginProcessor>>,
-    audio_media: &'a HashMap<String, Arc<DecodedAudio>>,
-    participants: &'a mut std::collections::HashSet<audiorouter_domain::EntityId>,
-    output_matrices: Vec<Vec<f32>>,
-    output_node_ids: Vec<audiorouter_domain::EntityId>,
-    output_sources: Vec<OutputBranchSource>,
-    output_gates: Vec<Vec<OutputSwitchGate>>,
-    output_switches: Vec<OutputSwitchState>,
-    output_chains: Vec<OutputProcessorChain>,
-}
-
-impl OutputBranchCompiler<'_> {
-    /// Walk a bounded, validated output tree at preparation time. Each tool
-    /// has one input, is prepared once, and can feed several children.
-    fn compile(
-        &mut self,
-        edge: &audiorouter_domain::Edge,
-        source: OutputBranchSource,
-        source_id: &audiorouter_domain::EntityId,
-        source_port: &str,
-        source_channels: u8,
-        gates: &[OutputSwitchGate],
-    ) -> Result<(), GraphCompileError> {
-        use audiorouter_domain::{NodeKind, PortDirection};
-        let session = self.session;
-        let node = session
-            .nodes
-            .iter()
-            .find(|node| node.id == edge.destination_node)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        let sink = matches!(
-            node.kind,
-            NodeKind::PhysicalOutput
-                | NodeKind::VirtualCaptureSink
-                | NodeKind::Recorder
-                | NodeKind::NetworkSend
-        );
-        if sink && !node.enabled {
-            return Ok(());
-        }
-        let input = node
-            .ports
-            .iter()
-            .find(|port| {
-                port.name == edge.destination_port && port.direction == PortDirection::Input
-            })
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        if edge.source_node != *source_id
-            || edge.source_port != source_port
-            || edge.matrix.len() != usize::from(source_channels) * usize::from(input.channels)
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        if sink {
-            if node.bypass
-                || self.output_node_ids.len() >= MAX_FANOUT_BRANCHES
-                || !self.participants.insert(node.id.clone())
-            {
-                return Err(GraphCompileError::UnsupportedTopology);
-            }
-            self.output_matrices.push(edge.matrix.clone());
-            self.output_node_ids.push(node.id.clone());
-            self.output_sources.push(source);
-            self.output_gates.push(gates.to_vec());
-            return Ok(());
-        }
-        if node.kind == NodeKind::OutputSwitch {
-            if !self.participants.insert(node.id.clone()) {
-                return Err(GraphCompileError::UnsupportedTopology);
-            }
-            let children = output_switch_children(session, node, input.channels)?;
-            let state_index = self.output_switches.len();
-            self.output_switches.push(OutputSwitchState::for_node(node));
-            // One gated chain per used side, prepared before its children.
-            let mut side_chains = [None::<usize>; 2];
-            let mut child_gates = gates.to_vec();
-            for child in children {
-                let side_b = child.source_port == "b";
-                // A disabled or bypassed routing node fails closed on both sides.
-                let gate = OutputSwitchGate {
-                    switch: state_index,
-                    side_b,
-                    muted: !node.enabled || node.bypass,
-                };
-                let chain_index = match side_chains[usize::from(side_b)] {
-                    Some(index) => index,
-                    None => {
-                        let index = self.output_chains.len();
-                        self.output_chains
-                            .push(OutputProcessorChain::output_switch_side(
-                                session.id.as_str(),
-                                &node.id,
-                                source,
-                                edge.matrix.clone(),
-                                input.channels,
-                                self.generation,
-                                self.plugins,
-                                self.audio_media,
-                                gate,
-                            )?);
-                        side_chains[usize::from(side_b)] = Some(index);
-                        index
-                    }
-                };
-                child_gates.push(gate);
-                self.compile(
-                    child,
-                    OutputBranchSource::Chain(chain_index),
-                    &node.id,
-                    &child.source_port,
-                    input.channels,
-                    &child_gates,
-                )?;
-                child_gates.pop();
-            }
-            return Ok(());
-        }
-        if !self.participants.insert(node.id.clone()) {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        if !is_chain_processor(node.kind)
-            || (hosts_plugin_worker(node.kind) && !self.plugins.contains_key(&node.id))
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        let output = node
-            .ports
-            .iter()
-            .find(|port| port.direction == PortDirection::Output)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        if output.channels != input.channels {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        let children = session
-            .edges
-            .iter()
-            .filter(|child| child.enabled && child.source_node == node.id)
-            .collect::<Vec<_>>();
-        if children.is_empty() {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        let graph = compile_processor_chain(
-            session.id.as_str(),
-            &format!("output_branch_{}", self.output_chains.len()),
-            std::slice::from_ref(node),
-            input.channels,
-            self.generation,
-            self.plugins,
-            self.audio_media,
-        )?;
-        let index = self.output_chains.len();
-        self.output_chains.push(OutputProcessorChain {
-            source,
-            entry_matrix: edge.matrix.clone(),
-            graph,
-            channels: usize::from(output.channels),
-            block: RealtimeDsp::new(
-                AudioBlock::new(usize::from(input.channels), PROCESSING_QUANTUM_FRAMES)
-                    .map_err(|_| GraphCompileError::UnsupportedTopology)?,
-            ),
-            ready: AtomicBool::new(false),
-            convergence: None,
-            gate: None,
-            sidechain: None,
-        });
-        for child in children {
-            self.compile(
-                child,
-                OutputBranchSource::Chain(index),
-                &node.id,
-                &output.name,
-                output.channels,
-                gates,
-            )?;
-        }
-        Ok(())
-    }
-}
-
-fn compile_path_graph(
-    session: &audiorouter_domain::Session,
-    convergence: PathConvergence<'_>,
-    generation: RuntimeGeneration,
-    plugins: &std::collections::HashMap<
-        audiorouter_domain::EntityId,
-        std::sync::Arc<dyn RealtimePluginProcessor>,
-    >,
-    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
-) -> Result<CompiledMixerFanoutGraph, GraphCompileError> {
-    use audiorouter_domain::PortDirection;
-    use std::collections::HashSet;
-
-    let mut participants = HashSet::new();
-    let mut processing_nodes = Vec::new();
-    let mixer_id = match &convergence {
-        PathConvergence::Mixer(node) => Some(node.id.clone()),
-        PathConvergence::Direct(_) => None,
-    };
-    let PathEntry {
-        mixer,
-        input_chains,
-        input_switch,
-        input_node_ids,
-        mut branch_edges,
-        mut branch_source_port,
-        mut branch_source_channels,
-        mut current_node_id,
-    } = match convergence {
-        PathConvergence::Mixer(mixer) => compile_mixer_entry(
-            session,
-            mixer,
-            generation,
-            plugins,
-            audio_media,
-            &mut participants,
-        )?,
-        PathConvergence::Direct(source) => compile_direct_entry(
-            session,
-            source,
-            generation,
-            plugins,
-            audio_media,
-            &mut participants,
-            &mut processing_nodes,
-        )?,
-    };
-    loop {
-        if branch_edges.len() != 1 || branch_edges[0].source_node != current_node_id {
-            break;
-        }
-        let edge = branch_edges[0];
-        let destination = session
-            .nodes
-            .iter()
-            .find(|node| node.id == edge.destination_node)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        if !is_chain_processor(destination.kind) {
-            break;
-        }
-        if edge.source_port != branch_source_port
-            || edge.matrix.len() != usize::from(branch_source_channels).pow(2)
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        let input = destination
-            .ports
-            .iter()
-            .find(|port| port.direction == PortDirection::Input)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        let output = destination
-            .ports
-            .iter()
-            .find(|port| port.direction == PortDirection::Output)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        if edge.destination_port != input.name || input.channels != branch_source_channels {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        if hosts_plugin_worker(destination.kind) && !plugins.contains_key(&destination.id) {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        processing_nodes.push(destination.clone());
-        participants.insert(destination.id.clone());
-        current_node_id = destination.id.clone();
-        branch_source_port = output.name.clone();
-        branch_source_channels = output.channels;
-        branch_edges = session
-            .edges
-            .iter()
-            .filter(|candidate| candidate.enabled && candidate.source_node == current_node_id)
-            .collect();
-    }
-    // One output is the common "Mixer -> speakers" route; up to eight fan out.
-    if !(1..=MAX_FANOUT_BRANCHES).contains(&branch_edges.len()) {
-        return Err(GraphCompileError::UnsupportedTopology);
-    }
-    let mut branches = OutputBranchCompiler {
-        session,
-        generation,
-        plugins,
-        audio_media,
-        participants: &mut participants,
-        output_matrices: Vec::new(),
-        output_node_ids: Vec::new(),
-        output_sources: Vec::new(),
-        output_gates: Vec::new(),
-        output_switches: Vec::new(),
-        output_chains: Vec::new(),
-    };
-    for edge in branch_edges {
-        branches.compile(
-            edge,
-            OutputBranchSource::Mixed,
-            &current_node_id,
-            &branch_source_port,
-            branch_source_channels,
-            &[],
-        )?;
-    }
-    let mut input_output_branches = Vec::new();
-    if let Some(mixer_id) = mixer_id.as_ref() {
-        for (input_index, feed) in session
-            .edges
-            .iter()
-            .filter(|edge| edge.enabled && edge.destination_node == *mixer_id)
-            .enumerate()
-        {
-            let source = session
-                .nodes
-                .iter()
-                .find(|node| node.id == feed.source_node)
-                .ok_or(GraphCompileError::UnsupportedTopology)?;
-            let channels = source
-                .ports
-                .iter()
-                .find(|port| {
-                    port.name == feed.source_port && port.direction == PortDirection::Output
-                })
-                .ok_or(GraphCompileError::UnsupportedTopology)?
-                .channels;
-            let outgoing = session
-                .edges
-                .iter()
-                .filter(|edge| {
-                    edge.enabled
-                        && edge.source_node == feed.source_node
-                        && edge.destination_node != *mixer_id
-                })
-                .collect::<Vec<_>>();
-            if !outgoing.is_empty() {
-                input_output_branches.push(InputOutputBranch {
-                    input_index,
-                    channels: usize::from(channels),
-                    block: RealtimeDsp::new(
-                        AudioBlock::new(usize::from(channels), PROCESSING_QUANTUM_FRAMES)
-                            .map_err(|_| GraphCompileError::UnsupportedTopology)?,
-                    ),
-                    ready: AtomicBool::new(false),
-                });
-            }
-            for edge in outgoing {
-                branches.compile(
-                    edge,
-                    OutputBranchSource::Input(input_index),
-                    &feed.source_node,
-                    &feed.source_port,
-                    channels,
-                    &[],
-                )?;
-            }
-        }
-    }
-    let OutputBranchCompiler {
-        output_matrices,
-        output_node_ids,
-        output_sources,
-        output_gates,
-        output_switches,
-        output_chains,
-        ..
-    } = branches;
-    if output_matrices.len() > MAX_FANOUT_BRANCHES
-        || session
-            .nodes
-            .iter()
-            .any(|node| node.enabled && !participants.contains(&node.id))
-    {
-        return Err(GraphCompileError::UnsupportedTopology);
-    }
-    let processing_graph = if processing_nodes.is_empty() {
-        None
-    } else {
-        Some(compile_processor_chain(
-            session.id.as_str(),
-            "fanout_processing",
-            &processing_nodes,
-            branch_source_channels,
-            generation,
-            plugins,
-            audio_media,
-        )?)
-    };
-    let graph = CompiledMixerFanoutGraph {
-        generation,
-        mixer,
-        input_chains,
-        input_switch,
-        processing_graph,
-        privacy_mute: PrivacyMute::default(),
-        input_meters: (0..input_node_ids.len())
-            .map(|_| BlockMeter::default())
-            .collect(),
-        // Both entry compilers render a generator as stage 0 of its chain.
-        input_meter_sources: input_node_ids
-            .iter()
-            .map(|id| {
-                if session
-                    .nodes
-                    .iter()
-                    .any(|node| &node.id == id && renders_own_audio(node.kind))
-                {
-                    InputMeterSource::InputChain
-                } else {
-                    InputMeterSource::Native
-                }
-            })
-            .collect(),
-        mixer_node_id: mixer_id,
-        mixer_meter: BlockMeter::default(),
-        output_meters: (0..output_node_ids.len())
-            .map(|_| BlockMeter::default())
-            .collect(),
-        input_node_ids,
-        output_matrices,
-        output_node_ids,
-        output_sources,
-        output_gates,
-        output_switches,
-        output_chains,
-        input_output_branches,
-    };
-    graph.link_node_levels(session.id.as_str());
-    Ok(graph)
-}
-
-/// Prepare a Mixer or Input Switch convergence: per-input chains walked
-/// upstream to each source, and the input matrices with per-input volume.
-fn compile_mixer_entry<'s>(
-    session: &'s audiorouter_domain::Session,
-    mixer: &'s audiorouter_domain::Node,
-    generation: RuntimeGeneration,
-    plugins: &std::collections::HashMap<
-        audiorouter_domain::EntityId,
-        std::sync::Arc<dyn RealtimePluginProcessor>,
-    >,
-    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
-    participants: &mut std::collections::HashSet<audiorouter_domain::EntityId>,
-) -> Result<PathEntry<'s>, GraphCompileError> {
-    use audiorouter_domain::{NodeKind, PortDirection};
-
-    let is_switch = mixer.kind == NodeKind::InputSwitch;
-    let switch_selected_b = mixer
-        .parameters
-        .get("selected")
-        .and_then(|value| value.as_str())
-        == Some("b");
-    let switch_fade_seconds = if mixer
-        .parameters
-        .get("fade")
-        .and_then(|value| value.as_str())
-        == Some("slow")
-    {
-        2.0
-    } else {
-        0.5
-    };
-    let incoming = session
-        .edges
-        .iter()
-        .filter(|edge| edge.enabled && edge.destination_node == mixer.id)
-        .collect::<Vec<_>>();
-    let outgoing = session
-        .edges
-        .iter()
-        .filter(|edge| edge.enabled && edge.source_node == mixer.id)
-        .collect::<Vec<_>>();
-    if incoming.is_empty() || incoming.len() > MAX_MIXER_INPUTS || (is_switch && incoming.len() > 2)
-    {
-        return Err(GraphCompileError::UnsupportedTopology);
-    }
-    let mixer_input = mixer
-        .ports
-        .iter()
-        .find(|port| port.direction == PortDirection::Input)
-        .ok_or(GraphCompileError::UnsupportedTopology)?;
-    let mixer_output = mixer
-        .ports
-        .iter()
-        .find(|port| port.direction == PortDirection::Output)
-        .ok_or(GraphCompileError::UnsupportedTopology)?;
-    let mut matrices = Vec::with_capacity(incoming.len());
-    let mut input_node_ids = Vec::with_capacity(incoming.len());
-    let mut input_chains = Vec::with_capacity(incoming.len());
-    let mut switch_sides = Vec::with_capacity(incoming.len());
-    let find_node = |id: &audiorouter_domain::EntityId| {
-        session
-            .nodes
-            .iter()
-            .find(|node| &node.id == id)
-            .ok_or(GraphCompileError::UnsupportedTopology)
-    };
-    let output_port = |node: &audiorouter_domain::Node, name: &str| {
-        node.ports
-            .iter()
-            .find(|port| port.name == name && port.direction == PortDirection::Output)
-            .cloned()
-            .ok_or(GraphCompileError::UnsupportedTopology)
-    };
-    for (input_index, edge) in incoming.into_iter().enumerate() {
-        let upstream = find_node(&edge.source_node)?;
-        let upstream_port = output_port(upstream, &edge.source_port)?;
-        let destination_port = mixer
-            .ports
-            .iter()
-            .find(|port| {
-                port.name == edge.destination_port && port.direction == PortDirection::Input
-            })
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        let side_ok = if is_switch {
-            matches!(edge.destination_port.as_str(), "a" | "b")
-                && !switch_sides.contains(&(edge.destination_port == "b"))
-        } else {
-            edge.destination_port == mixer_input.name
-        };
-        if !side_ok
-            || destination_port.channels != mixer_input.channels
-            || edge.matrix.len()
-                != usize::from(mixer_input.channels) * usize::from(upstream_port.channels)
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        switch_sides.push(edge.destination_port == "b");
-        // Walk upstream through a linear processor chain (for example a
-        // Volume or EQ) to the node that actually produces this input.
-        let mut chain = Vec::new();
-        let mut entry_edge = edge;
-        let mut current = upstream;
-        while is_chain_processor(current.kind) {
-            let feeds = session
-                .edges
-                .iter()
-                .filter(|candidate| candidate.enabled && candidate.destination_node == current.id)
-                .collect::<Vec<_>>();
-            match feeds.as_slice() {
-                [] => break,
-                [feed] => {
-                    if chain.len() >= MAX_MIXER_INPUT_CHAIN_NODES
-                        || !participants.insert(current.id.clone())
-                    {
-                        return Err(GraphCompileError::UnsupportedTopology);
-                    }
-                    chain.push(current.clone());
-                    entry_edge = *feed;
-                    current = find_node(&feed.source_node)?;
-                }
-                _ => return Err(GraphCompileError::UnsupportedTopology),
-            }
-        }
-        let source = current;
-        let source_port = output_port(source, &entry_edge.source_port)?;
-        if !source.enabled || source.bypass || !participants.insert(source.id.clone()) {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        input_node_ids.push(source.id.clone());
-        let input_volume = if is_switch {
-            1.0
-        } else {
-            audiorouter_domain::mixer_input_volume(mixer, &upstream.id)
-        };
-        matrices.push(scaled_matrix(&edge.matrix, input_volume));
-        // A generator (Test Signal, Audio File, Soundboard) produces its own
-        // audio: it runs as the first stage of this input's chain, and the
-        // native input only paces it with silent packets (its entry matrix is
-        // therefore all zeros).
-        let generator = renders_own_audio(source.kind);
-        if chain.is_empty() && !generator {
-            input_chains.push(None);
-            continue;
-        }
-        chain.reverse();
-        if generator {
-            chain.insert(0, source.clone());
-        }
-        let chain_channels = upstream_port.channels;
-        if !generator
-            && entry_edge.matrix.len()
-                != usize::from(chain_channels) * usize::from(source_port.channels)
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        if chain
-            .iter()
-            .any(|node| hosts_plugin_worker(node.kind) && !plugins.contains_key(&node.id))
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        let graph = compile_processor_chain(
-            session.id.as_str(),
-            &format!("mixer_input_{input_index}"),
-            &chain,
-            chain_channels,
-            generation,
-            plugins,
-            audio_media,
-        )?;
-        let block = AudioBlock::new(usize::from(chain_channels), PROCESSING_QUANTUM_FRAMES)
-            .map_err(|_| GraphCompileError::UnsupportedTopology)?;
-        input_chains.push(Some(MixerInputChain {
-            entry_matrix: if generator {
-                vec![0.0; usize::from(chain_channels) * usize::from(source_port.channels)]
-            } else {
-                entry_edge.matrix.clone()
-            },
-            graph,
-            block: RealtimeDsp::new(block),
-        }));
-    }
-    participants.insert(mixer.id.clone());
-    let mixer_stage = MixerStage::new(usize::from(mixer_input.channels), matrices)
-        .map_err(|_| GraphCompileError::UnsupportedTopology)?;
-    Ok(PathEntry {
-        mixer: mixer_stage,
-        input_chains,
-        input_switch: is_switch
-            .then(|| InputSwitchState::new(switch_selected_b, switch_fade_seconds, switch_sides)),
-        input_node_ids,
-        branch_edges: outgoing,
-        branch_source_port: mixer_output.name.clone(),
-        branch_source_channels: mixer_output.channels,
-        current_node_id: mixer.id.clone(),
-    })
-}
-
-/// Prepare a path with one source and no Mixer. The source becomes the only
-/// input of a unity input stage. When its single connection enters a chain
-/// processor, that connection's matrix is the input matrix, so a mono
-/// microphone can feed a stereo chain exactly as the saved edge maps it.
-fn compile_direct_entry<'s>(
-    session: &'s audiorouter_domain::Session,
-    source: &'s audiorouter_domain::Node,
-    generation: RuntimeGeneration,
-    plugins: &std::collections::HashMap<
-        audiorouter_domain::EntityId,
-        std::sync::Arc<dyn RealtimePluginProcessor>,
-    >,
-    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
-    participants: &mut std::collections::HashSet<audiorouter_domain::EntityId>,
-    processing_nodes: &mut Vec<audiorouter_domain::Node>,
-) -> Result<PathEntry<'s>, GraphCompileError> {
-    use audiorouter_domain::PortDirection;
-
-    let source_port = source
-        .ports
-        .iter()
-        .find(|port| port.direction == PortDirection::Output)
-        .ok_or(GraphCompileError::UnsupportedTopology)?;
-    if !source.enabled || source.bypass || !participants.insert(source.id.clone()) {
-        return Err(GraphCompileError::UnsupportedTopology);
-    }
-    let source_channels = usize::from(source_port.channels);
-    let generator = renders_own_audio(source.kind);
-    let outgoing = session
-        .edges
-        .iter()
-        .filter(|edge| edge.enabled && edge.source_node == source.id)
-        .collect::<Vec<_>>();
-    let first_processor = match outgoing.as_slice() {
-        [edge] if !generator => session
-            .nodes
-            .iter()
-            .find(|node| node.id == edge.destination_node && is_chain_processor(node.kind))
-            .map(|node| (*edge, node)),
-        _ => None,
-    };
-    let identity = |width: usize| {
-        (0..width * width)
-            .map(|index| if index % (width + 1) == 0 { 1.0 } else { 0.0 })
-            .collect::<Vec<f32>>()
-    };
-    let (
-        matrix,
-        stage_channels,
-        branch_edges,
-        branch_source_port,
-        branch_source_channels,
-        current_node_id,
-    ) = if let Some((edge, first)) = first_processor {
-        let input = first
-            .ports
-            .iter()
-            .find(|port| port.direction == PortDirection::Input)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        let output = first
-            .ports
-            .iter()
-            .find(|port| port.direction == PortDirection::Output)
-            .ok_or(GraphCompileError::UnsupportedTopology)?;
-        // A disabled or bypassed first processor still starts the chain:
-        // the processor chain compiles it as its dry bypass (GRAPH-05).
-        if edge.source_port != source_port.name
-            || edge.destination_port != input.name
-            || edge.matrix.len() != usize::from(input.channels) * source_channels
-            || (hosts_plugin_worker(first.kind) && !plugins.contains_key(&first.id))
-            || !participants.insert(first.id.clone())
-        {
-            return Err(GraphCompileError::UnsupportedTopology);
-        }
-        processing_nodes.push(first.clone());
-        let next = session
-            .edges
-            .iter()
-            .filter(|candidate| candidate.enabled && candidate.source_node == first.id)
-            .collect::<Vec<_>>();
-        (
-            edge.matrix.clone(),
-            input.channels,
-            next,
-            output.name.clone(),
-            output.channels,
-            first.id.clone(),
-        )
-    } else {
-        (
-            identity(source_channels),
-            source_port.channels,
-            outgoing,
-            source_port.name.clone(),
-            source_port.channels,
-            source.id.clone(),
-        )
-    };
-    // A generator produces its own audio in a one-stage input chain; the
-    // native input only paces it with silent packets.
-    let input_chain = if generator {
-        let graph = compile_processor_chain(
-            session.id.as_str(),
-            "direct_input",
-            std::slice::from_ref(source),
-            source_port.channels,
-            generation,
-            plugins,
-            audio_media,
-        )?;
-        let block = AudioBlock::new(source_channels, PROCESSING_QUANTUM_FRAMES)
-            .map_err(|_| GraphCompileError::UnsupportedTopology)?;
-        Some(MixerInputChain {
-            entry_matrix: vec![0.0; source_channels * source_channels],
-            graph,
-            block: RealtimeDsp::new(block),
-        })
-    } else {
-        None
-    };
-    let mixer = MixerStage::new(usize::from(stage_channels), vec![matrix])
-        .map_err(|_| GraphCompileError::UnsupportedTopology)?;
-    Ok(PathEntry {
-        mixer,
-        input_chains: vec![input_chain],
-        input_switch: None,
-        input_node_ids: vec![source.id.clone()],
-        branch_edges,
-        branch_source_port,
-        branch_source_channels,
-        current_node_id,
-    })
 }
 
 /// Independent paths of one session (GRAPH-15), compiled for the native
@@ -8185,6 +7912,7 @@ pub struct CompiledPathSet {
     output_positions: Vec<Vec<usize>>,
     input_node_ids: Vec<audiorouter_domain::EntityId>,
     output_node_ids: Vec<audiorouter_domain::EntityId>,
+    skipped_nodes: Vec<audiorouter_domain::EntityId>,
 }
 
 impl CompiledPathSet {
@@ -8207,6 +7935,7 @@ impl CompiledPathSet {
             input_node_ids: graph.input_node_ids().to_vec(),
             output_node_ids: outputs,
             paths: vec![graph],
+            skipped_nodes: Vec::new(),
         }
     }
 
@@ -8218,10 +7947,47 @@ impl CompiledPathSet {
         self.paths.len()
     }
 
+    /// The nodes of the paths that were left out because nothing receives
+    /// their sound while another path plays (F6, WP4 stage 4c), in path order.
+    /// Empty when every path plays. A message for the person is the control
+    /// layer's to write.
+    pub fn skipped_nodes(&self) -> &[audiorouter_domain::EntityId] {
+        &self.skipped_nodes
+    }
+
     /// The compiled independent paths, in input order (read-only; used by
     /// offline qualification to process blocks without devices).
     pub fn paths(&self) -> &[CompiledMixerFanoutGraph] {
         &self.paths
+    }
+
+    /// The delay, in frames, of every feed that has a delay line (GRAPH-10
+    /// alignment), path by path. Differential testing only.
+    #[doc(hidden)]
+    pub fn feed_delays_for_differential_tests(&self) -> Vec<usize> {
+        self.paths
+            .iter()
+            .flat_map(|path| path.output_chains.iter())
+            .filter_map(|chain| chain.convergence.as_ref())
+            .flat_map(|convergence| convergence.delays.iter().flatten())
+            .map(feed_delay::FeedDelay::delay_frames)
+            .collect()
+    }
+
+    /// The delay, in frames, of every feed that has a delay line, by the ID of
+    /// the edge that carries it. A feed with no line waits for nothing.
+    /// Differential testing only.
+    #[doc(hidden)]
+    pub fn planned_delays_for_differential_tests(
+        &self,
+    ) -> std::collections::HashMap<audiorouter_domain::EntityId, usize> {
+        self.paths
+            .iter()
+            .flat_map(|path| path.output_chains.iter())
+            .filter_map(|chain| chain.convergence.as_ref())
+            .flat_map(|convergence| convergence.delays.iter().flatten())
+            .map(|delay| (delay.edge_id.clone(), delay.delay_frames()))
+            .collect()
     }
 
     /// Source nodes in native input order (path by path).
@@ -8434,10 +8200,16 @@ fn harmonize_chain_widths(
             continue;
         };
         if edge.matrix.len() != from * to {
+            // A connection that carries nothing (the control plane zeroes the
+            // matrices of an input that is off or bypassed) must still carry
+            // nothing at the new width: the default below would turn it back on.
+            let silent = !edge.matrix.is_empty() && edge.matrix.iter().all(|gain| *gain == 0.0);
             edge.matrix = (0..to * from)
                 .map(|index| {
                     let (destination, source) = (index / from, index % from);
-                    if from == 1 {
+                    if silent {
+                        0.0
+                    } else if from == 1 {
                         1.0
                     } else if to == 1 {
                         1.0 / from as f32
@@ -8462,20 +8234,200 @@ pub fn compile_native_paths_with_plugins_and_audio(
     >,
     audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
 ) -> Result<CompiledPathSet, GraphCompileError> {
-    use audiorouter_domain::NodeKind;
+    compile_native_paths_with_plugin_flags(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        &std::collections::HashSet::new(),
+    )
+}
 
+/// As `compile_native_paths_with_plugins_and_audio`, for a caller that turned
+/// plugin nodes on before compiling. A plugin that is off or bypassed in the
+/// saved session still runs in the graph (its bridge passes the audio dry), so
+/// the caller rewrites its flags to on; the audio still goes through the
+/// worker's pipeline (one quantum on a run's first instance), but the plugin's
+/// own latency is not added. `inactive_plugins` names those nodes, from the
+/// flags as saved, so the alignment plan counts what really arrives. The
+/// bridge's own `active` flag is deliberately not read: it is not a session
+/// fact, and a live change must not need a recompile to be right.
+pub fn compile_native_paths_with_plugin_flags(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        DEFAULT_ALIGNMENT_RULE,
+        inactive_plugins,
+    )
+}
+
+/// The preparation steps of the multi-path compiler and the split into
+/// independent paths, shared by the product and the differential test.
+fn prepare_native_path_components(
+    session: &audiorouter_domain::Session,
+) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
+    Ok(split_native_paths(session)?
+        .into_iter()
+        .map(finish_path)
+        .collect())
+}
+
+/// Validation, pruning (before `drop_keys_of_pruned_nodes`, which reads what is
+/// left) and the split into independent paths.
+fn split_native_paths(
+    session: &audiorouter_domain::Session,
+) -> Result<Vec<audiorouter_domain::Session>, GraphCompileError> {
     validate_for_engine(session)?;
     let session = prune_inactive_upstream(session);
     let session = session.as_ref();
-    let session = harmonize_chain_widths(session);
-    let session = session.as_ref();
+    let session = drop_keys_of_pruned_nodes(session);
+    Ok(independent_path_sessions(session.as_ref()))
+}
+
+/// The matrix steps of one path. The connected compiler works node by node at
+/// each node's own width, so the widths of a run of tools are not harmonised
+/// (F24, F36, F37).
+fn finish_path(component: audiorouter_domain::Session) -> audiorouter_domain::Session {
+    let session = &component;
     let session = fold_input_channel_modes(session);
     let session = session.as_ref();
-    let components = independent_path_sessions(session);
+    // After the steps above: they rebuild matrices and would undo the silence.
+    silence_inactive_sources(session).into_owned()
+}
+
+/// Compile the session the way `compile_native_paths_with_plugins_and_audio`
+/// does, except that every path goes to the connected-Mixer compiler.
+/// Differential testing only; nothing in the product may call it.
+#[doc(hidden)]
+pub fn compile_native_paths_always_connected_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        DEFAULT_ALIGNMENT_RULE,
+        &std::collections::HashSet::new(),
+    )
+}
+
+/// As above, with the alignment rule chosen: the literal reading of GRAPH-10
+/// (`AlignmentRule::EveryFeed`) against the one the product uses. Differential
+/// testing only.
+#[doc(hidden)]
+pub fn compile_native_paths_always_connected_with_rule_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    rule: AlignmentRule,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        rule,
+        &std::collections::HashSet::new(),
+    )
+}
+
+/// As `compile_native_paths_with_plugin_flags`, under the name the differential
+/// tests use (the product's compiler and this one no longer differ). Testing
+/// only.
+#[doc(hidden)]
+pub fn compile_native_paths_with_plugin_flags_for_differential_tests(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    compile_native_paths_choosing(
+        session,
+        generation,
+        plugins,
+        audio_media,
+        DEFAULT_ALIGNMENT_RULE,
+        inactive_plugins,
+    )
+}
+
+/// The independent paths of the session after the preparation steps, as the
+/// compilers receive them (unfed tools pruned, widths harmonised, silent
+/// sources silenced). The alignment plan is made on these, so a check of it
+/// must read these and not the saved session. `None` when preparation refuses
+/// the session. Differential testing only.
+#[doc(hidden)]
+pub fn prepared_paths_for_differential_tests(
+    session: &audiorouter_domain::Session,
+) -> Option<Vec<audiorouter_domain::Session>> {
+    prepare_native_path_components(session).ok()
+}
+
+/// The levels the compiled graphs of `session_id` publish for Duck triggers,
+/// by node ID (`link_node_levels`), as a sorted list. Differential testing only.
+#[doc(hidden)]
+pub fn published_node_levels_for_differential_tests(session_id: &str) -> Vec<(String, f32)> {
+    let owner = owning_session_id(session_id).to_owned();
+    let registry = node_level_registry()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut levels = registry
+        .iter()
+        .filter(|((session, _), _)| *session == owner)
+        .filter_map(|((_, node), level)| {
+            level.upgrade().map(|level| (node.clone(), level.read().0))
+        })
+        .collect::<Vec<_>>();
+    levels.sort_by(|a, b| a.0.cmp(&b.0));
+    levels
+}
+
+fn compile_native_paths_choosing(
+    session: &audiorouter_domain::Session,
+    generation: RuntimeGeneration,
+    plugins: &std::collections::HashMap<
+        audiorouter_domain::EntityId,
+        std::sync::Arc<dyn RealtimePluginProcessor>,
+    >,
+    audio_media: &std::collections::HashMap<String, Arc<DecodedAudio>>,
+    alignment_rule: AlignmentRule,
+    inactive_plugins: &std::collections::HashSet<audiorouter_domain::EntityId>,
+) -> Result<CompiledPathSet, GraphCompileError> {
+    use audiorouter_domain::NodeKind;
+
+    let components = prepare_native_path_components(session)?;
     if components.is_empty() {
         return Err(GraphCompileError::UnsupportedTopology);
     }
     let mut paths = Vec::with_capacity(components.len());
+    let mut skipped_nodes = Vec::new();
+    let mut first_unfinished = None;
     for (index, component) in components.iter().enumerate() {
         let unsupported = || {
             GraphCompileError::UnsupportedPath(format!(
@@ -8487,62 +8439,30 @@ pub fn compile_native_paths_with_plugins_and_audio(
                     .map_or("", |node| node.name.as_str())
             ))
         };
-        let convergence_count = component
-            .nodes
-            .iter()
-            .filter(|node| matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch))
-            .count();
-        if convergence_count > 1
-            || component
-                .nodes
-                .iter()
-                .any(|node| node.plugin_sidechain_port().is_some())
-        {
-            paths.push(
-                connected_mixers::compile(component, generation, plugins, audio_media).map_err(
-                    |error| match error {
-                        GraphCompileError::UnsupportedTopology => unsupported(),
-                        other => other,
-                    },
-                )?,
-            );
+        // F6: a path with nothing to receive its sound is left out when
+        // another path plays, and reported; alone it is still refused.
+        if !connected_mixers::has_receiver(component) {
+            skipped_nodes.extend(component.nodes.iter().map(|node| node.id.clone()));
+            first_unfinished.get_or_insert_with(unsupported);
             continue;
         }
-        let mixers = component
-            .nodes
-            .iter()
-            .filter(|node| {
-                matches!(node.kind, NodeKind::Mixer | NodeKind::InputSwitch)
-                    && node.enabled
-                    && !node.bypass
-            })
-            .collect::<Vec<_>>();
-        let convergence = match mixers.as_slice() {
-            [mixer] => PathConvergence::Mixer(mixer),
-            [] => {
-                let sources = component
-                    .nodes
-                    .iter()
-                    .filter(|node| {
-                        !component
-                            .edges
-                            .iter()
-                            .any(|edge| edge.destination_node == node.id)
-                    })
-                    .collect::<Vec<_>>();
-                match sources.as_slice() {
-                    [source] => PathConvergence::Direct(source),
-                    _ => return Err(unsupported()),
-                }
-            }
-            _ => return Err(unsupported()),
-        };
-        let graph = compile_path_graph(component, convergence, generation, plugins, audio_media)
+        paths.push(
+            connected_mixers::compile(
+                component,
+                generation,
+                plugins,
+                audio_media,
+                alignment_rule,
+                inactive_plugins,
+            )
             .map_err(|error| match error {
                 GraphCompileError::UnsupportedTopology => unsupported(),
                 other => other,
-            })?;
-        paths.push(graph);
+            })?,
+        );
+    }
+    if paths.is_empty() {
+        return Err(first_unfinished.unwrap_or(GraphCompileError::UnsupportedTopology));
     }
     let input_count = paths
         .iter()
@@ -8556,10 +8476,12 @@ pub fn compile_native_paths_with_plugins_and_audio(
         return Err(GraphCompileError::UnsupportedTopology);
     }
     let is_physical = |id: &audiorouter_domain::EntityId| {
-        session
-            .nodes
-            .iter()
-            .any(|node| &node.id == id && node.kind == NodeKind::PhysicalOutput)
+        components.iter().any(|component| {
+            component
+                .nodes
+                .iter()
+                .any(|node| &node.id == id && node.kind == NodeKind::PhysicalOutput)
+        })
     };
     let mut output_node_ids = Vec::with_capacity(output_count);
     for physical in [true, false] {
@@ -8597,6 +8519,7 @@ pub fn compile_native_paths_with_plugins_and_audio(
         output_positions,
         input_node_ids,
         output_node_ids,
+        skipped_nodes,
     })
 }
 
@@ -8892,6 +8815,205 @@ pub fn hosts_plugin_worker(kind: audiorouter_domain::NodeKind) -> bool {
     }
 }
 
+/// Whether a node of this kind produces audio with no audio input: a native
+/// capture, a stream from the network, or a generator. These are the "inputs"
+/// a user turns off or bypasses to silence them. Exhaustive on purpose (no `_`
+/// arm), so a new kind has to decide here and cannot slip past
+/// [`silence_inactive_sources`]. The control plane classifies live edits with
+/// it too, so the two cannot drift.
+pub fn is_audio_source(kind: audiorouter_domain::NodeKind) -> bool {
+    use audiorouter_domain::NodeKind;
+    match kind {
+        NodeKind::PhysicalInput
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource
+        | NodeKind::NetworkReceive
+        | NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument => true,
+        NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => false,
+    }
+}
+
+/// A source whose block enters from a device or the network, so a graph
+/// compiled for it has no stage of its own for it. Exhaustive on purpose: a
+/// new kind must be classified here.
+pub fn is_capture_source(kind: audiorouter_domain::NodeKind) -> bool {
+    use audiorouter_domain::NodeKind;
+    match kind {
+        NodeKind::PhysicalInput
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource
+        | NodeKind::NetworkReceive => true,
+        NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument
+        | NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => false,
+    }
+}
+
+/// An input that is turned off or bypassed is silent in every route layout
+/// (GRAPH-05, GRAPH-06, GRAPH-14), whichever compiler builds the route. It
+/// keeps its place in the compiled graph, so a live replacement still matches
+/// the playing inputs by identity and turning it back on needs no restart; its
+/// connections carry nothing. Every consumer of a source (a Mixer or Input
+/// Switch input, a chain's entry, an output, a key input) applies the matrix
+/// of the connection it hangs on, so zeroing the matrices silences all of
+/// them at once. Run it after any step that rebuilds matrices.
+fn silence_inactive_sources(
+    session: &audiorouter_domain::Session,
+) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    // Also a root that is no audio source: an unfed Mixer, switch, Recorder or
+    // tool. The pruning leaves one only when nothing in the session can sound
+    // (it is then compiled as written), and what it hands on is silence (F21).
+    let inactive = |id: &audiorouter_domain::EntityId| {
+        session.nodes.iter().any(|node| {
+            &node.id == id
+                && if is_audio_source(node.kind) {
+                    !node.enabled || node.bypass
+                } else {
+                    !session
+                        .edges
+                        .iter()
+                        .any(|edge| edge.enabled && &edge.destination_node == id)
+                }
+        })
+    };
+    if !session.edges.iter().any(|edge| inactive(&edge.source_node)) {
+        return std::borrow::Cow::Borrowed(session);
+    }
+    let mut owned = session.clone();
+    for edge in owned
+        .edges
+        .iter_mut()
+        .filter(|edge| inactive(&edge.source_node))
+    {
+        edge.matrix.fill(0.0);
+    }
+    std::borrow::Cow::Owned(owned)
+}
+
+/// A Duck follows the level its key node publishes under the node's ID, and
+/// that level is shared by every graph of the session. A key that the pruned
+/// graph no longer has publishes nothing, so a Duck reading it would follow the
+/// last level an earlier graph left there (up to 100 ms of ducking before the
+/// stale-trigger rule releases it). Such a Duck has no key.
+fn drop_keys_of_pruned_nodes(
+    session: &audiorouter_domain::Session,
+) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    fn key_of(node: &audiorouter_domain::Node) -> Option<&str> {
+        if node.kind != audiorouter_domain::NodeKind::Duck {
+            return None;
+        }
+        node.parameters
+            .get("keyNodeId")
+            .and_then(serde_json::Value::as_str)
+            .filter(|key| !key.is_empty())
+    }
+    let missing = |node: &audiorouter_domain::Node| {
+        key_of(node).is_some_and(|key| !session.nodes.iter().any(|other| other.id.as_str() == key))
+    };
+    if !session.nodes.iter().any(missing) {
+        return std::borrow::Cow::Borrowed(session);
+    }
+    let mut owned = session.clone();
+    let keyless: Vec<_> = session
+        .nodes
+        .iter()
+        .filter(|node| missing(node))
+        .map(|node| node.id.clone())
+        .collect();
+    for node in owned
+        .nodes
+        .iter_mut()
+        .filter(|node| keyless.contains(&node.id))
+    {
+        node.parameters
+            .insert("keyNodeId".into(), serde_json::Value::String(String::new()));
+    }
+    std::borrow::Cow::Owned(owned)
+}
+
+/// The single-chain compiler silences a disabled source with a mute stage
+/// (`disabled_node_mutes`) but used to refuse a bypassed one, so a live
+/// bypass of the microphone of a plain route was never applied and the old
+/// graph went on playing it. A bypassed source compiles as a disabled one
+/// (GRAPH-06).
+fn bypassed_sources_as_off(
+    session: &audiorouter_domain::Session,
+) -> std::borrow::Cow<'_, audiorouter_domain::Session> {
+    let bypassed = |node: &audiorouter_domain::Node| is_audio_source(node.kind) && node.bypass;
+    if !session.nodes.iter().any(bypassed) {
+        return std::borrow::Cow::Borrowed(session);
+    }
+    let mut owned = session.clone();
+    for node in owned.nodes.iter_mut().filter(|node| bypassed(node)) {
+        node.enabled = false;
+        node.bypass = false;
+    }
+    std::borrow::Cow::Owned(owned)
+}
+
 /// Disabled endpoints/generators and Mixers silence their route. A disabled
 /// Recorder keeps its dry monitoring path without recording; disabled switches
 /// use the dry path already selected by the route compiler.
@@ -9082,6 +9204,19 @@ pub struct RuntimeGraph {
     /// Processing-time counters, one per stage, written by the callback with
     /// relaxed atomics and read only by diagnostics.
     stage_timings: Box<[StageTimingCounters]>,
+    /// A generator's own stage and the flag that silences it (see
+    /// [`RealtimeMixerFanout::set_input_muted`]). The stage still runs, so its
+    /// transport keeps advancing; what it rendered is cleared before its meter
+    /// and everything after it see it.
+    source_mute: Option<(usize, Arc<AtomicBool>)>,
+    /// The capture node a single-chain graph is fed from (the block enters
+    /// from the device, so it owns no stage), and its mute flag. A muted
+    /// capture clears the entering block ([`RuntimeProcessor::process`]).
+    capture_node: Option<audiorouter_domain::EntityId>,
+    capture_mute: Option<Arc<AtomicBool>>,
+    /// The generator node (Test Signal, Audio File, Soundboard, Instrument)
+    /// a single-chain graph renders; its flag is `source_mute`.
+    generator_node: Option<audiorouter_domain::EntityId>,
 }
 
 /// Per-stage processing-time counters (callback writes, diagnostics reads).
@@ -9177,12 +9312,79 @@ pub struct RuntimeProcessor {
     privacy_mute: PrivacyMute,
     metrics: CallbackMetrics,
     meter: BlockMeter,
+    /// Per-source mute flags by authored node ID, owned by the control thread
+    /// (the callback only reads the flags a graph already holds). Every
+    /// published graph is bound to them, so a mute outlives a graph
+    /// replacement and needs no republish of its own.
+    source_mutes:
+        std::sync::Mutex<std::collections::HashMap<audiorouter_domain::EntityId, Arc<AtomicBool>>>,
 }
 
 impl RuntimeProcessor {
-    pub fn publish(&self, graph: RuntimeGraph) {
+    pub fn publish(&self, mut graph: RuntimeGraph) {
         graph.reset_meters();
+        {
+            let mut flags = self
+                .source_mutes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            graph.bind_source_mutes(&mut flags);
+        }
         self.publication.publish(graph);
+    }
+
+    /// Say which sources of this one-source graph (a capture, or a generator
+    /// such as a Test Signal) are silent, by authored node ID. Every other
+    /// source is audible. Applies to the published graph at once and to every
+    /// graph published later: a muted capture clears the block that enters
+    /// the graph, and a muted generator renders exact silence at its own stage
+    /// while its transport keeps running. Control thread only.
+    pub fn set_muted_sources(&self, muted: &[audiorouter_domain::EntityId]) {
+        let mut flags = self
+            .source_mutes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (node_id, flag) in flags.iter() {
+            flag.store(muted.contains(node_id), Ordering::Release);
+        }
+        for node_id in muted {
+            flags
+                .entry(node_id.clone())
+                .or_default()
+                .store(true, Ordering::Release);
+        }
+    }
+
+    /// The sources the published graph carries (its capture and its
+    /// generator, by authored node ID): what [`Self::set_muted_sources`] can
+    /// act on right now. Empty before a graph is published.
+    pub fn source_nodes(&self) -> Vec<audiorouter_domain::EntityId> {
+        self.publication
+            .load()
+            .map(|graph| {
+                graph
+                    .capture_node
+                    .iter()
+                    .chain(graph.generator_node.iter())
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The sources currently muted through [`Self::set_muted_sources`].
+    pub fn muted_sources(&self) -> Vec<audiorouter_domain::EntityId> {
+        let flags = self
+            .source_mutes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut muted: Vec<_> = flags
+            .iter()
+            .filter(|(_, flag)| flag.load(Ordering::Acquire))
+            .map(|(node_id, _)| node_id.clone())
+            .collect();
+        muted.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        muted
     }
 
     /// Compile and atomically activate a supported session candidate.
@@ -9346,7 +9548,17 @@ impl RuntimeProcessor {
             return None;
         };
         self.privacy_mute.apply(block);
+        if graph
+            .capture_mute
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Acquire))
+        {
+            block.clear();
+        }
         graph.process_instrumented(block, &self.metrics);
+        // A tool that holds sound (a Delay, a lookahead, a reverb tail) still
+        // releases what it heard before the mute: silence the way out as well.
+        self.privacy_mute.apply(block);
         self.meter.observe(block);
         self.metrics.record_processing_time(started.elapsed());
         Some(graph.generation())
@@ -9874,7 +10086,56 @@ impl RuntimeGraph {
             stage_timings: (0..stage_count)
                 .map(|_| StageTimingCounters::default())
                 .collect(),
+            source_mute: None,
+            capture_node: None,
+            capture_mute: None,
+            generator_node: None,
         }
+    }
+
+    /// Record which nodes feed a single-chain graph, for
+    /// [`RuntimeProcessor::set_muted_sources`]. Compile-time only.
+    fn record_sources(&mut self, session: &audiorouter_domain::Session) {
+        for node in session.nodes.iter().filter(|node| node.enabled) {
+            if is_capture_source(node.kind) {
+                self.capture_node = Some(node.id.clone());
+            } else if is_audio_source(node.kind) {
+                self.generator_node = Some(node.id.clone());
+            }
+        }
+    }
+
+    /// Adopt the processor's per-source mute flags (control time): the flag
+    /// of this graph's capture and generator, created when missing, so a flag
+    /// set later reaches the graph that is already playing.
+    fn bind_source_mutes(
+        &mut self,
+        flags: &mut std::collections::HashMap<audiorouter_domain::EntityId, Arc<AtomicBool>>,
+    ) {
+        if let Some(node_id) = self.capture_node.clone() {
+            let flag = flags.entry(node_id).or_default();
+            self.capture_mute = Some(Arc::clone(flag));
+        }
+        if let Some(node_id) = self.generator_node.clone() {
+            let flag = flags.entry(node_id.clone()).or_default();
+            let flag = Arc::clone(flag);
+            self.bind_source_mute(&node_id, &flag);
+        }
+    }
+
+    /// Attach the mute flag of the generator `node_id` renders. Control-time
+    /// only. Returns whether the graph holds a stage of that node.
+    fn bind_source_mute(
+        &mut self,
+        node_id: &audiorouter_domain::EntityId,
+        flag: &Arc<AtomicBool>,
+    ) -> bool {
+        // The node's last stage: where its audio is complete.
+        let Some(index) = self.stage_node_ids.iter().rposition(|id| id == node_id) else {
+            return false;
+        };
+        self.source_mute = Some((index, Arc::clone(flag)));
+        true
     }
 
     pub fn generation(&self) -> RuntimeGeneration {
@@ -10183,8 +10444,22 @@ impl RuntimeGraph {
             .find_map(|(stage_index, candidate)| {
                 (candidate == node_id).then(|| match self.stages.get(stage_index) {
                     Some(ProcessingStage::Meter { index }) => self.meter_snapshot(*index),
-                    Some(ProcessingStage::TestSignal { source })
-                    | Some(ProcessingStage::MixTestSignal { source, .. }) => {
+                    Some(ProcessingStage::TestSignal { source }) => {
+                        // The tone measures itself before the mute clears it;
+                        // while muted, report what the stage really delivers.
+                        let muted = self.source_mute.as_ref().is_some_and(|(index, flag)| {
+                            *index == stage_index && flag.load(Ordering::Acquire)
+                        });
+                        Some(if muted {
+                            self.stage_meters[stage_index].snapshot()
+                        } else {
+                            source.meter.snapshot()
+                        })
+                    }
+                    // A muted mixed-in tone adds nothing and resets its own
+                    // meter, so that meter is always the tone's real level
+                    // (the stage meter would show the capture it is added to).
+                    Some(ProcessingStage::MixTestSignal { source, .. }) => {
                         Some(source.meter.snapshot())
                     }
                     _ => None,
@@ -10563,7 +10838,15 @@ impl RuntimeGraph {
                     gains,
                     source_meter_gains,
                 } => {
-                    source.mix_into_stereo(block, *gains, *source_meter_gains);
+                    // Muted: the tone is not added (the capture it is added
+                    // to keeps its exact level) but its transport advances.
+                    if self.source_mute.as_ref().is_some_and(|(index, flag)| {
+                        *index == stage_index && flag.load(Ordering::Acquire)
+                    }) {
+                        source.skip_stereo(block.frames());
+                    } else {
+                        source.mix_into_stereo(block, *gains, *source_meter_gains);
+                    }
                 }
                 ProcessingStage::Gain { linear } => block.apply_gain(*linear),
                 ProcessingStage::Mute { muted: true } => block.clear(),
@@ -10847,6 +11130,15 @@ impl RuntimeGraph {
                     processor.process_with_sidechain(block, key)
                 }
             }
+            // After the stage ran and before its meter reads the block.
+            if let Some((index, flag)) = &self.source_mute {
+                if *index == stage_index
+                    && !matches!(stage, ProcessingStage::MixTestSignal { .. })
+                    && flag.load(Ordering::Acquire)
+                {
+                    block.clear();
+                }
+            }
         }
         if let Some((index, started)) = timed {
             self.stage_meters[index].observe(block);
@@ -10909,7 +11201,7 @@ mod tests {
     fn domain_latency_constants_match_the_dsp() {
         assert_eq!(
             audiorouter_domain::PITCH_LATENCY_SAMPLES as usize,
-            audiorouter_dsp::PitchShifter::GRAIN_FRAMES
+            audiorouter_dsp::StreamingPitchShifter::LATENCY_FRAMES
         );
         assert_eq!(
             audiorouter_domain::VOICE_CHANGER_LATENCY_SAMPLES as usize,
@@ -11459,7 +11751,7 @@ mod tests {
         let mut mic = AudioBlock::new(1, frames).unwrap();
         discord.channel_mut(0).unwrap().fill(0.4);
         mic.channel_mut(0).unwrap().fill(0.5);
-        let mut scratch = AudioBlock::new(1, frames).unwrap();
+        let mut scratch = AudioBlock::new(graph.mixer_channels(), frames).unwrap();
         let mut speakers = AudioBlock::new(1, frames).unwrap();
         graph
             .process(&[discord, mic], &mut scratch, &mut [&mut speakers])
@@ -11563,7 +11855,7 @@ mod tests {
             mic.channel_mut(0).unwrap().fill(0.1);
             // The native input for the tone only supplies silence.
             let silence = AudioBlock::new(1, frames).unwrap();
-            let mut scratch = AudioBlock::new(1, frames).unwrap();
+            let mut scratch = AudioBlock::new(graph.mixer_channels(), frames).unwrap();
             let mut speakers = AudioBlock::new(1, frames).unwrap();
             graph
                 .process(&[mic, silence], &mut scratch, &mut [&mut speakers])
@@ -12118,8 +12410,8 @@ mod tests {
                 )
                 .unwrap();
             let expected = if bypass { 0.8 } else { 0.4 };
-            assert!((outputs[1].channel(0).unwrap()[0] - expected).abs() < 1e-5);
-            assert!((outputs[0].channel(0).unwrap()[0] - expected * 0.5).abs() < 1e-5);
+            assert!((outputs[0].channel(0).unwrap()[0] - expected).abs() < 1e-5);
+            assert!((outputs[1].channel(0).unwrap()[0] - expected * 0.5).abs() < 1e-5);
             // The Mixer reports the level of its mixed output.
             let mixer = graph
                 .meter_snapshot_for_node(&audiorouter_domain::EntityId::new("mix"))
@@ -12165,7 +12457,7 @@ mod tests {
                     .iter()
                     .map(|id| id.as_str())
                     .collect::<Vec<_>>(),
-                ["monitor", "speakers"]
+                ["speakers", "monitor"]
             );
             let mut runtime = RealtimeMixerFanout::from_paths(set, 4, &[1, 2], frames).unwrap();
             let mixed = AudioBlockRing::new(4, 2, frames).unwrap();
@@ -12179,7 +12471,7 @@ mod tests {
                 runtime.set_privacy_muted(muted);
                 assert!(runtime.try_submit_input(0, generation, &discord).unwrap());
                 assert!(runtime.try_submit_input(1, generation, &game).unwrap());
-                assert_eq!(runtime.process_once(&[&mixed, &direct]).unwrap(), 2);
+                assert_eq!(runtime.process_once(&[&direct, &mixed]).unwrap(), 2);
                 let mixed_block = mixed.try_receive().unwrap();
                 let direct_block = direct.try_receive().unwrap();
                 let expected_mixed = if muted { [0.0, 0.0] } else { [0.3, 0.2] };
@@ -12255,7 +12547,7 @@ mod tests {
                 sources[1].channel_mut(1).unwrap()[frame] = tone;
             }
             graph
-                .process(&sources, &mut scratch, &mut [&mut mixed, &mut direct])
+                .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
                 .unwrap();
             for frame in 0..frames {
                 let signal = direct.channel(0).unwrap()[frame];
@@ -12328,18 +12620,18 @@ mod tests {
         let mut mixed = AudioBlock::new(2, frames).unwrap();
         let mut direct = AudioBlock::new(2, frames).unwrap();
         graph
-            .process(&sources, &mut scratch, &mut [&mut mixed, &mut direct])
+            .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
             .unwrap();
         assert_eq!(processor.0.load(Ordering::Relaxed), 1);
         assert!((direct.channel(0).unwrap()[0] - 0.4).abs() < 1e-6);
         assert!((mixed.channel(0).unwrap()[0] - 0.3).abs() < 1e-6);
-        // A branch scratch already borrowed by another invocation must be
+        // The plugin chain scratch already borrowed by another invocation must be
         // silent rather than replaying the preceding quantum.
-        graph.input_output_branches[0]
+        graph.output_chains[1]
             .block
             .try_with(|_| {
                 graph
-                    .process(&sources, &mut scratch, &mut [&mut mixed, &mut direct])
+                    .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
                     .unwrap();
                 assert!(direct
                     .channel(0)
@@ -12347,6 +12639,11 @@ mod tests {
                     .iter()
                     .all(|sample| *sample == 0.0));
             })
+            .unwrap();
+        // The tool does not run for a chain whose scratch is busy.
+        assert_eq!(processor.0.load(Ordering::Relaxed), 1);
+        graph
+            .process(&sources, &mut scratch, &mut [&mut direct, &mut mixed])
             .unwrap();
         assert_eq!(processor.0.load(Ordering::Relaxed), 2);
     }
@@ -13174,7 +13471,7 @@ mod tests {
             let mut music = AudioBlock::new(1, frames).unwrap();
             game.channel_mut(0).unwrap().fill(0.5);
             music.channel_mut(0).unwrap().fill(-0.25);
-            let mut scratch = AudioBlock::new(1, frames).unwrap();
+            let mut scratch = AudioBlock::new(graph.mixer_channels(), frames).unwrap();
             let mut speakers = AudioBlock::new(1, frames).unwrap();
             graph
                 .process(&[game, music], &mut scratch, &mut [&mut speakers])
@@ -13186,8 +13483,9 @@ mod tests {
 
         // A live switch to B starts from A's position and fades over 0.5 s.
         let on_b = compile_mixer_fanout_session(&session("b"), RuntimeGeneration::new(1)).unwrap();
-        on_b.input_switch
-            .as_ref()
+        on_b.output_chains
+            .iter()
+            .find_map(|chain| chain.convergence.as_ref()?.switch.as_ref())
             .unwrap()
             .position
             .store(0.0_f32.to_bits(), Ordering::Relaxed);
@@ -16266,10 +16564,16 @@ mod tests {
             &plugins,
         )
         .unwrap();
-        let mut runtime = RealtimeMixerFanout::new(graph, 1, &[1, 1], 1, 2).unwrap();
-        let mut left = AudioBlock::new(1, 2).unwrap();
+        let mut runtime = RealtimeMixerFanout::from_paths(
+            CompiledPathSet::single(graph),
+            1,
+            &[1, 1],
+            PROCESSING_QUANTUM_FRAMES,
+        )
+        .unwrap();
+        let mut left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         left.channel_mut(0).unwrap().fill(0.25);
-        let mut right = AudioBlock::new(1, 2).unwrap();
+        let mut right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         right.channel_mut(0).unwrap().fill(0.5);
         runtime
             .try_submit_input(0, RuntimeGeneration::new(91), &left)
@@ -16277,13 +16581,19 @@ mod tests {
         runtime
             .try_submit_input(1, RuntimeGeneration::new(91), &right)
             .unwrap();
-        let first = AudioBlockRing::new(1, 1, 2).unwrap();
-        let second = AudioBlockRing::new(1, 1, 2).unwrap();
+        let first = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let second = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
         assert_eq!(runtime.process_once(&[&first, &second]).unwrap(), 2);
         let first_block = first.try_receive().unwrap();
         let second_block = second.try_receive().unwrap();
-        assert_eq!(first_block.channel(0).unwrap(), &[1.5, 1.5]);
-        assert_eq!(second_block.channel(0).unwrap(), &[1.5, 1.5]);
+        assert_eq!(
+            first_block.channel(0).unwrap(),
+            vec![1.5; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
+        assert_eq!(
+            second_block.channel(0).unwrap(),
+            vec![1.5; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
         // Both blocks are still held, so the next quantum finds every output
         // ring full: it is dropped and counted per ring.
         assert_eq!((first.full_drops(), second.full_drops()), (0, 0));
@@ -16308,16 +16618,21 @@ mod tests {
             .insert("gainDb".into(), serde_json::json!(6.0205999));
         let built_in_graph =
             compile_mixer_fanout_session(&built_in_session, RuntimeGeneration::new(92)).unwrap();
-        let mut built_in_runtime =
-            RealtimeMixerFanout::new(built_in_graph, 1, &[1, 1], 1, 2).unwrap();
+        let mut built_in_runtime = RealtimeMixerFanout::from_paths(
+            CompiledPathSet::single(built_in_graph),
+            1,
+            &[1, 1],
+            PROCESSING_QUANTUM_FRAMES,
+        )
+        .unwrap();
         built_in_runtime
             .try_submit_input(0, RuntimeGeneration::new(92), &left)
             .unwrap();
         built_in_runtime
             .try_submit_input(1, RuntimeGeneration::new(92), &right)
             .unwrap();
-        let built_in_first = AudioBlockRing::new(1, 1, 2).unwrap();
-        let built_in_second = AudioBlockRing::new(1, 1, 2).unwrap();
+        let built_in_first = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let built_in_second = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
         assert_eq!(
             built_in_runtime
                 .process_once(&[&built_in_first, &built_in_second])
@@ -16432,7 +16747,13 @@ mod tests {
             &plugins,
         )
         .unwrap();
-        let runtime = RealtimeMixerFanout::new(graph, 1, &[1, 1], 1, 2).unwrap();
+        let runtime = RealtimeMixerFanout::from_paths(
+            CompiledPathSet::single(graph),
+            1,
+            &[1, 1],
+            PROCESSING_QUANTUM_FRAMES,
+        )
+        .unwrap();
         let health = runtime
             .plugin_health_for_node(&EntityId::new("plugin"))
             .unwrap();
@@ -17002,25 +17323,32 @@ mod tests {
         let graph = compile_mixer_fanout_session(&session, RuntimeGeneration::new(12)).unwrap();
         assert_eq!(graph.input_count(), 2);
         assert_eq!(graph.branch_count(), 2);
-        let mut left = AudioBlock::new(1, 2).unwrap();
+        let mut left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         left.channel_mut(0).unwrap().fill(0.25);
-        let mut right = AudioBlock::new(1, 2).unwrap();
+        let mut right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         right.channel_mut(0).unwrap().fill(0.5);
-        let mut scratch = AudioBlock::new(1, 2).unwrap();
-        let mut first = AudioBlock::new(1, 2).unwrap();
-        let mut second = AudioBlock::new(1, 2).unwrap();
+        let mut scratch =
+            AudioBlock::new(graph.mixer_channels(), PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut first = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut second = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         let mut destinations: [&mut AudioBlock; 2] = [&mut first, &mut second];
         graph
             .process(&[left, right], &mut scratch, &mut destinations)
             .unwrap();
-        assert_eq!(first.channel(0).unwrap(), &[0.75, 0.75]);
-        assert_eq!(second.channel(0).unwrap(), &[0.75, 0.75]);
+        assert_eq!(
+            first.channel(0).unwrap(),
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
+        assert_eq!(
+            second.channel(0).unwrap(),
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
 
-        let first_ring = AudioBlockRing::new(1, 1, 2).unwrap();
-        let second_ring = AudioBlockRing::new(1, 1, 2).unwrap();
-        let mut ring_left = AudioBlock::new(1, 2).unwrap();
+        let first_ring = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let second_ring = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut ring_left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         ring_left.channel_mut(0).unwrap().fill(0.25);
-        let mut ring_right = AudioBlock::new(1, 2).unwrap();
+        let mut ring_right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         ring_right.channel_mut(0).unwrap().fill(0.5);
         assert_eq!(
             graph
@@ -17034,21 +17362,21 @@ mod tests {
         );
         assert_eq!(
             first_ring.try_receive().unwrap().channel(0).unwrap(),
-            &[0.75, 0.75]
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
         );
         assert_eq!(
             second_ring.try_receive().unwrap().channel(0).unwrap(),
-            &[0.75, 0.75]
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
         );
 
-        let blocked_first = AudioBlockRing::new(1, 1, 2).unwrap();
-        let available_second = AudioBlockRing::new(1, 1, 2).unwrap();
-        let mut retained = AudioBlock::new(1, 2).unwrap();
+        let blocked_first = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let available_second = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut retained = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         retained.channel_mut(0).unwrap().fill(-1.0);
         blocked_first.try_submit(retained).unwrap();
-        let mut next_left = AudioBlock::new(1, 2).unwrap();
+        let mut next_left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         next_left.channel_mut(0).unwrap().fill(0.25);
-        let mut next_right = AudioBlock::new(1, 2).unwrap();
+        let mut next_right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         next_right.channel_mut(0).unwrap().fill(0.5);
         assert_eq!(
             graph
@@ -17062,24 +17390,30 @@ mod tests {
         );
         assert_eq!(
             blocked_first.try_receive().unwrap().channel(0).unwrap(),
-            &[-1.0, -1.0]
+            vec![-1.0; PROCESSING_QUANTUM_FRAMES].as_slice()
         );
         assert_eq!(
             available_second.try_receive().unwrap().channel(0).unwrap(),
-            &[0.75, 0.75]
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
         );
 
         let runtime_graph =
             compile_mixer_fanout_session(&session, RuntimeGeneration::new(12)).unwrap();
-        let mut runtime = RealtimeMixerFanout::new(runtime_graph, 1, &[1, 1], 1, 2).unwrap();
-        let runtime_first = AudioBlockRing::new(1, 1, 2).unwrap();
-        let runtime_second = AudioBlockRing::new(1, 1, 2).unwrap();
-        let mut runtime_left = AudioBlock::new(1, 2).unwrap();
+        let mut runtime = RealtimeMixerFanout::from_paths(
+            CompiledPathSet::single(runtime_graph),
+            1,
+            &[1, 1],
+            PROCESSING_QUANTUM_FRAMES,
+        )
+        .unwrap();
+        let runtime_first = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let runtime_second = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut runtime_left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         runtime_left.channel_mut(0).unwrap().fill(0.25);
         assert!(runtime
             .try_submit_input(0, RuntimeGeneration::new(12), &runtime_left)
             .unwrap());
-        let mut runtime_right = AudioBlock::new(1, 2).unwrap();
+        let mut runtime_right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         runtime_right.channel_mut(0).unwrap().fill(0.5);
         assert!(runtime
             .try_submit_input(1, RuntimeGeneration::new(12), &runtime_right)
@@ -17095,7 +17429,7 @@ mod tests {
             runtime.try_submit_input(0, RuntimeGeneration::new(13), &runtime_left),
             Err(MixerFanoutError::InputGeneration)
         );
-        let mut stale_runtime_left = AudioBlock::new(1, 2).unwrap();
+        let mut stale_runtime_left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         stale_runtime_left.channel_mut(0).unwrap().fill(0.25);
         stale_runtime_left.generation = 11;
         assert_eq!(
@@ -17109,10 +17443,16 @@ mod tests {
             2
         );
         let first_output = runtime_first.try_receive().unwrap();
-        assert_eq!(first_output.channel(0).unwrap(), &[0.75, 0.75]);
+        assert_eq!(
+            first_output.channel(0).unwrap(),
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
         runtime_first.try_recycle(first_output).unwrap();
         let second_output = runtime_second.try_receive().unwrap();
-        assert_eq!(second_output.channel(0).unwrap(), &[0.75, 0.75]);
+        assert_eq!(
+            second_output.channel(0).unwrap(),
+            vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
         runtime_second.try_recycle(second_output).unwrap();
 
         runtime.set_privacy_muted(true);
@@ -17129,10 +17469,16 @@ mod tests {
             2
         );
         let muted_first = runtime_first.try_receive().unwrap();
-        assert_eq!(muted_first.channel(0).unwrap(), &[0.0, 0.0]);
+        assert_eq!(
+            muted_first.channel(0).unwrap(),
+            vec![0.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
         runtime_first.try_recycle(muted_first).unwrap();
         let muted_second = runtime_second.try_receive().unwrap();
-        assert_eq!(muted_second.channel(0).unwrap(), &[0.0, 0.0]);
+        assert_eq!(
+            muted_second.channel(0).unwrap(),
+            vec![0.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
         runtime_second.try_recycle(muted_second).unwrap();
 
         // The control-plane latch is published atomically. Repeatedly cross
@@ -17153,10 +17499,16 @@ mod tests {
                 2
             );
             let active_first = runtime_first.try_receive().unwrap();
-            assert_eq!(active_first.channel(0).unwrap(), &[0.75, 0.75]);
+            assert_eq!(
+                active_first.channel(0).unwrap(),
+                vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+            );
             runtime_first.try_recycle(active_first).unwrap();
             let active_second = runtime_second.try_receive().unwrap();
-            assert_eq!(active_second.channel(0).unwrap(), &[0.75, 0.75]);
+            assert_eq!(
+                active_second.channel(0).unwrap(),
+                vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+            );
             runtime_second.try_recycle(active_second).unwrap();
 
             runtime.set_privacy_muted(true);
@@ -17173,30 +17525,45 @@ mod tests {
                 2
             );
             let next_muted_first = runtime_first.try_receive().unwrap();
-            assert_eq!(next_muted_first.channel(0).unwrap(), &[0.0, 0.0]);
+            assert_eq!(
+                next_muted_first.channel(0).unwrap(),
+                vec![0.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+            );
             runtime_first.try_recycle(next_muted_first).unwrap();
             let next_muted_second = runtime_second.try_receive().unwrap();
-            assert_eq!(next_muted_second.channel(0).unwrap(), &[0.0, 0.0]);
+            assert_eq!(
+                next_muted_second.channel(0).unwrap(),
+                vec![0.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+            );
             runtime_second.try_recycle(next_muted_second).unwrap();
         }
 
         struct CountingTap(std::sync::atomic::AtomicUsize);
         impl AudioTap for CountingTap {
             fn on_processed_block(&self, _start_frame: u64, block: &AudioBlock) {
-                assert_eq!(block.channel(0).unwrap(), &[0.75, 0.75]);
+                assert_eq!(
+                    block.channel(0).unwrap(),
+                    vec![0.75; PROCESSING_QUANTUM_FRAMES].as_slice()
+                );
                 self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
         let tap_graph = compile_mixer_fanout_session(&session, RuntimeGeneration::new(12)).unwrap();
-        let mut tap_runtime = RealtimeMixerFanout::new(tap_graph, 1, &[1, 1], 1, 2).unwrap();
+        let mut tap_runtime = RealtimeMixerFanout::from_paths(
+            CompiledPathSet::single(tap_graph),
+            1,
+            &[1, 1],
+            PROCESSING_QUANTUM_FRAMES,
+        )
+        .unwrap();
         assert!(tap_runtime
             .try_submit_input(0, RuntimeGeneration::new(12), &runtime_left)
             .unwrap());
         assert!(tap_runtime
             .try_submit_input(1, RuntimeGeneration::new(12), &runtime_right)
             .unwrap());
-        let mut tap_first = AudioBlock::new(1, 2).unwrap();
-        let mut tap_second = AudioBlock::new(1, 2).unwrap();
+        let mut tap_first = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut tap_second = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         let first_tap = CountingTap(std::sync::atomic::AtomicUsize::new(0));
         let second_tap = CountingTap(std::sync::atomic::AtomicUsize::new(0));
         let mut tap_destinations: [&mut AudioBlock; 2] = [&mut tap_first, &mut tap_second];
@@ -17212,11 +17579,16 @@ mod tests {
 
         let missing_graph =
             compile_mixer_fanout_session(&session, RuntimeGeneration::new(12)).unwrap();
-        let mut missing_runtime =
-            RealtimeMixerFanout::new(missing_graph, 1, &[1, 1], 1, 2).unwrap();
-        let missing_first = AudioBlockRing::new(1, 1, 2).unwrap();
-        let missing_second = AudioBlockRing::new(1, 1, 2).unwrap();
-        let mut retained_first = AudioBlock::new(1, 2).unwrap();
+        let mut missing_runtime = RealtimeMixerFanout::from_paths(
+            CompiledPathSet::single(missing_graph),
+            1,
+            &[1, 1],
+            PROCESSING_QUANTUM_FRAMES,
+        )
+        .unwrap();
+        let missing_first = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let missing_second = AudioBlockRing::new(1, 1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let mut retained_first = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         retained_first.channel_mut(0).unwrap().fill(6.0);
         retained_first.generation = 12;
         missing_runtime
@@ -17231,7 +17603,7 @@ mod tests {
             0
         );
         assert!(missing_first.try_receive().is_none());
-        let mut retained_second = AudioBlock::new(1, 2).unwrap();
+        let mut retained_second = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         retained_second.channel_mut(0).unwrap().fill(0.5);
         retained_second.generation = 12;
         missing_runtime
@@ -17247,19 +17619,19 @@ mod tests {
         );
         assert_eq!(
             missing_first.try_receive().unwrap().channel(0).unwrap(),
-            &[6.5, 6.5]
+            vec![6.5; PROCESSING_QUANTUM_FRAMES].as_slice()
         );
 
-        let mut stale_left = AudioBlock::new(1, 2).unwrap();
+        let mut stale_left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         stale_left.channel_mut(0).unwrap().fill(0.25);
         stale_left.generation = 11;
-        let mut protected_first = AudioBlock::new(1, 2).unwrap();
+        let mut protected_first = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         protected_first.channel_mut(0).unwrap().fill(4.0);
-        let mut protected_second = AudioBlock::new(1, 2).unwrap();
+        let mut protected_second = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         protected_second.channel_mut(0).unwrap().fill(5.0);
         let mut protected_destinations: [&mut AudioBlock; 2] =
             [&mut protected_first, &mut protected_second];
-        let fresh_right = AudioBlock::new(1, 2).unwrap();
+        let fresh_right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         assert_eq!(
             graph.process(
                 &[stale_left, fresh_right],
@@ -17268,14 +17640,20 @@ mod tests {
             ),
             Err(MixerFanoutError::StaleGeneration)
         );
-        assert_eq!(protected_first.channel(0).unwrap(), &[4.0, 4.0]);
-        assert_eq!(protected_second.channel(0).unwrap(), &[5.0, 5.0]);
+        assert_eq!(
+            protected_first.channel(0).unwrap(),
+            vec![4.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
+        assert_eq!(
+            protected_second.channel(0).unwrap(),
+            vec![5.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
 
         first.channel_mut(0).unwrap().fill(9.0);
         let mut wrong = AudioBlock::new(2, 2).unwrap();
         let mut invalid_destinations: [&mut AudioBlock; 2] = [&mut first, &mut wrong];
-        let invalid_left = AudioBlock::new(1, 2).unwrap();
-        let invalid_right = AudioBlock::new(1, 2).unwrap();
+        let invalid_left = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
+        let invalid_right = AudioBlock::new(1, PROCESSING_QUANTUM_FRAMES).unwrap();
         assert_eq!(
             graph.process(
                 &[invalid_left, invalid_right],
@@ -17284,7 +17662,10 @@ mod tests {
             ),
             Err(MixerFanoutError::Block(BlockError::ShapeMismatch))
         );
-        assert_eq!(first.channel(0).unwrap(), &[9.0, 9.0]);
+        assert_eq!(
+            first.channel(0).unwrap(),
+            vec![9.0; PROCESSING_QUANTUM_FRAMES].as_slice()
+        );
 
         let mut virtual_session = session.clone();
         let virtual_sink = virtual_session

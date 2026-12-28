@@ -3,3 +3,4 @@ dist-review-*/
 coverage/
 node_modules/
 src/i18n/generated/
+src/configurationMatrix.fixture.json

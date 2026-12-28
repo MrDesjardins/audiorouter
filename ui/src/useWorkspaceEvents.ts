@@ -33,6 +33,7 @@ export const WORKSPACE_EVENT_CATEGORIES = [
   "application.captureStateChanged",
   "runtime.recovered",
   "runtime.recoveryFailed",
+  "runtime.previewStopped",
   "comparison.restoreFailed",
 ] as const satisfies readonly StateEventCategory[];
 
@@ -125,6 +126,10 @@ export function useWorkspaceEvents({
         const bridgeEvent = result.events.find(
           (event) => event.category === "virtualBridge.failed" || event.category === "virtualBridge.expired",
         );
+        // A preview of an unsaved edit that lost its device is not restarted as the
+        // older saved route; the same batch also carries the device-change event,
+        // which would otherwise hide this.
+        const previewStopped = result.events.some((event) => event.category === "runtime.previewStopped");
         const comparisonRestoreFailed = result.events.some((event) => event.category === "comparison.restoreFailed");
         // Declared as errors in MESSAGE_TONES: "stopped" otherwise reads as a
         // success, which showed a green check and closed itself after 8 s
@@ -133,6 +138,8 @@ export function useWorkspaceEvents({
         // the device change that caused it.
         if (routeOutcome?.category === "runtime.recoveryFailed") {
           showMessage(say("workspaceEvents.recoveryFailed"));
+        } else if (previewStopped) {
+          showMessage(say("workspaceEvents.previewStopped"));
         } else if (routeOutcome?.category === "runtime.recovered") {
           showMessage(say("workspaceEvents.recovered"));
         } else if (routeOutcome?.category === "devices.bindingInvalidated") {
