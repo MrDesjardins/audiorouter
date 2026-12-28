@@ -478,6 +478,179 @@ fn preparing_with_a_generation_gets_past_a_busy_bypassed_output() {
     assert_eq!(answer["generation"], 7, "{answer}");
 }
 
+fn cable_node(id: &str, kind: NodeKind, bus: &str, channels: u8) -> Node {
+    let mut node = device_node(id, kind, None, channels);
+    node.ports.retain(|port| match kind {
+        NodeKind::VirtualRenderSource => {
+            port.direction == audiorouter_domain::PortDirection::Output
+        }
+        NodeKind::VirtualCaptureSink => port.direction == audiorouter_domain::PortDirection::Input,
+        _ => true,
+    });
+    node.parameters.insert("busId".into(), json!(bus));
+    node
+}
+
+fn cable_session(nodes: Vec<Node>, edges: Vec<Edge>) -> Session {
+    Session {
+        id: EntityId::new("bypassed-cards"),
+        name: "bypassed-cards".into(),
+        schema_version: 1,
+        revision: 0,
+        nodes,
+        edges,
+    }
+}
+
+fn setup_findings(rig: &mut Rig) -> String {
+    let findings = rig
+        .call(
+            "system.checkSetup",
+            json!({ "sessionId": "bypassed-cards" }),
+        )
+        .expect("Setup check answers");
+    findings["findings"].to_string()
+}
+
+/// A bypassed Cable input beside a pure Cable A -> Cable B route behaves like
+/// the card deleted: the route stays a cable route and Setup check is clean.
+#[test]
+fn a_pure_cable_route_ignores_a_second_bypassed_cable_input() {
+    let nodes = vec![
+        cable_node("in", NodeKind::VirtualRenderSource, "cable-a", 2),
+        cable_node("in2", NodeKind::VirtualRenderSource, "cable-c", 2),
+        cable_node("out", NodeKind::VirtualCaptureSink, "cable-b", 2),
+    ];
+    let edges = vec![edge("in", "out", 2, 2)];
+    let mut bypassed = cable_session(nodes.clone(), edges.clone());
+    bypassed.nodes[1].bypass = true;
+    let mut deleted = cable_session(nodes, edges);
+    deleted.nodes.retain(|node| node.id.as_str() != "in2");
+    let mut answers = Vec::new();
+    for session in [bypassed, deleted] {
+        let mut rig = Rig::new(fake());
+        rig.plane.insert_session(session).unwrap();
+        let prepared = rig
+            .call(
+                "nativePaths.prepare",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect("prepare");
+        assert!(setup_findings(&mut rig) == "[]");
+        answers.push(prepared);
+    }
+    assert_eq!(answers[0]["worker"], "cable", "{}", answers[0]);
+    assert_eq!(answers[0]["worker"], answers[1]["worker"]);
+    assert_eq!(answers[0]["renderBus"], answers[1]["renderBus"]);
+    assert_eq!(answers[0]["captureBus"], answers[1]["captureBus"]);
+}
+
+/// A bypassed 8-channel Cable input beside a working microphone behaves like
+/// the card deleted: Play succeeds, Setup check is clean and the microphone
+/// sounds the same.
+#[test]
+fn a_bypassed_eight_channel_cable_input_beside_a_mic_behaves_like_no_card() {
+    let nodes = vec![
+        device_node("mic", NodeKind::PhysicalInput, Some("mic-ok"), 2),
+        cable_node("cin", NodeKind::VirtualRenderSource, "cable-a", 8),
+        device_node("mix", NodeKind::Mixer, None, 2),
+        device_node("out", NodeKind::PhysicalOutput, Some("spk-ok"), 2),
+    ];
+    let edges = vec![
+        edge("mic", "mix", 2, 2),
+        edge("cin", "mix", 8, 2),
+        edge("mix", "out", 2, 2),
+    ];
+    let mut bypassed = cable_session(nodes.clone(), edges.clone());
+    bypassed.nodes[1].bypass = true;
+    let mut deleted = cable_session(nodes, edges);
+    deleted.nodes.retain(|node| node.id.as_str() != "cin");
+    deleted
+        .edges
+        .retain(|edge| edge.source_node.as_str() != "cin");
+    let mut levels = Vec::new();
+    let mut opened = Vec::new();
+    for session in [bypassed, deleted] {
+        let mut rig = Rig::new(fake());
+        rig.plane.insert_session(session).unwrap();
+        let prepared = rig
+            .call(
+                "nativePaths.prepare",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect("prepare");
+        assert_eq!(prepared["prepared"], true, "{prepared}");
+        assert!(setup_findings(&mut rig) == "[]");
+        rig.call(
+            "sessions.stop",
+            json!({ "sessionId": "bypassed-cards", "idempotencyKey": "stop" }),
+        )
+        .expect("Stop");
+        rig.play("bypassed-cards").expect("Play");
+        levels.push(rig.heard("spk-ok"));
+        opened.push(rig.fake.opened());
+    }
+    assert_level("bypassed 8ch cable input", levels[0], MIC);
+    assert_level("deleted card", levels[1], MIC);
+    assert_eq!(opened[0], opened[1], "{opened:?}");
+    assert!(!opened[0].iter().any(|id| id == "cable-a"));
+}
+
+/// Mic and a bypassed Cable input into a Mixer to a Cable output behaves like
+/// the card deleted: the same worker, answer and opened devices. A Cable
+/// output on the multi-path worker has no writer without a virtual-bus route,
+/// and a plain mic -> Cable output route already behaved that way before this
+/// change; the bypassed card does not change it.
+#[test]
+fn a_bypassed_cable_input_before_a_cable_output_behaves_like_no_card() {
+    let nodes = vec![
+        device_node("mic", NodeKind::PhysicalInput, Some("mic-ok"), 2),
+        cable_node("cin", NodeKind::VirtualRenderSource, "cable-a", 2),
+        device_node("mix", NodeKind::Mixer, None, 2),
+        cable_node("cout", NodeKind::VirtualCaptureSink, "cable-b", 2),
+    ];
+    let edges = vec![
+        edge("mic", "mix", 2, 2),
+        edge("cin", "mix", 2, 2),
+        edge("mix", "cout", 2, 2),
+    ];
+    let mut bypassed = cable_session(nodes.clone(), edges.clone());
+    bypassed.nodes[1].bypass = true;
+    let mut deleted = cable_session(nodes, edges);
+    deleted.nodes.retain(|node| node.id.as_str() != "cin");
+    deleted
+        .edges
+        .retain(|edge| edge.source_node.as_str() != "cin");
+    let mut prepared_answers = Vec::new();
+    for session in [bypassed, deleted] {
+        let mut rig = Rig::new(fake());
+        rig.plane.insert_session(session).unwrap();
+        let prepared = rig
+            .call(
+                "nativePaths.prepare",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect("prepare");
+        assert_eq!(prepared["prepared"], true, "{prepared}");
+        assert!(setup_findings(&mut rig) == "[]");
+        rig.call(
+            "sessions.stop",
+            json!({ "sessionId": "bypassed-cards", "idempotencyKey": "stop" }),
+        )
+        .expect("Stop");
+        rig.play("bypassed-cards").expect("Play");
+        rig.pump_once().expect("the worker pumps");
+        prepared_answers.push(prepared);
+        assert_eq!(
+            rig.fake.opened(),
+            ["mic-ok", "mic-ok"],
+            "only the microphone is opened"
+        );
+    }
+    assert_eq!(prepared_answers[0]["worker"], "paths");
+    assert_eq!(prepared_answers[0]["worker"], prepared_answers[1]["worker"]);
+}
+
 /// A bypassed source whose route returns into its own device plays silence
 /// and is not refused for feedback; turning its bypass off is.
 #[test]

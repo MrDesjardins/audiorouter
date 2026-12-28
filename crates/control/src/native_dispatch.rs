@@ -846,12 +846,17 @@ impl ControlPlane {
             .filter(|node| {
                 node.enabled
                     && node.bypass
-                    && matches!(
+                    && ((matches!(
                         node.kind,
                         NodeKind::PhysicalInput | NodeKind::PhysicalOutput
-                    )
-                    && (skip_bypassed_devices
-                        || !crate::native_paths::physical_endpoint_available(node, &endpoints))
+                    ) && (skip_bypassed_devices
+                        || !crate::native_paths::physical_endpoint_available(node, &endpoints)))
+                        // A bypassed loopback or Cable input behaves like the
+                        // card deleted: the worker binds no device for it.
+                        || matches!(
+                            node.kind,
+                            NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource
+                        ))
             })
             .map(|node| node.id.clone())
             .collect();

@@ -385,6 +385,154 @@ mod tests {
             .collect()
     }
 
+    /// Bypassed Cable cases judged by the same rule as the browser harness
+    /// (`ui/src/routeHarnessWorker.ts`), with their full sessions.
+    fn bypassed_cable_fixture() -> Vec<serde_json::Value> {
+        let node = |id: &str, kind: NodeKind, channels: u8, bypass: bool| {
+            let port = |name: &str, direction| audiorouter_domain::Port {
+                name: name.into(),
+                direction,
+                channels,
+            };
+            let ports = match kind {
+                NodeKind::VirtualRenderSource => {
+                    vec![port("out", audiorouter_domain::PortDirection::Output)]
+                }
+                NodeKind::VirtualCaptureSink => {
+                    vec![port("in", audiorouter_domain::PortDirection::Input)]
+                }
+                NodeKind::PhysicalInput => {
+                    vec![port("out", audiorouter_domain::PortDirection::Output)]
+                }
+                NodeKind::PhysicalOutput => {
+                    vec![port("in", audiorouter_domain::PortDirection::Input)]
+                }
+                _ => vec![
+                    port("in", audiorouter_domain::PortDirection::Input),
+                    port("out", audiorouter_domain::PortDirection::Output),
+                ],
+            };
+            Node {
+                id: EntityId::new(id),
+                kind,
+                type_version: 1,
+                name: id.into(),
+                enabled: true,
+                bypass,
+                parameters: Default::default(),
+                ports,
+            }
+        };
+        let cable = |id: &str, kind: NodeKind, channels: u8, bus: &str, bypass: bool| {
+            let mut node = node(id, kind, channels, bypass);
+            node.parameters
+                .insert("busId".into(), serde_json::json!(bus));
+            node
+        };
+        let device = |id: &str, kind: NodeKind| {
+            let mut node = node(id, kind, 2, false);
+            node.parameters.insert(
+                "endpointId".into(),
+                serde_json::json!(format!("{id}-endpoint")),
+            );
+            node
+        };
+        let edge =
+            |from: &str, to: &str, from_channels: u8, to_channels: u8| audiorouter_domain::Edge {
+                id: EntityId::new(format!("{from}->{to}")),
+                source_node: EntityId::new(from),
+                source_port: "out".into(),
+                destination_node: EntityId::new(to),
+                destination_port: "in".into(),
+                matrix: (0..usize::from(from_channels) * usize::from(to_channels))
+                    .map(|index| {
+                        if index / usize::from(to_channels) == index % usize::from(from_channels) {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect(),
+                enabled: true,
+            };
+        let session = |id: &str, nodes: Vec<Node>, edges: Vec<audiorouter_domain::Edge>| Session {
+            id: EntityId::new(id),
+            name: id.into(),
+            schema_version: 1,
+            revision: 1,
+            nodes,
+            edges,
+        };
+        let cases = vec![
+            (
+                "bypassed cable input beside cable A -> B",
+                session(
+                    "bypassed-cable-beside",
+                    vec![
+                        cable("in", NodeKind::VirtualRenderSource, 2, "cable-a", false),
+                        cable("in2", NodeKind::VirtualRenderSource, 2, "cable-c", true),
+                        cable("out", NodeKind::VirtualCaptureSink, 2, "cable-b", false),
+                    ],
+                    vec![edge("in", "out", 2, 2)],
+                ),
+            ),
+            (
+                "bypassed 8-channel cable input beside a mic",
+                session(
+                    "bypassed-cable-8ch",
+                    vec![
+                        cable("cin", NodeKind::VirtualRenderSource, 8, "cable-a", true),
+                        device("mic", NodeKind::PhysicalInput),
+                        node("mix", NodeKind::Mixer, 2, false),
+                        device("out", NodeKind::PhysicalOutput),
+                    ],
+                    vec![
+                        edge("cin", "mix", 8, 2),
+                        edge("mic", "mix", 2, 2),
+                        edge("mix", "out", 2, 2),
+                    ],
+                ),
+            ),
+            (
+                "bypassed cable input before a cable output",
+                session(
+                    "bypassed-cable-output",
+                    vec![
+                        cable("cin", NodeKind::VirtualRenderSource, 2, "cable-a", true),
+                        device("mic", NodeKind::PhysicalInput),
+                        node("mix", NodeKind::Mixer, 2, false),
+                        cable("cout", NodeKind::VirtualCaptureSink, 2, "cable-b", false),
+                    ],
+                    vec![
+                        edge("cin", "mix", 2, 2),
+                        edge("mic", "mix", 2, 2),
+                        edge("mix", "cout", 2, 2),
+                    ],
+                ),
+            ),
+        ];
+        cases
+            .into_iter()
+            .map(|(name, session)| {
+                let pruned = audiorouter_engine::prune_inactive_upstream(&session);
+                let worker = if crate::cable_routes::cable_route_check(&pruned).is_some() {
+                    "cable"
+                } else if choose_native_worker(&session).worker == NativeWorker::SingleEndpoint {
+                    "endpoint"
+                } else {
+                    "paths"
+                };
+                // Serialized as a string so the UI formatter cannot reflow
+                // the session JSON differently from this generator.
+                serde_json::json!({
+                    "name": name,
+                    "session": serde_json::to_string(&session).unwrap(),
+                    "worker": worker,
+                })
+            })
+            .collect()
+    }
+
     /// The worker each matrix session plays on, as the browser harness
     /// (`ui/src/routeHarness.tsx`) must answer it: the same rule as
     /// `dispatch_native_paths_prepare`, cable routes first.
@@ -407,6 +555,7 @@ mod tests {
         let mut text = serde_json::to_string_pretty(&serde_json::json!({
             "source": "crates/control/src/worker_choice.rs (tests::write_the_ui_worker_fixture); do not edit by hand",
             "cases": cases,
+            "bypassedCable": bypassed_cable_fixture(),
         }))
         .unwrap();
         text.push('\n');

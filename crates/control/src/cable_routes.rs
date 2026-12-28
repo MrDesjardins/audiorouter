@@ -274,15 +274,20 @@ pub(crate) fn cable_route_check(
             .iter()
             .filter(move |node| node.enabled && node.kind == kind)
     };
-    let sources: Vec<&Node> = enabled(NodeKind::VirtualRenderSource).collect();
-    if sources.is_empty() {
+    let all_sources: Vec<&Node> = enabled(NodeKind::VirtualRenderSource).collect();
+    if all_sources.is_empty() {
         return None;
     }
-    // A bypassed Cable input does not make a cable route unless the route is
-    // cable-to-cable: beside another source, or with no Cable output to feed,
-    // the multi-path worker plays it as silence. A pure cable-to-cable route
-    // with a bypassed input stays here, where its latch silences it.
-    if sources.iter().all(|node| node.bypass) {
+    // A bypassed Cable input behaves like the card deleted. Beside another
+    // source, or with no Cable output to feed, the multi-path worker plays it
+    // as silence. A pure cable-to-cable route with only bypassed inputs stays
+    // on the cable worker, whose latch keeps it silent.
+    let active_sources: Vec<&Node> = all_sources
+        .iter()
+        .copied()
+        .filter(|node| !node.bypass)
+        .collect();
+    let sources = if active_sources.is_empty() {
         let another_source = session.nodes.iter().any(|node| {
             node.enabled
                 && node.kind != NodeKind::VirtualRenderSource
@@ -291,12 +296,17 @@ pub(crate) fn cable_route_check(
         let cable_sink = session
             .nodes
             .iter()
-            .any(|node| node.enabled && node.kind == NodeKind::VirtualCaptureSink);
+            .any(|node| node.enabled && !node.bypass && node.kind == NodeKind::VirtualCaptureSink);
         if another_source || !cable_sink {
             return None;
         }
-    }
-    let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink).collect();
+        all_sources
+    } else {
+        active_sources
+    };
+    let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink)
+        .filter(|node| !node.bypass)
+        .collect();
     if sources.len() != 1 || sinks.len() != 1 {
         let ids = sources
             .iter()
@@ -310,6 +320,7 @@ pub(crate) fn cable_route_check(
         .iter()
         .filter(|node| {
             node.enabled
+                && !node.bypass
                 && !matches!(
                     node.kind,
                     NodeKind::VirtualRenderSource | NodeKind::VirtualCaptureSink

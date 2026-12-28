@@ -314,8 +314,21 @@ pub(crate) fn missing_device_reasons(session: &Session) -> Vec<RefusalReason> {
 /// saved session alone: no device is opened, no plugin started, no file decoded.
 /// Setup check shows exactly these before Play; Play adds the facts only it has.
 pub(crate) fn route_reasons(session: &Session) -> Vec<RefusalReason> {
+    // A bypassed loopback or Cable input plays silence on the multi-path
+    // worker; judge it as the card deleted, like preparation does.
+    let mut judged = session.clone();
+    for node in &mut judged.nodes {
+        if node.bypass
+            && matches!(
+                node.kind,
+                NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource
+            )
+        {
+            node.enabled = false;
+        }
+    }
     let mut reasons = diagnose(
-        session,
+        &judged,
         RefusalTarget::NativePaths,
         &RefusalFacts::default(),
     );

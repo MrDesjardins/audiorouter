@@ -152,16 +152,17 @@ function endpointWorkerApplies(session: Session): boolean {
 
 /** The cable-route rule of `crates/control/src/cable_routes.rs` (`cable_route_check`). */
 function isCableRoute(session: Session): boolean {
-  const sources = session.nodes.filter((node) => node.enabled && node.kind === "virtualRenderSource");
-  if (sources.length === 0) return false;
-  if (sources.every((node) => node.bypass)) {
+  const allSources = session.nodes.filter((node) => node.enabled && node.kind === "virtualRenderSource");
+  if (allSources.length === 0) return false;
+  const activeSources = allSources.filter((node) => !node.bypass);
+  if (activeSources.length === 0) {
     const anotherSource = session.nodes.some(
       (node) =>
         node.enabled &&
         node.kind !== "virtualRenderSource" &&
         (PART[node.kind] === "capture" || PART[node.kind] === "otherSource"),
     );
-    const cableSink = session.nodes.some((node) => node.enabled && node.kind === "virtualCaptureSink");
+    const cableSink = session.nodes.some((node) => node.enabled && !node.bypass && node.kind === "virtualCaptureSink");
     if (anotherSource || !cableSink) return false;
   }
   return true;
