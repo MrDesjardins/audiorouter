@@ -477,3 +477,93 @@ fn preparing_with_a_generation_gets_past_a_busy_bypassed_output() {
     assert_eq!(answer["prepared"], true, "{answer}");
     assert_eq!(answer["generation"], 7, "{answer}");
 }
+
+/// A bypassed source whose route returns into its own device plays silence
+/// and is not refused for feedback; turning its bypass off is.
+#[test]
+fn a_bypassed_source_feeding_its_own_render_device_is_refused_only_when_turned_on() {
+    for kind in [NodeKind::PhysicalInput, NodeKind::EndpointLoopback] {
+        let what = format!("{kind:?}");
+        let fake = fake();
+        fake.add_cable_end(
+            endpoint_info("loop-out", Render, 2, 32, true, 48_000),
+            "Loop Out",
+            "loop-cable",
+        );
+        fake.add_cable_end(
+            endpoint_info("loop-in", Capture, 2, 32, true, 48_000),
+            "Loop In",
+            "loop-cable",
+        );
+        let mut card = device_node("a", kind, None, 2);
+        card.bypass = true;
+        card.ports
+            .retain(|port| port.direction == audiorouter_domain::PortDirection::Output);
+        match kind {
+            NodeKind::PhysicalInput => {
+                card.parameters
+                    .insert("endpointId".into(), json!("loop-in"));
+            }
+            NodeKind::EndpointLoopback => {
+                card.parameters
+                    .insert("endpointId".into(), json!("loop-out"));
+            }
+            _ => unreachable!(),
+        }
+        let session = Session {
+            id: EntityId::new("bypassed-cards"),
+            name: "bypassed-cards".into(),
+            schema_version: 1,
+            revision: 0,
+            nodes: vec![
+                card,
+                device_node("gain", NodeKind::Gain, None, 2),
+                device_node("out", NodeKind::PhysicalOutput, Some("loop-out"), 2),
+            ],
+            edges: vec![edge("a", "gain", 2, 2), edge("gain", "out", 2, 2)],
+        };
+        let mut rig = Rig::new(fake);
+        play(&mut rig, session).unwrap_or_else(|error| panic!("{what}: Play refused: {error}"));
+        let findings = rig
+            .call(
+                "system.checkSetup",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect("Setup check answers");
+        assert!(
+            !findings.to_string().contains("feedbackLoop"),
+            "{what}: {findings}"
+        );
+        // Stopped, the bypass goes off; Play and Setup check refuse the loop.
+        rig.call(
+            "sessions.stop",
+            json!({ "sessionId": "bypassed-cards", "idempotencyKey": "stop" }),
+        )
+        .expect("Stop");
+        rig.call(
+            "nodes.toggle",
+            json!({
+                "sessionId": "bypassed-cards", "node": "a", "target": "bypass",
+                "idempotencyKey": "unbypass",
+            }),
+        )
+        .expect("the edit is saved");
+        let error = rig
+            .call(
+                "nativePaths.prepare",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect_err("an active loop is refused");
+        assert!(error.to_lowercase().contains("feedback"), "{what}: {error}");
+        let findings = rig
+            .call(
+                "system.checkSetup",
+                json!({ "sessionId": "bypassed-cards" }),
+            )
+            .expect("Setup check answers");
+        assert!(
+            findings.to_string().contains("feedbackLoop"),
+            "{what}: {findings}"
+        );
+    }
+}

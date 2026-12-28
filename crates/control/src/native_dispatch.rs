@@ -836,6 +836,10 @@ impl ControlPlane {
                 "renderEndpointIds": [render.id],
             }));
         }
+        // A closed loop through the route's own devices is refused before any
+        // card is judged or opened, so a feedback refusal names the loop even
+        // when its input is a kind Play cannot open on its own.
+        self.validate_endpoint_feedback(target)?;
         let unavailable_bypassed_endpoints: HashSet<_> = session
             .nodes
             .iter()

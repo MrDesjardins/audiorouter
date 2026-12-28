@@ -188,7 +188,11 @@ pub(crate) fn reject_endpoint_feedback(
     returns: &[(String, String)],
 ) -> Result<(), ControlError> {
     for source in session.nodes.iter().filter(|node| {
+        // A bypassed source plays silence (it is never opened as a loopback),
+        // so it cannot feed an output back into its own device; turning the
+        // bypass off still refuses the loop.
         node.enabled
+            && !node.bypass
             && matches!(
                 node.kind,
                 NodeKind::PhysicalInput | NodeKind::EndpointLoopback

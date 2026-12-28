@@ -142,16 +142,18 @@ fn discovered_sidechain_port_plans_commit_replay_and_undo_atomically() {
 fn endpoint_feedback_names_the_return_and_accepts_a_separate_recording_cable() {
     let mut session = feedback_fixture();
     let returns = vec![("cable-b-input".into(), "cable-b-output".into())];
-    for bypass in [false, true] {
-        session.nodes[1].bypass = bypass;
-        let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
-        let message = control_error_message(&error);
-        assert!(
-            message.contains("game")
-                && message.contains("recording")
-                && message.contains("different output cable")
-        );
-    }
+    // A bypassed source plays silence, so the loop is not refused until its
+    // bypass is turned off.
+    session.nodes[0].bypass = true;
+    reject_endpoint_feedback(&session, &returns).unwrap();
+    session.nodes[0].bypass = false;
+    let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
+    let message = control_error_message(&error);
+    assert!(
+        message.contains("game")
+            && message.contains("recording")
+            && message.contains("different output cable")
+    );
     session.nodes[3]
         .parameters
         .insert("endpointId".into(), json!("cable-c-input"));
