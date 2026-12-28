@@ -774,6 +774,249 @@ fn a_retry_error_names_the_card_only_when_it_is_an_active_one() {
     ));
 }
 
+/// Toggling the bypass of a card whose device came back opens no device for a
+/// client that may not restart devices: an Editor, or the desktop without the
+/// user's device consent. The old route keeps playing and says what is needed.
+#[test]
+fn an_unbypass_without_device_permission_opens_no_device() {
+    for (what, grant) in [
+        ("editor", ClientGrant::for_role(ClientRole::Editor)),
+        ("desktop without consent", ClientGrant::for_desktop_shell()),
+    ] {
+        let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+        card.parameters
+            .insert("endpointId".into(), json!("mic-back"));
+        let mut rig = Rig::new(fake());
+        play(&mut rig, route(card)).expect("Play");
+        assert_level(&format!("{what}: before"), rig.heard("spk-ok"), GAME);
+        // The device comes back: only a permitted Play may open it.
+        rig.fake.add(
+            endpoint_info("mic-back", Capture, 2, 32, true, 48_000),
+            "Mic again",
+        );
+        rig.fake.feed("mic-back").set(MIC.0, MIC.1);
+        let opened_before = rig.fake.opened();
+        let response = rig.plane.dispatch_authorized(
+            JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: "nodes.toggle".into(),
+                params: Some(json!({
+                    "sessionId": "bypassed-cards", "node": "a", "target": "bypass",
+                    "idempotencyKey": "unbypass",
+                })),
+            },
+            &grant,
+        );
+        assert!(response.error.is_none(), "{what}: {:?}", response.error);
+        let result = response.result.expect("the edit is saved");
+        assert_eq!(
+            result["activation"]["native"]["state"], "restartRequired",
+            "{what}: {result}"
+        );
+        assert_eq!(
+            rig.fake.opened(),
+            opened_before,
+            "{what}: an unbypass opened a device without permission"
+        );
+        assert_level(&format!("{what}: after"), rig.heard("spk-ok"), GAME);
+    }
+}
+
+/// Turning a bypass off when the device's format is refused keeps the old
+/// audio playing, reports the format error and leaves the card silent.
+#[test]
+fn an_unbypass_whose_format_is_refused_keeps_audio_playing_and_is_remembered() {
+    let fake = fake();
+    fake.add(
+        endpoint_info("hp-mono", Render, 1, 32, true, 48_000),
+        "Mono out",
+    );
+    let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
+    session
+        .nodes
+        .push(device_node("gain", NodeKind::Gain, None, 2));
+    session
+        .edges
+        .retain(|edge| edge.source_node.as_str() != "game");
+    session.edges.push(edge("game", "gain", 2, 2));
+    session.edges.push(edge("gain", "mix", 2, 2));
+    let mut out2 = device_node("out2", NodeKind::PhysicalOutput, Some("hp-mono"), 2);
+    out2.bypass = true;
+    session.nodes.push(out2);
+    session.edges.push(edge("mix", "out2", 2, 2));
+    let mut rig = Rig::new(fake);
+    play(&mut rig, session).expect("Play");
+    assert_level(
+        "mic and game play",
+        rig.heard("spk-ok"),
+        (MIC.0 + GAME.0, MIC.1 + GAME.1),
+    );
+    let toggle = rig
+        .call(
+            "nodes.toggle",
+            json!({
+                "sessionId": "bypassed-cards", "node": "out2", "target": "bypass",
+                "idempotencyKey": "unbypass",
+            }),
+        )
+        .expect("the edit is saved");
+    assert_eq!(
+        toggle["activation"]["native"]["state"], "restartRequired",
+        "{toggle}"
+    );
+    assert_eq!(
+        toggle["activation"]["state"], "running",
+        "the route is playing again: {toggle}"
+    );
+    assert!(
+        toggle["activation"]["native"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("output fan-out endpoints")),
+        "{toggle}"
+    );
+    assert!(!rig.fake.opened().iter().any(|id| id == "hp-mono"));
+    assert_level(
+        "audio resumed",
+        rig.heard("spk-ok"),
+        (MIC.0 + GAME.0, MIC.1 + GAME.1),
+    );
+    // A later slider move reports the same remembered error and does not
+    // reopen the devices or restart the route again.
+    let opened_before = rig.fake.opened();
+    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
+    let edited = rig
+        .call(
+            "nodes.set",
+            json!({
+                "sessionId": "bypassed-cards", "node": "gain",
+                "parameters": { "gainDb": -6.0 }, "idempotencyKey": "slider",
+            }),
+        )
+        .expect("the edit is saved");
+    assert_eq!(
+        edited["activation"]["native"]["state"], "restartRequired",
+        "{edited}"
+    );
+    assert!(
+        edited["activation"]["native"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("output fan-out endpoints")),
+        "{edited}"
+    );
+    assert_eq!(rig.fake.opened(), opened_before, "no device reopened");
+    assert_eq!(
+        rig.plane.native_multi_input_worker_generation, worker_generation_before,
+        "the route did not restart again"
+    );
+    let after = rig.heard("spk-ok");
+    assert!(after[0] > 0.0 && after[1] > 0.0, "still playing: {after:?}");
+}
+
+/// A busy microphone whose bypass is turned off while it is still busy leaves
+/// the old route playing, reports the device error, and later edits do not
+/// reopen it or make the microphone audible.
+#[test]
+fn a_refused_unbypass_resumes_audio_and_later_edits_do_not_reopen_devices() {
+    let mut session = route(device_node("a", NodeKind::PhysicalInput, Some("mic-ok"), 2));
+    session.nodes[0].bypass = true;
+    session
+        .nodes
+        .push(device_node("gain", NodeKind::Gain, None, 2));
+    session
+        .edges
+        .retain(|edge| edge.source_node.as_str() != "game");
+    session.edges.push(edge("game", "gain", 2, 2));
+    session.edges.push(edge("gain", "mix", 2, 2));
+    let mut rig = Rig::new(fake());
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    play(&mut rig, session).expect("Play");
+    assert_level("bypassed mic silent", rig.heard("spk-ok"), GAME);
+    let toggle = toggle_bypass(&mut rig);
+    assert_eq!(
+        toggle["activation"]["native"]["state"], "restartRequired",
+        "{toggle}"
+    );
+    assert_eq!(
+        toggle["activation"]["state"], "running",
+        "the route is playing again: {toggle}"
+    );
+    assert!(
+        toggle["activation"]["native"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("in use")),
+        "{toggle}"
+    );
+    assert!(!rig
+        .fake
+        .opened()
+        .windows(2)
+        .any(|pair| pair == ["mic-ok", "mic-ok"]));
+    assert_level("the mic stays a silent stand-in", rig.heard("spk-ok"), GAME);
+    let opened_before = rig.fake.opened();
+    let worker_generation_before = rig.plane.native_multi_input_worker_generation;
+    let edited = rig
+        .call(
+            "nodes.set",
+            json!({
+                "sessionId": "bypassed-cards", "node": "gain",
+                "parameters": { "gainDb": -6.0 }, "idempotencyKey": "slider",
+            }),
+        )
+        .expect("the edit is saved");
+    assert_eq!(
+        edited["activation"]["native"]["state"], "restartRequired",
+        "{edited}"
+    );
+    assert!(
+        edited["activation"]["native"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("in use")),
+        "{edited}"
+    );
+    assert_eq!(rig.fake.opened(), opened_before, "no device reopened");
+    assert_eq!(
+        rig.plane.native_multi_input_worker_generation, worker_generation_before,
+        "the route did not restart again"
+    );
+    assert_level("the mic never became audible", rig.heard("spk-ok"), GAME);
+}
+
+/// A restart whose start fails after a good preparation also resumes the old
+/// audio with its stand-in cards excluded, and reports the original failure.
+#[test]
+fn a_failed_restart_start_resumes_audio_with_the_old_stand_ins() {
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters
+        .insert("endpointId".into(), json!("mic-back"));
+    let mut rig = Rig::new(fake());
+    play(&mut rig, route(card)).expect("Play");
+    assert_level("silent first", rig.heard("spk-ok"), GAME);
+    rig.fake.add(
+        endpoint_info("mic-back", Capture, 2, 32, true, 48_000),
+        "Mic again",
+    );
+    rig.fake.feed("mic-back").set(MIC.0, MIC.1);
+    rig.plane.fail_next_session_activation = true;
+    let toggle = toggle_bypass(&mut rig);
+    assert_eq!(
+        toggle["activation"]["native"]["state"], "restartRequired",
+        "{toggle}"
+    );
+    assert_eq!(
+        toggle["activation"]["state"], "running",
+        "the route is playing again: {toggle}"
+    );
+    assert!(
+        toggle["activation"]["native"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("injected activation failure")),
+        "{toggle}"
+    );
+    // The card that was a stand-in stays silent: only the game is heard.
+    assert_level("old audio resumed", rig.heard("spk-ok"), GAME);
+}
+
 /// A bypassed source whose route returns into its own device plays silence
 /// and is not refused for feedback; turning its bypass off is.
 #[test]

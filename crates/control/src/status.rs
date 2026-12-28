@@ -1,6 +1,8 @@
 //! Runtime status, audio status, generations, event subscriptions and verbose diagnostics.
 
 use super::*;
+#[cfg(windows)]
+use std::collections::HashSet;
 
 /// Durations and plugin-start count of one live graph publication, reported
 /// by `graph.commit` so reuse is measurable rather than assumed (D7).
@@ -9,6 +11,15 @@ pub(crate) struct LivePublicationTiming {
     pub(crate) prepare_micros: u64,
     pub(crate) swap_micros: u64,
     pub(crate) plugin_starts: usize,
+}
+
+/// The result of restarting a playing route for a saved change.
+pub(crate) struct MultiInputRestart {
+    pub(crate) generation: u64,
+    /// Set when the saved change could not be applied because a device did
+    /// not open, so the route resumed with its previous stand-in cards left
+    /// silent; the error that refused the restart.
+    pub(crate) blocked_by: Option<ControlError>,
 }
 
 pub(crate) fn elapsed_micros(started: Instant) -> u64 {
@@ -308,6 +319,8 @@ impl ControlPlane {
                 })
                 .collect::<Vec<_>>();
             // Devices are opened only once nothing else stands in the way.
+            // A card a failed restart left as a stand-in reports that same
+            // error here, so later edits do not keep restarting after it.
             let endpoint_change = if unopened.is_empty() {
                 None
             } else {
@@ -318,7 +331,7 @@ impl ControlPlane {
                         .or_else(|| {
                             unopened
                                 .iter()
-                                .find_map(|node| self.probe_unopened_device(node).err())
+                                .find_map(|node| worker.remembered_open_error(&node.id))
                         })
                         .unwrap_or_else(|| {
                             ControlError::RestartRequired(
@@ -408,25 +421,6 @@ impl ControlPlane {
 
     /// Listed is not the same as usable: a device that is busy or refused
     /// would stop the playing route on restart.
-    #[cfg(windows)]
-    fn probe_unopened_device(&self, node: &audiorouter_domain::Node) -> Result<(), ControlError> {
-        use audiorouter_windows_audio::EndpointDirection;
-        let direction = match node.kind {
-            NodeKind::PhysicalOutput => EndpointDirection::Render,
-            NodeKind::PhysicalInput => EndpointDirection::Capture,
-            _ => return Ok(()),
-        };
-        let id = node.parameters.get("endpointId").and_then(Value::as_str);
-        match self
-            .active_endpoint_inventory()?
-            .iter()
-            .find(|endpoint| Some(endpoint.id.as_str()) == id && endpoint.direction == direction)
-        {
-            Some(endpoint) => self.probe_endpoint_opens(endpoint),
-            None => Ok(()),
-        }
-    }
-
     #[cfg(windows)]
     fn preflight_unopened_source(
         &self,
@@ -627,7 +621,7 @@ impl ControlPlane {
         &mut self,
         session_id: &EntityId,
         generation: u64,
-    ) -> Option<Result<u64, ControlError>> {
+    ) -> Option<Result<MultiInputRestart, ControlError>> {
         let on_paths = self.native_multi_input_worker_session.as_ref() == Some(session_id)
             && self.native_multi_input_worker.is_some();
         let on_endpoint = self.native_endpoint_session_is_attached(session_id);
@@ -642,19 +636,148 @@ impl ControlPlane {
             return None;
         }
         Some((|| {
+            // Read the old worker's stand-in cards before detaching it: if the
+            // restart fails, the route resumes with exactly these cards left
+            // as silence, so nothing else is silenced and no other device is
+            // bound in a card's place.
+            let stand_in_cards: HashSet<EntityId> = if on_paths {
+                self.native_multi_input_worker
+                    .as_ref()
+                    .map(|worker| {
+                        worker
+                            .unavailable_bypassed_endpoints
+                            .iter()
+                            .chain(worker.unopened_capture_nodes.iter())
+                            .cloned()
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            } else {
+                HashSet::new()
+            };
             self.session_stop(session_id)?;
             if on_endpoint {
                 self.detach_native_endpoint_worker_for_session(session_id)?;
             } else {
                 self.detach_native_multi_input_worker()?;
             }
-            self.dispatch_native_paths_prepare(Some(json!({ "sessionId": session_id.as_str() })))?;
-            let started = self.session_start(session_id)?;
-            Ok(started
-                .get("generation")
-                .and_then(Value::as_u64)
-                .unwrap_or(generation))
+            let attempted = (|| -> Result<u64, ControlError> {
+                self.dispatch_native_paths_prepare_excluding(
+                    Some(json!({ "sessionId": session_id.as_str() })),
+                    &HashSet::new(),
+                )?;
+                let started = self.session_start(session_id)?;
+                Ok(started
+                    .get("generation")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(generation))
+            })();
+            match attempted {
+                Ok(restarted) => Ok(MultiInputRestart {
+                    generation: restarted,
+                    blocked_by: None,
+                }),
+                Err(original) if !stand_in_cards.is_empty() && on_paths => {
+                    self.release_failed_restart(session_id);
+                    let restarted = match self.prepare_and_start_restart(
+                        session_id,
+                        &stand_in_cards,
+                        generation,
+                    ) {
+                        Ok(restarted) => restarted,
+                        Err(_) => {
+                            self.release_failed_restart(session_id);
+                            return Err(original);
+                        }
+                    };
+                    // Remember which cards still failed to open and why, so
+                    // later edits report this instead of restarting again
+                    // until Stop and Play.
+                    let active_failed: Vec<EntityId> = self
+                        .get_session(session_id)
+                        .map(|saved| {
+                            saved
+                                .nodes
+                                .iter()
+                                .filter(|node| {
+                                    node.enabled
+                                        && !node.bypass
+                                        && stand_in_cards.contains(&node.id)
+                                })
+                                .map(|node| node.id.clone())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    if let Some(worker) = self.native_multi_input_worker.as_mut() {
+                        for node_id in active_failed {
+                            worker
+                                .excluded_card_errors
+                                .insert(node_id, original.clone());
+                        }
+                    }
+                    Ok(MultiInputRestart {
+                        generation: restarted,
+                        blocked_by: Some(original),
+                    })
+                }
+                Err(error) => {
+                    self.release_failed_restart(session_id);
+                    Err(error)
+                }
+            }
         })())
+    }
+
+    /// Prepare and start the session again with `excluded` left as silent
+    /// stand-ins. Returns the generation the runtime started.
+    #[cfg(windows)]
+    fn prepare_and_start_restart(
+        &mut self,
+        session_id: &EntityId,
+        excluded: &HashSet<EntityId>,
+        fallback_generation: u64,
+    ) -> Result<u64, ControlError> {
+        self.dispatch_native_paths_prepare_excluding(
+            Some(json!({ "sessionId": session_id.as_str() })),
+            excluded,
+        )?;
+        let started = self.session_start(session_id)?;
+        Ok(started
+            .get("generation")
+            .and_then(Value::as_u64)
+            .unwrap_or(fallback_generation))
+    }
+
+    /// Release whatever a failed restart attempt left attached, all stopped.
+    #[cfg(windows)]
+    fn release_failed_restart(&mut self, session_id: &EntityId) {
+        let worker_running = self
+            .native_multi_input_worker
+            .as_ref()
+            .is_some_and(|worker| worker.is_running());
+        if worker_running {
+            let _ = self.stop_session_audio(session_id);
+        }
+        if self.native_output_fanout_session.as_ref() == Some(session_id)
+            && self.native_output_fanout.is_some()
+        {
+            let _ = self.detach_native_output_fanout();
+        }
+        if self.native_multi_input_worker_session.as_ref() == Some(session_id)
+            && self.native_multi_input_worker.is_some()
+        {
+            let _ = self.detach_native_multi_input_worker();
+        }
+        if self.native_endpoint_session_is_attached(session_id) {
+            let _ = self.detach_native_endpoint_worker_for_session(session_id);
+        }
+        if self
+            .cable_route_prepared
+            .as_ref()
+            .is_some_and(|(id, _)| id == session_id)
+        {
+            self.cable_route_prepared = None;
+        }
     }
 
     /// Whether the route must keep playing as it is instead of restarting:
@@ -669,7 +792,7 @@ impl ControlPlane {
         &mut self,
         _session_id: &EntityId,
         _generation: u64,
-    ) -> Option<Result<u64, ControlError>> {
+    ) -> Option<Result<MultiInputRestart, ControlError>> {
         None
     }
 

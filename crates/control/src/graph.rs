@@ -823,9 +823,23 @@ impl ControlPlane {
                         match self.restart_or_keep_multi_input_route(&result.session_id, generation)
                         {
                             Some(Ok(restarted)) => {
-                                generation = restarted;
-                                self.live_graph_stale.remove(&result.session_id);
-                                json!({ "state": "restarted", "adapter": "multi-input", "reason": reason })
+                                generation = restarted.generation;
+                                if let Some(blocked) = restarted.blocked_by {
+                                    // The route resumed on its previous stand-ins:
+                                    // the saved change is not applied, and the
+                                    // error that refused it is the reason.
+                                    self.live_graph_stale.insert(result.session_id.clone());
+                                    json!({
+                                        "state": "restartRequired",
+                                        "reason": format!(
+                                            "{reason}; automatic restart failed: {}",
+                                            control_error_message(&blocked)
+                                        ),
+                                    })
+                                } else {
+                                    self.live_graph_stale.remove(&result.session_id);
+                                    json!({ "state": "restarted", "adapter": "multi-input", "reason": reason })
+                                }
                             }
                             Some(Err(restart)) => {
                                 self.live_graph_stale.insert(result.session_id.clone());
