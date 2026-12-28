@@ -118,6 +118,12 @@ build, lint, formatting, Clippy, contract drift and docs checks passed.
 the moderate semver advisory GHSA-rfgr-cjwv-66j6. Leave lockfile maintenance
 to a dependency update. Next: hosted checks and the attended checks above.
 
+PR #263, run 52200961907: Stream Deck's Windows macro test failed at Setup
+(`CouldNotAutoloadMatchingModule` for `ConvertTo-SecureString`), failing the
+aggregate gate. Reuse the verification runner's `childEnvironment` to remove
+the inherited PowerShell 7 module search path for Windows PowerShell 5.1.
+Local PS 5.1 has no `pwsh` installation; the hosted runner must confirm the fix.
+
 ### Four-day driver campaign - 2026-12-20
 
 Owner authorizes unattended VirtualBox driver testing for at least four days.

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { childEnvironment } from '../quality/verify.mjs';
 
 test('Windows macro buttons send authenticated, unique local requests', { skip: process.platform !== 'win32' }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'AR macro '));
@@ -26,8 +27,11 @@ test('Windows macro buttons send authenticated, unique local requests', { skip: 
   t.after(() => server.close());
   const port = String(server.address().port);
   const script = fileURLToPath(new URL('AudioRouter.ps1', import.meta.url));
-  const run = (...args) => promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', ...args], {
-    env: { ...process.env, LOCALAPPDATA: root, AR_SCRIPT: script }, timeout: 15000,
+  // Actions runs Node under pwsh. Let Windows PowerShell discover its own
+  // Microsoft.PowerShell.Security module for the DPAPI round trip.
+  const shell = 'powershell.exe';
+  const run = (...args) => promisify(execFile)(shell, ['-NoProfile', '-NonInteractive', ...args], {
+    env: { ...childEnvironment(shell), LOCALAPPDATA: root, AR_SCRIPT: script }, timeout: 15000,
   });
   const press = (...args) => run('-File', script, '-Port', port, '-Action', ...args);
   await assert.rejects(press('PlayStop'), /Setup/);
