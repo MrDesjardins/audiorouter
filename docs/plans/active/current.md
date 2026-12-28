@@ -32,6 +32,18 @@ and record evidence before publication approval. No driver or full M08 claim.
 Rollback: retain 0.0.38 and the pre-upgrade database backup; withdraw the
 new feed if necessary. Next: validate the version branch.
 
+### 0.0.40 app-only preview — 2026-12-28
+
+Owner approved after #270 (10 Hz refresh and light budget on large routes, from the
+reporter's video). M08, DIST-02/05/08, SEC-11, NFR-06/08. 0.0.39 was tagged
+(`v0.0.39`) but never built or published; 0.0.40 carries its changes. Bump every
+`audiorouter-*` package by name, merge the version PR, tag the merge commit, build
+`-AppOnly -PerUserMsi` in a fresh clone, compare digests and the update feed, run
+`fresh_install_shell` on the built exe with nothing else running, then publish as a
+prerelease. No driver or full M08 claim. Rollback: keep the 0.0.38 installer and the
+pre-upgrade database backup; withdraw the feed if necessary. Next: validate the
+version branch.
+
 ### Issue #260 — WebView2 memory and CPU (2026-12-27)
 
 M05/M08, NFR-06/08/11 and UI-10/12/15/17. [Measurements and regression checks](evidence/2026-12-27-webview-260.md).
