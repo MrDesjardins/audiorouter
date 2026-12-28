@@ -6,6 +6,7 @@ import {
   collectSamples,
   gradeRenderer,
   monitorEditor,
+  readRateProblem,
   simulateMeters,
 } from "./webview-health.mjs";
 
@@ -173,4 +174,14 @@ test("missing counters and an already-lost renderer fail closed", async () => {
     monitorEditor(page, {}, new AbortController().signal, {}),
     /page lost/,
   );
+});
+
+test("a large route must refresh near 10 Hz, not 20 Hz and not stalled", () => {
+  const large = { minHz: 7, maxHz: 12 };
+  assert.equal(readRateProblem(600, 60, large), null);
+  assert.match(readRateProblem(1200, 60, large), /above the 12\/s/);
+  assert.match(readRateProblem(100, 60, large), /did not run/);
+  // The 3-node starter route still needs at least 10 reads a second.
+  assert.equal(readRateProblem(1147, 60), null);
+  assert.match(readRateProblem(300, 60), /did not run/);
 });
