@@ -251,6 +251,8 @@ test("large routes refresh half as often, show fewer lights and keep every conne
   page,
   context,
 }) => {
+  // Three pages, one of 90 nodes: ~10 s locally, over 30 s on a shared runner.
+  test.setTimeout(120_000);
   await playWithChangingMeters(page, sessionOf(4));
   await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
   await page.waitForTimeout(500);
