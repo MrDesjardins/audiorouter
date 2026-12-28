@@ -66,7 +66,7 @@ fn bypassed_capture(kind: NodeKind) -> Option<Node> {
             Some(node)
         }
         NodeKind::VirtualRenderSource => {
-            node.parameters.insert("busId".into(), json!("bus-1"));
+            node.parameters.insert("busId".into(), json!("cable-a"));
             Some(node)
         }
         // A socket, not a device or an application: nothing can be missing.
@@ -164,22 +164,6 @@ fn a_bypassed_card_with_nothing_to_open_plays_silence_for_every_capture_kind() {
         cases += 1;
         let what = format!("{kind:?}");
         let mut rig = Rig::new(fake());
-        if kind == NodeKind::VirtualRenderSource {
-            // Any Cable card makes the session a cable-to-cable route, which
-            // has its own rule (exactly one Cable input and one Cable output,
-            // enabled or not) and its own worker. It refuses in words naming
-            // the card; it never binds another device. Open finding: a
-            // bypassed Cable input does not yet play silence beside other
-            // sources.
-            let error = play(&mut rig, route(card)).expect_err("a cable route shape");
-            assert!(error.contains("Cable"), "{what}: {error}");
-            assert!(
-                rig.fake.opened().is_empty(),
-                "{what}: {:?}",
-                rig.fake.opened()
-            );
-            continue;
-        }
         play(&mut rig, route(card)).unwrap_or_else(|error| panic!("{what}: Play refused: {error}"));
         // Only the game is heard, and no other microphone took its place.
         assert_level(&what, rig.heard("spk-ok"), GAME);
@@ -197,6 +181,41 @@ fn a_bypassed_card_with_nothing_to_open_plays_silence_for_every_capture_kind() {
         );
     }
     assert!(cases >= 4, "only {cases} capture kinds were exercised");
+}
+
+/// A pure cable-to-cable route with a bypassed Cable input stays on the cable
+/// worker, whose latch keeps it silent.
+#[test]
+fn a_pure_cable_route_with_a_bypassed_input_stays_a_cable_route() {
+    let mut source = bypassed_capture(NodeKind::VirtualRenderSource).unwrap();
+    source.parameters.insert("busId".into(), json!("cable-a"));
+    let mut sink = device_node("cable-out", NodeKind::VirtualCaptureSink, None, 2);
+    sink.parameters.insert("busId".into(), json!("cable-b"));
+    sink.ports
+        .retain(|port| port.direction == audiorouter_domain::PortDirection::Input);
+    let session = Session {
+        id: EntityId::new("bypassed-cards"),
+        name: "bypassed-cards".into(),
+        schema_version: 1,
+        revision: 0,
+        nodes: vec![source, sink],
+        edges: vec![edge("a", "cable-out", 2, 2)],
+    };
+    let mut rig = Rig::new(fake());
+    rig.plane.insert_session(session).unwrap();
+    let prepared = rig
+        .call(
+            "nativePaths.prepare",
+            json!({ "sessionId": "bypassed-cards" }),
+        )
+        .expect("prepare");
+    assert_eq!(prepared["worker"], "cable", "{prepared}");
+    assert_eq!(prepared["adapter"], "cable-route", "{prepared}");
+    assert!(
+        rig.fake.opened().is_empty(),
+        "a cable route opens no device: {:?}",
+        rig.fake.opened()
+    );
 }
 
 /// A card that names no device at all is the same: silence, not a refusal.
@@ -288,7 +307,11 @@ fn a_bypassed_input_that_refuses_to_open_blocks_nothing() {
 /// silence too: no Mixer is needed to get past it.
 #[test]
 fn a_bypassed_card_alone_before_the_output_plays_silence() {
-    for kind in [NodeKind::PhysicalInput, NodeKind::EndpointLoopback] {
+    for kind in [
+        NodeKind::PhysicalInput,
+        NodeKind::EndpointLoopback,
+        NodeKind::VirtualRenderSource,
+    ] {
         let mut session = route(bypassed_capture(kind).unwrap());
         session.nodes.retain(|node| node.id.as_str() != "game");
         session.nodes.retain(|node| node.id.as_str() != "mix");
@@ -355,7 +378,11 @@ fn turning_the_bypass_off_with_the_device_back_restarts_and_plays_it() {
 /// says which card stands in the way. Nothing else is bound in its place.
 #[test]
 fn turning_the_bypass_off_with_nothing_to_open_says_why_and_keeps_playing() {
-    for kind in [NodeKind::PhysicalInput, NodeKind::EndpointLoopback] {
+    for kind in [
+        NodeKind::PhysicalInput,
+        NodeKind::EndpointLoopback,
+        NodeKind::VirtualRenderSource,
+    ] {
         let mut rig = Rig::new(fake());
         play(&mut rig, route(bypassed_capture(kind).unwrap())).expect("Play");
         let result = toggle_bypass(&mut rig);

@@ -905,9 +905,12 @@ impl ControlPlane {
                     Err(_) if node.bypass => continue,
                     Err(error) => return Err(error),
                 },
-                // Play cannot open a loopback source. Bypassed, it has nothing
-                // to add either way, so a silent stand-in takes its place.
-                NodeKind::EndpointLoopback if node.bypass => continue,
+                // Play cannot open a loopback or a Cable input on this worker.
+                // Bypassed, it has nothing to add either way, so a silent
+                // stand-in takes its place.
+                NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource if node.bypass => {
+                    continue
+                }
                 NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource => {
                     return Err(crate::refusals::refused(vec![
                         crate::refusals::unusable_source(&session, &node.id),

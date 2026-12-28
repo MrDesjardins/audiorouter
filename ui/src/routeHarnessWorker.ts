@@ -150,9 +150,26 @@ function endpointWorkerApplies(session: Session): boolean {
   return reached("capture") && reached("render");
 }
 
+/** The cable-route rule of `crates/control/src/cable_routes.rs` (`cable_route_check`). */
+function isCableRoute(session: Session): boolean {
+  const sources = session.nodes.filter((node) => node.enabled && node.kind === "virtualRenderSource");
+  if (sources.length === 0) return false;
+  if (sources.every((node) => node.bypass)) {
+    const anotherSource = session.nodes.some(
+      (node) =>
+        node.enabled &&
+        node.kind !== "virtualRenderSource" &&
+        (PART[node.kind] === "capture" || PART[node.kind] === "otherSource"),
+    );
+    const cableSink = session.nodes.some((node) => node.enabled && node.kind === "virtualCaptureSink");
+    if (anotherSource || !cableSink) return false;
+  }
+  return true;
+}
+
 /** The worker the backend plays `session` on. */
 export function harnessWorker(session: Session): HarnessWorker {
   const pruned = pruneInactiveUpstream(session);
-  if (pruned.nodes.some((node) => node.enabled && node.kind === "virtualRenderSource")) return "cable";
+  if (isCableRoute(pruned)) return "cable";
   return endpointWorkerApplies(session) ? "endpoint" : "paths";
 }

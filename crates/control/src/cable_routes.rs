@@ -278,6 +278,24 @@ pub(crate) fn cable_route_check(
     if sources.is_empty() {
         return None;
     }
+    // A bypassed Cable input does not make a cable route unless the route is
+    // cable-to-cable: beside another source, or with no Cable output to feed,
+    // the multi-path worker plays it as silence. A pure cable-to-cable route
+    // with a bypassed input stays here, where its latch silences it.
+    if sources.iter().all(|node| node.bypass) {
+        let another_source = session.nodes.iter().any(|node| {
+            node.enabled
+                && node.kind != NodeKind::VirtualRenderSource
+                && audiorouter_engine::is_audio_source(node.kind)
+        });
+        let cable_sink = session
+            .nodes
+            .iter()
+            .any(|node| node.enabled && node.kind == NodeKind::VirtualCaptureSink);
+        if another_source || !cable_sink {
+            return None;
+        }
+    }
     let sinks: Vec<&Node> = enabled(NodeKind::VirtualCaptureSink).collect();
     if sources.len() != 1 || sinks.len() != 1 {
         let ids = sources

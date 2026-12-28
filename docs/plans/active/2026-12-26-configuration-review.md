@@ -1490,8 +1490,23 @@ Passed on this PC: control tests (749, 33 ignored), source and tool combination
 suites, workspace and `src-tauri` Clippy, format checks. Not run: real busy
 device, Windows build and UI suites after this change.
 
-Still open: a bypassed Cable input does not play silence beside other sources
-(a route with any Cable card must be cable-to-cable).
+Bypassed Cable input (2026-12-27 follow-up): a bypassed Cable input now
+plays silence beside other sources on the multi-path worker, alone into an
+output too. It still selects the cable worker for a pure cable-to-cable route
+(its latch keeps it silent), and an active Cable input keeps the same rules.
+`cable_route_check` returns `None` when every enabled Cable input is bypassed
+and the session has another source or no enabled Cable output; the multi-path
+worker binds a silent stand-in (`is_silent_stand_in`), Setup check exempts it
+(`route_reasons`), and `ui/src/routeHarnessWorker.ts` mirrors the rule. The UI
+creates Cable cards with 2 channels (`appendVirtualBusNode`). Regressions:
+`bypassed_cards_tests` (the Cable card in the shared capture-kind,
+alone-before-output and turning-the-bypass-off tests, and
+`a_pure_cable_route_with_a_bypassed_input_stays_a_cable_route`) and the three
+bypassed-Cable cases in `ui/src/routeHarnessWorker.test.ts`. Passed on this PC:
+`cargo test -p audiorouter-control` (750 passed, 33 ignored), source and tool
+combination suites, workspace and `src-tauri` Clippy, both format checks, UI
+format/lint and the route harness vitest. Not run: a rebuilt desktop app or a
+real Cable device route.
 
 The other test names only on `fix/cfgrev-4c` are covered here by
 `the_owners_veto_holds_a_restart_even_with_an_input_bypassed` (plus the ported

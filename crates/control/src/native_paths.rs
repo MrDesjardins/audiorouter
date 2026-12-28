@@ -131,7 +131,9 @@ fn is_silent_stand_in(session: &Session, node: &audiorouter_domain::Node) -> boo
         || !node.enabled
         || (matches!(
             node.kind,
-            NodeKind::ApplicationCapture | NodeKind::EndpointLoopback
+            NodeKind::ApplicationCapture
+                | NodeKind::EndpointLoopback
+                | NodeKind::VirtualRenderSource
         ) && node.bypass)
         || !session
             .edges

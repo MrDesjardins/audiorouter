@@ -341,9 +341,14 @@ pub(crate) fn route_reasons(session: &Session) -> Vec<RefusalReason> {
         .iter()
         .filter(|node| audiorouter_engine::is_audio_source(node.kind) && wired(&node.id))
     {
-        // A bypassed loopback plays silence, so Play does not refuse it.
+        // A bypassed loopback or Cable input plays silence, so Play does not
+        // refuse it.
         if node.enabled
-            && !(node.bypass && node.kind == NodeKind::EndpointLoopback)
+            && !(node.bypass
+                && matches!(
+                    node.kind,
+                    NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource
+                ))
             && !cable_route
             && matches!(
                 node.kind,
