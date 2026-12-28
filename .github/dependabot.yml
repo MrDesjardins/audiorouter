@@ -48,10 +48,12 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-patch"]
-      # The API-using tooling needs TypeScript 6 until the 7.0 API exists.
-      # The separate typescript-7 alias remains the typechecking compiler.
+      # TypeScript 7 has no JavaScript API yet; the API-using tooling needs
+      # TypeScript 6 until it does. The separate typescript-7 alias remains the
+      # typechecking compiler. Ignore every 7.x proposal, not just 7.0.2:
+      # 7.1.2 reached PR #267 and broke npm ci, lint and the Rollup build.
       - dependency-name: typescript
-        versions: ["7.0.2"]
+        versions: [">=7.0.0"]
     groups:
       npm-minor:
         update-types: [minor]
