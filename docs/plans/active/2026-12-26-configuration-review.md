@@ -1592,6 +1592,19 @@ Remaining, not fixed in this change:
 Not run: a rebuilt desktop app, real busy or access-denied devices, or a real
 Cable device route.
 
+Validation of these changes (2026-12-27, `CARGO_BUILD_JOBS=4`, commit
+`e42ab3b9d`): `cargo test -p audiorouter-control` 766 passed, 0 failed, 33
+ignored; `cargo test -p audiorouter-engine --test source_combinations --test
+tool_combinations` 7 and 6 passed; `cargo test -p audiorouter-windows-audio
+cable_route_worker` 7 passed (175 filtered); `cargo clippy --workspace
+--all-targets --all-features -- -D warnings` clean; the same for `src-tauri`
+clean; `cargo fmt --all -- --check` and `cargo fmt --manifest-path
+src-tauri/Cargo.toml -- --check` clean; `npm --prefix ui run format:check`,
+`lint` clean and `npm --prefix ui run test` 147 files, 1419 tests passed. Not
+run: a rebuilt desktop app, e2e browser tests, any real device, or a real
+Cable route start (needs the driver; the pure cable refusal was tested through
+`ControlPlane::dispatch` only).
+
 ### Integration checkpoint (2026-12-27)
 
 Resume on `fix/configuration-review` in `C:/code/ar-config-review`. Preserve
