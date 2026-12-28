@@ -20,6 +20,18 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### 0.0.39 app-only preview — 2026-12-27
+
+Owner requested a release after #262. M08, DIST-02/05/08, SEC-11, NFR-06.
+Base `913aa369b`; align app versions, verify locked builds, contracts, UI,
+release tooling and [notes](../../operations/release-notes.md). Obtain PR
+approval, then require green checks and a merged version commit before tagging.
+Prepare a clean `v0.0.39` app-only per-user MSI draft with signed update feed.
+Compare asset digests, run fresh-profile smoke with no other shell running,
+and record evidence before publication approval. No driver or full M08 claim.
+Rollback: retain 0.0.38 and the pre-upgrade database backup; withdraw the
+new feed if necessary. Next: validate the version branch.
+
 ### Issue #260 — WebView2 memory and CPU (2026-12-27)
 
 M05/M08, NFR-06/08/11 and UI-10/12/15/17. [Measurements and regression checks](evidence/2026-12-27-webview-260.md).
