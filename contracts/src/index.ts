@@ -1941,7 +1941,7 @@ export type MethodParams = {
   "sessions.summary": { sessionId?: EntityId };
   "safety.togglePrivacyMute": { idempotencyKey: string };
   "nodes.catalog": Record<string, never>;
-  "nodes.set": { sessionId?: EntityId; node: string; parameters?: Record<string, boolean | number | string>; enabled?: boolean; bypass?: boolean; name?: string; idempotencyKey: string };
+  "nodes.set": { sessionId?: EntityId; baseRevision?: number; node: string; parameters?: Record<string, boolean | number | string>; enabled?: boolean; bypass?: boolean; name?: string; idempotencyKey: string };
   "nodes.toggle": { sessionId?: EntityId; node: string; target: string; idempotencyKey: string };
   "nodes.add": { sessionId?: EntityId; kind: NodeKind; name?: string; parameters?: Record<string, boolean | number | string>; between?: { from: string; to: string }; after?: string; idempotencyKey: string };
   "nodes.remove": { sessionId?: EntityId; node: string; bridge?: boolean; idempotencyKey: string };

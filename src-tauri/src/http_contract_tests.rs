@@ -20,6 +20,14 @@ fn every_scope() -> ClientGrant {
 /// new client identity every 30 calls so a long sweep never meets the
 /// backend's per-client mutation rate limit; retry scenarios keep one.
 fn serve(grant: ClientGrant, rotate: bool) -> HttpApi {
+    serve_session(grant, rotate, fixture_session("contract"))
+}
+
+fn serve_session(
+    grant: ClientGrant,
+    rotate: bool,
+    session: audiorouter_domain::Session,
+) -> HttpApi {
     let (sender, receiver) = sync_channel::<(JsonRpcRequest, SyncSender<JsonRpcResponse>)>(8);
     std::thread::spawn(move || {
         // Backed by a database, as the app is: storage validates the keys it
@@ -28,7 +36,7 @@ fn serve(grant: ClientGrant, rotate: bool) -> HttpApi {
             "http-contract",
             audiorouter_storage::Storage::open_memory().unwrap(),
         );
-        plane.insert_session(fixture_session("contract")).unwrap();
+        plane.insert_session(session).unwrap();
         let mut count = 0u64;
         for (request, reply) in receiver {
             count += 1;
@@ -73,6 +81,129 @@ fn exchange(api: &HttpApi, path: &str, body: &str) -> (u16, Value) {
         status,
         serde_json::from_str(body).unwrap_or_else(|_| panic!("a JSON body, got `{body}`")),
     )
+}
+
+#[test]
+fn stream_deck_can_play_stop_and_restart_over_http() {
+    let session = serde_json::from_str(include_str!(
+        "../../tests/fixtures/installer-recorder-session.json"
+    ))
+    .unwrap();
+    let api = serve_session(every_scope(), false, session);
+    for (press, expected) in ["running", "stopped", "running"].iter().enumerate() {
+        let body = json!({
+            "sessionId": "qualification-recorder",
+            "idempotencyKey": format!("streamdeck-toggle-1234567890-{press}")
+        });
+        let (status, result) = exchange(&api, "/api/v1/sessions/togglePlay", &body.to_string());
+        assert_eq!(status, 200, "{result}");
+        assert_eq!(result["state"], *expected);
+    }
+}
+
+#[test]
+fn dial_gesture_commits_once_and_refuses_an_interleaved_edit() {
+    let session = serde_json::from_str(include_str!(
+        "../../tests/fixtures/installer-recorder-session.json"
+    ))
+    .unwrap();
+    let api = serve_session(every_scope(), false, session);
+    let post = |path: &str, body: Value| exchange(&api, path, &body.to_string());
+    let id = "qualification-recorder";
+    for (index, expected) in [200, 409].into_iter().enumerate() {
+        let (_, candidate) = post("/api/v1/sessions/get", json!({"sessionId": id}));
+        let revision = candidate["revision"].clone();
+        if index == 1 {
+            assert_eq!(
+                post(
+                    "/api/v1/nodes/set",
+                    json!({"node":"tone","parameters":{"levelDb":-30},"idempotencyKey":"other"})
+                )
+                .0,
+                200
+            );
+        }
+        let (status, result) = post(
+            "/api/v1/nodes/set",
+            json!({"sessionId":id,"node":"tone","parameters":{"levelDb":-17 + index as i32},"baseRevision":revision,"idempotencyKey":format!("dial-{index}")}),
+        );
+        assert_eq!(status, expected, "{result}");
+    }
+    let (_, saved) = post("/api/v1/sessions/get", json!({"sessionId":id}));
+    assert_eq!(saved["nodes"][0]["parameters"]["levelDb"], -30);
+}
+
+#[test]
+#[ignore = "requires Windows PowerShell and current-user DPAPI"]
+fn windows_macro_buttons_reach_the_backend() {
+    use std::process::{Command, Stdio};
+    let session = serde_json::from_str(include_str!(
+        "../../tests/fixtures/installer-recorder-session.json"
+    ))
+    .unwrap();
+    let api = serve_session(every_scope(), false, session);
+    let root = std::env::temp_dir().join(format!("ar-macros-{}-{}", std::process::id(), api.port));
+    std::fs::create_dir(&root).unwrap();
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../tools/macros/AudioRouter.ps1"
+    );
+    let run = |args: &[&str]| {
+        let mut child = Command::new("powershell.exe")
+            .env("LOCALAPPDATA", &root)
+            .env("AR_SCRIPT", script)
+            .env("AR_PORT", api.port.to_string())
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "RemoteSigned",
+            ])
+            .args(args)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        if args[0] == "-Command" {
+            writeln!(child.stdin.take().unwrap(), "{}", api.token).unwrap();
+        }
+        assert!(child.wait().unwrap().success(), "{args:?}");
+    };
+    run(&["-Command", "function Read-Host { ConvertTo-SecureString ([Console]::ReadLine()) -AsPlainText -Force }; & $env:AR_SCRIPT -Action Setup -Port $env:AR_PORT"]);
+    let press = |args: &[&str]| {
+        let port = api.port.to_string();
+        let mut cmd = vec!["-File", script, "-Port", &port, "-Action"];
+        cmd.extend_from_slice(args);
+        run(&cmd);
+    };
+    let summary = || exchange(&api, "/api/v1/sessions/summary", "{}").1;
+    press(&["Mute"]);
+    assert_eq!(summary()["privacyMuted"], true);
+    press(&["Unmute"]);
+    assert_eq!(summary()["privacyMuted"], false);
+    press(&[
+        "Set", "-Node", "tone", "-Setting", "levelDb", "-Value", "-23",
+    ]);
+    let saved = exchange(
+        &api,
+        "/api/v1/sessions/get",
+        r#"{"sessionId":"qualification-recorder"}"#,
+    )
+    .1;
+    assert_eq!(
+        saved["nodes"][0]["parameters"]["levelDb"].as_f64(),
+        Some(-23.0)
+    );
+    press(&["Play"]);
+    assert_eq!(summary()["playing"], true);
+    press(&["Stop"]);
+    assert_eq!(summary()["playing"], false);
+    press(&["PlayStop"]);
+    assert_eq!(summary()["playing"], true);
+    press(&["PlayStop"]);
+    assert_eq!(summary()["playing"], false);
+    press(&["Toggle", "-Node", "tone", "-Setting", "enabled"]);
+    assert_eq!(summary()["nodes"][0]["enabled"], false);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 /// `POST /api/v1/<method>` as an adapter. It records every status that does

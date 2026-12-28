@@ -649,6 +649,16 @@ pub fn stale_revision_outcomes(adapter: &mut dyn Adapter) -> Vec<(String, Outcom
     ));
     outcomes.push(("graph.plan".into(), plan(adapter, 0, &renamed_again)));
     outcomes.push((
+        "nodes.set".into(),
+        adapter.call(
+            "nodes.set",
+            Some(
+                json!({ "sessionId": "contract", "node": "in", "baseRevision": 0,
+                "name": "Stale input", "idempotencyKey": "stale-setting" }),
+            ),
+        ),
+    ));
+    outcomes.push((
         "graph.undoPlan".into(),
         adapter.call(
             "graph.undoPlan",

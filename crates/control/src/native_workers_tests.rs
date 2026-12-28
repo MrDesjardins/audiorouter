@@ -157,6 +157,16 @@ fn guarded_live_native_endpoint_session_lifecycle_uses_one_control_plane() {
     let mut plane = ControlPlane::default();
     let mut owned = session();
     owned.id = EntityId::new("guarded-live-native");
+    if !fanout_endpoint_ids.is_empty() {
+        for node in &mut owned.nodes {
+            let endpoint = match node.kind {
+                NodeKind::PhysicalInput => &capture_id,
+                NodeKind::PhysicalOutput => &render_id,
+                _ => continue,
+            };
+            node.parameters.insert("endpointId".into(), json!(endpoint));
+        }
+    }
     owned.nodes.insert(
         1,
         Node {
@@ -523,6 +533,20 @@ fn guarded_live_native_endpoint_session_lifecycle_uses_one_control_plane() {
         plane.native_endpoint_lifecycle_telemetry()["successfulStops"],
         2
     );
+    if !fanout_endpoint_ids.is_empty() {
+        plane
+            .prepare_native_output_fanout(owned.id.clone(), 3, &fanout_endpoint_ids)
+            .unwrap();
+        let restart = plane.dispatch(JsonRpcRequest {
+            jsonrpc: "2.0".into(),
+            id: Some(json!(1)),
+            method: "sessions.togglePlay".into(),
+            params: Some(json!({"sessionId": owned.id, "idempotencyKey": "fanout-restart"})),
+        });
+        assert!(restart.error.is_none(), "{:?}", restart.error);
+        assert_eq!(restart.result.unwrap()["state"], "running");
+        plane.session_stop(&owned.id).unwrap();
+    }
 }
 
 #[cfg(windows)]

@@ -8,7 +8,7 @@ appearing in this backlog.
 
 | Extension | Current state | Reconsider when |
 | --- | --- | --- |
-| Stream Deck + dials and touch strips | Not implemented; core targets key actions | The owner requests dial support and a Stream Deck + is available for attended usability and load checks |
+| Stream Deck + hardware qualification | [#258](../active/current.md) adds Value dial and touch strip feedback | Check usability and sustained turning on a physical Stream Deck + |
 | Revocable, reduced-scope pairing grant | Core plugin uses the configured local HTTP API token | A concrete security scope and pairing flow is approved; coordinate with the hardware-control-panel plan |
 | Faster change updates / lighter meter reads | Current plugin shares polling and uses existing API reads | Device measurements show polling latency, response size or CPU is a problem worth changing |
 | Atomic scenes and multi-tool actions | Current calls change supported settings through existing validated APIs | A batch transaction and rollback contract is designed and approved; see [external app integration extensions](external-app-integrations.md) |

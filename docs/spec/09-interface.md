@@ -655,8 +655,16 @@ Arrange uses saved/draft connections rather than insertion order: sources
 on the left, downstream tools/outputs on the right, separate disconnected
 component lanes, measured card spacing and branch-order crossing reduction.
 Disabled edges remain part of layout so audio toggles do not scatter cards.
+Arrange treats a group and its enclosed cards as a single measured unit.
+Preserve member offsets and nested frame geometry, and respect locked frames.
 Arrange fits the graph in view and never changes graph/audio. Undo arrange
 restores the preceding positions for 15 seconds.
+
+UI Options offers a remembered bend style for all connections: classic,
+arc, elbow or straight. Keep the live flow, hit target
+and action bar on the chosen curve. The + menu scrolls independently of the
+canvas, including near the bottom of the view. Wheel and keyboard users must
+be able to reach the last tool without zooming the route.
 
 Workbench help uses one collapsed question-mark disclosure style across tabs,
 with context-specific guidance. Tools labels it "How to build a route".

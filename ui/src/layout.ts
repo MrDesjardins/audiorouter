@@ -7,7 +7,7 @@ export type LayoutPositions = Record<string, LayoutPosition>;
 export type NodeLayoutSize = { width: number; height: number; minWidth: number; minHeight: number };
 export type NodeLayoutSizes = Record<string, NodeLayoutSize>;
 
-const MAX_COORDINATE = 100_000;
+export const MAX_COORDINATE = 100_000;
 // Matches the domain's maximum entity ID byte length; presentation grants no authority.
 const MAX_ID_BYTES = 128;
 const encoder = new TextEncoder();

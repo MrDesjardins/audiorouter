@@ -127,6 +127,19 @@ it("arrangement changes only existing node positions and connector presentation"
   expect(next.edgeIds).toBe(before.edgeIds);
 });
 
+it("arrangement moves a group frame with its tools and restores both", () => {
+  const before = initial();
+  const next = arrangedCanvasSnapshot(before, { tool: { x: 50, y: 60 } }, {}, { group: { x: 40, y: 20 } });
+  expect(next.items[0]).toMatchObject({ x: 40, y: 20, width: 600, height: 400 });
+  expect(next.items[1]).toMatchObject({ x: 50, y: 60 });
+  expect(canvasLayoutChanged(before, next)).toBe(true);
+  const history = recordCanvasHistory(emptyCanvasHistory("one"), before, next);
+  const undone = restoreCanvasHistory(history, next, "undo");
+  expect(undone.status).toBe("restored");
+  expect(undone.snapshot.items[0]).toMatchObject({ x: 0, y: 0 });
+  expect(undone.snapshot.items[1]).toMatchObject({ x: 800, y: 30 });
+});
+
 // A small independent reference history models two coordinates and a connector.
 // Fixed seeds and the full prefix are printed by the assertion on failure.
 for (const seed of qualitySeeds([1, 47, 997, 0x12345678, 0x7fffffff]))
