@@ -307,7 +307,7 @@ impl ControlPlane {
                         })
                 })
                 .collect::<Vec<_>>();
-            // Devices are opened only once nothing else stands in the way.
+            // Why the saved change cannot be applied to the running worker.
             // A card whose bypassed device was listed at Play but failed to
             // open is refused when an edit turns it on: the old graph keeps
             // playing and nothing opens or restarts until Stop and Play.
