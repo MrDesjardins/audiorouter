@@ -72,6 +72,9 @@ impl std::fmt::Debug for StreamingPitchShifter {
 
 impl StreamingPitchShifter {
     pub const BLOCK_FRAMES: usize = 128;
+    /// How far the output lags the input at a neutral setting (see
+    /// `pitch_shift::LATENCY_FRAMES`); a route aligns by it.
+    pub const LATENCY_FRAMES: usize = pitch_shift::LATENCY_FRAMES;
 
     pub fn new(params: PitchShiftParams) -> Result<Self, PitchShiftError> {
         let validated = PitchShifter::new(params)?;
@@ -1428,6 +1431,13 @@ fn db_floor(value: f32) -> f32 {
     20.0 * value.max(1.0e-6).log10()
 }
 
+/// How many frames a limiter with `lookahead_ms` of lookahead delays its output
+/// at `sample_rate`. The limiter and everything that counts its delay (route
+/// alignment, GRAPH-10) use this one formula, so they cannot differ by a frame.
+pub fn limiter_lookahead_frames(lookahead_ms: f32, sample_rate: f32) -> usize {
+    (lookahead_ms * 0.001 * sample_rate).round() as usize
+}
+
 /// A bounded sample-peak limiter with construction-time lookahead storage.
 /// Attack is immediate; release follows a finite exponential envelope. It
 /// makes no true-peak/inter-sample claim.
@@ -1484,7 +1494,7 @@ impl PeakLimiter {
         {
             return Err(BiquadError::InvalidQ);
         }
-        let lookahead_frames = (params.lookahead_ms * 0.001 * sample_rate).round() as usize;
+        let lookahead_frames = limiter_lookahead_frames(params.lookahead_ms, sample_rate);
         let release_coefficient = (-1.0 / (params.release_ms * 0.001 * sample_rate)).exp();
         Ok(Self {
             ceiling_linear: 10.0_f32.powf(params.ceiling_db / 20.0),

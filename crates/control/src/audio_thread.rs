@@ -436,6 +436,12 @@ impl Drop for AudioThread {
 pub(crate) struct MultiInputWorkerHandle {
     shared: Arc<AudioThreadShared>,
     owner: u64,
+    pub(crate) unavailable_bypassed_endpoints: std::collections::HashSet<EntityId>,
+    pub(crate) unopened_capture_nodes: std::collections::HashSet<EntityId>,
+    /// Bypassed device cards that were listed when Play retried without them
+    /// (their device failed to open). Turning one on is refused until Stop and
+    /// Play instead of opening it again or restarting.
+    pub(crate) bypassed_open_failures: std::collections::HashSet<EntityId>,
 }
 
 impl MultiInputWorkerHandle {
@@ -458,6 +464,9 @@ impl MultiInputWorkerHandle {
         Self {
             shared: shared.clone(),
             owner,
+            unavailable_bypassed_endpoints: Default::default(),
+            unopened_capture_nodes: Default::default(),
+            bypassed_open_failures: Default::default(),
         }
     }
 
@@ -671,6 +680,32 @@ impl MultiInputWorkerHandle {
 
     pub(crate) fn set_privacy_muted(&self, muted: bool) {
         self.with(|worker| worker.set_privacy_muted(muted));
+    }
+
+    /// Mute exactly the inputs in `muted` and open every other input of the
+    /// worker, under one hold of the slot. Returns whether anything changed.
+    pub(crate) fn sync_input_mutes(&self, muted: &std::collections::HashSet<EntityId>) -> bool {
+        self.with(|worker| {
+            let mut changed = false;
+            for id in worker.input_node_ids() {
+                let want = muted.contains(id);
+                if worker.input_muted(id) != Some(want) {
+                    changed = true;
+                    worker.set_input_muted(id, want);
+                }
+            }
+            changed
+        })
+    }
+
+    /// Mute or open one input of the worker. False if it has no such input.
+    pub(crate) fn set_input_muted(&self, node_id: &EntityId, muted: bool) -> bool {
+        self.with(|worker| worker.set_input_muted(node_id, muted))
+    }
+
+    /// Whether the worker's input `node_id` is muted.
+    pub(crate) fn input_muted(&self, node_id: &EntityId) -> Option<bool> {
+        self.with(|worker| worker.input_muted(node_id))
     }
 
     pub(crate) fn start(&self) -> Result<(), NativeMultiInputWorkerError> {

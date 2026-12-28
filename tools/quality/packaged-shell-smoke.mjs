@@ -6,6 +6,7 @@ import { mkdir, open, readFile, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { boundedRendererCall, monitorEditor } from "./webview-health.mjs";
 import { chromium } from "../../ui/node_modules/@playwright/test/index.mjs";
 import { packagedShellEnvironment } from "./packaged-shell-environment.mjs";
 import { assertStandardUser } from "./standard-user.mjs";
@@ -24,6 +25,8 @@ const QUALIFICATION_CASES = new Set([
   "page-error",
   "shell-exit",
   "cleanup-fallback",
+  "renderer-hang",
+  "reopen-hang",
   "cancel-before-attach",
   "cancel-after-ready",
   "cancel-after-restart",
@@ -62,11 +65,17 @@ function parseArgs(argv) {
         "--qualification-control",
         "--accessibility",
         "--manual-keyboard",
+        "--renderer-health",
       ].includes(key)
     )
       throw new Error(`Unknown argument: ${key}`);
   }
   const qualificationCase = values.get("--qualification-case") ?? null;
+  if (
+    values.has("--renderer-health") &&
+    values.get("--renderer-health") !== "true"
+  )
+    throw new Error("--renderer-health accepts only true");
   if (values.has("--accessibility") && values.get("--accessibility") !== "true")
     throw new Error("--accessibility accepts only true");
   if (
@@ -94,6 +103,7 @@ function parseArgs(argv) {
     );
   return {
     qualificationCase,
+    rendererHealth: values.get("--renderer-health") === "true",
     accessibility: values.get("--accessibility") === "true",
     manualKeyboard: values.get("--manual-keyboard") === "true",
     qualificationControl,
@@ -369,6 +379,8 @@ async function qualificationCheckpoint(
     "page-error": "page-attached",
     bridge: "initial-ready",
     "cleanup-fallback": "initial-ready",
+    "renderer-hang": "initial-ready",
+    "reopen-hang": ["initial-ready", "restarted-ready", "tray-open"],
     "cancel-after-ready": "initial-ready",
     "cancel-after-restart": ["initial-ready", "restarted-ready"],
   };
@@ -824,6 +836,15 @@ async function main() {
       abort.signal,
       qualificationControl,
     );
+    if (qualification?.case === "renderer-hang") {
+      // Exercise an unanswered CDP call and the same failure/cleanup paths
+      // without spinning a CPU or changing the production page.
+      const unanswered = () => new Promise(() => {});
+      page.evaluate = unanswered;
+      page.content = unanswered;
+      qualification.injected = true;
+      await boundedRendererCall(page.evaluate(() => document.readyState));
+    }
     if (["bridge", "cleanup-fallback"].includes(qualification?.case))
       await injectPageFault(page, qualification, options.timeout);
 
@@ -1044,6 +1065,66 @@ async function main() {
         `Uncaught UI errors after restart: ${errors.join(" | ")}`,
       );
     metrics.restartVerifiedMs = Date.now() - relaunchedAt;
+    if (options.rendererHealth || qualification?.case === "reopen-hang") {
+      await boundedRendererCall(traceContext.tracing.stop(), 10000);
+      traceStarted = false;
+      metrics.renderer = {};
+      const reopen = await monitorEditor(
+        page,
+        child,
+        abort.signal,
+        metrics.renderer,
+      );
+      await boundedRendererCall(browser.close());
+      await reopen();
+      // A WebView environment may reuse its browser even after the page and
+      // renderer exit. Wait for a live application target, not a new port.
+      const deadline = Date.now() + options.timeout;
+      let endpoint, targets;
+      do {
+        if (Date.now() >= deadline)
+          throw Error("Tray Open did not recreate WebView2");
+        await delay(200, undefined, { signal: abort.signal });
+        endpoint = await waitForFile(
+          devToolsActivePort,
+          child,
+          options.timeout,
+          errors,
+          abort.signal,
+        );
+        targets = await listDevToolsTargets(endpoint.port);
+      } while (!targets.some((target) => target.type === "page"));
+      browser = await connectToWebView(endpoint, options.timeout);
+      page = await waitForAppPage(
+        browser,
+        child,
+        options.timeout,
+        [],
+        abort.signal,
+      );
+      page.on("pageerror", (error) => errors.push(error.message));
+      await waitForCanvas(page, options.timeout, abort.signal, "tray-open");
+      if (qualification?.case === "reopen-hang") {
+        await qualificationCheckpoint(
+          qualification,
+          "tray-open",
+          child,
+          abort.signal,
+          qualificationControl,
+        );
+        qualification.injected = true;
+        page.evaluate = () => new Promise(() => {});
+      }
+      const savedDraft = await boundedRendererCall(
+        rpc("sessions.get", {
+          sessionId: "desktop-session",
+        }),
+      );
+      if (savedDraft?.result?.name !== "Unsaved renderer probe")
+        throw Error("Restored draft did not persist");
+      if (errors.length) throw Error(`Renderer errors: ${errors.join(" | ")}`);
+      metrics.renderer.reopened = true;
+    }
     if (metrics.accessibility?.failures.length)
       throw new Error(metrics.accessibility.failures.join("\n"));
     failure = undefined;
@@ -1068,7 +1149,7 @@ async function main() {
         });
         await writeFile(
           path.join(options.output, "failure.html"),
-          await page.content(),
+          await boundedRendererCall(page.content()),
         );
       } catch {
         // The page may be gone; preserve the primary failure.
@@ -1080,10 +1161,13 @@ async function main() {
       cleanupFailure = "Shell exited before final graceful cleanup";
     if (traceStarted && traceContext) {
       try {
-        await traceContext.tracing.stop(
-          failure
-            ? { path: path.join(options.output, "trace.zip") }
-            : undefined,
+        await boundedRendererCall(
+          traceContext.tracing.stop(
+            failure
+              ? { path: path.join(options.output, "trace.zip") }
+              : undefined,
+          ),
+          10000,
         );
       } catch {
         // Preserve the primary failure; the screenshot and DOM snapshot remain available.
@@ -1092,10 +1176,12 @@ async function main() {
     if (child) {
       if (childIsRunning(child)) {
         try {
-          await page?.evaluate(() => {
-            const core = window.__TAURI__?.core;
-            void core?.invoke?.("quit_app")?.catch(() => undefined);
-          });
+          await boundedRendererCall(
+            page?.evaluate(() => {
+              const core = window.__TAURI__?.core;
+              void core?.invoke?.("quit_app")?.catch(() => undefined);
+            }),
+          );
           const code = await waitForExit(child, 5_000);
           if (code === null) await stopOwnedChild(child, cleanupActions);
           else if (code !== 0)
@@ -1111,7 +1197,8 @@ async function main() {
         }
       }
     }
-    if (browser) await browser.close().catch(() => undefined);
+    if (browser)
+      await boundedRendererCall(browser.close()).catch(() => undefined);
     for (const name of ["shell.jsonl", "shell.panic", "backend.jsonl"]) {
       await boundedCopy(
         path.join(data, "AudioRouter", "logs", name),

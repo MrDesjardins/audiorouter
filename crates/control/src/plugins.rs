@@ -329,6 +329,11 @@ pub(crate) trait ReusablePluginBridge: RealtimePluginProcessor {
     ) -> Result<(), String>;
     fn apply_silence_if_unchanged(&self, silence: bool);
     fn apply_processing_active(&self, active: bool);
+    /// The pipeline depth the bridge was started with, in quanta; `None` for
+    /// a bridge that has none to compare.
+    fn bridge_pipeline_depth(&self) -> Option<u32> {
+        None
+    }
     /// The graph stage for this bridge.
     fn into_processor(self: Arc<Self>) -> Arc<dyn RealtimePluginProcessor>;
     /// The handle registered for a bridge this preparation started. A reused
@@ -357,6 +362,10 @@ impl ReusablePluginBridge for audiorouter_plugin_host::PluginRuntimeBridge {
 
     fn apply_processing_active(&self, active: bool) {
         self.set_processing_active(active);
+    }
+
+    fn bridge_pipeline_depth(&self) -> Option<u32> {
+        Some(self.pipeline_depth_quanta())
     }
 
     fn into_processor(self: Arc<Self>) -> Arc<dyn RealtimePluginProcessor> {
@@ -639,6 +648,34 @@ impl LivePluginBridge {
             Self::Sidechain(bridge) => bridge.failure_reason(),
         }
     }
+
+    /// How the bridge's pipeline is doing: its depth, the results that were
+    /// due and the ones that were late, and its worker's round trip.
+    pub(crate) fn pipeline_health(&self) -> audiorouter_plugin_host::PipelineHealth {
+        match self {
+            Self::Standard(bridge) => bridge.pipeline_health(),
+            #[cfg(windows)]
+            Self::Sidechain(bridge) => bridge.pipeline_health(),
+        }
+    }
+
+    pub(crate) fn worker_state(&self) -> audiorouter_plugin_host::WorkerState {
+        match self {
+            Self::Standard(bridge) => bridge.health_state(),
+            #[cfg(windows)]
+            Self::Sidechain(bridge) => bridge.health_state(),
+        }
+    }
+
+    /// One figure per bridge object, so a bridge shared by several nodes (a
+    /// VST2 chain) is counted once.
+    pub(crate) fn identity(&self) -> usize {
+        match self {
+            Self::Standard(bridge) => Arc::as_ptr(bridge) as *const () as usize,
+            #[cfg(windows)]
+            Self::Sidechain(bridge) => Arc::as_ptr(bridge) as *const () as usize,
+        }
+    }
 }
 
 /// Re-hash each plugin binary, start its worker process (one per exclusive
@@ -651,6 +688,7 @@ fn start_sidechain_bridge(
     request: &PluginStageRequest,
     identity: &audiorouter_plugin_host::PluginIdentity,
     sample_rate_hz: u32,
+    depth: u32,
 ) -> Result<Arc<audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge>, ControlError> {
     let not_ready = |message: String| ControlError::NodeNotReady {
         node_id: node.id.as_str().into(),
@@ -745,11 +783,15 @@ fn start_sidechain_bridge(
     }
     // This scheduler is private to this bridge and never reused on graph
     // replacement. Its local epoch cannot publish into another bridge.
-    audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge::spawn_with_parameters(
+    // The same depth as the route's ordinary plugins (see `plugin_depth`): the
+    // key and the main input stay lined up when the device hands over a 10 ms
+    // packet, and the stage is not silent for most of each packet.
+    audiorouter_plugin_host::sidechain_bridge::SidechainRuntimeBridge::spawn_with_pipeline(
         worker,
         RuntimeGeneration::new(1),
         audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
-        8,
+        crate::plugin_depth::slots_for_depth(depth),
+        depth as usize,
         request.parameters.clone(),
     )
     .map_err(|error| not_ready(format!("bridge startup failed: {error:?}")))
@@ -776,11 +818,24 @@ fn requested_plugin_groups(
     Ok(groups_to_start)
 }
 
+/// What starts a route's plugin workers: the session, one request per plugin,
+/// the sample rate and the route's source packet in frames.
+type PluginBridgeStarter = fn(
+    &Session,
+    Vec<PluginStageRequest>,
+    u32,
+    u32,
+) -> Result<Vec<(EntityId, PreparedPluginBridge)>, ControlError>;
+
 pub(crate) fn start_plugin_bridges(
     session: &Session,
     requests: Vec<PluginStageRequest>,
     sample_rate_hz: u32,
+    route_depth: u32,
 ) -> Result<Vec<(EntityId, PreparedPluginBridge)>, ControlError> {
+    // Every bridge of the route is lined up by the same figure: the quanta
+    // its source packets make per pass (see `plugin_depth`).
+    let (pipeline_slots, pipeline_depth) = crate::plugin_depth::pipeline_for_depth(route_depth);
     let mut prepared = HashMap::new();
     #[cfg(windows)]
     let mut sidechains = Vec::new();
@@ -825,7 +880,8 @@ pub(crate) fn start_plugin_bridges(
         {
             #[cfg(windows)]
             {
-                let bridge = start_sidechain_bridge(node, &request, &verified, sample_rate_hz)?;
+                let bridge =
+                    start_sidechain_bridge(node, &request, &verified, sample_rate_hz, route_depth)?;
                 // The same protected-microphone policy as an ordinary plugin:
                 // an unlicensed effect must not pass the dry voice through.
                 bridge.set_silence_if_unchanged(plugin_silences_unchanged_audio(
@@ -970,19 +1026,21 @@ pub(crate) fn start_plugin_bridges(
             }
         }
         let bridges = if members.len() > 1 {
-            audiorouter_plugin_host::PluginRuntimeBridge::start_chain(
+            audiorouter_plugin_host::PluginRuntimeBridge::start_chain_with_pipeline(
                 worker,
                 *channels,
                 audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
-                8,
+                pipeline_slots,
                 members.len(),
+                pipeline_depth,
             )
         } else {
-            audiorouter_plugin_host::PluginRuntimeBridge::start(
+            audiorouter_plugin_host::PluginRuntimeBridge::start_with_pipeline(
                 worker,
                 *channels,
                 audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
-                8,
+                pipeline_slots,
+                pipeline_depth,
             )
             .map(|bridge| vec![bridge])
         }
@@ -1041,11 +1099,12 @@ pub(crate) fn start_plugin_bridges(
                     ))
                 })?;
         }
-        let bridge = audiorouter_plugin_host::PluginRuntimeBridge::start_instrument(
+        let bridge = audiorouter_plugin_host::PluginRuntimeBridge::start_instrument_with_pipeline(
             worker,
             *channels,
             audiorouter_engine::PROCESSING_QUANTUM_FRAMES,
-            8,
+            pipeline_slots,
+            pipeline_depth,
         )
         .map_err(|error| {
             ControlError::InvalidRequest(format!("instrument runtime bridge failed: {error:?}"))
@@ -1103,6 +1162,24 @@ pub(crate) fn plugin_silences_unchanged_audio(session: &Session, node_id: &Entit
         }
     }
     false
+}
+
+/// Keep a plugin node in the graph by turning its flags on, and record it in
+/// `inactive` first when the session really has it off or bypassed. The
+/// compiler must see the node on (a bypassed plugin still runs, with its
+/// bridge passing the audio dry, so a later live un-bypass inserts no stage),
+/// but the alignment plan must count what arrives: the worker's pipeline and
+/// not the plugin's own latency. The bridge's `active` flag is not read for
+/// this; the saved flags are the fact.
+pub(crate) fn turn_plugin_on_for_compile(
+    node: &mut audiorouter_domain::Node,
+    inactive: &mut std::collections::HashSet<EntityId>,
+) {
+    if !node.enabled || node.bypass {
+        inactive.insert(node.id.clone());
+    }
+    node.enabled = true;
+    node.bypass = false;
 }
 
 /// The plugin nodes of `session` whose unchanged audio is silenced, computed
@@ -1312,6 +1389,191 @@ mod plugin_chain_group_tests {
         prepared.publish(&plane, &after.id).unwrap();
         assert_eq!(bridge.0.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
+    /// A bridge that reports the depth it was started with.
+    #[derive(Debug)]
+    struct DepthProbe(u32);
+
+    impl RealtimePluginProcessor for DepthProbe {
+        fn process(&self, _: &mut audiorouter_engine::AudioBlock) {}
+    }
+
+    impl ReusablePluginBridge for DepthProbe {
+        fn bridge_health(&self) -> audiorouter_plugin_host::WorkerState {
+            audiorouter_plugin_host::WorkerState::Running
+        }
+        fn apply_parameters(
+            &self,
+            _: Vec<audiorouter_plugin_host::ParameterEvent>,
+        ) -> Result<(), String> {
+            Ok(())
+        }
+        fn apply_silence_if_unchanged(&self, _: bool) {}
+        fn apply_processing_active(&self, _: bool) {}
+        fn bridge_pipeline_depth(&self) -> Option<u32> {
+            Some(self.0)
+        }
+        fn into_processor(self: Arc<Self>) -> Arc<dyn RealtimePluginProcessor> {
+            self
+        }
+        fn into_registered_bridge(
+            self: Arc<Self>,
+        ) -> Option<Arc<audiorouter_plugin_host::PluginRuntimeBridge>> {
+            None
+        }
+    }
+
+    /// A live bridge keeps playing through a save only when it is lined up
+    /// the way the route is now. One started for another packet size would
+    /// shift the route's alignment, so it restarts (here: the route asks to
+    /// start the plugin, and refuses because the node names no plugin).
+    #[test]
+    fn a_live_bridge_with_another_depth_is_not_reused() {
+        let before = graph();
+        let mut after = before.clone();
+        let id = after.nodes[0].id.clone();
+        after.nodes[0]
+            .parameters
+            .insert("pluginParameter:0".into(), json!(0.75));
+        let mut plane = ControlPlane::default();
+        plane.set_route_packet_frames(&before.id, 480);
+        let reuse = |plane: &mut ControlPlane, depth: u32| {
+            let live = HashMap::from([(id.clone(), Arc::new(DepthProbe(depth)))]);
+            plane.prepare_plugin_stages_with(
+                &after,
+                Some(&before),
+                &live,
+                Some(&id),
+                |_, requests| {
+                    Ok(requests
+                        .into_iter()
+                        .map(|_| unreachable!("the plugin node is not scanned"))
+                        .collect())
+                },
+            )
+        };
+        let kept = reuse(&mut plane, 4).unwrap();
+        assert_eq!(kept.stages.len(), 1, "the bridge of depth 4 plays on");
+        assert!(
+            reuse(&mut plane, 1).is_err(),
+            "a bridge of depth 1 is replaced, not reused"
+        );
+        plane.set_route_packet_frames(&before.id, 960);
+        assert!(
+            reuse(&mut plane, 4).is_err(),
+            "a longer packet needs a deeper bridge"
+        );
+        assert_eq!(reuse(&mut plane, 8).unwrap().stages.len(), 1);
+    }
+
+    /// The depths `record_depth` was asked with. Plugins start on a helper
+    /// thread while audio is serviced, so this cannot be thread-local; only
+    /// one test uses it.
+    static ASKED: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+    fn record_depth(
+        _: &Session,
+        requests: Vec<PluginStageRequest>,
+        _: u32,
+        depth: u32,
+    ) -> Result<Vec<(EntityId, PreparedPluginBridge)>, ControlError> {
+        assert_eq!(requests.len(), 1, "one plugin is asked for");
+        ASKED.lock().unwrap().push(depth);
+        Ok(Vec::new())
+    }
+
+    fn scanned_plugin_session() -> (ControlPlane, Session) {
+        use audiorouter_domain::{Node, Port};
+        let port = |name: &str, direction| Port {
+            name: name.into(),
+            direction,
+            channels: 2,
+        };
+        let session = Session {
+            id: EntityId::new("route"),
+            name: "route".into(),
+            schema_version: 1,
+            revision: 0,
+            nodes: vec![Node {
+                id: EntityId::new("fx"),
+                name: "fx".into(),
+                kind: NodeKind::Plugin,
+                type_version: 1,
+                enabled: true,
+                bypass: false,
+                parameters: serde_json::from_value(json!({
+                    "path": "C:/plugins/fx.dll",
+                    "fingerprint": "abc",
+                    "format": "vst2",
+                }))
+                .unwrap(),
+                ports: vec![
+                    port("in", PortDirection::Input),
+                    port("out", PortDirection::Output),
+                ],
+            }],
+            edges: Vec::new(),
+        };
+        let mut plane = ControlPlane::default();
+        plane.plugin_inventories.insert(
+            "C:/plugins".into(),
+            json!({"entries": [{
+                "path": "C:/plugins/fx.dll",
+                "identity": {"sha256": "abc", "binaryPath": "C:/plugins/fx.dll"},
+            }]}),
+        );
+        plane.plugin_inventory_order.push_back("C:/plugins".into());
+        (plane, session)
+    }
+
+    /// Every plugin start of a route asks for the packet its worker was
+    /// prepared with: the first start, a live edit, Hold-to-compare, a plugin
+    /// reload and an automatic restart all reach `start_plugin_bridges`
+    /// through the same call and read the same recorded figure. A new route
+    /// records its own; a route with nothing recorded gets the documented
+    /// 10 ms fallback.
+    #[test]
+    fn every_start_of_a_route_asks_for_the_depth_it_was_prepared_with() {
+        let (mut plane, session) = scanned_plugin_session();
+        let id = EntityId::new("fx");
+        let start = |plane: &mut ControlPlane, session: &Session, previous: Option<&Session>| {
+            plane
+                .prepare_plugin_stages_starting(session, 48_000, Some(&id), previous, record_depth)
+                .unwrap();
+        };
+        ASKED.lock().unwrap().clear();
+        // Nothing recorded: the fallback.
+        start(&mut plane, &session, None);
+        plane.set_route_packet_frames(&session.id, 960);
+        // First start of the prepared route.
+        start(&mut plane, &session, None);
+        // A live edit of a slider.
+        let mut edited = session.clone();
+        edited.nodes[0]
+            .parameters
+            .insert("pluginParameter:0".into(), json!(0.4));
+        start(&mut plane, &edited, Some(&session));
+        // Hold-to-compare: the saved graph with the plugin bypassed.
+        let mut compared = session.clone();
+        compared.nodes[0].bypass = true;
+        start(&mut plane, &compared, Some(&session));
+        // A plugin reload (a new binary of the same plugin).
+        let mut reloaded = session.clone();
+        reloaded.nodes[0]
+            .parameters
+            .insert("fingerprint".into(), json!("abc"));
+        start(&mut plane, &reloaded, Some(&edited));
+        // An automatic restart after the worker failed: nothing to reuse.
+        start(&mut plane, &session, None);
+        // A different route on the same session id.
+        plane.set_route_packet_frames(&session.id, 480);
+        start(&mut plane, &session, None);
+        // The worker detached.
+        plane.clear_route_packet_frames(&session.id);
+        start(&mut plane, &session, None);
+        // A 480-frame packet is four quanta, a 960-frame one eight.
+        assert_eq!(ASKED.lock().unwrap().clone(), [4, 8, 8, 8, 8, 8, 4, 4]);
+    }
+
     fn graph() -> Session {
         let nodes = ["c", "a", "b", "d"]
             .into_iter()
@@ -2178,6 +2440,25 @@ impl ControlPlane {
         only: Option<&EntityId>,
         previous: Option<&Session>,
     ) -> Result<PluginStageSet, ControlError> {
+        self.prepare_plugin_stages_starting(
+            session,
+            sample_rate_hz,
+            only,
+            previous,
+            start_plugin_bridges,
+        )
+    }
+
+    /// [`ControlPlane::prepare_plugin_stages_for`] with the function that
+    /// starts the workers passed in, so a test can see what a route asks it.
+    fn prepare_plugin_stages_starting(
+        &mut self,
+        session: &Session,
+        sample_rate_hz: u32,
+        only: Option<&EntityId>,
+        previous: Option<&Session>,
+        start_bridges: PluginBridgeStarter,
+    ) -> Result<PluginStageSet, ControlError> {
         let live = session
             .nodes
             .iter()
@@ -2188,6 +2469,7 @@ impl ControlPlane {
             })
             .collect();
         let auxiliary = std::sync::Mutex::new(Vec::new());
+        let route_depth = self.route_depth(&session.id);
         let mut stages = self.prepare_plugin_stages_with(
             session,
             previous,
@@ -2195,7 +2477,7 @@ impl ControlPlane {
             only,
             |session, requests| {
                 let mut standard = Vec::new();
-                for (id, bridge) in start_plugin_bridges(session, requests, sample_rate_hz)? {
+                for (id, bridge) in start_bridges(session, requests, sample_rate_hz, route_depth)? {
                     match bridge {
                         PreparedPluginBridge::Standard(bridge) => standard.push((id, bridge)),
                         #[cfg(windows)]
@@ -2263,6 +2545,7 @@ impl ControlPlane {
             return Ok(PluginStageSet::empty());
         }
         let guards = plugin_unchanged_guards(session);
+        let route_depth = self.route_depth(&session.id);
         // A live bridge can keep playing when its plugin binary, saved state,
         // channel count and VST2 chain membership are unchanged. Parameter
         // sliders are pushed into the bridge instead of reloading it.
@@ -2283,10 +2566,14 @@ impl ControlPlane {
                 if !plugin_identity_matches(before, node) {
                     continue;
                 }
-                if let Some(bridge) = live
-                    .get(&node.id)
-                    .filter(|bridge| plugin_bridge_state_is_reusable(bridge.bridge_health()))
-                {
+                // A bridge lined up for another packet size would shift this
+                // route's alignment; it restarts with the route's depth.
+                if let Some(bridge) = live.get(&node.id).filter(|bridge| {
+                    plugin_bridge_state_is_reusable(bridge.bridge_health())
+                        && bridge
+                            .bridge_pipeline_depth()
+                            .is_none_or(|depth| depth == route_depth)
+                }) {
                     reused.insert(node.id.clone(), (Arc::clone(bridge), before));
                 }
             }
@@ -2332,18 +2619,14 @@ impl ControlPlane {
                 );
                 continue;
             }
-            let path = node
-                .parameters
-                .get("path")
-                .and_then(Value::as_str)
-                .ok_or_else(|| ControlError::InvalidRequest("plugin path is missing".into()))?;
-            let fingerprint = node
-                .parameters
-                .get("fingerprint")
-                .and_then(Value::as_str)
-                .ok_or_else(|| {
-                    ControlError::InvalidRequest("plugin fingerprint is missing".into())
-                })?;
+            let (Some(path), Some(fingerprint)) = (
+                node.parameters.get("path").and_then(Value::as_str),
+                node.parameters.get("fingerprint").and_then(Value::as_str),
+            ) else {
+                return Err(crate::refusals::refused(vec![
+                    audiorouter_engine::refusal_reason::plugin_not_chosen(node),
+                ]));
+            };
             let (entry, root) = self
                 .matching_plugin_inventory(path, fingerprint)
                 .ok_or_else(|| {

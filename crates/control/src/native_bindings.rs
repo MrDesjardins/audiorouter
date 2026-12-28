@@ -65,7 +65,6 @@ impl ControlPlane {
                         node.id == **node_id
                             && node.kind == NodeKind::PhysicalOutput
                             && node.enabled
-                            && !node.bypass
                     })
                 })
                 .count();
@@ -93,9 +92,10 @@ impl ControlPlane {
                 "render endpoint IDs exceed the bounded control string limit".into(),
             ));
         }
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoint_inventory()?;
         let mut outputs = Vec::with_capacity(render_endpoint_ids.len());
+        #[cfg(test)]
+        let mut fake_taps = Vec::new();
         for (index, endpoint_id) in render_endpoint_ids.iter().enumerate() {
             if !allow_shared_endpoints
                 && render_endpoint_ids[..index]
@@ -126,6 +126,13 @@ impl ControlPlane {
                 return Err(ControlError::InvalidRequest(
                     "output fan-out endpoints must be IEEE float32 with 2 to 32 channels at 8–192 kHz".into(),
                 ));
+            }
+            // A test's fake device opens as a listener on a tap-only branch;
+            // nothing reaches WASAPI (see `fake_devices`).
+            #[cfg(test)]
+            if let Some(fake) = self.fake_devices.clone() {
+                fake_taps.push(fake.open_render(endpoint_id)?);
+                continue;
             }
             // 50 ms device headroom and an 8-quantum ring absorb capture
             // bursts and late plugin blocks. They are capacity, not delay:
@@ -167,6 +174,18 @@ impl ControlPlane {
         .map_err(|error| {
             ControlError::InvalidRequest(format!("output fan-out preparation failed: {error:?}"))
         })?;
+        #[cfg(test)]
+        for tap in &fake_taps {
+            let mut taps = AudioTapSet::new();
+            taps.add_shared(tap.clone()).map_err(|_| {
+                ControlError::InvalidRequest("fake output tap capacity exceeded".into())
+            })?;
+            fanout
+                .append_tap_branch(taps, 2, audiorouter_engine::PROCESSING_QUANTUM_FRAMES)
+                .map_err(|error| {
+                    ControlError::InvalidRequest(format!("fake output branch failed: {error:?}"))
+                })?;
+        }
         if multi_owner {
             let branch_node_ids = self
                 .native_multi_input_worker
@@ -174,7 +193,9 @@ impl ControlPlane {
                 .ok_or(ControlError::Internal("multi-input owner missing"))?
                 .output_node_ids()
                 .to_vec();
-            let session = self.get_session(&session_id)?.clone();
+            // The cards as the worker plays them: a mono card is stereo there.
+            let session =
+                audiorouter_engine::widen_output_cards(self.get_session(&session_id)?).into_owned();
             for node_id in branch_node_ids.iter().skip(render_endpoint_ids.len()) {
                 let channels = session
                     .nodes
@@ -309,6 +330,13 @@ impl ControlPlane {
                 })?;
             (capture, render)
         };
+        crate::native_paths::endpoint_pair_refusal(
+            "the input",
+            &capture,
+            2,
+            "the output",
+            &render,
+        )?;
         let mut monitor = self.endpoint_monitor.take().ok_or_else(|| {
             ControlError::InvalidRequest("endpoint monitor is not available".into())
         })?;
@@ -329,8 +357,24 @@ impl ControlPlane {
         self.endpoint_monitor = Some(monitor);
         if result.is_ok() {
             self.pending_endpoint_changes.clear();
+            // The refreshed capture device may hand over another packet
+            // size; the route's plugin bridges are lined up by it from the
+            // next start (a bridge of another depth is not reused).
+            self.note_rebound_capture_period(session_id, &capture);
         }
         result
+    }
+
+    /// Record the packet of a capture device a route was just rebound to.
+    pub(crate) fn note_rebound_capture_period(
+        &mut self,
+        session_id: &EntityId,
+        capture: &audiorouter_windows_audio::EndpointInfo,
+    ) {
+        let packet_frames =
+            crate::plugin_depth::packet_frames_from_period_100ns(capture.default_period_100ns)
+                .unwrap_or(crate::plugin_depth::FALLBACK_PACKET_FRAMES);
+        self.set_route_packet_frames(session_id, packet_frames);
     }
 
     #[cfg(windows)]

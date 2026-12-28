@@ -4,8 +4,19 @@ import { appendDraftConnection } from "../src/draft";
 
 for (const theme of ["dark", "light", "high-contrast"]) {
   test(`${theme}: delayed Stop and rejected Play keep the route usable and prevent repeats`, async ({ page }) => {
+    // The cards have their devices, so Play reaches the start that fails.
+    const withDevices = {
+      ...stereoDemoSession,
+      nodes: stereoDemoSession.nodes.map((node) =>
+        node.kind === "physicalInput"
+          ? { ...node, parameters: { endpointId: "capture-preview" } }
+          : node.kind === "physicalOutput"
+            ? { ...node, parameters: { endpointId: "render-preview" } }
+            : node,
+      ),
+    };
     const session = appendDraftConnection(
-      appendDraftConnection(stereoDemoSession, "mic", "out", "voice", "in"),
+      appendDraftConnection(withDevices, "mic", "out", "voice", "in"),
       "voice",
       "out",
       "headphones",

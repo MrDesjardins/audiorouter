@@ -28,6 +28,13 @@ pub(crate) fn run_while_servicing<T: Send>(
 pub(crate) fn audio_pump_error_category(error: &ControlError) -> String {
     let text = match error {
         ControlError::Audio { code, .. } => return (*code).to_owned(),
+        // A stable code, never the sentence that names the user's cards.
+        ControlError::Refused { reasons, .. } => {
+            return reasons
+                .first()
+                .map_or("refused", |reason| reason.code.as_str())
+                .to_owned()
+        }
         ControlError::InvalidRequest(message) => message.as_str(),
         _ => return "other".to_owned(),
     };
@@ -117,9 +124,12 @@ impl ControlPlane {
     /// inline would starve render buffers of every playing route. Call it only
     /// where the plane's state is consistent, before the handler mutates it.
     pub(crate) fn while_servicing_audio<T: Send>(&mut self, work: impl FnOnce() -> T + Send) -> T {
-        run_while_servicing(work, || {
+        self.audio_service_nesting += 1;
+        let result = run_while_servicing(work, || {
             self.service_running_native_audio(std::time::Instant::now());
-        })
+        });
+        self.audio_service_nesting -= 1;
+        result
     }
 
     pub fn service_running_native_audio(&mut self, now: std::time::Instant) -> usize {
@@ -199,6 +209,7 @@ impl ControlPlane {
         // all of them so a queue never fills while audio plays.
         let _ = self.drain_attached_recorders();
         self.maintain_node_recordings(now);
+        self.service_pipeline_watch(now);
         // Plugin workers can fail between API calls. Withdraw recovery
         // eligibility before a later backend failure can revive them.
         self.publish_running_witness();

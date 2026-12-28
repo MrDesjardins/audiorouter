@@ -9,11 +9,14 @@ const lifecycle = ['process', 'guards', 'recording', 'unattended-guards'].map(na
 export const checks = {
   docs: [{ executable: 'node', args: ['tools/docs/validate.mjs'] }],
   site: [{ executable: 'node', args: ['site/generate-social.mjs', '--check', '--check-changed'] }, { executable: 'node', args: ['site/check-guides.mjs'] }, { executable: 'node', args: ['site/generate-csp.mjs', '--check'] }, { executable: 'node', args: ['--test', 'site/generate-csp.test.mjs', 'site/guide-recordings.test.mjs', 'tools/site/tool-guide-guards.test.mjs'] }],
-  policy: [{ executable: 'node', args: ['--test', 'tools/quality/policy.test.mjs', 'tools/quality/verify.test.mjs', 'tools/quality/summary.test.mjs', 'tools/quality/coverage.test.mjs', 'tools/quality/coverage-floor.test.mjs', 'tools/quality/quality-history-chart.test.mjs', 'tools/quality/test-trend.test.mjs', 'tools/quality/app-soak-analysis.test.mjs', 'tools/quality/packaged-shell-windows.test.mjs', 'tools/quality/packaged-shell-timing.test.mjs', 'tools/metrics/code-size.test.mjs'] }],
+  policy: [{ executable: 'node', args: ['--test', 'tools/quality/policy.test.mjs', 'tools/quality/verify.test.mjs', 'tools/quality/summary.test.mjs', 'tools/quality/coverage.test.mjs', 'tools/quality/coverage-floor.test.mjs', 'tools/quality/quality-history-chart.test.mjs', 'tools/quality/test-trend.test.mjs', 'tools/quality/app-soak-analysis.test.mjs', 'tools/quality/webview-health.test.mjs', 'tools/quality/packaged-shell-windows.test.mjs', 'tools/quality/packaged-shell-timing.test.mjs', 'tools/metrics/code-size.test.mjs'] }],
   'rust-format': [{ executable: 'cargo', args: ['fmt', '--all', '--', '--check'] }, { executable: 'cargo', args: ['fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--', '--check'] }],
   // custom-protocol embeds frontendDist, so build current assets before shell lint.
   'rust-clippy': [{ ...npm('ui', 'run', 'build'), windows: true }, cargo('clippy', '--workspace', '--all-targets', '--all-features', '--locked', '--', '-D', 'warnings'), cargo('clippy', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets', '--all-features', '--locked', '--', '-D', 'warnings')],
-  'rust-tests': [cargo('test', '--workspace', '--locked')],
+  // The plugin worker's fixture modes (real worker process, pipeline depth, side-chain,
+  // default-timer silence) only exist with `test-fixtures`; the workspace run does not turn
+  // it on, so a second run covers them. Review finding 2026-12-27: CI never ran them.
+  'rust-tests': [cargo('test', '--workspace', '--locked'), cargo('test', '-p', 'audiorouter-plugin-host', '--features', 'test-fixtures', '--locked')],
   'shell-tests': [cargo('test', '--manifest-path', 'src-tauri/Cargo.toml', '--locked')],
   'contract-type': [npm('contracts', 'run', 'typecheck')],
   'contract-drift': [{ ...npm('contracts', 'run', 'check:drift'), windows: true }],

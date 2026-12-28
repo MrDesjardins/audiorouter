@@ -435,7 +435,7 @@ pub(crate) fn validate_method_params(
         }
         "nativeOutputs.prepare" => &["sessionId", "generation", "renderEndpointIds"],
         "nativeMultiInputs.prepare" => &["sessionId", "generation", "sources"],
-        "nativePaths.prepare" => &["sessionId", "generation"],
+        "nativePaths.prepare" => &["sessionId", "generation", "candidate"],
         "sessions.play" => &["sessionId", "idempotencyKey"],
         "sessions.togglePlay" => &["sessionId", "idempotencyKey"],
         "sessions.summary" => &["sessionId"],

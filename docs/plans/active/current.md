@@ -20,6 +20,28 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### Issue #260 — WebView2 memory and CPU (2026-12-27)
+
+M05/M08, NFR-06/08/11 and UI-10/12/15/17. [Measurements and regression checks](evidence/2026-12-27-webview-260.md).
+Reduce meter and edge allocations, suspend hidden display polling, reconcile
+state on restore and exercise the packaged renderer nightly. The short
+Windows run passed, including clean release, draft restore and injected hangs.
+Next: check hosted measurements and seek longer real-route confirmation;
+the reported OOM was not reproduced. Rollback: revert the scoped UI, shell
+and monitor changes together.
+
+PR #262, CI run 52200071589: the older-draft recovery test timed out
+switching back to Main. The picker changes before draft adoption, so wait
+for the editor heading on both routes before continuing. Retain the picker,
+recovery and no-deletion assertions. Windows: 20 session-selection tests,
+all 1,347 UI tests, format check, lint and build passed. Hosted gate passed
+on `d7593d054`. Resync with #263: retain both cached live labels and the
+connection menu positioning. Merged `179ca4538`: 1,368 unit tests, lint,
+format, typecheck and docs passed. Edge timed out on first card visibility
+alongside Vitest; running separately with CI settings and retries disabled,
+all 19 bundled canvas and renderer cases passed (60.7 MiB/5 s visible,
+1.8 MiB/2 s hidden).
+
 ### Issue #258 — controllers and canvas (2026-12-27)
 
 M05/M07: UI-02/03/11/12/15/16/17/36, AUTO-05/18, HTTP-01/03/04/06.
@@ -338,6 +360,7 @@ implicitly authorized work.
 
 ## Active plan index
 
+- [Audio configuration review](2026-12-26-configuration-review.md#integration-checkpoint-2026-12-27)
 - [MCP discovery and guided setup](mcp-discovery-integration-2026-12-06.md)
 - [Local MCP completion record](../archived/2026-12-05-local-mcp-completion.md)
   — local verification complete; remote stays deferred and conditional on no cost.

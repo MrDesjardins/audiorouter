@@ -142,6 +142,12 @@ pub fn run_control_server(args: &[String]) -> Result<(), CliError> {
             "--database path must be absolute".into(),
         ));
     }
+    // The backend serves audio: keep its 1 ms timer request effective while
+    // it runs without a window. Logged once; a refusal is not fatal.
+    let timer_state = audiorouter_control::opt_out_of_timer_throttling();
+    if timer_state == "refused" {
+        eprintln!("timer throttling opt-out refused; plugin routes do not depend on the timer");
+    }
     let storage =
         Storage::open(database_path).map_err(|error| CliError::Storage(format!("{error:?}")))?;
     let plane = ControlPlane::with_storage("backend", storage);
@@ -3027,7 +3033,7 @@ fn mcp_tools() -> Value {
         { "name": "disconnect_nodes", "description": "Remove the connection between two nodes, by name. Saved and live.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." }, "from": { "type": "string", "minLength": 1, "description": "Source node name or ID." }, "to": { "type": "string", "minLength": 1, "description": "Destination node name or ID." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": ["from", "to"], "additionalProperties": false } },
         { "name": "change_settings", "description": "Change a node by name: settings (parameters, e.g. {\"thresholdDb\": -40}), enabled, bypass or name. Values are validated; applied live and saved.", "inputSchema": { "type": "object", "properties": { "baseRevision": { "type": "integer", "minimum": 0, "description": "Only apply if the saved session still has this revision." }, "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." }, "node": { "type": "string", "minLength": 1, "description": "Node name or ID." }, "parameters": { "type": "object" }, "enabled": { "type": "boolean" }, "bypass": { "type": "boolean" }, "name": { "type": "string", "minLength": 1, "description": "New display name." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": ["node"], "additionalProperties": false } },
         { "name": "toggle_setting", "description": "Flip one thing on a node: enabled, bypass, an on/off setting (e.g. muted) or a two-choice setting (e.g. selected on an Input Switch).", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." }, "node": { "type": "string", "minLength": 1, "description": "Node name or ID." }, "target": { "type": "string", "minLength": 1, "description": "enabled, bypass or a setting name." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": ["node", "target"], "additionalProperties": false } },
-        { "name": "play", "description": "Start audio for the session, preparing every device chosen on its nodes (like the Play button). Opening audio devices needs device administration, which assistant (MCP) clients do not receive: if this is refused, ask the user to press Play in AudioRouter. control_session action=stop stops audio.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": [], "additionalProperties": false } },
+        { "name": "play", "description": "Start audio for the session, preparing every device chosen on its nodes (like the Play button). Opening audio devices needs device administration, which assistant (MCP) clients do not receive: if this is refused, ask the user to press Play in AudioRouter. If the session cannot play, the error data has reasons (code, nodeIds, message, fix): tell the user which cards and what to do. control_session action=stop stops audio.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": [], "additionalProperties": false } },
         { "name": "toggle_play", "description": "Stop audio if it is playing, otherwise play it. Needs the same device permission as play; to only stop, use control_session action=stop.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": [], "additionalProperties": false } },
         { "name": "toggle_mic_mute", "description": "Mute the microphone if it is live, unmute it if it is muted (privacy mute).", "inputSchema": { "type": "object", "properties": { "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": [], "additionalProperties": false } },
         { "name": "get_levels", "description": "Read the live level of every playing node (peak/RMS dBFS, clipping, and how much a Gate, Compressor or Duck is reducing).", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Optional; defaults to the session open in AudioRouter." } }, "required": [], "additionalProperties": false } },
@@ -3059,7 +3065,7 @@ fn mcp_tools() -> Value {
         { "name": "delete_session", "description": "Permanently delete a saved session. Ask the user to confirm the exact session first.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Session to delete (from list_sessions)." }, "idempotencyKey": { "type": "string", "minLength": 1, "description": "Optional; a unique key is generated when omitted." } }, "required": ["sessionId"], "additionalProperties": false } },
         { "name": "list_presets", "description": "List the built-in processing presets with what each one does.", "inputSchema": { "type": "object", "properties": {  }, "required": [], "additionalProperties": false } },
         { "name": "get_status", "description": "Read whether the backend and audio are available and which sessions are running.", "inputSchema": { "type": "object", "properties": {  }, "required": [], "additionalProperties": false } },
-        { "name": "check_setup", "description": "Check the saved sessions against this PC's audio devices and list problems with plain fixes: an output device or Surround input that Play would refuse (for example a 7.1 cable used as an output), feedback loops (also between two sessions), devices that are missing or got new IDs, and virtual cables not at 48 kHz. A 7.1 cable feeding a Surround input is correct and is not reported. Read-only; settings inside other apps are not visible.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Only report findings for this session (default: every saved session)." } }, "required": [], "additionalProperties": false } },
+        { "name": "check_setup", "description": "Check the saved sessions against this PC's audio devices and list problems with plain fixes: an output device or Surround input that Play would refuse (for example a 7.1 cable used as an output), feedback loops (also between two sessions), devices that are missing or got new IDs, and virtual cables not at 48 kHz. A 7.1 cable feeding a Surround input is correct and is not reported. Findings that name a reason Play would refuse (nothingConnected, noOutput, unfinishedPath, tooManyMixerInputs, deviceNotChosen, pluginNotChosen and others) carry nodeIds, limit and actual too. Read-only; settings inside other apps are not visible.", "inputSchema": { "type": "object", "properties": { "sessionId": { "type": "string", "minLength": 1, "description": "Only report findings for this session (default: every saved session)." } }, "required": [], "additionalProperties": false } },
         { "name": "get_obs_status", "description": "Read whether AudioRouter is connected to OBS Studio and which OBS audio sources it last saw. Read only: connecting to OBS and changing its sources are done by the user in the AudioRouter window.", "inputSchema": { "type": "object", "properties": {  }, "required": [], "additionalProperties": false } },
         { "name": "get_virtual_cable_status","description": "Read whether the AudioRouter virtual cable driver is installed, its version, its cables and the most cables it supports (maxCables). Installing it and changing the number of cables are done in the window.", "inputSchema": { "type": "object", "properties": {  }, "required": [], "additionalProperties": false } },
         { "name": "describe_capabilities", "description": "Read the full technical description of this AudioRouter backend: every API method with its input and output schema, limits and version. Large; for building a route use list_tool_kinds and get_recipes instead.", "inputSchema": { "type": "object", "additionalProperties": false } },
@@ -3898,7 +3904,7 @@ fn mcp_generated_key(tool: &str) -> String {
     )
 }
 
-const MCP_RECIPES: &str = "AudioRouter recipes (use the names shown by get_session_summary).\n1. Clean up a microphone: add_tool kind=gate after the microphone; add_tool kind=compressor after the gate; add_tool kind=limiter after the compressor. Ask the user to press Play in AudioRouter, then talk, read get_levels: the gate threshold sits between room noise and voice (change_settings thresholdDb), the compressor should reduce 3-6 dB on loud words.\n2. Lower game or music while the user talks: add_tool kind=duck between the game source and its output with parameters {keyNodeId: <microphone node ID>, amountDb: 10}. Raise amountDb for more ducking; thresholdDb sets how loud the voice must be.\n3. Record a podcast or stream: add_tool kind=recorder after the node to record (often a Mixer or the voice chain). change_settings parameters {autoRecord: true} to record on every Play, {splitMinutes: 30} for a new file every 30 minutes. start_recording node=<Recorder name> and stop_recording work when the user allowed recording for this assistant in AudioRouter (AI assistants, Allow recording); if they are refused, tell the user to use the Record controls in the AudioRouter window or to allow recording. list_recordings and get_recording read the saved files; set_recording_metadata and rename_recording tag and rename them.\n4. Use AudioRouter as a Discord or OBS microphone: connect the processed voice chain to an Output device whose device is a virtual cable input (e.g. CABLE Input; list_devices shows IDs; change_settings parameters {endpointId: ...}). In Discord choose the matching cable output as the microphone.\n5. Switch between two sources live (host and guest, or two scenes): add_tool kind=inputSwitch, connect_nodes each source to it (first to A, second to B), then toggle_setting target=selected to switch.\n6. Quick safety: toggle_mic_mute mutes all capture immediately. control_session action=stop stops audio. play / toggle_play start it when this client may open audio devices; if play is refused, ask the user to press Play in AudioRouter.\n7. Play sound effects into a stream or call: add_tool kind=soundboard, then connect_nodes from it to the Mixer that feeds the output (a Mixer accepts several sources), or straight to an output. list_sounds shows the built-in sounds; change_settings on the Soundboard with parameters {slot1MediaId: \"lib:...\", slot1Caption: \"Applause\", slot1Mode: \"once\"} fills slot 1 (slots 1-9; a category id in slot1Set picks a random sound of that category; slot1GainDb from -24 to 6). While audio plays, trigger_sound node=<Soundboard name> slot=1 plays it, stop_sounds stops, get_soundboard_status shows what plays. The same keys work from Stream Deck.\n8. Play is refused, the sound loops or a device seems wrong: run check_setup first. Each finding names the session, node and device and gives the fix; Windows device settings (channels, rate) are changed by the user in Windows Sound settings, not by you. A 7.1 device feeding a Surround input is correct; do not tell the user to make it stereo.\n9. Start from what the user wants: list_goals shows ready routes; start_from_goal goal=clean-mic makes a stopped session with those tools connected. Then ask which microphone and output to use and set them with change_settings parameters {endpointId: ...}; never choose a microphone yourself.\n10. Keep settings the user likes: save_my_preset kind=compressor name=\"Steady voice\" parameters={...}; apply later by passing a preset's parameters from list_my_presets to change_settings.\n11. See or return to an earlier setup: list_saved_versions, then go_back_to_version revision=N. Later versions are kept. Say which client saved a version only as reported; never guess a person.\n12. Play a VST synth or sampler: the user adds an Instrument tool in the AudioRouter window (Add tool, then pick the plugin; it needs a file chosen there) and connects it to an output or Mixer. Then list_midi_devices shows keyboards; change_settings on the Instrument with parameters {midiInput: \"keyboard\"} (the on-screen keyboard and play_notes only), \"all\" (every connected keyboard) or a device name from list_midi_devices. With the route playing, play_notes node=<Instrument name> events=[{type:noteOn,note:60,durationMs:500},{type:noteOn,note:64,afterMs:500,durationMs:500}] plays a phrase; events=[{type:allNotesOff}] stops stuck notes. The instrument is silent until a note arrives; if a device is not connected, list_midi_devices says so and no other device is used.\n13. Key a plugin effect from a second source (a plugin sidechain): add the effect first. Ask the user to check in the AudioRouter window whether the plugin has an auxiliary (key) input; list_plugins shows its file; assistants cannot inspect plugin buses. If it has none, say so and stop. Otherwise add_plugin_sidechain_port node=<plugin name> adds a port named sidechain (no Mixer, no connection), and connect_nodes from=<key source> to=<plugin name> toInput=sidechain connects the key. Only one source can feed the port; replace it by disconnect_nodes first. Adding or removing the plugin sidechain port needs Operator access; connecting its key source needs Editor or Operator access. The user presses Play.\nAlways describe what you changed to the user. Settings are validated: if a call fails, read its message (it names the problem and the allowed choices).";
+const MCP_RECIPES: &str = "AudioRouter recipes (use the names shown by get_session_summary).\n1. Clean up a microphone: add_tool kind=gate after the microphone; add_tool kind=compressor after the gate; add_tool kind=limiter after the compressor. Ask the user to press Play in AudioRouter, then talk, read get_levels: the gate threshold sits between room noise and voice (change_settings thresholdDb), the compressor should reduce 3-6 dB on loud words.\n2. Lower game or music while the user talks: add_tool kind=duck between the game source and its output with parameters {keyNodeId: <microphone node ID>, amountDb: 10}. Raise amountDb for more ducking; thresholdDb sets how loud the voice must be.\n3. Record a podcast or stream: add_tool kind=recorder after the node to record (often a Mixer or the voice chain). change_settings parameters {autoRecord: true} to record on every Play, {splitMinutes: 30} for a new file every 30 minutes. start_recording node=<Recorder name> and stop_recording work when the user allowed recording for this assistant in AudioRouter (AI assistants, Allow recording); if they are refused, tell the user to use the Record controls in the AudioRouter window or to allow recording. list_recordings and get_recording read the saved files; set_recording_metadata and rename_recording tag and rename them.\n4. Use AudioRouter as a Discord or OBS microphone: connect the processed voice chain to an Output device whose device is a virtual cable input (e.g. CABLE Input; list_devices shows IDs; change_settings parameters {endpointId: ...}). In Discord choose the matching cable output as the microphone.\n5. Switch between two sources live (host and guest, or two scenes): add_tool kind=inputSwitch, connect_nodes each source to it (first to A, second to B), then toggle_setting target=selected to switch.\n6. Quick safety: toggle_mic_mute mutes all capture immediately. control_session action=stop stops audio. play / toggle_play start it when this client may open audio devices; if play is refused, ask the user to press Play in AudioRouter.\n7. Play sound effects into a stream or call: add_tool kind=soundboard, then connect_nodes from it to the Mixer that feeds the output (a Mixer accepts several sources), or straight to an output. list_sounds shows the built-in sounds; change_settings on the Soundboard with parameters {slot1MediaId: \"lib:...\", slot1Caption: \"Applause\", slot1Mode: \"once\"} fills slot 1 (slots 1-9; a category id in slot1Set picks a random sound of that category; slot1GainDb from -24 to 6). While audio plays, trigger_sound node=<Soundboard name> slot=1 plays it, stop_sounds stops, get_soundboard_status shows what plays. The same keys work from Stream Deck.\n8. Play is refused, the sound loops or a device seems wrong: run check_setup first. Each finding names the session, node and device and gives the fix; Windows device settings (channels, rate) are changed by the user in Windows Sound settings, not by you. A 7.1 device feeding a Surround input is correct; do not tell the user to make it stereo. A refused play or check_setup finding carries a reason: code, nodeIds (the cards at fault), limit and actual for a limit, message and fix. Read the message and fix aloud and act by code. nothingConnected: connect_nodes from a source to an output. noOutput or unfinishedPath: add_tool an output or recorder, or connect_nodes from the named card to one; or disconnect_nodes the dangling card. unfinishedPath means no path reaches an output at all, so nothing plays. skippedPath is only a note, never a refusal: the named card leads nowhere and was left out while the rest plays; play and check_setup report it, and you offer to connect it to an output or delete it. tooManyMixerInputs, tooManyInputs, tooManyOutputs, tooManyTools: say the limit and the count, then ask which cards to remove or combine in a second Mixer before changing anything. tooManyChannels, deviceNotChosen, pluginNotReady: the user chooses the device, plugin or switch in the AudioRouter window (never pick a microphone yourself). pluginNotChosen: the user chooses the plugin in the window. latencyTooLong or cannotLineUp: ask the user before removing the plugin, Pitch or FIR tool, or one of the two routes into the Mixer. unusableSource: replace that card with an Input device. feedbackLoop: disconnect the loop. unsupportedRoute: turn off cards until it plays and add them back one at a time. A code you do not know still has a message and a fix to read.\n9. Start from what the user wants: list_goals shows ready routes; start_from_goal goal=clean-mic makes a stopped session with those tools connected. Then ask which microphone and output to use and set them with change_settings parameters {endpointId: ...}; never choose a microphone yourself.\n10. Keep settings the user likes: save_my_preset kind=compressor name=\"Steady voice\" parameters={...}; apply later by passing a preset's parameters from list_my_presets to change_settings.\n11. See or return to an earlier setup: list_saved_versions, then go_back_to_version revision=N. Later versions are kept. Say which client saved a version only as reported; never guess a person.\n12. Play a VST synth or sampler: the user adds an Instrument tool in the AudioRouter window (Add tool, then pick the plugin; it needs a file chosen there) and connects it to an output or Mixer. Then list_midi_devices shows keyboards; change_settings on the Instrument with parameters {midiInput: \"keyboard\"} (the on-screen keyboard and play_notes only), \"all\" (every connected keyboard) or a device name from list_midi_devices. With the route playing, play_notes node=<Instrument name> events=[{type:noteOn,note:60,durationMs:500},{type:noteOn,note:64,afterMs:500,durationMs:500}] plays a phrase; events=[{type:allNotesOff}] stops stuck notes. The instrument is silent until a note arrives; if a device is not connected, list_midi_devices says so and no other device is used.\n13. Key a plugin effect from a second source (a plugin sidechain): add the effect first. Ask the user to check in the AudioRouter window whether the plugin has an auxiliary (key) input; list_plugins shows its file; assistants cannot inspect plugin buses. If it has none, say so and stop. Otherwise add_plugin_sidechain_port node=<plugin name> adds a port named sidechain (no Mixer, no connection), and connect_nodes from=<key source> to=<plugin name> toInput=sidechain connects the key. Only one source can feed the port; replace it by disconnect_nodes first. Adding or removing the plugin sidechain port needs Operator access; connecting its key source needs Editor or Operator access. The user presses Play.\nAlways describe what you changed to the user. Settings are validated: if a call fails, read its message (it names the problem and the allowed choices).";
 
 const NETWORK_PAIRING_RECIPE: &str = "14. Send encrypted audio between computers: update AudioRouter on both peers together. On the sending PC add_tool kind=networkSend with parameters {host: <receiving PC IP>, port: 47777}; connect its input to the audio to send. On the receiving PC add_tool kind=networkReceive with parameters {sender: <sending PC IP>, port: 47777}; connect it to an output or Mixer. Ask the user to Generate a strong Pairing key in Properties and copy it to both peers with change_settings parameters {pairingKey: <same key>}. Never repeat the key in summaries or logs. With a key, audio is encrypted and authenticated and captured packets cannot play after receiver restart. Blank keys mean unencrypted, unpaired audio. Running-audio edits and Play require Operator/device authority; an Editor can prepare the stopped graph.";
 
@@ -3942,6 +3948,128 @@ mod contract_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// WP3 (configuration review F17): the MCP `play` tool and the desktop's
+    /// `nativePaths.prepare` must answer alike for every named session of the
+    /// engine's configuration matrix. Each device node gets an exact endpoint
+    /// no machine has, so no sound card is opened; the system's endpoint list
+    /// is only read.
+    #[cfg(windows)]
+    #[test]
+    fn the_mcp_play_tool_answers_like_the_desktop_prepare_for_every_matrix_session() {
+        use audiorouter_domain::{NodeKind, PermissionScope};
+        let text = include_str!("../../../ui/src/configurationMatrix.fixture.json");
+        let fixture: Value = serde_json::from_str(text).unwrap();
+        let grant = audiorouter_control::ClientGrant::with_scopes([
+            PermissionScope::Read,
+            PermissionScope::GraphWrite,
+            PermissionScope::SessionControl,
+            PermissionScope::DeviceAdministration,
+        ]);
+        let plain = |text: &str| text.replace(['\\', '"'], "");
+        let mut compared = 0;
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut session: audiorouter_domain::Session =
+                serde_json::from_value(case["session"].clone()).unwrap();
+            for node in &mut session.nodes {
+                if matches!(
+                    node.kind,
+                    NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                ) && !node.parameters.contains_key("endpointId")
+                {
+                    node.parameters.insert(
+                        "endpointId".into(),
+                        json!(format!("no-such-endpoint-{}", node.id.as_str())),
+                    );
+                }
+            }
+            let id = session.id.clone();
+            let mut desktop_plane = ControlPlane::default();
+            desktop_plane.insert_session(session.clone()).unwrap();
+            let desktop = desktop_plane.dispatch(audiorouter_protocol::JsonRpcRequest {
+                jsonrpc: "2.0".into(),
+                id: Some(json!(1)),
+                method: "nativePaths.prepare".into(),
+                params: Some(json!({ "sessionId": id })),
+            });
+            // Release whatever the first answer prepared (a socket, say) first.
+            drop(desktop_plane);
+            let mut mcp_plane = ControlPlane::default();
+            mcp_plane.insert_session(session).unwrap();
+            let mcp = mcp_tool_call(
+                &mut mcp_plane,
+                "assistant",
+                &grant,
+                None,
+                &json!({ "id": 1, "params": { "name": "play", "arguments": {} } }),
+            );
+            let name = case["name"].as_str().unwrap();
+            let mcp_text = plain(&mcp.to_string());
+            match desktop.error {
+                Some(error) => {
+                    assert_eq!(mcp["result"]["isError"], true, "{name}: {mcp}");
+                    assert!(
+                        mcp_text.contains(&plain(&error.message)),
+                        "{name}: desktop says {:?}, MCP says {mcp}",
+                        error.message
+                    );
+                }
+                None => assert_eq!(mcp["result"]["isError"], false, "{name}: {mcp}"),
+            }
+            compared += 1;
+        }
+        // Every case of the matrix fixture (38 after the closed gaps and F42 left it).
+        assert_eq!(compared, fixture["cases"].as_array().unwrap().len());
+        assert!(compared >= 38);
+    }
+
+    /// An unfinished path beside a route that plays comes back in the answer of
+    /// the MCP `play` tool as a note (skippedPath), never as a refusal.
+    #[cfg(windows)]
+    #[test]
+    fn the_mcp_play_tool_reports_a_path_left_out_as_a_note() {
+        use audiorouter_domain::PermissionScope;
+        let port = |name: &str, direction: &str| json!({ "name": name, "direction": direction, "channels": 2 });
+        let node = |id: &str, kind: &str, ports: Vec<Value>, parameters: Value| {
+            json!({ "id": id, "kind": kind, "typeVersion": 1, "name": id, "enabled": true,
+                "bypass": false, "parameters": parameters, "ports": ports })
+        };
+        let edge = |id: &str, from: &str, to: &str| {
+            json!({ "id": id, "sourceNode": from, "sourcePort": "out", "destinationNode": to,
+                "destinationPort": "in", "matrix": [1.0, 0.0, 0.0, 1.0], "enabled": true })
+        };
+        let tone = json!({ "frequencyHz": 750.0, "levelDb": -12.0, "durationMs": 600000.0 });
+        let session: audiorouter_domain::Session = serde_json::from_value(json!({
+            "id": "left-out", "name": "left-out", "schemaVersion": 1, "revision": 0,
+            "nodes": [
+                node("tone", "testSignal", vec![port("out", "output")], tone.clone()),
+                node("rec", "recorder", vec![port("in", "input"), port("out", "output")], json!({ "format": "wavFloat32" })),
+                node("tone2", "testSignal", vec![port("out", "output")], tone),
+                node("dangling", "gain", vec![port("in", "input"), port("out", "output")], json!({ "gainDb": 0.0 })),
+            ],
+            "edges": [edge("e0", "tone", "rec"), edge("e1", "tone2", "dangling")],
+        }))
+        .unwrap();
+        let grant = audiorouter_control::ClientGrant::with_scopes([
+            PermissionScope::Read,
+            PermissionScope::GraphWrite,
+            PermissionScope::SessionControl,
+            PermissionScope::DeviceAdministration,
+        ]);
+        let mut plane = ControlPlane::default();
+        plane.insert_session(session).unwrap();
+        let answer = mcp_tool_call(
+            &mut plane,
+            "assistant",
+            &grant,
+            None,
+            &json!({ "id": 1, "params": { "name": "play", "arguments": {} } }),
+        );
+        let text = answer.to_string();
+        assert_eq!(answer["result"]["isError"], false, "{answer}");
+        assert!(text.contains("skippedPath"), "{answer}");
+        assert!(text.contains("dangling"), "{answer}");
+    }
 
     /// A non-UTF-8 line and an oversized line are each one bad message; the
     /// lines after them still arrive (invalid UTF-8 used to end the MCP
@@ -4569,6 +4697,101 @@ mod tests {
         let response = call(&mut plane, json!({ "sessionId": "no-such-session" }));
         assert_eq!(response["result"]["isError"], true, "{response}");
         assert_eq!(mcp_tool_annotations("check_setup")["readOnlyHint"], true);
+    }
+
+    /// A session that cannot play is explained to an assistant with the same
+    /// reasons the window shows: before Play through `check_setup`, and in the
+    /// error of `play` itself (configuration review, WP5).
+    #[test]
+    fn an_assistant_reads_why_a_session_cannot_play() {
+        use audiorouter_domain::{Edge, EntityId, Node, NodeKind, Port, PortDirection};
+        let node = |id: &str, kind: NodeKind, direction: PortDirection| Node {
+            id: EntityId::new(id),
+            kind,
+            type_version: 1,
+            name: id.into(),
+            enabled: true,
+            bypass: false,
+            parameters: Default::default(),
+            ports: vec![Port {
+                name: if direction == PortDirection::Input {
+                    "in"
+                } else {
+                    "out"
+                }
+                .into(),
+                direction,
+                channels: 2,
+            }],
+        };
+        let mut tool = node("effect", NodeKind::Gain, PortDirection::Input);
+        tool.ports.push(Port {
+            name: "out".into(),
+            direction: PortDirection::Output,
+            channels: 2,
+        });
+        let mut plane = ControlPlane::default();
+        plane
+            .insert_session(audiorouter_domain::Session {
+                id: EntityId::new("nowhere"),
+                name: "nowhere".into(),
+                schema_version: 1,
+                revision: 0,
+                nodes: vec![
+                    node("tone", NodeKind::TestSignal, PortDirection::Output),
+                    tool,
+                ],
+                edges: vec![Edge {
+                    id: EntityId::new("e1"),
+                    source_node: EntityId::new("tone"),
+                    source_port: "out".into(),
+                    destination_node: EntityId::new("effect"),
+                    destination_port: "in".into(),
+                    matrix: vec![1.0, 0.0, 0.0, 1.0],
+                    enabled: true,
+                }],
+            })
+            .unwrap();
+        let call = |plane: &mut ControlPlane,
+                    grant: &audiorouter_control::ClientGrant,
+                    name: &str| {
+            mcp_tool_call(
+                plane,
+                "assistant",
+                grant,
+                None,
+                &json!({ "id": 1, "params": { "name": name, "arguments": { "sessionId": "nowhere" } } }),
+            )
+        };
+        let observer =
+            audiorouter_control::ClientGrant::for_role(audiorouter_control::ClientRole::Observer);
+        let checked = call(&mut plane, &observer, "check_setup");
+        assert_eq!(checked["result"]["isError"], false, "{checked}");
+        let finding = checked["result"]["structuredContent"]["result"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|finding| finding["code"] == "noOutput")
+            .expect("Setup check names the missing output")
+            .clone();
+        assert_eq!(finding["nodeIds"], json!(["effect"]));
+        assert!(finding["fix"].as_str().unwrap().contains("Add an Output"));
+
+        // A client that may open devices gets the same reason from Play.
+        use audiorouter_domain::PermissionScope::{DeviceAdministration, Read, SessionControl};
+        let allowed = audiorouter_control::ClientGrant::with_scopes([
+            Read,
+            SessionControl,
+            DeviceAdministration,
+        ]);
+        let played = call(&mut plane, &allowed, "play");
+        assert_eq!(played["result"]["isError"], true, "{played}");
+        let error = &played["result"]["structuredContent"]["error"];
+        let reasons = error["data"]["reasons"].as_array().expect("reasons");
+        assert_eq!(reasons[0]["code"], "noOutput", "{played}");
+        assert_eq!(reasons[0]["nodeIds"], json!(["effect"]));
+        assert_eq!(error["data"]["resourceIds"], json!(["effect"]));
+        assert_eq!(error["data"]["code"], "invalidRequest");
     }
 
     #[test]

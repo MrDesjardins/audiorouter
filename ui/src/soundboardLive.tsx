@@ -7,6 +7,7 @@ import { say, type UiMessage } from "./actionMessage";
 import { tm } from "./actionText";
 import { type UiBackend, uiError } from "./backend";
 import { importSoundFile, type ImportedSound } from "./soundImport";
+import { isEditorHidden, startVisiblePolling } from "./editorVisibility";
 
 export type SoundboardSlotLive = { slot: number; loaded: boolean; playing: boolean; progress: number };
 export type SoundboardLive = { slots: SoundboardSlotLive[]; ignoredTriggers: number };
@@ -168,13 +169,19 @@ export function useSoundboardController({
     let active = true;
     let failing = false;
     const read = backend.soundboardStatus.bind(backend);
-    const timer = window.setInterval(() => {
-      if (polling || controlActivity.current.pending > 0) return;
+    const poll = () => {
+      if (polling || controlActivity.current.pending > 0 || isEditorHidden()) return;
       polling = true;
       const version = controlActivity.current.version;
       void Promise.all(ids.map(async (id) => [id, await read(sessionId, id)] as const))
         .then((results) => {
-          if (!active || controlActivity.current.pending > 0 || controlActivity.current.version !== version) return;
+          if (
+            !active ||
+            isEditorHidden() ||
+            controlActivity.current.pending > 0 ||
+            controlActivity.current.version !== version
+          )
+            return;
           failing = false;
           store.set(
             Object.fromEntries(
@@ -187,16 +194,17 @@ export function useSoundboardController({
         })
         .catch(() => {
           // A board that is not prepared yet is normal right after Start; report a real outage once.
-          if (active && !failing) reportFailure(tm("h1.statusUnavailable"));
+          if (active && !isEditorHidden() && !failing) reportFailure(tm("h1.statusUnavailable"));
           failing = true;
         })
         .finally(() => {
           polling = false;
         });
-    }, POLL_MS);
+    };
+    const stop = startVisiblePolling(POLL_MS, poll, { immediate: false });
     return () => {
       active = false;
-      window.clearInterval(timer);
+      stop();
       store.set({});
     };
   }, [backend, nodeIds, sessionId, sessionRunning, store]);

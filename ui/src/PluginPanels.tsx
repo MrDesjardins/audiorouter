@@ -560,7 +560,10 @@ export function LoadedPluginsPanel({
                 .split("/")
                 .pop() || tr("g3Plug.unbound");
             const health = diagnostics?.nodeTelemetry.find((item) => item.nodeId === node.id)?.plugin ?? null;
-            const healthAlert = health?.state === "failed" || health?.state === "quarantined";
+            const healthAlert =
+              health?.state === "failed" ||
+              health?.state === "quarantined" ||
+              health?.pipeline?.state === "pluginTooSlow";
             return (
               <li
                 key={node.id}
@@ -593,6 +596,15 @@ export function LoadedPluginsPanel({
     </section>
   );
 }
+
+/** What a plugin's pipeline state says, in plain words (the route's delay for it, or what went wrong). */
+export const PLUGIN_PIPELINE_LABELS: Record<string, MessageKey> = {
+  ok: "g3Plug.pipelineOk",
+  deepened: "g3Plug.pipelineDeepened",
+  pluginTooSlow: "g3Plug.pipelineTooSlow",
+  stillLate: "g3Plug.pipelineStillLate",
+  couldNotDeepen: "g3Plug.pipelineCouldNot",
+};
 
 export const PLUGIN_HEALTH_LABELS: Record<string, MessageKey> = {
   unknown: "g3Plug.hUnknown",
@@ -822,7 +834,9 @@ function PluginNodeInspectorContent({
   const fileName = path.replace(/\\/g, "/").split("/").pop() || path;
   const health = snapshot?.nodeTelemetry.find((item) => item.nodeId === node.id)?.plugin ?? null;
   const silenced = health?.silencedUnchanged === true;
-  const healthAlert = health?.state === "failed" || health?.state === "quarantined";
+  const pipeline = health?.pipeline ?? null;
+  const healthAlert =
+    health?.state === "failed" || health?.state === "quarantined" || pipeline?.state === "pluginTooSlow";
   const passThroughAllowed = node.parameters.passThroughAllowed === true;
   const isVst2 = format === "vst2";
   const [programs, setPrograms] = useState<{ id: number; name: string }[] | null>(null);
@@ -1189,6 +1203,13 @@ function PluginNodeInspectorContent({
         )}
         {health?.failureReason && (
           <small className="plugin-failure-reason">{tr("g3Plug.why", { reason: health.failureReason })}</small>
+        )}
+        {health && (
+          <small className="plugin-pipeline-line" data-pipeline-state={pipeline?.state ?? "ok"}>
+            {tr(PLUGIN_PIPELINE_LABELS[pipeline?.state ?? "ok"] ?? "g3Plug.pipelineOk", {
+              ms: ((pipeline?.depthQuanta ?? 0) * (128 / 48)).toFixed(1),
+            })}
+          </small>
         )}
         {!health && <small>{tr("g3Plug.healthOnly")}</small>}
         {health?.outputMisses !== undefined && (

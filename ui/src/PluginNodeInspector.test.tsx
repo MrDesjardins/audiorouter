@@ -397,3 +397,46 @@ describe("PluginEditorControls before Play", () => {
     expect((screen.getByRole("button", { name: "Open plugin window" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("PluginNodeInspector pipeline line", () => {
+  const pipeline = (state: string, depthQuanta = 4, addedQuanta = 0) => ({
+    state,
+    depthQuanta,
+    addedQuanta,
+    dueResults: 1000,
+    lateResults: 3,
+    roundTripMs: 1.2,
+  });
+  const show = (plugin: Record<string, unknown>) =>
+    render(<PluginNodeInspector node={plugin_()} disabled={false} onUnload={() => {}} snapshot={snapshot(plugin)} />);
+  const plugin_ = plugin;
+
+  it("always shows one line in the same slot, in plain words for each state", () => {
+    const expected: Record<string, RegExp> = {
+      ok: /^Delay added for this plugin: 10\.7 ms\.$/,
+      deepened: /^Delay raised to 10\.7 ms because this plugin's audio was arriving late\.$/,
+      pluginTooSlow: /too slow for live audio on this computer/,
+      stillLate: /still arrives late, even with the longest delay allowed/,
+      couldNotDeepen: /could not take more plugin delay/,
+    };
+    for (const [state, text] of Object.entries(expected)) {
+      const view = show({ state: "running", failureCount: 0, pipeline: pipeline(state) });
+      const line = view.container.querySelector<HTMLElement>(".plugin-pipeline-line")!;
+      expect(line.textContent, state).toMatch(text);
+      expect(line.dataset.pipelineState).toBe(state);
+      view.unmount();
+    }
+    // A plugin with no pipeline figures yet still has its slot.
+    const view = show({ state: "running", failureCount: 0 });
+    expect(view.container.querySelectorAll(".plugin-pipeline-line")).toHaveLength(1);
+  });
+
+  it("raises an alert only for a plugin that is too slow, with no jargon", () => {
+    show({ state: "running", failureCount: 0, pipeline: pipeline("pluginTooSlow", 8, 4) });
+    const health = screen.getByRole("alert", { name: "Plugin worker health" });
+    expect(health.textContent).not.toMatch(/quant|pipeline|depth|round trip/i);
+    cleanup();
+    show({ state: "running", failureCount: 0, pipeline: pipeline("deepened", 5, 1) });
+    expect(screen.queryByRole("alert", { name: "Plugin worker health" })).toBeNull();
+  });
+});

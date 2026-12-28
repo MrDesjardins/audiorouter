@@ -264,17 +264,9 @@ fn write_shell_rpc_log_with(
                     let mut detail = audiorouter_transport::rpc_failure_log_summary(
                         &serde_json::to_value(error).unwrap_or_default(),
                     );
-                    detail["reason"] = serde_json::json!(if matches!(
-                        request.method.as_str(),
-                        "session.start" | "sessions.start" | "sessions.play"
-                    ) && error
-                        .message
-                        .contains("native graph rejected: UnsupportedTopology")
-                    {
-                        Some("UnsupportedTopology")
-                    } else {
-                        None
-                    });
+                    // The first refusal reason's stable code (the summary already
+                    // keeps only codes and numbers, never sentences or card names).
+                    detail["reason"] = detail["refusals"][0]["code"].clone();
                     detail
                 })
             } else {
@@ -1383,12 +1375,29 @@ fn allow_exit(code: Option<i32>) -> bool {
     code.is_some()
 }
 
+// Hiding a Win32 window need not change document.visibilityState. Mirror the
+// actual window state, including taskbar restore. Losing focus alone is not
+// enough: meters may still be visible on a second monitor.
+fn sync_editor_visibility(editor: &tauri::WebviewWindow) {
+    let (Ok(visible), Ok(minimized)) = (editor.is_visible(), editor.is_minimized()) else {
+        return;
+    };
+    let hidden = !visible || minimized;
+    let _ = editor.eval(format!(
+        "if (window.__audiorouterEditorHidden !== {hidden}) {{
+            window.__audiorouterEditorHidden = {hidden};
+            window.dispatchEvent(new CustomEvent('audiorouter:editor-hidden', {{ detail: {hidden} }}));
+        }}"
+    ));
+}
+
 /// Show the editor window, building a new one when it was released.
 fn open_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        sync_editor_visibility(&window);
         return Ok(());
     }
     let script = app.state::<MainWindowScript>().0.clone();
@@ -1407,6 +1416,7 @@ fn open_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         // preview and dropped nothing. The UI has no OS file drops.
         .disable_drag_drop_handler()
         .additional_browser_args(WEBVIEW_BROWSER_ARGS)
+        .on_page_load(|editor, _| sync_editor_visibility(&editor))
         .initialization_script(script)
         .build()?;
     #[cfg(windows)]
@@ -3005,8 +3015,35 @@ fn install_panic_log() {
     }));
 }
 
+/// Asks Windows to keep honouring this process's 1 ms timer request while the
+/// window is hidden, and logs the answer once (a refusal is not fatal: the
+/// plugin bridge does not depend on the timer).
+#[cfg(windows)]
+fn opt_out_of_timer_throttling_and_log() {
+    let outcome = audiorouter_windows_audio::opt_out_of_timer_throttling();
+    let request = JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(serde_json::json!("timer-throttling")),
+        method: "shell.timerThrottling".into(),
+        params: None,
+    };
+    let code = match outcome {
+        audiorouter_windows_audio::TimerThrottleOutcome::Refused(code) => Some(code),
+        _ => None,
+    };
+    log_shell_rpc(
+        &request,
+        &Ok(JsonRpcResponse::success(
+            request.id.clone(),
+            serde_json::json!({"state": outcome.label(), "code": code}),
+        )),
+    );
+}
+
 fn main() {
     install_panic_log();
+    #[cfg(windows)]
+    opt_out_of_timer_throttling_and_log();
     let external_pipe = std::env::var_os("AUDIOROUTER_CONTROL_PIPE").is_some();
     let pipe_name =
         std::env::var("AUDIOROUTER_CONTROL_PIPE").unwrap_or_else(|_| DEFAULT_PIPE_NAME.to_owned());
@@ -3419,6 +3456,13 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_)
+                if window.label() == "main" =>
+            {
+                if let Some(editor) = window.get_webview_window("main") {
+                    sync_editor_visibility(&editor);
+                }
+            }
             #[cfg(windows)]
             tauri::WindowEvent::ScaleFactorChanged { .. } if window.label() == "main" => {
                 let Some(editor) = window.get_webview_window("main") else {
@@ -3450,6 +3494,9 @@ fn main() {
                 if close_action(unsaved) == CloseAction::Hide {
                     api.prevent_close();
                     let _ = window.hide();
+                    if let Some(editor) = window.get_webview_window("main") {
+                        sync_editor_visibility(&editor);
+                    }
                 }
             }
             // The next page starts clean and reports its own edits.
@@ -4445,14 +4492,17 @@ mod tests {
             result: None,
             error: Some(audiorouter_protocol::JsonRpcError {
                 code: -32602,
-                message: "native graph rejected: UnsupportedTopology private-path".into(),
-                data: Some(serde_json::json!({"code":"invalidRequest"})),
+                message: "\"private-path\" leads nowhere".into(),
+                data: Some(serde_json::json!({
+                    "code":"invalidRequest",
+                    "reasons":[{"code":"unfinishedPath","nodeIds":["private-path"],"message":"private-path"}]
+                })),
             }),
         });
         write_shell_rpc_log(&directory, &request, &response);
         let log = std::fs::read_to_string(directory.join("shell.jsonl")).unwrap();
         let entry: serde_json::Value = serde_json::from_str(log.trim()).unwrap();
-        assert_eq!(entry["detail"]["reason"], "UnsupportedTopology");
+        assert_eq!(entry["detail"]["reason"], "unfinishedPath");
         assert_eq!(entry["detail"]["kind"], "invalidRequest");
         assert!(!log.contains("private-path"));
         std::fs::remove_dir_all(directory).unwrap();

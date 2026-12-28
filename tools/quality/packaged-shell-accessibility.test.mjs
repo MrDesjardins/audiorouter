@@ -2,6 +2,37 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { keyboardSummary } from "./packaged-shell-accessibility.mjs";
+
+test("automated CDP mode reports Escape and Tab as not qualified, never passed", () => {
+  for (const evidence of [
+    { escapeRestoredPickerValue: true, tabLeftPicker: true },
+    { escapeRestoredPickerValue: false, tabLeftPicker: false },
+  ]) {
+    const summary = keyboardSummary({ manualKeyboard: false, ...evidence });
+    assert.equal(summary.escape, "not qualified via CDP");
+    assert.equal(summary.tab, "not qualified via CDP");
+    assert.equal(summary.backendUnchangedAfterEscape, true);
+    assert.equal(summary.explicitSave, "passed");
+  }
+});
+
+test("manual keyboard mode stays strict", () => {
+  const passed = keyboardSummary({
+    manualKeyboard: true,
+    escapeRestoredPickerValue: true,
+    tabLeftPicker: true,
+  });
+  assert.equal(passed.escape, "passed");
+  assert.equal(passed.tab, "passed");
+  const failed = keyboardSummary({
+    manualKeyboard: true,
+    escapeRestoredPickerValue: false,
+    tabLeftPicker: false,
+  });
+  assert.equal(failed.escape, "failed");
+  assert.equal(failed.tab, "failed");
+});
 
 const entry = fileURLToPath(
   new URL("./packaged-shell-smoke.mjs", import.meta.url),

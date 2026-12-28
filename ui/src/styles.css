@@ -3907,6 +3907,12 @@ button.primary {
   color: #fff;
   border-color: #fff;
 }
+/* The route's delay for the plugin, or what went wrong with it. Its text
+   changes while the route plays, so its slot always holds three lines (UI-17). */
+.plugin-worker-health .plugin-pipeline-line {
+  min-height: calc(3 * 1.4em);
+  line-height: 1.4;
+}
 .plugin-worker-health.is-alert {
   border-color: rgb(255 107 107 / 45%);
   background: rgb(255 107 107 / 10%);

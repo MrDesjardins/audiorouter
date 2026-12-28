@@ -107,9 +107,13 @@ Hosted runner results do not qualify NFR-14's reference-PC 3 s/8 s budgets.
 For device-free accessibility diagnostics on the real shell, append
 `--accessibility true` to the smoke command. It checks the real output picker,
 explicit route Save, native language preference persistence, translated reloads
-and three-theme screenshots. Failed keyboard probes remain failed in the report;
-CDP popup input does not replace physical-key qualification. For an attended
-run, also append `--manual-keyboard true`, using a new output directory. The runner
+and three-theme screenshots. In automated mode the two native picker popup
+keyboard probes whose input CDP cannot deliver (Escape and Tab) are reported as
+"not qualified via CDP", not as failures; the focused-picker, unchanged-backend
+and explicit-Save checks still run. A physical keyboard check is still required,
+and CDP popup input does not replace physical-key qualification. For an attended
+run, also append `--manual-keyboard true`, using a new output directory; manual
+mode stays strict and reports those probes as failed when they fail. The runner
 publishes `manual-keyboard-ready.json` for Escape, Tab and Enter/Save in turn.
 After the person completes each action, the operator writes the matching phase
 to `manual-keyboard-continue.json`. Each phase times out after three minutes and
@@ -135,6 +139,26 @@ cargo build --manifest-path src-tauri/Cargo.toml --release --locked --features c
 $out = Join-Path $env:TEMP ('audiorouter-packaged-smoke-' + [guid]::NewGuid().ToString('N'))
 node tools/quality/packaged-shell-smoke.mjs --shell src-tauri/target/release/audiorouter-shell.exe --output $out
 ```
+
+Append `--renderer-health true` to the Node command to run the nightly #260
+check. After the startup measurements it watches the restarted editor for
+30 s stopped, 60 s with simulated playback, 60 s minimized during that load,
+60 s closed with an unsaved rename while stopped and 10 s restored after
+saving. The disposable page decorates native status and diagnostics responses
+with changing meter readings, without opening devices or reloading the page.
+The helper signals the same per-user Open
+event as a second launch. Clean close must release the renderer, keep the
+shell alive and allow a fresh editor to retrieve the saved name. Inspect
+`metrics.renderer` in `result.json` for per-PID working set, private bytes
+and CPU seconds sampled about once per second. A renderer over 400 MiB
+resident or at least 30% of machine CPU in one interval fails. These are
+short regression checks, not the eight-hour NFR-06 retention measurement.
+
+The bundled Edge suite separately drives changing simulated meters. Its
+12-node fixture must allocate less than 75 MiB over five seconds while
+visible and less than 8 MiB over two seconds hidden. The latter also checks
+that levels stop updating and resume on restore. The desktop keeps a visible
+editor live even when another window has focus, including on a second monitor.
 
 The runner checks the production default control pipe and refuses to start if
 it is occupied. Close AudioRouter yourself before running it; the runner never

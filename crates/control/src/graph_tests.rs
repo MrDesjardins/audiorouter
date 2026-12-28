@@ -142,16 +142,22 @@ fn discovered_sidechain_port_plans_commit_replay_and_undo_atomically() {
 fn endpoint_feedback_names_the_return_and_accepts_a_separate_recording_cable() {
     let mut session = feedback_fixture();
     let returns = vec![("cable-b-input".into(), "cable-b-output".into())];
-    for bypass in [false, true] {
-        session.nodes[1].bypass = bypass;
-        let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
-        let message = control_error_message(&error);
-        assert!(
-            message.contains("game")
-                && message.contains("recording")
-                && message.contains("different output cable")
-        );
-    }
+    // A bypassed Physical Input is still a device that is opened, so the
+    // loop is refused at once; only a bypassed Endpoint Loopback is exempt
+    // because Play never opens it.
+    session.nodes[0].bypass = true;
+    let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
+    let message = control_error_message(&error);
+    assert!(
+        message.contains("game")
+            && message.contains("recording")
+            && message.contains("different output cable")
+    );
+    session.nodes[0].kind = NodeKind::EndpointLoopback;
+    reject_endpoint_feedback(&session, &returns).unwrap();
+    session.nodes[0].bypass = false;
+    let error = reject_endpoint_feedback(&session, &returns).unwrap_err();
+    assert!(control_error_message(&error).contains("different output cable"));
     session.nodes[3]
         .parameters
         .insert("endpointId".into(), json!("cable-c-input"));
@@ -1122,4 +1128,64 @@ fn only_a_prepared_publication_clears_the_stale_graph_marker() {
     // A parameter or structural publication prepared from the saved session.
     plane.record_live_publication(&session, LiveEdit::ParametersOnly);
     assert!(!plane.live_graph_stale.contains(&session));
+}
+
+/// A bypassed input or output the worker never opened has nothing to keep
+/// silent, so the live save treats it as off (pruned) and the rest applies.
+#[test]
+fn a_bypassed_input_or_output_the_worker_never_opened_is_treated_as_off() {
+    let mut session = feedback_fixture();
+    session.nodes[0].bypass = true;
+    session.nodes[3].bypass = true;
+    // Nothing is open on the worker.
+    normalize_live_path_flags(&mut session, &[], &[]);
+    for index in [0, 3] {
+        assert!(
+            !session.nodes[index].enabled && !session.nodes[index].bypass,
+            "{}: off, not bypassed",
+            session.nodes[index].name
+        );
+    }
+    // The same pair, opened by the worker, stays in place and silent.
+    let mut opened = feedback_fixture();
+    opened.nodes[0].bypass = true;
+    let inputs = vec![opened.nodes[0].id.clone()];
+    let outputs = vec![opened.nodes[3].id.clone()];
+    normalize_live_path_flags(&mut opened, &inputs, &outputs);
+    assert!(opened.nodes[0].enabled && !opened.nodes[0].bypass);
+    assert_eq!(opened.edges[0].matrix, vec![0.0; 4]);
+}
+
+/// Q1: an Input Switch that is off or bypassed still passes its selected side,
+/// so a live save must keep its connections and compile it as on (the engine
+/// does not read the flags of a switch). Zeroing them silenced what the
+/// switch passes in the saved graph.
+#[test]
+fn an_off_or_bypassed_input_switch_keeps_its_connections_in_a_live_save() {
+    for (enabled, bypass) in [(false, false), (true, true), (false, true)] {
+        let mut session = feedback_fixture();
+        let switch = &mut session.nodes[2];
+        switch.kind = NodeKind::InputSwitch;
+        switch.enabled = enabled;
+        switch.bypass = bypass;
+        for port in &mut switch.ports {
+            if port.direction == PortDirection::Input {
+                port.name = "a".into();
+            }
+        }
+        session.edges[1].destination_port = "a".into();
+        let inputs = vec![session.nodes[0].id.clone()];
+        let outputs = vec![session.nodes[3].id.clone()];
+        normalize_live_path_flags(&mut session, &inputs, &outputs);
+        assert!(session.nodes[2].enabled && !session.nodes[2].bypass);
+        for edge in &session.edges {
+            assert_eq!(
+                edge.matrix,
+                vec![1.0, 0.0, 0.0, 1.0],
+                "on={enabled} bypass={bypass}: {} to {}",
+                edge.source_node.as_str(),
+                edge.destination_node.as_str()
+            );
+        }
+    }
 }

@@ -56,6 +56,7 @@ const DELIBERATE: Partial<Record<ToneKey, ActionMessageTone>> = {
   // by hand before (the owner's 2026-11-07 report: "stopped" read as success and
   // closed itself); their wording alone would have read as information or success.
   "workspaceEvents.recoveryFailed": "error",
+  "workspaceEvents.previewStopped": "error",
   "workspaceEvents.deviceChanged": "error",
   // The named loss notice also says "stopped": this is a device failure,
   // not the successful Stop operation inferred by the old wording rules.

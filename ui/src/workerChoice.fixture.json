@@ -1,0 +1,174 @@
+{
+  "bypassedCable": [
+    {
+      "name": "bypassed cable input beside cable A -> B",
+      "session": "{\"id\":\"bypassed-cable-beside\",\"name\":\"bypassed-cable-beside\",\"schemaVersion\":1,\"revision\":1,\"nodes\":[{\"id\":\"in\",\"kind\":\"virtualRenderSource\",\"typeVersion\":1,\"name\":\"in\",\"enabled\":true,\"bypass\":false,\"parameters\":{\"busId\":\"cable-a\"},\"ports\":[{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"in2\",\"kind\":\"virtualRenderSource\",\"typeVersion\":1,\"name\":\"in2\",\"enabled\":true,\"bypass\":true,\"parameters\":{\"busId\":\"cable-c\"},\"ports\":[{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"out\",\"kind\":\"virtualCaptureSink\",\"typeVersion\":1,\"name\":\"out\",\"enabled\":true,\"bypass\":false,\"parameters\":{\"busId\":\"cable-b\"},\"ports\":[{\"name\":\"in\",\"direction\":\"input\",\"channels\":2}]}],\"edges\":[{\"id\":\"in->out\",\"sourceNode\":\"in\",\"sourcePort\":\"out\",\"destinationNode\":\"out\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,1.0],\"enabled\":true}]}",
+      "worker": "cable"
+    },
+    {
+      "name": "bypassed 8-channel cable input beside a mic",
+      "session": "{\"id\":\"bypassed-cable-8ch\",\"name\":\"bypassed-cable-8ch\",\"schemaVersion\":1,\"revision\":1,\"nodes\":[{\"id\":\"cin\",\"kind\":\"virtualRenderSource\",\"typeVersion\":1,\"name\":\"cin\",\"enabled\":true,\"bypass\":true,\"parameters\":{\"busId\":\"cable-a\"},\"ports\":[{\"name\":\"out\",\"direction\":\"output\",\"channels\":8}]},{\"id\":\"mic\",\"kind\":\"physicalInput\",\"typeVersion\":1,\"name\":\"mic\",\"enabled\":true,\"bypass\":false,\"parameters\":{\"endpointId\":\"mic-endpoint\"},\"ports\":[{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"mix\",\"kind\":\"mixer\",\"typeVersion\":1,\"name\":\"mix\",\"enabled\":true,\"bypass\":false,\"parameters\":{},\"ports\":[{\"name\":\"in\",\"direction\":\"input\",\"channels\":2},{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"out\",\"kind\":\"physicalOutput\",\"typeVersion\":1,\"name\":\"out\",\"enabled\":true,\"bypass\":false,\"parameters\":{\"endpointId\":\"out-endpoint\"},\"ports\":[{\"name\":\"in\",\"direction\":\"input\",\"channels\":2}]}],\"edges\":[{\"id\":\"cin->mix\",\"sourceNode\":\"cin\",\"sourcePort\":\"out\",\"destinationNode\":\"mix\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0],\"enabled\":true},{\"id\":\"mic->mix\",\"sourceNode\":\"mic\",\"sourcePort\":\"out\",\"destinationNode\":\"mix\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,1.0],\"enabled\":true},{\"id\":\"mix->out\",\"sourceNode\":\"mix\",\"sourcePort\":\"out\",\"destinationNode\":\"out\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,1.0],\"enabled\":true}]}",
+      "worker": "paths"
+    },
+    {
+      "name": "bypassed cable input before a cable output",
+      "session": "{\"id\":\"bypassed-cable-output\",\"name\":\"bypassed-cable-output\",\"schemaVersion\":1,\"revision\":1,\"nodes\":[{\"id\":\"cin\",\"kind\":\"virtualRenderSource\",\"typeVersion\":1,\"name\":\"cin\",\"enabled\":true,\"bypass\":true,\"parameters\":{\"busId\":\"cable-a\"},\"ports\":[{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"mic\",\"kind\":\"physicalInput\",\"typeVersion\":1,\"name\":\"mic\",\"enabled\":true,\"bypass\":false,\"parameters\":{\"endpointId\":\"mic-endpoint\"},\"ports\":[{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"mix\",\"kind\":\"mixer\",\"typeVersion\":1,\"name\":\"mix\",\"enabled\":true,\"bypass\":false,\"parameters\":{},\"ports\":[{\"name\":\"in\",\"direction\":\"input\",\"channels\":2},{\"name\":\"out\",\"direction\":\"output\",\"channels\":2}]},{\"id\":\"cout\",\"kind\":\"virtualCaptureSink\",\"typeVersion\":1,\"name\":\"cout\",\"enabled\":true,\"bypass\":false,\"parameters\":{\"busId\":\"cable-b\"},\"ports\":[{\"name\":\"in\",\"direction\":\"input\",\"channels\":2}]}],\"edges\":[{\"id\":\"cin->mix\",\"sourceNode\":\"cin\",\"sourcePort\":\"out\",\"destinationNode\":\"mix\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,1.0],\"enabled\":true},{\"id\":\"mic->mix\",\"sourceNode\":\"mic\",\"sourcePort\":\"out\",\"destinationNode\":\"mix\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,1.0],\"enabled\":true},{\"id\":\"mix->cout\",\"sourceNode\":\"mix\",\"sourcePort\":\"out\",\"destinationNode\":\"cout\",\"destinationPort\":\"in\",\"matrix\":[1.0,0.0,0.0,1.0],\"enabled\":true}]}",
+      "worker": "paths"
+    }
+  ],
+  "cases": [
+    {
+      "name": "gap F11: more than 8 outputs, 8 inputs, 8 Mixer inputs or 16 tools in a chain (NFR-12)",
+      "worker": "paths"
+    },
+    {
+      "name": "gap I1: the only path has an input and nothing to receive it",
+      "worker": "paths"
+    },
+    {
+      "name": "gap I2: no connection exists, so there is no route",
+      "worker": "paths"
+    },
+    {
+      "name": "bound devices",
+      "worker": "endpoint"
+    },
+    {
+      "name": "same input device on two nodes",
+      "worker": "paths"
+    },
+    {
+      "name": "same output device on two nodes",
+      "worker": "paths"
+    },
+    {
+      "name": "application with process ID and start time",
+      "worker": "paths"
+    },
+    {
+      "name": "two applications by name in a Mixer",
+      "worker": "paths"
+    },
+    {
+      "name": "application and microphone in a Mixer",
+      "worker": "paths"
+    },
+    {
+      "name": "application in connected Mixers",
+      "worker": "paths"
+    },
+    {
+      "name": "endpoint loopback",
+      "worker": "paths"
+    },
+    {
+      "name": "network receive to network send with a pairing key",
+      "worker": "paths"
+    },
+    {
+      "name": "cable to cable",
+      "worker": "cable"
+    },
+    {
+      "name": "one Mixer input disabled",
+      "worker": "paths"
+    },
+    {
+      "name": "every connection disabled",
+      "worker": "paths"
+    },
+    {
+      "name": "the connection to the output disabled",
+      "worker": "paths"
+    },
+    {
+      "name": "mono input to mono output",
+      "worker": "endpoint"
+    },
+    {
+      "name": "mono input to stereo output",
+      "worker": "paths"
+    },
+    {
+      "name": "stereo input to mono output",
+      "worker": "paths"
+    },
+    {
+      "name": "a mono tool between stereo devices (F24)",
+      "worker": "paths"
+    },
+    {
+      "name": "chain: a tool",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: a Mixer",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: an Input Switch fed on side a",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: an Input Switch fed on side a, side b selected",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: a bypassed tool",
+      "worker": "endpoint"
+    },
+    {
+      "name": "chain: the input off",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: PhysicalInput / alone / on",
+      "worker": "endpoint"
+    },
+    {
+      "name": "kind: ApplicationCapture / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: EndpointLoopback / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: PhysicalOutput / alone / on",
+      "worker": "endpoint"
+    },
+    {
+      "name": "kind: VirtualRenderSource / alone / on",
+      "worker": "cable"
+    },
+    {
+      "name": "kind: VirtualCaptureSink / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: TestSignal / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: AudioFile / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: NetworkSend / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: NetworkReceive / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: Soundboard / alone / on",
+      "worker": "paths"
+    },
+    {
+      "name": "kind: Instrument / alone / on",
+      "worker": "paths"
+    }
+  ],
+  "source": "crates/control/src/worker_choice.rs (tests::write_the_ui_worker_fixture); do not edit by hand"
+}

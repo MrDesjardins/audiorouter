@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApplicationInfo } from "@audiorouter/contracts";
+import { EDITOR_HIDDEN_EVENT, isEditorHidden, startVisiblePolling } from "./editorVisibility";
 
 /** While the Apps tab is open; elsewhere only focus and explicit refreshes. */
 export const APP_USAGE_POLL_MS = 10_000;
@@ -54,7 +55,7 @@ export function useApplicationUsage(
   const followUp = useRef<number | undefined>(undefined);
 
   const read = useCallback(() => {
-    if (!listApplications) return;
+    if (!listApplications || isEditorHidden()) return;
     if (inFlight.current) {
       pending.current = true;
       return;
@@ -63,7 +64,7 @@ export function useApplicationUsage(
     const current = ++generation.current;
     listApplications()
       .then((applications) => {
-        if (current !== generation.current) return;
+        if (current !== generation.current || isEditorHidden()) return;
         const next = usageFingerprint(applications);
         if (next === fingerprint.current) {
           setState((previous) =>
@@ -75,7 +76,7 @@ export function useApplicationUsage(
         setState({ applications, loaded: true, stale: false });
       })
       .catch(() => {
-        if (current !== generation.current) return;
+        if (current !== generation.current || isEditorHidden()) return;
         // Keep the last good list (UI-17); mark it so the UI can say so.
         setState((previous) => (previous.stale ? previous : { ...previous, loaded: true, stale: true }));
       })
@@ -93,7 +94,10 @@ export function useApplicationUsage(
   const refresh = useCallback(() => {
     read();
     window.clearTimeout(followUp.current);
-    followUp.current = window.setTimeout(read, APP_USAGE_FOLLOW_UP_MS);
+    followUp.current = window.setTimeout(() => {
+      followUp.current = undefined;
+      if (!isEditorHidden()) read();
+    }, APP_USAGE_FOLLOW_UP_MS);
   }, [read]);
 
   useEffect(() => () => window.clearTimeout(followUp.current), []);
@@ -104,16 +108,23 @@ export function useApplicationUsage(
     inFlight.current = false;
     pending.current = false;
     fingerprint.current = null;
-    refresh();
-    const onFocus = () => refresh();
+    if (!isEditorHidden()) refresh();
+    const onFocus = () => {
+      if (!isEditorHidden()) refresh();
+    };
     const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (!isEditorHidden()) refresh();
+    };
+    const onNativeVisibility = () => {
+      if (!isEditorHidden()) refresh();
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(EDITOR_HIDDEN_EVENT, onNativeVisibility);
     return () => {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(EDITOR_HIDDEN_EVENT, onNativeVisibility);
       generation.current += 1;
       pending.current = false;
     };
@@ -121,10 +132,7 @@ export function useApplicationUsage(
 
   useEffect(() => {
     if (!polling) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
-    }, APP_USAGE_POLL_MS);
-    return () => window.clearInterval(timer);
+    return startVisiblePolling(APP_USAGE_POLL_MS, refresh, { immediate: false, refreshOnRestore: false });
   }, [polling, refresh]);
 
   return { ...state, refresh };

@@ -134,6 +134,17 @@ pub(crate) fn normalize_live_path_flags(
                 | NodeKind::Mixer
                 | NodeKind::InputSwitch
         ) {
+            // Every other source (a network stream, a loopback, a generator)
+            // is classified by the engine's exhaustive list, not here. One the
+            // worker prepared keeps its place as a bypassed input: the engine
+            // compiles it as silence, and a generator as a muted one.
+            if audiorouter_engine::is_audio_source(node.kind) && (!node.enabled || node.bypass) {
+                // One the worker never opened has nothing to keep silent: it is
+                // off, so it is pruned and the rest of the save applies live.
+                let prepared = inputs.contains(&node.id);
+                node.enabled = prepared;
+                node.bypass = prepared;
+            }
             continue;
         }
         let unprepared = match node.kind {
@@ -141,13 +152,25 @@ pub(crate) fn normalize_live_path_flags(
             NodeKind::PhysicalOutput => !outputs.contains(&node.id),
             _ => false,
         };
-        if unprepared && !node.enabled {
+        if unprepared && (!node.enabled || node.bypass) {
+            // The worker never opened it, so a bypass cannot be kept silent
+            // live: treat it as off and prune it. Play refuses it until then.
+            node.enabled = false;
+            node.bypass = false;
             continue;
         }
-        if !node.enabled || node.bypass {
+        // Q1: an Input Switch that is off or bypassed still passes its selected
+        // side, dry, in every compiler, so nothing around it is silenced (the
+        // engine does not read its flags either). The flags below are set on.
+        if (!node.enabled || node.bypass) && node.kind != NodeKind::InputSwitch {
+            // A Mixer's own input matrices are always applied; a tool after it
+            // does not apply its input connection's matrix, so silence what
+            // the Mixer takes in as well as what it sends on.
+            let converges = node.kind == NodeKind::Mixer;
             for edge in &mut session.edges {
                 if edge.source_node == node.id
-                    || (node.kind == NodeKind::PhysicalOutput && edge.destination_node == node.id)
+                    || ((node.kind == NodeKind::PhysicalOutput || converges)
+                        && edge.destination_node == node.id)
                 {
                     edge.matrix.fill(0.0);
                 }
@@ -165,11 +188,13 @@ pub(crate) fn reject_endpoint_feedback(
     returns: &[(String, String)],
 ) -> Result<(), ControlError> {
     for source in session.nodes.iter().filter(|node| {
+        // Only a bypassed Endpoint Loopback is exempt: Play never opens it
+        // (a silent stand-in takes its place). A bypassed Input Device is
+        // opened as a device, so one toggle makes its loop live and it is
+        // refused here already.
         node.enabled
-            && matches!(
-                node.kind,
-                NodeKind::PhysicalInput | NodeKind::EndpointLoopback
-            )
+            && (node.kind == NodeKind::PhysicalInput
+                || (node.kind == NodeKind::EndpointLoopback && !node.bypass))
     }) {
         let Some(capture) = source.parameters.get("endpointId").and_then(Value::as_str) else {
             continue;
@@ -180,9 +205,12 @@ pub(crate) fn reject_endpoint_feedback(
                     && render == capture)
                     || returns.iter().any(|(r, c)| r == render && c == capture)
                 {
-                    return Err(ControlError::InvalidRequest(format!(
-                        "Audio feedback loop: \"{}\" feeds \"{}\", whose output returns to that input. You may keep this selection, but playback is blocked until you choose a different output cable or remove the return connection. Use separate cables for source audio and the mixed/recording feed.", source.name, node.name
-                    )));
+                    return Err(ControlError::Refused {
+                        reasons: vec![crate::refusals::feedback_loop(session, &source.id, &node.id)],
+                        message: format!(
+                            "Audio feedback loop: \"{}\" feeds \"{}\", whose output returns to that input. You may keep this selection, but playback is blocked until you choose a different output cable or remove the return connection. Use separate cables for source audio and the mixed/recording feed.", source.name, node.name
+                        ),
+                    });
                 }
             }
         }
@@ -275,8 +303,10 @@ impl ControlPlane {
     ) -> Result<Vec<String>, ControlError> {
         match self.validate_endpoint_feedback(session) {
             Ok(()) => Ok(Vec::new()),
-            Err(ControlError::InvalidRequest(message))
-                if message.starts_with("Audio feedback loop:") =>
+            Err(ControlError::Refused { message, reasons })
+                if reasons.iter().any(|reason| {
+                    reason.code == audiorouter_engine::refusal_reason::RefusalCode::FeedbackLoop
+                }) =>
             {
                 Ok(vec![message])
             }
@@ -289,6 +319,13 @@ impl ControlPlane {
             .map_err(|errors| ControlError::InvalidRequest(format_validation_errors(&errors)))?;
         #[cfg(windows)]
         {
+            #[cfg(test)]
+            if let Some(fake) = &self.fake_devices {
+                return reject_endpoint_feedback(
+                    session,
+                    &crate::setup_check::cable_returns(&fake.facts()),
+                );
+            }
             let endpoints = audiorouter_windows_audio::enumerate_active_endpoint_display_info()
                 .map_err(|error| {
                     ControlError::InvalidRequest(format!(
@@ -629,6 +666,12 @@ impl ControlPlane {
             // prevents another commit; the same key replays the journal.
             let _ = storage.delete_graph_plan(plan_id.as_str());
         }
+        // The save is durable: an input it turns off, bypasses, removes or
+        // disconnects is silent from this moment, before the graph that says so
+        // is built and whatever becomes of that build.
+        if !result.idempotent_replay {
+            self.mute_silent_inputs(&result.session_id);
+        }
         // Committing runs on the audio service thread; let running audio
         // advance between the durable write and the graph rebuild so a save
         // while playing cannot starve the outputs (heard as a click).
@@ -669,18 +712,31 @@ impl ControlPlane {
                 .runtimes
                 .get_mut(&result.session_id)
                 .ok_or(ControlError::Internal("committed session runtime missing"))?;
-            runtime.prepare(&session).map_err(|error| match error {
-                RuntimeError::InvalidGraph(errors) => ControlError::InvalidRequest(format!(
-                    "invalid graph: {}",
-                    format_validation_errors(&errors)
-                )),
-                RuntimeError::NotPrepared => {
-                    ControlError::InvalidRequest("session was not prepared".into())
+            let started = runtime
+                .prepare(&session)
+                .map_err(|error| match error {
+                    RuntimeError::InvalidGraph(errors) => ControlError::InvalidRequest(format!(
+                        "invalid graph: {}",
+                        format_validation_errors(&errors)
+                    )),
+                    RuntimeError::NotPrepared => {
+                        ControlError::InvalidRequest("session was not prepared".into())
+                    }
+                })
+                .and_then(|_| {
+                    runtime.start().map_err(|_| {
+                        ControlError::InvalidRequest("session was not prepared".into())
+                    })
+                });
+            let generation = match started {
+                Ok(generation) => generation,
+                Err(error) => {
+                    // The graph keeps playing as it was; the input mutes follow
+                    // the save all the same.
+                    self.sync_silent_inputs(&result.session_id);
+                    return Err(error);
                 }
-            })?;
-            let generation = runtime
-                .start()
-                .map_err(|_| ControlError::InvalidRequest("session was not prepared".into()))?;
+            };
             // Keep the prepared graph pumping while the new one is compiled
             // and its path set is built. The worker swap below is atomic; a
             // service pass in the middle of preparation must keep serving the
@@ -778,20 +834,35 @@ impl ControlPlane {
                             }
                             None => {
                                 self.live_graph_stale.insert(result.session_id.clone());
+                                // Said plainly: the take keeps running on the old route
+                                // and pressing Stop (the way to apply this) ends it.
+                                let reason = if self.session_is_recording(&result.session_id) {
+                                    format!(
+                                        "{reason}; a recording is running, so the route was not restarted and the change is not applied yet. Stopping the route ends the recording"
+                                    )
+                                } else {
+                                    reason
+                                };
                                 json!({ "state": "restartRequired", "reason": reason })
                             }
                         }
                     }
                 }
             };
+            // The old graph keeps playing after a refused save. Whatever else
+            // that save changed, a source it silences must not go on sounding
+            // there: every worker's gates are derived from the saved graph and
+            // the sources the worker carries, whatever became of the publish.
+            let state = native.get("state").and_then(Value::as_str);
+            let kept_old_graph = state == Some("restartRequired");
+            // Open what the save turns on only now: the graph that plays it is.
+            self.sync_silent_inputs(&result.session_id);
             // The comparison is done once the saved graph replaces the playing
             // one. If the live update was refused and the old graph keeps
             // playing, keep the released entry and restore the graph that was
             // playing, so a persistent failure in the new save (for example a
             // plugin that will not load) cannot leave processing bypassed while
             // every retry rebuilds the same saved graph.
-            let kept_old_graph =
-                native.get("state").and_then(Value::as_str) == Some("restartRequired");
             if comparison_awaiting_restore {
                 if kept_old_graph {
                     self.set_comparison_restore(
@@ -803,7 +874,13 @@ impl ControlPlane {
                     self.clear_comparison(&result.session_id);
                 }
             }
-            let warning = self.live_publication_warnings.remove(&result.session_id);
+            let mut warning = self.live_publication_warnings.remove(&result.session_id);
+            // Add to a reason the commit already has (a plugin that would not
+            // load), never replace it.
+            if kept_old_graph {
+                let kept = self.kept_graph_warning(&result.session_id, previous_session.as_ref());
+                warning = crate::input_silence::add_to_warning(warning, kept);
+            }
             let still_running = self
                 .runtimes
                 .get(&result.session_id)
@@ -832,6 +909,11 @@ impl ControlPlane {
                 // Nothing is playing, so the saved graph is already the truth
                 // and the comparison can go.
                 self.clear_comparison(&result.session_id);
+            }
+            // A worker that is attached but stopped keeps its gates in step
+            // with every save too, both ways, so Play finds them right.
+            if !result.idempotent_replay {
+                self.sync_silent_inputs(&result.session_id);
             }
             response["activation"] = json!({ "state": "pending", "runtime": "fake" });
         }
