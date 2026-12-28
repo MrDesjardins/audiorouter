@@ -1,6 +1,19 @@
 # AudioRouter release notes
 
-## Unreleased
+## 0.0.39 — unsigned experimental preview
+
+- **Less work in the background.** Minimizing the editor or closing it with
+  unsaved edits pauses meter and status polling. Reopening refreshes the
+  route and keeps your edits. The visible editor also reuses connection
+  details and labels. This reduces memory pressure; we haven't reproduced
+  the long-running WebView2 crash reported in [#260](https://github.com/MrDesjardins/audiorouter/issues/260).
+- **Clearer playback feedback.** When a saved route cannot start, AudioRouter
+  points to the problem on the canvas. Disabled or bypassed inputs stay silent.
+- **Stream Deck + and macro controls.** Turn a dial to adjust a setting, or
+  use a macro button to control playback. Install the updated Stream Deck
+  plugin from the API tab after upgrading AudioRouter.
+- **Canvas improvements.** Arrange keeps groups together, you can choose
+  how connections bend, and the insertion menu scrolls near the canvas edge.
 
 - **A simple route comes back by itself after an unplugged device or Windows
   sleep.** Until now only routes with a Mixer, a second output or a Recorder
@@ -17,6 +30,11 @@
 - **Bypass and Enabled are in a tool's right-click menu,** below Delete. A
   check mark shows the current state, and a change made while audio plays
   applies at once, as it does in Properties.
+
+- **Installing or rolling back:** This Windows x64 per-user MSI requires
+  WebView2 Evergreen and includes no AudioRouter virtual cable driver. Quit
+  AudioRouter before installing manually. Back up your database and recordings
+  and keep the 0.0.38 installer in case you need to revert.
 
 ## 0.0.38 — unsigned experimental preview
 
