@@ -651,6 +651,129 @@ fn a_bypassed_cable_input_before_a_cable_output_behaves_like_no_card() {
     assert_eq!(prepared_answers[0]["worker"], prepared_answers[1]["worker"]);
 }
 
+/// A bypassed microphone that is busy costs only its own silent card: when
+/// the route still cannot play because an active output is busy, the answer
+/// names the output, not the bypassed card, and no worker stays attached.
+#[test]
+fn a_busy_bypassed_mic_does_not_hide_a_busy_active_output() {
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    let mut rig = Rig::new(fake());
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    rig.fake.fail_open("spk-ok", Some(OpenFailure::InUse));
+    rig.plane.insert_session(route(card)).unwrap();
+    let response = rig.plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "nativePaths.prepare".into(),
+        params: Some(json!({ "sessionId": "bypassed-cards" })),
+    });
+    let error = response.error.expect("prepare refused");
+    let data = error.data.unwrap_or(Value::Null);
+    assert_eq!(data["code"], "deviceInUse", "{data}");
+    assert_eq!(data["resourceIds"], json!(["spk-ok"]), "{data}");
+    assert_eq!(rig.attached(), None, "no worker stays attached");
+}
+
+/// The same when the active output is disconnected: the refusal names that
+/// output, not the busy bypassed microphone.
+#[test]
+fn a_busy_bypassed_mic_does_not_hide_a_disconnected_active_output() {
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    let mut rig = Rig::new(fake());
+    rig.fake.fail_open("mic-ok", Some(OpenFailure::InUse));
+    rig.fake.remove("spk-ok");
+    rig.plane.insert_session(route(card)).unwrap();
+    let response = rig.plane.dispatch(JsonRpcRequest {
+        jsonrpc: "2.0".into(),
+        id: Some(json!(1)),
+        method: "nativePaths.prepare".into(),
+        params: Some(json!({ "sessionId": "bypassed-cards" })),
+    });
+    let error = response.error.expect("prepare refused");
+    assert!(
+        error.message.contains("\"out\" is not connected"),
+        "{}",
+        error.message
+    );
+    assert_eq!(rig.attached(), None, "no worker stays attached");
+}
+
+/// A failed preparation never leaves a prepared worker attached, even when
+/// the failure comes after the worker was attached (a disconnected output).
+#[test]
+fn a_failed_preparation_leaves_no_worker_attached() {
+    let mut rig = Rig::new(fake());
+    rig.fake.remove("spk-ok");
+    rig.plane
+        .insert_session(route(device_node(
+            "a",
+            NodeKind::PhysicalInput,
+            Some("mic-ok"),
+            2,
+        )))
+        .unwrap();
+    rig.call(
+        "nativePaths.prepare",
+        json!({ "sessionId": "bypassed-cards" }),
+    )
+    .expect_err("the output is disconnected");
+    assert_eq!(rig.attached(), None, "no worker stays attached");
+    let opened = rig.fake.opened();
+    assert!(opened.iter().any(|id| id == "mic-ok"), "{opened:?}");
+    assert!(opened.iter().any(|id| id == "game-ok"), "{opened:?}");
+    assert!(!opened.iter().any(|id| id == "spk-ok"), "{opened:?}");
+}
+
+/// A retry error is kept as the report only when it names an active card or a
+/// device open; an error naming only bypassed cards, or a generic graph
+/// refusal from leaving them out, keeps the first error.
+#[test]
+fn a_retry_error_names_the_card_only_when_it_is_an_active_one() {
+    let mut card = bypassed_capture(NodeKind::PhysicalInput).unwrap();
+    card.parameters.insert("endpointId".into(), json!("mic-ok"));
+    let session = route(card);
+    let mut rig = Rig::new(fake());
+    let bypassed_id = EntityId::new("a");
+    let active_id = EntityId::new("game");
+    let refused = |id: &EntityId| ControlError::Refused {
+        reasons: vec![crate::refusals::device_not_connected(&session, id)],
+        message: "refused".into(),
+    };
+    rig.plane.insert_session(session.clone()).unwrap();
+    let id = EntityId::new("bypassed-cards");
+    assert!(rig
+        .plane
+        .retry_error_is_exclusion_only(&id, &refused(&bypassed_id)));
+    assert!(!rig
+        .plane
+        .retry_error_is_exclusion_only(&id, &refused(&active_id)));
+    assert!(rig.plane.retry_error_is_exclusion_only(
+        &id,
+        &ControlError::InvalidRequest("multi-input graph rejected: UnsupportedTopology".into())
+    ));
+    assert!(!rig.plane.retry_error_is_exclusion_only(
+        &id,
+        &ControlError::InvalidRequest(
+            "output fan-out endpoints must be IEEE float32 with 2 to 32 channels at 8–192 kHz"
+                .into()
+        )
+    ));
+    assert!(!rig.plane.retry_error_is_exclusion_only(
+        &id,
+        &ControlError::Audio {
+            code: "deviceInUse",
+            operation: Some("open"),
+            hresult: 0,
+            retryable: true,
+            remediation: "",
+            message: "busy".into(),
+            resource_ids: vec!["spk-ok".into()],
+        }
+    ));
+}
+
 /// A bypassed source whose route returns into its own device plays silence
 /// and is not refused for feedback; turning its bypass off is.
 #[test]

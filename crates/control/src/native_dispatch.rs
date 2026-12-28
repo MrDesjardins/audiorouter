@@ -643,16 +643,7 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
-        // A bypassed card never blocks Play: when preparing fails and the
-        // route has bypassed devices, try once more without opening them. A
-        // device that is busy or refused then costs only its own silent card.
-        // If that fails too, the first answer is the one to report.
-        let answer = match self.prepare_native_paths_answer(params.clone(), false) {
-            Err(error) if self.has_bypassed_device(params.as_ref()) => self
-                .prepare_native_paths_answer(params, true)
-                .map_err(|_| error)?,
-            answer => answer?,
-        };
+        let answer = self.dispatch_native_paths_prepare_excluding(params, &HashSet::new())?;
         // Every answer any test receives must satisfy the published schema:
         // the desktop reads `prepared` and `worker` from it, and a cable
         // route once answered without them.
@@ -665,6 +656,116 @@ impl ControlPlane {
             panic!("nativePaths.prepare answered {answer} against its schema: {mismatch}");
         }
         Ok(answer)
+    }
+
+    /// Prepare, with `forced_excluded` cards left as silent stand-ins whatever
+    /// their flags (the old stand-ins of a route whose restart failed).
+    #[cfg(windows)]
+    pub(crate) fn dispatch_native_paths_prepare_excluding(
+        &mut self,
+        params: Option<Value>,
+        forced_excluded: &HashSet<EntityId>,
+    ) -> Result<Value, ControlError> {
+        let session_id = params
+            .as_ref()
+            .and_then(|params| params.get("sessionId"))
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(EntityId::new);
+        // A bypassed card never blocks Play: when preparing fails and the
+        // route has bypassed devices, try once more without opening them. A
+        // device that is busy or refused then costs only its own silent card.
+        // The retry's own error wins when it comes from an active card; the
+        // first error stays when the retry failed only because the bypassed
+        // cards were left out. No failed preparation leaves a worker attached.
+        let answer = match self.prepare_native_paths_answer(params.clone(), false, forced_excluded)
+        {
+            Ok(answer) => answer,
+            Err(first_error) => {
+                if let Some(session_id) = session_id.as_ref() {
+                    self.release_failed_prepare_worker(session_id);
+                }
+                if !self.has_bypassed_device(params.as_ref()) {
+                    return Err(first_error);
+                }
+                match self.prepare_native_paths_answer(params, true, forced_excluded) {
+                    Ok(answer) => answer,
+                    Err(retry_error) => {
+                        if let Some(session_id) = session_id.as_ref() {
+                            self.release_failed_prepare_worker(session_id);
+                        }
+                        let exclusion_only = session_id.as_ref().is_some_and(|session_id| {
+                            self.retry_error_is_exclusion_only(session_id, &retry_error)
+                        });
+                        return Err(if exclusion_only {
+                            first_error
+                        } else {
+                            retry_error
+                        });
+                    }
+                }
+            }
+        };
+        Ok(answer)
+    }
+
+    /// Release a stopped worker or cable preparation this session left attached
+    /// after a failed preparation. A running session is never touched.
+    #[cfg(windows)]
+    fn release_failed_prepare_worker(&mut self, session_id: &EntityId) {
+        if self
+            .runtimes
+            .get(session_id)
+            .is_some_and(|runtime| runtime.state() == RuntimeState::Running)
+        {
+            return;
+        }
+        if self.native_endpoint_session_is_attached(session_id) {
+            let _ = self.detach_native_endpoint_worker_for_session(session_id);
+        }
+        if self.native_multi_input_worker_session.as_ref() == Some(session_id)
+            && self.native_multi_input_worker.is_some()
+        {
+            let _ = self.detach_native_multi_input_worker();
+        }
+        if self
+            .cable_route_prepared
+            .as_ref()
+            .is_some_and(|(id, _)| id == session_id)
+        {
+            self.cable_route_prepared = None;
+        }
+    }
+
+    /// Whether a retry error is only a consequence of leaving the bypassed
+    /// cards out (for example the sole output was bypassed), so the first
+    /// error is the one to report. An error that names an active card or a
+    /// device open belongs to the retry.
+    #[cfg(windows)]
+    pub(crate) fn retry_error_is_exclusion_only(
+        &self,
+        session_id: &EntityId,
+        error: &ControlError,
+    ) -> bool {
+        let Ok(session) = self.get_session(session_id) else {
+            return false;
+        };
+        let bypassed = |id: &str| {
+            session
+                .nodes
+                .iter()
+                .any(|node| node.id.as_str() == id && node.bypass)
+        };
+        match error {
+            ControlError::Refused { reasons, .. } => reasons
+                .iter()
+                .all(|reason| reason.node_ids.iter().all(|id| bypassed(id.as_str()))),
+            ControlError::InvalidRequest(message) => {
+                message.starts_with("multi-input graph rejected:")
+                    || message.contains("Nothing is connected")
+            }
+            _ => false,
+        }
     }
 
     /// Whether the saved route these parameters name has a bypassed Input or
@@ -692,6 +793,7 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
         skip_bypassed_devices: bool,
+        forced_excluded: &HashSet<EntityId>,
     ) -> Result<Value, ControlError> {
         let params =
             params.ok_or_else(|| ControlError::InvalidRequest("sessionId is required".into()))?;
@@ -840,7 +942,7 @@ impl ControlPlane {
         // card is judged or opened, so a feedback refusal names the loop even
         // when its input is a kind Play cannot open on its own.
         self.validate_endpoint_feedback(target)?;
-        let unavailable_bypassed_endpoints: HashSet<_> = session
+        let mut unavailable_bypassed_endpoints: HashSet<_> = session
             .nodes
             .iter()
             .filter(|node| {
@@ -860,6 +962,13 @@ impl ControlPlane {
             })
             .map(|node| node.id.clone())
             .collect();
+        unavailable_bypassed_endpoints.extend(
+            session
+                .nodes
+                .iter()
+                .filter(|node| forced_excluded.contains(&node.id))
+                .map(|node| node.id.clone()),
+        );
         let mut bindings = HashMap::new();
         let mut mono_nodes = Vec::new();
         for node in session.nodes.iter().filter(|node| {

@@ -1101,7 +1101,10 @@ impl ControlPlane {
                     .clone_from(unavailable_bypassed_endpoints);
             }
         }
-        plugin_stages.publish(self, &session_id)?;
+        if let Err(error) = plugin_stages.publish(self, &session_id) {
+            let _ = self.detach_native_multi_input_worker();
+            return Err(error);
+        }
         self.live_graph_stale.remove(&session_id);
         self.live_publication_warnings.remove(&session_id);
         self.multi_input_application_sources = application_sources;
