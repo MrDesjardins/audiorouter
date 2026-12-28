@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.mrdesjardins.audiorouter",
   "Name": "AudioRouter",
-  "Version": "0.1.0.0",
+  "Version": "0.2.0.0",
   "Author": "Patrick Desjardins",
   "Description": "Control AudioRouter from your Stream Deck: toggle any tool, mute your microphone, and watch live levels while you play.",
   "URL": "https://github.com/MrDesjardins/audiorouter",
@@ -24,6 +24,27 @@
   "Category": "AudioRouter",
   "CategoryIcon": "imgs/category",
   "Actions": [
+    {
+      "UUID": "com.mrdesjardins.audiorouter.dial",
+      "Name": "Value dial",
+      "Icon": "imgs/actions/step",
+      "Tooltip": "Turn to adjust a numeric setting, such as gain or volume.",
+      "PropertyInspectorPath": "ui/step.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$A1",
+        "TriggerDescription": {
+          "Rotate": "Turn right to increase, left to decrease"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/actions/step-key"
+        }
+      ]
+    },
     {
       "UUID": "com.mrdesjardins.audiorouter.sound",
       "Name": "Sound",

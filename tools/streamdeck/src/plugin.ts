@@ -1,6 +1,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { normalizeBaseUrl } from "./api.js";
 import { MeterAction } from "./actions/meter.js";
+import { ValueDial } from "./actions/dial.js";
 import { PlayAction } from "./actions/play.js";
 import { PrivacyAction } from "./actions/privacy.js";
 import { RecordAction } from "./actions/record.js";
@@ -9,7 +10,7 @@ import { SoundAction } from "./actions/sound.js";
 import { soundSlotChoices } from "./sound-settings.js";
 import { StepAction } from "./actions/step.js";
 import { ToggleAction } from "./actions/toggle.js";
-import { AudioRouterStore, toggleTargets } from "./store.js";
+import { AudioRouterStore, dialTarget, toggleTargets } from "./store.js";
 
 /** Saved once for the whole plugin: where AudioRouter's API listens, and its token. */
 type GlobalSettings = { baseUrl?: string; token?: string };
@@ -39,7 +40,8 @@ function panelOptions() {
       targets: toggleTargets(store.kind(node.kind)),
       numbers: (store.kind(node.kind)?.parameters ?? [])
         .filter((spec) => spec.type === "number")
-        .map((spec) => ({ name: spec.name, unit: spec.unit ?? "", minimum: spec.minimum ?? null, maximum: spec.maximum ?? null })),
+        .map((spec) => ({ name: spec.name, unit: spec.unit ?? "", minimum: spec.minimum ?? null, maximum: spec.maximum ?? null,
+          dial: dialTarget(spec) })),
     })),
   };
 }
@@ -66,6 +68,7 @@ streamDeck.actions.registerAction(new PlayAction(store));
 streamDeck.actions.registerAction(new SessionAction(store));
 streamDeck.actions.registerAction(new SoundAction(store));
 streamDeck.actions.registerAction(new StepAction(store));
+streamDeck.actions.registerAction(new ValueDial(store));
 streamDeck.actions.registerAction(new RecordAction(store));
 
 await streamDeck.connect();

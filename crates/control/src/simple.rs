@@ -688,6 +688,21 @@ impl ControlPlane {
                 json!({ "sessionId": session_id, "state": "running", "alreadyPlaying": true }),
             );
         }
+        // Stop retains prepared devices for session.start. Play instead opens
+        // the current saved bindings, which may have changed while stopped.
+        #[cfg(windows)]
+        {
+            // A separately attached fan-out holds the endpoint worker's taps.
+            if self.native_output_fanout_session.as_ref() == Some(session_id) {
+                self.detach_native_output_fanout()?;
+            }
+            if self.native_endpoint_session_is_attached(session_id) {
+                self.detach_native_endpoint_worker_for_session(session_id)?;
+            }
+            if self.native_multi_input_worker_session.as_ref() == Some(session_id) {
+                self.detach_native_multi_input_worker()?;
+            }
+        }
         self.dispatch_native_paths_prepare(Some(json!({ "sessionId": session_id })))?;
         let mut result = self.session_start(session_id)?;
         self.start_auto_recordings(session_id, &mut result)?;
@@ -806,6 +821,20 @@ impl ControlPlane {
         let mut detail = json!({});
         match method {
             "nodes.set" => {
+                if let Some(value) = params.get("baseRevision") {
+                    let expected = value.as_u64().ok_or_else(|| {
+                        ControlError::InvalidRequest(
+                            "baseRevision must be a nonnegative integer".into(),
+                        )
+                    })?;
+                    if expected != current.revision {
+                        return Err(audiorouter_domain::StoreError::RevisionConflict {
+                            expected,
+                            actual: current.revision,
+                        }
+                        .into());
+                    }
+                }
                 let node_id = resolve_node(&current, text_param(params, "node")?)?
                     .id
                     .clone();

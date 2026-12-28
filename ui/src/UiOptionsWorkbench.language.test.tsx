@@ -21,6 +21,8 @@ function renderOptions(language: string | null) {
       onCustomThemes={() => undefined}
       flowAnimation="focus"
       onFlowAnimation={() => undefined}
+      flowBend="classic"
+      onFlowBend={() => undefined}
       liveAutosave
       onLiveAutosave={() => undefined}
     />,

@@ -14,6 +14,7 @@
       "../target/release/tunnel-client-runtime-NOTICE.txt": "tunnel-client-runtime-NOTICE.txt",
       "../target/release/tunnel-client-runtime-licenses.txt": "tunnel-client-runtime-licenses.txt",
       "../target/release/tunnel-client-runtime.spdx.json": "tunnel-client-runtime.spdx.json",
+      "../tools/macros/AudioRouter.ps1": "AudioRouter.ps1",
       "../tools/streamdeck/dist/com.mrdesjardins.audiorouter.streamDeckPlugin": "com.mrdesjardins.audiorouter.streamDeckPlugin",
       "../resources/sound-library": "sound-library"
     },

@@ -4,13 +4,12 @@ import { FLOW_GROUPS, humanizeNodeKind, nodeFlowGroup } from "./canvasNodeKinds"
 import { CanvasConnectorMeasurements } from "./CanvasConnectorMeasurements";
 import { CanvasContextMenu } from "./CanvasContextMenu";
 import { CardDeleteButton } from "./CardDeleteButton";
-import { smartLayout } from "./smartLayout";
+import { arrangeRoute } from "./smartLayout";
 import {
   Background,
   BaseEdge,
   Controls,
   EdgeLabelRenderer,
-  getBezierPath,
   Handle,
   Position,
   ReactFlow,
@@ -33,6 +32,7 @@ import {
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -40,7 +40,10 @@ import {
   type ReactNode,
   type RefObject,
   type CSSProperties,
+  type FocusEvent as ReactFocusEvent,
 } from "react";
+import { createPortal } from "react-dom";
+import { flowEdgeGeometry } from "./flowGeometry";
 import { useLiveDiagnostics, type TelemetryStore } from "./liveTelemetry";
 import type { DiagnosticsSnapshot, Node, Session } from "@audiorouter/contracts";
 import {
@@ -91,7 +94,7 @@ import type { RecorderStatus } from "./backend";
 import { hasLearnedNoise } from "./SpectralGateEditor";
 import { CanvasGroupRenderer, type CanvasGroup } from "./CanvasGroups";
 import { FlowActiveLayers, FlowArrow, FlowComets, FlowMotionProvider } from "./flowLine";
-import type { FlowAnimationMode } from "./preferences";
+import type { FlowAnimationMode, FlowBend } from "./preferences";
 import { RecordButton } from "./RecorderControls";
 import {
   appendLibraryNode as appendPreviewNode,
@@ -218,6 +221,8 @@ type SessionFlowCanvasProps = {
   telemetryStore?: TelemetryStore;
   /** Settings → Appearance → Animated connections; comets move only when this allows. */
   flowAnimation?: FlowAnimationMode;
+  /** Settings → Appearance → Connection bends; the drawn line shape, never audio. */
+  flowBend?: FlowBend;
   /** Extra buttons in the canvas toolbar, and the panel they open over the canvas. */
   toolbarActions?: ReactNode;
   canvasOverlay?: ReactNode;
@@ -432,15 +437,32 @@ function AudioEdgeActions({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const edgeActionsRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuPosition, setMenuPosition] = useState<{
+    left: number;
+    top: number;
+    maxHeight: number;
+    maxWidth: number;
+  } | null>(null);
   useEffect(() => {
     if (!menuOpen) return;
     const dismiss = (event: Event) => {
-      if (event.target instanceof globalThis.Node && !edgeActionsRef.current?.contains(event.target))
+      if (
+        event.target instanceof globalThis.Node &&
+        !edgeActionsRef.current?.contains(event.target) &&
+        !menuRef.current?.contains(event.target)
+      )
         setMenuOpen(false);
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [menuOpen]);
+  const closeOnFocusLeave = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof globalThis.Node && (edgeActionsRef.current?.contains(next) || menuRef.current?.contains(next)))
+      return;
+    setMenuOpen(false);
+  };
   const [hovered, setHovered] = useState(false);
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
@@ -452,6 +474,7 @@ function AudioEdgeActions({
         enabled?: boolean;
         sourceSide?: EdgeSide;
         targetSide?: EdgeSide;
+        bend?: FlowBend;
         onSetSide?: (edgeId: string, endpoint: "source" | "target", side: EdgeSide) => void;
         onToggle?: SessionFlowCanvasProps["onToggleConnection"];
         onRemove?: SessionFlowCanvasProps["onRemoveConnection"];
@@ -484,19 +507,134 @@ function AudioEdgeActions({
   const targetSide = edgeData?.targetSide ?? "left";
   const sourcePoint = edgePoint(sourceNode, sourceSide, sourceX, sourceY);
   const targetPoint = edgePoint(targetNode, targetSide, targetX, targetY);
-  const [path, labelX, labelY] = getBezierPath({
-    sourceX: sourcePoint.x,
-    sourceY: sourcePoint.y,
-    sourcePosition: edgeSidePosition(sourceSide),
-    targetX: targetPoint.x,
-    targetY: targetPoint.y,
-    targetPosition: edgeSidePosition(targetSide),
-  });
+  const sourcePointX = sourcePoint.x;
+  const sourcePointY = sourcePoint.y;
+  const targetPointX = targetPoint.x;
+  const targetPointY = targetPoint.y;
+  const bend = rawData?.bend ?? "classic";
+  const sourceWidth = sourceNode?.measured.width;
+  const sourceHeight = sourceNode?.measured.height;
+  const targetWidth = targetNode?.measured.width;
+  const targetHeight = targetNode?.measured.height;
+  // Geometry is rebuilt only when a card moves or the preference changes, never
+  // on the 20 Hz meter ticks that redraw this edge's lights.
+  const { path, labelX, labelY, endAngle } = useMemo(
+    () =>
+      flowEdgeGeometry({
+        sourceX: sourcePointX,
+        sourceY: sourcePointY,
+        sourcePosition: sourceSide,
+        targetX: targetPointX,
+        targetY: targetPointY,
+        targetPosition: targetSide,
+        sourceWidth,
+        sourceHeight,
+        targetWidth,
+        targetHeight,
+        bend,
+      }),
+    [
+      sourcePointX,
+      sourcePointY,
+      sourceSide,
+      targetPointX,
+      targetPointY,
+      targetSide,
+      bend,
+      sourceWidth,
+      sourceHeight,
+      targetWidth,
+      targetHeight,
+    ],
+  );
   const stateClass = `flow-edge-${edgeData?.signalState ?? "configured"}${edgeData?.active ? " flow-edge-active" : ""}`;
   const messages = liveLabels();
   const edgeLabel = messages.edge(id, edgeData?.signalLabel ?? tr("g4Canvas.signalConfigured"));
   const enabled = edgeData?.enabled;
   const actions = useMemo(() => messages.actions(id, enabled), [id, enabled, messages]);
+  useLayoutEffect(() => {
+    if (!menuOpen) {
+      setMenuPosition(null);
+      return;
+    }
+    let frame = 0;
+    let previousKey = "";
+    const update = () => {
+      const trigger = menuTriggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+      const canvas =
+        trigger.closest<HTMLElement>(".session-flow-canvas") ??
+        document.querySelector<HTMLElement>(".session-flow-canvas");
+      const canvasBounds = canvas?.getBoundingClientRect();
+      const triggerBounds = trigger.getBoundingClientRect();
+      const key = [
+        window.innerWidth,
+        window.innerHeight,
+        canvasBounds?.left,
+        canvasBounds?.top,
+        canvasBounds?.right,
+        canvasBounds?.bottom,
+        triggerBounds.left,
+        triggerBounds.top,
+        triggerBounds.width,
+        triggerBounds.height,
+        menu.scrollWidth,
+        menu.offsetWidth,
+        menu.scrollHeight,
+        menu.offsetHeight,
+      ].join("|");
+      if (key === previousKey) return;
+      previousKey = key;
+      const margin = 8;
+      const gap = 6;
+      const area =
+        canvasBounds && canvasBounds.width > 0 && canvasBounds.height > 0
+          ? {
+              left: Math.max(0, canvasBounds.left),
+              top: Math.max(0, canvasBounds.top),
+              right: Math.min(window.innerWidth, canvasBounds.right),
+              bottom: Math.min(window.innerHeight, canvasBounds.bottom),
+            }
+          : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      const maxWidth = Math.max(160, area.right - area.left - margin * 2);
+      const naturalWidth = Math.min(menu.scrollWidth || menu.offsetWidth || 260, maxWidth);
+      const naturalHeight = menu.scrollHeight || menu.offsetHeight || 240;
+      const below = area.bottom - triggerBounds.bottom - gap - margin;
+      const above = triggerBounds.top - area.top - gap - margin;
+      const placeBelow = below >= Math.min(naturalHeight, 160) || below >= above;
+      const available = Math.max(96, placeBelow ? below : above);
+      const maxHeight = Math.min(naturalHeight, available, Math.max(0, area.bottom - area.top - margin * 2));
+      const height = Math.min(naturalHeight, maxHeight);
+      const left = Math.max(
+        area.left + margin,
+        Math.min(triggerBounds.left + triggerBounds.width / 2 - naturalWidth / 2, area.right - margin - naturalWidth),
+      );
+      const preferred = placeBelow ? triggerBounds.bottom + gap : triggerBounds.top - gap - height;
+      const top = Math.max(area.top + margin, Math.min(preferred, area.bottom - margin - height));
+      setMenuPosition({ left, top, maxHeight, maxWidth });
+    };
+    update();
+    const track = () => {
+      update();
+      frame = globalThis.requestAnimationFrame(track);
+    };
+    frame = globalThis.requestAnimationFrame(track);
+    window.addEventListener("resize", update);
+    return () => {
+      globalThis.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", update);
+    };
+  }, [menuOpen, labelX, labelY, sourceSide, targetSide]);
+  useEffect(() => {
+    if (!menuOpen || !menuPosition) return;
+    const menu = menuRef.current;
+    if (!menu || menu.contains(document.activeElement)) return;
+    menu.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+  }, [menuOpen, menuPosition]);
+  // Keep the menu inside the themed app shell so its colours follow the theme,
+  // while the fixed position escapes the canvas's clipping bounds.
+  const portalTarget = menuOpen ? (menuTriggerRef.current?.closest(".app-shell") ?? document.body) : document.body;
   // Track under every connection; active ones add glow, level colour and
   // travelling comets around the interactive core path.
   return (
@@ -514,6 +652,7 @@ function AudioEdgeActions({
             source={sourcePoint}
             target={targetPoint}
             targetSide={targetSide}
+            endAngle={endAngle}
             levelDb={edgeData.levelDb ?? null}
             core={(coreStyle) => <BaseEdge path={path} style={{ ...style, ...coreStyle }} className={stateClass} />}
           />
@@ -523,6 +662,7 @@ function AudioEdgeActions({
             <FlowArrow
               at={targetPoint}
               side={targetSide}
+              angle={endAngle}
               className={`flow-arrow is-${edgeData?.signalState ?? "configured"}`}
             />
           </>
@@ -547,9 +687,7 @@ function AudioEdgeActions({
           onMouseLeave={() => setHovered(false)}
           style={{ transform: `translate(-50%, calc(-100% - 9px)) translate(${labelX}px, ${labelY}px)` }}
           onPointerDown={(event) => event.stopPropagation()}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
-          }}
+          onBlur={closeOnFocusLeave}
         >
           <button
             type="button"
@@ -584,104 +722,117 @@ function AudioEdgeActions({
           >
             <Icon name="plus" />
           </button>
-          {menuOpen && (
-            <div
-              className="edge-insert-menu"
-              role="menu"
-              aria-label={tr("g4Canvas.configureConnection", { id })}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setMenuOpen(false);
-                  menuTriggerRef.current?.focus({ preventScroll: true });
-                  return;
-                }
-                const items = [
-                  ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
-                ];
-                const index = items.indexOf(document.activeElement as HTMLButtonElement);
-                const next =
-                  event.key === "Home"
-                    ? 0
-                    : event.key === "End"
-                      ? items.length - 1
-                      : event.key === "ArrowDown"
-                        ? (index + 1) % items.length
-                        : event.key === "ArrowUp"
-                          ? (index + items.length - 1) % items.length
-                          : null;
-                if (next === null) return;
+        </div>
+      </EdgeLabelRenderer>
+      {menuOpen &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="edge-insert-menu nowheel nodrag nopan"
+            role="menu"
+            aria-label={tr("g4Canvas.configureConnection", { id })}
+            style={
+              menuPosition
+                ? {
+                    left: menuPosition.left,
+                    top: menuPosition.top,
+                    maxHeight: menuPosition.maxHeight,
+                    maxWidth: menuPosition.maxWidth,
+                  }
+                : { left: 0, top: 0, maxHeight: "none", maxWidth: "none", visibility: "hidden" }
+            }
+            onBlur={closeOnFocusLeave}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
-                items[next]?.focus();
-              }}
-            >
-              <div className="edge-side-picker">
-                <strong>{tr("g4Canvas.sourceSide")}</strong>
-                {EDGE_SIDES.map((side) => (
-                  <button
-                    key={`source-${side}`}
-                    type="button"
-                    className={sourceSide === side ? "is-selected" : ""}
-                    role="menuitem"
-                    tabIndex={-1}
-                    autoFocus={side === EDGE_SIDES[0]}
-                    aria-current={sourceSide === side ? true : undefined}
-                    onClick={() => edgeData?.onSetSide?.(id, "source", side)}
-                  >
-                    {sideLabel(side)}
-                  </button>
-                ))}
-              </div>
-              <div className="edge-side-picker">
-                <strong>{tr("g4Canvas.targetSide")}</strong>
-                {EDGE_SIDES.map((side) => (
-                  <button
-                    key={`target-${side}`}
-                    type="button"
-                    className={targetSide === side ? "is-selected" : ""}
-                    role="menuitem"
-                    tabIndex={-1}
-                    aria-current={targetSide === side ? true : undefined}
-                    onClick={() => edgeData?.onSetSide?.(id, "target", side)}
-                  >
-                    {sideLabel(side)}
-                  </button>
-                ))}
-              </div>
-              <div className="edge-processor-picker">
-                <strong>{tr("g4Canvas.addProcessor")}</strong>
-                {PROCESSOR_ACTIONS.map((processor) => (
-                  <button
-                    key={processor.kind}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    onClick={() => {
-                      edgeData?.onInsert?.(id, processor.kind);
-                      setMenuOpen(false);
-                    }}
-                  >
-                    {processorLabel(processor.kind)}
-                  </button>
-                ))}
+                setMenuOpen(false);
+                menuTriggerRef.current?.focus({ preventScroll: true });
+                return;
+              }
+              const items = [
+                ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
+              ];
+              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              const next =
+                event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? items.length - 1
+                    : event.key === "ArrowDown"
+                      ? (index + 1) % items.length
+                      : event.key === "ArrowUp"
+                        ? (index + items.length - 1) % items.length
+                        : null;
+              if (next === null) return;
+              event.preventDefault();
+              event.stopPropagation();
+              items[next]?.focus();
+            }}
+          >
+            <div className="edge-side-picker">
+              <strong>{tr("g4Canvas.sourceSide")}</strong>
+              {EDGE_SIDES.map((side) => (
                 <button
+                  key={`source-${side}`}
+                  type="button"
+                  className={sourceSide === side ? "is-selected" : ""}
+                  role="menuitem"
+                  tabIndex={-1}
+                  aria-current={sourceSide === side ? true : undefined}
+                  onClick={() => edgeData?.onSetSide?.(id, "source", side)}
+                >
+                  {sideLabel(side)}
+                </button>
+              ))}
+            </div>
+            <div className="edge-side-picker">
+              <strong>{tr("g4Canvas.targetSide")}</strong>
+              {EDGE_SIDES.map((side) => (
+                <button
+                  key={`target-${side}`}
+                  type="button"
+                  className={targetSide === side ? "is-selected" : ""}
+                  role="menuitem"
+                  tabIndex={-1}
+                  aria-current={targetSide === side ? true : undefined}
+                  onClick={() => edgeData?.onSetSide?.(id, "target", side)}
+                >
+                  {sideLabel(side)}
+                </button>
+              ))}
+            </div>
+            <div className="edge-processor-picker">
+              <strong>{tr("g4Canvas.addProcessor")}</strong>
+              {PROCESSOR_ACTIONS.map((processor) => (
+                <button
+                  key={processor.kind}
                   type="button"
                   role="menuitem"
                   tabIndex={-1}
                   onClick={() => {
-                    edgeData?.onOpenPluginPicker?.(id);
+                    edgeData?.onInsert?.(id, processor.kind);
                     setMenuOpen(false);
                   }}
                 >
-                  {tr("g4Canvas.vstPluginMenu")}
+                  {processorLabel(processor.kind)}
                 </button>
-              </div>
+              ))}
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                onClick={() => {
+                  edgeData?.onOpenPluginPicker?.(id);
+                  setMenuOpen(false);
+                }}
+              >
+                {tr("g4Canvas.vstPluginMenu")}
+              </button>
             </div>
-          )}
-        </div>
-      </EdgeLabelRenderer>
+          </div>,
+          portalTarget,
+        )}
     </>
   );
 }
@@ -2395,6 +2546,7 @@ function NodeVisual({
 export function SessionFlowCanvas({
   telemetryStore,
   flowAnimation = "on",
+  flowBend = "classic",
   toolbarActions,
   canvasOverlay,
   onToggleRecording,
@@ -2907,12 +3059,36 @@ export function SessionFlowCanvas({
     const timer = window.setTimeout(() => setArrangeUndo(null), 15_000);
     return () => window.clearTimeout(timer);
   }, [arrangeUndo]);
-  const applyArrangement = (next: LayoutPositions, sides: Record<string, { source: EdgeSide; target: EdgeSide }>) => {
+  const applyArrangement = (
+    next: LayoutPositions,
+    sides: Record<string, { source: EdgeSide; target: EdgeSide }>,
+    nextGroups: LayoutPositions = {},
+  ) => {
     positionsRef.current = next;
     setPositions(next);
     writeLayout(optionalLocalStorage(), layoutKey, next);
+    const groupPatches = new Map<string, Partial<CanvasGroup>>();
+    for (const group of groups) {
+      const position = ownValue(nextGroups, group.id);
+      if (position && (group.x !== position.x || group.y !== position.y))
+        groupPatches.set(group.id, { x: position.x, y: position.y });
+    }
+    if (groupPatches.size) {
+      if (onChangeGroups) onChangeGroups(groupPatches);
+      else for (const [groupName, patch] of groupPatches) onChangeGroup?.(groupName, patch);
+    }
     replaceEdgeSides(sides);
     setFitRequest((count) => count + 1);
+  };
+  const arrangeCurrent = () => {
+    const nodePositions: LayoutPositions = {};
+    const nodeSizes: Record<string, { width: number; height: number }> = {};
+    for (const item of geometryItems) {
+      if (item.group) continue;
+      nodePositions[item.id] = { x: item.x, y: item.y };
+      nodeSizes[item.id] = { width: item.width, height: item.height };
+    }
+    return arrangeRoute(session, nodeSizes, { groups, positions: nodePositions });
   };
   // Fit after React Flow has the new positions (two frames after render).
   const [fitRequest, setFitRequest] = useState(0);
@@ -2936,7 +3112,8 @@ export function SessionFlowCanvas({
   }, [fitRequest]);
   const arrangeNewRoute = useEffectEvent(() => {
     fitReadable.current = true;
-    applyArrangement(smartLayout(session, measured), {});
+    const { positions: next, groups: nextGroups } = arrangeCurrent();
+    applyArrangement(next, {}, nextGroups);
     onArranged?.();
   });
   const allMeasured = session.nodes.every((node) => measured[node.id]);
@@ -2960,9 +3137,9 @@ export function SessionFlowCanvas({
   const tidyLayout = () => {
     fitReadable.current = false;
     const before = captureLayout();
-    const next = smartLayout(session, measured);
-    if (rememberLayout(before, arrangedCanvasSnapshot(before, next, {}))) setArrangeUndo({ layoutKey });
-    applyArrangement(next, {});
+    const { positions: next, groups: nextGroups } = arrangeCurrent();
+    if (rememberLayout(before, arrangedCanvasSnapshot(before, next, {}, nextGroups))) setArrangeUndo({ layoutKey });
+    applyArrangement(next, {}, nextGroups);
   };
   const undoArrange = () => {
     if (!arrangeUndo || arrangeUndo.layoutKey !== layoutKey) return;
@@ -3363,6 +3540,7 @@ export function SessionFlowCanvas({
       enabled: edge.enabled,
       sourceSide: ownValue(edgeSides, edge.id)?.source,
       targetSide: ownValue(edgeSides, edge.id)?.target,
+      bend: flowBend,
       onSetSide: setEdgeSide,
       onToggle: onToggleConnection,
       onRemove: onRemoveConnection,

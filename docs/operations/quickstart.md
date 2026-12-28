@@ -1052,9 +1052,15 @@ audio.
 tools in between in signal order. Long connections get their own room, chains
 line up straight, and there is about one card of space between columns. It
 also resets custom connector sides. **Undo arrange** appears for 15 seconds
-and restores the previous positions. Audio nodes move; visual groups keep
-their own positions. Arranging never changes connections or audio. Layout is
-kept locally for each session.
+and restores the previous positions. Each unlocked group moves with the cards
+and nested groups fully inside it, keeping their spacing. A locked frame also
+holds its enclosing group in place. Arranging never changes connections or
+audio. Layout is kept locally for each session.
+
+Choose **Settings → Appearance → Connection bends** for a classic curve,
+gentle arc, rounded right angles or straight lines across sessions. To insert
+a tool, click **+** on a line and scroll over the menu, or use the arrow keys
+and Enter. Save the route after inserting the tool.
 
 To place a tool exactly, drag its card from the **Tools** tab (or from the
 canvas's own tool list) onto the canvas. While you drag, the tool's real card
