@@ -1465,6 +1465,12 @@ or the owner.
 
 ## Next action
 
+Release desktop build of `a7387337b` made on 2026-12-27 (`tools/build-desktop.ps1`
+steps, with `-SdkInclude` pointing at the main checkout because the worktree has no
+VST3 SDK). `fresh_install_shell` passed on that exe without the device-admin
+variable. Play on real devices with this build is still unrun. The last three
+fixes (`e42ab3b9d`) had no independent review.
+
 Owner: run the remaining hardware, plugin and keyboard checks below, then
 approve or decline a push and PR.
 The desktop app has not been rebuilt since the bypassed-card changes; rebuild
