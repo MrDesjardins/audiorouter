@@ -30,6 +30,12 @@ Next: check hosted measurements and seek longer real-route confirmation;
 the reported OOM was not reproduced. Rollback: revert the scoped UI, shell
 and monitor changes together.
 
+PR #262, CI run 52200071589: the older-draft recovery test timed out
+switching back to Main. The picker changes before draft adoption, so wait
+for the editor heading on both routes before continuing. Retain the picker,
+recovery and no-deletion assertions. Windows: 20 session-selection tests,
+all 1,347 UI tests, format check, lint and build passed. Next: hosted UI gate.
+
 ### Four-day driver campaign - 2026-12-20
 
 Owner authorizes unattended VirtualBox driver testing for at least four days.
