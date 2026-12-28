@@ -1,5 +1,5 @@
 import { action, type KeyDownEvent } from "@elgato/streamdeck";
-import { idempotencyKey } from "../api.js";
+import { ApiError, idempotencyKey } from "../api.js";
 import { playFace } from "../faces.js";
 import { LiveKeyAction, type Face, type KeyTitle } from "./live-key.js";
 
@@ -24,10 +24,21 @@ export class PlayAction extends LiveKeyAction<PlaySettings> {
       return;
     }
     const press = ev.payload.settings.press ?? "toggle";
-    const playing = this.store.summary?.playing ?? false;
-    if ((press === "play" && playing) || (press === "stop" && !playing)) return;
-    await this.run(ev.action, () => press === "stop" || (press === "toggle" && playing)
-      ? this.store.call("session.stop", { sessionId, idempotencyKey: idempotencyKey("stop") })
-      : this.store.call("sessions.play", { sessionId, idempotencyKey: idempotencyKey("play") }));
+    // The face can be a poll behind. Let the backend decide using the live runtime.
+    const method = press === "stop" ? "session.stop" : press === "play" ? "sessions.play" : "sessions.togglePlay";
+    const connection = this.store.connectionGeneration;
+    await this.run(ev.action, async () => {
+      try {
+        await this.store.call(method, { sessionId, idempotencyKey: idempotencyKey(press) });
+      } catch (error) {
+        // Device consent can be revoked while playing. Stop remains permitted;
+        // never retry an ambiguous timeout or turn a denied Start into success.
+        if (method !== "sessions.togglePlay" || !(error instanceof ApiError) || error.status !== 403 ||
+          connection !== this.store.connectionGeneration) throw error;
+        const live = await this.store.call<{ playing: boolean }>("sessions.summary", { sessionId });
+        if (!live.playing || connection !== this.store.connectionGeneration) throw error;
+        await this.store.call("session.stop", { sessionId, idempotencyKey: idempotencyKey("stop") });
+      }
+    });
   }
 }

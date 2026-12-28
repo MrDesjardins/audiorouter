@@ -87,7 +87,17 @@ recording, application capture and two-PC streaming.
   single `.audiorouter` file to open on another PC.
 - **Stream Deck keys** for toggles, privacy mute, Play/Stop, session switching
   and recording. Install the plugin from the app's **API** tab; see
-  [Stream Deck controls](https://audiorouter.org/stream-deck.html).
+  [Stream Deck controls](https://audiorouter.org/stream-deck.html). On a
+  **Stream Deck +**, drag **Value dial** onto a dial, choose a tool and a
+  continuous numeric setting, then set the amount per tick. Turn right to
+  increase it or left to decrease it. Pause for a quarter second to apply
+  the adjustment. The touch strip shows the saved value. If someone edits
+  the route at the same time and the dial alerts, check the value and turn again.
+- **Macro Deck 3, Touch Portal and OpenDeck** can run [local button commands](docs/operations/macro-buttons.md)
+  for playback, privacy mute, bypass and level presets.
+- **Arrange** keeps grouped tools together. Under **Settings → Appearance → Connection bends**,
+  choose a classic curve, gentle arc, rounded right angles or straight lines.
+  Use **+** on a connection to scroll through tools and insert one in the route.
 - **Private by design.** No cloud, no account, no telemetry. AudioRouter never
   changes your Windows default devices or volumes, never switches to another
   microphone behind your back, and a failed effect on your voice path goes

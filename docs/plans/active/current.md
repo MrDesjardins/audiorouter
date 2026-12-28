@@ -20,6 +20,110 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### Issue #258 — controllers and canvas (2026-12-27)
+
+M05/M07: UI-02/03/11/12/15/16/17/36, AUTO-05/18, HTTP-01/03/04/06.
+Starting at `e8f840d58` on Windows. First trace the plugin through the HTTP
+dispatcher and regress stopped → playing → stopped. Add native signed dial
+steps and a reusable local action for Macro Deck 3, Touch Portal and OpenDeck
+with setup instructions. Use the existing grant and keep secrets out of macro
+arguments. Then lay out each group as a measured unit, preserve member offsets
+and undo, add a remembered presentation-only bend choice, and fix wheel
+scrolling over the insertion picker. Keep controls aligned with visible paths.
+
+Verify with plugin tests, typecheck and SDK validation, isolated local macro
+requests, affected backend dispatch tests, UI unit tests, build, lint and
+three-theme Edge interactions, docs checks and independent diff review.
+Real hardware, installed macro hosts and live audio require separate evidence.
+Rollback: remove macro bindings, restore the previous plugin and revert the
+scoped editor/adapter edits.
+
+Windows results: the old key repeated Stop on a stale summary. The new key
+uses `sessions.togglePlay`; the new real HTTP regression then failed on
+restart (400, native worker already attached). `simple_play` now releases
+the target's stopped endpoint or multi-input worker and fanout before
+preparing saved bindings. `cargo test --locked --manifest-path src-tauri/Cargo.toml
+stream_deck_can_play_stop_and_restart_over_http` passed on the generated
+tone/recorder fixture, as did `cargo test -p audiorouter-control --lib --locked`
+(558 passed, 33 ignored), both fmt checks, control and shell Clippy with
+`--all-targets --all-features -- -D warnings` and contracts `check:drift`.
+`npm --prefix tools/streamdeck test` passed 38 tests, including dial bursts
+and reconnect. `node --test tools/macros/macros.test.mjs` passed with
+Windows PowerShell, isolated DPAPI storage and a loopback test listener.
+[Macro instructions](../../operations/macro-buttons.md). All six shell HTTP
+contract tests passed. `npm --prefix tools/streamdeck run pack` built and
+validated 0.2.0.0. Rollup strips two Zod comment annotations and reports a
+Zod internal cycle; retained because neither affects bundling or validation.
+`cargo test --manifest-path src-tauri/Cargo.toml --locked windows_macro_buttons_reach_the_backend -- --ignored`
+also passed. The Windows script connected to a disposable real API and backend,
+changed privacy mute, a saved tone level and a node flag, and played, stopped
+and restarted the fixture. Setup used an ephemeral token over stdin. Shell
+Clippy and formatting rechecked.
+
+First review: confirmed the endpoint detacher requires fan-out first. Reordered
+it and extended the guarded lifecycle test (unrun: exact live endpoint IDs
+required). A 403 on toggle now checks live state and permits only a Stop
+fallback. The real consent-withdrawal test and all 559 non-ignored control
+tests passed. Dial writes now wait for 250 ms of quiet, restrict the picker
+to continuous settings with numeric defaults, and use revision-checked graph
+plan/commit. A real HTTP interleaved desktop edit produced the expected 409
+without overwrite. All 42 plugin tests and pack passed. The isolated macro
+test now runs in Windows CI; `node --test tools/quality/policy.test.mjs`
+passed 71 tests. Both formatting and affected Clippy checks passed again.
+
+Initial UI checks: 1,357 unit tests, lint, format, both typechecks, i18n,
+production build and 9 Edge cases (`ui/e2e/issue-258-canvas.pw.ts`) passed.
+Screenshots in `%TEMP%\audiorouter-playwright-results` checked by geometry
+and pixel comparisons only; direct image review unavailable. Vite runner
+deprecation, large chunks and react-compiler-runtime directive advisory
+retained pending separate build tooling work. The React Flow attribution
+notice in the development harness concerns the existing app-wide display
+policy; defer that policy decision to the owner.
+
+Both reviews finished. First-round canvas fixes recenter oversized layouts
+or retain original positions, preserve elbow tangents and track the menu
+anchor. After round two, clamp the menu even when its trigger leaves view,
+use measured dimensions for reverse elbow clearance, omit parameter families
+from dials, and extend the 403 Stop fallback to macros. Superseding the
+whole-session dial plan above, `nodes.set` now accepts optional `baseRevision`
+in REST, TypeScript and MCP `change_settings`, so desktop-only paths on other
+nodes are never sent back. Deploy plugin and backend together. The first
+contract suite caught the missing stale-revision scenario; added it to the
+shared cases. No further independent review after these repairs.
+
+Final Windows evidence: `cargo test -q --locked -p audiorouter-control -p audiorouter-cli --lib`
+559 + 75 passed (33 + 1 ignored); shell `http_api::contract_tests` 7 passed
+and its ignored Windows macro test passed separately. Workspace/shell Clippy
+with all targets/features and warnings denied passed. Plugin 42 tests and
+pack, isolated macro tests (including denied toggle), contract drift and
+`node site/generate-catalogs.mjs --api-only` passed. UI lint, build, 27
+focused geometry/layout tests and `npx playwright test e2e/issue-258-canvas.pw.ts
+--config=playwright.config.ts` from `ui/` passed (9/9, including moving the
+trigger offscreen and inserting Pitch after scrolling). Next: attended
+Stream Deck +, macro hosts, physical fan-out and visual checks. Concurrent
+issue #260 edits were excluded in an isolated checkout based on `6135f075e`.
+
+Owner requested website documentation, final review, a PR and a reply to #258.
+The website manual and Stream Deck page now cover all five items in English,
+French and Simplified Chinese. `node site/check-i18n.mjs --strict`, guide,
+social and CSP checks passed. Edge checked navigation and page width at 390
+and 1280 px. Final review reproduced a lost second dial adjustment, an elbow
+crossing a staggered card and a menu reaching 496 px in a 360 px window.
+Serialize dial edits, prefer paths clear of both endpoint cards, clamp the
+menu to the visible canvas and correct the OpenDeck and quickstart instructions.
+Isolated Windows results: UI 1,350, Edge 9, Stream Deck 43 plus pack,
+control 559, CLI 75, shell HTTP 8 including real macro integration passed;
+build, lint, formatting, Clippy, contract drift and docs checks passed.
+`npm audit --omit=dev` is clean for UI and plugin; both dev trees report
+the moderate semver advisory GHSA-rfgr-cjwv-66j6. Leave lockfile maintenance
+to a dependency update. Next: hosted checks and the attended checks above.
+
+PR #263, run 52200961907: Stream Deck's Windows macro test failed at Setup
+(`CouldNotAutoloadMatchingModule` for `ConvertTo-SecureString`), failing the
+aggregate gate. Reuse the verification runner's `childEnvironment` to remove
+the inherited PowerShell 7 module search path for Windows PowerShell 5.1.
+Local PS 5.1 has no `pwsh` installation; the hosted runner must confirm the fix.
+
 ### Four-day driver campaign - 2026-12-20
 
 Owner authorizes unattended VirtualBox driver testing for at least four days.

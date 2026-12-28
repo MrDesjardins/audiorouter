@@ -507,6 +507,8 @@ jobs:
         run: npm ci --prefix tools/streamdeck
       - name: Typecheck, test and build Stream Deck
         run: node tools/quality/verify.mjs --checks streamdeck-type,streamdeck-tests,streamdeck-build
+      - name: Test local macro button commands
+        run: node --test tools/macros/macros.test.mjs
 
       - name: Upload verification results
         if: always()

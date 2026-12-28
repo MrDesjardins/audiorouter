@@ -1160,6 +1160,19 @@
         "offHelp": "不显示移动光点。颜色、光晕和电平表仍会显示音量。此设置在窗口打开时占用的 CPU 资源最少。",
         "closing": "将窗口关闭到系统托盘后，应用会停止绘制界面。"
       },
+      "connectionBend": {
+        "heading": "连接线弯曲方式",
+        "label": "连接线形状",
+        "classic": "经典曲线",
+        "classicHelp": "AudioRouter 一直使用的曲线，在工具之间形成柔和的 S 形。",
+        "arc": "柔和弧线",
+        "arcHelp": "在两端之间形成一条平滑的弧线。",
+        "elbow": "直角折线",
+        "elbowHelp": "用圆角连接水平和垂直线段。",
+        "straight": "直线",
+        "straightHelp": "从一个工具直接连到下一个工具的直线。",
+        "closing": "此设置只改变连接线的画法。声音和控件保持不变。"
+      },
       "liveAutosave": {
         "heading": "播放时自动保存",
         "label": "播放时保存参数更改",

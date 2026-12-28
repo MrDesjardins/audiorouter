@@ -1169,6 +1169,19 @@ export const ENGLISH_MESSAGES = {
       "offHelp": "No travelling lights. Colours, glow and meters still show the level. Uses the least CPU while this window is open.",
       "closing": "Closing the window to the tray stops all drawing."
     },
+    "connectionBend": {
+      "heading": "Connection bends",
+      "label": "How connections bend",
+      "classic": "Classic curve",
+      "classicHelp": "The curved lines AudioRouter has always used, with a gentle S shape between tools.",
+      "arc": "Gentle arc",
+      "arcHelp": "One smooth curve that bows between the two tools.",
+      "elbow": "Right-angle bends",
+      "elbowHelp": "Horizontal and vertical segments joined by rounded corners.",
+      "straight": "Straight lines",
+      "straightHelp": "A direct line from one tool to the next.",
+      "closing": "This only changes how connections are drawn. Audio and controls stay the same."
+    },
     "liveAutosave": {
       "heading": "Live autosave",
       "label": "Save parameter changes while audio plays",

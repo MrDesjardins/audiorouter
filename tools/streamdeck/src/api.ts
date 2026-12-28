@@ -41,7 +41,9 @@ export class AudioRouterClient {
     const parts = method.split(".");
     if (parts.length < 2 || parts.some((part) => !/^[A-Za-z]+$/.test(part))) throw new ApiError(`bad method ${method}`, null);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    // Opening devices and finalizing recordings can outlast a status poll.
+    const transport = ["sessions.play", "sessions.togglePlay", "session.stop"].includes(method);
+    const timer = setTimeout(() => controller.abort(), transport ? Math.max(15_000, this.timeoutMs) : this.timeoutMs);
     try {
       const response = await this.fetcher(`${this.connection.baseUrl}/api/v1/${parts.join("/")}`, {
         method: "POST",
