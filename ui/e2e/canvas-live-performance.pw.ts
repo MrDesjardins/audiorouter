@@ -6,35 +6,42 @@ import { demoSession } from "../src/fixtures";
 // the meters and moving connection lights without re-rendering the canvas:
 // rebuilding every node card per tick made the WebView allocate ~47 MB/s.
 // Four independent paths, like a game/voice/chat session: 12 nodes, 8 links.
+// The #260 reporter's route (video, 0.0.38) had 40+ visible cards, and cost grows
+// with the card count, so LARGE_PATHS scales the same fixture to 36 nodes.
 const [input, gain, output] = demoSession.nodes;
-const session = {
-  ...demoSession,
-  nodes: [0, 1, 2, 3].flatMap((path) =>
-    [input, gain, output].map((node) => ({ ...node, id: `${node.id}-${path}`, name: `${node.name} ${path + 1}` })),
-  ),
-  edges: [0, 1, 2, 3].flatMap((path) => [
-    {
-      id: `in-gain-${path}`,
-      sourceNode: `${input.id}-${path}`,
-      sourcePort: input.ports[0].name,
-      destinationNode: `${gain.id}-${path}`,
-      destinationPort: gain.ports.find((port) => port.direction === "input")!.name,
-      matrix: [1],
-      enabled: true,
-    },
-    {
-      id: `gain-out-${path}`,
-      sourceNode: `${gain.id}-${path}`,
-      sourcePort: gain.ports.find((port) => port.direction === "output")!.name,
-      destinationNode: `${output.id}-${path}`,
-      destinationPort: output.ports[0].name,
-      matrix: [1, 1],
-      enabled: true,
-    },
-  ]),
-};
+function sessionOf(paths: number) {
+  const indexes = Array.from({ length: paths }, (_, path) => path);
+  return {
+    ...demoSession,
+    nodes: indexes.flatMap((path) =>
+      [input, gain, output].map((node) => ({ ...node, id: `${node.id}-${path}`, name: `${node.name} ${path + 1}` })),
+    ),
+    edges: indexes.flatMap((path) => [
+      {
+        id: `in-gain-${path}`,
+        sourceNode: `${input.id}-${path}`,
+        sourcePort: input.ports[0].name,
+        destinationNode: `${gain.id}-${path}`,
+        destinationPort: gain.ports.find((port) => port.direction === "input")!.name,
+        matrix: [1],
+        enabled: true,
+      },
+      {
+        id: `gain-out-${path}`,
+        sourceNode: `${gain.id}-${path}`,
+        sourcePort: gain.ports.find((port) => port.direction === "output")!.name,
+        destinationNode: `${output.id}-${path}`,
+        destinationPort: output.ports[0].name,
+        matrix: [1, 1],
+        enabled: true,
+      },
+    ]),
+  };
+}
+const session = sessionOf(4);
+const LARGE_PATHS = 12;
 
-async function playWithChangingMeters(page: Page) {
+async function playWithChangingMeters(page: Page, routeSession: typeof session = session) {
   await page.addInitScript(
     ({ session }) => {
       Object.assign(window, {
@@ -45,8 +52,10 @@ async function playWithChangingMeters(page: Page) {
       });
       Object.defineProperty(window, "__routeFixtureTelemetry", {
         configurable: true,
-        get: () =>
-          session.nodes.map((node, index) => {
+        get: () => {
+          const counter = window as unknown as { __telemetryReads?: number };
+          counter.__telemetryReads = (counter.__telemetryReads ?? 0) + 1;
+          return session.nodes.map((node, index) => {
             const rmsDb = -30 + Math.sin(Date.now() / 200 + index) * 12;
             return {
               nodeId: node.id,
@@ -62,10 +71,11 @@ async function playWithChangingMeters(page: Page) {
               processor: null,
               plugin: null,
             };
-          }),
+          });
+        },
       });
     },
-    { session },
+    { session: routeSession },
   );
   await page.goto("/route-harness.html");
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
@@ -210,3 +220,72 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     );
   });
 }
+
+test("a 36-node route stays within its allocation budget while playing", async ({ page, bundledAssets }) => {
+  // #260 video: the owner's visible route had 40+ cards. Allocation (and the
+  // renderer's CPU) grows with the card count, and the 12-node test above did
+  // not see it. Measured on the optimized bundle: ~53 MiB per 5 s with the
+  // 10 Hz refresh and reduced lights, ~104 MiB with the first #260 fix, ~130 MiB before.
+  await playWithChangingMeters(page, sessionOf(LARGE_PATHS));
+  await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  const megabytes = await allocatedMbIn(page, 5000);
+  console.log(`36-node canvas allocation while playing: ${megabytes.toFixed(1)} MB in 5 s`);
+  if (bundledAssets) {
+    expect(megabytes).toBeGreaterThan(0);
+    expect(megabytes).toBeLessThan(75);
+  }
+});
+
+// Counts getter reads of the injected telemetry: each diagnostics refresh reads it.
+const telemetryReads = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __telemetryReads?: number }).__telemetryReads ?? 0);
+
+async function readsIn(page: Page, ms: number) {
+  const before = await telemetryReads(page);
+  await page.waitForTimeout(ms);
+  return (await telemetryReads(page)) - before;
+}
+
+test("large routes refresh half as often, show fewer lights and keep every connection lit (#260 video)", async ({
+  page,
+  context,
+}) => {
+  // Three pages, one of 90 nodes: ~10 s locally, over 30 s on a shared runner.
+  test.setTimeout(120_000);
+  await playWithChangingMeters(page, sessionOf(4));
+  await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  const smallReads = await readsIn(page, 2000);
+  const smallLights = await page.locator(".flow-comets").count();
+  expect(smallLights).toBe(8);
+  expect(await page.locator(".flow-comet").count()).toBe(smallLights * 6);
+
+  // 36 nodes: 10 Hz, two lights per connection.
+  const large = await context.newPage();
+  await playWithChangingMeters(large, sessionOf(LARGE_PATHS));
+  await expect.poll(() => large.locator(".flow-comets").count()).toBe(LARGE_PATHS * 2);
+  await large.waitForTimeout(500);
+  const largeReads = await readsIn(large, 2000);
+  expect(largeReads).toBeLessThan(smallReads * 0.65);
+  expect(largeReads).toBeGreaterThan(smallReads * 0.35);
+  expect(await large.locator(".flow-comet").count()).toBe(LARGE_PATHS * 2 * 2);
+  // A slower refresh must not make connections blink stale between ticks.
+  let lowest = Infinity;
+  for (let sample = 0; sample < 40; sample += 1) {
+    lowest = Math.min(lowest, await large.locator(".flow-comets").count());
+    await large.waitForTimeout(50);
+  }
+  expect(lowest).toBe(LARGE_PATHS * 2);
+  // Release the other two pages: on a shared runner three live canvases starve
+  // the 90-node page of the time it needs to draw (the 10 s poll below failed).
+  await large.close();
+  await page.close();
+
+  // 90 nodes: past the light budget, glow and colour stay, the lights go.
+  const huge = await context.newPage();
+  await playWithChangingMeters(huge, sessionOf(30));
+  await expect.poll(() => huge.locator(".flow-glow").count(), { timeout: 60_000 }).toBeGreaterThanOrEqual(60);
+  expect(await huge.locator(".flow-comet").count()).toBe(0);
+  await expect(huge.locator(".flow-glow").first()).toBeAttached();
+});

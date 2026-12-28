@@ -1,5 +1,16 @@
 # AudioRouter release notes
 
+## Unreleased
+
+- **A large route no longer keeps the editor busy.** On a route with more than
+  24 tools the meters and connection lights refresh 10 times a second instead
+  of 20, each connection shows fewer travelling lights, and routes with more
+  than 48 connections show none (colour, glow and meters still show the level).
+  In our tests a 90-tool route used about a fifth as much of the window's CPU.
+  This follows a video of the long-running WebView2 crash in
+  [#260](https://github.com/MrDesjardins/audiorouter/issues/260), recorded with
+  the editor open on a large route; we still haven't reproduced the crash itself.
+
 ## 0.0.39 — unsigned experimental preview
 
 - **Less work in the background.** Minimizing the editor or closing it with

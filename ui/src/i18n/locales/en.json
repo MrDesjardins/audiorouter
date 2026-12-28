@@ -1165,7 +1165,7 @@
         "heading": "Animated connections",
         "label": "Travelling lights on connections",
         "on": "On",
-        "onHelp": "Lights travel along every connection that carries sound.",
+        "onHelp": "Lights travel along every connection that carries sound. On a route with many connections each one shows fewer lights, and none are shown past 48 connections, to keep the window light on your computer.",
         "focus": "When AudioRouter is in focus",
         "focusHelp": "The lights pause while you use another program (for example a game on another screen) and resume when you click back in. Colours, glow and meters keep updating.",
         "off": "Off",

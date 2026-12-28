@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -20,6 +21,8 @@ export type { FlowSide } from "./flowGeometry";
 
 /** Whether connection comets may move now (UI Options → Animated connections). */
 const FlowMotionContext = createContext(true);
+/** Comets each connection shows; a large route shows fewer (liveRefresh.ts). */
+const CometCountContext = createContext(6);
 
 /** Whether AudioRouter is the active, visible window. */
 export function useWindowFocused() {
@@ -46,10 +49,22 @@ export function useWindowFocused() {
  * Applies the Animated connections setting below it. Focus changes reach only
  * the connection layers (context consumers), not the canvas.
  */
-export function FlowMotionProvider({ mode, children }: { mode: FlowAnimationMode; children: ReactNode }) {
+export function FlowMotionProvider({
+  mode,
+  cometsPerConnection = MAX_COMETS,
+  children,
+}: {
+  mode: FlowAnimationMode;
+  cometsPerConnection?: number;
+  children: ReactNode;
+}) {
   const focused = useWindowFocused();
   const moving = mode === "on" || (mode === "focus" && focused);
-  return <FlowMotionContext.Provider value={moving}>{children}</FlowMotionContext.Provider>;
+  return (
+    <FlowMotionContext.Provider value={moving}>
+      <CometCountContext.Provider value={cometsPerConnection}>{children}</CometCountContext.Provider>
+    </FlowMotionContext.Provider>
+  );
 }
 
 type Point = { x: number; y: number };
@@ -205,15 +220,25 @@ export function cometKeyframes(path: string, samples = 32): Keyframe[] {
 export function FlowComets({ path, levelDb }: { path: string; levelDb: number | null }) {
   const prefersReduced = usePrefersReducedMotion();
   const motionAllowed = useContext(FlowMotionContext);
+  const cometCount = useContext(CometCountContext);
   const refs = useRef<(HTMLSpanElement | null)[]>([]);
   const animations = useRef<(Animation | null)[]>([]);
+  const animatedCount = useRef(cometCount);
   const visual = flowVisual(shownLevel(levelDb));
   // Round the length so dragging a node does not change the speed per pixel.
-  const length = Math.max(40, Math.round(bezierLength(path) / 40) * 40);
+  // Measured once per path, not on each 20 Hz level tick (#260: 40 MiB per 6 s
+  // of garbage on a 90-node route).
+  const length = useMemo(() => Math.max(40, Math.round(bezierLength(path) / 40) * 40), [path]);
   const duration = (length / COMET_SPEED) * 1000;
-  const moving = !prefersReduced && motionAllowed;
+  const moving = !prefersReduced && motionAllowed && cometCount > 0;
   useLayoutEffect(() => {
     if (!moving) return;
+    if (animatedCount.current !== cometCount) {
+      // The route grew or shrank: restart so the lights are spaced evenly again.
+      animations.current.forEach((animation) => animation?.cancel());
+      animations.current = [];
+      animatedCount.current = cometCount;
+    }
     const frames = cometKeyframes(path);
     refs.current.forEach((element, index) => {
       if (!element || typeof element.animate !== "function") return;
@@ -226,12 +251,12 @@ export function FlowComets({ path, levelDb }: { path: string; levelDb: number | 
       }
       animations.current[index] = element.animate(frames, {
         duration,
-        delay: -(index / MAX_COMETS) * duration,
+        delay: -(index / cometCount) * duration,
         iterations: Infinity,
         easing: "linear",
       });
     });
-  }, [moving, path, duration]);
+  }, [moving, path, duration, cometCount]);
   useEffect(
     () => () => {
       animations.current.forEach((animation) => animation?.cancel());
@@ -242,7 +267,7 @@ export function FlowComets({ path, levelDb }: { path: string; levelDb: number | 
   if (!moving) return null;
   return (
     <div className="flow-comets" aria-hidden="true" style={{ "--comet-scale": visual.cometScale } as CSSProperties}>
-      {Array.from({ length: MAX_COMETS }, (_, index) => (
+      {Array.from({ length: cometCount }, (_, index) => (
         <span
           key={index}
           ref={(element) => {

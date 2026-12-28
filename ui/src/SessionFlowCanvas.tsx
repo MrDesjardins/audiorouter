@@ -93,7 +93,8 @@ import { TestSignalPlaybackControls } from "./TestSignalPlaybackControls";
 import type { RecorderStatus } from "./backend";
 import { hasLearnedNoise } from "./SpectralGateEditor";
 import { CanvasGroupRenderer, type CanvasGroup } from "./CanvasGroups";
-import { FlowActiveLayers, FlowArrow, FlowComets, FlowMotionProvider } from "./flowLine";
+import { FlowActiveLayers, FlowArrow, FlowComets, FlowMotionProvider, MAX_COMETS } from "./flowLine";
+import { cometsPerConnection, liveFreshWindowMs, liveRefreshIntervalMs } from "./liveRefresh";
 import type { FlowAnimationMode, FlowBend } from "./preferences";
 import { RecordButton } from "./RecorderControls";
 import {
@@ -290,14 +291,17 @@ const LiveCanvasContext = createContext<LiveCanvas>({ diagnostics: null, fresh: 
 function LiveCanvasProvider({
   store,
   diagnostics,
+  freshMs,
   children,
 }: {
   store?: TelemetryStore;
   diagnostics: DiagnosticsSnapshot | null;
+  /** How long a reading counts as fresh; follows the refresh period of the route. */
+  freshMs: number;
   children: ReactNode;
 }) {
   const live = useLiveDiagnostics(store, diagnostics);
-  // Telemetry is fresh for 160 ms after each update; then connections show stale.
+  // Telemetry is fresh for `freshMs` after each update; then connections show stale.
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
     if (!live) {
@@ -305,9 +309,9 @@ function LiveCanvasProvider({
       return;
     }
     setFresh(true);
-    const timer = window.setTimeout(() => setFresh(false), 160);
+    const timer = window.setTimeout(() => setFresh(false), freshMs);
     return () => window.clearTimeout(timer);
-  }, [live]);
+  }, [live, freshMs]);
   const value = useMemo<LiveCanvas>(() => ({ diagnostics: live, fresh }), [live, fresh]);
   return <LiveCanvasContext.Provider value={value}>{children}</LiveCanvasContext.Provider>;
 }
@@ -408,6 +412,7 @@ function buildLiveLabels() {
       insert: tx("g4Canvas.addProcessorTo", { id }),
       insertHint: tx("g4Canvas.addToolHint"),
     }),
+    configured: tx("g4Canvas.signalConfigured"),
     edge: two(tx("g4Canvas.edgeLabel", { id: first, state: second })),
     active: one(tx("g4Canvas.signalActive", { level: first })),
     meter: two(tx("g4Canvas.meterAria", { peak: first, rms: second })),
@@ -433,7 +438,10 @@ function AudioEdgeActions({
   style: edgeStyle,
   selected,
 }: EdgeProps) {
-  const tr = useMessages();
+  // Redrawn 20 times a second while audio plays: subscribe to the language
+  // only, and translate the fixed strings once per language and connection.
+  useLanguage();
+  const tr = tx;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const edgeActionsRef = useRef<HTMLDivElement>(null);
@@ -549,7 +557,7 @@ function AudioEdgeActions({
   );
   const stateClass = `flow-edge-${edgeData?.signalState ?? "configured"}${edgeData?.active ? " flow-edge-active" : ""}`;
   const messages = liveLabels();
-  const edgeLabel = messages.edge(id, edgeData?.signalLabel ?? tr("g4Canvas.signalConfigured"));
+  const edgeLabel = messages.edge(id, edgeData?.signalLabel ?? messages.configured);
   const enabled = edgeData?.enabled;
   const actions = useMemo(() => messages.actions(id, enabled), [id, enabled, messages]);
   useLayoutEffect(() => {
@@ -1046,7 +1054,7 @@ function DeviceUsersLine({
 }
 
 function MiniMeter({ telemetry }: { telemetry: ReturnType<typeof nodeTelemetryFor> }) {
-  useMessages();
+  useLanguage();
   const messages = liveLabels();
   const peak = telemetry?.meter?.currentPeakDb ?? telemetry?.meter?.peakDb ?? -60;
   const rms = telemetry?.meter?.rmsDb ?? -60;
@@ -3571,8 +3579,15 @@ export function SessionFlowCanvas({
   }
 
   return (
-    <LiveCanvasProvider store={telemetryStore} diagnostics={diagnostics ?? null}>
-      <FlowMotionProvider mode={flowAnimation}>
+    <LiveCanvasProvider
+      store={telemetryStore}
+      diagnostics={diagnostics ?? null}
+      freshMs={liveFreshWindowMs(liveRefreshIntervalMs(session.nodes.length))}
+    >
+      <FlowMotionProvider
+        mode={flowAnimation}
+        cometsPerConnection={cometsPerConnection(session.edges.length, MAX_COMETS)}
+      >
         <div className="canvas-layout-actions" role="group" aria-label={tr("canvasUi.layoutActions")}>
           <span className="muted" role="status" aria-live="polite">
             {tr("canvasUi.selected", { count: selectedNodeIds.length + selectedGroupIds.length })}
@@ -4360,7 +4375,7 @@ export function SessionFlowCanvas({
     </LiveCanvasProvider>
   );
 }
-import { useMessages } from "./i18n/useMessages";
+import { useLanguage, useMessages } from "./i18n/useMessages";
 import { i18n, tx } from "./i18n";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 
