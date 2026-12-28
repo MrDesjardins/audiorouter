@@ -66,6 +66,7 @@ import type { MethodParams, MethodResult } from "@audiorouter/contracts";
 import { demoSession, demoSessions } from "./fixtures";
 import { errorMessage, type UiMessage } from "./actionMessage";
 import { tm } from "./actionText";
+import { refusalReasons, refusalSummary } from "./refusalReasons";
 
 export type ApplicationRow = ApplicationInfo;
 export type ProcessorResponseParams = NonNullable<MethodParams["processors.response"]>;
@@ -136,6 +137,9 @@ export function formatUiError(error: unknown, fallback: string): string {
   // Tauri rejects with strings as well as Error objects.
   if (typeof error === "string" && error.trim()) error = new Error(error);
   if (!(error instanceof Error)) return fallback;
+  // A session that cannot play: the backend's reasons, in this window's language.
+  const refusal = refusalSummary(refusalReasons(error));
+  if (refusal) return refusal;
   if (
     /native (?:worker|render-source worker|output fan-out) (?:is )?already (?:attached|connected)/i.test(error.message)
   ) {
@@ -398,8 +402,15 @@ export interface UiBackend {
     generation: number | undefined,
     sources: import("@audiorouter/contracts").NativeMultiInputSourceBinding[],
   ): Promise<NativeMultiInputPrepareResult>;
-  /** Prepare every independent path of the saved session from the devices stored on its nodes. */
-  prepareNativePaths?(sessionId: string): Promise<import("@audiorouter/contracts").NativePathsPrepareResult>;
+  /**
+   * Prepare the session for Play from the devices stored on its nodes. The backend picks the worker (one rule,
+   * shared with REST and MCP). With a `candidate` (an unsaved edit) it prepares only a route the single-endpoint
+   * worker plays and answers `prepared: false` for any other shape.
+   */
+  prepareNativePaths?(
+    sessionId: string,
+    candidate?: Session,
+  ): Promise<import("@audiorouter/contracts").NativePathsPrepareResult>;
   rebindNativeEndpoint?(
     sessionId: string,
     captureEndpointId: string,
@@ -1159,8 +1170,11 @@ export function createLiveBackend(
         sources,
       });
     },
-    async prepareNativePaths(currentSessionId) {
-      return client.request("nativePaths.prepare", { sessionId: currentSessionId });
+    async prepareNativePaths(currentSessionId, candidate) {
+      return client.request("nativePaths.prepare", {
+        sessionId: currentSessionId,
+        ...(candidate ? { candidate } : {}),
+      });
     },
     async rebindNativeEndpoint(currentSessionId, captureEndpointId, renderEndpointId) {
       return client.request("nativeEndpoints.rebind", {

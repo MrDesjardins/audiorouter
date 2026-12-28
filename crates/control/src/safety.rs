@@ -10,7 +10,7 @@ use super::*;
 /// `runtime.recoveryFailed`. A user Start, Stop or Quit cancels it.
 #[cfg(windows)]
 pub(crate) struct SleepRouteRecovery {
-    session_id: EntityId,
+    pub(crate) session_id: EntityId,
     revision: u64,
     next_attempt: Option<Instant>,
     attempts: u8,
@@ -77,32 +77,45 @@ impl ControlPlane {
 
     pub(crate) fn cancel_sleep_route_recovery(&mut self, id: &EntityId) {
         #[cfg(windows)]
-        if self
-            .sleep_route_recovery
-            .as_ref()
-            .is_some_and(|pending| &pending.session_id == id)
-        {
-            self.sleep_route_recovery = None;
-        }
+        self.route_recoveries
+            .retain(|pending| &pending.session_id != id);
         self.os_suspended_native_sessions
             .retain(|pending| pending != id);
         self.os_suspended_sessions.retain(|pending| pending != id);
     }
 
-    /// Recover the exact saved multi-path route, outside the Windows window
-    /// procedure and audio callback. Never resume a recording or a new graph.
+    /// Recover the exact saved routes, outside the Windows window procedure
+    /// and audio callback, each by its session: a route on any worker kind
+    /// (multi-path, endpoint, cable) restarts through the same prepare and
+    /// start Play uses, so the worker rule applies again. Never resume a
+    /// recording, a preview or a new graph.
     #[cfg(windows)]
     pub(crate) fn service_sleep_route_recovery(&mut self, now: Instant) {
-        let Some(mut recovery) = self.sleep_route_recovery.take() else {
+        if self.route_recoveries.is_empty() {
             return;
-        };
+        }
+        let pending = std::mem::take(&mut self.route_recoveries);
+        let mut kept = Vec::new();
+        for recovery in pending {
+            kept.extend(self.service_one_route_recovery(recovery, now));
+        }
+        // A recovery armed while another was serviced keeps its place.
+        kept.append(&mut self.route_recoveries);
+        self.route_recoveries = kept;
+    }
+
+    /// One pass for one session's recovery; `Some` keeps it for a later pass.
+    #[cfg(windows)]
+    fn service_one_route_recovery(
+        &mut self,
+        mut recovery: SleepRouteRecovery,
+        now: Instant,
+    ) -> Option<SleepRouteRecovery> {
         let Some(next_attempt) = recovery.next_attempt else {
-            self.sleep_route_recovery = Some(recovery);
-            return;
+            return Some(recovery);
         };
         if now < next_attempt {
-            self.sleep_route_recovery = Some(recovery);
-            return;
+            return Some(recovery);
         }
         let id = recovery.session_id.clone();
         let id = &id;
@@ -136,7 +149,7 @@ impl ControlPlane {
                 "runtime.recoveryFailed",
                 Some(recovery.session_id),
             );
-            return;
+            return None;
         }
         let running = self
             .runtimes
@@ -148,11 +161,11 @@ impl ControlPlane {
             recovery.stop_first = false;
             if self.stop_session_audio(id).is_err() {
                 recovery.next_attempt = Some(Instant::now() + std::time::Duration::from_secs(1));
-                self.sleep_route_recovery = Some(recovery);
-                return;
+                return Some(recovery);
             }
         } else if running {
-            return;
+            // The user started the route meanwhile: it is theirs now.
+            return None;
         }
         let result = (|| {
             if self.native_multi_input_worker_session.as_ref() == Some(id) {
@@ -161,6 +174,8 @@ impl ControlPlane {
             if self.native_output_fanout_session.as_ref() == Some(id) {
                 self.detach_native_output_fanout()?;
             }
+            // The prepare below replaces this session's own stopped endpoint
+            // or cable worker, and chooses the worker by the one rule.
             self.dispatch_native_paths_prepare(Some(json!({ "sessionId": id })))?;
             self.session_start(id)?;
             Ok::<(), ControlError>(())
@@ -183,15 +198,14 @@ impl ControlPlane {
             ));
             if recovery.attempts < recovery.max_attempts {
                 recovery.next_attempt = Some(Instant::now() + std::time::Duration::from_secs(1));
-                self.sleep_route_recovery = Some(recovery);
-            } else {
-                self.events.append(
-                    recovery.revision,
-                    None,
-                    "runtime.recoveryFailed",
-                    Some(recovery.session_id),
-                );
+                return Some(recovery);
             }
+            self.events.append(
+                recovery.revision,
+                None,
+                "runtime.recoveryFailed",
+                Some(recovery.session_id),
+            );
         } else {
             self.events.append(
                 recovery.revision,
@@ -199,6 +213,22 @@ impl ControlPlane {
                 "runtime.recovered",
                 Some(recovery.session_id),
             );
+        }
+        None
+    }
+
+    /// A preview that stopped because its device changed or the PC slept is
+    /// not restarted (the saved route is older than what was playing). Say so
+    /// in the event log and in the status, in plain words.
+    pub(crate) fn announce_stopped_previews(&mut self, previews: &[EntityId]) {
+        for id in previews {
+            let revision = self.get_session(id).map_or(0, |session| session.revision);
+            self.last_audio_pump_error = Some(
+                "recovery cancelled: the route was an unsaved preview, so it was stopped and not restarted after its device changed; press Play to start it again"
+                    .into(),
+            );
+            self.events
+                .append(revision, None, "runtime.previewStopped", Some(id.clone()));
         }
     }
 
@@ -469,35 +499,46 @@ impl ControlPlane {
                 }
                 #[cfg(windows)]
                 let sleep_recovery = if transition == OsTransition::Sleep {
-                    if let Some(id) = self
-                        .native_multi_input_worker_session
-                        .as_ref()
-                        .filter(|id| {
-                            running_sessions.contains(id)
-                                && !self.session_is_recording(id)
-                                && !self.session_has_failed_plugin(id)
-                        })
-                    {
-                        let id = id.clone();
-                        Some(SleepRouteRecovery {
-                            revision: self.get_session(&id)?.revision,
-                            session_id: id,
+                    // Every playing route that is not a recording, a failed
+                    // plugin or an unsaved preview is restarted after resume,
+                    // whichever worker plays it.
+                    let mut recoveries = Vec::new();
+                    for id in running_sessions.iter().filter(|id| {
+                        self.native_worker_attached_to(id)
+                            && !self.session_is_recording(id)
+                            && !self.session_has_failed_plugin(id)
+                            && !self.session_is_unsaved_preview(id)
+                    }) {
+                        recoveries.push(SleepRouteRecovery {
+                            revision: self.get_session(id)?.revision,
+                            session_id: id.clone(),
                             next_attempt: None,
                             attempts: 0,
                             max_attempts: SLEEP_RECOVERY_ATTEMPTS,
                             stop_first: false,
-                        })
-                    } else {
-                        // A second suspend while waiting for the device must
-                        // pause, rather than discard, the earlier recovery.
-                        self.sleep_route_recovery.take().map(|mut pending| {
-                            pending.next_attempt = None;
-                            pending
-                        })
+                        });
                     }
+                    // A second suspend while waiting for the device must
+                    // pause, rather than discard, the earlier recoveries.
+                    for mut pending in std::mem::take(&mut self.route_recoveries) {
+                        if !recoveries
+                            .iter()
+                            .any(|recovery| recovery.session_id == pending.session_id)
+                        {
+                            pending.next_attempt = None;
+                            recoveries.push(pending);
+                        }
+                    }
+                    recoveries
                 } else {
-                    None
+                    Vec::new()
                 };
+                // A preview is not saved, so it is stopped and not brought back.
+                let previews = running_sessions
+                    .iter()
+                    .filter(|id| self.session_is_unsaved_preview(id))
+                    .cloned()
+                    .collect::<Vec<_>>();
                 let previous_sessions = self.os_suspended_sessions.clone();
                 let previous_native = self.os_suspended_native_sessions.clone();
                 let mut resumable = decision
@@ -528,8 +569,9 @@ impl ControlPlane {
                 };
                 #[cfg(windows)]
                 {
-                    self.sleep_route_recovery = sleep_recovery;
+                    self.route_recoveries = sleep_recovery;
                 }
+                self.announce_stopped_previews(&previews);
                 self.os_suspended_sessions = resumable;
                 if let Some(error) = stop_error {
                     return Err(error);
@@ -544,7 +586,7 @@ impl ControlPlane {
             }
             OsTransition::Resume => {
                 #[cfg(windows)]
-                if let Some(recovery) = self.sleep_route_recovery.as_mut() {
+                for recovery in &mut self.route_recoveries {
                     if recovery.next_attempt.is_none() {
                         recovery.next_attempt = Some(Instant::now());
                     }
@@ -610,7 +652,7 @@ impl ControlPlane {
         let deadline = self.recorder_shutdown_deadline();
         #[cfg(windows)]
         {
-            self.sleep_route_recovery = None;
+            self.route_recoveries.clear();
         }
 
         let session_ids = self
@@ -720,26 +762,13 @@ impl ControlPlane {
             storage.save_privacy_mute(muted).map_err(storage_error)?;
         }
         self.privacy_muted = muted;
-        if let Some(worker) = self.native_endpoint_worker.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
-        if let Some(worker) = self.native_endpoint_worker_secondary.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
+        // Every worker keeps the user's mute apart from what the saved graph
+        // silences; the status reports only the user's part.
         #[cfg(windows)]
         if let Some(worker) = self.native_multi_input_worker.as_ref() {
             worker.set_privacy_muted(muted);
         }
-        #[cfg(windows)]
-        if let Some(worker) = self.native_render_source_worker.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
-        #[cfg(windows)]
-        if let Some(worker) = self.native_duplex_worker.as_ref() {
-            worker.set_privacy_muted(muted);
-        }
-        #[cfg(windows)]
-        self.set_cable_route_privacy_muted(muted);
+        self.apply_single_worker_mutes(false);
         self.events.append(
             0,
             None,

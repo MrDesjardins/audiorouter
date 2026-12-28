@@ -85,8 +85,10 @@ fn live_switch_crossfade_and_mid_fade_reversal_preserve_the_running_position() {
                     compile_mixer_fanout_session(&switch_session(selected, fade), generation)
                         .unwrap()
                 };
+                let first = compile(initial);
+                let channels = first.mixer_channels();
                 let mut running =
-                    RealtimeMixerFanout::new(compile(initial), 4, &[1, 1], 1, QUANTUM).unwrap();
+                    RealtimeMixerFanout::new(first, 4, &[1, 1], channels, QUANTUM).unwrap();
                 running.replace_graph(compile(selected)).unwrap();
                 let length = frames(rate, 4);
                 let a = tone(rate, 997.0, 0.2, 4);
@@ -2198,7 +2200,7 @@ fn mixer_and_input_switch_transform_independent_source_signals() {
         ];
         let compiled = compile_mixer_fanout_session(&fixture, RuntimeGeneration::new(1)).unwrap();
         let mut output = vec![0.0; a.len()];
-        let mut scratch = AudioBlock::new(1, QUANTUM).unwrap();
+        let mut scratch = AudioBlock::new(compiled.mixer_channels(), QUANTUM).unwrap();
         let mut destination = AudioBlock::new(1, QUANTUM).unwrap();
         for ((a, b), out) in a
             .chunks(QUANTUM)

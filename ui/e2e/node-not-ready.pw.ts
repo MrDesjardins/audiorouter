@@ -1,4 +1,4 @@
-import { openDeviceTroubleshooting, setColorTheme, stereoDemoSession } from "./workbench";
+import { setColorTheme, stereoDemoSession } from "./workbench";
 import { expect, test } from "./browser-test";
 
 // A refused Play names its node (owner report, 2026-10-24: "audio source
@@ -17,18 +17,34 @@ const refusal = {
   },
 };
 
+// The default route cards are connected, so Play needs a device on each.
+const edge = (id: string, sourceNode: string, destinationNode: string) => ({
+  id,
+  sourceNode,
+  sourcePort: "out",
+  destinationNode,
+  destinationPort: "in",
+  enabled: true,
+  matrix: [1, 0, 0, 1],
+});
+const connectedSession = {
+  ...stereoDemoSession,
+  edges: [edge("mic-voice", "mic", "voice"), edge("voice-headphones", "voice", "headphones")],
+};
+
 test("a refused Play marks the node it names, until Play works", async ({ page }, testInfo) => {
   await page.addInitScript(
     ({ session, startError }) => {
       Object.assign(window, { __routeFixtureSession: session, __routeFixtureStartError: startError });
     },
-    { session: stereoDemoSession, startError: refusal },
+    { session: connectedSession, startError: refusal },
   );
   await page.goto("/route-harness.html");
-  await openDeviceTroubleshooting(page);
-  const sidebar = page.locator(".right-workbench");
-  await sidebar.getByLabel("Native capture endpoint").selectOption("capture-preview");
-  await sidebar.getByLabel("Native render endpoint").selectOption("render-preview");
+  // Choose the devices on the cards, as a user does.
+  await page.getByTestId("rf__node-mic").click();
+  await page.getByLabel("Input device endpoint").selectOption("capture-preview");
+  await page.getByTestId("rf__node-headphones").click();
+  await page.getByLabel("Output device endpoint").selectOption("render-preview");
   const card = page.getByTestId("rf__node-voice");
   const before = (await card.boundingBox())!;
 

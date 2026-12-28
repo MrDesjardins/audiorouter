@@ -360,6 +360,7 @@ implicitly authorized work.
 
 ## Active plan index
 
+- [Audio configuration review](2026-12-26-configuration-review.md#integration-checkpoint-2026-12-27)
 - [MCP discovery and guided setup](mcp-discovery-integration-2026-12-06.md)
 - [Local MCP completion record](../archived/2026-12-05-local-mcp-completion.md)
   — local verification complete; remote stays deferred and conditional on no cost.

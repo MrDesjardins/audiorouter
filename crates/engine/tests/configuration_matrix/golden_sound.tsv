@@ -1,0 +1,982 @@
+PhysicalInput / alone / on	A=56de47729239b0fb|o.0=0.1643,o.1=0.0998	B=56de47729239b0fb|o.0=0.1643,o.1=0.0998
+PhysicalInput / fan-out / off	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+PhysicalInput / through a tool / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+PhysicalInput / Mixer, second input / on	A=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726	B=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726
+PhysicalInput / Mixer with a second of its kind / off	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+PhysicalInput / tool, then Mixer / bypassed	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+PhysicalInput / connected Mixers, first / on	A=25f1fce369a47bc1|o.0=0.2772,o.1=0.2497	B=25f1fce369a47bc1|o.0=0.2772,o.1=0.2497
+PhysicalInput / connected Mixers, second / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+PhysicalInput / connected Mixers, fan-out / bypassed	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+ApplicationCapture / fan-out / on	A=e29eec848175d895|o.0=0.1643,o.1=0.0998,q.0=0.1643,q.1=0.0998	B=e29eec848175d895|o.0=0.1643,o.1=0.0998,q.0=0.1643,q.1=0.0998
+ApplicationCapture / through a tool / off	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+ApplicationCapture / Mixer with a microphone / bypassed	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+ApplicationCapture / Mixer with a second of its kind / on	A=5315323b38dd7918|o.0=0.2656,o.1=0.1719	B=5315323b38dd7918|o.0=0.2656,o.1=0.1719
+ApplicationCapture / tool, then Mixer / off	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+ApplicationCapture / Mixer, fan-out / bypassed	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+ApplicationCapture / connected Mixers, second / on	A=d410e25318583e24|o.0=0.2752,o.1=0.2523	B=d410e25318583e24|o.0=0.2752,o.1=0.2523
+ApplicationCapture / connected Mixers, fan-out / off	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+EndpointLoopback / alone / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+EndpointLoopback / through a tool / on	A=56de47729239b0fb|o.0=0.1643,o.1=0.0998	B=56de47729239b0fb|o.0=0.1643,o.1=0.0998
+EndpointLoopback / Mixer with a microphone / off	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+EndpointLoopback / Mixer, second input / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+EndpointLoopback / tool, then Mixer / on	A=5315323b38dd7918|o.0=0.2656,o.1=0.1719	B=5315323b38dd7918|o.0=0.2656,o.1=0.1719
+EndpointLoopback / Mixer, fan-out / off	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+EndpointLoopback / connected Mixers, first / bypassed	A=851d9d1f702026bb|o.0=0.2167,o.1=0.2264	B=851d9d1f702026bb|o.0=0.2167,o.1=0.2264
+EndpointLoopback / connected Mixers, fan-out / on	A=136c6ede79cb1c11|o.0=0.2656,o.1=0.1719,q.0=0.2656,q.1=0.1719	B=136c6ede79cb1c11|o.0=0.2656,o.1=0.1719,q.0=0.2656,q.1=0.1719
+PhysicalOutput / alone / off	A=cbf29ce484222325|	B=cbf29ce484222325|
+PhysicalOutput / beside an output / bypassed	A=refuses	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,x.0=0.0000,x.1=0.0000
+PhysicalOutput / after a tool / on	A=80547d2c595a4a36|x.0=0.1641,x.1=0.0985	B=80547d2c595a4a36|x.0=0.1641,x.1=0.0985
+PhysicalOutput / after a Mixer / off	A=cbf29ce484222325|	B=cbf29ce484222325|
+PhysicalOutput / after a Mixer, beside an output / bypassed	A=refuses	B=c967fe400ca412dc|o.0=0.2613,o.1=0.1696,x.0=0.0000,x.1=0.0000
+VirtualRenderSource / alone / on	A=56de47729239b0fb|o.0=0.1643,o.1=0.0998	B=56de47729239b0fb|o.0=0.1643,o.1=0.0998
+VirtualRenderSource / fan-out / off	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+VirtualRenderSource / through a tool / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+VirtualRenderSource / Mixer, second input / on	A=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726	B=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726
+VirtualRenderSource / Mixer with a second of its kind / off	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+VirtualRenderSource / tool, then Mixer / bypassed	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+VirtualRenderSource / connected Mixers, first / on	A=25f1fce369a47bc1|o.0=0.2772,o.1=0.2497	B=25f1fce369a47bc1|o.0=0.2772,o.1=0.2497
+VirtualRenderSource / connected Mixers, second / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+VirtualRenderSource / connected Mixers, fan-out / bypassed	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+VirtualCaptureSink / beside an output / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985
+VirtualCaptureSink / two of its kind / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+VirtualCaptureSink / after a tool / bypassed	A=refuses	B=68c00ea49d512325|x.0=0.0000,x.1=0.0000
+VirtualCaptureSink / after a Mixer, beside an output / on	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,x.0=0.2613,x.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,x.0=0.2613,x.1=0.1696
+VirtualCaptureSink / after connected Mixers / off	A=cbf29ce484222325|	B=cbf29ce484222325|
+TestSignal / alone / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+TestSignal / through a tool / on	A=bc75f1a5e66aca25|o.0=0.1776,o.1=0.1776	B=bc75f1a5e66aca25|o.0=0.1776,o.1=0.1776
+TestSignal / Mixer with a microphone / off	A=4bb9675cabbed01e|o.0=0.0982,o.1=0.2054	B=4bb9675cabbed01e|o.0=0.0982,o.1=0.2054
+TestSignal / Mixer, second input / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TestSignal / tool, then Mixer / on	A=bb4e4add65439989|o.0=0.2060,o.1=0.2729	B=bb4e4add65439989|o.0=0.2060,o.1=0.2729
+TestSignal / Mixer, fan-out / off	A=df1f25d1757bab41|o.0=0.0982,o.1=0.2054,q.0=0.0982,q.1=0.2054	B=df1f25d1757bab41|o.0=0.0982,o.1=0.2054,q.0=0.0982,q.1=0.2054
+TestSignal / connected Mixers, first / bypassed	A=aa4931ccfd4e951c|o.0=0.1694,o.1=0.2176	B=aa4931ccfd4e951c|o.0=0.1694,o.1=0.2176
+TestSignal / connected Mixers, fan-out / on	A=4e588bc8041cdc75|o.0=0.2060,o.1=0.2729,q.0=0.2060,q.1=0.2729	B=4e588bc8041cdc75|o.0=0.2060,o.1=0.2729,q.0=0.2060,q.1=0.2729
+Mixer / two inputs / off	A=refuses	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Mixer / one input / bypassed	A=refuses	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Mixer / fan-out / on	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Mixer / first of two connected / off	A=67e8beaa79d3aabc|o.0=0.2050,o.1=0.1385	B=67e8beaa79d3aabc|o.0=0.2050,o.1=0.1385
+Mixer / second of two connected / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Gain / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gain / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gain / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gain / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gain / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gain / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gain / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Gain / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Mute / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Mute / two of its kind in a row / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Mute / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Mute / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Mute / between two Mixers / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Mute / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Mute / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Meter / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Meter / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Meter / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Meter / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Meter / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Meter / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Meter / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Meter / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+ParametricEq / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+ParametricEq / two of its kind in a row / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+ParametricEq / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+ParametricEq / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+ParametricEq / between two Mixers / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+ParametricEq / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+ParametricEq / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Compressor / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Compressor / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Compressor / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Compressor / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Compressor / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Compressor / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Compressor / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Compressor / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Gate / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gate / two of its kind in a row / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gate / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gate / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gate / between two Mixers / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gate / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Gate / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Limiter / only tool / on	A=6fba32b44a366631|o.0=0.1573,o.1=0.0945	B=6fba32b44a366631|o.0=0.1573,o.1=0.0945
+Limiter / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Limiter / two of its kind in a row / bypassed	A=6fba32b44a366631|o.0=0.1573,o.1=0.0945	B=6fba32b44a366631|o.0=0.1573,o.1=0.0945
+Limiter / after a Mixer / on	A=7b7f99c4e4a55610|o.0=0.2502,o.1=0.1618	B=7b7f99c4e4a55610|o.0=0.2502,o.1=0.1618
+Limiter / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Limiter / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Limiter / fan-out after it / on	A=06efd0d442fb4685|o.0=0.1573,o.1=0.0945,q.0=0.1573,q.1=0.0945	B=06efd0d442fb4685|o.0=0.1573,o.1=0.0945,q.0=0.1573,q.1=0.0945
+Limiter / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Delay / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Delay / two of its kind in a row / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Delay / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Delay / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Delay / between two Mixers / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Delay / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Delay / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+GraphicEq / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+GraphicEq / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+GraphicEq / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+GraphicEq / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+GraphicEq / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+GraphicEq / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+GraphicEq / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+GraphicEq / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Pitch / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Pitch / two of its kind in a row / on	A=577da6ad8b33f8b4|o.0=0.1051,o.1=0.0625	B=577da6ad8b33f8b4|o.0=0.1051,o.1=0.0625
+Pitch / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Pitch / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Pitch / between two Mixers / on	A=ac06f58429abd3ab|o.0=0.2440,o.1=0.1620	B=ac06f58429abd3ab|o.0=0.2440,o.1=0.1620
+Pitch / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Pitch / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Recorder / end of a route / on	A=80547d2c595a4a36|x.0=0.1641,x.1=0.0985	B=80547d2c595a4a36|x.0=0.1641,x.1=0.0985
+Recorder / pass-through / off	A=refuses	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Recorder / beside an output / bypassed	A=refuses	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,x.0=0.0000,x.1=0.0000
+Recorder / after a Mixer, pass-through / on	A=refuses	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,x.0=0.2613,x.1=0.1696
+Recorder / after a Mixer, end / off	A=cbf29ce484222325|	B=cbf29ce484222325|
+Recorder / before a Mixer / bypassed	A=refuses	B=c967fe400ca412dc|o.0=0.2613,o.1=0.1696,x.0=0.0000,x.1=0.0000
+Plugin / only tool / on	A=7749d95c82445b1b|o.0=0.0820,o.1=0.0493	B=7749d95c82445b1b|o.0=0.0820,o.1=0.0493
+Plugin / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Plugin / two of its kind in a row / bypassed	A=7749d95c82445b1b|o.0=0.0820,o.1=0.0493	B=7749d95c82445b1b|o.0=0.0820,o.1=0.0493
+Plugin / after a Mixer / on	A=3ed310e7cf898ebf|o.0=0.1306,o.1=0.0848	B=3ed310e7cf898ebf|o.0=0.1306,o.1=0.0848
+Plugin / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Plugin / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Plugin / fan-out after it / on	A=3189c0d216f23081|o.0=0.0820,o.1=0.0493,q.0=0.0820,q.1=0.0493	B=3189c0d216f23081|o.0=0.0820,o.1=0.0493,q.0=0.0820,q.1=0.0493
+Plugin / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+AudioFile / alone / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+AudioFile / through a tool / on	A=71561c5b060fdb25|o.0=0.0114,o.1=0.0068	B=71561c5b060fdb25|o.0=0.0114,o.1=0.0068
+AudioFile / Mixer with a microphone / off	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+AudioFile / Mixer, second input / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+AudioFile / tool, then Mixer / on	A=b77e656916b54f27|o.0=0.2047,o.1=0.1396	B=b77e656916b54f27|o.0=0.2047,o.1=0.1396
+AudioFile / Mixer, fan-out / off	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+AudioFile / connected Mixers, first / bypassed	A=851d9d1f702026bb|o.0=0.2167,o.1=0.2264	B=851d9d1f702026bb|o.0=0.2167,o.1=0.2264
+AudioFile / connected Mixers, fan-out / on	A=763e7cbc1eabb64d|o.0=0.2047,o.1=0.1396,q.0=0.2047,q.1=0.1396	B=763e7cbc1eabb64d|o.0=0.2047,o.1=0.1396,q.0=0.2047,q.1=0.1396
+Volume / only tool / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Volume / middle of a chain / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Volume / before a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Volume / after a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Volume / on one of two inputs / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Volume / before connected Mixers / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Volume / fan-out after it / off	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Volume / fan-out after it and a Mixer / bypassed	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+BassTreble / middle of a chain / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+BassTreble / two of its kind in a row / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+BassTreble / before a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+BassTreble / on one of two inputs / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+BassTreble / between two Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+BassTreble / before connected Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+BassTreble / fan-out after it and a Mixer / on	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Dehum / only tool / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Dehum / middle of a chain / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Dehum / before a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Dehum / after a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Dehum / on one of two inputs / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Dehum / before connected Mixers / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Dehum / fan-out after it / off	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Dehum / fan-out after it and a Mixer / bypassed	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+Declick / middle of a chain / on	A=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973	B=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973
+Declick / two of its kind in a row / off	A=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973	B=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973
+Declick / before a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Declick / on one of two inputs / on	A=29b7a479a6c1e6c2|o.0=0.2609,o.1=0.1701	B=29b7a479a6c1e6c2|o.0=0.2609,o.1=0.1701
+Declick / between two Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Declick / before connected Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Declick / fan-out after it and a Mixer / on	A=3eac970c8b001055|o.0=0.2585,o.1=0.1674,q.0=0.2585,q.1=0.1674	B=3eac970c8b001055|o.0=0.2585,o.1=0.1674,q.0=0.2585,q.1=0.1674
+InputSwitch / two inputs / off	A=refuses	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+InputSwitch / one input on both sides / bypassed	A=refuses	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+InputSwitch / other side only / on	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+InputSwitch / with a tool on each side / off	A=refuses	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+InputSwitch / then a Mixer / bypassed	A=69096a14b3922489|o.0=0.1781,o.1=0.2045	B=69096a14b3922489|o.0=0.1781,o.1=0.2045
+InputSwitch / fan-out / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+OutputSwitch / two outputs / off	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,q.0=0.0000,q.1=0.0000
+OutputSwitch / one side only / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+OutputSwitch / a tool on a side / on	A=18513196387c4a36|o.0=0.1641,o.1=0.0985,q.0=0.0000,q.1=0.0000	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,q.0=0.0000,q.1=0.0000
+OutputSwitch / after a Mixer / off	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=c967fe400ca412dc|o.0=0.2613,o.1=0.1696,q.0=0.0000,q.1=0.0000
+OutputSwitch / a side into a Mixer / bypassed	A=refuses	B=c967fe400ca412dc|o.0=0.2613,o.1=0.1696,q.0=0.0000,q.1=0.0000
+Denoise / only tool / on	A=cdb1399b66287fce|o.0=0.1327,o.1=0.0800	B=cdb1399b66287fce|o.0=0.1327,o.1=0.0800
+Denoise / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Denoise / two of its kind in a row / bypassed	A=cdb1399b66287fce|o.0=0.1327,o.1=0.0800	B=cdb1399b66287fce|o.0=0.1327,o.1=0.0800
+Denoise / after a Mixer / on	A=1e0ada5a76bd8bcc|o.0=0.2143,o.1=0.1366	B=1e0ada5a76bd8bcc|o.0=0.2143,o.1=0.1366
+Denoise / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Denoise / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Denoise / fan-out after it / on	A=ba5963613e3b3929|o.0=0.1327,o.1=0.0800,q.0=0.1327,q.1=0.0800	B=ba5963613e3b3929|o.0=0.1327,o.1=0.0800,q.0=0.1327,q.1=0.0800
+Denoise / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+SpeechDenoise / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+SpeechDenoise / two of its kind in a row / on	A=949f414be1a1c8b4|o.0=0.0007,o.1=0.0004	B=949f414be1a1c8b4|o.0=0.0007,o.1=0.0004
+SpeechDenoise / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+SpeechDenoise / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+SpeechDenoise / between two Mixers / on	A=d6e42c2d9d61cf5d|o.0=0.2052,o.1=0.1383	B=d6e42c2d9d61cf5d|o.0=0.2052,o.1=0.1383
+SpeechDenoise / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+SpeechDenoise / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+FirFilter / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FirFilter / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FirFilter / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FirFilter / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+FirFilter / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+FirFilter / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+FirFilter / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+FirFilter / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+SpectralGate / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+SpectralGate / two of its kind in a row / on	A=fcf24d2491d736c5|o.0=0.0939,o.1=0.0560	B=fcf24d2491d736c5|o.0=0.0939,o.1=0.0560
+SpectralGate / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+SpectralGate / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+SpectralGate / between two Mixers / on	A=5fb40f3c034500bb|o.0=0.2450,o.1=0.1559	B=5fb40f3c034500bb|o.0=0.2450,o.1=0.1559
+SpectralGate / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+SpectralGate / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+TimeShift / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TimeShift / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TimeShift / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TimeShift / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+TimeShift / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+TimeShift / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+TimeShift / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+TimeShift / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+NetworkSend / alone / bypassed	A=refuses	B=68c00ea49d512325|x.0=0.0000,x.1=0.0000
+NetworkSend / two of its kind / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985
+NetworkSend / after a tool / off	A=cbf29ce484222325|	B=cbf29ce484222325|
+NetworkSend / after a Mixer / bypassed	A=refuses	B=68c00ea49d512325|x.0=0.0000,x.1=0.0000
+NetworkSend / after connected Mixers / on	A=fec6a41d3f1012dc|x.0=0.2613,x.1=0.1696	B=fec6a41d3f1012dc|x.0=0.2613,x.1=0.1696
+NetworkReceive / alone / off	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+NetworkReceive / fan-out / bypassed	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+NetworkReceive / Mixer with a microphone / on	A=5315323b38dd7918|o.0=0.2656,o.1=0.1719	B=5315323b38dd7918|o.0=0.2656,o.1=0.1719
+NetworkReceive / Mixer, second input / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+NetworkReceive / Mixer with a second of its kind / bypassed	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+NetworkReceive / Mixer, fan-out / on	A=136c6ede79cb1c11|o.0=0.2656,o.1=0.1719,q.0=0.2656,q.1=0.1719	B=136c6ede79cb1c11|o.0=0.2656,o.1=0.1719,q.0=0.2656,q.1=0.1719
+NetworkReceive / connected Mixers, first / off	A=851d9d1f702026bb|o.0=0.2167,o.1=0.2264	B=851d9d1f702026bb|o.0=0.2167,o.1=0.2264
+NetworkReceive / connected Mixers, second / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Duck / only tool / on	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Duck / middle of a chain / off	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Duck / two of its kind in a row / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Duck / after a Mixer / on	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Duck / on one of two inputs / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Duck / between two Mixers / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Duck / fan-out after it / on	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Duck / fan-out after it and a Mixer / off	A=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696	B=6fd4900234be6dd9|o.0=0.2613,o.1=0.1696,q.0=0.2613,q.1=0.1696
+FunVoiceChanger / only tool / bypassed	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FunVoiceChanger / two of its kind in a row / on	A=ed5ea699c3d72939|o.0=0.0539,o.1=0.0539	B=ed5ea699c3d72939|o.0=0.0539,o.1=0.0539
+FunVoiceChanger / before a Mixer / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+FunVoiceChanger / after a Mixer / bypassed	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+FunVoiceChanger / between two Mixers / on	A=1dbabddc53dacaed|o.0=0.2196,o.1=0.1566	B=1dbabddc53dacaed|o.0=0.2196,o.1=0.1566
+FunVoiceChanger / before connected Mixers / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+FunVoiceChanger / fan-out after it / bypassed	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Soundboard / alone / on	A=71561c5b060fdb25|o.0=0.0114,o.1=0.0068	B=71561c5b060fdb25|o.0=0.0114,o.1=0.0068
+Soundboard / fan-out / off	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+Soundboard / through a tool / bypassed	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Soundboard / Mixer, second input / on	A=1385f221d7538d81|o.0=0.1642,o.1=0.0991	B=1385f221d7538d81|o.0=0.1642,o.1=0.0991
+Soundboard / Mixer with a second of its kind / off	A=094f4157099c9325|o.0=0.0142,o.1=0.0097	B=094f4157099c9325|o.0=0.0142,o.1=0.0097
+Soundboard / tool, then Mixer / bypassed	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+Soundboard / connected Mixers, first / on	A=e2b9b9cda487b8ee|o.0=0.2166,o.1=0.2265	B=e2b9b9cda487b8ee|o.0=0.2166,o.1=0.2265
+Soundboard / connected Mixers, second / off	A=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696	B=fec6a41d3f1012dc|o.0=0.2613,o.1=0.1696
+Soundboard / connected Mixers, fan-out / bypassed	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+Instrument / fan-out / on	A=3b157cc4affd9325|o.0=0.0114,o.1=0.0068,q.0=0.0114,q.1=0.0068	B=3b157cc4affd9325|o.0=0.0114,o.1=0.0068,q.0=0.0114,q.1=0.0068
+Instrument / through a tool / off	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Instrument / Mixer with a microphone / bypassed	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+Instrument / Mixer with a second of its kind / on	A=48a837b1afdc1b25|o.0=0.0257,o.1=0.0165	B=48a837b1afdc1b25|o.0=0.0257,o.1=0.0165
+Instrument / tool, then Mixer / off	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+Instrument / Mixer, fan-out / bypassed	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+Instrument / connected Mixers, second / on	A=bf4279c278a55dce|o.0=0.2611,o.1=0.1700	B=bf4279c278a55dce|o.0=0.2611,o.1=0.1700
+Instrument / connected Mixers, fan-out / off	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+Duck keyed by g	A=77f846a7f8e7ff6c|og.0=0.0581,og.1=0.0394,ok.0=0.1630,ok.1=0.0974,ox.0=0.0731,ox.1=0.1825	B=77f846a7f8e7ff6c|og.0=0.0581,og.1=0.0394,ok.0=0.1630,ok.1=0.0974,ox.0=0.0731,ox.1=0.1825
+plugin without a key	A=4985533cda540ea6|o.0=0.0818,o.1=0.0491	B=4985533cda540ea6|o.0=0.0818,o.1=0.0491
+tools before a Mixer (MAX_MIXER_INPUT_CHAIN_NODES) at 16	A=3805ddb9003cbba4|o.0=0.2595,o.1=0.1700	B=3805ddb9003cbba4|o.0=0.2595,o.1=0.1700
+1ch, mono plugin in a stereo chain, 1ch	A=0653c0511d085f80|o.0=0.0818	B=0653c0511d085f80|o.0=0.0818
+1ch, mono plugin in a stereo chain, 2ch	A=2fb799b6d3d323e5|o.0=0.0818,o.1=0.0818	B=2fb799b6d3d323e5|o.0=0.0818,o.1=0.0818
+2ch, mono plugin in a stereo chain, 1ch	A=198201e3bfb00d2e|o.0=0.0479	B=198201e3bfb00d2e|o.0=0.0479
+2ch, mono plugin in a stereo chain, 2ch	A=62baebc9639602d5|o.0=0.0479,o.1=0.0479	B=62baebc9639602d5|o.0=0.0479,o.1=0.0479
+identity: tool to output	A=fcf69dd0a3b05d1e|o.0=0.1636,o.1=0.0983	B=fcf69dd0a3b05d1e|o.0=0.1636,o.1=0.0983
+identity: between connected Mixers	A=3805ddb9003cbba4|o.0=0.2595,o.1=0.1700	B=3805ddb9003cbba4|o.0=0.2595,o.1=0.1700
+swap: input to Mixer	A=f1bf2c5b1b9ecd8a|o.0=0.2262,o.1=0.2144	B=f1bf2c5b1b9ecd8a|o.0=0.2262,o.1=0.2144
+left to both: input to output	A=bb2d777a184d9cd5|o.0=0.1636,o.1=0.1636	B=bb2d777a184d9cd5|o.0=0.1636,o.1=0.1636
+left to both: Mixer to output	A=39a565e504697acd|o.0=0.2595,o.1=0.2595	B=39a565e504697acd|o.0=0.2595,o.1=0.2595
+right to both: input to tool	A=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983	B=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983
+right to both: one of two outputs	A=6e8f3a53a165625e|o.0=0.0983,o.1=0.0983,q.0=0.1636,q.1=0.0983	B=6e8f3a53a165625e|o.0=0.0983,o.1=0.0983,q.0=0.1636,q.1=0.0983
+mix to both: tool to output	A=8c5677335755228d|o.0=0.0957,o.1=0.0957	B=8c5677335755228d|o.0=0.0957,o.1=0.0957
+mix to both: between connected Mixers	A=58229bed72f971d6|o.0=0.2241,o.1=0.1685	B=58229bed72f971d6|o.0=0.2241,o.1=0.1685
+inverted: input to Mixer	A=f0c5dea104634994|o.0=0.2647,o.1=0.1710	B=f0c5dea104634994|o.0=0.2647,o.1=0.1710
+silent: input to output	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+silent: Mixer to output	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+double: input to tool	A=aef0b2d0e9a80a15|o.0=0.3272,o.1=0.1966	B=aef0b2d0e9a80a15|o.0=0.3272,o.1=0.1966
+double: one of two outputs	A=5e9dc7f790a2c54e|o.0=0.3272,o.1=0.1966,q.0=0.1636,q.1=0.0983	B=5e9dc7f790a2c54e|o.0=0.3272,o.1=0.1966,q.0=0.1636,q.1=0.0983
+uneven: tool to output	A=58a8dca432ff30d5|o.0=0.0846,o.1=0.0987	B=58a8dca432ff30d5|o.0=0.0846,o.1=0.0987
+uneven: between connected Mixers	A=e66bf2a57e08719e|o.0=0.2201,o.1=0.1703	B=e66bf2a57e08719e|o.0=0.2201,o.1=0.1703
+average: 2 to 1	A=032fdff48af4b812|o.0=0.0957	B=032fdff48af4b812|o.0=0.0957
+custom matrices around a mono plugin	A=3094253adc857e26|o.0=0.0533,o.1=0.0059	B=3094253adc857e26|o.0=0.0533,o.1=0.0059
+channelMode stereo, bypassed in a Mixer	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+channelMode mono, swapped matrix	A=8c5677335755228d|o.0=0.0957,o.1=0.0957	B=8c5677335755228d|o.0=0.0957,o.1=0.0957
+channelMode mono, in connected Mixers	A=58229bed72f971d6|o.0=0.2241,o.1=0.1685	B=58229bed72f971d6|o.0=0.2241,o.1=0.1685
+channelMode left, bypassed in a Mixer	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+channelMode right, swapped matrix	A=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983	B=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983
+channelMode right, in connected Mixers	A=3775911fe48b195d|o.0=0.2262,o.1=0.1700	B=3775911fe48b195d|o.0=0.2262,o.1=0.1700
+a chain broken in the middle	A=refuses	B=refuses: UnsupportedPath("path 1 (starting at \"s\")")
+both Mixer inputs disabled	A=refuses	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+streamer / gate bypassed	A=db560cb3503b9881|cable.0=0.2712,cable.1=0.2474,phones.0=0.2712,phones.1=0.2474,rec.0=0.2712,rec.1=0.2474	B=db560cb3503b9881|cable.0=0.2712,cable.1=0.2474,phones.0=0.2712,phones.1=0.2474,rec.0=0.2712,rec.1=0.2474
+streamer / lim bypassed	A=bbd7e7e6ce4de630|cable.0=0.2781,cable.1=0.2471,phones.0=0.2781,phones.1=0.2471,rec.0=0.2781,rec.1=0.2471	B=bbd7e7e6ce4de630|cable.0=0.2781,cable.1=0.2471,phones.0=0.2781,phones.1=0.2471,rec.0=0.2781,rec.1=0.2471
+streamer / eq off	A=db560cb3503b9881|cable.0=0.2712,cable.1=0.2474,phones.0=0.2712,phones.1=0.2474,rec.0=0.2712,rec.1=0.2474	B=db560cb3503b9881|cable.0=0.2712,cable.1=0.2474,phones.0=0.2712,phones.1=0.2474,rec.0=0.2712,rec.1=0.2474
+streamer / rec off	A=bfd9d0240869e2dd|cable.0=0.2712,cable.1=0.2474,phones.0=0.2712,phones.1=0.2474	B=bfd9d0240869e2dd|cable.0=0.2712,cable.1=0.2474,phones.0=0.2712,phones.1=0.2474
+streamer with a Duck and an Output Switch / gate bypassed	A=70c2f8c4fcdd147d|cable.0=0.2230,cable.1=0.2246,phones.0=0.2230,phones.1=0.2246,speakers.0=0.0000,speakers.1=0.0000	B=817317c31e59b455|cable.0=0.2201,cable.1=0.2233,phones.0=0.2201,phones.1=0.2233,speakers.0=0.0000,speakers.1=0.0000
+streamer with a Duck and an Output Switch / lim bypassed	A=58940d1ff9214a35|cable.0=0.2297,cable.1=0.2244,phones.0=0.2297,phones.1=0.2244,speakers.0=0.0000,speakers.1=0.0000	B=590e106a9e233be9|cable.0=0.2268,cable.1=0.2232,phones.0=0.2268,phones.1=0.2232,speakers.0=0.0000,speakers.1=0.0000
+streamer with a Duck and an Output Switch / discord off	A=3a9bea057dcfb731|cable.0=0.2606,cable.1=0.1699,phones.0=0.2606,phones.1=0.1699,speakers.0=0.0000,speakers.1=0.0000	B=3a9bea057dcfb731|cable.0=0.2606,cable.1=0.1699,phones.0=0.2606,phones.1=0.1699,speakers.0=0.0000,speakers.1=0.0000
+streamer with a Duck and an Output Switch / speakers off	A=15e195f4ada6147d|cable.0=0.2230,cable.1=0.2246,phones.0=0.2230,phones.1=0.2246	B=167486f3ad9ab455|cable.0=0.2201,cable.1=0.2233,phones.0=0.2201,phones.1=0.2233
+two microphones, connected Mixers / micB off	A=949604847fa0f5b1|cable.0=0.2145,cable.1=0.3024,phones.0=0.2145,phones.1=0.3024	B=949604847fa0f5b1|cable.0=0.2145,cable.1=0.3024,phones.0=0.2145,phones.1=0.3024
+two microphones, connected Mixers / comp off	A=949604847fa0f5b1|cable.0=0.2145,cable.1=0.3024,phones.0=0.2145,phones.1=0.3024	B=949604847fa0f5b1|cable.0=0.2145,cable.1=0.3024,phones.0=0.2145,phones.1=0.3024
+two microphones, connected Mixers / game off	A=d3fd3b8ebdfb34d5|cable.0=0.1803,cable.1=0.2087,phones.0=0.1803,phones.1=0.2087	B=d3fd3b8ebdfb34d5|cable.0=0.1803,cable.1=0.2087,phones.0=0.1803,phones.1=0.2087
+two microphones, connected Mixers / phones off	A=d937ab5e109301af|cable.0=0.2145,cable.1=0.3024	B=d937ab5e109301af|cable.0=0.2145,cable.1=0.3024
+recorders on both mixes / gate off	A=0d712d6072b1ff4f|cable.0=0.2781,cable.1=0.2471,phones.0=0.2781,phones.1=0.2471,recAll.0=0.2781,recAll.1=0.2471	B=0d712d6072b1ff4f|cable.0=0.2781,cable.1=0.2471,phones.0=0.2781,phones.1=0.2471,recAll.0=0.2781,recAll.1=0.2471
+recorders on both mixes / game off	A=2e99048843363911|cable.0=0.1820,cable.1=0.2065,phones.0=0.1820,phones.1=0.2065,recAll.0=0.1820,recAll.1=0.2065	B=2e99048843363911|cable.0=0.1820,cable.1=0.2065,phones.0=0.1820,phones.1=0.2065,recAll.0=0.1820,recAll.1=0.2065
+recorders on both mixes / phones off	A=7b5b02755674b705|cable.0=0.2781,cable.1=0.2471,recAll.0=0.2781,recAll.1=0.2471	B=7b5b02755674b705|cable.0=0.2781,cable.1=0.2471,recAll.0=0.2781,recAll.1=0.2471
+Gain alone on	A=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498	B=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498
+Gain alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Gain before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Gain behind a Mixer on	A=d6af3f35a6f1ca79|o.0=0.1319,o.1=0.0856	B=d6af3f35a6f1ca79|o.0=0.1319,o.1=0.0856
+Gain behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Gain on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Gain behind another tool on	A=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498	B=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498
+Gain behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Mute alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Mute before a Mixer on	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+Mute before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Mute behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Mute on an output branch on	A=4f6b64e4fd65df8b|o.0=0.2633,o.1=0.1708,o2.0=0.0000,o2.1=0.0000	B=4f6b64e4fd65df8b|o.0=0.2633,o.1=0.1708,o2.0=0.0000,o2.1=0.0000
+Mute on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Mute behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter alone on	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Meter behind a Mixer on	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Meter behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Meter on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Meter behind another tool on	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+ParametricEq alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+ParametricEq before a Mixer on	A=8010443d592a95e5|o.0=0.2696,o.1=0.1754	B=8010443d592a95e5|o.0=0.2696,o.1=0.1754
+ParametricEq before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+ParametricEq behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+ParametricEq on an output branch on	A=c2a66ade8e04b5d2|o.0=0.2633,o.1=0.1708,o2.0=0.2807,o2.1=0.1814	B=c2a66ade8e04b5d2|o.0=0.2633,o.1=0.1708,o2.0=0.2807,o2.1=0.1814
+ParametricEq on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+ParametricEq behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Compressor alone on	A=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983	B=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983
+Compressor alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Compressor before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Compressor behind a Mixer on	A=3de36aa5eeb571da|o.0=0.5253,o.1=0.3408	B=3de36aa5eeb571da|o.0=0.5253,o.1=0.3408
+Compressor behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Compressor on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Compressor behind another tool on	A=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983	B=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983
+Compressor behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Gate alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Gate before a Mixer on	A=d0e7cbb5056dc154|o.0=0.2057,o.1=0.1397	B=d0e7cbb5056dc154|o.0=0.2057,o.1=0.1397
+Gate before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Gate behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Gate on an output branch on	A=f040140931cad291|o.0=0.2633,o.1=0.1708,o2.0=0.0263,o2.1=0.0171	B=f040140931cad291|o.0=0.2633,o.1=0.1708,o2.0=0.0263,o2.1=0.0171
+Gate on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Gate behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Limiter alone on	A=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882	B=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882
+Limiter alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Limiter before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Limiter behind a Mixer on	A=0628ea905050f5e3|o.0=0.1129,o.1=0.0733	B=0628ea905050f5e3|o.0=0.1129,o.1=0.0733
+Limiter behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Limiter on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Limiter behind another tool on	A=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882	B=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882
+Limiter behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Delay alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Delay before a Mixer on	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Delay before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Delay behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Delay on an output branch on	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Delay on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Delay behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+GraphicEq alone on	A=521703d48c32ca4e|o.0=0.1699,o.1=0.1047	B=521703d48c32ca4e|o.0=0.1699,o.1=0.1047
+GraphicEq alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+GraphicEq before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+GraphicEq behind a Mixer on	A=ffb6f05ba261619e|o.0=0.2755,o.1=0.1788	B=ffb6f05ba261619e|o.0=0.2755,o.1=0.1788
+GraphicEq behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+GraphicEq on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+GraphicEq behind another tool on	A=521703d48c32ca4e|o.0=0.1699,o.1=0.1047	B=521703d48c32ca4e|o.0=0.1699,o.1=0.1047
+GraphicEq behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Pitch alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Pitch before a Mixer on	A=9c8387d95cb2670f|o.0=0.2441,o.1=0.1647	B=9c8387d95cb2670f|o.0=0.2441,o.1=0.1647
+Pitch before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Pitch behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Pitch on an output branch on	A=692e4e7e0a574a46|o.0=0.2633,o.1=0.1708,o2.0=0.2224,o2.1=0.1442	B=692e4e7e0a574a46|o.0=0.2633,o.1=0.1708,o2.0=0.2224,o2.1=0.1442
+Pitch on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Pitch behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Plugin alone on	A=991f29fa10ad855a|o.0=0.0810,o.1=0.0497	B=991f29fa10ad855a|o.0=0.0810,o.1=0.0497
+Plugin alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Plugin before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Plugin behind a Mixer on	A=e91618932f0495c3|o.0=0.1316,o.1=0.0854	B=e91618932f0495c3|o.0=0.1316,o.1=0.0854
+Plugin behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Plugin on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Plugin behind another tool on	A=991f29fa10ad855a|o.0=0.0810,o.1=0.0497	B=991f29fa10ad855a|o.0=0.0810,o.1=0.0497
+Plugin behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Volume alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Volume before a Mixer on	A=9323ea2a28e9afe3|o.0=0.2094,o.1=0.1415	B=9323ea2a28e9afe3|o.0=0.2094,o.1=0.1415
+Volume before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Volume behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Volume on an output branch on	A=4efd5265a0094452|o.0=0.2633,o.1=0.1708,o2.0=0.0658,o2.1=0.0427	B=4efd5265a0094452|o.0=0.2633,o.1=0.1708,o2.0=0.0658,o2.1=0.0427
+Volume on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Volume behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+BassTreble alone on	A=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028	B=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028
+BassTreble alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+BassTreble before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+BassTreble behind a Mixer on	A=1061a36ecb73d28b|o.0=0.2730,o.1=0.1760	B=1061a36ecb73d28b|o.0=0.2730,o.1=0.1760
+BassTreble behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+BassTreble on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+BassTreble behind another tool on	A=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028	B=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028
+BassTreble behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Dehum alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Dehum before a Mixer on	A=8ddd8c1dce7c633d|o.0=0.2633,o.1=0.1708	B=8ddd8c1dce7c633d|o.0=0.2633,o.1=0.1708
+Dehum before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Dehum behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Dehum on an output branch on	A=4e2cbc4456110331|o.0=0.2633,o.1=0.1708,o2.0=0.2632,o2.1=0.1708	B=4e2cbc4456110331|o.0=0.2633,o.1=0.1708,o2.0=0.2632,o2.1=0.1708
+Dehum on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Dehum behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Declick alone on	A=e51845a6ff665dac|o.0=0.1604,o.1=0.0983	B=e51845a6ff665dac|o.0=0.1604,o.1=0.0983
+Declick alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Declick before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Declick behind a Mixer on	A=9167676797fb91cd|o.0=0.2607,o.1=0.1686	B=9167676797fb91cd|o.0=0.2607,o.1=0.1686
+Declick behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Declick on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Declick behind another tool on	A=e51845a6ff665dac|o.0=0.1604,o.1=0.0983	B=e51845a6ff665dac|o.0=0.1604,o.1=0.0983
+Declick behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Denoise alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Denoise before a Mixer on	A=9b138dfeaaafbf22|o.0=0.2470,o.1=0.1621	B=9b138dfeaaafbf22|o.0=0.2470,o.1=0.1621
+Denoise before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Denoise behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Denoise on an output branch on	A=e15a721228c53081|o.0=0.2633,o.1=0.1708,o2.0=0.2171,o2.1=0.1400	B=e15a721228c53081|o.0=0.2633,o.1=0.1708,o2.0=0.2171,o2.1=0.1400
+Denoise on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Denoise behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpeechDenoise alone on	A=122644d8fa525458|o.0=0.0101,o.1=0.0061	B=122644d8fa525458|o.0=0.0101,o.1=0.0061
+SpeechDenoise alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpeechDenoise before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+SpeechDenoise behind a Mixer on	A=9ef47208820243a3|o.0=0.0163,o.1=0.0105	B=9ef47208820243a3|o.0=0.0163,o.1=0.0105
+SpeechDenoise behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+SpeechDenoise on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+SpeechDenoise behind another tool on	A=122644d8fa525458|o.0=0.0101,o.1=0.0061	B=122644d8fa525458|o.0=0.0101,o.1=0.0061
+SpeechDenoise behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FirFilter alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FirFilter before a Mixer on	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+FirFilter before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+FirFilter behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+FirFilter on an output branch on	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+FirFilter on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+FirFilter behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpectralGate alone on	A=3cafe81ff5705414|o.0=0.1333,o.1=0.0811	B=3cafe81ff5705414|o.0=0.1333,o.1=0.0811
+SpectralGate alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpectralGate before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+SpectralGate behind a Mixer on	A=9927434f50a4e847|o.0=0.2171,o.1=0.1400	B=9927434f50a4e847|o.0=0.2171,o.1=0.1400
+SpectralGate behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+SpectralGate on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+SpectralGate behind another tool on	A=3cafe81ff5705414|o.0=0.1333,o.1=0.0811	B=3cafe81ff5705414|o.0=0.1333,o.1=0.0811
+SpectralGate behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+TimeShift alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+TimeShift before a Mixer on	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+TimeShift before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+TimeShift behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+TimeShift on an output branch on	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+TimeShift on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+TimeShift behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck alone on	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck alone bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck before a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Duck behind a Mixer on	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Duck behind a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+Duck on an output branch off	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+Duck behind another tool on	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck behind another tool bypassed	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FunVoiceChanger alone off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FunVoiceChanger before a Mixer on	A=5d7f55543b78a6d4|o.0=0.2205,o.1=0.1615	B=5d7f55543b78a6d4|o.0=0.2205,o.1=0.1615
+FunVoiceChanger before a Mixer bypassed	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+FunVoiceChanger behind a Mixer off	A=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708	B=3b5595cf4a84df8b|o.0=0.2633,o.1=0.1708
+FunVoiceChanger on an output branch on	A=fce6ffe40c41cedb|o.0=0.2633,o.1=0.1708,o2.0=0.1287,o2.1=0.1287	B=fce6ffe40c41cedb|o.0=0.2633,o.1=0.1708,o2.0=0.1287,o2.1=0.1287
+FunVoiceChanger on an output branch bypassed	A=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708	B=1d97174270328c95|o.0=0.2633,o.1=0.1708,o2.0=0.2633,o2.1=0.1708
+FunVoiceChanger behind another tool off	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+PhysicalInput / alone / on (reversed)	A=56de47729239b0fb|o.0=0.1643,o.1=0.0998	B=56de47729239b0fb|o.0=0.1643,o.1=0.0998
+PhysicalInput / fan-out / off (reversed)	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+PhysicalInput / through a tool / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+PhysicalInput / Mixer, second input / on (reversed)	A=5315323b38dd7918|o.0=0.2656,o.1=0.1719	B=5315323b38dd7918|o.0=0.2656,o.1=0.1719
+PhysicalInput / Mixer with a second of its kind / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+PhysicalInput / tool, then Mixer / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+PhysicalInput / connected Mixers, first / on (reversed)	A=1adfdb8119bc233d|o.0=0.2748,o.1=0.2519	B=1adfdb8119bc233d|o.0=0.2748,o.1=0.2519
+PhysicalInput / connected Mixers, second / off (reversed)	A=b11b464da7179120|o.0=0.2169,o.1=0.2267	B=b11b464da7179120|o.0=0.2169,o.1=0.2267
+PhysicalInput / connected Mixers, fan-out / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+ApplicationCapture / fan-out / on (reversed)	A=e29eec848175d895|o.0=0.1643,o.1=0.0998,q.0=0.1643,q.1=0.0998	B=e29eec848175d895|o.0=0.1643,o.1=0.0998,q.0=0.1643,q.1=0.0998
+ApplicationCapture / through a tool / off (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+ApplicationCapture / Mixer with a microphone / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+ApplicationCapture / Mixer with a second of its kind / on (reversed)	A=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726	B=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726
+ApplicationCapture / tool, then Mixer / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+ApplicationCapture / Mixer, fan-out / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+ApplicationCapture / connected Mixers, second / on (reversed)	A=e22e311a6ac4cd42|o.0=0.2795,o.1=0.2496	B=e22e311a6ac4cd42|o.0=0.2795,o.1=0.2496
+ApplicationCapture / connected Mixers, fan-out / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+EndpointLoopback / alone / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+EndpointLoopback / through a tool / on (reversed)	A=56de47729239b0fb|o.0=0.1643,o.1=0.0998	B=56de47729239b0fb|o.0=0.1643,o.1=0.0998
+EndpointLoopback / Mixer with a microphone / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+EndpointLoopback / Mixer, second input / bypassed (reversed)	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+EndpointLoopback / tool, then Mixer / on (reversed)	A=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726	B=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726
+EndpointLoopback / Mixer, fan-out / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+EndpointLoopback / connected Mixers, first / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+EndpointLoopback / connected Mixers, fan-out / on (reversed)	A=25eac7c559cd9d85|o.0=0.2657,o.1=0.1726,q.0=0.2657,q.1=0.1726	B=25eac7c559cd9d85|o.0=0.2657,o.1=0.1726,q.0=0.2657,q.1=0.1726
+PhysicalOutput / alone / off (reversed)	A=cbf29ce484222325|	B=cbf29ce484222325|
+PhysicalOutput / beside an output / bypassed (reversed)	A=refuses	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,x.0=0.0000,x.1=0.0000
+PhysicalOutput / after a tool / on (reversed)	A=80547d2c595a4a36|x.0=0.1641,x.1=0.0985	B=80547d2c595a4a36|x.0=0.1641,x.1=0.0985
+PhysicalOutput / after a Mixer / off (reversed)	A=cbf29ce484222325|	B=cbf29ce484222325|
+PhysicalOutput / after a Mixer, beside an output / bypassed (reversed)	A=refuses	B=f7babf145b665f61|o.0=0.2612,o.1=0.1699,x.0=0.0000,x.1=0.0000
+VirtualRenderSource / alone / on (reversed)	A=56de47729239b0fb|o.0=0.1643,o.1=0.0998	B=56de47729239b0fb|o.0=0.1643,o.1=0.0998
+VirtualRenderSource / fan-out / off (reversed)	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+VirtualRenderSource / through a tool / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+VirtualRenderSource / Mixer, second input / on (reversed)	A=5315323b38dd7918|o.0=0.2656,o.1=0.1719	B=5315323b38dd7918|o.0=0.2656,o.1=0.1719
+VirtualRenderSource / Mixer with a second of its kind / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+VirtualRenderSource / tool, then Mixer / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+VirtualRenderSource / connected Mixers, first / on (reversed)	A=1adfdb8119bc233d|o.0=0.2748,o.1=0.2519	B=1adfdb8119bc233d|o.0=0.2748,o.1=0.2519
+VirtualRenderSource / connected Mixers, second / off (reversed)	A=b11b464da7179120|o.0=0.2169,o.1=0.2267	B=b11b464da7179120|o.0=0.2169,o.1=0.2267
+VirtualRenderSource / connected Mixers, fan-out / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+VirtualCaptureSink / beside an output / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985
+VirtualCaptureSink / two of its kind / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+VirtualCaptureSink / after a tool / bypassed (reversed)	A=refuses	B=68c00ea49d512325|x.0=0.0000,x.1=0.0000
+VirtualCaptureSink / after a Mixer, beside an output / on (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,x.0=0.2612,x.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,x.0=0.2612,x.1=0.1699
+VirtualCaptureSink / after connected Mixers / off (reversed)	A=cbf29ce484222325|	B=cbf29ce484222325|
+TestSignal / alone / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+TestSignal / through a tool / on (reversed)	A=bc75f1a5e66aca25|o.0=0.1776,o.1=0.1776	B=bc75f1a5e66aca25|o.0=0.1776,o.1=0.1776
+TestSignal / Mixer with a microphone / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TestSignal / Mixer, second input / bypassed (reversed)	A=4bb9675cabbed01e|o.0=0.0982,o.1=0.2054	B=4bb9675cabbed01e|o.0=0.0982,o.1=0.2054
+TestSignal / tool, then Mixer / on (reversed)	A=5e7815e899f1ea4e|o.0=0.2461,o.1=0.2039	B=5e7815e899f1ea4e|o.0=0.2461,o.1=0.2039
+TestSignal / Mixer, fan-out / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+TestSignal / connected Mixers, first / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+TestSignal / connected Mixers, fan-out / on (reversed)	A=6da20b3e8784bc69|o.0=0.2461,o.1=0.2039,q.0=0.2461,q.1=0.2039	B=6da20b3e8784bc69|o.0=0.2461,o.1=0.2039,q.0=0.2461,q.1=0.2039
+Mixer / two inputs / off (reversed)	A=refuses	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Mixer / one input / bypassed (reversed)	A=refuses	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Mixer / fan-out / on (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Mixer / first of two connected / off (reversed)	A=fd7757d15cc62497|o.0=0.1642,o.1=0.0979	B=fd7757d15cc62497|o.0=0.1642,o.1=0.0979
+Mixer / second of two connected / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Gain / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gain / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gain / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gain / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gain / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gain / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gain / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Gain / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Mute / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Mute / two of its kind in a row / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Mute / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Mute / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Mute / between two Mixers / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Mute / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Mute / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Meter / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Meter / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Meter / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Meter / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Meter / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Meter / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Meter / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Meter / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+ParametricEq / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+ParametricEq / two of its kind in a row / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+ParametricEq / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+ParametricEq / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+ParametricEq / between two Mixers / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+ParametricEq / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+ParametricEq / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Compressor / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Compressor / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Compressor / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Compressor / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Compressor / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Compressor / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Compressor / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Compressor / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Gate / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gate / two of its kind in a row / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Gate / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gate / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gate / between two Mixers / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gate / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Gate / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Limiter / only tool / on (reversed)	A=6fba32b44a366631|o.0=0.1573,o.1=0.0945	B=6fba32b44a366631|o.0=0.1573,o.1=0.0945
+Limiter / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Limiter / two of its kind in a row / bypassed (reversed)	A=6fba32b44a366631|o.0=0.1573,o.1=0.0945	B=6fba32b44a366631|o.0=0.1573,o.1=0.0945
+Limiter / after a Mixer / on (reversed)	A=46419d953310af19|o.0=0.2500,o.1=0.1620	B=46419d953310af19|o.0=0.2500,o.1=0.1620
+Limiter / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Limiter / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Limiter / fan-out after it / on (reversed)	A=06efd0d442fb4685|o.0=0.1573,o.1=0.0945,q.0=0.1573,q.1=0.0945	B=06efd0d442fb4685|o.0=0.1573,o.1=0.0945,q.0=0.1573,q.1=0.0945
+Limiter / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Delay / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Delay / two of its kind in a row / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Delay / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Delay / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Delay / between two Mixers / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Delay / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Delay / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+GraphicEq / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+GraphicEq / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+GraphicEq / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+GraphicEq / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+GraphicEq / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+GraphicEq / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+GraphicEq / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+GraphicEq / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Pitch / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Pitch / two of its kind in a row / on (reversed)	A=577da6ad8b33f8b4|o.0=0.1051,o.1=0.0625	B=577da6ad8b33f8b4|o.0=0.1051,o.1=0.0625
+Pitch / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Pitch / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Pitch / between two Mixers / on (reversed)	A=75a71bf04fbdea25|o.0=0.2340,o.1=0.1532	B=75a71bf04fbdea25|o.0=0.2340,o.1=0.1532
+Pitch / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Pitch / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Recorder / end of a route / on (reversed)	A=80547d2c595a4a36|x.0=0.1641,x.1=0.0985	B=80547d2c595a4a36|x.0=0.1641,x.1=0.0985
+Recorder / pass-through / off (reversed)	A=refuses	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Recorder / beside an output / bypassed (reversed)	A=refuses	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,x.0=0.0000,x.1=0.0000
+Recorder / after a Mixer, pass-through / on (reversed)	A=refuses	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,x.0=0.2612,x.1=0.1699
+Recorder / after a Mixer, end / off (reversed)	A=cbf29ce484222325|	B=cbf29ce484222325|
+Recorder / before a Mixer / bypassed (reversed)	A=refuses	B=f7babf145b665f61|o.0=0.2612,o.1=0.1699,x.0=0.0000,x.1=0.0000
+Plugin / only tool / on (reversed)	A=7749d95c82445b1b|o.0=0.0820,o.1=0.0493	B=7749d95c82445b1b|o.0=0.0820,o.1=0.0493
+Plugin / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Plugin / two of its kind in a row / bypassed (reversed)	A=7749d95c82445b1b|o.0=0.0820,o.1=0.0493	B=7749d95c82445b1b|o.0=0.0820,o.1=0.0493
+Plugin / after a Mixer / on (reversed)	A=9e42c087342adbf2|o.0=0.1306,o.1=0.0849	B=9e42c087342adbf2|o.0=0.1306,o.1=0.0849
+Plugin / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Plugin / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Plugin / fan-out after it / on (reversed)	A=3189c0d216f23081|o.0=0.0820,o.1=0.0493,q.0=0.0820,q.1=0.0493	B=3189c0d216f23081|o.0=0.0820,o.1=0.0493,q.0=0.0820,q.1=0.0493
+Plugin / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+AudioFile / alone / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+AudioFile / through a tool / on (reversed)	A=71561c5b060fdb25|o.0=0.0114,o.1=0.0068	B=71561c5b060fdb25|o.0=0.0114,o.1=0.0068
+AudioFile / Mixer with a microphone / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+AudioFile / Mixer, second input / bypassed (reversed)	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+AudioFile / tool, then Mixer / on (reversed)	A=1385f221d7538d81|o.0=0.1642,o.1=0.0991	B=1385f221d7538d81|o.0=0.1642,o.1=0.0991
+AudioFile / Mixer, fan-out / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+AudioFile / connected Mixers, first / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+AudioFile / connected Mixers, fan-out / on (reversed)	A=1400f39b77d059f5|o.0=0.1642,o.1=0.0991,q.0=0.1642,q.1=0.0991	B=1400f39b77d059f5|o.0=0.1642,o.1=0.0991,q.0=0.1642,q.1=0.0991
+Volume / only tool / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Volume / middle of a chain / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Volume / before a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Volume / after a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Volume / on one of two inputs / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Volume / before connected Mixers / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Volume / fan-out after it / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Volume / fan-out after it and a Mixer / bypassed (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+BassTreble / middle of a chain / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+BassTreble / two of its kind in a row / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+BassTreble / before a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+BassTreble / on one of two inputs / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+BassTreble / between two Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+BassTreble / before connected Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+BassTreble / fan-out after it and a Mixer / on (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Dehum / only tool / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Dehum / middle of a chain / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Dehum / before a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Dehum / after a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Dehum / on one of two inputs / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Dehum / before connected Mixers / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Dehum / fan-out after it / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Dehum / fan-out after it and a Mixer / bypassed (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+Declick / middle of a chain / on (reversed)	A=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973	B=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973
+Declick / two of its kind in a row / off (reversed)	A=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973	B=88a8c48ebb03c339|o.0=0.1625,o.1=0.0973
+Declick / before a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Declick / on one of two inputs / on (reversed)	A=78054f67dca06b8f|o.0=0.2603,o.1=0.1697	B=78054f67dca06b8f|o.0=0.2603,o.1=0.1697
+Declick / between two Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Declick / before connected Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Declick / fan-out after it and a Mixer / on (reversed)	A=7bb290b10fff2a99|o.0=0.2586,o.1=0.1676,q.0=0.2586,q.1=0.1676	B=7bb290b10fff2a99|o.0=0.2586,o.1=0.1676,q.0=0.2586,q.1=0.1676
+InputSwitch / two inputs / off (reversed)	A=refuses	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+InputSwitch / one input on both sides / bypassed (reversed)	A=refuses	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+InputSwitch / other side only / on (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+InputSwitch / with a tool on each side / off (reversed)	A=refuses	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+InputSwitch / then a Mixer / bypassed (reversed)	A=8df076e141e2213e|o.0=0.1778,o.1=0.2047	B=8df076e141e2213e|o.0=0.1778,o.1=0.2047
+InputSwitch / fan-out / on (reversed)	A=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394	B=d3434996add8d5b1|o.0=0.2048,o.1=0.1394,q.0=0.2048,q.1=0.1394
+OutputSwitch / two outputs / off (reversed)	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,q.0=0.0000,q.1=0.0000
+OutputSwitch / one side only / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+OutputSwitch / a tool on a side / on (reversed)	A=18513196387c4a36|o.0=0.1641,o.1=0.0985,q.0=0.0000,q.1=0.0000	B=18513196387c4a36|o.0=0.1641,o.1=0.0985,q.0=0.0000,q.1=0.0000
+OutputSwitch / after a Mixer / off (reversed)	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f7babf145b665f61|o.0=0.2612,o.1=0.1699,q.0=0.0000,q.1=0.0000
+OutputSwitch / a side into a Mixer / bypassed (reversed)	A=refuses	B=f7babf145b665f61|o.0=0.2612,o.1=0.1699,q.0=0.0000,q.1=0.0000
+Denoise / only tool / on (reversed)	A=cdb1399b66287fce|o.0=0.1327,o.1=0.0800	B=cdb1399b66287fce|o.0=0.1327,o.1=0.0800
+Denoise / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Denoise / two of its kind in a row / bypassed (reversed)	A=cdb1399b66287fce|o.0=0.1327,o.1=0.0800	B=cdb1399b66287fce|o.0=0.1327,o.1=0.0800
+Denoise / after a Mixer / on (reversed)	A=f30ac8198c373a82|o.0=0.2135,o.1=0.1367	B=f30ac8198c373a82|o.0=0.2135,o.1=0.1367
+Denoise / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Denoise / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Denoise / fan-out after it / on (reversed)	A=ba5963613e3b3929|o.0=0.1327,o.1=0.0800,q.0=0.1327,q.1=0.0800	B=ba5963613e3b3929|o.0=0.1327,o.1=0.0800,q.0=0.1327,q.1=0.0800
+Denoise / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+SpeechDenoise / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+SpeechDenoise / two of its kind in a row / on (reversed)	A=949f414be1a1c8b4|o.0=0.0007,o.1=0.0004	B=949f414be1a1c8b4|o.0=0.0007,o.1=0.0004
+SpeechDenoise / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+SpeechDenoise / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+SpeechDenoise / between two Mixers / on (reversed)	A=fad1e5ec5e93bc3c|o.0=0.1647,o.1=0.0979	B=fad1e5ec5e93bc3c|o.0=0.1647,o.1=0.0979
+SpeechDenoise / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+SpeechDenoise / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+FirFilter / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FirFilter / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FirFilter / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FirFilter / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+FirFilter / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+FirFilter / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+FirFilter / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+FirFilter / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+SpectralGate / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+SpectralGate / two of its kind in a row / on (reversed)	A=fcf24d2491d736c5|o.0=0.0939,o.1=0.0560	B=fcf24d2491d736c5|o.0=0.0939,o.1=0.0560
+SpectralGate / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+SpectralGate / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+SpectralGate / between two Mixers / on (reversed)	A=940838cbac0a19d9|o.0=0.2340,o.1=0.1453	B=940838cbac0a19d9|o.0=0.2340,o.1=0.1453
+SpectralGate / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+SpectralGate / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+TimeShift / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TimeShift / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TimeShift / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+TimeShift / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+TimeShift / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+TimeShift / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+TimeShift / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+TimeShift / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+NetworkSend / alone / bypassed (reversed)	A=refuses	B=68c00ea49d512325|x.0=0.0000,x.1=0.0000
+NetworkSend / two of its kind / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,x.0=0.1641,x.1=0.0985
+NetworkSend / after a tool / off (reversed)	A=cbf29ce484222325|	B=cbf29ce484222325|
+NetworkSend / after a Mixer / bypassed (reversed)	A=refuses	B=68c00ea49d512325|x.0=0.0000,x.1=0.0000
+NetworkSend / after connected Mixers / on (reversed)	A=ba4f4b9170835f61|x.0=0.2612,x.1=0.1699	B=ba4f4b9170835f61|x.0=0.2612,x.1=0.1699
+NetworkReceive / alone / off (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+NetworkReceive / fan-out / bypassed (reversed)	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+NetworkReceive / Mixer with a microphone / on (reversed)	A=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726	B=c4f10d5798c0e4bd|o.0=0.2657,o.1=0.1726
+NetworkReceive / Mixer, second input / off (reversed)	A=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394	B=ca7bb67c3eac33b2|o.0=0.2048,o.1=0.1394
+NetworkReceive / Mixer with a second of its kind / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+NetworkReceive / Mixer, fan-out / on (reversed)	A=25eac7c559cd9d85|o.0=0.2657,o.1=0.1726,q.0=0.2657,q.1=0.1726	B=25eac7c559cd9d85|o.0=0.2657,o.1=0.1726,q.0=0.2657,q.1=0.1726
+NetworkReceive / connected Mixers, first / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+NetworkReceive / connected Mixers, second / bypassed (reversed)	A=b11b464da7179120|o.0=0.2169,o.1=0.2267	B=b11b464da7179120|o.0=0.2169,o.1=0.2267
+Duck / only tool / on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Duck / middle of a chain / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Duck / two of its kind in a row / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Duck / after a Mixer / on (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Duck / on one of two inputs / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Duck / between two Mixers / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+Duck / fan-out after it / on (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Duck / fan-out after it and a Mixer / off (reversed)	A=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699	B=470f6f94ad0c517d|o.0=0.2612,o.1=0.1699,q.0=0.2612,q.1=0.1699
+FunVoiceChanger / only tool / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+FunVoiceChanger / two of its kind in a row / on (reversed)	A=ed5ea699c3d72939|o.0=0.0539,o.1=0.0539	B=ed5ea699c3d72939|o.0=0.0539,o.1=0.0539
+FunVoiceChanger / before a Mixer / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+FunVoiceChanger / after a Mixer / bypassed (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+FunVoiceChanger / between two Mixers / on (reversed)	A=542d77103af197de|o.0=0.1929,o.1=0.1377	B=542d77103af197de|o.0=0.1929,o.1=0.1377
+FunVoiceChanger / before connected Mixers / off (reversed)	A=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699	B=ba4f4b9170835f61|o.0=0.2612,o.1=0.1699
+FunVoiceChanger / fan-out after it / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Soundboard / alone / on (reversed)	A=71561c5b060fdb25|o.0=0.0114,o.1=0.0068	B=71561c5b060fdb25|o.0=0.0114,o.1=0.0068
+Soundboard / fan-out / off (reversed)	A=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000	B=f5edab31b6802325|o.0=0.0000,o.1=0.0000,q.0=0.0000,q.1=0.0000
+Soundboard / through a tool / bypassed (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Soundboard / Mixer, second input / on (reversed)	A=b77e656916b54f27|o.0=0.2047,o.1=0.1396	B=b77e656916b54f27|o.0=0.2047,o.1=0.1396
+Soundboard / Mixer with a second of its kind / off (reversed)	A=71561c5b060fdb25|o.0=0.0114,o.1=0.0068	B=71561c5b060fdb25|o.0=0.0114,o.1=0.0068
+Soundboard / tool, then Mixer / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Soundboard / connected Mixers, first / on (reversed)	A=0cd5ff340960f739|o.0=0.2611,o.1=0.1704	B=0cd5ff340960f739|o.0=0.2611,o.1=0.1704
+Soundboard / connected Mixers, second / off (reversed)	A=b11b464da7179120|o.0=0.2169,o.1=0.2267	B=b11b464da7179120|o.0=0.2169,o.1=0.2267
+Soundboard / connected Mixers, fan-out / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Instrument / fan-out / on (reversed)	A=3b157cc4affd9325|o.0=0.0114,o.1=0.0068,q.0=0.0114,q.1=0.0068	B=3b157cc4affd9325|o.0=0.0114,o.1=0.0068,q.0=0.0114,q.1=0.0068
+Instrument / through a tool / off (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+Instrument / Mixer with a microphone / bypassed (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Instrument / Mixer with a second of its kind / on (reversed)	A=48a837b1afdc1b25|o.0=0.0257,o.1=0.0165	B=48a837b1afdc1b25|o.0=0.0257,o.1=0.0165
+Instrument / tool, then Mixer / off (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Instrument / Mixer, fan-out / bypassed (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Instrument / connected Mixers, second / on (reversed)	A=d560e1bf38340d6d|o.0=0.2169,o.1=0.2268	B=d560e1bf38340d6d|o.0=0.2169,o.1=0.2268
+Instrument / connected Mixers, fan-out / off (reversed)	A=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985	B=98647d7f47807a8d|o.0=0.1641,o.1=0.0985,q.0=0.1641,q.1=0.0985
+Duck keyed by g (reversed)	A=aebe6d15bcbae7f0|og.0=0.0581,og.1=0.0394,ok.0=0.0726,ok.1=0.1782,ox.0=0.1643,ox.1=0.0998	B=aebe6d15bcbae7f0|og.0=0.0581,og.1=0.0394,ok.0=0.0726,ok.1=0.1782,ox.0=0.1643,ox.1=0.0998
+plugin without a key (reversed)	A=af16d9e07c3c7cfc|o.0=0.1021,o.1=0.0695	B=af16d9e07c3c7cfc|o.0=0.1021,o.1=0.0695
+tools before a Mixer (MAX_MIXER_INPUT_CHAIN_NODES) at 16 (reversed)	A=665462d912332383|o.0=0.2593,o.1=0.1699	B=665462d912332383|o.0=0.2593,o.1=0.1699
+1ch, mono plugin in a stereo chain, 1ch (reversed)	A=0653c0511d085f80|o.0=0.0818	B=0653c0511d085f80|o.0=0.0818
+1ch, mono plugin in a stereo chain, 2ch (reversed)	A=2fb799b6d3d323e5|o.0=0.0818,o.1=0.0818	B=2fb799b6d3d323e5|o.0=0.0818,o.1=0.0818
+2ch, mono plugin in a stereo chain, 1ch (reversed)	A=198201e3bfb00d2e|o.0=0.0479	B=198201e3bfb00d2e|o.0=0.0479
+2ch, mono plugin in a stereo chain, 2ch (reversed)	A=62baebc9639602d5|o.0=0.0479,o.1=0.0479	B=62baebc9639602d5|o.0=0.0479,o.1=0.0479
+identity: tool to output (reversed)	A=fcf69dd0a3b05d1e|o.0=0.1636,o.1=0.0983	B=fcf69dd0a3b05d1e|o.0=0.1636,o.1=0.0983
+identity: between connected Mixers (reversed)	A=665462d912332383|o.0=0.2593,o.1=0.1699	B=665462d912332383|o.0=0.2593,o.1=0.1699
+swap: input to Mixer (reversed)	A=e4be87e9eb1cb3f2|o.0=0.2140,o.1=0.2263	B=e4be87e9eb1cb3f2|o.0=0.2140,o.1=0.2263
+left to both: input to output (reversed)	A=bb2d777a184d9cd5|o.0=0.1636,o.1=0.1636	B=bb2d777a184d9cd5|o.0=0.1636,o.1=0.1636
+left to both: Mixer to output (reversed)	A=e04855df6c129825|o.0=0.2593,o.1=0.2593	B=e04855df6c129825|o.0=0.2593,o.1=0.2593
+right to both: input to tool (reversed)	A=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983	B=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983
+right to both: one of two outputs (reversed)	A=6e8f3a53a165625e|o.0=0.0983,o.1=0.0983,q.0=0.1636,q.1=0.0983	B=6e8f3a53a165625e|o.0=0.0983,o.1=0.0983,q.0=0.1636,q.1=0.0983
+mix to both: tool to output (reversed)	A=8c5677335755228d|o.0=0.0957,o.1=0.0957	B=8c5677335755228d|o.0=0.0957,o.1=0.0957
+mix to both: between connected Mixers (reversed)	A=8fab915d4a529f23|o.0=0.2034,o.1=0.1577	B=8fab915d4a529f23|o.0=0.2034,o.1=0.1577
+inverted: input to Mixer (reversed)	A=b12d05bc27f5cd26|o.0=0.2645,o.1=0.1709	B=b12d05bc27f5cd26|o.0=0.2645,o.1=0.1709
+silent: input to output (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+silent: Mixer to output (reversed)	A=68c00ea49d512325|o.0=0.0000,o.1=0.0000	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+double: input to tool (reversed)	A=aef0b2d0e9a80a15|o.0=0.3272,o.1=0.1966	B=aef0b2d0e9a80a15|o.0=0.3272,o.1=0.1966
+double: one of two outputs (reversed)	A=5e9dc7f790a2c54e|o.0=0.3272,o.1=0.1966,q.0=0.1636,q.1=0.0983	B=5e9dc7f790a2c54e|o.0=0.3272,o.1=0.1966,q.0=0.1636,q.1=0.0983
+uneven: tool to output (reversed)	A=58a8dca432ff30d5|o.0=0.0846,o.1=0.0987	B=58a8dca432ff30d5|o.0=0.0846,o.1=0.0987
+uneven: between connected Mixers (reversed)	A=6eb987833f078dd3|o.0=0.1995,o.1=0.1575	B=6eb987833f078dd3|o.0=0.1995,o.1=0.1575
+average: 2 to 1 (reversed)	A=032fdff48af4b812|o.0=0.0957	B=032fdff48af4b812|o.0=0.0957
+custom matrices around a mono plugin (reversed)	A=3094253adc857e26|o.0=0.0533,o.1=0.0059	B=3094253adc857e26|o.0=0.0533,o.1=0.0059
+channelMode stereo, bypassed in a Mixer (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+channelMode mono, swapped matrix (reversed)	A=8c5677335755228d|o.0=0.0957,o.1=0.0957	B=8c5677335755228d|o.0=0.0957,o.1=0.0957
+channelMode mono, in connected Mixers (reversed)	A=8fab915d4a529f23|o.0=0.2034,o.1=0.1577	B=8fab915d4a529f23|o.0=0.2034,o.1=0.1577
+channelMode left, bypassed in a Mixer (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+channelMode right, swapped matrix (reversed)	A=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983	B=bf1cb692b6034c65|o.0=0.0983,o.1=0.0983
+channelMode right, in connected Mixers (reversed)	A=a681057bd0573c7a|o.0=0.2140,o.1=0.1699	B=a681057bd0573c7a|o.0=0.2140,o.1=0.1699
+a chain broken in the middle (reversed)	A=refuses	B=refuses: UnsupportedPath("path 1 (starting at \"g\")")
+both Mixer inputs disabled (reversed)	A=refuses	B=68c00ea49d512325|o.0=0.0000,o.1=0.0000
+streamer / gate bypassed (reversed)	A=abad6559f0ae0cb0|cable.0=0.2739,cable.1=0.2438,phones.0=0.2739,phones.1=0.2438,rec.0=0.2739,rec.1=0.2438	B=abad6559f0ae0cb0|cable.0=0.2739,cable.1=0.2438,phones.0=0.2739,phones.1=0.2438,rec.0=0.2739,rec.1=0.2438
+streamer / lim bypassed (reversed)	A=ff00834d8ad02c23|cable.0=0.2758,cable.1=0.2467,phones.0=0.2758,phones.1=0.2467,rec.0=0.2758,rec.1=0.2467	B=ff00834d8ad02c23|cable.0=0.2758,cable.1=0.2467,phones.0=0.2758,phones.1=0.2467,rec.0=0.2758,rec.1=0.2467
+streamer / eq off (reversed)	A=abad6559f0ae0cb0|cable.0=0.2739,cable.1=0.2438,phones.0=0.2739,phones.1=0.2438,rec.0=0.2739,rec.1=0.2438	B=abad6559f0ae0cb0|cable.0=0.2739,cable.1=0.2438,phones.0=0.2739,phones.1=0.2438,rec.0=0.2739,rec.1=0.2438
+streamer / rec off (reversed)	A=5085e364bef7e769|cable.0=0.2739,cable.1=0.2438,phones.0=0.2739,phones.1=0.2438	B=5085e364bef7e769|cable.0=0.2739,cable.1=0.2438,phones.0=0.2739,phones.1=0.2438
+streamer with a Duck and an Output Switch / gate bypassed (reversed)	A=4d28b0bc01ddca09|cable.0=0.2234,cable.1=0.2187,phones.0=0.2234,phones.1=0.2187,speakers.0=0.0000,speakers.1=0.0000	B=4d28b0bc01ddca09|cable.0=0.2234,cable.1=0.2187,phones.0=0.2234,phones.1=0.2187,speakers.0=0.0000,speakers.1=0.0000
+streamer with a Duck and an Output Switch / lim bypassed (reversed)	A=ea6999b8a445b4f9|cable.0=0.2249,cable.1=0.2222,phones.0=0.2249,phones.1=0.2222,speakers.0=0.0000,speakers.1=0.0000	B=ea6999b8a445b4f9|cable.0=0.2249,cable.1=0.2222,phones.0=0.2249,phones.1=0.2222,speakers.0=0.0000,speakers.1=0.0000
+streamer with a Duck and an Output Switch / discord off (reversed)	A=9086cf18565a23fd|cable.0=0.2180,cable.1=0.2234,phones.0=0.2180,phones.1=0.2234,speakers.0=0.0000,speakers.1=0.0000	B=9086cf18565a23fd|cable.0=0.2180,cable.1=0.2234,phones.0=0.2180,phones.1=0.2234,speakers.0=0.0000,speakers.1=0.0000
+streamer with a Duck and an Output Switch / speakers off (reversed)	A=477e4f4a3902ca09|cable.0=0.2234,cable.1=0.2187,phones.0=0.2234,phones.1=0.2187	B=477e4f4a3902ca09|cable.0=0.2234,cable.1=0.2187,phones.0=0.2234,phones.1=0.2187
+two microphones, connected Mixers / micB off (reversed)	A=cda3e017f00d55d5|cable.0=0.2880,cable.1=0.2812,phones.0=0.2880,phones.1=0.2812	B=cda3e017f00d55d5|cable.0=0.2880,cable.1=0.2812,phones.0=0.2880,phones.1=0.2812
+two microphones, connected Mixers / comp off (reversed)	A=cda3e017f00d55d5|cable.0=0.2880,cable.1=0.2812,phones.0=0.2880,phones.1=0.2812	B=cda3e017f00d55d5|cable.0=0.2880,cable.1=0.2812,phones.0=0.2880,phones.1=0.2812
+two microphones, connected Mixers / game off (reversed)	A=262b358cfdb600bd|cable.0=0.2360,cable.1=0.2644,phones.0=0.2360,phones.1=0.2644	B=262b358cfdb600bd|cable.0=0.2360,cable.1=0.2644,phones.0=0.2360,phones.1=0.2644
+two microphones, connected Mixers / phones off (reversed)	A=6f4d13f6aa6ad1d2|cable.0=0.2880,cable.1=0.2812	B=6f4d13f6aa6ad1d2|cable.0=0.2880,cable.1=0.2812
+recorders on both mixes / gate off (reversed)	A=ff00834d8ad02c23|cable.0=0.2758,cable.1=0.2467,phones.0=0.2758,phones.1=0.2467,recAll.0=0.2758,recAll.1=0.2467	B=ff00834d8ad02c23|cable.0=0.2758,cable.1=0.2467,phones.0=0.2758,phones.1=0.2467,recAll.0=0.2758,recAll.1=0.2467
+recorders on both mixes / game off (reversed)	A=133ef50f4bf03d53|cable.0=0.1823,cable.1=0.2049,phones.0=0.1823,phones.1=0.2049,recAll.0=0.1823,recAll.1=0.2049	B=133ef50f4bf03d53|cable.0=0.1823,cable.1=0.2049,phones.0=0.1823,phones.1=0.2049,recAll.0=0.1823,recAll.1=0.2049
+recorders on both mixes / phones off (reversed)	A=adda0373d7912cf5|cable.0=0.2758,cable.1=0.2467,recAll.0=0.2758,recAll.1=0.2467	B=adda0373d7912cf5|cable.0=0.2758,cable.1=0.2467,recAll.0=0.2758,recAll.1=0.2467
+Gain alone on (reversed)	A=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498	B=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498
+Gain alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Gain before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Gain behind a Mixer on (reversed)	A=506c67bd537c601e|o.0=0.1316,o.1=0.0859	B=506c67bd537c601e|o.0=0.1316,o.1=0.0859
+Gain behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Gain on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Gain behind another tool on (reversed)	A=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498	B=c7a6c0963f4a6d66|o.0=0.0812,o.1=0.0498
+Gain behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Mute alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Mute before a Mixer on (reversed)	A=80547d2c595a4a36|o.0=0.1641,o.1=0.0985	B=80547d2c595a4a36|o.0=0.1641,o.1=0.0985
+Mute before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Mute behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Mute on an output branch on (reversed)	A=b416ecd328d9423b|o.0=0.2625,o.1=0.1713,o2.0=0.0000,o2.1=0.0000	B=b416ecd328d9423b|o.0=0.2625,o.1=0.1713,o2.0=0.0000,o2.1=0.0000
+Mute on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Mute behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter alone on (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Meter behind a Mixer on (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Meter behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Meter on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Meter behind another tool on (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Meter behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+ParametricEq alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+ParametricEq before a Mixer on (reversed)	A=149d7916f6e6a44a|o.0=0.2720,o.1=0.1799	B=149d7916f6e6a44a|o.0=0.2720,o.1=0.1799
+ParametricEq before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+ParametricEq behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+ParametricEq on an output branch on (reversed)	A=a359bbbd49480d84|o.0=0.2625,o.1=0.1713,o2.0=0.2796,o2.1=0.1830	B=a359bbbd49480d84|o.0=0.2625,o.1=0.1713,o2.0=0.2796,o2.1=0.1830
+ParametricEq on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+ParametricEq behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Compressor alone on (reversed)	A=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983	B=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983
+Compressor alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Compressor before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Compressor behind a Mixer on (reversed)	A=9eb896250749fff1|o.0=0.5238,o.1=0.3418	B=9eb896250749fff1|o.0=0.5238,o.1=0.3418
+Compressor behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Compressor on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Compressor behind another tool on (reversed)	A=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983	B=8e108cb1a14fdb77|o.0=0.3231,o.1=0.1983
+Compressor behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Gate alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Gate before a Mixer on (reversed)	A=0c2860c87a0c6ad5|o.0=0.1656,o.1=0.0995	B=0c2860c87a0c6ad5|o.0=0.1656,o.1=0.0995
+Gate before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Gate behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Gate on an output branch on (reversed)	A=b6321dd3cf4a5c97|o.0=0.2625,o.1=0.1713,o2.0=0.0263,o2.1=0.0171	B=b6321dd3cf4a5c97|o.0=0.2625,o.1=0.1713,o2.0=0.0263,o2.1=0.0171
+Gate on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Gate behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Limiter alone on (reversed)	A=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882	B=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882
+Limiter alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Limiter before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Limiter behind a Mixer on (reversed)	A=564cc36223af8730|o.0=0.1128,o.1=0.0736	B=564cc36223af8730|o.0=0.1128,o.1=0.0736
+Limiter behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Limiter on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Limiter behind another tool on (reversed)	A=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882	B=4f09c11fbbecd3ed|o.0=0.1437,o.1=0.0882
+Limiter behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Delay alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Delay before a Mixer on (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Delay before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Delay behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Delay on an output branch on (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Delay on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Delay behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+GraphicEq alone on (reversed)	A=521703d48c32ca4e|o.0=0.1699,o.1=0.1047	B=521703d48c32ca4e|o.0=0.1699,o.1=0.1047
+GraphicEq alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+GraphicEq before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+GraphicEq behind a Mixer on (reversed)	A=a642567971ba7e66|o.0=0.2753,o.1=0.1801	B=a642567971ba7e66|o.0=0.2753,o.1=0.1801
+GraphicEq behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+GraphicEq on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+GraphicEq behind another tool on (reversed)	A=521703d48c32ca4e|o.0=0.1699,o.1=0.1047	B=521703d48c32ca4e|o.0=0.1699,o.1=0.1047
+GraphicEq behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Pitch alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Pitch before a Mixer on (reversed)	A=f876a4ac35251217|o.0=0.2345,o.1=0.1561	B=f876a4ac35251217|o.0=0.2345,o.1=0.1561
+Pitch before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Pitch behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Pitch on an output branch on (reversed)	A=95506ac640592947|o.0=0.2625,o.1=0.1713,o2.0=0.2227,o2.1=0.1447	B=95506ac640592947|o.0=0.2625,o.1=0.1713,o2.0=0.2227,o2.1=0.1447
+Pitch on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Pitch behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Plugin alone on (reversed)	A=991f29fa10ad855a|o.0=0.0810,o.1=0.0497	B=991f29fa10ad855a|o.0=0.0810,o.1=0.0497
+Plugin alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Plugin before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Plugin behind a Mixer on (reversed)	A=ca6017be9700b971|o.0=0.1313,o.1=0.0857	B=ca6017be9700b971|o.0=0.1313,o.1=0.0857
+Plugin behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Plugin on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Plugin behind another tool on (reversed)	A=991f29fa10ad855a|o.0=0.0810,o.1=0.0497	B=991f29fa10ad855a|o.0=0.0810,o.1=0.0497
+Plugin behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Volume alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Volume before a Mixer on (reversed)	A=7871791464578477|o.0=0.1725,o.1=0.1045	B=7871791464578477|o.0=0.1725,o.1=0.1045
+Volume before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Volume behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Volume on an output branch on (reversed)	A=9522ba1c94f6ae01|o.0=0.2625,o.1=0.1713,o2.0=0.0656,o2.1=0.0428	B=9522ba1c94f6ae01|o.0=0.2625,o.1=0.1713,o2.0=0.0656,o2.1=0.0428
+Volume on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Volume behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+BassTreble alone on (reversed)	A=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028	B=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028
+BassTreble alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+BassTreble before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+BassTreble behind a Mixer on (reversed)	A=3a945a87458d3456|o.0=0.2718,o.1=0.1770	B=3a945a87458d3456|o.0=0.2718,o.1=0.1770
+BassTreble behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+BassTreble on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+BassTreble behind another tool on (reversed)	A=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028	B=27bbc4b309b0bafa|o.0=0.1666,o.1=0.1028
+BassTreble behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Dehum alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Dehum before a Mixer on (reversed)	A=048fd0f311ceefc9|o.0=0.2625,o.1=0.1713	B=048fd0f311ceefc9|o.0=0.2625,o.1=0.1713
+Dehum before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Dehum behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Dehum on an output branch on (reversed)	A=b9084c67206097e6|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=b9084c67206097e6|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Dehum on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Dehum behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Declick alone on (reversed)	A=e51845a6ff665dac|o.0=0.1604,o.1=0.0983	B=e51845a6ff665dac|o.0=0.1604,o.1=0.0983
+Declick alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Declick before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Declick behind a Mixer on (reversed)	A=d671fb17ba63e6cb|o.0=0.2600,o.1=0.1691	B=d671fb17ba63e6cb|o.0=0.2600,o.1=0.1691
+Declick behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Declick on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Declick behind another tool on (reversed)	A=e51845a6ff665dac|o.0=0.1604,o.1=0.0983	B=e51845a6ff665dac|o.0=0.1604,o.1=0.0983
+Declick behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Denoise alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Denoise before a Mixer on (reversed)	A=c9306e4fe2039a5b|o.0=0.2365,o.1=0.1521	B=c9306e4fe2039a5b|o.0=0.2365,o.1=0.1521
+Denoise before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Denoise behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Denoise on an output branch on (reversed)	A=9d2a9ea4eb501bb8|o.0=0.2625,o.1=0.1713,o2.0=0.2174,o2.1=0.1407	B=9d2a9ea4eb501bb8|o.0=0.2625,o.1=0.1713,o2.0=0.2174,o2.1=0.1407
+Denoise on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Denoise behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpeechDenoise alone on (reversed)	A=122644d8fa525458|o.0=0.0101,o.1=0.0061	B=122644d8fa525458|o.0=0.0101,o.1=0.0061
+SpeechDenoise alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpeechDenoise before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+SpeechDenoise behind a Mixer on (reversed)	A=d04acdd0525a1a13|o.0=0.0163,o.1=0.0106	B=d04acdd0525a1a13|o.0=0.0163,o.1=0.0106
+SpeechDenoise behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+SpeechDenoise on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+SpeechDenoise behind another tool on (reversed)	A=122644d8fa525458|o.0=0.0101,o.1=0.0061	B=122644d8fa525458|o.0=0.0101,o.1=0.0061
+SpeechDenoise behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FirFilter alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FirFilter before a Mixer on (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+FirFilter before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+FirFilter behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+FirFilter on an output branch on (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+FirFilter on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+FirFilter behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpectralGate alone on (reversed)	A=3cafe81ff5705414|o.0=0.1333,o.1=0.0811	B=3cafe81ff5705414|o.0=0.1333,o.1=0.0811
+SpectralGate alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+SpectralGate before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+SpectralGate behind a Mixer on (reversed)	A=a7350f121d5cf5ca|o.0=0.2174,o.1=0.1407	B=a7350f121d5cf5ca|o.0=0.2174,o.1=0.1407
+SpectralGate behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+SpectralGate on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+SpectralGate behind another tool on (reversed)	A=3cafe81ff5705414|o.0=0.1333,o.1=0.0811	B=3cafe81ff5705414|o.0=0.1333,o.1=0.0811
+SpectralGate behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+TimeShift alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+TimeShift before a Mixer on (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+TimeShift before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+TimeShift behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+TimeShift on an output branch on (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+TimeShift on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+TimeShift behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck alone on (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck alone bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck before a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Duck behind a Mixer on (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Duck behind a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+Duck on an output branch off (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+Duck behind another tool on (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+Duck behind another tool bypassed (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FunVoiceChanger alone off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994
+FunVoiceChanger before a Mixer on (reversed)	A=0afe14bb5c89ea0b|o.0=0.1942,o.1=0.1429	B=0afe14bb5c89ea0b|o.0=0.1942,o.1=0.1429
+FunVoiceChanger before a Mixer bypassed (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+FunVoiceChanger behind a Mixer off (reversed)	A=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713	B=e872a3ea89e8423b|o.0=0.2625,o.1=0.1713
+FunVoiceChanger on an output branch on (reversed)	A=b0742ba94ae8575b|o.0=0.2625,o.1=0.1713,o2.0=0.1290,o2.1=0.1290	B=b0742ba94ae8575b|o.0=0.2625,o.1=0.1713,o2.0=0.1290,o2.1=0.1290
+FunVoiceChanger on an output branch bypassed (reversed)	A=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713	B=4eb7734b8933a491|o.0=0.2625,o.1=0.1713,o2.0=0.2625,o2.1=0.1713
+FunVoiceChanger behind another tool off (reversed)	A=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994	B=270b5a9eda022fd2|o.0=0.1619,o.1=0.0994

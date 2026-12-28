@@ -1,6 +1,8 @@
 //! Native path workers: lookup, attachment and preparation of endpoint and multi-input workers.
 
 use super::*;
+#[cfg(windows)]
+use std::collections::HashSet;
 
 /// One mixer source binding for `prepare_native_multi_input_worker`. Order
 /// must match the compiler's retained source-node order (`input_node_ids`),
@@ -23,6 +25,29 @@ pub enum NativeMultiInputSourceBinding<'a> {
     Generated,
     /// A Network Receive node: its validated sender/port/buffer parameters.
     Network(&'a audiorouter_domain::Node),
+}
+
+/// Whether a physical card's exact saved endpoint is available to open.
+#[cfg(windows)]
+pub(crate) fn physical_endpoint_available(
+    node: &audiorouter_domain::Node,
+    endpoints: &[audiorouter_windows_audio::EndpointInfo],
+) -> bool {
+    use audiorouter_windows_audio::EndpointDirection::{Capture, Render};
+
+    let Some(id) = node.parameters.get("endpointId").and_then(Value::as_str) else {
+        return false;
+    };
+    endpoints.iter().any(|endpoint| {
+        endpoint.id == id
+            && match node.kind {
+                NodeKind::PhysicalInput => {
+                    endpoint.direction == Capture || node_spatial_headphones(node)
+                }
+                NodeKind::PhysicalOutput => endpoint.direction == Render,
+                _ => false,
+            }
+    })
 }
 
 /// Why a capture endpoint cannot feed an Input Device node whose output port
@@ -56,12 +81,118 @@ pub(crate) fn capture_format_problem(
     None
 }
 
+/// A root of a prepared route that has nothing to open: it is off, nothing
+/// enabled leaves it, or it is not a capture or generator at all (F9, F21).
+/// The engine zeroed its connections, so a silent pacing input stands in.
+/// Exhaustive on purpose: a new kind must say whether it is a capture.
+#[cfg(windows)]
+fn is_silent_stand_in(session: &Session, node: &audiorouter_domain::Node) -> bool {
+    let captures = match node.kind {
+        NodeKind::PhysicalInput
+        | NodeKind::NetworkReceive
+        | NodeKind::ApplicationCapture
+        | NodeKind::EndpointLoopback
+        | NodeKind::VirtualRenderSource => true,
+        NodeKind::TestSignal
+        | NodeKind::AudioFile
+        | NodeKind::Soundboard
+        | NodeKind::Instrument
+        | NodeKind::PhysicalOutput
+        | NodeKind::VirtualCaptureSink
+        | NodeKind::NetworkSend
+        | NodeKind::Mixer
+        | NodeKind::Gain
+        | NodeKind::Mute
+        | NodeKind::Meter
+        | NodeKind::ParametricEq
+        | NodeKind::Compressor
+        | NodeKind::Gate
+        | NodeKind::Limiter
+        | NodeKind::Delay
+        | NodeKind::GraphicEq
+        | NodeKind::Pitch
+        | NodeKind::Recorder
+        | NodeKind::Plugin
+        | NodeKind::Volume
+        | NodeKind::BassTreble
+        | NodeKind::Dehum
+        | NodeKind::Declick
+        | NodeKind::InputSwitch
+        | NodeKind::OutputSwitch
+        | NodeKind::Denoise
+        | NodeKind::SpeechDenoise
+        | NodeKind::FirFilter
+        | NodeKind::SpectralGate
+        | NodeKind::TimeShift
+        | NodeKind::Duck
+        | NodeKind::FunVoiceChanger => false,
+    };
+    !captures
+        || !node.enabled
+        || (matches!(
+            node.kind,
+            NodeKind::ApplicationCapture
+                | NodeKind::EndpointLoopback
+                | NodeKind::VirtualRenderSource
+        ) && node.bypass)
+        || !session
+            .edges
+            .iter()
+            .any(|edge| edge.enabled && edge.source_node == node.id)
+}
+
+/// The format checks Play makes before it opens a device pair for the
+/// endpoint worker, in the words the multi-path worker uses for the same
+/// device: which card cannot use which device, and why. Without it the bridge's
+/// own refusal ("audio frame size was invalid") reaches the user. A mono device
+/// behind a stereo card, or a stereo device behind a mono card, is widened and
+/// accepted, as on the multi-path worker.
+pub(crate) fn endpoint_pair_refusal(
+    capture_name: &str,
+    capture: &audiorouter_windows_audio::EndpointInfo,
+    node_channels: usize,
+    render_name: &str,
+    render: &audiorouter_windows_audio::EndpointInfo,
+) -> Result<(), ControlError> {
+    let channels = match (usize::from(capture.channels), node_channels) {
+        (1, 2) | (2, 1) => usize::from(capture.channels),
+        _ => node_channels,
+    };
+    if let Some(problem) = capture_format_problem(capture, channels) {
+        return Err(ControlError::InvalidRequest(format!(
+            "{capture_name} cannot use its device: {problem}"
+        )));
+    }
+    if render.direction != audiorouter_windows_audio::EndpointDirection::Render {
+        return Err(ControlError::InvalidRequest(format!(
+            "{render_name} cannot play to its device: it is an input, not an output; choose an output device"
+        )));
+    }
+    if !output_format_supported(
+        render.is_ieee_float32(),
+        render.channels,
+        render.sample_rate_hz,
+    ) {
+        return Err(ControlError::InvalidRequest(format!(
+            "{render_name} cannot play to its device: it is set to {} channel(s) at {} Hz{}. AudioRouter plays to float devices with 2 to {} channels at 8-192 kHz; choose another output, or change it in Windows Sound settings (Properties, Advanced).",
+            render.channels,
+            render.sample_rate_hz,
+            if render.is_ieee_float32() { "" } else { " (not float)" },
+            MAX_OUTPUT_DEVICE_CHANNELS
+        )));
+    }
+    Ok(())
+}
+
 /// How `prepare_native_path_worker` receives source bindings: in the
 /// compiled input order, or keyed by source node.
 #[cfg(windows)]
 pub(crate) enum MultiInputBindings<'s, 'a> {
     Ordered(&'s [NativeMultiInputSourceBinding<'a>]),
-    ByNode(&'s HashMap<EntityId, NativeMultiInputSourceBinding<'a>>),
+    ByNode {
+        sources: &'s HashMap<EntityId, NativeMultiInputSourceBinding<'a>>,
+        unavailable_bypassed_endpoints: &'s HashSet<EntityId>,
+    },
 }
 
 impl ControlPlane {
@@ -78,6 +209,149 @@ impl ControlPlane {
                     false
                 }
             }
+    }
+
+    /// Release this session's own worker when the session is not playing. Stop
+    /// leaves a prepared worker attached ("configured-stopped"), and the next
+    /// preparation must replace it rather than fail with "already attached".
+    #[cfg(windows)]
+    pub(crate) fn release_stopped_worker_of(&mut self, id: &EntityId) -> Result<(), ControlError> {
+        if self
+            .runtimes
+            .get(id)
+            .is_some_and(|runtime| runtime.state() == RuntimeState::Running)
+        {
+            return Ok(());
+        }
+        if self.native_endpoint_session_is_attached(id) {
+            self.detach_native_endpoint_worker_for_session(id)?;
+        }
+        if self.native_multi_input_worker_session.as_ref() == Some(id)
+            && self.native_multi_input_worker.is_some()
+        {
+            self.detach_native_multi_input_worker()?;
+        }
+        Ok(())
+    }
+
+    /// Whether `id` still has a Recorder writing or finishing its file. A
+    /// stopped session in that state keeps its worker until the file is done.
+    #[cfg(windows)]
+    fn session_recorder_unfinished(&self, id: &EntityId) -> bool {
+        let writing = |state: RecorderState| {
+            matches!(
+                state,
+                RecorderState::Recording | RecorderState::Paused | RecorderState::Stopping
+            )
+        };
+        self.recorder_node_states
+            .iter()
+            .any(|(key, controller)| key.session == *id && writing(controller.state()))
+            || self
+                .recorders
+                .get(id)
+                .is_some_and(|controller| writing(controller.state()))
+    }
+
+    /// Make room for `keep` by releasing the stopped workers of other sessions,
+    /// as the desktop's Play always did. `exclusive` is true for the
+    /// multi-path and cable workers (nothing else may be attached); an endpoint
+    /// preview needs only the multi-path slot and a free endpoint slot. A
+    /// worker that is playing, or whose Recorder is still finishing a file, is
+    /// never released: the refusal names the session. Nothing is released
+    /// unless every blocking worker can be.
+    #[cfg(windows)]
+    pub(crate) fn release_other_stopped_workers(
+        &mut self,
+        keep: &EntityId,
+        exclusive: bool,
+    ) -> Result<(), ControlError> {
+        let primary = self
+            .native_endpoint_worker
+            .as_ref()
+            .and(self.native_endpoint_session.clone());
+        let secondary = self
+            .native_endpoint_worker_secondary
+            .as_ref()
+            .and(self.native_endpoint_session_secondary.clone());
+        let multi = self
+            .native_multi_input_worker
+            .as_ref()
+            .and(self.native_multi_input_worker_session.clone());
+        let endpoint_slots_full_of_others = primary.as_ref().is_some_and(|id| id != keep)
+            && secondary.as_ref().is_some_and(|id| id != keep);
+        let mut blocking: Vec<(EntityId, bool)> = Vec::new();
+        let mut add = |id: &Option<EntityId>, is_multi: bool, blocks: bool| {
+            if let Some(id) = id.as_ref().filter(|id| *id != keep && blocks) {
+                if !blocking.iter().any(|(seen, _)| seen == id) || is_multi {
+                    blocking.push((id.clone(), is_multi));
+                }
+            }
+        };
+        add(&multi, true, true);
+        add(&primary, false, exclusive || endpoint_slots_full_of_others);
+        add(
+            &secondary,
+            false,
+            exclusive || endpoint_slots_full_of_others,
+        );
+        let name_of = |plane: &Self, id: &EntityId| {
+            plane
+                .get_session(id)
+                .map_or_else(|_| id.as_str().to_owned(), |session| session.name.clone())
+        };
+        for (other, _) in &blocking {
+            let running = self
+                .runtimes
+                .get(other)
+                .is_some_and(|runtime| runtime.state() == RuntimeState::Running);
+            if running {
+                return Err(ControlError::InvalidRequest(format!(
+                    "Another session is playing: \"{}\". Stop it first, then press Play.",
+                    name_of(self, other)
+                )));
+            }
+            if self.session_recorder_unfinished(other) {
+                return Err(ControlError::InvalidRequest(format!(
+                    "Another session is still saving its recording: \"{}\". Wait for the recording to finish, then press Play.",
+                    name_of(self, other)
+                )));
+            }
+        }
+        for (other, is_multi) in blocking {
+            if is_multi {
+                self.detach_native_multi_input_worker()?;
+            } else if self.native_endpoint_session_is_attached(&other) {
+                self.detach_native_endpoint_worker_for_session(&other)?;
+            }
+        }
+        // A cable route another session prepared and never started.
+        if self
+            .cable_route_prepared
+            .as_ref()
+            .is_some_and(|(prepared, _)| prepared != keep)
+            && exclusive
+        {
+            self.cable_route_prepared = None;
+        }
+        Ok(())
+    }
+
+    /// The active audio endpoints. A test replaces the system's list, so the
+    /// gate that picks and binds a worker runs without a sound card.
+    #[cfg(windows)]
+    pub(crate) fn active_endpoint_inventory(
+        &self,
+    ) -> Result<Vec<audiorouter_windows_audio::EndpointInfo>, ControlError> {
+        #[cfg(test)]
+        if let Some(fake) = &self.fake_devices {
+            return Ok(fake.active_endpoints());
+        }
+        #[cfg(test)]
+        if let Some(inventory) = &self.test_endpoint_inventory {
+            return Ok(inventory.clone());
+        }
+        audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)
     }
 
     pub(crate) fn native_endpoint_worker_for_session(
@@ -200,6 +474,8 @@ impl ControlPlane {
             self.native_endpoint_worker_secondary = Some(worker);
             self.native_endpoint_session_secondary = Some(session_id);
         }
+        // What the saved graph silences is muted by source, before any graph.
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 
@@ -229,9 +505,12 @@ impl ControlPlane {
             &self.audio_thread_shared,
             worker,
         ));
-        self.native_multi_input_worker_session = Some(session_id);
+        self.native_multi_input_worker_session = Some(session_id.clone());
         self.native_multi_input_worker_generation = Some(generation);
         self.native_multi_input_applied_generation = None;
+        // Inputs the saved graph silences start silent (a bypassed one the
+        // worker opened, an input without a connection).
+        self.sync_silent_inputs(&session_id);
         Ok(())
     }
 
@@ -331,7 +610,10 @@ impl ControlPlane {
                 };
             }
         }
-        Ok(session)
+        // Every worker takes stereo blocks from its output cards, so a card saved
+        // with one channel is played at two (engine `output_cards`): one place
+        // for the prepare and for every live republish.
+        Ok(audiorouter_engine::widen_output_cards(&session).into_owned())
     }
 
     #[cfg(windows)]
@@ -360,6 +642,32 @@ impl ControlPlane {
             ));
         }
         let mut session = self.native_paths_session(&session_id)?;
+        let unavailable_bypassed_endpoints = match &bindings {
+            MultiInputBindings::ByNode {
+                unavailable_bypassed_endpoints,
+                ..
+            } => Some(*unavailable_bypassed_endpoints),
+            MultiInputBindings::Ordered(_) => None,
+        };
+        if let Some(unavailable_bypassed_endpoints) = unavailable_bypassed_endpoints {
+            // Keep the saved device choice. The runtime graph treats an
+            // unavailable bypassed endpoint like an endpoint switched off.
+            for node in &mut session.nodes {
+                if unavailable_bypassed_endpoints.contains(&node.id) {
+                    node.enabled = false;
+                }
+            }
+        }
+        // The packets this route's sources hand the worker per pass fix how
+        // many quanta its plugin bridges hold in flight, from the first
+        // block and for the life of the route.
+        let pipeline = match &bindings {
+            MultiInputBindings::Ordered(list) => crate::plugin_depth::route_pipeline_of(*list),
+            MultiInputBindings::ByNode { sources, .. } => {
+                crate::plugin_depth::route_pipeline_of(sources.values())
+            }
+        };
+        self.set_route_pipeline(&session_id, pipeline);
         let plugin_stages = self.prepare_plugin_stages(
             &session,
             audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
@@ -369,28 +677,63 @@ impl ControlPlane {
         // pass audio dry. Leaving it out made a later live un-bypass insert a
         // stage whose worker pipeline was empty: a quantum of silence and a
         // latency step. Live flag changes then only flip the bridge flag.
+        // The planner is told which plugins the session really has bypassed:
+        // the rewrite below hides it, and a bypassed plugin does not add its
+        // own latency (it keeps the worker's pipeline only).
+        let mut inactive_plugins = std::collections::HashSet::new();
         for node in session.nodes.iter_mut().filter(|node| {
             audiorouter_engine::hosts_plugin_worker(node.kind) && node.enabled && node.bypass
         }) {
             if plugin_stages.deactivate_started_bridge(&node.id) {
-                node.bypass = false;
+                crate::plugins::turn_plugin_on_for_compile(node, &mut inactive_plugins);
             }
         }
         let media =
             self.session_audio_media(&session, audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ)?;
-        let compiled = audiorouter_engine::compile_native_paths_with_plugins_and_audio(
+        let compiled = audiorouter_engine::compile_native_paths_with_plugin_flags(
             &session,
             RuntimeGeneration::new(generation),
             &plugin_stages.stages,
             &media,
+            &inactive_plugins,
         )
-        .map_err(|error| match error {
-            audiorouter_engine::GraphCompileError::UnsupportedPath(path) => ControlError::InvalidRequest(format!(
-                "{path} is not supported: a path needs one source or one Mixer, then a single chain, then its outputs"
-            )),
-            error => ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}")),
+        .map_err(|error| {
+            // Explained against the session the user saved, not the pruned copy.
+            let saved = self
+                .get_session(&session_id)
+                .map_or_else(|_| session.clone(), Clone::clone);
+            crate::refusals::compile_refusal(
+                &saved,
+                audiorouter_engine::refusal_reason::RefusalTarget::NativePaths,
+                &audiorouter_engine::refusal_reason::RefusalFacts {
+                    plugins: Some(&plugin_stages.stages),
+                    inactive_plugins: Some(&inactive_plugins),
+                    audio_media: Some(&media),
+                },
+                error,
+                |error| {
+                    ControlError::InvalidRequest(format!("multi-input graph rejected: {error:?}"))
+                },
+            )
         })?;
         let source_node_ids = compiled.input_node_ids().to_vec();
+        // The paths the compiler left out beside the ones that play, noted in the
+        // same words Setup check uses; named from the session the user saved.
+        let notes: Vec<serde_json::Value> = audiorouter_engine::refusal_reason::skipped_path_notes(
+            self.get_session(&session_id).unwrap_or(&session),
+            compiled.skipped_nodes(),
+        )
+        .iter()
+        .map(audiorouter_engine::refusal_reason::RefusalReason::to_json)
+        .collect();
+        // A route written by node (Play) names every device it can open. A
+        // root with none is silent by design, not an error (F9, F21): an
+        // input that is off, and a root that is not a capture at all (an
+        // unfed Mixer, switch, Recorder or tool, which the engine keeps only
+        // when nothing in the session can sound). The caller of
+        // `nativeMultiInputs.prepare` lists its sources itself and keeps the
+        // old rule that each is a device or an application.
+        let by_node = matches!(bindings, MultiInputBindings::ByNode { .. });
         let bindings = match bindings {
             MultiInputBindings::Ordered(list) => {
                 if source_node_ids.len() != list.len() {
@@ -401,23 +744,26 @@ impl ControlPlane {
                 }
                 list.iter().collect::<Vec<_>>()
             }
-            MultiInputBindings::ByNode(map) => source_node_ids
+            MultiInputBindings::ByNode { sources, .. } => source_node_ids
                 .iter()
                 .map(|node_id| {
-                    map.get(node_id).ok_or_else(|| {
-                        let name = session
-                            .nodes
-                            .iter()
-                            .find(|node| node.id == *node_id)
-                            .map_or(node_id.as_str(), |node| node.name.as_str());
-                        ControlError::InvalidRequest(format!(
-                            "no device or application is chosen for {name}"
-                        ))
-                    })
+                    let node = session.nodes.iter().find(|node| node.id == *node_id);
+                    sources
+                        .get(node_id)
+                        .or_else(|| {
+                            node.filter(|node| is_silent_stand_in(&session, node))
+                                .map(|_| &NativeMultiInputSourceBinding::Generated)
+                        })
+                        .ok_or_else(|| {
+                            crate::refusals::refused(vec![crate::refusals::device_not_chosen(
+                                &session, node_id,
+                            )])
+                        })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
         };
         let mut source_channels = Vec::with_capacity(source_node_ids.len());
+        let mut unopened_capture_nodes = HashSet::new();
         // Per source: render a 5.1/7.1 capture to two ears (headphones or speakers).
         let mut binaural_sources = Vec::with_capacity(source_node_ids.len());
         for (node_id, binding) in source_node_ids.iter().zip(bindings.iter().copied()) {
@@ -428,10 +774,12 @@ impl ControlPlane {
                 .ok_or_else(|| {
                     ControlError::InvalidRequest("prepared source node is missing".into())
                 })?;
-            if !node.enabled || node.bypass {
-                return Err(ControlError::InvalidRequest(
-                    "multi-input capture sources must be enabled and not bypassed".into(),
-                ));
+            // A bypassed input is still opened and muted at the gate
+            // (input_silence), so turning the bypass off needs no restart.
+            if !by_node && (!node.enabled || node.bypass) {
+                return Err(crate::refusals::refused(vec![crate::refusals::input_off(
+                    &session, node_id,
+                )]));
             }
             let channels = node
                 .ports
@@ -445,6 +793,14 @@ impl ControlPlane {
                 // The same engine classifier the binding used, not a copy of it.
                 (kind, NativeMultiInputSourceBinding::Generated)
                     if audiorouter_engine::renders_own_audio(kind) => {}
+                // The silent stand-in of a root that has nothing to open.
+                (_, NativeMultiInputSourceBinding::Generated)
+                    if by_node && is_silent_stand_in(&session, node) =>
+                {
+                    if audiorouter_engine::is_audio_source(node.kind) {
+                        unopened_capture_nodes.insert(node.id.clone());
+                    }
+                }
                 (NodeKind::NetworkReceive, NativeMultiInputSourceBinding::Network(_)) => {
                     if !(1..=audiorouter_windows_audio::MAX_NETWORK_CHANNELS).contains(&channels) {
                         return Err(ControlError::InvalidRequest(
@@ -534,6 +890,11 @@ impl ControlPlane {
                         ));
                     }
                 }
+                (NodeKind::EndpointLoopback, _) => {
+                    return Err(crate::refusals::refused(vec![
+                        crate::refusals::unusable_source(&session, node_id),
+                    ]));
+                }
                 _ => {
                     return Err(ControlError::InvalidRequest(
                         "multi-input capture sources must be enabled physical inputs or application captures matching their binding kind".into(),
@@ -554,7 +915,11 @@ impl ControlPlane {
                 "multi-input feeder preparation failed: {error:?}"
             ))
         })?;
-        if self.endpoint_monitor.is_none() {
+        #[cfg(test)]
+        let fake_devices = self.fake_devices.clone();
+        #[cfg(not(test))]
+        let fake_devices: Option<()> = None;
+        if self.endpoint_monitor.is_none() && fake_devices.is_none() {
             self.endpoint_monitor = Some(
                 audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?,
             );
@@ -580,6 +945,12 @@ impl ControlPlane {
                     ),
                 ),
                 NativeMultiInputSourceBinding::Physical(endpoint) => {
+                    // A test's fake device opens as a fed silence (no WASAPI).
+                    #[cfg(test)]
+                    if let Some(fake) = &fake_devices {
+                        capture_clients.push(fake.open_capture(&endpoint.id)?);
+                        continue;
+                    }
                     let monitor = self
                         .endpoint_monitor
                         .as_mut()
@@ -722,13 +1093,24 @@ impl ControlPlane {
                     ))
                 })?;
         self.attach_native_multi_input_worker(session_id.clone(), generation, worker)?;
-        plugin_stages.publish(self, &session_id)?;
+        if let Some(worker) = self.native_multi_input_worker.as_mut() {
+            worker.unopened_capture_nodes = unopened_capture_nodes;
+            if let Some(unavailable_bypassed_endpoints) = unavailable_bypassed_endpoints {
+                worker
+                    .unavailable_bypassed_endpoints
+                    .clone_from(unavailable_bypassed_endpoints);
+            }
+        }
+        if let Err(error) = plugin_stages.publish(self, &session_id) {
+            let _ = self.detach_native_multi_input_worker();
+            return Err(error);
+        }
         self.live_graph_stale.remove(&session_id);
         self.live_publication_warnings.remove(&session_id);
         self.multi_input_application_sources = application_sources;
         self.register_multi_input_generators(&session_id);
         self.pending_endpoint_changes.clear();
-        Ok(json!({
+        let mut answer = json!({
             "sessionId": session_id,
             "generation": generation,
             "state": "configured-stopped",
@@ -744,7 +1126,11 @@ impl ControlPlane {
                 .as_ref()
                 .ok_or(ControlError::Internal("attached native worker missing"))?
                 .output_node_ids(),
-        }))
+        });
+        if !notes.is_empty() {
+            answer["notes"] = json!(notes);
+        }
+        Ok(answer)
     }
 
     #[cfg(windows)]
@@ -862,8 +1248,9 @@ impl ControlPlane {
         }
         worker.set_privacy_muted(self.privacy_muted);
         self.native_duplex_worker = Some(worker);
-        self.native_duplex_worker_session = Some(session_id);
+        self.native_duplex_worker_session = Some(session_id.clone());
         self.native_duplex_worker_generation = Some(generation);
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 
@@ -913,6 +1300,8 @@ impl ControlPlane {
             .remove(bus_id)
             .ok_or(ControlError::Internal("native binding missing"))?;
         self.deactivate_virtual_bridge(bus_id);
+        // A cable's blocks are the driver's period; one pass reads one block.
+        self.set_route_packet_frames(&session_id, u32::from(binding.frames_per_quantum()));
         let worker = audiorouter_windows_audio::NativeBridgeInputWorker::from_render_source_binding(
             binding, render, bridge,
         );
@@ -920,6 +1309,7 @@ impl ControlPlane {
         self.native_render_source_worker = Some(worker);
         self.native_render_source_worker_session = Some(session_id);
         self.native_render_source_worker_generation = Some(generation);
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 
@@ -946,6 +1336,16 @@ impl ControlPlane {
                 "native endpoint worker limit reached or session is already attached".into(),
             ));
         }
+        // A caller that knows the cards (Play) has already named them; the
+        // endpoint methods name the devices' roles.
+        endpoint_pair_refusal("the input", capture, 2, "the output", render)?;
+        // The capture device's period is the packet this route's plugin
+        // bridges are lined up by, from the first block and for the life of
+        // the route (see `plugin_depth`).
+        let packet_frames =
+            crate::plugin_depth::packet_frames_from_period_100ns(capture.default_period_100ns)
+                .unwrap_or(crate::plugin_depth::FALLBACK_PACKET_FRAMES);
+        self.set_route_packet_frames(&session_id, packet_frames);
         let bridge =
             audiorouter_windows_audio::WasapiSchedulerBridge::new_for_endpoints_at_graph_rate(
                 2,
@@ -956,6 +1356,21 @@ impl ControlPlane {
                 audiorouter_engine::INTERNAL_SAMPLE_RATE_HZ,
             )
             .map_err(audio_control_error)?;
+        // Tests with fake devices open a fake microphone and speaker in place
+        // of the two WASAPI clients; the bridge above is the real one.
+        #[cfg(test)]
+        if let Some(fake) = self.fake_devices.clone() {
+            let microphone = fake.open_silent_capture(&capture.id)?;
+            let speaker = fake.open_render(&render.id)?;
+            let worker = audiorouter_windows_audio::WasapiEndpointWorker::new_with_fakes(
+                microphone,
+                &capture.id,
+                speaker,
+                &render.id,
+                bridge,
+            );
+            return self.attach_native_endpoint_worker(session_id, worker);
+        }
         if self.endpoint_monitor.is_none() {
             self.endpoint_monitor = Some(
                 audiorouter_windows_audio::EndpointMonitor::start().map_err(audio_control_error)?,

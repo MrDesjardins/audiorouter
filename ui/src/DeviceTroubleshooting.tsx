@@ -18,7 +18,6 @@ export function DeviceTroubleshooting({
   sessionRunning,
   startSession,
   stopSession,
-  addEndpointLoopback,
   captureEndpointId,
   setCaptureEndpointId,
   renderEndpointId,
@@ -31,7 +30,6 @@ export function DeviceTroubleshooting({
   sessionRunning: boolean;
   startSession: () => Promise<boolean>;
   stopSession: (propagateFailure?: boolean) => Promise<void>;
-  addEndpointLoopback: (endpointId: string) => void;
   captureEndpointId: string;
   setCaptureEndpointId: Dispatch<SetStateAction<string>>;
   renderEndpointId: string;
@@ -51,7 +49,6 @@ export function DeviceTroubleshooting({
           await startSession();
         }}
         onStop={stopSession}
-        onAddEndpointLoopback={addEndpointLoopback}
         captureEndpointId={captureEndpointId}
         setCaptureEndpointId={setCaptureEndpointId}
         renderEndpointId={renderEndpointId}

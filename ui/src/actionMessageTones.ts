@@ -82,7 +82,6 @@ export const MESSAGE_TONES = {
   "g1.appNoAudioOneInput": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioOnlySource": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickApp": { tone: "error", actions: ["goToIssueNode"] },
-  "g1.appNoAudioPickDevices": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickExe": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickInput": { tone: "error", actions: ["goToIssueNode"] },
   "g1.appNoAudioPickOutput": { tone: "error", actions: ["goToIssueNode"] },
@@ -304,6 +303,7 @@ export const MESSAGE_TONES = {
   "workspaceEvents.comparisonRestoreFailed": ERROR,
   "workspaceEvents.recovered": INFO,
   "workspaceEvents.recoveryFailed": ERROR,
+  "workspaceEvents.previewStopped": ERROR,
 } as const satisfies Partial<Record<MessageKey, Declared>>;
 
 export type ToneKey = keyof typeof MESSAGE_TONES;

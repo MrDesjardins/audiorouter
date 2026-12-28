@@ -9,7 +9,7 @@ use super::*;
 use crate::test_support::*;
 
 #[path = "../../../tests/support/fuzz.rs"]
-mod fuzz;
+pub(crate) mod fuzz;
 
 #[global_allocator]
 static ALLOCATOR: fuzz::TrackingAllocator = fuzz::TrackingAllocator;

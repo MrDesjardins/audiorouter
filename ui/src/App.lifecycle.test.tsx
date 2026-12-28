@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DiagnosticsSnapshot, EventsSubscribeResult } from "@audiorouter/contracts";
 import type { ProcessorDescriptor } from "./processorCatalog";
 import { App } from "./App";
+import { AudioRouterRpcError } from "@audiorouter/contracts";
 import { createDisconnectedBackend } from "./backend";
 import { demoSession } from "./fixtures";
 
@@ -70,6 +71,19 @@ async function fixture(savedSession = demoSession) {
       state: "running" as const,
       generation: 1,
       runtime: "native" as const,
+    })),
+    // The backend picks the worker; the default route is the one-microphone,
+    // one-output chain on the single-endpoint worker.
+    prepareNativePaths: vi.fn(async (sessionId: string) => ({
+      sessionId,
+      generation: 1,
+      state: "configured-stopped" as const,
+      worker: "endpoint" as const,
+      prepared: true,
+      pathCount: 1,
+      sourceNodeIds: ["mic"],
+      branchNodeIds: ["headphones"],
+      renderEndpointIds: ["focusrite"],
     })),
     rebindNativeEndpoint: vi.fn(async (sessionId: string, captureEndpointId: string, renderEndpointId: string) => ({
       sessionId,
@@ -220,20 +234,18 @@ describe("session refresh and playback regressions", () => {
     expect(await screen.findByRole("heading", { name: "OBS Studio" }, { timeout: 10000 })).toBeTruthy();
   });
 
-  it("rebinds a stopped native worker to the selected endpoints before Play", async () => {
+  it("asks the backend to prepare the route before Play, which replaces a stopped worker itself", async () => {
     const { backend } = await fixture();
-    window.localStorage.setItem(
-      `audiorouter.ui.endpoint-binding.${demoSession.id}`,
-      JSON.stringify({ captureEndpointId: "voicemeeter-b1", renderEndpointId: "focusrite" }),
-    );
     await renderReady(<App backend={backend} />);
     await waitFor(() => expect(backend.listSessions).toHaveBeenCalled());
     start();
     await waitFor(() => expect(backend.startSession).toHaveBeenCalled());
-    expect(backend.rebindNativeEndpoint).toHaveBeenCalledWith(demoSession.id, "voicemeeter-b1", "focusrite");
-    expect(backend.rebindNativeEndpoint.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(backend.prepareNativePaths).toHaveBeenCalledWith(demoSession.id, undefined);
+    expect(backend.prepareNativePaths.mock.invocationCallOrder[0]).toBeLessThan(
       backend.startSession.mock.invocationCallOrder[0],
     );
+    // The desktop no longer rebinds or detaches an endpoint worker on its own.
+    expect(backend.rebindNativeEndpoint).not.toHaveBeenCalled();
   });
 
   const pathNode = (
@@ -292,6 +304,8 @@ describe("session refresh and playback regressions", () => {
       sessionId,
       generation: 1,
       state: "configured-stopped" as const,
+      worker: "paths" as const,
+      prepared: true,
       pathCount: 2,
       sourceNodeIds: ["mic", "cable-b"],
       branchNodeIds: ["cable-a", "scarlett"],
@@ -303,7 +317,7 @@ describe("session refresh and playback regressions", () => {
     await screen.findByRole("heading", { name: "Patrick Main Session" });
     start();
     await waitFor(() => expect(backend.startSession).toHaveBeenCalledWith(demoSession.id, expect.any(String)));
-    expect(prepareNativePaths).toHaveBeenCalledWith(demoSession.id);
+    expect(prepareNativePaths).toHaveBeenCalledWith(demoSession.id, undefined);
     expect(prepareNativePaths.mock.invocationCallOrder[0]).toBeLessThan(
       backend.startSession.mock.invocationCallOrder[0],
     );
@@ -331,6 +345,8 @@ describe("session refresh and playback regressions", () => {
       sessionId,
       generation: 1,
       state: "configured-stopped" as const,
+      worker: "paths" as const,
+      prepared: true,
       pathCount: 1,
       sourceNodeIds: ["synth"],
       branchNodeIds: ["speakers"],
@@ -341,7 +357,7 @@ describe("session refresh and playback regressions", () => {
     await screen.findByRole("heading", { name: "Synth check" });
     start();
     await waitFor(() => expect(backend.startSession).toHaveBeenCalledWith(demoSession.id, expect.any(String)));
-    expect(prepareNativePaths).toHaveBeenCalledWith(demoSession.id);
+    expect(prepareNativePaths).toHaveBeenCalledWith(demoSession.id, undefined);
     expect(prepareNativeEndpoint).not.toHaveBeenCalled();
     expect(backend.rebindNativeEndpoint).not.toHaveBeenCalled();
   });
@@ -363,6 +379,8 @@ describe("session refresh and playback regressions", () => {
       sessionId,
       generation: 1,
       state: "configured-stopped" as const,
+      worker: "paths" as const,
+      prepared: true,
       pathCount: 1,
       sourceNodeIds: ["tone"],
       branchNodeIds: ["speakers"],
@@ -373,19 +391,31 @@ describe("session refresh and playback regressions", () => {
     await screen.findByRole("heading", { name: "Tone check" });
     start();
     await waitFor(() => expect(backend.startSession).toHaveBeenCalledWith(demoSession.id, expect.any(String)));
-    expect(prepareNativePaths).toHaveBeenCalledWith(demoSession.id);
+    expect(prepareNativePaths).toHaveBeenCalledWith(demoSession.id, undefined);
     expect(prepareNativeEndpoint).not.toHaveBeenCalled();
   });
 
-  it("names the device node that still needs a device before a multi-path Play", async () => {
+  it("marks the device node the backend says still needs a device, and starts nothing", async () => {
     const { backend } = await fixture(voiceAndGame());
-    const prepareNativePaths = vi.fn();
+    const prepareNativePaths = vi.fn(async () => {
+      throw new AudioRouterRpcError({
+        code: -32000,
+        message: "choose the device for scarlett in its Properties",
+        data: {
+          code: "nodeNotReady",
+          fieldPath: null,
+          resourceIds: ["scarlett"],
+          retryable: false,
+          remediation: "choose the device",
+        },
+      });
+    });
     await renderReady(<App backend={{ ...backend, prepareNativePaths }} />);
     await waitFor(() => expect(backend.listSessions).toHaveBeenCalled());
     await screen.findByRole("heading", { name: "Patrick Main Session" });
     start();
-    await messageBar().findByText(/Choose the device for scarlett in Properties/);
-    expect(prepareNativePaths).not.toHaveBeenCalled();
+    await messageBar().findByText(/choose the device for scarlett in its Properties/i);
+    expect(prepareNativePaths).toHaveBeenCalledTimes(1);
     expect(backend.startSession).not.toHaveBeenCalled();
   });
 
@@ -417,6 +447,8 @@ describe("session refresh and playback regressions", () => {
       sessionId,
       generation: 1,
       state: "configured-stopped" as const,
+      worker: "paths" as const,
+      prepared: true,
       pathCount: 2,
       sourceNodeIds: ["mic", "cable-b"],
       branchNodeIds: ["cable-a", "scarlett"],
@@ -504,6 +536,8 @@ describe("session refresh and playback regressions", () => {
       sessionId,
       generation: 1,
       state: "configured-stopped" as const,
+      worker: "paths" as const,
+      prepared: true,
       pathCount: 2,
       sourceNodeIds: ["mic"],
       branchNodeIds: ["voice", "headphones"],
@@ -542,6 +576,8 @@ describe("session refresh and playback regressions", () => {
       sessionId,
       generation: 1,
       state: "configured-stopped" as const,
+      worker: "paths" as const,
+      prepared: true,
       pathCount: 2,
       sourceNodeIds: ["mic"],
       branchNodeIds: ["voice", "headphones"],
@@ -606,6 +642,8 @@ describe("session refresh and playback regressions", () => {
               sessionId,
               generation: 1,
               state: "configured-stopped" as const,
+              worker: "paths" as const,
+              prepared: true,
               pathCount: 2,
               sourceNodeIds: ["mic"],
               branchNodeIds: ["voice", "headphones"],
@@ -706,13 +744,23 @@ describe("session refresh and playback regressions", () => {
 
   it("points users to the device in Properties without starting a simulated session when audio is unprepared", async () => {
     const { backend } = await fixture();
-    backend.refreshDiagnostics = vi.fn(createDisconnectedBackend().refreshDiagnostics);
+    backend.prepareNativePaths = vi.fn(async () => {
+      throw new AudioRouterRpcError({
+        code: -32000,
+        message: "choose the device for headphones in its Properties",
+        data: {
+          code: "nodeNotReady",
+          fieldPath: null,
+          resourceIds: ["headphones"],
+          retryable: false,
+          remediation: "choose the device",
+        },
+      });
+    });
     await renderReady(<App backend={backend} />);
     await waitFor(() => expect(backend.listSessions).toHaveBeenCalled());
     start();
-    await messageBar().findByText(/No audio started. Choose the speaker or headphones/);
-    expect(screen.getByRole("tab", { name: "Tools" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByRole("tab", { name: "Devices" })).toBeNull();
+    await messageBar().findByText(/choose the device for headphones in its Properties/i);
     expect(backend.startSession).not.toHaveBeenCalled();
   });
 
@@ -759,12 +807,22 @@ describe("switching sessions", () => {
           : "implemented-not-activated") as DiagnosticsSnapshot["nativeAdapter"],
         nativeAdapterKind: native.sessionId ? "endpoint" : null,
       })),
-      prepareNativeEndpoint: vi.fn(async (sessionId: string, captureEndpointId: string, renderEndpointId: string) => {
+      prepareNativePaths: vi.fn(async (sessionId: string) => {
         if (native.sessionId && native.sessionId !== sessionId)
           throw new Error("native endpoint worker limit reached or session is already attached");
         native.sessionId = sessionId;
         native.adapter = "configured-stopped";
-        return { sessionId, state: "configured-stopped" as const, captureEndpointId, renderEndpointId };
+        return {
+          sessionId,
+          state: "configured-stopped" as const,
+          worker: "endpoint" as const,
+          prepared: true,
+          generation: 1,
+          pathCount: 1,
+          sourceNodeIds: ["mic"],
+          branchNodeIds: ["headphones"],
+          renderEndpointIds: ["headphones"],
+        };
       }),
       detachNativeEndpoint: vi.fn(async (sessionId: string) => {
         if (native.sessionId !== sessionId) throw new Error("native endpoint worker is not attached to this session");

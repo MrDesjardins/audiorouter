@@ -1,6 +1,10 @@
 //! RPC handlers for devices, native endpoints, outputs, paths, bridges and pumps.
 
 use super::*;
+#[cfg(windows)]
+use crate::worker_choice::{choose_native_worker, single_endpoint_devices, NativeWorker};
+#[cfg(windows)]
+use std::collections::HashSet;
 
 /// Device-loss recoveries allowed in ten minutes before a flapping device
 /// leaves the route stopped (RES-3).
@@ -374,8 +378,7 @@ impl ControlPlane {
             .and_then(Value::as_str)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| ControlError::InvalidRequest("renderEndpointId is required".into()))?;
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoint_inventory()?;
         let capture = endpoints
             .iter()
             .find(|endpoint| {
@@ -640,6 +643,144 @@ impl ControlPlane {
         &mut self,
         params: Option<Value>,
     ) -> Result<Value, ControlError> {
+        let session_id = params
+            .as_ref()
+            .and_then(|params| params.get("sessionId"))
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(EntityId::new);
+        // A bypassed card never blocks Play: when preparing fails and the
+        // route has bypassed devices, try once more without opening them. A
+        // device that is busy or refused then costs only its own silent card.
+        // The retry's own error wins when it comes from an active card; the
+        // first error stays when the retry failed only because the bypassed
+        // cards were left out. No failed preparation leaves a worker attached.
+        let answer = match self.prepare_native_paths_answer(params.clone(), false) {
+            Ok(answer) => answer,
+            Err(first_error) => {
+                if let Some(session_id) = session_id.as_ref() {
+                    self.release_failed_prepare_worker(session_id);
+                }
+                if !self.has_bypassed_device(params.as_ref()) {
+                    return Err(first_error);
+                }
+                match self.prepare_native_paths_answer(params, true) {
+                    Ok(answer) => answer,
+                    Err(retry_error) => {
+                        if let Some(session_id) = session_id.as_ref() {
+                            self.release_failed_prepare_worker(session_id);
+                        }
+                        let exclusion_only = session_id.as_ref().is_some_and(|session_id| {
+                            self.retry_error_is_exclusion_only(session_id, &retry_error)
+                        });
+                        return Err(if exclusion_only {
+                            first_error
+                        } else {
+                            retry_error
+                        });
+                    }
+                }
+            }
+        };
+        // Every answer any test receives must satisfy the published schema:
+        // the desktop reads `prepared` and `worker` from it, and a cable
+        // route once answered without them.
+        #[cfg(test)]
+        if let Err(mismatch) = crate::prepare_answer_tests::conforms(
+            &answer,
+            &crate::api_output_schema::method_output_schema("nativePaths.prepare"),
+            "result",
+        ) {
+            panic!("nativePaths.prepare answered {answer} against its schema: {mismatch}");
+        }
+        Ok(answer)
+    }
+
+    /// Release a stopped worker or cable preparation this session left attached
+    /// after a failed preparation. A running session is never touched.
+    #[cfg(windows)]
+    fn release_failed_prepare_worker(&mut self, session_id: &EntityId) {
+        if self
+            .runtimes
+            .get(session_id)
+            .is_some_and(|runtime| runtime.state() == RuntimeState::Running)
+        {
+            return;
+        }
+        if self.native_endpoint_session_is_attached(session_id) {
+            let _ = self.detach_native_endpoint_worker_for_session(session_id);
+        }
+        if self.native_multi_input_worker_session.as_ref() == Some(session_id)
+            && self.native_multi_input_worker.is_some()
+        {
+            let _ = self.detach_native_multi_input_worker();
+        }
+        if self
+            .cable_route_prepared
+            .as_ref()
+            .is_some_and(|(id, _)| id == session_id)
+        {
+            self.cable_route_prepared = None;
+        }
+    }
+
+    /// Whether a retry error is only a consequence of leaving the bypassed
+    /// cards out (for example the sole output was bypassed), so the first
+    /// error is the one to report. An error that names an active card or a
+    /// device open belongs to the retry.
+    #[cfg(windows)]
+    pub(crate) fn retry_error_is_exclusion_only(
+        &self,
+        session_id: &EntityId,
+        error: &ControlError,
+    ) -> bool {
+        let Ok(session) = self.get_session(session_id) else {
+            return false;
+        };
+        let bypassed = |id: &str| {
+            session
+                .nodes
+                .iter()
+                .any(|node| node.id.as_str() == id && node.bypass)
+        };
+        match error {
+            ControlError::Refused { reasons, .. } => reasons
+                .iter()
+                .all(|reason| reason.node_ids.iter().all(|id| bypassed(id.as_str()))),
+            ControlError::InvalidRequest(message) => {
+                message.starts_with("multi-input graph rejected:")
+                    || message.contains("Nothing is connected")
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the saved route these parameters name has a bypassed Input or
+    /// Output device card.
+    #[cfg(windows)]
+    fn has_bypassed_device(&self, params: Option<&Value>) -> bool {
+        params
+            .and_then(|params| params.get("sessionId"))
+            .and_then(Value::as_str)
+            .and_then(|id| self.get_session(&EntityId::new(id)).ok())
+            .is_some_and(|session| {
+                session.nodes.iter().any(|node| {
+                    node.enabled
+                        && node.bypass
+                        && matches!(
+                            node.kind,
+                            NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                        )
+                })
+            })
+    }
+
+    #[cfg(windows)]
+    fn prepare_native_paths_answer(
+        &mut self,
+        params: Option<Value>,
+        skip_bypassed_devices: bool,
+    ) -> Result<Value, ControlError> {
         let params =
             params.ok_or_else(|| ControlError::InvalidRequest("sessionId is required".into()))?;
         let session_id = params
@@ -651,41 +792,167 @@ impl ControlPlane {
         let generation = self.requested_or_next_generation(&params, &session_id)?;
         let session = audiorouter_engine::prune_inactive_upstream(self.get_session(&session_id)?)
             .into_owned();
+        // The route to judge: the unsaved edit the desktop is about to preview
+        // (`candidate`), or the saved session. The shape, the worker and the
+        // cards named in a refusal all come from this one session.
+        let saved = self.get_session(&session_id)?.clone();
+        let candidate = match params.get("candidate") {
+            None | Some(Value::Null) => None,
+            Some(value) => {
+                let candidate: Session =
+                    serde_json::from_value(value.clone()).map_err(|error| {
+                        ControlError::InvalidRequest(format!("invalid preview candidate: {error}"))
+                    })?;
+                if candidate.id != session_id || candidate.revision != saved.revision {
+                    return Err(ControlError::InvalidRequest(
+                        "preview candidate must target the current saved session revision".into(),
+                    ));
+                }
+                Some(candidate)
+            }
+        };
+        let target = candidate.as_ref().unwrap_or(&saved);
         // A cable-to-cable route needs no endpoint: its leases open at start.
-        // Any earlier cable preparation is replaced by this one.
+        // Any earlier cable preparation is replaced by this one. Only a saved
+        // route is prepared: a cable route cannot play an unsaved edit.
         if self.cable_route_session() == Some(&session_id) && !self.cable_route_running() {
             self.cable_route_prepared = None;
         }
-        if let Some(shape) = cable_route_shape(&session) {
-            return self.prepare_cable_route(&session_id, generation, &shape?);
+        if let Some(shape) = cable_route_shape(&audiorouter_engine::prune_inactive_upstream(target))
+        {
+            let shape = shape?;
+            if candidate.is_some() {
+                return Ok(json!({
+                    "sessionId": session_id,
+                    "state": "not-prepared",
+                    "worker": "cable",
+                    "prepared": false,
+                }));
+            }
+            self.release_stopped_worker_of(&session_id)?;
+            self.release_other_stopped_workers(&session_id, true)?;
+            return self.prepare_cable_route(&session_id, generation, &shape);
         }
-        let endpoints =
-            audiorouter_windows_audio::enumerate_active_endpoints().map_err(audio_control_error)?;
+        let endpoints = self.active_endpoint_inventory()?;
+        // A device the node has not chosen, or that is unplugged, is reported
+        // against that node, so the desktop marks it and REST/MCP name it.
         let endpoint_for = |node: &audiorouter_domain::Node, direction| {
             let endpoint_id = node
                 .parameters
                 .get("endpointId")
                 .and_then(Value::as_str)
                 .ok_or_else(|| {
-                    ControlError::InvalidRequest(format!(
-                        "choose the device for {} in its Properties",
-                        node.name
-                    ))
+                    crate::refusals::refused(vec![crate::refusals::device_not_chosen(
+                        target, &node.id,
+                    )])
                 })?;
             endpoints
                 .iter()
                 .find(|endpoint| endpoint.id == endpoint_id && endpoint.direction == direction)
                 .ok_or_else(|| {
-                    ControlError::InvalidRequest(format!(
-                        "the device chosen for {} is not connected; choose it again in its Properties",
-                        node.name
-                    ))
+                    crate::refusals::refused(vec![crate::refusals::device_not_connected(
+                        target, &node.id,
+                    )])
                 })
         };
+        // The one rule for which worker plays a session; the desktop, REST and
+        // MCP all arrive here. An unsaved edit (`candidate`) can only be
+        // previewed on the endpoint worker: for any other shape nothing is
+        // prepared and the caller is told to save the route first.
+        let choice = choose_native_worker(target);
+        if candidate.is_some() && choice.worker != NativeWorker::SingleEndpoint {
+            return Ok(json!({
+                "sessionId": session_id,
+                "state": "not-prepared",
+                "worker": "paths",
+                "prepared": false,
+            }));
+        }
+        // Every card without a device, at once and by the name it has in the
+        // route being judged (an unsaved card is not in the saved session).
+        let missing = crate::refusals::missing_device_reasons(
+            &audiorouter_engine::prune_inactive_upstream(target),
+        );
+        if !missing.is_empty() {
+            return Err(crate::refusals::refused(missing));
+        }
+        // This session's own earlier preparation, left attached by Stop, is
+        // replaced: REST and MCP Play must work a second time exactly as the
+        // desktop's Play does.
+        self.release_stopped_worker_of(&session_id)?;
+        self.release_other_stopped_workers(
+            &session_id,
+            choice.worker != NativeWorker::SingleEndpoint,
+        )?;
+        if choice.worker == NativeWorker::SingleEndpoint {
+            let (capture_node, render_node) = single_endpoint_devices(target).ok_or(
+                ControlError::Internal("the endpoint worker was chosen without both devices"),
+            )?;
+            let capture = endpoint_for(
+                capture_node,
+                audiorouter_windows_audio::EndpointDirection::Capture,
+            )?;
+            let render = endpoint_for(
+                render_node,
+                audiorouter_windows_audio::EndpointDirection::Render,
+            )?;
+            // The checks the multi-path worker makes, with the same sentences
+            // naming the card, before the bridge gives its own text.
+            let capture_channels = capture_node
+                .ports
+                .iter()
+                .find(|port| port.direction == PortDirection::Output)
+                .map_or(2, |port| usize::from(port.channels));
+            crate::native_paths::endpoint_pair_refusal(
+                &capture_node.name,
+                capture,
+                capture_channels,
+                &render_node.name,
+                render,
+            )?;
+            self.validate_endpoint_feedback(target)?;
+            self.prepare_native_endpoint_worker(session_id.clone(), capture, render, 0, 3, 100)?;
+            return Ok(json!({
+                "sessionId": session_id,
+                "generation": generation,
+                "state": "configured-stopped",
+                "worker": "endpoint",
+                "prepared": true,
+                "pathCount": 1,
+                "sourceNodeIds": [capture_node.id],
+                "branchNodeIds": [render_node.id],
+                "renderEndpointIds": [render.id],
+            }));
+        }
+        // A closed loop through the route's own devices is refused before any
+        // card is judged or opened, so a feedback refusal names the loop even
+        // when its input is a kind Play cannot open on its own.
+        self.validate_endpoint_feedback(target)?;
+        let unavailable_bypassed_endpoints: HashSet<_> = session
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.enabled
+                    && node.bypass
+                    && ((matches!(
+                        node.kind,
+                        NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                    ) && (skip_bypassed_devices
+                        || !crate::native_paths::physical_endpoint_available(node, &endpoints)))
+                        // A bypassed loopback or Cable input behaves like the
+                        // card deleted: the worker binds no device for it.
+                        || matches!(
+                            node.kind,
+                            NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource
+                        ))
+            })
+            .map(|node| node.id.clone())
+            .collect();
         let mut bindings = HashMap::new();
         let mut mono_nodes = Vec::new();
         for node in session.nodes.iter().filter(|node| {
             node.enabled
+                && !unavailable_bypassed_endpoints.contains(&node.id)
                 && session
                     .edges
                     .iter()
@@ -727,58 +994,24 @@ impl ControlPlane {
                     NativeMultiInputSourceBinding::Physical(endpoint)
                 }
                 NodeKind::NetworkReceive => NativeMultiInputSourceBinding::Network(node),
-                NodeKind::ApplicationCapture => {
-                    let process_id = node
-                        .parameters
-                        .get("processId")
-                        .and_then(Value::as_u64)
-                        .and_then(|id| u32::try_from(id).ok());
-                    let executable = node.parameters.get("executable").and_then(Value::as_str);
-                    let creation_time = node
-                        .parameters
-                        .get("creationTime100ns")
-                        .and_then(Value::as_str)
-                        .and_then(|value| value.parse::<u64>().ok());
-                    let all_instances =
-                        node.parameters.get("processPolicy").and_then(Value::as_str)
-                            == Some("allVerifiedInstances");
-                    let (process_id, creation_time) = match (executable, all_instances) {
-                        // A PID-free source (goals, a chosen .exe) names an app,
-                        // not a process: bind to its one running root now. The
-                        // process-tree loopback then captures its helpers too.
-                        (Some(executable), true) => resolve_running_application(
-                            &node.name,
-                            executable,
-                            node.parameters
-                                .get("executablePath")
-                                .and_then(Value::as_str),
-                        )?,
-                        _ => (process_id, creation_time),
-                    };
-                    let (Some(process_id), Some(executable), Some(creation_time)) =
-                        (process_id, executable, creation_time)
-                    else {
-                        return Err(ControlError::InvalidRequest(format!(
-                            "Select a running application for {} in its Properties.",
-                            node.name
-                        )));
-                    };
-                    NativeMultiInputSourceBinding::Application {
-                        process_id,
-                        expected_executable: executable,
-                        expected_executable_path: node
-                            .parameters
-                            .get("executablePath")
-                            .and_then(Value::as_str),
-                        expected_creation_time_100ns: creation_time,
-                        mode: audiorouter_windows_audio::ProcessLoopbackMode::IncludeTargetTree,
+                NodeKind::ApplicationCapture => match application_path_binding(&session, node) {
+                    Ok(binding) if node.bypass && !application_path_is_available(binding) => {
+                        continue
                     }
+                    Ok(binding) => binding,
+                    Err(_) if node.bypass => continue,
+                    Err(error) => return Err(error),
+                },
+                // Play cannot open a loopback or a Cable input on this worker.
+                // Bypassed, it has nothing to add either way, so a silent
+                // stand-in takes its place.
+                NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource if node.bypass => {
+                    continue
                 }
                 NodeKind::EndpointLoopback | NodeKind::VirtualRenderSource => {
-                    return Err(ControlError::InvalidRequest(format!(
-                        "{} cannot feed a multi-path session yet",
-                        node.name
-                    )));
+                    return Err(crate::refusals::refused(vec![
+                        crate::refusals::unusable_source(&session, &node.id),
+                    ]));
                 }
                 // Exhaustive on purpose (no `_` arm): a new kind must say here
                 // whether it is a source. The generators were bound above.
@@ -818,15 +1051,29 @@ impl ControlPlane {
             };
             bindings.insert(node.id.clone(), binding);
         }
-        self.native_multi_input_device_channels = mono_nodes;
-        let prepared = self.prepare_native_path_worker(
+        // The widening belongs to the route that is prepared. A refused
+        // prepare (another route already plays) must not replace the playing
+        // route's own list: its next live edit would compile for the wrong
+        // device width.
+        let playing_channels =
+            std::mem::replace(&mut self.native_multi_input_device_channels, mono_nodes);
+        let prepared = match self.prepare_native_path_worker(
             session_id.clone(),
             generation,
-            MultiInputBindings::ByNode(&bindings),
+            MultiInputBindings::ByNode {
+                sources: &bindings,
+                unavailable_bypassed_endpoints: &unavailable_bypassed_endpoints,
+            },
             0,
             3,
             100,
-        )?;
+        ) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                self.native_multi_input_device_channels = playing_channels;
+                return Err(error);
+            }
+        };
         let (branch_node_ids, path_count) = {
             let worker = self
                 .native_multi_input_worker
@@ -863,15 +1110,43 @@ impl ControlPlane {
                 return Err(error);
             }
         };
-        Ok(json!({
+        // The retry skipped every bypassed device card. Record the ones whose
+        // device was still listed: it was bound on the first attempt and
+        // failed to open, so turning its bypass on waits for Stop and Play.
+        if skip_bypassed_devices {
+            let failed_open: HashSet<EntityId> = session
+                .nodes
+                .iter()
+                .filter(|node| {
+                    node.enabled
+                        && node.bypass
+                        && matches!(
+                            node.kind,
+                            NodeKind::PhysicalInput | NodeKind::PhysicalOutput
+                        )
+                        && crate::native_paths::physical_endpoint_available(node, &endpoints)
+                })
+                .map(|node| node.id.clone())
+                .collect();
+            if let Some(worker) = self.native_multi_input_worker.as_mut() {
+                worker.bypassed_open_failures = failed_open;
+            }
+        }
+        let mut answer = json!({
             "sessionId": session_id,
             "generation": generation,
             "state": "configured-stopped",
             "pathCount": path_count,
+            "worker": "paths",
+            "prepared": true,
             "sourceNodeIds": prepared["sourceNodeIds"],
             "branchNodeIds": branch_node_ids,
             "renderEndpointIds": render_endpoint_ids,
-        }))
+        });
+        if let Some(notes) = prepared.get("notes") {
+            answer["notes"] = notes.clone();
+        }
+        Ok(answer)
     }
 
     #[cfg(not(windows))]
@@ -1399,11 +1674,7 @@ impl ControlPlane {
                     worker.endpoint_bindings_affected_by(changes) && worker.is_running()
                 });
             if affected {
-                // These simple routes have no automatic recovery offer. Retire
-                // the session as well as its worker, including recorder
-                // finalization and runtime.stopped, so status/REST/MCP and the
-                // desktop cannot report silent, interrupted audio as running.
-                self.session_stop(&session_id)?;
+                self.endpoint_route_lost_device(&session_id)?;
                 invalidated = true;
             }
         }
@@ -1436,9 +1707,48 @@ impl ControlPlane {
     /// device change, which must not restart what the user stopped.
     #[cfg(windows)]
     pub(crate) fn arm_device_loss_recovery(&mut self) {
-        let Some(id) = self.native_multi_input_worker_session.clone() else {
-            return;
-        };
+        if let Some(id) = self.native_multi_input_worker_session.clone() {
+            self.arm_device_loss_recovery_for(&id);
+        }
+    }
+
+    /// A route on the single-endpoint worker lost a device it is bound to.
+    /// It recovers like a multi-path route (same limits, same events): the
+    /// worker is silenced at once and the exact saved route restarts through
+    /// Play's own prepare and start when the exact device is back. A route
+    /// that must not come back by itself (an unsaved preview, a recording, a
+    /// failed plugin, a device that keeps dropping) is retired as before, so
+    /// no status reports silent, interrupted audio as playing.
+    #[cfg(windows)]
+    fn endpoint_route_lost_device(&mut self, id: &EntityId) -> Result<(), ControlError> {
+        let playing = self
+            .runtimes
+            .get(id)
+            .is_some_and(|runtime| runtime.state() == RuntimeState::Running);
+        if playing && !self.session_is_recording(id) && !self.session_has_failed_plugin(id) {
+            let silenced = self
+                .native_endpoint_worker_for_session_mut(id)
+                .map(audiorouter_windows_audio::NativeAudioWorker::stop)
+                .is_none_or(|stopped| stopped.is_ok());
+            if silenced && self.arm_device_loss_recovery_for(id) {
+                return Ok(());
+            }
+        }
+        self.session_stop(id)?;
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn endpoint_route_lost_device(&mut self, id: &EntityId) -> Result<(), ControlError> {
+        self.session_stop(id)?;
+        Ok(())
+    }
+
+    /// Arm the bounded restart of `id` after a device it plays on changed.
+    /// Returns whether a restart is now pending.
+    #[cfg(windows)]
+    pub(crate) fn arm_device_loss_recovery_for(&mut self, id: &EntityId) -> bool {
+        let id = id.clone();
         let playing = self
             .runtimes
             .get(&id)
@@ -1446,11 +1756,19 @@ impl ControlPlane {
         if playing && !self.device_lost_sessions.contains(&id) {
             self.device_lost_sessions.push(id.clone());
         }
+        if playing && self.session_is_unsaved_preview(&id) {
+            // The saved route is older than what was playing: restarting it
+            // would silently swap the user's preview for another route.
+            self.device_lost_sessions.retain(|lost| lost != &id);
+            let _ = self.session_stop(&id);
+            self.announce_stopped_previews(std::slice::from_ref(&id));
+            return false;
+        }
         if !playing || self.session_is_recording(&id) || self.session_has_failed_plugin(&id) {
-            return;
+            return false;
         }
         let Ok(revision) = self.get_session(&id).map(|session| session.revision) else {
-            return;
+            return false;
         };
         let now = Instant::now();
         let window = std::time::Duration::from_secs(10 * 60);
@@ -1459,12 +1777,16 @@ impl ControlPlane {
         if self.device_recovery_arms.len() >= MAX_DEVICE_RECOVERY_ARMS {
             // The device keeps dropping out: leave the route stopped and
             // let the user restart it, as before automatic recovery.
-            return;
+            return false;
         }
         self.device_recovery_arms.push_back(now);
-        self.sleep_route_recovery = Some(super::safety::SleepRouteRecovery::after_device_loss(
-            id, revision, now,
-        ));
+        self.route_recoveries
+            .retain(|pending| pending.session_id != id);
+        self.route_recoveries
+            .push(super::safety::SleepRouteRecovery::after_device_loss(
+                id, revision, now,
+            ));
+        true
     }
 
     /// Whether a plugin worker of this session has stopped.
@@ -1527,25 +1849,123 @@ impl ControlPlane {
 /// Bind a PID-free Application source (`allVerifiedInstances`) to the app's
 /// one running root process, using the same full-path rule as a restart.
 #[cfg(windows)]
+pub(crate) fn application_path_binding<'a>(
+    session: &Session,
+    node: &'a audiorouter_domain::Node,
+) -> Result<NativeMultiInputSourceBinding<'a>, ControlError> {
+    let process_id = node
+        .parameters
+        .get("processId")
+        .and_then(Value::as_u64)
+        .and_then(|id| u32::try_from(id).ok());
+    let executable = node.parameters.get("executable").and_then(Value::as_str);
+    let creation_time = node
+        .parameters
+        .get("creationTime100ns")
+        .and_then(Value::as_str)
+        .and_then(|value| value.parse::<u64>().ok());
+    let all_instances = node.parameters.get("processPolicy").and_then(Value::as_str)
+        == Some("allVerifiedInstances");
+    let (process_id, creation_time) = match (executable, all_instances) {
+        // A PID-free source (goals, a chosen .exe) names an app,
+        // not a process: bind to its one running root now. The
+        // process-tree loopback then captures its helpers too.
+        (Some(executable), true) => resolve_running_application(
+            executable,
+            node.parameters
+                .get("executablePath")
+                .and_then(Value::as_str),
+        )?
+        .map_err(|problem| {
+            crate::refusals::refused(vec![match problem {
+                AppChoiceError::NotRunning => {
+                    crate::refusals::application_not_running(session, &node.id)
+                }
+                AppChoiceError::SeveralCopies => {
+                    crate::refusals::application_several_copies(session, &node.id)
+                }
+                AppChoiceError::Unidentified => {
+                    crate::refusals::device_not_chosen(session, &node.id)
+                }
+            }])
+        })?,
+        _ => (process_id, creation_time),
+    };
+    let (Some(process_id), Some(executable), Some(creation_time)) =
+        (process_id, executable, creation_time)
+    else {
+        return Err(crate::refusals::refused(vec![
+            crate::refusals::device_not_chosen(session, &node.id),
+        ]));
+    };
+    Ok(NativeMultiInputSourceBinding::Application {
+        process_id,
+        expected_executable: executable,
+        expected_executable_path: node
+            .parameters
+            .get("executablePath")
+            .and_then(Value::as_str),
+        expected_creation_time_100ns: creation_time,
+        mode: audiorouter_windows_audio::ProcessLoopbackMode::IncludeTargetTree,
+    })
+}
+
+#[cfg(windows)]
+pub(crate) fn application_path_is_available(binding: NativeMultiInputSourceBinding<'_>) -> bool {
+    let NativeMultiInputSourceBinding::Application {
+        process_id,
+        expected_executable,
+        expected_executable_path,
+        expected_creation_time_100ns,
+        ..
+    } = binding
+    else {
+        return false;
+    };
+    audiorouter_windows_audio::bind_application_or_restarted(
+        process_id,
+        expected_executable,
+        expected_executable_path,
+        expected_creation_time_100ns,
+    )
+    .is_ok()
+}
+
+#[cfg(windows)]
 fn resolve_running_application(
-    node_name: &str,
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), ControlError> {
+) -> Result<AppChoice, ControlError> {
     let applications =
         audiorouter_windows_audio::enumerate_applications().map_err(audio_control_error)?;
-    choose_running_application(&applications, node_name, executable, executable_path)
+    Ok(choose_running_application(
+        &applications,
+        executable,
+        executable_path,
+    ))
+}
+
+/// The process and start time a named application is bound to, or why not.
+#[cfg(windows)]
+pub(crate) type AppChoice = Result<(Option<u32>, Option<u64>), AppChoiceError>;
+
+/// Why a named application could not be bound to one running process.
+#[cfg(windows)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum AppChoiceError {
+    NotRunning,
+    SeveralCopies,
+    Unidentified,
 }
 
 /// The choice behind [`resolve_running_application`], separated so it can be
-/// tested with a fixed process list. Errors name the source and say what to do.
+/// tested with a fixed process list.
 #[cfg(windows)]
 pub(crate) fn choose_running_application(
     applications: &[audiorouter_windows_audio::ApplicationInfo],
-    node_name: &str,
     executable: &str,
     executable_path: Option<&str>,
-) -> Result<(Option<u32>, Option<u64>), ControlError> {
+) -> AppChoice {
     use audiorouter_windows_audio::AudioError;
     match audiorouter_windows_audio::resolve_application_restart_with_path(
         applications,
@@ -1556,19 +1976,9 @@ pub(crate) fn choose_running_application(
             Some(application.process_id),
             application.creation_time_100ns,
         )),
-        Err(AudioError::ApplicationRestartNotFound { .. }) => {
-            Err(ControlError::InvalidRequest(format!(
-                "{executable} is not running. Start it, then press Play again (source: {node_name})."
-            )))
-        }
-        Err(AudioError::ApplicationRestartAmbiguous { .. }) => {
-            Err(ControlError::InvalidRequest(format!(
-                "More than one copy of {executable} is running. Choose which one in the Properties of {node_name}."
-            )))
-        }
-        Err(_) => Err(ControlError::InvalidRequest(format!(
-            "AudioRouter cannot identify {executable}. Choose it again in the Properties of {node_name}."
-        ))),
+        Err(AudioError::ApplicationRestartNotFound { .. }) => Err(AppChoiceError::NotRunning),
+        Err(AudioError::ApplicationRestartAmbiguous { .. }) => Err(AppChoiceError::SeveralCopies),
+        Err(_) => Err(AppChoiceError::Unidentified),
     }
 }
 

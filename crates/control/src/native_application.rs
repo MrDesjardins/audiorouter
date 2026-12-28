@@ -83,6 +83,8 @@ impl ControlPlane {
         self.native_endpoint_worker =
             Some(audiorouter_windows_audio::NativeAudioWorker::ProcessLoopback(worker));
         self.native_endpoint_session = Some(session_id);
+        // What the saved graph silences is muted by source, before any graph.
+        self.apply_single_worker_mutes(false);
         Ok(())
     }
 

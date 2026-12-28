@@ -331,7 +331,7 @@ fn method_output_schema_impl(name: &str) -> Value {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "code": { "enum": ["outputFormat", "surroundDevice", "deviceMissing", "feedbackLoop", "crossSessionLoop", "cableRate"] },
+                                "code": { "enum": setup_finding_codes() },
                                 "severity": { "enum": ["problem", "warning", "tip"] },
                                 "sessionId": text,
                                 "sessionName": optional_text,
@@ -342,6 +342,10 @@ fn method_output_schema_impl(name: &str) -> Value {
                                 "suggestedEndpointId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                                 "suggestedEndpointName": optional_text,
                                 "otherSessionId": text,
+                                "nodeIds": { "type": "array", "items": text, "maxItems": 64 },
+                                "nodeNames": { "type": "array", "items": { "type": "string" }, "maxItems": 64 },
+                                "limit": { "type": "integer", "minimum": 0 },
+                                "actual": { "type": "integer", "minimum": 0 },
                                 "message": text,
                                 "fix": text
                             },
@@ -968,7 +972,8 @@ fn method_output_schema_impl(name: &str) -> Value {
                 "state": { "const": "configured-stopped" },
                 "sources": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_MIXER_INPUTS, "items": { "type": "object", "properties": { "kind": { "enum": ["physical", "application", "generated"] }, "endpointId": { "type": "string" }, "processId": { "type": "integer" }, "executable": { "type": "string" } }, "required": ["kind"], "additionalProperties": false } },
                 "sourceNodeIds": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_MIXER_INPUTS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
-                "branchNodeIds": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } }
+                "branchNodeIds": { "type": "array", "minItems": 2, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
+                "notes": refusal_notes_schema()
             },
             "required": ["sessionId", "generation", "state", "sources", "sourceNodeIds", "branchNodeIds"],
             "additionalProperties": false
@@ -978,13 +983,19 @@ fn method_output_schema_impl(name: &str) -> Value {
             "properties": {
                 "sessionId": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES },
                 "generation": { "type": "integer", "minimum": 1 },
-                "state": { "const": "configured-stopped" },
+                "state": { "enum": ["configured-stopped", "not-prepared"] },
+                "worker": { "enum": ["paths", "endpoint", "cable"] },
+                "prepared": { "type": "boolean" },
+                "adapter": { "const": "cable-route" },
+                "renderBus": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES },
+                "captureBus": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES },
                 "pathCount": { "type": "integer", "minimum": 1, "maximum": audiorouter_engine::MAX_AUDIO_TAPS },
                 "sourceNodeIds": { "type": "array", "minItems": 1, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
-                "branchNodeIds": { "type": "array", "minItems": 1, "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
-                "renderEndpointIds": { "type": "array", "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES } }
+                "branchNodeIds": { "type": "array", "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": audiorouter_domain::MAX_ENTITY_ID_BYTES } },
+                "renderEndpointIds": { "type": "array", "maxItems": audiorouter_engine::MAX_AUDIO_TAPS, "items": { "type": "string", "minLength": 1, "maxLength": MAX_CONTROL_STRING_BYTES } },
+                "notes": refusal_notes_schema()
             },
-            "required": ["sessionId", "generation", "state", "pathCount", "sourceNodeIds", "branchNodeIds", "renderEndpointIds"],
+            "required": ["sessionId", "state", "worker", "prepared"],
             "additionalProperties": false
         }),
         "nativeBridges.prepare" => json!({
@@ -2202,7 +2213,21 @@ pub(crate) fn diagnostics_output_schema() -> Value {
                                 "inputDrops": { "type": "integer", "minimum": 0 },
                                 "unchangedAudio": { "type": "boolean" },
                                 "silencedUnchanged": { "type": "boolean" },
-                                "failureReason": { "type": ["string", "null"], "maxLength": 300 }
+                                "failureReason": { "type": ["string", "null"], "maxLength": 300 },
+                                "pipeline": {
+                                    "type": ["object", "null"],
+                                    "description": "How late this plugin's audio arrives and what the route did about it. depthQuanta is the delay the route holds for plugins, in 128-frame quanta; addedQuanta is the part of it added because results arrived late.",
+                                    "properties": {
+                                        "state": { "enum": ["ok", "deepened", "pluginTooSlow", "stillLate", "couldNotDeepen"] },
+                                        "depthQuanta": { "type": "integer", "minimum": 1 },
+                                        "addedQuanta": { "type": "integer", "minimum": 0 },
+                                        "dueResults": { "type": "integer", "minimum": 0 },
+                                        "lateResults": { "type": "integer", "minimum": 0 },
+                                        "roundTripMs": { "type": "number", "minimum": 0 }
+                                    },
+                                    "required": ["state", "depthQuanta", "addedQuanta", "dueResults", "lateResults", "roundTripMs"],
+                                    "additionalProperties": false
+                                }
                             },
                             "required": ["state", "failureCount"],
                             "additionalProperties": false
@@ -2781,4 +2806,47 @@ fn tool_preset_schema() -> Value {
         "required": ["id", "kind", "name", "parameters"],
         "additionalProperties": false
     })
+}
+
+/// `notes` in the answer of Play and of the prepare methods: paths the compiler
+/// left out while the rest plays (`skippedPath`), each a reason with severity
+/// `note`. Absent when nothing was left out.
+pub(crate) fn refusal_notes_schema() -> serde_json::Value {
+    json!({
+        "type": "array",
+        "maxItems": audiorouter_engine::MAX_AUDIO_TAPS,
+        "items": {
+            "type": "object",
+            "properties": {
+                "code": { "enum": audiorouter_engine::refusal_reason::RefusalCode::ALL.iter().map(|code| code.as_str()).collect::<Vec<_>>() },
+                "severity": { "const": "note" },
+                "nodeIds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 64 },
+                "nodeNames": { "type": "array", "items": { "type": "string" }, "maxItems": 64 },
+                "message": { "type": "string", "minLength": 1 },
+                "fix": { "type": "string", "minLength": 1 }
+            },
+            "required": ["code", "severity", "nodeIds", "message", "fix"],
+            "additionalProperties": false
+        }
+    })
+}
+
+/// Every `system.checkSetup` finding code: the device checks and the reasons a
+/// session cannot play (one list with the engine, so a new reason cannot be
+/// missed here). `feedbackLoop` is both a device check and a reason.
+fn setup_finding_codes() -> Vec<&'static str> {
+    let mut codes = vec![
+        "outputFormat",
+        "inputFormat",
+        "surroundDevice",
+        "deviceMissing",
+        "crossSessionLoop",
+        "cableRate",
+    ];
+    for code in audiorouter_engine::refusal_reason::RefusalCode::ALL {
+        if !codes.contains(&code.as_str()) {
+            codes.push(code.as_str());
+        }
+    }
+    codes
 }

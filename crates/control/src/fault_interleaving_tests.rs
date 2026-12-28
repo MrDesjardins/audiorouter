@@ -316,7 +316,7 @@ mod device_loss {
     }
 
     fn pending_recovery(rig: &Rig) -> Option<(EntityId, u8, u8, bool)> {
-        rig.plane.sleep_route_recovery.as_ref().map(|r| {
+        rig.plane.route_recoveries.first().map(|r| {
             (
                 r.session_id.clone(),
                 r.attempts,
@@ -733,7 +733,7 @@ mod device_loss {
         rig.plane.arm_device_loss_recovery();
         assert!(pending_recovery(&rig).is_some());
         rig.os("sleep");
-        let paused = rig.plane.sleep_route_recovery.as_ref().unwrap();
+        let paused = rig.plane.route_recoveries.first().unwrap();
         assert!(paused.next_attempt.is_none(), "paused while suspended");
         for _ in 0..3 {
             rig.tick();
@@ -1353,13 +1353,9 @@ mod seeded {
                 Op::LoseDevice => rig.plane.arm_device_loss_recovery(),
                 Op::Tick => {
                     let cancels_recording = model.device_recording
-                        && rig
-                            .plane
-                            .sleep_route_recovery
-                            .as_ref()
-                            .is_some_and(|pending| {
-                                pending.session_id == device && pending.next_attempt.is_some()
-                            });
+                        && rig.plane.route_recoveries.iter().any(|pending| {
+                            pending.session_id == device && pending.next_attempt.is_some()
+                        });
                     rig.tick();
                     if cancels_recording {
                         assert!(!rig.running(&device), "{}", context());
@@ -1471,7 +1467,7 @@ mod seeded {
 
             // A pending recovery is bounded, for the saved route only, and
             // after a pass never for a recording or failed route.
-            if let Some(recovery) = rig.plane.sleep_route_recovery.as_ref() {
+            if let Some(recovery) = rig.plane.route_recoveries.first() {
                 assert_eq!(recovery.session_id, device, "{}", context());
                 assert!(recovery.attempts <= recovery.max_attempts, "{}", context());
                 // A recovery paused by a suspend waits for the resume, which
@@ -1493,7 +1489,7 @@ mod seeded {
             rig.stop(id);
         }
         assert!(rig.active().is_empty(), "seed {seed}: {trace:?}");
-        assert!(rig.plane.sleep_route_recovery.is_none(), "seed {seed}");
+        assert!(rig.plane.route_recoveries.is_empty(), "seed {seed}");
     }
 
     #[test]

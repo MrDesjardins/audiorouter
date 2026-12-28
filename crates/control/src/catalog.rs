@@ -497,7 +497,7 @@ impl ControlPlane {
             },
             {
                 "id": "pitch", "version": 1, "category": "pitch",
-                "availability": available, "latencySamples": 1024,
+                "availability": available, "latencySamples": audiorouter_domain::PITCH_LATENCY_SAMPLES,
                 "parameters": [
                     { "name": "semitones", "type": "number", "unit": "semitones", "minimum": -12.0, "maximum": 12.0, "default": 0.0 },
                     { "name": "cents", "type": "number", "unit": "cents", "minimum": -100.0, "maximum": 100.0, "default": 0.0 }

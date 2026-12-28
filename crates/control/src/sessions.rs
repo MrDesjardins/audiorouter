@@ -784,6 +784,13 @@ impl ControlPlane {
                 self.activate_native_render_source_graph(id, generation, sample_rate_hz)?;
                 self.start_native_render_source_worker()?;
             }
+            // Every worker starts with its gates as the graph being played
+            // says (the saved one, or the draft being previewed): edits made
+            // between Prepare and Start, a refused save before a restart, and
+            // a source turned back on while stopped all land here, and so
+            // does a route opened above (the cable route has its worker now).
+            // The workers are not pumped before this request returns.
+            self.sync_silent_inputs_for(id, Some(&session));
             Ok(())
         })();
         if let Err(error) = activation {
@@ -795,6 +802,11 @@ impl ControlPlane {
                 || reason.starts_with("resume offer excluded:")
         }) {
             self.last_audio_pump_error = None;
+        }
+        if candidate.is_some() {
+            self.preview_sessions.insert(id.clone(), saved_revision);
+        } else {
+            self.preview_sessions.remove(id);
         }
         self.events
             .append(session.revision, None, "runtime.started", Some(id.clone()));
@@ -1010,6 +1022,7 @@ impl ControlPlane {
         // publication warning no longer describes a route the user can hear.
         self.live_graph_stale.remove(id);
         self.live_publication_warnings.remove(id);
+        self.preview_sessions.remove(id);
         self.cancel_sleep_route_recovery(id);
         let native_attached = self.native_endpoint_session_is_attached(id) || {
             #[cfg(windows)]
@@ -1212,6 +1225,14 @@ impl ControlPlane {
                 && self.native_output_fanout.is_some())
             || self.cable_route_prepared_for(id);
         attached
+    }
+
+    /// Whether the audio playing for `id` is an unsaved edit that no saved
+    /// revision holds: a preview started with a candidate, not yet saved.
+    pub(crate) fn session_is_unsaved_preview(&self, id: &EntityId) -> bool {
+        self.preview_sessions
+            .get(id)
+            .is_some_and(|revision| self.get_session(id).is_ok_and(|s| s.revision == *revision))
     }
 
     /// All Play/Start entry points share the interrupted-runtime refusal.

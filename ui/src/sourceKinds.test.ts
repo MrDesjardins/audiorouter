@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { NodeKind } from "@audiorouter/contracts";
-import { isRouteSource, rendersOwnAudio, supportsApplicationMixerRoute } from "./draft";
+import { isRouteSource, rendersOwnAudio } from "./draft";
 
 /** UI-1: every kind, so adding one to `NodeKind` fails typecheck here until it is listed. */
 const ALL_KINDS: Record<NodeKind, true> = {
@@ -84,12 +84,6 @@ describe("source kind classification (UI-1)", () => {
         "testSignal",
         "virtualRenderSource",
       ].sort(),
-    );
-  });
-
-  it("limits the application Mixer route to devices, applications and generated sound", () => {
-    expect(KINDS.filter(supportsApplicationMixerRoute).sort()).toEqual(
-      ["applicationCapture", "audioFile", "physicalInput", "soundboard", "testSignal"].sort(),
     );
   });
 });
