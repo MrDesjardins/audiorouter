@@ -408,6 +408,7 @@ function buildLiveLabels() {
       insert: tx("g4Canvas.addProcessorTo", { id }),
       insertHint: tx("g4Canvas.addToolHint"),
     }),
+    configured: tx("g4Canvas.signalConfigured"),
     edge: two(tx("g4Canvas.edgeLabel", { id: first, state: second })),
     active: one(tx("g4Canvas.signalActive", { level: first })),
     meter: two(tx("g4Canvas.meterAria", { peak: first, rms: second })),
@@ -433,7 +434,10 @@ function AudioEdgeActions({
   style: edgeStyle,
   selected,
 }: EdgeProps) {
-  const tr = useMessages();
+  // Redrawn 20 times a second while audio plays: subscribe to the language
+  // only, and translate the fixed strings once per language and connection.
+  useLanguage();
+  const tr = tx;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const edgeActionsRef = useRef<HTMLDivElement>(null);
@@ -549,7 +553,7 @@ function AudioEdgeActions({
   );
   const stateClass = `flow-edge-${edgeData?.signalState ?? "configured"}${edgeData?.active ? " flow-edge-active" : ""}`;
   const messages = liveLabels();
-  const edgeLabel = messages.edge(id, edgeData?.signalLabel ?? tr("g4Canvas.signalConfigured"));
+  const edgeLabel = messages.edge(id, edgeData?.signalLabel ?? messages.configured);
   const enabled = edgeData?.enabled;
   const actions = useMemo(() => messages.actions(id, enabled), [id, enabled, messages]);
   useLayoutEffect(() => {
@@ -1046,7 +1050,7 @@ function DeviceUsersLine({
 }
 
 function MiniMeter({ telemetry }: { telemetry: ReturnType<typeof nodeTelemetryFor> }) {
-  useMessages();
+  useLanguage();
   const messages = liveLabels();
   const peak = telemetry?.meter?.currentPeakDb ?? telemetry?.meter?.peakDb ?? -60;
   const rms = telemetry?.meter?.rmsDb ?? -60;
@@ -4360,7 +4364,7 @@ export function SessionFlowCanvas({
     </LiveCanvasProvider>
   );
 }
-import { useMessages } from "./i18n/useMessages";
+import { useLanguage, useMessages } from "./i18n/useMessages";
 import { i18n, tx } from "./i18n";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 

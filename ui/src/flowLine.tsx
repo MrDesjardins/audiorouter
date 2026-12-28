@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -209,7 +210,9 @@ export function FlowComets({ path, levelDb }: { path: string; levelDb: number | 
   const animations = useRef<(Animation | null)[]>([]);
   const visual = flowVisual(shownLevel(levelDb));
   // Round the length so dragging a node does not change the speed per pixel.
-  const length = Math.max(40, Math.round(bezierLength(path) / 40) * 40);
+  // Measured once per path, not on each 20 Hz level tick (#260: 40 MiB per 6 s
+  // of garbage on a 90-node route).
+  const length = useMemo(() => Math.max(40, Math.round(bezierLength(path) / 40) * 40), [path]);
   const duration = (length / COMET_SPEED) * 1000;
   const moving = !prefersReduced && motionAllowed;
   useLayoutEffect(() => {

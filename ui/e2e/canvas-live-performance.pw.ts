@@ -6,35 +6,42 @@ import { demoSession } from "../src/fixtures";
 // the meters and moving connection lights without re-rendering the canvas:
 // rebuilding every node card per tick made the WebView allocate ~47 MB/s.
 // Four independent paths, like a game/voice/chat session: 12 nodes, 8 links.
+// The #260 reporter's route (video, 0.0.38) had 40+ visible cards, and cost grows
+// with the card count, so LARGE_PATHS scales the same fixture to 36 nodes.
 const [input, gain, output] = demoSession.nodes;
-const session = {
-  ...demoSession,
-  nodes: [0, 1, 2, 3].flatMap((path) =>
-    [input, gain, output].map((node) => ({ ...node, id: `${node.id}-${path}`, name: `${node.name} ${path + 1}` })),
-  ),
-  edges: [0, 1, 2, 3].flatMap((path) => [
-    {
-      id: `in-gain-${path}`,
-      sourceNode: `${input.id}-${path}`,
-      sourcePort: input.ports[0].name,
-      destinationNode: `${gain.id}-${path}`,
-      destinationPort: gain.ports.find((port) => port.direction === "input")!.name,
-      matrix: [1],
-      enabled: true,
-    },
-    {
-      id: `gain-out-${path}`,
-      sourceNode: `${gain.id}-${path}`,
-      sourcePort: gain.ports.find((port) => port.direction === "output")!.name,
-      destinationNode: `${output.id}-${path}`,
-      destinationPort: output.ports[0].name,
-      matrix: [1, 1],
-      enabled: true,
-    },
-  ]),
-};
+function sessionOf(paths: number) {
+  const indexes = Array.from({ length: paths }, (_, path) => path);
+  return {
+    ...demoSession,
+    nodes: indexes.flatMap((path) =>
+      [input, gain, output].map((node) => ({ ...node, id: `${node.id}-${path}`, name: `${node.name} ${path + 1}` })),
+    ),
+    edges: indexes.flatMap((path) => [
+      {
+        id: `in-gain-${path}`,
+        sourceNode: `${input.id}-${path}`,
+        sourcePort: input.ports[0].name,
+        destinationNode: `${gain.id}-${path}`,
+        destinationPort: gain.ports.find((port) => port.direction === "input")!.name,
+        matrix: [1],
+        enabled: true,
+      },
+      {
+        id: `gain-out-${path}`,
+        sourceNode: `${gain.id}-${path}`,
+        sourcePort: gain.ports.find((port) => port.direction === "output")!.name,
+        destinationNode: `${output.id}-${path}`,
+        destinationPort: output.ports[0].name,
+        matrix: [1, 1],
+        enabled: true,
+      },
+    ]),
+  };
+}
+const session = sessionOf(4);
+const LARGE_PATHS = 12;
 
-async function playWithChangingMeters(page: Page) {
+async function playWithChangingMeters(page: Page, routeSession: typeof session = session) {
   await page.addInitScript(
     ({ session }) => {
       Object.assign(window, {
@@ -65,7 +72,7 @@ async function playWithChangingMeters(page: Page) {
           }),
       });
     },
-    { session },
+    { session: routeSession },
   );
   await page.goto("/route-harness.html");
   await expect(page.locator(".react-flow__node").first()).toBeVisible();
@@ -210,3 +217,19 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     );
   });
 }
+
+test("a 36-node route stays within its allocation budget while playing", async ({ page, bundledAssets }) => {
+  // #260 video: the owner's visible route had 40+ cards. Allocation (and the
+  // renderer's CPU) grows with the card count, and the 12-node test above did
+  // not see it. Measured on the optimized bundle: ~104 MiB per 5 s after the
+  // #260 follow-up, ~130 MiB before it.
+  await playWithChangingMeters(page, sessionOf(LARGE_PATHS));
+  await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  const megabytes = await allocatedMbIn(page, 5000);
+  console.log(`36-node canvas allocation while playing: ${megabytes.toFixed(1)} MB in 5 s`);
+  if (bundledAssets) {
+    expect(megabytes).toBeGreaterThan(0);
+    expect(megabytes).toBeLessThan(125);
+  }
+});
