@@ -1468,7 +1468,15 @@ or the owner.
 Release desktop build of `a7387337b` made on 2026-12-27 (`tools/build-desktop.ps1`
 steps, with `-SdkInclude` pointing at the main checkout because the worktree has no
 VST3 SDK). `fresh_install_shell` passed on that exe without the device-admin
-variable. Play on real devices with this build is still unrun. The last three
+variable. `cargo test --workspace` (2,234 passed, 84 ignored) and the
+`src-tauri` tests (202 passed, 5 ignored) passed. In the built exe on a
+throwaway database, Test Signal plus a bypassed missing input into a Mixer
+played to a real Windows output (Realtek digital) twice at -38 dBFS on the
+meters; un-bypassing kept the audio and named the missing device; the backend
+log had no error. Not a loopback measurement. Also remaining: when two bypassed
+devices are listed and only one fails to open, turning on the healthy one also
+says it "could not be opened" until Stop and Play, and the desktop shows the
+generic "not connected" text for that refusal code. The last three
 fixes (`e42ab3b9d`) had no independent review.
 
 Owner: run the remaining hardware, plugin and keyboard checks below, then
