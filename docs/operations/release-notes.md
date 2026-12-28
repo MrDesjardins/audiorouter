@@ -1,6 +1,8 @@
 # AudioRouter release notes
 
-## Unreleased
+## 0.0.40 — unsigned experimental preview
+
+- **Version 0.0.39 was never published.** Its changes are included here, below the large-route item.
 
 - **A large route no longer keeps the editor busy.** On a route with more than
   24 tools the meters and connection lights refresh 10 times a second instead
@@ -10,8 +12,6 @@
   This follows a video of the long-running WebView2 crash in
   [#260](https://github.com/MrDesjardins/audiorouter/issues/260), recorded with
   the editor open on a large route; we still haven't reproduced the crash itself.
-
-## 0.0.39 — unsigned experimental preview
 
 - **Less work in the background.** Minimizing the editor or closing it with
   unsaved edits pauses meter and status polling. Reopening refreshes the
