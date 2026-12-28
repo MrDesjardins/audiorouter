@@ -10,6 +10,7 @@ import type {
 import type { UiBackend, UiSnapshotState } from "./backend";
 import { selectNativePump } from "./nativePump";
 import { safeErrorName } from "./ErrorBoundary";
+import { isEditorHidden, startVisiblePolling } from "./editorVisibility";
 
 /**
  * How often the UI reads native route counters. The backend pumps native
@@ -90,12 +91,12 @@ export function useNativeCounters({
     // The backend services native audio itself; this loop only reads each
     // route's counters (the pump call returns them) once a second.
     const pump = async () => {
-      if (!active || pumping) return;
+      if (!active || pumping || isEditorHidden()) return;
       pumping = true;
       failedSessionId = null;
       try {
         for (const [sessionId, route] of activeRoutes) {
-          if (!active) return;
+          if (!active || isEditorHidden()) return;
           // Each independently prepared endpoint route has its own scheduler
           // and graph. Service every running route even when another session
           // is selected in the sidebar.
@@ -123,12 +124,12 @@ export function useNativeCounters({
           }
           // The effect may have retired while this read was in flight; only the
           // current route's owner may publish.
-          if (!active) return;
+          if (!active || isEditorHidden()) return;
           if (sessionId === session.id) showStats(result);
         }
         failing = false;
       } catch (error) {
-        if (!active) return;
+        if (!active || isEditorHidden()) return;
         // A failure of another running route must not clear the selected
         // route's last good counters.
         if (failedSessionId === session.id) showStats(null);
@@ -140,11 +141,10 @@ export function useNativeCounters({
         pumping = false;
       }
     };
-    void pump();
-    const timer = window.setInterval(() => void pump(), NATIVE_COUNTERS_REFRESH_MS);
+    const stop = startVisiblePolling(NATIVE_COUNTERS_REFRESH_MS, () => void pump());
     return () => {
       active = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [backend, nativeGenerations, session.id, activeSessionIdsKey]);
 }

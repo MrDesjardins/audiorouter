@@ -9,6 +9,7 @@ import {
   type UiSnapshotState,
 } from "./backend";
 import { say, type UiMessage } from "./actionMessage";
+import { isEditorHidden, startVisiblePolling, subscribeEditorVisibility } from "./editorVisibility";
 
 /** State categories that can invalidate the workspace snapshot. Meter events
  * are intentionally excluded; diagnostics use the bounded snapshot path. */
@@ -97,8 +98,18 @@ export function useWorkspaceEvents({
     let active = true;
     let polling = false;
     let subscriptionFailed = false;
+    // A hidden window can outlive the backend's event retention. Even an
+    // empty replay then needs a fresh snapshot and active-session check.
+    let visibilityEpoch = isEditorHidden() ? 1 : 0;
+    let synchronizedEpoch = 0;
+    const unsubscribe = subscribeEditorVisibility((hidden) => {
+      if (hidden) visibilityEpoch++;
+    });
     const poll = async () => {
-      if (!active || polling || reconnectRunning()) return;
+      if (!active || polling || reconnectRunning() || isEditorHidden()) return;
+      const epoch = visibilityEpoch;
+      const restoring = epoch !== synchronizedEpoch;
+      const outdated = () => !active || epoch !== visibilityEpoch || reconnectRunning() || isEditorHidden();
       polling = true;
       try {
         const result = await backend.subscribe(
@@ -107,11 +118,11 @@ export function useWorkspaceEvents({
           eventCursor.current.backendEpoch,
           [...WORKSPACE_EVENT_CATEGORIES],
         );
-        if (!active || reconnectRunning()) return;
+        if (outdated()) return;
         const selectionChangedEvent = result.events.find((event) => event.category === "session.selectionChanged");
         const activeSession =
-          selectionChangedEvent && backend.getActiveSession ? await backend.getActiveSession() : null;
-        if (!active || reconnectRunning()) return;
+          (restoring || selectionChangedEvent) && backend.getActiveSession ? await backend.getActiveSession() : null;
+        if (outdated()) return;
         const adoptedSessionId =
           activeSession?.sessionId && follow(activeSession.sessionId) ? activeSession.sessionId : session.id;
         const routeOutcome = result.events
@@ -139,7 +150,7 @@ export function useWorkspaceEvents({
           // Include inactive endpoints: the removed microphone is no longer
           // in the active list. Inventory failure must not hide the warning.
           const devices = await backend.listDevices(true).catch(() => []);
-          if (!active || reconnectRunning()) return;
+          if (outdated()) return;
           const boundIds = boundEndpointIds();
           const missing = devices.filter((device) => boundIds.has(device.id) && device.state !== "active");
           showMessage(
@@ -159,30 +170,32 @@ export function useWorkspaceEvents({
         } else if (comparisonRestoreFailed) {
           showMessage(say("workspaceEvents.comparisonRestoreFailed"));
         }
-        if (subscriptionFailed || result.resyncRequired || result.events.length > 0) {
+        if (restoring || subscriptionFailed || result.resyncRequired || result.events.length > 0) {
           const nextState = await snapshotCache.refresh(backend, adoptedSessionId);
-          if (active && !reconnectRunning()) {
+          if (!outdated()) {
             updateSnapshot(nextState);
             refreshInventories();
             loadRecordings();
             void backend
               .listRecorders()
               .then((items) => {
-                if (active) showRecorders(items);
+                if (!outdated()) showRecorders(items);
               })
               .catch(() => {
-                if (active) showRecorders(null);
+                if (!outdated()) showRecorders(null);
               });
             subscriptionFailed = nextState.stale;
-            if (!nextState.stale)
+            if (!nextState.stale) {
+              synchronizedEpoch = epoch;
               eventCursor.current = { backendEpoch: result.backendEpoch, sequence: result.nextSequence };
+            }
           }
         } else {
           eventCursor.current = { backendEpoch: result.backendEpoch, sequence: result.nextSequence };
         }
       } catch (error) {
         subscriptionFailed = true;
-        if (active && !reconnectRunning())
+        if (!outdated())
           updateSnapshot((current) => ({
             ...current,
             stale: true,
@@ -190,13 +203,14 @@ export function useWorkspaceEvents({
           }));
       } finally {
         polling = false;
+        if (epoch !== visibilityEpoch && active && !isEditorHidden()) void poll();
       }
     };
-    void poll();
-    const timer = window.setInterval(() => void poll(), 1000);
+    const stop = startVisiblePolling(1000, () => void poll());
     return () => {
       active = false;
-      window.clearInterval(timer);
+      unsubscribe();
+      stop();
     };
   }, [backend, session.id, snapshotCache, hasSnapshot, eventCursor]);
 }

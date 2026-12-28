@@ -20,6 +20,16 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### Issue #260 — WebView2 memory and CPU (2026-12-27)
+
+M05/M08, NFR-06/08/11 and UI-10/12/15/17. [Measurements and regression checks](evidence/2026-12-27-webview-260.md).
+Reduce meter and edge allocations, suspend hidden display polling, reconcile
+state on restore and exercise the packaged renderer nightly. The short
+Windows run passed, including clean release, draft restore and injected hangs.
+Next: check hosted measurements and seek longer real-route confirmation;
+the reported OOM was not reproduced. Rollback: revert the scoped UI, shell
+and monitor changes together.
+
 ### Four-day driver campaign - 2026-12-20
 
 Owner authorizes unattended VirtualBox driver testing for at least four days.

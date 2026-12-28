@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, type Dispatch, type SetStateAction, type Ref
 import type { Session } from "@audiorouter/contracts";
 import type { UiBackend } from "./backend";
 import { safeErrorName } from "./ErrorBoundary";
+import { isEditorHidden, startVisiblePolling } from "./editorVisibility";
 
 type AudioSourceStates = Record<string, "playing" | "paused" | "stopped">;
 export type SourceTransportActivity = Map<string, { version: number; pending: number }>;
@@ -48,8 +49,8 @@ export function useAudioFileStatus({
     let offset = 0;
     let polling = false;
     let statusFailing = false;
-    const timer = window.setInterval(() => {
-      if (polling) return;
+    const poll = () => {
+      if (polling || isEditorHidden()) return;
       polling = true;
       const batch = Array.from({ length: Math.min(16, ids.length) }, (_, index) => ids[(offset + index) % ids.length]);
       offset = (offset + batch.length) % ids.length;
@@ -64,13 +65,13 @@ export function useAudioFileStatus({
         }),
       )
         .then((states) => {
-          if (!active) return;
+          if (!active || isEditorHidden()) return;
           const failure = states.find((item) => item.status === "rejected");
           if (failure?.status === "rejected" && !statusFailing)
             reportFailure(`Audio file status unavailable (${safeErrorName(failure.reason)})`);
           statusFailing = Boolean(failure);
           updateStates((current) => {
-            if (!active) return current;
+            if (!active || isEditorHidden()) return current;
             let changed = false;
             const next = { ...current };
             for (const item of states) {
@@ -87,17 +88,19 @@ export function useAudioFileStatus({
           });
         })
         .catch((error: unknown) => {
+          if (!active || isEditorHidden()) return;
           // Keep the last states shown; note the first failure of a run.
-          if (active && !statusFailing) reportFailure(`Audio file status unavailable (${safeErrorName(error)})`);
+          if (!statusFailing) reportFailure(`Audio file status unavailable (${safeErrorName(error)})`);
           statusFailing = true;
         })
         .finally(() => {
           polling = false;
         });
-    }, 750);
+    };
+    const stop = startVisiblePolling(750, poll, { immediate: false });
     return () => {
       active = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [backend, sourceIds, sessionId, sessionRunning, transportActivity]);
 }

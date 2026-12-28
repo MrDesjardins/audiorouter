@@ -90,7 +90,7 @@ async function allocatedMbIn(page: Page, ms: number) {
   return total / 1048576;
 }
 
-test("meter ticks update the canvas without rebuilding it", async ({ page }) => {
+test("meter ticks update the canvas without rebuilding it", async ({ page, bundledAssets }) => {
   await playWithChangingMeters(page);
   await expect.poll(() => page.locator(".react-flow__edges .flow-edge-active").count()).toBeGreaterThan(0);
   const meter = page.locator(".react-flow__node .node-meter").first();
@@ -108,6 +108,48 @@ test("meter ticks update the canvas without rebuilding it", async ({ page }) => 
   expect(rendersAfter - rendersBefore).toBe(0);
   const megabytes = await allocatedMbIn(page, 5000);
   console.log(`canvas allocation while playing: ${megabytes.toFixed(1)} MB in 5 s`);
+  // #260: 87.8 MiB before, ~58 MiB after. Only compare optimized bundles;
+  // the dev React runtime adds more than 150 MiB to this sample.
+  if (bundledAssets) {
+    expect(megabytes).toBeGreaterThan(0);
+    expect(megabytes).toBeLessThan(75);
+  }
+});
+
+test("hidden editor stops reading live meters and refreshes after restore", async ({ page, bundledAssets }) => {
+  await playWithChangingMeters(page);
+  const meter = page.locator(".node-meter").first();
+  const hidden = (value: boolean) =>
+    page.evaluate((hidden) => {
+      Object.assign(window, { __audiorouterEditorHidden: hidden });
+      window.dispatchEvent(new CustomEvent("audiorouter:editor-hidden", { detail: hidden }));
+    }, value);
+  await expect(meter).toHaveClass(/is-active/);
+  await hidden(true);
+  await page.waitForTimeout(300);
+  const before = await meter.getAttribute("aria-label");
+  const allocated = await allocatedMbIn(page, 2000);
+  console.log(`hidden canvas allocation: ${allocated.toFixed(1)} MiB in 2 s`);
+  if (bundledAssets) expect(allocated).toBeLessThan(8);
+  expect(await meter.getAttribute("aria-label")).toBe(before);
+  await expect(page.locator(".react-flow__edges .flow-edge-active")).toHaveCount(0);
+  await hidden(false);
+  await expect.poll(() => meter.getAttribute("aria-label")).not.toBe(before);
+  await expect(page.locator(".react-flow__edges .flow-edge-active").first()).toBeAttached();
+});
+
+test("live meter, connection and cached button labels follow a language switch", async ({ page }) => {
+  await playWithChangingMeters(page);
+  const meter = page.locator(".node-meter").first();
+  await expect(meter).toHaveAttribute("aria-label", /^Peak .* dB, RMS .* dB$/);
+  await openSettings(page, "Appearance");
+  await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("fr");
+  await expect(meter).toHaveAttribute("aria-label", /^Crête .* dB, RMS .* dB$/);
+  await expect(page.locator('.sr-only[role="img"][aria-label^="Connexion in-gain-0"]').first()).toHaveAttribute(
+    "aria-label",
+    /^Connexion in-gain-0 : actif, -[\d.]+ dB RMS$/,
+  );
+  await expect(page.locator('[aria-label="Mettre la connexion in-gain-0 en pause"]')).toHaveCount(1);
 });
 
 for (const theme of ["dark", "light", "high-contrast"]) {

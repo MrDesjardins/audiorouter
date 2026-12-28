@@ -1383,12 +1383,29 @@ fn allow_exit(code: Option<i32>) -> bool {
     code.is_some()
 }
 
+// Hiding a Win32 window need not change document.visibilityState. Mirror the
+// actual window state, including taskbar restore. Losing focus alone is not
+// enough: meters may still be visible on a second monitor.
+fn sync_editor_visibility(editor: &tauri::WebviewWindow) {
+    let (Ok(visible), Ok(minimized)) = (editor.is_visible(), editor.is_minimized()) else {
+        return;
+    };
+    let hidden = !visible || minimized;
+    let _ = editor.eval(format!(
+        "if (window.__audiorouterEditorHidden !== {hidden}) {{
+            window.__audiorouterEditorHidden = {hidden};
+            window.dispatchEvent(new CustomEvent('audiorouter:editor-hidden', {{ detail: {hidden} }}));
+        }}"
+    ));
+}
+
 /// Show the editor window, building a new one when it was released.
 fn open_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        sync_editor_visibility(&window);
         return Ok(());
     }
     let script = app.state::<MainWindowScript>().0.clone();
@@ -1407,6 +1424,7 @@ fn open_main_window(app: &tauri::AppHandle) -> tauri::Result<()> {
         // preview and dropped nothing. The UI has no OS file drops.
         .disable_drag_drop_handler()
         .additional_browser_args(WEBVIEW_BROWSER_ARGS)
+        .on_page_load(|editor, _| sync_editor_visibility(&editor))
         .initialization_script(script)
         .build()?;
     #[cfg(windows)]
@@ -3419,6 +3437,13 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(_)
+                if window.label() == "main" =>
+            {
+                if let Some(editor) = window.get_webview_window("main") {
+                    sync_editor_visibility(&editor);
+                }
+            }
             #[cfg(windows)]
             tauri::WindowEvent::ScaleFactorChanged { .. } if window.label() == "main" => {
                 let Some(editor) = window.get_webview_window("main") else {
@@ -3450,6 +3475,9 @@ fn main() {
                 if close_action(unsaved) == CloseAction::Hide {
                     api.prevent_close();
                     let _ = window.hide();
+                    if let Some(editor) = window.get_webview_window("main") {
+                        sync_editor_visibility(&editor);
+                    }
                 }
             }
             // The next page starts clean and reports its own edits.
