@@ -277,11 +277,15 @@ test("large routes refresh half as often, show fewer lights and keep every conne
     await large.waitForTimeout(50);
   }
   expect(lowest).toBe(LARGE_PATHS * 2);
+  // Release the other two pages: on a shared runner three live canvases starve
+  // the 90-node page of the time it needs to draw (the 10 s poll below failed).
+  await large.close();
+  await page.close();
 
   // 90 nodes: past the light budget, glow and colour stay, the lights go.
   const huge = await context.newPage();
   await playWithChangingMeters(huge, sessionOf(30));
-  await expect.poll(() => huge.locator(".flow-glow").count()).toBeGreaterThanOrEqual(60);
+  await expect.poll(() => huge.locator(".flow-glow").count(), { timeout: 60_000 }).toBeGreaterThanOrEqual(60);
   expect(await huge.locator(".flow-comet").count()).toBe(0);
   await expect(huge.locator(".flow-glow").first()).toBeAttached();
 });
