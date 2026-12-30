@@ -22,6 +22,9 @@ for (const theme of ["dark", "light", "high-contrast"]) {
     // Let the opening fit animation finish so the viewport is still.
     const viewport = () =>
       page.locator(".react-flow__viewport").evaluate((element) => (element as HTMLElement).style.transform);
+    // This fixture opens centered. Under load the initial identity transform
+    // can survive two polls before React Flow measures the cards.
+    await expect.poll(viewport).not.toBe("translate(0px, 0px) scale(1)");
     let last = "";
     await expect
       .poll(

@@ -6,6 +6,11 @@ the renderer graph validation or audio authority.
 
 ## Ownership and lifetime
 
+Click a library tool or press Enter to add it at the center of the current
+view. The dashed outline stays until you interact with the card or add another
+tool. Drag from the library to choose an exact position. Only the position
+is saved. See `ui/e2e/node-placement.pw.ts`.
+
 - The backend owns saved graph identity, revisions, parameters, connections,
   authorization and runtime state. A draft edit uses backend plan/commit before
   becoming authoritative. A graph undo cannot be replaced by a layout undo.
