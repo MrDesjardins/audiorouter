@@ -383,6 +383,34 @@ export function deletedNodeIds(nodes: Pick<FlowNode, "id">[]): string[] {
   return nodes.map((node) => node.id).filter((id) => id.length > 0);
 }
 
+function freeCardPosition(origin: { x: number; y: number }, width: number, height: number, cards: CanvasRect[]) {
+  const gap = 32;
+  const xs = new Set([origin.x]);
+  const ys = new Set([origin.y]);
+  for (const card of cards) {
+    xs.add(card.x - width - gap).add(card.x + card.width + gap);
+    ys.add(card.y - height - gap).add(card.y + card.height + gap);
+  }
+  let best = origin;
+  let distance = Infinity;
+  for (const x of xs) {
+    for (const y of ys) {
+      const d = (x - origin.x) ** 2 + (y - origin.y) ** 2;
+      if (d >= distance) continue;
+      if (
+        cards.some(
+          (c) => x < c.x + c.width + gap && x + width + gap > c.x && y < c.y + c.height + gap && y + height + gap > c.y,
+        )
+      )
+        continue;
+      best = { x, y };
+      distance = d;
+      if (d === 0) return best;
+    }
+  }
+  return best;
+}
+
 function positionFor(index: number) {
   const columns = 4;
   return {
@@ -3016,14 +3044,27 @@ export function SessionFlowCanvas({
       { x: view.left + view.width / 2, y: view.top + view.height / 2 },
       { snapToGrid: false },
     );
-    const position = { x: center.x - newSize.width / 2, y: center.y - newSize.height / 2 };
+    const origin = { x: center.x - newSize.width / 2, y: center.y - newSize.height / 2 };
+    const position = freeCardPosition(
+      origin,
+      newSize.width,
+      newSize.height,
+      geometryItems.filter((item) => !item.group && item.id !== id),
+    );
+    const zoom = flow.getZoom();
+    if (
+      (Math.abs(position.x - origin.x) + newSize.width / 2) * zoom > view.width / 2 ||
+      (Math.abs(position.y - origin.y) + newSize.height / 2) * zoom > view.height / 2
+    ) {
+      void flow.setCenter(position.x + newSize.width / 2, position.y + newSize.height / 2, { zoom });
+    }
     const next = { ...positionsRef.current, [id]: position };
     positionsRef.current = next;
     setPositions(next);
     writeLayout(optionalLocalStorage(), layoutKey, next);
     centerAdditionRef.current = null;
     setHighlight(id);
-  }, [centerAdditionRef, newestNodeId, newSize, layoutKey, session.id, session.nodes.length]);
+  }, [centerAdditionRef, newestNodeId, newSize, layoutKey, session.id, session.nodes.length, geometryItems]);
   useEffect(() => {
     if (highlight && !session.nodes.some((node) => node.id === highlight)) setHighlight(null);
   }, [highlight, session.nodes]);

@@ -63,6 +63,14 @@ for (const theme of ["dark", "light", "high-contrast"]) {
       .filter({ has: page.getByText("Gain", { exact: true }) })
       .press("Enter");
     await expect(card).toBeFocused();
+    const second = (await card.boundingBox())!;
+    const first = (await page.getByTestId("rf__node-gain-1").boundingBox())!;
+    expect(
+      second.x >= first.x + first.width ||
+        first.x >= second.x + second.width ||
+        second.y >= first.y + first.height ||
+        first.y >= second.y + second.height,
+    ).toBe(true);
     await page.keyboard.press("ArrowRight");
     await expect(card).toHaveCount(0);
   });

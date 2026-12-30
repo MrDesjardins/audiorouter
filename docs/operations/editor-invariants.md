@@ -7,7 +7,9 @@ the renderer graph validation or audio authority.
 ## Ownership and lifetime
 
 Click a library tool or press Enter to add it at the center of the current
-view. The dashed outline stays until you interact with the card or add another
+view. If another card occupies the center, the new card lands in the nearest
+free space. The canvas pans at the same zoom if the card would be clipped.
+The dashed outline stays until you interact with the card or add another
 tool. Drag from the library to choose an exact position. Only the position
 is saved. See `ui/e2e/node-placement.pw.ts`.
 

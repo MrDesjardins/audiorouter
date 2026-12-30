@@ -12,6 +12,12 @@ three themes). Vite loader, bundle size, compiler directive and development
 attribution notices concern shared tooling and policy outside this change.
 Next review the placement PR. Roll back by reverting its commit.
 
+PR #276 follow-up. Nine Edge cases failed because centered cards covered
+earlier tools. Use the closest clear position with a 32-unit gap and pan
+only for clipping. Rebuilt e2e_backend on Windows and ran the nine failed
+cases plus node-placement and drag-place (20/20 passed). The three themes
+now check that consecutive additions have disjoint bounds. Next verify CI.
+
 The latest published app-only release is **0.0.38** (prerelease, 2026-12-07,
 unsigned and experimental), published at the owner's request.
 [Publication and reporter confirmation](../archived/2026-12-09-vst-role-discovery-241.md#0038-release).
