@@ -373,6 +373,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   const currentSessionIdRef = useRef(selectedSessionId);
   currentSessionIdRef.current = selectedSessionId;
   const [selectedNodeId, setSelectedNodeId] = useState(demoSession.nodes[0].id);
+  const centerAdditionRef = useRef<string | null>(null);
   const [selectedNodeIds, setSelectedNodeIdsState] = useState<string[]>([demoSession.nodes[0].id]);
   const setSelectedNodeIds = (ids: string[]) => {
     setSelectedNodeIdsState((current) =>
@@ -2568,13 +2569,14 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     }
     const next = appendLibraryNode(draft, kind);
     const inserted = next.nodes[next.nodes.length - 1];
+    if (!_position) centerAdditionRef.current = inserted.id;
     recordDraftChange(next);
     setSelectedNodeId(inserted.id);
     setSelectedNodeIds([inserted.id]);
     setActionMessage(say("g1.appAddedSave", { name: inserted.name }));
     return inserted.id;
   };
-  const addVirtualBusNode = (busId: string, direction: "renderSource" | "captureSink") => {
+  const addVirtualBusNode = (busId: string, direction: "renderSource" | "captureSink", center = false) => {
     if (!backend.connected) {
       setActionMessage(say("g1.appReconnectEdit"));
       return undefined;
@@ -2582,6 +2584,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     try {
       const next = appendVirtualBusNode(draft, busId, direction, getVirtualCableStatus());
       const inserted = next.nodes.at(-1);
+      if (center) centerAdditionRef.current = inserted?.id ?? null;
       recordDraftChange(next);
       if (inserted) {
         setSelectedNodeId(inserted.id);
@@ -2677,6 +2680,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       } else {
         const next = appendPluginPlaceholderNode(draft, entry);
         const inserted = next.nodes.at(-1);
+        centerAdditionRef.current = inserted?.id ?? null;
         recordDraftChange(next);
         if (inserted) {
           setSelectedNodeId(inserted.id);
@@ -2864,6 +2868,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
     try {
       const next = appendEqPresetNode(draft, presetId);
       const inserted = next.nodes.at(-1);
+      centerAdditionRef.current = inserted?.id ?? null;
       recordDraftChange(next);
       if (inserted) setSelectedNodeId(inserted.id);
       setActionMessage(say("g1.appAddedSave", { name: inserted?.name ?? tm("g1.appEqPreset") }));
@@ -2941,7 +2946,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       const direction = kind === "virtualRenderSource" ? "renderSource" : "captureSink";
       return addVirtualBusNode(defaultCable(getVirtualCableStatus(), direction), direction);
     }
-    return addLibraryNode(kind as LibraryNodeKind);
+    return addLibraryNode(kind as LibraryNodeKind, _dropPosition);
   };
   const connectCanvas = (connection: Connection, dropPosition?: { x: number; y: number }) => {
     if (!backend.connected) {
@@ -3080,6 +3085,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       const next = appendApplicationCaptureNode(draft, application);
       const added = next.nodes.at(-1);
       if (!added) throw new Error("Application capture node was not created");
+      centerAdditionRef.current = added.id;
       recordDraftChange(next);
       setSelectedNodeId(added.id);
       setActionMessage(say("g1.appAppCaptureAdded"));
@@ -3094,6 +3100,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       const next = appendApplicationCapturePathNode(draftRef.current, path);
       const added = next.nodes.at(-1);
       if (!added) throw new Error("Application capture node was not created");
+      centerAdditionRef.current = added.id;
       recordDraftChange(next);
       setSelectedNodeId(added.id);
       setActionMessage(say("g1.appAppSelectorAdded", { executable: String(added.parameters.executable) }));
@@ -3441,6 +3448,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
       onToggleConnection={toggleConnection}
       onInsertProcessor={insertProcessor}
       onAddLibraryNode={addLibraryNode}
+      centerAdditionRef={centerAdditionRef}
       onAddPluginNode={addDroppedPlugin}
       onAddVirtualBusNode={addDroppedVirtualBusNode}
       onOpenPluginPicker={openPluginPicker}
@@ -4421,7 +4429,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
                     if (id && options?.focus) focusCanvasCardWhenShown(id);
                   }}
                   onAddCable={(direction) =>
-                    addVirtualBusNode(defaultCable(getVirtualCableStatus(), direction), direction)
+                    addVirtualBusNode(defaultCable(getVirtualCableStatus(), direction), direction, true)
                   }
                   onApplicationPicker={openApplicationPicker}
                   librarySearch={librarySearch}

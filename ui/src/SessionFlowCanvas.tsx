@@ -183,6 +183,7 @@ type SessionFlowCanvasProps = {
   onSelectMany?: (ids: string[]) => void;
   onSelectItems?: (ids: string[]) => void;
   layoutActionsRef?: RefObject<((action: LayoutAction) => void) | null>;
+  centerAdditionRef?: RefObject<string | null>;
   /** A route just made from a goal: arrange it once on opening, at a readable zoom. */
   arrangeSessionId?: string | null;
   onArranged?: () => void;
@@ -380,6 +381,34 @@ export function deletedConnectionIds(edges: Pick<FlowEdge, "id">[]): string[] {
 /** Returns only non-empty node identities from a canvas deletion event. */
 export function deletedNodeIds(nodes: Pick<FlowNode, "id">[]): string[] {
   return nodes.map((node) => node.id).filter((id) => id.length > 0);
+}
+
+function freeCardPosition(origin: { x: number; y: number }, width: number, height: number, cards: CanvasRect[]) {
+  const gap = 32;
+  const xs = new Set([origin.x]);
+  const ys = new Set([origin.y]);
+  for (const card of cards) {
+    xs.add(card.x - width - gap).add(card.x + card.width + gap);
+    ys.add(card.y - height - gap).add(card.y + card.height + gap);
+  }
+  let best = origin;
+  let distance = Infinity;
+  for (const x of xs) {
+    for (const y of ys) {
+      const d = (x - origin.x) ** 2 + (y - origin.y) ** 2;
+      if (d >= distance) continue;
+      if (
+        cards.some(
+          (c) => x < c.x + c.width + gap && x + width + gap > c.x && y < c.y + c.height + gap && y + height + gap > c.y,
+        )
+      )
+        continue;
+      best = { x, y };
+      distance = d;
+      if (d === 0) return best;
+    }
+  }
+  return best;
 }
 
 function positionFor(index: number) {
@@ -2575,6 +2604,7 @@ export function SessionFlowCanvas({
   onSelectMany,
   onSelectItems,
   layoutActionsRef,
+  centerAdditionRef,
   arrangeSessionId = null,
   onArranged,
   layoutHistoryRef,
@@ -2691,6 +2721,8 @@ export function SessionFlowCanvas({
     if (!open) minimapToggleRef.current?.focus();
   };
   const initialFitDoneRef = useRef(false);
+  const openedRouteRef = useRef<string | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const skipNextFitRef = useRef(false);
   const knownNodeCountRef = useRef(session.nodes.length);
   const knownRouteRef = useRef(session.id);
@@ -2870,6 +2902,7 @@ export function SessionFlowCanvas({
   const sessionNodeCount = useEffectEvent(() => session.nodes.length);
   useEffect(() => {
     initialFitDoneRef.current = false;
+    setHighlight(null);
     nextLayoutIndexRef.current = sessionNodeCount();
     const next = readLayout(optionalLocalStorage(), layoutKey);
     positionsRef.current = next;
@@ -2993,20 +3026,58 @@ export function SessionFlowCanvas({
     replaceEdgeSides(next);
   };
   const newestNodeId = session.nodes.at(-1)?.id;
-  useEffect(() => {
-    if (session.nodes.length === 0) return;
-    // Fit after additions/removals too; otherwise library-added nodes can land
-    // outside the current viewport and look like the graph lost them. A
-    // drag-and-drop placed the node in view on purpose, so keep the view.
-    if (skipNextFitRef.current) {
-      skipNextFitRef.current = false;
+  const newSize = newestNodeId ? measured[newestNodeId] : undefined;
+  useLayoutEffect(() => {
+    if (!centerAdditionRef?.current) return;
+    const id = centerAdditionRef.current;
+    if (id !== newestNodeId) {
+      centerAdditionRef.current = null;
       return;
     }
+    const flow = flowInstanceRef.current;
+    const view = document.querySelector(".session-flow-canvas .react-flow")?.getBoundingClientRect();
+    // A first card on an empty canvas also owns its position and zoom.
+    openedRouteRef.current = session.id;
+    if (knownNodeCountRef.current !== session.nodes.length) skipNextFitRef.current = true;
+    if (!flow || !view || !newSize?.width || !newSize.height) return;
+    const center = flow.screenToFlowPosition(
+      { x: view.left + view.width / 2, y: view.top + view.height / 2 },
+      { snapToGrid: false },
+    );
+    const origin = { x: center.x - newSize.width / 2, y: center.y - newSize.height / 2 };
+    const position = freeCardPosition(
+      origin,
+      newSize.width,
+      newSize.height,
+      geometryItems.filter((item) => !item.group && item.id !== id),
+    );
+    const zoom = flow.getZoom();
+    if (
+      (Math.abs(position.x - origin.x) + newSize.width / 2) * zoom > view.width / 2 ||
+      (Math.abs(position.y - origin.y) + newSize.height / 2) * zoom > view.height / 2
+    ) {
+      void flow.setCenter(position.x + newSize.width / 2, position.y + newSize.height / 2, { zoom });
+    }
+    const next = { ...positionsRef.current, [id]: position };
+    positionsRef.current = next;
+    setPositions(next);
+    writeLayout(optionalLocalStorage(), layoutKey, next);
+    centerAdditionRef.current = null;
+    setHighlight(id);
+  }, [centerAdditionRef, newestNodeId, newSize, layoutKey, session.id, session.nodes.length, geometryItems]);
+  useEffect(() => {
+    if (highlight && !session.nodes.some((node) => node.id === highlight)) setHighlight(null);
+  }, [highlight, session.nodes]);
+  useEffect(() => {
     // Opening another route is not a new card; the view is set when it is measured.
     const sameRoute = knownRouteRef.current === session.id;
     knownRouteRef.current = session.id;
     const grew = sameRoute && session.nodes.length > knownNodeCountRef.current;
     knownNodeCountRef.current = session.nodes.length;
+    if (skipNextFitRef.current || centerAdditionRef?.current || !session.nodes.length) {
+      skipNextFitRef.current = false;
+      return;
+    }
     const newest = grew ? newestNodeId : undefined;
     const frame = globalThis.requestAnimationFrame(() => {
       const flow = flowInstanceRef.current;
@@ -3032,7 +3103,7 @@ export function SessionFlowCanvas({
       }
     });
     return () => globalThis.cancelAnimationFrame(frame);
-  }, [session.id, session.nodes.length, newestNodeId]);
+  }, [session.id, session.nodes.length, newestNodeId, centerAdditionRef]);
   useEffect(() => {
     const canvas = document.querySelector<HTMLElement>(".session-flow-canvas");
     if (!canvas || session.nodes.length === 0 || typeof ResizeObserver === "undefined") return;
@@ -3130,7 +3201,6 @@ export function SessionFlowCanvas({
     if (arrangeNow) arrangeNewRoute();
   }, [arrangeNow]);
   // Real card sizes are only known now, so this is when a route's first view is right.
-  const openedRouteRef = useRef<string | null>(null);
   const sessionId = session.id;
   const measuredRoute = session.nodes.length > 0 && allMeasured;
   useEffect(() => {
@@ -3294,6 +3364,7 @@ export function SessionFlowCanvas({
     return {
       id: node.id,
       type: "flowNode",
+      ...(highlight === node.id ? { zIndex: 1001 } : {}),
       position:
         node.id === DROP_PREVIEW_ID && dropPreview
           ? dropPreview.position
@@ -3508,7 +3579,7 @@ export function SessionFlowCanvas({
           </div>
         ),
       },
-      className: `${layoutSize ? "has-layout-size " : ""}${nodeIssues?.[node.id] ? "has-node-issue " : ""}${node.id === DROP_PREVIEW_ID ? "flow-drop-preview " : ""}flow-node-${nodeFlowGroup(node.kind)}${node.kind === "plugin" ? " flow-node-vst" : ""}${node.kind === "testSignal" ? " flow-node-test-signal" : node.kind === "audioFile" ? " flow-node-audio-file" : node.kind === "soundboard" ? " flow-node-soundboard" : ""}`,
+      className: `${highlight === node.id ? "new-tool " : ""}${layoutSize ? "has-layout-size " : ""}${nodeIssues?.[node.id] ? "has-node-issue " : ""}${node.id === DROP_PREVIEW_ID ? "flow-drop-preview " : ""}flow-node-${nodeFlowGroup(node.kind)}${node.kind === "plugin" ? " flow-node-vst" : ""}${node.kind === "testSignal" ? " flow-node-test-signal" : node.kind === "audioFile" ? " flow-node-audio-file" : node.kind === "soundboard" ? " flow-node-soundboard" : ""}`,
       // The drop preview is only a picture: no dragging, selecting or connecting.
       draggable: node.id !== DROP_PREVIEW_ID,
       selectable: node.id !== DROP_PREVIEW_ID,
@@ -3632,6 +3703,12 @@ export function SessionFlowCanvas({
         <SignalFlowLegend />
         <div
           className={`session-flow-canvas${connectionCancelled ? " connection-cancelled" : ""}`}
+          onPointerDownCapture={(event) => {
+            if (highlight && (event.target as Element).closest(".new-tool")) setHighlight(null);
+          }}
+          onKeyDownCapture={(event) => {
+            if (highlight && (event.target as Element).closest(".new-tool")) setHighlight(null);
+          }}
           id="routing-canvas"
           aria-label={tr("canvasUi.graphLabel")}
           tabIndex={-1}

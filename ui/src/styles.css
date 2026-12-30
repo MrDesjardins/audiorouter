@@ -714,6 +714,11 @@ button:disabled {
   background: var(--accent, #65d1b5);
   border: 1px solid var(--panel, #162132);
 }
+.session-flow-canvas .react-flow__node.new-tool {
+  outline: 3px dashed var(--focus-ring);
+  outline-offset: 5px;
+}
+
 .flow-node-content {
   display: grid;
   gap: 0.25rem;
