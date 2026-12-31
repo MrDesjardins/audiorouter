@@ -6,6 +6,7 @@ import { formatUiError, type UiBackend } from "./backend";
 import { audioUploadProblem } from "./audioUpload";
 import { tx } from "./i18n";
 import { searchFold } from "./searchText";
+import { FileField } from "./FileField";
 import { useMessages } from "./i18n/useMessages";
 import { MAX_USER_SOUND_SECONDS } from "./soundImport";
 
@@ -255,8 +256,8 @@ export function SoundLibraryPicker({
         </p>
         <label>
           {tr("h1.pickOwnFile", { seconds: MAX_USER_SOUND_SECONDS })}
-          <input
-            type="file"
+          <FileField
+            aria-label={tr("h1.pickOwnFile", { seconds: MAX_USER_SOUND_SECONDS })}
             accept="audio/wav,audio/mpeg,.wav,.mp3"
             disabled={busy}
             onChange={(event) => {

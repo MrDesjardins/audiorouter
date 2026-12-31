@@ -266,7 +266,7 @@
           "label": "Clé d'appairage",
           "meaning": "Utilisez la même clé générée sur les deux nœuds pour authentifier les paquets. Vide signifie non appairé ; ASCII imprimable uniquement, sans espaces aux extrémités.",
           "example": "Utilisez Générer, puis copiez la clé obtenue en privé vers l’autre nœud.",
-          "caution": "L’appairage ne chiffre pas l’audio. Utilisez un réseau local de confiance. N’incluez jamais une vraie clé d’appairage dans des exemples ou des diagnostics."
+          "caution": "Sans clé d’appairage, l’audio circule sans chiffrement et toute personne sur le réseau peut l’écouter ou le falsifier. Saisissez la même clé sur les deux ordinateurs pour le chiffrer et l’authentifier. Utilisez un réseau local de confiance et n’incluez jamais une vraie clé d’appairage dans des exemples ou des diagnostics."
         }
       },
       "recipes": [
@@ -315,7 +315,7 @@
           "label": "Clé d'appairage",
           "meaning": "Utilisez la même clé générée sur les deux nœuds pour authentifier les paquets. Vide signifie non appairé ; ASCII imprimable uniquement, sans espaces aux extrémités.",
           "example": "Utilisez Générer, puis copiez la clé obtenue en privé vers l’autre nœud.",
-          "caution": "L’appairage ne chiffre pas l’audio. Utilisez un réseau local de confiance. N’incluez jamais une vraie clé d’appairage dans des exemples ou des diagnostics."
+          "caution": "Sans clé d’appairage, l’audio circule sans chiffrement et toute personne sur le réseau peut l’écouter ou le falsifier. Saisissez la même clé sur les deux ordinateurs pour le chiffrer et l’authentifier. Utilisez un réseau local de confiance et n’incluez jamais une vraie clé d’appairage dans des exemples ou des diagnostics."
         }
       },
       "recipes": [

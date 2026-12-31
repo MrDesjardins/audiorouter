@@ -244,3 +244,17 @@ test("site searches fold every Turkish I form to the same letter", async () => {
     assert.equal(fold("GİRİŞ Aygıtı"), fold("giriş aygiti"), name);
   }
 });
+
+test("no guide says a pairing key leaves network audio unencrypted", () => {
+  // Protocol v3 encrypts paired audio; the guides once said the opposite.
+  const stale = {
+    "": /Pairing does not encrypt/,
+    "fr/": /ne chiffre pas/,
+    "zh-hans/": /配对不会加密/,
+    "pl/": /nie szyfruje/,
+    "ru/": /не шифрует/,
+    "tr/": /sesi şifrelemez/,
+  };
+  for (const [folder, claim] of Object.entries(stale))
+    assert.doesNotMatch(readFileSync(new URL("./guide-content/" + folder + "routing.json", import.meta.url), "utf8"), claim, folder || "en");
+});

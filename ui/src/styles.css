@@ -1133,7 +1133,8 @@ button:disabled {
 .theme-light input[type="file"] {
   background: transparent;
 }
-.theme-light input[type="file"]::file-selector-button {
+.theme-light input[type="file"]::file-selector-button,
+.theme-light .file-field-button {
   color: #172033;
   background: #edf1f6;
   border-color: #8b9ab0;
@@ -1181,7 +1182,8 @@ button:disabled {
   background: #000;
   border-color: #fff;
 }
-.theme-high-contrast input[type="file"]::file-selector-button {
+.theme-high-contrast input[type="file"]::file-selector-button,
+.theme-high-contrast .file-field-button {
   color: #fff;
   background: #000;
   border-color: #fff;
@@ -2790,6 +2792,51 @@ input[type="file"]::file-selector-button {
   background: var(--ambient-surface-hi);
   font: inherit;
   cursor: pointer;
+}
+/* FileField: the input keeps its box, focus ring and clicks; the browser's own
+   words are hidden and translated ones are drawn over them. */
+.file-field {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.file-field input[type="file"] {
+  color: transparent;
+  cursor: pointer;
+}
+.file-field input[type="file"]::file-selector-button {
+  visibility: hidden;
+}
+.file-field-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 calc(0.25rem + 1px);
+  overflow: hidden;
+  color: var(--text-soft, #9eacbb);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.file-field-button {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ambient-edge);
+  border-radius: var(--radius-md);
+  color: var(--text-strong, #edf4ff);
+  background: var(--ambient-surface-hi);
+  line-height: normal;
+}
+.file-field-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-field input:disabled {
+  cursor: default;
+}
+.file-field input:disabled + .file-field-face {
+  opacity: 0.55;
 }
 input[type="checkbox"] {
   appearance: none;

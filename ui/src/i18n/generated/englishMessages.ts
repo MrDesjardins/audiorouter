@@ -834,7 +834,9 @@ export const ENGLISH_MESSAGES = {
     "loading": "Loading…",
     "saving": "Saving setting…",
     "availableInDesktop": "Available in the AudioRouter desktop app.",
-    "checkAgain": "Check again"
+    "checkAgain": "Check again",
+    "chooseFile": "Choose File",
+    "noFileChosen": "No file chosen"
   },
   "topbar": {
     "donation": "Donate",

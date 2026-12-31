@@ -20,6 +20,7 @@ import { useHiddenDevices, visibleDevices } from "./hiddenDevices";
 import type { VirtualCableStatus } from "@audiorouter/contracts";
 import { cableEndpointName, cableUnavailableReason } from "./virtualCableStatus";
 import { useMessages } from "./i18n/useMessages";
+import { FileField } from "./FileField";
 import { tx } from "./i18n";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 
@@ -562,8 +563,8 @@ export function FirFilterEditor({
       </div>
       <label className="secondary file-picker">
         {tr("g5.firChoose")}
-        <input
-          type="file"
+        <FileField
+          aria-label={tr("g5.firChoose")}
           accept=".wav,.mp3,audio/wav,audio/mpeg"
           disabled={disabled || busy}
           onChange={(event) => {

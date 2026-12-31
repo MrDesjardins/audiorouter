@@ -464,7 +464,7 @@
           "label": "Klucz parowania",
           "meaning": "Użyj tego samego wygenerowanego klucza w obu narzędziach do uwierzytelniania pakietów. Pusty oznacza niesparowany; tylko drukowany ASCII, bez zewnętrznych spacji.",
           "example": "Użyj Wygeneruj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
-          "caution": "Parowanie nie szyfruje dźwięku. Używaj zaufanej sieci lokalnej. Nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
+          "caution": "Bez klucza parowania dźwięk jest przesyłany bez szyfrowania i każdy w sieci może go podsłuchać lub sfałszować. Ustaw ten sam klucz na obu komputerach, aby go szyfrować i uwierzytelniać. Używaj zaufanej sieci lokalnej i nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
         }
       },
       "recipes": [
@@ -521,7 +521,7 @@
           "label": "Klucz parowania",
           "meaning": "Użyj tego samego wygenerowanego klucza w obu narzędziach do uwierzytelniania pakietów. Pusty oznacza niesparowany; tylko drukowany ASCII, bez zewnętrznych spacji.",
           "example": "Użyj Wygeneruj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
-          "caution": "Parowanie nie szyfruje dźwięku. Używaj zaufanej sieci lokalnej. Nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
+          "caution": "Bez klucza parowania dźwięk jest przesyłany bez szyfrowania i każdy w sieci może go podsłuchać lub sfałszować. Ustaw ten sam klucz na obu komputerach, aby go szyfrować i uwierzytelniać. Używaj zaufanej sieci lokalnej i nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
         }
       },
       "recipes": [
