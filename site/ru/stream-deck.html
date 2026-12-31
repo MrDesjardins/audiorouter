@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0d1017" />
+    <meta name="description" content="Настройте клавиши Stream Deck и регуляторы Stream Deck + или управляйте AudioRouter из Macro Deck 3, Touch Portal и OpenDeck в Windows.">
+    <title>Управление со Stream Deck — AudioRouter</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <script defer src="../assets/site.js"></script>
+  <!-- social --><link rel="canonical" href="https://audiorouter.org/ru/stream-deck.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/stream-deck.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/stream-deck.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/stream-deck.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/stream-deck.html"><link rel="alternate" hreflang="ru" href="https://audiorouter.org/ru/stream-deck.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/stream-deck.html"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="pl_PL"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Управление со Stream Deck — AudioRouter"><meta property="og:description" content="Настройте клавиши Stream Deck и регуляторы Stream Deck + или управляйте AudioRouter из Macro Deck 3, Touch Portal и OpenDeck в Windows."><meta property="og:url" content="https://audiorouter.org/ru/stream-deck.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+  <body>
+    <div data-header></div>
+    <main>
+      <section class="page-hero wrap integration-hero">
+        <div>
+          <div class="eyebrow">Под рукой</div>
+          <h1>
+            Управляйте звуком,
+            <br />
+            <em>не выходя из игры.</em>
+          </h1>
+          <p>
+            Интеграция AudioRouter со Stream Deck выносит привычные элементы управления на отдельные клавиши. Запустите Stream Deck и используйте действия AudioRouter, чтобы управлять воспроизведением, сессиями, записью, состоянием инструментов, приватностью микрофона и живыми уровнями.
+          </p>
+          <div class="actions">
+            <a class="button primary streamdeck-link" href="https://github.com/MrDesjardins/audiorouter/releases">
+              Скачать плагин Stream Deck ↓
+            </a>
+            <a class="button" href="#get-started">Как настроить</a>
+            <a class="button" href="#dials">Регуляторы Stream Deck +</a>
+            <a class="button" href="#macros">Другие приложения макросов</a>
+          </div>
+          <div class="facts">
+            <b>Локальный API</b>
+            <b>Одно общее подключение</b>
+            <b>Восемь действий клавиш</b>
+          </div>
+          <small class="release-note" data-streamdeck-status>Ссылка на плагин загружается из GitHub Releases</small>
+          <small class="release-note">
+            Нужны AudioRouter (
+            <a href="download.html">скачать приложение</a>
+            ) и Stream Deck 7.1 или новее.
+          </small>
+        </div>
+        <img
+          class="integration-art"
+          src="../assets/streamdeck.svg"
+          alt="Клавиши Stream Deck для воспроизведения, записи, приватного отключения звука, индикаторов уровня, сессий и регулировки уровня"
+        />
+      </section>
+      <section class="section muted">
+        <div class="wrap">
+          <div class="heading">
+            <div>
+              <div class="eyebrow">Выберите нужное действие</div>
+              <h2>Доступные действия.</h2>
+            </div>
+            <p>
+              По умолчанию клавиши следуют выбранной сессии AudioRouter, так что ваш Stream Deck не расходится с сессией, открытой в приложении.
+            </p>
+          </div>
+          <div class="cards three">
+            <article>
+              <div class="symbol">◉</div>
+              <h3>Переключить инструмент</h3>
+              <p>
+                Включайте или обходите любой инструмент либо переключайте поддерживаемую настройку с двумя вариантами. Клавиша может переключать по нажатию или действовать, пока её удерживают: например, для рации или быстрого сравнения A/B плагинов.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">▥</div>
+              <h3>Видеть живые уровни</h3>
+              <p>
+                Держите индикатор уровня на Stream Deck. Смотрите сигнал выбранного узла во время воспроизведения; живой опрос идёт, только пока клавиша индикатора видна.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">●</div>
+              <h3>Приватное отключение звука</h3>
+              <p>
+                Переключайте приватное отключение микрофона AudioRouter отдельной клавишей. Состояние отображается на клавише, так что видно, когда захват отключён.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">▶</div>
+              <h3>Воспроизвести или остановить</h3>
+              <p>Запускайте или останавливайте выбранную сессию, не переключаясь из игры, звонка или программы записи.</p>
+            </article>
+            <article>
+              <div class="symbol">↻</div>
+              <h3>Выбрать сессию</h3>
+              <p>Покажите доступные сессии на клавише и выберите нужную настройку. Меняйте сессии, не закрывая панель.</p>
+            </article>
+            <article>
+              <div class="symbol">●</div>
+              <h3>Записать дубль</h3>
+              <p>
+                Запускайте или останавливайте выбранный узел «Рекордер». Сессия должна воспроизводиться; записи попадают в папку, уже настроенную в AudioRouter.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">±</div>
+              <h3>Изменить уровень шагом</h3>
+              <p>Повышайте или понижайте «Громкость» или «Усиление» шагами и видьте текущее значение на клавише.</p>
+            </article>
+            <article>
+              <div class="symbol">▦</div>
+              <h3>Проиграть звук</h3>
+              <p>
+                Нажмите клавишу, чтобы проиграть один звук инструмента «Звуковая панель»: гудок, аплодисменты или «та-да». Звуки, настроенные на воспроизведение при удержании, останавливаются, когда вы отпускаете клавишу. AudioRouter показывает название звука на клавише.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="section wrap" id="get-started">
+        <div class="split">
+          <div>
+            <div class="eyebrow">Простая настройка</div>
+            <h2>Установите плагин Stream Deck.</h2>
+            <p>
+              Плагин Stream Deck входит в установщик AudioRouter (0.0.14 и новее). Установите его один раз, и действия AudioRouter появятся в списке действий Stream Deck; перетащите нужные на клавиши. Без скриптов, облачной учётной записи и отдельной службы маршрутизации. Названия действий и настройки плагина отображаются на английском.
+            </p>
+            <ol class="setup-steps">
+              <li>
+                В AudioRouter откройте вкладку
+                <b>API</b>
+                и выберите
+                <b>Установить плагин Stream Deck</b>,
+                затем подтвердите в Stream Deck (7.1 или новее). Для Stream Deck на другом компьютере
+                <a class="streamdeck-link" href="https://github.com/MrDesjardins/audiorouter/releases">скачайте плагин</a>
+                там и дважды щёлкните по файлу
+                <b>.streamDeckPlugin</b>.
+              </li>
+              <li>
+                Откройте AudioRouter и убедитесь, что локальный API запущен. Его можно держать готовым после перезапуска с помощью настройки запуска API.
+              </li>
+              <li>
+                Откройте Stream Deck и найдите среди действий
+                <b>AudioRouter</b>.
+              </li>
+              <li>Перетащите элемент на клавишу. Откройте свойства этой клавиши и выберите сессию, инструмент или настройку, которой она управляет.</li>
+              <li>
+                Если это первое подключение на этом компьютере, один раз введите адрес локального API и токен в настройках подключения любой клавиши AudioRouter. Все клавиши AudioRouter используют это сохранённое подключение.
+              </li>
+            </ol>
+            <p>
+              После настройки Stream Deck переподключается к локальному API всякий раз, когда работают обе программы. Звук и управление остаются на этом компьютере.
+            </p>
+          </div>
+          <div class="connection-diagram">
+            <div class="connection-app">
+              <span>●</span>
+              <b>Stream Deck</b>
+              <small>Нажатие вашей клавиши</small>
+            </div>
+            <div class="connection-link">
+              <i></i>
+              <span>локальный API</span>
+              <i></i>
+            </div>
+            <div class="connection-app">
+              <span>⌁</span>
+              <b>AudioRouter</b>
+              <small>Текущие сессия и маршрут</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section muted">
+        <div class="wrap split">
+          <div>
+            <div class="eyebrow">Соберите свою панель управления</div>
+            <h2>Настройте клавиши.</h2>
+            <p>
+              Клавиша воспроизведения, клавиша сессии, клавиша приватного отключения, живой индикатор игры и переключатель для VST или эквалайзера. Давайте клавишам свои названия и картинки в Stream Deck. В настройках каждого действия предлагаются варианты из сессии AudioRouter.
+            </p>
+            <p>
+              Плагин обращается к loopback HTTP API AudioRouter и использует те же локальные разрешения, что и другие клиенты API. Он не загружает звук и не отправляет управляющий трафик в облачный сервис.
+            </p>
+          </div>
+          <img class="wide-art" src="../assets/api-visual.svg" alt="Локальный управляющий запрос управляет выбранным узлом AudioRouter" />
+        </div>
+      </section>
+      <section class="section wrap" id="dials">
+        <h2>Поворачивайте регулятор, чтобы менять усиление.</h2>
+        <p>Используйте плагин <b>0.2.0.0</b> с соответствующим обновлением AudioRouter. Регулятора и помощника для макросов в 0.0.38 нет. Перед установкой проверьте <a href="releases.html">примечания к выпускам</a>.</p>
+        <ol class="setup-steps">
+          <li>Сохраните маршрут, проверьте, что «Воспроизвести» работает в AudioRouter, и <a href="#get-started">подключите плагин</a>.</li>
+          <li>Перетащите <b>Value dial</b> на регулятор Stream Deck +. Выберите инструмент «Усиление», <b>Gain Db</b> и шаг <b>0.5</b> на щелчок. Используйте положительное число. В списке — только плавные настройки, без отдельных входов микшера.</li>
+          <li>Поверните вправо на два щелчка для +1 dB или влево, чтобы убавить. Сделайте паузу в четверть секунды, чтобы изменение применилось и сохранилось. Сенсорная полоса показывает сохранённое значение. Если другое изменение опередило ваше, проверьте значение и поверните снова.</li>
+        </ol>
+        <p>Для воспроизведения назначьте <b>Play / Stop</b> на клавишу и выберите <b>Plays and stops (toggle)</b> (запуск и остановка по переключению). Нажмите один раз, чтобы запустить выбранную сессию, ещё раз — чтобы остановить, и ещё раз — чтобы запустить снова. Если клавиша только останавливает, проверьте доступ к устройствам и сохранённые вход и выход в AudioRouter, затем обновите и приложение, и плагин.</p>
+      </section>
+      <section class="section muted" id="macros"><div class="wrap">
+        <h2>Телефон или планшет как панель кнопок.</h2>
+        <p>Настольное приложение макросов запускает команду на компьютере с AudioRouter. Не нужны ни оборудование Elgato, ни сетевой доступ к AudioRouter. Эти кнопки отправляют команды и не показывают живые уровни.</p>
+        <ol class="setup-steps">
+          <li>В AudioRouter откройте <b>Параметры → API</b>, выберите <b>Только этот компьютер</b>, запустите API и скопируйте токен.</li>
+          <li>Откройте терминал в папке с файлом <b>AudioRouter.ps1</b> рядом с установленным приложением. Выполните команду настройки ниже. Вставляйте токен только в скрытый запрос. Windows зашифрует его для вашей учётной записи.</li>
+        </ol>
+        <pre style="overflow:auto"><code>powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\AudioRouter.ps1 -Action Setup</code></pre>
+        <p>В Macro Deck 3 выберите <b>System → Launch Application</b>, а в Touch Portal — <b>Start / Run Application</b>. Привяжите только нажатие. Укажите программой <b>powershell.exe</b> и следующие аргументы, заменив пример пути своим:</p>
+        <pre style="overflow:auto"><code>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Tools\AudioRouter.ps1" -Action PlayStop</code></pre>
+        <p>В OpenDeck выберите <b>Run Command</b>. Впишите всю команду в <b>Key down</b> со своим путём к скрипту. Поле <b>Key up</b> оставьте пустым.</p>
+        <pre style="overflow:auto"><code>powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Tools\AudioRouter.ps1" -Action PlayStop</code></pre>
+        <p>Замените <code>PlayStop</code> на <code>Play</code>, <code>Stop</code>, <code>Mute</code>, <code>Unmute</code> или <code>ToggleMute</code>. Приватное отключение звука действует на все сессии. Для конкретного инструмента используйте <code>-Action Set -Node "Mic gain" -Setting gainDb -Value -3.5</code> или <code>-Action Toggle -Node "Voice EQ" -Setting bypass</code> с точным сохранённым именем.</p>
+        <p>Используете порт, отличный от 17891? Добавьте <code>-Port 18000</code> со своим портом к настройке и к каждой кнопке. После смены токена повторите настройку. Другие примеры — в <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/macro-buttons.md">руководстве по макросам (на английском)</a>.</p>
+      </div></section>
+    </main>
+    <div data-footer></div>
+  </body>
+</html>

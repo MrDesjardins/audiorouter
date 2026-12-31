@@ -1,5 +1,5 @@
-// Checks the French (fr/), Simplified Chinese (zh-hans/) and Polish (pl/) pages
-// against their English originals. Run from any directory:
+// Checks the French (fr/), Simplified Chinese (zh-hans/), Polish (pl/) and Russian
+// (ru/) pages against their English originals. Run from any directory:
 //   node site/check-i18n.mjs            fail on any mismatch in translated pages
 //   node site/check-i18n.mjs --strict   also fail on English pages with no translation
 // For every English page (top level and tools/) that has a translated counterpart:
@@ -15,6 +15,7 @@ export const locales = [
   { dir: 'fr/', lang: 'fr' },
   { dir: 'zh-hans/', lang: 'zh-Hans' },
   { dir: 'pl/', lang: 'pl' },
+  { dir: 'ru/', lang: 'ru' },
 ];
 
 // Product, format and protocol names stay English everywhere.

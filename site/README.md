@@ -152,8 +152,8 @@ generator copies both into the preview tags.
 ## Languages
 
 Pages exist in English (site root), French (`fr/`), Simplified Chinese
-(`zh-hans/`) and Polish (`pl/`). Folder names are lowercase because GitHub Pages
-is case-sensitive; `<html lang>` is `en`, `fr`, `zh-Hans` or `pl`. A translated page keeps the English
+(`zh-hans/`), Polish (`pl/`) and Russian (`ru/`). Folder names are lowercase because GitHub Pages
+is case-sensitive; `<html lang>` is `en`, `fr`, `zh-Hans`, `pl` or `ru`. A translated page keeps the English
 file name, the same element ids and the same asset references (`../assets/...`).
 `assets/site.js` reads `<html lang>` to build the header, footer, language
 switcher (same page in the other languages), download and release status text,

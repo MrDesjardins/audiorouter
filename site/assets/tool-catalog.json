@@ -11,7 +11,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Périphérique d’entrée",
@@ -27,6 +28,11 @@
         "name": "Urządzenie wejściowe",
         "category": "Źródła",
         "description": "Wprowadź wybrany mikrofon lub inny punkt końcowy przechwytywania Windows."
+      },
+      "ru": {
+        "name": "Устройство ввода",
+        "category": "Источники",
+        "description": "Подключает выбранный микрофон или другую конечную точку захвата Windows."
       }
     },
     {
@@ -39,7 +45,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Capture d’application",
@@ -55,6 +62,11 @@
         "name": "Przechwytywanie aplikacji",
         "category": "Źródła",
         "description": "Przechwytuj dźwięk z drzewa procesów wybranej działającej aplikacji."
+      },
+      "ru": {
+        "name": "Захват приложения",
+        "category": "Источники",
+        "description": "Захватывает звук дерева процессов выбранного запущенного приложения."
       }
     },
     {
@@ -67,7 +79,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Bouclage de sortie",
@@ -83,6 +96,11 @@
         "name": "Pętla zwrotna",
         "category": "Źródła",
         "description": "Przechwytuj dźwięk renderowany przez wybrany punkt końcowy wyjścia."
+      },
+      "ru": {
+        "name": "Обратная петля конечной точки",
+        "category": "Источники",
+        "description": "Захватывает звук, который воспроизводит выбранная конечная точка вывода."
       }
     },
     {
@@ -95,7 +113,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Signal de test",
@@ -111,6 +130,11 @@
         "name": "Sygnał testowy",
         "category": "Źródła",
         "description": "Generuj kontrolowany ton, aby sprawdzić trasę i jej poziomy."
+      },
+      "ru": {
+        "name": "Тестовый сигнал",
+        "category": "Источники",
+        "description": "Генерирует управляемый тон, чтобы проверить маршрут и его уровни."
       }
     },
     {
@@ -123,7 +147,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Fichier audio",
@@ -139,6 +164,11 @@
         "name": "Plik audio",
         "category": "Źródła",
         "description": "Odtwarzaj zaimportowane audio WAV lub MP3 w sesji, z opcjonalną pętlą."
+      },
+      "ru": {
+        "name": "Аудиофайл",
+        "category": "Источники",
+        "description": "Воспроизводит в сессии загруженный звук WAV или MP3, при желании с повтором."
       }
     },
     {
@@ -151,7 +181,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Boîte à sons",
@@ -167,6 +198,11 @@
         "name": "Tablica dźwięków",
         "category": "Źródła",
         "description": "Odtwarzaj krótkie dźwięki WAV lub MP3 na żądanie z przycisków, skrótów klawiszowych, Stream Deck lub API."
+      },
+      "ru": {
+        "name": "Звуковая панель",
+        "category": "Источники",
+        "description": "Проигрывает короткие звуки WAV или MP3 по запросу: с кнопок, сочетаний клавиш, Stream Deck или API."
       }
     },
     {
@@ -179,7 +215,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Réception réseau",
@@ -195,6 +232,11 @@
         "name": "Odbiór sieciowy",
         "category": "Źródła",
         "description": "Odbieraj strumień audio AudioRouter z innego komputera w sieci."
+      },
+      "ru": {
+        "name": "Сетевой приём",
+        "category": "Источники",
+        "description": "Принимает аудиопоток AudioRouter с другого компьютера в вашей сети."
       }
     },
     {
@@ -207,7 +249,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Périphérique de sortie",
@@ -223,6 +266,11 @@
         "name": "Urządzenie wyjściowe",
         "category": "Wyjścia",
         "description": "Renderuj trasę na wybrane wyjście audio Windows."
+      },
+      "ru": {
+        "name": "Устройство вывода",
+        "category": "Назначения",
+        "description": "Выводит маршрут на выбранный аудиовыход Windows."
       }
     },
     {
@@ -235,7 +283,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Enregistreur",
@@ -251,6 +300,11 @@
         "name": "Nagrywarka",
         "category": "Wyjścia",
         "description": "Nagraj jedną gałąź trasy do WAV, FLAC lub MP3."
+      },
+      "ru": {
+        "name": "Рекордер",
+        "category": "Назначения",
+        "description": "Записывает одну ветвь маршрута в WAV, FLAC или MP3."
       }
     },
     {
@@ -263,7 +317,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Envoi réseau",
@@ -279,6 +334,11 @@
         "name": "Wysyłanie sieciowe",
         "category": "Wyjścia",
         "description": "Wysyłaj dźwięk z gałęzi do innego komputera z AudioRouter przez UDP."
+      },
+      "ru": {
+        "name": "Сетевая передача",
+        "category": "Назначения",
+        "description": "Передаёт звук ветви на другой компьютер с AudioRouter по UDP."
       }
     },
     {
@@ -291,7 +351,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Mélangeur",
@@ -307,6 +368,11 @@
         "name": "Mikser",
         "category": "Routing",
         "description": "Łącz jawne źródła wcześniejsze i ustaw poziom każdego wejścia."
+      },
+      "ru": {
+        "name": "Микшер",
+        "category": "Маршрутизация",
+        "description": "Объединяет подключённые источники и задаёт уровень каждого входа."
       }
     },
     {
@@ -319,7 +385,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Sélecteur d’entrée",
@@ -335,6 +402,11 @@
         "name": "Przełącznik wejścia",
         "category": "Routing",
         "description": "Wybierz między wejściem A i B z płynnym przenikaniem."
+      },
+      "ru": {
+        "name": "Переключатель входа",
+        "category": "Маршрутизация",
+        "description": "Выбирает вход A или B с плавным переходом."
       }
     },
     {
@@ -347,7 +419,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Sélecteur de sortie",
@@ -363,6 +436,11 @@
         "name": "Przełącznik wyjścia",
         "category": "Routing",
         "description": "Wyślij jedno wejście do wyjścia A lub B, na przykład słuchawek lub wirtualnego wejścia OBS."
+      },
+      "ru": {
+        "name": "Переключатель выхода",
+        "category": "Маршрутизация",
+        "description": "Отправляет один вход на выход A или B, например в наушники или на виртуальный вход OBS."
       }
     },
     {
@@ -375,7 +453,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Gain",
@@ -391,6 +470,11 @@
         "name": "Wzmocnienie",
         "category": "Poziom",
         "description": "Ustaw dokładne wzmocnienie w decybelach."
+      },
+      "ru": {
+        "name": "Усиление",
+        "category": "Уровень",
+        "description": "Задаёт точное усиление в децибелах."
       }
     },
     {
@@ -403,7 +487,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Volume",
@@ -419,6 +504,11 @@
         "name": "Głośność",
         "category": "Poziom",
         "description": "Ustaw prosty poziom od 0 do 200 procent."
+      },
+      "ru": {
+        "name": "Громкость",
+        "category": "Уровень",
+        "description": "Задаёт простой уровень от 0 до 200 процентов."
       }
     },
     {
@@ -431,7 +521,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Coupure du son",
@@ -447,6 +538,11 @@
         "name": "Wyciszenie",
         "category": "Poziom",
         "description": "Wycisz lub przywróć gałąź, zachowując jej trasę."
+      },
+      "ru": {
+        "name": "Заглушение",
+        "category": "Уровень",
+        "description": "Заглушает или возвращает ветвь, сохраняя её маршрут."
       }
     },
     {
@@ -459,7 +555,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Vumètre",
@@ -475,6 +572,11 @@
         "name": "Wskaźnik poziomu",
         "category": "Poziom",
         "description": "Sprawdzaj telemetrię szczytu, RMS, przesterowania i redukcji."
+      },
+      "ru": {
+        "name": "Индикатор уровня",
+        "category": "Уровень",
+        "description": "Показывает пики, RMS, клиппинг и телеметрию ослабления."
       }
     },
     {
@@ -487,7 +589,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Égaliseur paramétrique",
@@ -503,6 +606,11 @@
         "name": "Zaawansowany korektor",
         "category": "Brzmienie",
         "description": "Kształtuj do szesnastu włączonych pasm filtrami półkowymi, przepustowymi i zaporowymi."
+      },
+      "ru": {
+        "name": "Параметрический эквалайзер",
+        "category": "Тембр",
+        "description": "Формируйте звук до шестнадцати включаемыми полосами с фильтрами: полочными, пропускающими и режекторным."
       }
     },
     {
@@ -515,7 +623,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Égaliseur graphique",
@@ -531,6 +640,11 @@
         "name": "Graficzny korektor",
         "category": "Brzmienie",
         "description": "Dostosuj dziesięć znanych pasm graficznego korektora."
+      },
+      "ru": {
+        "name": "Графический эквалайзер",
+        "category": "Тембр",
+        "description": "Настраивает десять привычных полос графического эквалайзера."
       }
     },
     {
@@ -543,7 +657,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Graves et aigus",
@@ -559,6 +674,11 @@
         "name": "Niskie i wysokie tony",
         "category": "Brzmienie",
         "description": "Dostosuj półki niskich i wysokich tonów prostymi elementami sterującymi."
+      },
+      "ru": {
+        "name": "Низкие и высокие частоты",
+        "category": "Тембр",
+        "description": "Настраивает низкочастотную и высокочастотную полки простыми регуляторами."
       }
     },
     {
@@ -571,7 +691,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Filtre FIR",
@@ -587,6 +708,11 @@
         "name": "Filtr FIR",
         "category": "Brzmienie",
         "description": "Zastosuj dostarczoną odpowiedź impulsową za pomocą splotu."
+      },
+      "ru": {
+        "name": "FIR-фильтр",
+        "category": "Тембр",
+        "description": "Применяет загруженную импульсную характеристику с помощью свёртки."
       }
     },
     {
@@ -599,7 +725,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Compresseur",
@@ -615,6 +742,11 @@
         "name": "Kompresor",
         "category": "Dynamika",
         "description": "Kontroluj szczyty i wyrównuj poziom progiem, współczynnikiem, czasami reakcji i wzmocnieniem wyrównującym."
+      },
+      "ru": {
+        "name": "Компрессор",
+        "category": "Динамика",
+        "description": "Укрощает пики и выравнивает уровень с помощью порога, соотношения, времени реакции и компенсации усиления."
       }
     },
     {
@@ -627,7 +759,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Porte de bruit / expandeur",
@@ -643,6 +776,11 @@
         "name": "Bramka szumów",
         "category": "Dynamika",
         "description": "Ściszaj dźwięk poniżej progu, zachowując zamierzony przepływ sygnału."
+      },
+      "ru": {
+        "name": "Гейт / экспандер",
+        "category": "Динамика",
+        "description": "Приглушает звук ниже порога, не нарушая намеренного хода сигнала."
       }
     },
     {
@@ -655,7 +793,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Limiteur",
@@ -671,6 +810,11 @@
         "name": "Limiter",
         "category": "Dynamika",
         "description": "Ustaw limit szczytowy próbek z wyprzedzeniem."
+      },
+      "ru": {
+        "name": "Лимитер",
+        "category": "Динамика",
+        "description": "Задаёт потолок по пикам сэмплов с упреждением."
       }
     },
     {
@@ -683,7 +827,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Atténuation automatique",
@@ -699,6 +844,11 @@
         "name": "Automatyczne ściszanie",
         "category": "Dynamika",
         "description": "Ściszaj źródło docelowe w reakcji na poziom innego narzędzia lub obsługiwaną fazę gry."
+      },
+      "ru": {
+        "name": "Приглушение",
+        "category": "Динамика",
+        "description": "Приглушает целевой источник в ответ на уровень другого узла или поддерживаемую фазу игры."
       }
     },
     {
@@ -711,7 +861,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Retard",
@@ -727,6 +878,11 @@
         "name": "Synchronizacja (opóźnienie)",
         "category": "Czas i wysokość",
         "description": "Dodaj kontrolowane opóźnienie od 0 do 1,000 ms."
+      },
+      "ru": {
+        "name": "Задержка",
+        "category": "Время и высота тона",
+        "description": "Добавляет управляемую задержку от 0 до 1000 ms."
       }
     },
     {
@@ -739,7 +895,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Décalage temporel",
@@ -755,6 +912,11 @@
         "name": "Przesunięcie w czasie",
         "category": "Czas i wysokość",
         "description": "Wstrzymuj, przeskakuj w tył lub do przodu i wracaj do dźwięku na żywo z ograniczonym buforem."
+      },
+      "ru": {
+        "name": "Сдвиг по времени",
+        "category": "Время и высота тона",
+        "description": "Ставьте на паузу, перематывайте назад и вперёд и возвращайтесь в эфир с ограниченным буфером."
       }
     },
     {
@@ -767,7 +929,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Transposition",
@@ -783,6 +946,11 @@
         "name": "Zmiana wysokości",
         "category": "Czas i wysokość",
         "description": "Przesuwaj wysokość w półtonach i centach w procesorze strumieniowym."
+      },
+      "ru": {
+        "name": "Высота тона",
+        "category": "Время и высота тона",
+        "description": "Сдвигает высоту тона на полутоны и центы в потоковом процессоре."
       }
     },
     {
@@ -795,7 +963,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Transformateur de voix",
@@ -811,6 +980,11 @@
         "name": "Zabawowy zmieniacz głosu",
         "category": "Czas i wysokość",
         "description": "Zamień głos w postać za pomocą dostrajalnych presetów: korekta wysokości, niski, robot, radio i więcej."
+      },
+      "ru": {
+        "name": "Забавный преобразователь голоса",
+        "category": "Время и высота тона",
+        "description": "Превратите голос в персонажа настраиваемыми пресетами: коррекция высоты, низкий голос, робот, радио и другие."
       }
     },
     {
@@ -823,7 +997,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Suppresseur de ronflement",
@@ -839,6 +1014,11 @@
         "name": "Usuwanie przydźwięku",
         "category": "Oczyszczanie",
         "description": "Redukuj przydźwięk sieci i harmoniczne przy 50 lub 60 Hz."
+      },
+      "ru": {
+        "name": "Подавление фона",
+        "category": "Очистка звука",
+        "description": "Ослабляет сетевой фон и гармоники на 50 или 60 Hz."
       }
     },
     {
@@ -851,7 +1031,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Suppresseur de craquements",
@@ -867,6 +1048,11 @@
         "name": "Usuwanie trzasków",
         "category": "Oczyszczanie",
         "description": "Naprawiaj stany przejściowe trzasków i kliknięć."
+      },
+      "ru": {
+        "name": "Удаление щелчков",
+        "category": "Очистка звука",
+        "description": "Исправляет щелчки и потрескивание."
       }
     },
     {
@@ -879,7 +1065,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Réduction du bruit",
@@ -895,6 +1082,11 @@
         "name": "Redukcja szumu",
         "category": "Oczyszczanie",
         "description": "Naucz się profilu szumu i redukuj stały szum tła."
+      },
+      "ru": {
+        "name": "Шумоподавление",
+        "category": "Очистка звука",
+        "description": "Изучает профиль шума и подавляет постоянный фоновый шум."
       }
     },
     {
@@ -907,7 +1099,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Réduction du bruit de fond de la voix",
@@ -923,6 +1116,11 @@
         "name": "Redukcja szumu mowy",
         "category": "Oczyszczanie",
         "description": "Redukuj szum przetwarzaniem widmowym dostrojonym do mowy."
+      },
+      "ru": {
+        "name": "Шумоподавление речи",
+        "category": "Очистка звука",
+        "description": "Подавляет шум спектральной обработкой, настроенной на речь."
       }
     },
     {
@@ -935,7 +1133,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Porte spectrale",
@@ -951,6 +1150,11 @@
         "name": "Brama spektralna",
         "category": "Oczyszczanie",
         "description": "Naucz się progu szumu dla każdej częstotliwości i ściszaj pasma poniżej niego."
+      },
+      "ru": {
+        "name": "Спектральный гейт",
+        "category": "Очистка звука",
+        "description": "Изучает уровень шума по каждой частоте и приглушает полосы ниже него."
       }
     },
     {
@@ -963,7 +1167,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Plugin VST",
@@ -979,6 +1184,11 @@
         "name": "Wtyczka VST",
         "category": "Wtyczki",
         "description": "Uruchamiaj zainstalowany efekt VST3 lub VST2, 64- lub 32-bitowy, w odizolowanym procesie roboczym."
+      },
+      "ru": {
+        "name": "Плагин VST",
+        "category": "Плагины",
+        "description": "Запускайте установленный эффект VST3 или VST2, 64- или 32-разрядный, в изолированном рабочем процессе."
       }
     },
     {
@@ -991,7 +1201,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Instrument",
@@ -1007,6 +1218,11 @@
         "name": "Instrument",
         "category": "Wtyczki",
         "description": "Grać zainstalowanym instrumentem VST z klawiatury ekranowej, klawiatury MIDI lub skryptu."
+      },
+      "ru": {
+        "name": "Инструмент",
+        "category": "Плагины",
+        "description": "Играйте на установленном VST-инструменте с экранной клавиатуры, MIDI-клавиатуры или из скрипта."
       }
     },
     {
@@ -1019,7 +1235,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Entrée de câble",
@@ -1035,6 +1252,11 @@
         "name": "Wejście kabla",
         "category": "Kable wirtualne",
         "description": "Wprowadź strumień odtwarzania aplikacji z zainstalowanego kabla AudioRouter do grafu."
+      },
+      "ru": {
+        "name": "Вход кабеля",
+        "category": "Виртуальные кабели",
+        "description": "Подаёт в граф поток воспроизведения приложения из установленного кабеля AudioRouter."
       }
     },
     {
@@ -1047,7 +1269,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Sortie de câble",
@@ -1063,6 +1286,11 @@
         "name": "Wyjście kabla",
         "category": "Kable wirtualne",
         "description": "Dostarcz gałąź grafu do zainstalowanego kabla AudioRouter, aby inna aplikacja mogła ją nagrać."
+      },
+      "ru": {
+        "name": "Выход кабеля",
+        "category": "Виртуальные кабели",
+        "description": "Отдаёт ветвь графа в установленный кабель AudioRouter, чтобы другое приложение могло её записывать."
       }
     },
     {
@@ -1075,7 +1303,8 @@
       "guideLangs": [
         "fr",
         "zh-Hans",
-        "pl"
+        "pl",
+        "ru"
       ],
       "fr": {
         "name": "Groupe visuel",
@@ -1091,6 +1320,11 @@
         "name": "Grupa wizualna",
         "category": "Organizacja",
         "description": "Oznaczaj i porządkuj obszary płótna."
+      },
+      "ru": {
+        "name": "Визуальная группа",
+        "category": "Организация",
+        "description": "Подписывайте и упорядочивайте области холста."
       }
     }
   ],

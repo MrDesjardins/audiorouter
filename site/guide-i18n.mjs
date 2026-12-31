@@ -21,6 +21,7 @@ export const languages = [
   { lang: "fr", dir: "fr" },
   { lang: "zh-Hans", dir: "zh-hans" },
   { lang: "pl", dir: "pl" },
+  { lang: "ru", dir: "ru" },
 ];
 export const overlayFolder = (dir) => dir; // guide-content/<dir>/
 
