@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SetupCheckResult } from "@audiorouter/contracts";
 import { SetupCheck, setupCheckSummary } from "./SetupCheck";
 import { setupCheckRefreshKey } from "./setupCheckRefreshKey";
+import { applyLanguage } from "./i18n";
 import { demoSession } from "./fixtures";
 import type { DeviceListItem } from "@audiorouter/contracts";
 
@@ -72,6 +73,23 @@ describe("setupCheckSummary", () => {
     expect(setupCheckSummary(result([]))).toBe("No problems found in 2 sessions.");
     expect(setupCheckSummary(surround)).toBe("1 problem, 1 tip in 2 sessions.");
     expect(setupCheckSummary({ ...surround, truncated: 3 })).toBe("1 problem, 1 tip in 2 sessions (3 more not shown).");
+  });
+  // truncated counts findings left out, so it belongs with the findings, not after the session count.
+  it.each([
+    ["pl", "1 problem, 1 wskazówka", "(niepokazane: 4)", "sesje"],
+    ["ru", "1 проблема, 1 совет", "(не показано: 4)", "сессий"],
+  ])("sums up in %s with any session count", async (language, found, more, sessions) => {
+    await applyLanguage(language);
+    try {
+      for (const count of [1, 3, 21]) {
+        const checked = { ...surround, sessionsChecked: count };
+        expect(setupCheckSummary(checked)).toBe(`${found}; ${sessions}: ${count}.`);
+        expect(setupCheckSummary({ ...checked, truncated: 4 })).toBe(`${found} ${more}; ${sessions}: ${count}.`);
+        expect(setupCheckSummary({ ...result([]), sessionsChecked: count })).toContain(`${sessions}: ${count}.`);
+      }
+    } finally {
+      await applyLanguage("en");
+    }
   });
 });
 

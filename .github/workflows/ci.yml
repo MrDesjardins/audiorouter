@@ -360,8 +360,15 @@ jobs:
         with:
           node-version: 22.22.3
           package-manager-cache: false
+      # ui-i18n compares src-tauri/src/ui_language.rs as rustfmt writes it.
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # 2026-07-16 action revision
+        with:
+          toolchain: 1.96.0
+          components: rustfmt
+
       - run: npm ci --prefix ui
-      - run: node tools/quality/verify.mjs --checks ui-format,ui-lint,ui-tests,ui-build
+      - run: node tools/quality/verify.mjs --checks ui-format,ui-lint,ui-i18n,ui-tests,ui-build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

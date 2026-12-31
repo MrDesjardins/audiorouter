@@ -1,0 +1,1675 @@
+{
+  "tools": {
+    "gain": {
+      "title": "Wzmocnienie",
+      "purpose": "Ustaw dokładny poziom w decybelach.",
+      "concept": "Wzmocnienie mnoży każdą próbkę przez tę samą wartość. Zmiana o +6 dB to w przybliżeniu dwukrotna amplituda sygnału, a −6 dB to około połowy. Nie sprawia, że głośne i ciche momenty stają się bardziej podobne.",
+      "signalBehavior": "Zmiany poziomu zachowują kształt dźwięku, dopóki późniejszy etap nie ulegnie przesterowaniu. Ciche nagranie z szumem staje się głośniejszym szumem.",
+      "properties": {
+        "gainDb": {
+          "label": "Wzmocnienie",
+          "meaning": "Regulacja poziomu wyrażona w decybelach.",
+          "increase": "Bardziej dodatnie wartości oznaczają głośniejsze wyjście.",
+          "decrease": "Bardziej ujemne wartości oznaczają cichsze wyjście.",
+          "example": "Wypróbuj −6 dB, aby utworzyć zapas poziomu.",
+          "caution": "Przesterowania wcześniejszego etapu nie naprawi się, obniżając później wzmocnienie."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wyrównaj dwa źródła",
+          "steps": [
+            "Odtwarzaj jedno źródło naraz.",
+            "Zacznij od 0 dB i ściszaj głośniejsze źródło, aż wskaźniki będą porównywalne.",
+            "Słuchaj przy tej samej głośności odsłuchu."
+          ]
+        },
+        {
+          "title": "Utwórz zapas poziomu",
+          "steps": [
+            "Umieść Wzmocnienie przed podbitym korektorem lub mikserem.",
+            "Wypróbuj −6 dB przed następnym etapem.",
+            "Obserwuj szczyty na dalszym torze; źródła już przesterowanego nie naprawi się przez ściszenie."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Podnoszenie wzmocnienia nie przywróci przesterowanego dźwięku.",
+        "Równa amplituda nie gwarantuje równej odczuwalnej głośności."
+      ]
+    },
+    "volume": {
+      "title": "Głośność",
+      "purpose": "Wyrównaj źródło znanym pokrętłem procentowym.",
+      "concept": "To liniowa regulacja amplitudy: 100% oznacza brak zmian, 50% to połowa amplitudy, a 200% podwaja amplitudę. Procent nie jest skalą odczuwalnej głośności.",
+      "signalBehavior": "Jedno źródło trafia na wejście, a jedno wychodzi. Głośność korzysta ze ścieżki przetwarzania Wzmocnienia.",
+      "properties": {
+        "percent": {
+          "label": "Głośność",
+          "meaning": "Liniowa amplituda sygnału względem wejścia.",
+          "increase": "200% podwaja amplitudę.",
+          "decrease": "0% wycisza to wyjście.",
+          "example": "50% to około −6 dB.",
+          "caution": "Procent nie jest odczuwaną głośnością."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wyrównaj grę i głos",
+          "steps": [
+            "Umieść Głośność na gałęzi gry przed mikserem.",
+            "Ustaw grę na 50%, a głos na 100%.",
+            "Dostosowuj podczas mówienia przy normalnej aktywności w grze."
+          ]
+        },
+        {
+          "title": "Porównanie na wyciszeniu",
+          "steps": [
+            "Ustaw Głośność na 0%, aby usłyszeć drugą trasę.",
+            "Po zakończeniu przywróć dokładną wcześniejszą wartość procentową."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "200% może przeciążyć następny etap.",
+        "50% amplitudy to około −6 dB; nie gwarantuje, że dźwięk będzie brzmiał o połowę ciszej."
+      ]
+    },
+    "bassTreble": {
+      "title": "Niskie i wysokie tony",
+      "purpose": "Dostosuj ciepło i jasność za pomocą dwóch półek.",
+      "concept": "Dwie osobne półki kształtują niski i wysoki koniec pasma. Bas i Wysokie tony mają własne wzmocnienie i częstotliwość przejścia; nie jest to jedno ruchome pasmo szczytowe.",
+      "signalBehavior": "Oba ustawienia działają łącznie. Obecne domyślne wartości 500 Hz i 1500 Hz obejmują więcej mowy niż pierwotne strojenie 120 Hz / 6000 Hz.",
+      "properties": {
+        "bassDb": {
+          "label": "Bas",
+          "meaning": "Wielkość szerokiej półki niskich częstotliwości.",
+          "increase": "Podbija niskie częstotliwości.",
+          "decrease": "Obniża niskie częstotliwości.",
+          "example": "Wypróbuj −3 dB, aby zmniejszyć nadmiar ciepła.",
+          "caution": "Częstotliwość zmienia, jak duża część mowy jest objęta."
+        },
+        "trebleDb": {
+          "label": "Wysokie tony",
+          "meaning": "Wielkość szerokiej półki wysokich częstotliwości.",
+          "increase": "Zwiększa jasność.",
+          "decrease": "Zmniejsza jasność.",
+          "example": "Wypróbuj +2 dB dla umiarkowanego podbicia.",
+          "caution": "Podbicie może też uwydatnić syczenie i spółgłoski."
+        },
+        "bassFrequencyHz": {
+          "label": "Częstotliwość basu",
+          "meaning": "Granica przejścia półki basu.",
+          "increase": "Obejmuje większą część głosu regulacją basu.",
+          "decrease": "Utrzymuje regulację niżej w widmie.",
+          "example": "Wypróbuj 120 Hz dla skupionej zmiany niskiego basu; 500 Hz obejmuje więcej ciepła niskich średnich.",
+          "caution": "Zmiana częstotliwości może sprawić, że ta sama wartość dB zabrzmi mocniej."
+        },
+        "trebleFrequencyHz": {
+          "label": "Częstotliwość wysokich tonów",
+          "meaning": "Granica przejścia półki wysokich tonów.",
+          "increase": "Utrzymuje regulację w wyższych częstotliwościach.",
+          "decrease": "Obejmuje więcej mowy regulacją wysokich tonów.",
+          "example": "Wypróbuj 6000 Hz, aby zmienić górę pasma, zostawiając więcej obecności głosu.",
+          "caution": "Dopuszczalny zakres częstotliwości w czasie działania zależy od częstotliwości próbkowania."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Zmniejsz dudniący mikrofon",
+          "steps": [
+            "Wypróbuj Bas −3 dB przy 500 Hz.",
+            "Podczas oceny zostaw Wysokie tony na 0 dB.",
+            "Porównaj z pominięciem przy dopasowanym poziomie odsłuchu."
+          ]
+        },
+        {
+          "title": "Skup się na skrajnych częstotliwościach",
+          "steps": [
+            "Ustaw częstotliwość basu na 120 Hz, a częstotliwość wysokich tonów na 6000 Hz.",
+            "Zachowaj wybrane wartości wzmocnienia i porównaj węższe obszary, których dotyczą."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Duże podbicia mogą zużyć zapas poziomu.",
+        "Zmiana częstotliwości może sprawić, że to samo wzmocnienie zabrzmi znacznie mocniej."
+      ]
+    },
+    "graphicEq": {
+      "title": "Graficzny korektor",
+      "purpose": "Kształtuj dziesięć stałych obszarów widma.",
+      "concept": "Dziesięć suwaków o stałych częstotliwościach środkowych reguluje 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 i 16000 Hz. Ich nakładające się podbicia i obniżenia łączą się w jedną krzywą odpowiedzi.",
+      "signalBehavior": "Dziesięć częstotliwości środkowych to 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 i 16000 Hz.",
+      "properties": {
+        "band0Db": {
+          "label": "31.5 Hz",
+          "meaning": "31.5 Hz kontroluje sam dół pasma subbasu. Większość głosu i codziennego odtwarzania ma tu niewiele użytecznej treści; to pasmo zmienia głównie głębokie dudnienie i skrajną wagę dołu.",
+          "increase": "Podbijaj tylko wtedy, gdy źródło ma czysty subbas, a głośniki potrafią go odtworzyć.",
+          "decrease": "Obniż trochę, aby zmniejszyć dudnienie podłogi, przesuwanie mikrofonu lub mechaniczne wibracje.",
+          "example": "Wypróbuj −3 dB, słuchając dudnienia między frazami; porównuj przy dopasowanej głośności.",
+          "caution": "Duże podbicia zużywają tu zapas poziomu i mogą poruszać przetwornikiem głośnika lub słuchawek, nie poprawiając wyrazistości."
+        },
+        "band1Db": {
+          "label": "63 Hz",
+          "meaning": "63 Hz dodaje lub zmniejsza głęboką wagę basu: uderzenie stopy, podstawy basu i niski efekt filmowy często znajdują się właśnie tutaj.",
+          "increase": "Dodaj niewiele, gdy czyste źródło brzmi zbyt cienko na dole.",
+          "decrease": "Zmniejsz, gdy stopa lub bas dudnią albo przytłaczają głos.",
+          "example": "Wypróbuj +2 dB na basowej pętli muzycznej, a potem sprawdź, czy mowa pozostaje łatwa do usłyszenia.",
+          "caution": "Podbicie może zniekształcać małe głośniki; to pasmo nie usunie dudnienia pomieszczenia występującego powyżej niego."
+        },
+        "band2Db": {
+          "label": "125 Hz",
+          "meaning": "125 Hz kształtuje masę i ciepło basu. Może dodać pełni głosowi lub instrumentowi, a nadmiar sprawia, że miks brzmi gęsto lub dudniąco.",
+          "increase": "Dodaj trochę, gdy blisko ustawiony głos lub instrument wydaje się zbyt chudy.",
+          "decrease": "Przytnij kilka dB, gdy głosy brzmią pusto lub nuty basu się zlewają.",
+          "example": "Wypróbuj −2 dB na dudniącym nagraniu głosu i porównaj bez zmiany głośności odtwarzania.",
+          "caution": "Słuchaj w kontekście: obniżenie, które czyści jeden głos, może odchudzić pełny miks."
+        },
+        "band3Db": {
+          "label": "250 Hz",
+          "meaning": "250 Hz wpływa na ciepło niskich średnich i pudłowate, mętne brzmienie, które narasta, gdy kilka dźwięków dzieli tę samą przestrzeń.",
+          "increase": "Podbij delikatnie, gdy źródłu brakuje masy i brzmi mało.",
+          "decrease": "Obniż nieco, gdy głos brzmi mętnie, a w miksie narasta kartonowe podbicie.",
+          "example": "Wypróbuj −2 dB na mętnym miksie głosu z muzyką, a potem pomiń filtr, aby potwierdzić poprawę wyrazistości.",
+          "caution": "Szerokie obniżenia mogą sprawić, że źródło zabrzmi pusto; zmieniaj jedno pasmo naraz."
+        },
+        "band4Db": {
+          "label": "500 Hz",
+          "meaning": "500 Hz kształtuje masę niskich średnich oraz drzewne lub pudłowate brzmienie. Często decyduje o tym, czy głos lub instrument brzmi pełnie, czy duszno.",
+          "increase": "Podbij umiarkowanie, jeśli po innych obniżeniach stracił masę.",
+          "decrease": "Obniż trochę, gdy źródło brzmi nosowo, pudłowato lub duszno w niskich średnich.",
+          "example": "Wypróbuj niewielkie −2 dB na pudłowatym głosie, a potem przywróć je, jeśli głos pocienieje.",
+          "caution": "Etykieta to częstotliwość środkowa; stałe pasmo wpływa też na sąsiednie częstotliwości."
+        },
+        "band5Db": {
+          "label": "1 kHz",
+          "meaning": "1 kHz znajduje się w środku brzmienia i zmienia rdzeń oraz wysunięcie źródła do przodu. Nadmiar może brzmieć nosowo, a niedobór cofa głos.",
+          "increase": "Dodaj trochę, gdy po dopasowaniu poziomu średnica wydaje się odległa.",
+          "decrease": "Zmniejsz nieco, gdy głos lub instrument ma uporczywą nosowość.",
+          "example": "Wypróbuj −1.5 dB na nosowym głosie, a potem porównaj przy tej samej głośności.",
+          "caution": "Nie używaj tego pasma samodzielnie do poprawy zrozumiałości; wyrazistość spółgłosek leży wyżej."
+        },
+        "band6Db": {
+          "label": "2 kHz",
+          "meaning": "2 kHz wpływa na artykulację i atak w górnych średnich. Może pomóc wybić słowa i krawędzie instrumentów, ale też utwardzić dźwięk.",
+          "increase": "Podbij delikatnie, gdy głos jest czysty, ale artykulacja jest przykryta.",
+          "decrease": "Obniż nieco, gdy mowa lub instrumenty wydają się agresywne albo męczące.",
+          "example": "Wypróbuj +1.5 dB na głosie, któremu brakuje trochę definicji, a potem posłuchaj ostrości.",
+          "caution": "Duże podbicie może uwydatnić szum pomieszczenia i męczyć słuch."
+        },
+        "band7Db": {
+          "label": "4 kHz",
+          "meaning": "4 kHz dodaje lub zmniejsza obecność i wyraźną definicję. Tutaj niewielka zmiana może przybliżyć głos albo sprawić, że zabrzmi ostro.",
+          "increase": "Dodaj trochę, gdy mowie brakuje obecności na tle dźwięków.",
+          "decrease": "Obniż trochę, gdy głos ma twardą krawędź lub miks męczy.",
+          "example": "Wypróbuj +1 dB i porównaj przy dopasowanej głośności; zostaw tylko wtedy, gdy słowa są łatwiejsze do śledzenia.",
+          "caution": "Mocne podbicia mogą uwydatnić krawędzie spółgłosek i zmęczenie; syczenie często wymaga bardziej precyzyjnego narzędzia."
+        },
+        "band8Db": {
+          "label": "8 kHz",
+          "meaning": "8 kHz zmienia jasność i poczucie powietrza, a także nieco syczenia i szumu. Może uwydatnić talerze lub spółgłoski.",
+          "increase": "Podbij subtelnie, gdy czyste źródło brzmi matowo i potrzebuje trochę blasku.",
+          "decrease": "Zmniejsz, gdy dźwięki „s”, talerze lub szum nagrania są zbyt wystające.",
+          "example": "Wypróbuj −2 dB na syczącym nagraniu głosu i sprawdź, czy spółgłoski pozostają naturalne.",
+          "caution": "To pasmo może uwydatnić szum; do konkretnego problemu lepszy może być de-esser lub redukcja szumu."
+        },
+        "band9Db": {
+          "label": "16 kHz",
+          "meaning": "16 kHz zmienia sam szczyt pasma: odrobinę „powietrza” w źródłach, które je zawierają. Wiele głośników, słuchawek i nagrań ma tu niewiele użytecznej energii.",
+          "increase": "Drobne podbicie może dodać powietrza czystemu, pełnopasmowemu źródłu.",
+          "decrease": "Obniż, jeśli góra pasma zawiera syczenie lub świszczenie.",
+          "example": "Porównaj subtelną zmianę +1 dB na jasnym, czystym nagraniu; jeśli nie słychać korzyści, zostaw płasko.",
+          "caution": "Duże podbicia dodają szum i zużywają zapas poziomu, a mogą być niesłyszalne w Twoim systemie odtwarzania."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wykonaj niewielką korektę barwy",
+          "steps": [
+            "Zacznij od wszystkich suwaków na 0 dB.",
+            "Wypróbuj obniżenie 250 Hz o 2 dB dla nadmiaru masy niskich średnich.",
+            "Przesuwaj jeden suwak naraz i porównuj z pominięciem."
+          ]
+        },
+        {
+          "title": "Zmniejsz nadmierną jasność",
+          "steps": [
+            "Wypróbuj −2 dB przy 8 kHz.",
+            "Słuchaj zarówno spółgłosek, jak i syczenia.",
+            "Wolniej wybierz niewielkie obniżenie, zanim połączysz kilka głębokich."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Stałe pasmo nie jest chirurgicznym nacięciem.",
+        "Wiele podbić sumuje się i może przeciążyć późniejsze etapy."
+      ]
+    },
+    "parametricEq": {
+      "title": "Zaawansowany korektor",
+      "purpose": "Wybierz, gdzie i jak działa każdy z maksymalnie szesnastu filtrów.",
+      "concept": "Zaawansowany korektor mieści maksymalnie szesnaście niezależnie włączanych filtrów. Wybierz pasmo, wybierz jeden z ośmiu kształtów, a potem ustaw częstotliwość i Q. Wzmocnienie dotyczy filtrów szczytowych i półkowych; wszechprzepustowy utrzymuje płaską amplitudę i zmienia fazę.",
+      "signalBehavior": "Krzywa odpowiedzi przedstawia skonfigurowane filtry. Widmo na żywo przedstawia dźwięk wchodzący do korektora, a nie krzywą odpowiedzi. Wykres pokazuje ±12 dB, a precyzyjne elementy wzmocnienia pozwalają na ±24 dB.",
+      "properties": {
+        "band{index}Enabled": {
+          "label": "Włączone",
+          "meaning": "Czy ten numerowany filtr przyczynia się do krzywej.",
+          "increase": "Włączone dodaje filtr do łącznej odpowiedzi.",
+          "decrease": "Wyłączone usuwa jego wkład przetwarzania.",
+          "example": "Wyłącz jedno pasmo, aby porównać jego dokładny wkład.",
+          "caution": "Wyłączenie pasma zachowuje jego pozostałe zapisane ustawienia."
+        },
+        "band{index}Type": {
+          "label": "Typ filtra",
+          "meaning": "Kształt wybranego filtra.",
+          "increase": "Wybierz inny typ do innego zadania.",
+          "decrease": "Wróć do Szczytowego/pasmowego, aby uzyskać dzwonowe podbicie lub obniżenie.",
+          "example": "Górnoprzepustowy usuwa niskie częstotliwości; dolnoprzepustowy usuwa wysokie.",
+          "caution": "Wzmocnienie dotyczy tylko Szczytowego/pasmowego i filtrów półkowych; wszechprzepustowy zmienia fazę przy płaskiej amplitudzie."
+        },
+        "band{index}FrequencyHz": {
+          "label": "Częstotliwość",
+          "meaning": "Częstotliwość środkowa, przejście półki lub punkt odcięcia, zależnie od typu.",
+          "increase": "Przesuwa filtr w stronę wyższych dźwięków.",
+          "decrease": "Przesuwa go w stronę niższych dźwięków.",
+          "example": "Punkt szczytowy przy 300 Hz celuje w niskie średnie.",
+          "caution": "Skuteczna górna granica zależy też od częstotliwości próbkowania grafu."
+        },
+        "band{index}Q": {
+          "label": "Q / szerokość",
+          "meaning": "Selektywność lub rezonans tego filtra.",
+          "increase": "Zawęża filtry dzwonowe, zaporowe i pasmowe; może zwiększać rezonans filtrów przepustowych.",
+          "decrease": "Poszerza te selektywne filtry.",
+          "example": "Porównaj Q 1 z Q 4 przy niewielkim obniżeniu szczytowym.",
+          "caution": "Znaczenie Q zależy od wybranego kształtu filtra; filtry przepustowe mogą stać się bardziej rezonansowe."
+        },
+        "band{index}GainDb": {
+          "label": "Wzmocnienie",
+          "meaning": "Podbicie lub obniżenie dla filtrów szczytowych i półkowych.",
+          "increase": "Podbija objęty obszar.",
+          "decrease": "Obniża objęty obszar.",
+          "example": "Wypróbuj −3 dB, zanim spróbujesz głębokiego obniżenia.",
+          "caution": "Wykres pokazuje tylko ±12 dB; precyzyjne elementy sterujące obsługują ±24 dB."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Obniż wąski rezonans",
+          "steps": [
+            "Dodaj punkt szczytowy przy 300 Hz.",
+            "Wypróbuj −3 dB i Q 2.",
+            "Powoli przesuwaj częstotliwość do problematycznego miejsca, a potem użyj najmniejszego skutecznego obniżenia."
+          ]
+        },
+        {
+          "title": "Usuń niskie dudnienie",
+          "steps": [
+            "Dodaj pasmo górnoprzepustowe w okolicy 80 Hz.",
+            "Słuchaj niższych nut głosu i obniż odcięcie, jeśli tracą masę."
+          ]
+        },
+        {
+          "title": "Poznaj fazę",
+          "steps": [
+            "Wybierz wszechprzepustowy przy 1000 Hz, Q 1.",
+            "Zauważ, że krzywa amplitudy pozostaje płaska.",
+            "Porównaj fazę lub demonstrację impulsu; płaski wykres amplitudy nie oznacza braku przetwarzania."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Wzmocnienie nie dotyczy typów zaporowego, przepustowego, pasmowego ani wszechprzepustowego.",
+        "Wyższe Q jest bardziej selektywne dla filtrów dzwonowych, zaporowych i pasmowych, ale może też dodawać rezonans w filtrach przepustowych.",
+        "Użyj dostępnych elementów typu filtra i Q, aby ukształtować filtr przepustowy; nie ma osobnego elementu nachylenia."
+      ],
+      "filterTypes": {
+        "peaking": {
+          "meaning": "Dzwonowe podbicie/obniżenie wokół częstotliwości; wzmocnienie i Q działają."
+        },
+        "lowShelf": {
+          "meaning": "Podbicie/obniżenie poniżej przejścia; wzmocnienie działa."
+        },
+        "highShelf": {
+          "meaning": "Podbicie/obniżenie powyżej przejścia; wzmocnienie działa."
+        },
+        "lowPass": {
+          "meaning": "Tłumi powyżej odcięcia; bez wzmocnienia."
+        },
+        "highPass": {
+          "meaning": "Tłumi poniżej odcięcia; bez wzmocnienia."
+        },
+        "bandPass": {
+          "meaning": "Przepuszcza pasmo ze wzmocnieniem jednostkowym w środku; Q reguluje szerokość; bez wzmocnienia."
+        },
+        "allPass": {
+          "meaning": "Zachowuje amplitudę, zmieniając fazę; działają częstotliwość i Q; bez wzmocnienia."
+        },
+        "notch": {
+          "meaning": "Usuwa wąski obszar częstotliwości; bez wzmocnienia."
+        }
+      },
+      "propertyFamily": {
+        "recordingNote": "Poniższe nagrania zmieniają pasmo 1 pole po polu. Pasma 2–16 działają tak samo jak pasmo 1, a klip „Inne pasma” pokazuje, jak dodać kolejne."
+      }
+    },
+    "compressor": {
+      "title": "Kompresor",
+      "purpose": "Zmniejsz różnicę między cichymi i głośnymi momentami.",
+      "concept": "Powyżej progu współczynnik określa, ile dodatkowego poziomu przechodzi. Przy współczynniku 4:1 sygnał 4 dB powyżej progu staje się 1 dB powyżej niego w stałym przykładzie twardego kolana. Atak i uwolnienie kontrolują tempo zmian redukcji.",
+      "signalBehavior": "Zmniejsza szczyty względem cichszego dźwięku. Wzmocnienie wyrównujące podnosi później wynik; nie zmienia progu. Detekcja jest połączona dla stereo.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Próg",
+          "meaning": "Poziom, powyżej którego kompresja redukuje nadwyżkę poziomu.",
+          "increase": "Wyższe wartości kompresują mniej momentów.",
+          "decrease": "Niższe wartości kompresują większą część sygnału.",
+          "example": "Próg −18 dBFS i współczynnik 3:1 to punkty wyjścia.",
+          "caution": "Kompresja działa powyżej progu."
+        },
+        "ratio": {
+          "label": "Współczynnik",
+          "meaning": "Siła redukcji poziomu powyżej progu.",
+          "increase": "Stosuje mocniejszą redukcję poziomu.",
+          "decrease": "Zbliża się do niezmienionej dynamiki przy 1:1.",
+          "example": "Przy kompresorze 4:1 stały nadmiar 4 dB staje się 1 dB.",
+          "caution": "Bramka redukuje poniżej progu; kompresor redukuje powyżej niego."
+        },
+        "attackMs": {
+          "label": "Atak",
+          "meaning": "Jak szybko procesor przechodzi w stan działania.",
+          "increase": "Spowalnia zadziałanie.",
+          "decrease": "Przyspiesza zadziałanie.",
+          "example": "Kompresor 10 ms to punkt wyjścia, a nie automatyczna kalibracja.",
+          "caution": "W bramce szumów to otwieranie; w kompresorze i automatycznym ściszaniu to zwiększanie tłumienia."
+        },
+        "releaseMs": {
+          "label": "Uwolnienie",
+          "meaning": "Jak szybko procesor wraca po ustąpieniu warunku wyzwalającego.",
+          "increase": "Spowalnia powrót.",
+          "decrease": "Przyspiesza powrót.",
+          "example": "Wypróbuj 200 ms, jeśli 100 ms brzmi nagle.",
+          "caution": "Bardzo szybkie zmiany mogą brzmieć jak pompowanie lub zniekształcenie."
+        },
+        "kneeDb": {
+          "label": "Kolano",
+          "meaning": "Szerokość miękkiego przejścia wokół progu kompresora.",
+          "increase": "Powoduje, że kompresja zaczyna się łagodniej wokół granicy.",
+          "decrease": "Zbliża się do nagłego twardego kolana przy 0 dB.",
+          "example": "Porównaj 0 dB z 6 dB, obserwując krzywą odpowiedzi.",
+          "caution": "Kolano zmienia przejście, a nie współczynnik daleko powyżej progu."
+        },
+        "makeupDb": {
+          "label": "Wzmocnienie wyrównujące",
+          "meaning": "Poziom dodawany po kompresji.",
+          "increase": "Zwiększa głośność skompresowanego wyjścia.",
+          "decrease": "Zmniejsza dodawane wzmocnienie w stronę 0 dB.",
+          "example": "Zacznij od 0 i zwiększaj tylko tyle, ile potrzeba do uczciwego porównania z pominięciem.",
+          "caution": "Dodany poziom zużywa zapas poziomu na dalszym torze."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wyrównaj mowę",
+          "steps": [
+            "Zacznij od progu −18 dBFS, współczynnika 3:1, ataku 10 ms i uwolnienia 150 ms.",
+            "Mów normalnie i obserwuj redukcję wzmocnienia w głośniejszych frazach.",
+            "Dodaj tylko tyle wzmocnienia wyrównującego, ile potrzeba do uczciwego porównania z pominięciem."
+          ]
+        },
+        {
+          "title": "Zachowaj żywe stany przejściowe",
+          "steps": [
+            "Wypróbuj zwiększenie ataku z 10 do 25 ms.",
+            "Słuchaj początków spółgłosek lub perkusji.",
+            "Umieść później limiter, jeśli potrzebny jest limit szczytowy próbek."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kompresor nie jest gwarantowanym limitem szczytowym.",
+        "Nadmiar wzmocnienia wyrównującego może przesterować następny etap.",
+        "Bardzo szybkie uwolnienie może sprawić, że zmiany poziomu będą słyszalne."
+      ]
+    },
+    "gate": {
+      "title": "Bramka szumów",
+      "purpose": "Ściszaj ciche przerwy między pożądanymi dźwiękami.",
+      "concept": "Bramka reaguje na poziom, a nie na znaczenie słów ani częstotliwość. Ustaw jej próg powyżej szumu pomieszczenia i poniżej najcichszej zamierzonej mowy. Współczynnik wzmacnia przejście; zakres ogranicza maksymalne tłumienie.",
+      "signalBehavior": "Atak otwiera bramkę. Przytrzymanie utrzymuje ją otwartą przez chwilę po spadku poziomu. Uwolnienie zamyka ją stopniowo. Histereza rozdziela progi otwarcia i zamknięcia, aby ograniczyć drganie.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Próg",
+          "meaning": "Próg otwarcia dla całkowitego poziomu sygnału.",
+          "increase": "Wymaga głośniejszego dźwięku do otwarcia; może usuwać ciche słowa.",
+          "decrease": "Otwiera się dla cichszego dźwięku i potencjalnie szumu pomieszczenia.",
+          "example": "Ustaw go między zmierzonym szumem pomieszczenia a cichą mową.",
+          "caution": "Histereza wyznacza niższą granicę zamknięcia."
+        },
+        "rangeDb": {
+          "label": "Zakres",
+          "meaning": "Maksymalne tłumienie bramki poniżej poziomu otwarcia.",
+          "increase": "Pozwala na głębszą redukcję cichych przerw.",
+          "decrease": "Zachowuje więcej tła; 0 dB wyłącza tłumienie.",
+          "example": "Wypróbuj 20 dB dla łagodnego efektu podobnego do ekspandera.",
+          "caution": "Zakres to limit redukcji, a nie próg otwarcia."
+        },
+        "attackMs": {
+          "label": "Atak",
+          "meaning": "Jak szybko bramka otwiera się, gdy pożądany sygnał przekroczy próg otwarcia.",
+          "increase": "Spowalnia zadziałanie.",
+          "decrease": "Przyspiesza zadziałanie.",
+          "example": "Wypróbuj 2 ms; skróć, jeśli początkowe spółgłoski są ucinane.",
+          "caution": "W bramce szumów to otwieranie; w kompresorze i automatycznym ściszaniu to zwiększanie tłumienia."
+        },
+        "hysteresisDb": {
+          "label": "Histereza",
+          "meaning": "Odległość poniżej progu otwarcia, przy której bramka może się zamknąć.",
+          "increase": "Utrzymuje ją otwartą przy większych spadkach poziomu.",
+          "decrease": "Zbliża progi otwarcia i zamknięcia.",
+          "example": "Przy progu −45 dBFS i histerezie 3 dB granica zamknięcia wynosi −48 dBFS.",
+          "caution": "Przytrzymanie i uwolnienie również wpływają na końcowe zamykanie."
+        },
+        "ratio": {
+          "label": "Współczynnik",
+          "meaning": "Ekspansja w dół poniżej progu, ograniczona zakresem. Wyższe współczynniki mocniej tłumią cichy materiał.",
+          "increase": "Stosuje mocniejszą redukcję poziomu.",
+          "decrease": "Zbliża się do niezmienionej dynamiki przy 1:1.",
+          "example": "Przy 2:1 stały sygnał 6 dB poniżej progu jest ściskany o kolejne około 6 dB, dopóki zakres nie ograniczy redukcji.",
+          "caution": "Bramka redukuje poniżej progu; kompresor redukuje powyżej niego."
+        },
+        "holdMs": {
+          "label": "Przytrzymanie",
+          "meaning": "Jak długo bramka pozostaje otwarta, gdy sygnał spadnie poniżej progu zamknięcia.",
+          "increase": "Łączy dłuższe przerwy.",
+          "decrease": "Pozwala wcześniej się wyłączyć.",
+          "example": "Wypróbuj 100 ms, aby połączyć małe przerwy między sylabami.",
+          "caution": "Uwolnienie następuje po okresie przytrzymania."
+        },
+        "releaseMs": {
+          "label": "Uwolnienie",
+          "meaning": "Jak stopniowo bramka zamyka się po wygaśnięciu przytrzymania.",
+          "increase": "Spowalnia powrót.",
+          "decrease": "Przyspiesza powrót.",
+          "example": "Wypróbuj 200 ms, aby zachować naturalne końcówki słów.",
+          "caution": "Bardzo szybkie zmiany mogą brzmieć jak pompowanie lub zniekształcenie."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Zmniejsz szum pomieszczenia między frazami",
+          "steps": [
+            "Obserwuj szum pomieszczenia i cichą mowę.",
+            "Ustaw próg między nimi, zamiast bezmyślnie używać −45 dBFS.",
+            "Wypróbuj zakres 20 dB dla łagodnej redukcji, zanim użyjesz głębszego tłumienia."
+          ]
+        },
+        {
+          "title": "Zachowaj końcówki słów",
+          "steps": [
+            "Jeśli końcówki znikają, zwiększ przytrzymanie z 50 do 100 ms.",
+            "Wypróbuj dłuższe uwolnienie, na przykład 200 ms.",
+            "Obniż próg, jeśli ciche słowa nigdy nie otwierają bramki."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Bramka nie usunie szumu, dopóki Twoja mowa utrzymuje ją otwartą.",
+        "Bardzo wysoki próg może usunąć całe ciche słowa.",
+        "Zakres 0 dB usuwa tłumienie, zachowując raportowanie stanu bramki."
+      ]
+    },
+    "limiter": {
+      "title": "Limiter",
+      "purpose": "Utrzymuj szczyty próbek poniżej limitu szczytowego wyjścia.",
+      "concept": "Limit szczytowy to docelowy maksymalny poziom próbek. Wyprzedzenie opóźnia sygnał, aby limiter mógł zareagować na szczyty; uwolnienie określa, jak potem wraca redukcja.",
+      "signalBehavior": "To limitowanie szczytów próbek. Nie zapewnia ochrony true-peak ani międzypróbkowej i nie naprawia przesterowania, które już nastąpiło wcześniej.",
+      "properties": {
+        "ceilingDb": {
+          "label": "Limit szczytowy",
+          "meaning": "Maksymalny docelowy poziom szczytowy próbek na wyjściu.",
+          "increase": "Pozwala szczytom zbliżyć się do pełnej skali.",
+          "decrease": "Zostawia więcej zapasu poziomu.",
+          "example": "−1 dBFS to domyślny limit szczytowy próbek.",
+          "caution": "To nie jest gwarancja true-peak, a późniejsze podbicie może go przekroczyć."
+        },
+        "lookaheadMs": {
+          "label": "Wyprzedzenie",
+          "meaning": "Opóźnienie pozwalające limiterowi przewidzieć szczyty próbek.",
+          "increase": "Dodaje więcej wyprzedzenia i opóźnienia.",
+          "decrease": "Zmniejsza zamierzone wyprzedzenie i opóźnienie.",
+          "example": "5 ms to wartość domyślna.",
+          "caution": "Weź pod uwagę całkowite opóźnienie odsłuchu."
+        },
+        "releaseMs": {
+          "label": "Uwolnienie",
+          "meaning": "Jak szybko procesor wraca po ustąpieniu warunku wyzwalającego.",
+          "increase": "Spowalnia powrót.",
+          "decrease": "Przyspiesza powrót.",
+          "example": "Wypróbuj 200 ms, jeśli 100 ms brzmi nagle.",
+          "caution": "Bardzo szybkie zmiany mogą brzmieć jak pompowanie lub zniekształcenie."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Łap okazjonalne szczyty",
+          "steps": [
+            "Umieść limiter po korektorze i regulacjach wzmocnienia.",
+            "Zacznij od limitu −1 dBFS, wyprzedzenia 5 ms i uwolnienia 100 ms.",
+            "Obserwuj, czy łapie okazjonalne szczyty, czy redukuje stale."
+          ]
+        },
+        {
+          "title": "Zachowaj dynamikę rozmowy",
+          "steps": [
+            "Jeśli limitowanie jest stałe, zmniejsz wzmocnienie wcześniej na torze.",
+            "Do szerokiej kontroli poziomu użyj kompresora, a limiter zostaw dla szczytów."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Późniejsze podbicie może przekroczyć ten limit.",
+        "Wyprzedzenie dodaje opóźnienie.",
+        "Wyprzedzenie 0 ms to inny kompromis reakcji, a nie darmowa znajomość przyszłości."
+      ]
+    },
+    "delay": {
+      "title": "Synchronizacja (opóźnienie)",
+      "purpose": "Przytrzymaj dźwięk, aby zsynchronizować go z innym sygnałem.",
+      "concept": "Opóźnienie przesuwa sygnał w czasie. Nie sprawi, że spóźnione źródło dotrze wcześniej. Ręczne wyrównanie jest oddzielne od automatycznej kompensacji ścieżek miksera.",
+      "signalBehavior": "Wbudowany zakres to 0–1000 ms. Zmiany na żywo korzystają z krótkiego przenikania odczytu, aby ograniczyć trzaski; duże skoki nadal mogą być słyszalne.",
+      "properties": {
+        "delayMs": {
+          "label": "Opóźnienie",
+          "meaning": "Zamierzony czas dodany do tego sygnału.",
+          "increase": "Przesuwa dźwięk później.",
+          "decrease": "Przesuwa go bliżej pierwotnego czasu dotarcia.",
+          "example": "Dodaj 40 ms tylko wtedy, gdy dźwięk ma dotrzeć 40 ms później.",
+          "caution": "Duże zmiany na żywo nadal mogą być słyszalne mimo ograniczenia trzasków."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Zsynchronizuj dźwięk z obrazem",
+          "steps": [
+            "Użyj klaśnięcia lub innego widocznego dźwięku przejściowego.",
+            "Jeśli dźwięk dociera przed obrazem, dodaj niewielkie dodatnie opóźnienie.",
+            "Po każdej zmianie ponownie sprawdź nagrany wynik."
+          ]
+        },
+        {
+          "title": "Porównaj dwie ścieżki",
+          "steps": [
+            "Umieść opóźnienie na wcześniejszej ścieżce.",
+            "Reguluj w małych krokach, porównując ten sam dźwięk przejściowy.",
+            "W normalnym użytkowaniu nie wysyłaj zdublowanych wersji do tych samych głośników."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Opóźnienie nie pomoże, jeśli dźwięk już spóźnia się względem obrazu.",
+        "Nie obiecuj, że duża zmiana opóźnienia na żywo zabrzmi zupełnie płynnie."
+      ]
+    },
+    "pitch": {
+      "title": "Zmiana wysokości",
+      "purpose": "Zmień wysokość dźwięku bez zmiany czasu odtwarzania.",
+      "concept": "Półtony to muzyczne kroki: 12 daje oktawę. Centy zapewniają dokładne strojenie: 100 centów to jeden półton. Oba elementy sterujące działają łącznie.",
+      "signalBehavior": "Procesor dodaje opóźnienie algorytmiczne. Mowa może nabrać artefaktów; zmiana wysokości nie zachowuje formantów ani nie zmienia tożsamości głosu.",
+      "properties": {
+        "semitones": {
+          "label": "Półtony",
+          "meaning": "Zgrubne muzyczne przesunięcie wysokości.",
+          "increase": "Podnosi wysokość.",
+          "decrease": "Obniża wysokość.",
+          "example": "+12 to oktawę w górę; −12 to oktawę w dół.",
+          "caution": "Nie zapewnia opcjonalnej przyszłej kontroli formantów."
+        },
+        "cents": {
+          "label": "Dokładne strojenie",
+          "meaning": "Drobne przesunięcie wysokości dodawane do półtonów.",
+          "increase": "Lekko podnosi wysokość.",
+          "decrease": "Lekko obniża wysokość.",
+          "example": "+50 centów to pół półtonu.",
+          "caution": "100 centów równa się jednemu półtonowi."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wypróbuj subtelny głos postaci",
+          "steps": [
+            "Zacznij od −2 półtonów i 0 centów.",
+            "Posłuchaj całego zdania, w tym syczących spółgłosek.",
+            "Porównaj opóźnienie i wyrazistość, zanim wykonasz większe przesunięcie."
+          ]
+        },
+        {
+          "title": "Dostrój stałe źródło",
+          "steps": [
+            "Zostaw półtony na 0.",
+            "Wypróbuj +10 centów dla niewielkiej korekty w górę.",
+            "Oceń po rozgrzaniu procesora."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Przesunięcie wysokości nie zmienia ustawienia czasu trwania pliku.",
+        "Duże przesunięcia mogą wpływać na zrozumiałość mowy."
+      ]
+    },
+    "dehum": {
+      "title": "Usuwanie przydźwięku",
+      "purpose": "Wytnij przydźwięk sieci i jego szereg harmonicznych.",
+      "concept": "Wybrana częstotliwość podstawowa sieci 50 lub 60 Hz tworzy szereg maksymalnie ośmiu wąskich nacięć o skończonej głębokości przy jej harmonicznych. Wielkość kontroluje głębokość nacięcia.",
+      "signalBehavior": "Wielkość zmienia głębokość nacięcia, a nie poziom szumu szerokopasmowego. Zerowa wielkość pozostawia sygnał bez zmian. Częstotliwości harmoniczne muszą pozostać poniżej granicy dopuszczalnej dla częstotliwości grafu.",
+      "properties": {
+        "frequencyHz": {
+          "label": "Częstotliwość sieci",
+          "meaning": "Częstotliwość podstawowa niechcianego szeregu przydźwięku.",
+          "increase": "Przesuwa każde nacięcie w szeregu harmonicznych wyżej.",
+          "decrease": "Przesuwa szereg niżej.",
+          "example": "Użyj 60 Hz dla zmierzonego przydźwięku 60 Hz lub 50 Hz dla 50 Hz.",
+          "caution": "Dopasuj do rzeczywistego szumu; sama lokalizacja nie jest pomiarem."
+        },
+        "amountPercent": {
+          "label": "Wielkość",
+          "meaning": "Głębokość każdego nacięcia przydźwięku.",
+          "increase": "Pogłębia wybrane wąskie nacięcia.",
+          "decrease": "Zbliża się do dokładnej jedności przy 0%.",
+          "example": "50% odpowiada −18 dB w środku każdego nacięcia.",
+          "caution": "100% odpowiada −36 dB na nacięcie; to nie jest nieskończone usuwanie."
+        },
+        "harmonics": {
+          "label": "Harmoniki",
+          "meaning": "Liczba wybranych wielokrotności, w tym częstotliwość podstawowa.",
+          "increase": "Wycina dodatkowe wyższe wielokrotności.",
+          "decrease": "Ogranicza obróbkę do mniejszej liczby składowych przydźwięku.",
+          "example": "Przy 60 Hz i czterech harmonicznych: 60, 120, 180 i 240 Hz.",
+          "caution": "Używane są tylko harmoniczne dopuszczalne poniżej granicy częstotliwości grafu."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Obrób brzęczenie 60 Hz",
+          "steps": [
+            "Wybierz 60 Hz, wielkość 50% i cztery harmoniczne.",
+            "Porównaj przydźwięk między pożądanymi dźwiękami.",
+            "Zwiększaj wielkość lub liczbę harmonicznych tylko tam, gdzie niechciany szereg nadal występuje."
+          ]
+        },
+        {
+          "title": "Obrób przydźwięk sieci 50 Hz",
+          "steps": [
+            "Wybierz 50 Hz.",
+            "Zacznij od dwóch harmonicznych i posłuchaj.",
+            "Zwiększ liczbę, jeśli wyższe wielokrotności nadal są słyszalne."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Zła częstotliwość podstawowa nie trafia w rzeczywisty przydźwięk.",
+        "Więcej harmonicznych wpływa na więcej wąskich obszarów pożądanego dźwięku.",
+        "Usuwanie przydźwięku nie jest ogólnym usuwaniem szumu wentylatora."
+      ]
+    },
+    "declick": {
+      "title": "Usuwanie trzasków",
+      "purpose": "Naprawiaj bardzo krótkie impulsowe szczyty.",
+      "concept": "Usuwanie trzasków wykrywa niezwykle ostre zmiany i interpoluje bardzo krótkie oznaczone serie. Wyprzedzenie 64 próbek naprawia serie do 32 próbek; nie służy do długich przerw.",
+      "signalBehavior": "Algorytm używa wyprzedzenia 64 próbek i naprawia oznaczone serie o długości maksymalnie 32 próbek. Nie jest metodą odzyskiwania długich przerw.",
+      "properties": {
+        "thresholdPercent": {
+          "label": "Próg",
+          "meaning": "Jak wyjątkowy musi być krótki impuls, zanim zostanie naprawiony.",
+          "increase": "Wymaga bardziej wyraźnego szczytu, więc wykrywa mniej trzasków.",
+          "decrease": "Wykrywa bardziej subtelne trzaski.",
+          "example": "Ostrożnie obniż 50% do 30%, gdy znany trzask nadal pozostaje.",
+          "caution": "Zbyt czułe ustawienie może wpływać na pożądane ostre dźwięki."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Usuń pojedyncze trzaski",
+          "steps": [
+            "Zacznij od progu 50%.",
+            "Obniżaj go stopniowo, odtwarzając ten sam trzask.",
+            "Sprawdź spółgłoski i perkusję pod kątem niechcianego łagodzenia."
+          ]
+        },
+        {
+          "title": "Chroń pożądane ostre dźwięki",
+          "steps": [
+            "Jeśli uderzenia perkusji lub spółgłoski łagodnieją, podnieś próg.",
+            "Porównaj ten sam krótki fragment z pominięciem."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Niższy próg oznacza więcej wykrywania, a nie mniej.",
+        "Długie trzaski i brakujące bloki mogą przekraczać okno naprawy."
+      ]
+    },
+    "denoise": {
+      "title": "Redukcja szumu",
+      "purpose": "Naucz się tła i redukuj podobny szum widmowy.",
+      "concept": "Naucz się profilu szumu tła, gdy pożądany głos jest nieobecny, a potem redukuj składowe widma pasujące do tego profilu. Redukcja ustawia siłę, a pozostawiony szum ustawia minimalną podłogę wzmocnienia.",
+      "signalBehavior": "Podczas uczenia dźwięk przechodzi bez zmian. Uczenie wymaga działającego, włączonego narzędzia, które nie jest pominięte. Algorytm używa ramek analizy 1024 próbek i deklaruje opóźnienie 1024 próbek.",
+      "properties": {
+        "reductionPercent": {
+          "label": "Redukcja",
+          "meaning": "Siła odejmowania widma na podstawie wyuczonego profilu.",
+          "increase": "Usuwa więcej wyuczonego tła widmowego.",
+          "decrease": "Zachowuje więcej oryginalnego dźwięku.",
+          "example": "Zacznij od 70% po nauczeniu się szumu pomieszczenia.",
+          "caution": "Wysokie wartości mogą tworzyć wodniste lub muzyczne artefakty."
+        },
+        "floorPercent": {
+          "label": "Pozostawiony szum",
+          "meaning": "Minimalne wzmocnienie dozwolone w każdym paśmie widma.",
+          "increase": "Zachowuje więcej tła i może brzmieć naturalniej.",
+          "decrease": "Pozwala na głębsze tłumienie widmowe.",
+          "example": "Wypróbuj 20%, jeśli podłoga 10% brzmi zbyt pusto.",
+          "caution": "To dolna granica wzmocnienia, a nie gwarancja konkretnego końcowego procentu szumu."
+        },
+        "learning": {
+          "label": "Naucz się szumu",
+          "meaning": "Uczenie w czasie działania sterowane akcjami Naucz się szumu i Zachowaj profil.",
+          "increase": "Rozpocznij uczenie tylko wtedy, gdy obecne jest niechciane tło.",
+          "decrease": "Zatrzymaj i zachowaj zmierzony profil przed oceną mowy.",
+          "example": "Zachowaj ciszę, gdy działa wentylator, a potem zachowaj jego profil.",
+          "caution": "Wymaga działającego, włączonego narzędzia, które nie jest pominięte; profil zapisuje edytor, zamiast wpisywać go jako surowy zapis szesnastkowy."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Naucz się szumu pomieszczenia",
+          "steps": [
+            "Uruchom trasę i zachowaj ciszę.",
+            "Kliknij Naucz się szumu, gdy obecny jest wentylator lub tło pomieszczenia.",
+            "Kliknij Zatrzymaj uczenie i zachowaj profil, a potem mów i dostosuj redukcję."
+          ]
+        },
+        {
+          "title": "Zmniejsz wodniste artefakty",
+          "steps": [
+            "Jeśli mowa staje się wodnista, obniż redukcję.",
+            "Lekko zwiększ pozostawiony szum, na przykład z 10% do 20%.",
+            "Naucz się od nowa po przeniesieniu mikrofonu lub zmianie tła pomieszczenia."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Mówienie podczas uczenia może nauczyć narzędzie usuwania części Twojego głosu.",
+        "„Pozostawiony szum” ustawiony na 0% pozwala na głębsze tłumienie; nie gwarantuje usunięcia każdego niechcianego dźwięku."
+      ],
+      "actions": {
+        "learning": {
+          "label": "Naucz się szumu",
+          "meaning": "Rozpocznij, gdy trasa działa, narzędzie jest włączone i niepominięte, a obecne jest tylko niechciane tło."
+        },
+        "noiseProfile": {
+          "label": "Zatrzymaj uczenie i zachowaj profil",
+          "meaning": "Zapisuje bieżący 64-pasmowy profil i wychodzi z trybu uczenia. Edytor zapisuje ograniczony profil; użytkownicy nie wpisują jego 128-znakowego zapisu szesnastkowego."
+        }
+      }
+    },
+    "speechDenoise": {
+      "title": "Redukcja szumu mowy",
+      "purpose": "Dostosowuj się lokalnie do szumu wokół mowy.",
+      "concept": "Redukcja szumu mowy dostosowuje się lokalnie do szumu tła wokół mowy bez kroku uczenia. To klasyczne narzędzie przetwarzania sygnału, a nie wnioskowanie w chmurze.",
+      "signalBehavior": "Siła zmienia dolną granicę tłumienia. Ma takie samo opóźnienie 1024 próbek jak reduktor uczący się szumu.",
+      "properties": {
+        "strengthPercent": {
+          "label": "Siła",
+          "meaning": "Wielkość adaptacyjnego tłumienia wokół mowy.",
+          "increase": "Pozwala na mocniejsze tłumienie oszacowanego szumu.",
+          "decrease": "Zachowuje więcej oryginalnego sygnału.",
+          "example": "Porównaj 70% i 40% na cichej mowie.",
+          "caution": "Muzyka i materiał inny niż mowa mogą zostać zmienione."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Zacznij od mikrofonu do rozmów",
+          "steps": [
+            "Umieść redukcję szumu mowy przed kompresorem.",
+            "Zacznij od siły 70%.",
+            "Słuchaj cichych sylab, regulując siłę w dół lub w górę."
+          ]
+        },
+        {
+          "title": "Zachowaj delikatny materiał",
+          "steps": [
+            "W przypadku oddechu, muzyki lub miękkiego głosu, który brzmi cienko, obniż siłę.",
+            "Porównaj z pominięciem i wybierz najniższe skuteczne ustawienie."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Narzędzie skupione na mowie może zmieniać muzykę lub inny pożądany materiał inny niż mowa.",
+        "Mocniejsze tłumienie nie oznacza automatycznie wyraźniejszej mowy."
+      ]
+    },
+    "spectralGate": {
+      "title": "Bramka spektralna",
+      "purpose": "Bramkuj poszczególne obszary częstotliwości względem wyuczonego profilu szumu.",
+      "concept": "Bramka spektralna uczy się profilu szumu, a potem porównuje każdy obszar częstotliwości z progiem ponad tym profilem. Redukcja określa, jak głęboko tłumione są pasma poniżej progu.",
+      "signalBehavior": "Próg ponad szumem to względny margines, a nie bezwzględny próg dBFS. Redukcja określa, jak mocno tłumione są zablokowane obszary. Ucz narzędzie szumu, gdy słychać tylko niechciane tło.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Próg ponad szumem",
+          "meaning": "Wymagany margines ponad wyuczonym szumem w każdym obszarze częstotliwości.",
+          "increase": "Blokuje więcej obszarów.",
+          "decrease": "Przepuszcza więcej obszarów częstotliwości.",
+          "example": "Wypróbuj 3 dB, a potem obniżaj w stronę 0 dB, jeśli głos cienieje.",
+          "caution": "To względne dB ponad profilem, a nie dBFS."
+        },
+        "reductionDb": {
+          "label": "Redukcja",
+          "meaning": "Tłumienie obszarów częstotliwości blokowanych przez bramkę spektralną.",
+          "increase": "Wycisza zablokowane obszary.",
+          "decrease": "Zachowuje więcej dźwięku w zablokowanych obszarach.",
+          "example": "40 dB to wartość domyślna; wypróbuj mniej, jeśli słychać dziury widmowe.",
+          "caution": "Próg decyduje o tym, co jest blokowane; redukcja decyduje, jak głęboko."
+        },
+        "learning": {
+          "label": "Naucz się szumu",
+          "meaning": "Uczenie w czasie działania sterowane akcjami Naucz się szumu i Zachowaj profil.",
+          "increase": "Rozpocznij uczenie tylko wtedy, gdy obecne jest niechciane tło.",
+          "decrease": "Zatrzymaj i zachowaj zmierzony profil przed oceną mowy.",
+          "example": "Zachowaj ciszę, gdy działa wentylator, a potem zachowaj jego profil.",
+          "caution": "Wymaga działającego, włączonego narzędzia, które nie jest pominięte; profil zapisuje edytor, zamiast wpisywać go jako surowy zapis szesnastkowy."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Utwórz granicę szumu",
+          "steps": [
+            "Uruchom trasę i kliknij Naucz się szumu, zachowując ciszę.",
+            "Zachowaj wyuczony profil.",
+            "Zacznij od progu ponad szumem 3 dB i redukcji 40 dB, a potem oceń cichą mowę."
+          ]
+        },
+        {
+          "title": "Odzyskaj cienki głos",
+          "steps": [
+            "Obniż próg ponad szumem w stronę 0 dB.",
+            "Zmniejsz głębokość tłumienia, jeśli dziury widmowe nadal są słyszalne.",
+            "Naucz się od nowa, jeśli profil szumu obejmował pożądany dźwięk."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Podnoszenie progu sprawia, że mniej obszarów częstotliwości przechodzi.",
+        "Głęboka redukcja może tworzyć nienaturalne luki w widmie."
+      ],
+      "actions": {
+        "learning": {
+          "label": "Naucz się szumu",
+          "meaning": "Rozpocznij, gdy trasa działa, narzędzie jest włączone i niepominięte, a obecne jest tylko niechciane tło."
+        },
+        "noiseProfile": {
+          "label": "Zatrzymaj uczenie i zachowaj profil",
+          "meaning": "Zapisuje bieżący 64-pasmowy profil i wychodzi z trybu uczenia. Edytor zapisuje ograniczony profil; użytkownicy nie wpisują jego 128-znakowego zapisu szesnastkowego."
+        }
+      }
+    },
+    "firFilter": {
+      "title": "Filtr FIR",
+      "purpose": "Zastosuj odpowiedź zaimportowanego pliku odpowiedzi impulsowej.",
+      "concept": "Wybierz odpowiedź impulsową WAV lub MP3. AudioRouter używa maksymalnie pierwszych dwóch sekund, normalizuje ją do energii jednostkowej i splata z wejściem. Miks mokry miesza przefiltrowany wynik z równie opóźnioną ścieżką suchą; wzmocnienie wyjścia ustawia końcowy poziom. Bez wybranego pliku narzędzie przepuszcza dźwięk bez zmian.",
+      "signalBehavior": "Wybierz WAV lub MP3. Backend dekoduje z częstotliwością grafu, używa pierwszych dwóch sekund i normalizuje do energii jednostkowej. Przetwarzanie deklaruje opóźnienie 512 próbek; ścieżki mokra i sucha są równie opóźnione. Bez pliku odpowiedzi dźwięk przechodzi bez zmian.",
+      "properties": {
+        "mediaId": {
+          "label": "Wybierz WAV lub MP3",
+          "meaning": "Wybierz odpowiedź impulsową za pomocą okna wyboru pliku. Backend importuje multimedia, a edytor zapisuje ich identyfikator; fileName to nazwa wyświetlana, a nie drugi element sterujący efektem.",
+          "increase": "Wybierz inną odpowiedź, aby zmienić działanie filtrowania.",
+          "decrease": "Wybór pliku nie ma liczbowego zwiększania ani zmniejszania.",
+          "example": "Wybierz krótką odpowiedź impulsową WAV, a potem porównaj 100% mokrego z 50%.",
+          "caution": "Używane są tylko pierwsze dwie sekundy, normalizowane do energii jednostkowej. Bez wybranej odpowiedzi narzędzie przepuszcza dźwięk bez zmian."
+        },
+        "wetPercent": {
+          "label": "Miks mokry",
+          "meaning": "Mieszanie przefiltrowanego dźwięku z równie opóźnionym dźwiękiem suchym.",
+          "increase": "Zawiera więcej wyniku splotu.",
+          "decrease": "Zawiera więcej dźwięku suchego.",
+          "example": "100% to tylko przefiltrowany dźwięk; 50% miesza oba.",
+          "caution": "Bez pliku odpowiedzi impulsowej narzędzie przepuszcza dźwięk bez zmian."
+        },
+        "gainDb": {
+          "label": "Wzmocnienie wyjścia",
+          "meaning": "Regulacja poziomu wyrażona w decybelach.",
+          "increase": "Bardziej dodatnie wartości oznaczają głośniejsze wyjście.",
+          "decrease": "Bardziej ujemne wartości oznaczają cichsze wyjście.",
+          "example": "Wypróbuj −6 dB, aby utworzyć zapas poziomu.",
+          "caution": "W filtrze FIR to wzmocnienie wyjścia po filtrowaniu; przesterowanie wcześniejszego etapu nie zostanie naprawione."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Poznaj dostarczoną odpowiedź",
+          "steps": [
+            "Wybierz odpowiedź impulsową WAV, do której masz prawo używania.",
+            "Zacznij od miksu mokrego 100% i wzmocnienia wyjścia 0 dB.",
+            "Porównaj z pominięciem, a potem obniż miks mokry, aby uzyskać mieszankę."
+          ]
+        },
+        {
+          "title": "Dopasuj głośność",
+          "steps": [
+            "Z wybraną odpowiedzią porównaj ten sam fragment przez narzędzie i obok niego.",
+            "Użyj wzmocnienia wyjścia, aby zmniejszyć nieoczekiwanie głośny wynik.",
+            "Obserwuj szczyty na dalszym torze i odczuwaną głośność."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Plik piosenki zwykle nie jest użyteczną odpowiedzią impulsową.",
+        "Używane są tylko pierwsze dwie sekundy.",
+        "Normalizacja do energii jednostkowej nie gwarantuje dopasowania odczuwanej głośności."
+      ]
+    },
+    "mute": {
+      "title": "Wyciszenie",
+      "purpose": "Wycisz jedną jawną gałąź grafu.",
+      "concept": "Umieść wyciszenie dokładnie na tej gałęzi, którą chcesz wyciszyć. Jego zasięg wynika z połączeń przechodzących przez to narzędzie, więc widać, które wejście lub miks są objęte.",
+      "signalBehavior": "Wyciszone oznacza zerowe wyjście z tego narzędzia. Inne niezależne gałęzie nie są przez to narzędzie objęte.",
+      "properties": {
+        "muted": {
+          "label": "Wyciszono",
+          "meaning": "Wycisza gałąź przechodzącą przez to narzędzie.",
+          "increase": "Włączone wysyła ciszę z tego narzędzia.",
+          "decrease": "Wyłączone pozwala narzędziu przepuszczać wejście.",
+          "example": "Wycisz gałąź mikrofonu bez wyciszania dźwięku aplikacji.",
+          "caution": "Równoległe trasy wokół narzędzia pozostają słyszalne."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wycisz jeden mikrofon",
+          "steps": [
+            "Umieść wyciszenie bezpośrednio za tym mikrofonem.",
+            "Podłącz dalsze narzędzia głosowe do wyjścia wyciszenia.",
+            "Przełącz Wyciszono i sprawdź, że ta gałąź milknie, a niezwiązane źródła pozostają słyszalne."
+          ]
+        },
+        {
+          "title": "Wycisz cały miks",
+          "steps": [
+            "Umieść wyciszenie za mikserem.",
+            "Użyj go, aby wyciszyć wszystkie źródła zbiegające się przez to wyjście miksera."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Wyciszenie na jednej gałęzi nie wycisza drugiego równoległego połączenia obok niego.",
+        "Pominięcie narzędzia wyciszającego może przywrócić jego suchy dźwięk."
+      ]
+    },
+    "inputSwitch": {
+      "title": "Przełącznik wejścia",
+      "purpose": "Wybierz jedno z dwóch jawnie podłączonych wejść.",
+      "concept": "Podłącz jedno źródło do A, a inne do B. Wybrana strona jest słyszana na jednym wyjściu. Przełączanie używa przenikania zamiast nagłego cięcia.",
+      "signalBehavior": "Normalne używa 0,5-sekundowego przenikania o równej mocy; Powolne używa dwóch sekund. Shift-kliknięcie oferuje wolny wybór na płótnie. Samotne podłączone źródło jest słyszalne tylko wtedy, gdy jego strona jest wybrana.",
+      "properties": {
+        "selected": {
+          "label": "Aktywne wejście",
+          "meaning": "Które jawnie podłączone gniazdo jest słyszane.",
+          "increase": "Wybierz B, aby przejść w stronę B.",
+          "decrease": "Wybierz A, aby przejść w stronę A.",
+          "example": "A może być głosem, a B źródłem zapasowym.",
+          "caution": "Wybranie pustej strony daje ciszę."
+        },
+        "fade": {
+          "label": "Szybkość przełączania",
+          "meaning": "Długość przenikania wejścia o równej mocy.",
+          "increase": "Powolne używa dwóch sekund.",
+          "decrease": "Normalne używa pół sekundy.",
+          "example": "Wybierz Powolne do spokojnego przekazania programu.",
+          "caution": "Przejście przez chwilę zawiera oba źródła."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wymieniaj dwa programy",
+          "steps": [
+            "Podłącz pierwszy program do A, a drugi do B.",
+            "Wybierz A, a potem B podczas odtwarzania.",
+            "Użyj Normalnego do zamierzonego przejścia."
+          ]
+        },
+        {
+          "title": "Wykonaj wolniejsze przekazanie",
+          "steps": [
+            "Wybierz Powolne lub użyj akcji Shift-kliknięcia na płótnie.",
+            "Przełącz raz i pozwól dwusekundowemu przenikaniu się zakończyć."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Przełącznik wejścia to nie mikser: nie utrzymuje obu wejść przy pełnej głośności.",
+        "Wybranie niepodłączonej strony daje ciszę."
+      ]
+    },
+    "outputSwitch": {
+      "title": "Przełącznik wyjścia",
+      "purpose": "Wyślij jeden sygnał do jednego z dwóch celów, na przykład słuchawek lub wirtualnego wejścia OBS.",
+      "concept": "Podłącz jedno źródło do wejścia, a potem podłącz cel A i cel B do dwóch wyjść. Wybrany cel odbiera sygnał; drugi pozostaje cichy.",
+      "signalBehavior": "Przełączanie wycisza aktywne wyjście w ciągu 10 ms, a potem w ciągu 10 ms płynnie włącza nowe wyjście. Oba wyjścia nigdy nie są aktywne naraz, a niepodłączona wybrana strona pozostaje cicha.",
+      "properties": {
+        "selected": {
+          "label": "Aktywne wyjście",
+          "meaning": "Które gniazdo wyjściowe odbiera dźwięk.",
+          "increase": "Wybierz B, aby wysłać dźwięk do wyjścia B.",
+          "decrease": "Wybierz A, aby wysłać dźwięk do wyjścia A.",
+          "example": "Użyj A dla słuchawek, a B dla kabla wirtualnego zasilającego OBS.",
+          "caution": "Wybranie pustego wyjścia daje ciszę; przełącznik nigdy nie wraca do drugiej strony."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wybieraj między słuchawkami a OBS",
+          "steps": [
+            "Podłącz mikrofon lub przetworzony głos do wejścia przełącznika wyjścia.",
+            "Podłącz wyjście A do słuchawek, a wyjście B do kabla wirtualnego wybranego w OBS.",
+            "Wybierz A do prywatnego odsłuchu lub B, aby wysłać głos do OBS."
+          ]
+        },
+        {
+          "title": "Przełączaj podczas odtwarzania",
+          "steps": [
+            "Uruchom trasę i potwierdź, że wybrany cel odbiera dźwięk.",
+            "Wybierz drugi cel we Właściwościach, na karcie narzędzia na płótnie lub akcją przełącznika Stream Deck.",
+            "Potwierdź, że poprzedni cel milknie po krótkim przekazaniu."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Przełącznik wyjścia to nie przełącznik wejścia: wysyła jedno wejście do jednego z dwóch celów wyjściowych.",
+        "Oba gniazda wyjściowe mogą zasilać wiele celów, ale słyszalna jest tylko wybrana strona.",
+        "Wybranie niepodłączonej strony daje ciszę zamiast powrotu."
+      ]
+    },
+    "duck": {
+      "title": "Automatyczne ściszanie",
+      "purpose": "Ściszaj tę gałąź, gdy wyzwoli ją inny sygnał lub obsługiwana faza gry.",
+      "concept": "Umieść automatyczne ściszanie na dźwięku, który ma się ściszyć, na przykład na muzyce. W trybie poziomu wybierz inne narzędzie jako wyzwalacz, na przykład łańcuch głosu. Wyzwalacz kontroluje redukcję poziomu, ale nie jest wmiksowany do tej gałęzi.",
+      "signalBehavior": "Na poziomie wyzwalania lub powyżej automatyczne ściszanie redukuje o wielkość przy użyciu ataku. Przytrzymanie przeczekuje krótkie pauzy, a uwolnienie przywraca głośność. Wyzwalacz bez publikowanego poziomu przez 100 ms jest traktowany jak cisza. Tryb rundy Siege śledzi lokalnie Stats.cc; brakujący, nieznany lub nieaktualny stan przywraca pełną głośność.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Poziom wyzwalania",
+          "meaning": "Poziom szczytowy wybranego wyzwalacza, przy którym zaczyna się ściszanie.",
+          "increase": "Wymaga głośniejszego wyzwalacza.",
+          "decrease": "Zaczyna się dla cichszego dźwięku wyzwalacza, potencjalnie szumu pomieszczenia.",
+          "example": "Ustaw go między szumem pomieszczenia a poziomem głosu.",
+          "caution": "Używany w trybie poziomu; brak telemetrii wyzwalacza oznacza ciszę."
+        },
+        "amountDb": {
+          "label": "Wielkość",
+          "meaning": "Dodatnia wartość odejmowana od tego dźwięku, gdy ściszanie jest aktywne.",
+          "increase": "Ścisza tę gałąź podczas wyzwalacza.",
+          "decrease": "Utrzymuje ją bliżej normalnego poziomu; 0 dB nie daje redukcji.",
+          "example": "6 dB to około połowy amplitudy; 12 dB to około jednej czwartej.",
+          "caution": "Te przykłady amplitudy nie gwarantują odczuwanej głośności."
+        },
+        "attackMs": {
+          "label": "Atak",
+          "meaning": "Jak szybko poziom docelowy jest obniżany, gdy oddzielny wyzwalacz przekracza próg.",
+          "increase": "Spowalnia zadziałanie.",
+          "decrease": "Przyspiesza zadziałanie.",
+          "example": "Wypróbuj 10 ms dla szybkiego obniżenia na początku frazy.",
+          "caution": "W bramce szumów to otwieranie; w kompresorze i automatycznym ściszaniu to zwiększanie tłumienia."
+        },
+        "holdMs": {
+          "label": "Przytrzymanie",
+          "meaning": "Jak długo tłumienie celu pozostaje po spadku wyzwalacza poniżej progu.",
+          "increase": "Łączy dłuższe przerwy.",
+          "decrease": "Pozwala wcześniej się wyłączyć.",
+          "example": "Wypróbuj 300 ms, aby połączyć krótkie pauzy w mowie.",
+          "caution": "Uwolnienie następuje po okresie przytrzymania."
+        },
+        "releaseMs": {
+          "label": "Uwolnienie",
+          "meaning": "Jak stopniowo głośność celu wraca po zakończeniu wyzwalacza i przytrzymania.",
+          "increase": "Spowalnia powrót.",
+          "decrease": "Przyspiesza powrót.",
+          "example": "Wypróbuj 500 ms dla płynnego powrotu muzyki.",
+          "caution": "Bardzo szybkie zmiany mogą brzmieć jak pompowanie lub zniekształcenie."
+        },
+        "trigger": {
+          "label": "Wyzwalacz",
+          "meaning": "Źródło decyzji o włączeniu automatycznego ściszania.",
+          "increase": "Wybierz rundę Siege dla obsługiwanego lokalnego wyzwalania fazą gry.",
+          "decrease": "Wybierz Poziom, aby podążać za poziomem innego narzędzia.",
+          "example": "Użyj Poziomu dla głosu na muzyce.",
+          "caution": "Runda Siege zależy od skonfigurowanego źródła Stats.cc."
+        },
+        "keyNodeId": {
+          "label": "Wyzwalane przez",
+          "meaning": "Inne narzędzie wytwarzające dźwięk w tej samej sesji.",
+          "increase": "Wybierz zamierzony sygnał po nazwie.",
+          "decrease": "Wybierz inne narzędzie, aby podążać za innym sygnałem.",
+          "example": "Wybierz przetworzony głos, a nie muzykę, która ma być ściszana.",
+          "caution": "Wskazane narzędzie kontroluje wzmocnienie, ale nie jest wmiksowane do wyjścia automatycznego ściszania."
+        },
+        "duckMenu": {
+          "label": "Menu i dobieranie graczy",
+          "meaning": "Czy menu lub dobieranie graczy włączają automatyczne ściszanie rundy Siege.",
+          "increase": "Włączone redukuje tę gałąź w tej fazie.",
+          "decrease": "Wyłączone zostawia tę fazę przy normalnej głośności.",
+          "example": "Włącz, aby wyciszyć grę podczas oczekiwania.",
+          "caution": "Używane tylko w trybie wyzwalacza rundy Siege."
+        },
+        "duckPrep": {
+          "label": "Planowanie, wybór operatora i przygotowanie",
+          "meaning": "Czy fazy przygotowania poza akcją włączają automatyczne ściszanie.",
+          "increase": "Włączone redukuje tę gałąź podczas przygotowania.",
+          "decrease": "Wyłączone zostawia przygotowanie przy normalnej głośności.",
+          "example": "Włącz dla cichszego okresu wyboru operatora.",
+          "caution": "Używane tylko w trybie wyzwalacza rundy Siege."
+        },
+        "duckAction": {
+          "label": "W rundzie, podczas gry",
+          "meaning": "Czy rozgrywana runda włącza automatyczne ściszanie rundy Siege.",
+          "increase": "Włączone redukuje tę gałąź, gdy grasz rundę.",
+          "decrease": "Wyłączone zostawia rundy przy normalnej głośności.",
+          "example": "Włącz na gałęzi muzyki lub streama, aby ją wyciszyć podczas gry.",
+          "caution": "Domyślnie wyłączone, więc sama gra pozostaje przy pełnej głośności podczas rund."
+        },
+        "duckBetweenRounds": {
+          "label": "Przerwy między rundami i wyniki",
+          "meaning": "Czy fazy wyników lub między rundami włączają automatyczne ściszanie.",
+          "increase": "Włączone redukuje tę gałąź między rundami.",
+          "decrease": "Wyłączone zostawia wyniki przy normalnej głośności.",
+          "example": "Włącz, aby wyciszyć ekrany wyników.",
+          "caution": "Nieznany, rozłączony lub nieaktualny stan źródła przywraca pełną głośność."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Połóż mowę na muzyce",
+          "steps": [
+            "Umieść automatyczne ściszanie na gałęzi muzyki.",
+            "Wybierz mikrofon lub przetworzony głos w polu Wyzwalane przez.",
+            "Ustaw poziom wyzwalania między szumem pomieszczenia a mową; zacznij od wielkości 6 dB, ataku 20 ms, przytrzymania 300 ms i uwolnienia 500 ms."
+          ]
+        },
+        {
+          "title": "Zapobiegaj pompowaniu między słowami",
+          "steps": [
+            "Zwiększ przytrzymanie, jeśli muzyka wraca między sylabami.",
+            "Wydłuż uwolnienie, jeśli powrót jest zbyt nagły.",
+            "Sprawdź, że sam szum pomieszczenia nie włącza wyzwalacza."
+          ]
+        },
+        {
+          "title": "Podążaj za fazami Siege",
+          "steps": [
+            "Wybierz wyzwalacz rundy Siege i uruchom skonfigurowane lokalne źródło Stats.cc.",
+            "Zaznacz fazy do ściszenia: domyślnie menu, przygotowanie i między rundami lub W rundzie, podczas gry, aby wyciszyć muzykę podczas gry.",
+            "Sprawdź stan źródła; niezaznaczone fazy i niedostępne źródło grają przy pełnej głośności."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Umieść automatyczne ściszanie na dźwięku, który ma być redukowany, a nie przypadkiem na wyzwalaczu głosu.",
+        "6 dB to w przybliżeniu połowa amplitudy; odczuwana głośność nie jest stałym ułamkiem.",
+        "Integracja ze Stats.cc to konkretna lokalna zależność, a nie ogólne wykrywanie aplikacji."
+      ]
+    },
+    "timeShift": {
+      "title": "Przesunięcie w czasie",
+      "purpose": "Wstrzymuj i odtwarzaj ponownie ostatni dźwięk na żywo.",
+      "concept": "Przesuwany bufor w pamięci przechowuje najbardziej aktualne wejście. Możesz wstrzymać wyjście, gdy nagrywanie trwa dalej, odtworzyć wcześniejszy dźwięk i wrócić do bieżącego momentu. To tymczasowa historia odtwarzania, a nie ukończony plik nagrania.",
+      "signalBehavior": "Bufor cofania jest wstępnie przydzielany na 10–120 sekund. Wstrzymanie wysyła ciszę. Skoki są ograniczone dostępnym nagranym dźwiękiem. Tryb na żywo nie dodaje zamierzonego opóźnienia; skoki i wznowienia wtapiają się w ciągu 256 próbek.",
+      "properties": {
+        "bufferSeconds": {
+          "label": "Bufor cofania",
+          "meaning": "Pojemność historii ostatniego dźwięku w pamięci.",
+          "increase": "Przechowuje dłuższą przeszłość i wymaga więcej pamięci bufora.",
+          "decrease": "Przechowuje mniej historii.",
+          "example": "60 sekund daje maksymalnie minutę nagranej historii po zapełnieniu.",
+          "caution": "Dłuższa pojemność nie tworzy dźwięku nagranego przed uruchomieniem."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Złap przegapiony moment",
+          "steps": [
+            "Uruchom trasę i pozwól zgromadzić się dźwiękowi.",
+            "Kliknij Przeskocz 10 sekund wstecz.",
+            "Kliknij Na żywo, gdy znowu chcesz słyszeć bieżące wejście."
+          ]
+        },
+        {
+          "title": "Wstrzymaj bez utraty niedawnej przeszłości",
+          "steps": [
+            "Kliknij Wstrzymaj; wyjście staje się ciche, a historia wejścia trwa dalej.",
+            "Kliknij Wznów, aby kontynuować za bieżącym momentem.",
+            "Wróć do trybu Na żywo, zanim potrzebna historia się nadpisze."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Bufor nie odtworzy dźwięku sprzed uruchomienia trasy.",
+        "Przesuwny bufor nie jest stałym nagraniem.",
+        "Zatrzymanie zwalnia bufor, gdy żaden działający graf go nie używa."
+      ],
+      "actions": {
+        "pause": {
+          "label": "Wstrzymaj",
+          "meaning": "Wycisza wyjście, gdy wejście dalej trafia do przesuwnego bufora."
+        },
+        "resume": {
+          "label": "Wznów",
+          "meaning": "Kontynuuje od zachowanej pozycji odtwarzania z krótkim wtapianiem."
+        },
+        "back": {
+          "label": "Przeskocz 10 sekund wstecz",
+          "meaning": "Przesuwa w stronę wcześniejszego zachowanego dźwięku, ograniczone dostępną historią."
+        },
+        "forward": {
+          "label": "Przeskocz 10 sekund do przodu",
+          "meaning": "Przesuwa w stronę nowszego zachowanego dźwięku, ograniczone bieżącym momentem."
+        },
+        "live": {
+          "label": "Na żywo",
+          "meaning": "Wraca do bieżącego wejścia."
+        }
+      }
+    },
+    "mixer": {
+      "title": "Mikser",
+      "purpose": "Łącz jawnie podłączone źródła z osobnymi poziomami wejść.",
+      "concept": "Mikser dodaje swoje wejścia. Każde źródło ma własną głośność 0–100%, co pozwala wyrównać balans bez zmiany źródła w innym miejscu grafu. Jedno głośne źródło i kilka umiarkowanych źródeł mogą przeciążyć sumę.",
+      "signalBehavior": "Każdy poziom jest zapisywany według identyfikatora wcześniejszego narzędzia. Niepodłączony klucz głośności nie ma słyszalnego efektu. Skieruj połączone wyjście do celu lub dodatkowego przetwarzania.",
+      "properties": {
+        "inputVolume:<upstreamNodeId>": {
+          "label": "Głośność wejścia",
+          "meaning": "Poziom stosowany do jednego podłączonego źródła w tym mikserze.",
+          "increase": "Podnosi go w stronę niezmienionej amplitudy 100%.",
+          "decrease": "Obniża go; 0% usuwa jego wkład.",
+          "example": "Ustaw grę na 50%, a głos na 100%.",
+          "caution": "Kilka źródeł na 100% może przeciążyć połączone wyjście."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Połącz głos i dźwięk aplikacji",
+          "steps": [
+            "Podłącz źródła głosu i aplikacji do miksera.",
+            "Zostaw głos na 100% i zacznij od wejścia aplikacji 50%.",
+            "Słuchaj przy jednoczesnej aktywności i obniż poziomy, jeśli połączone szczyty się przeciążają."
+          ]
+        },
+        {
+          "title": "Zostaw źródło na niezależnej gałęzi",
+          "steps": [
+            "Użyj poziomu wejścia miksera, aby obniżyć je tylko w tym miksie.",
+            "Zostaw osobne połączenie wyjścia źródła dla jego innego celu.",
+            "Sprawdź, czy cel nie otrzymuje też przypadkowo zdublowanej trasy."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "100% na każdym wejściu nie gwarantuje bezpiecznej sumy.",
+        "Głośność wejścia miksera jest ograniczona do 100%; użyj Wzmocnienia lub Głośności wcześniej na torze do zamierzonego podbicia."
+      ]
+    },
+    "meter": {
+      "title": "Wskaźnik poziomu",
+      "purpose": "Obserwuj sygnał bez zmieniania go.",
+      "concept": "Szczyt opisuje największą amplitudę próbki. RMS opisuje średnią energię sygnału. Liczba przesterowań zgłasza zaobserwowane przeciążenia; to różne pomiary, które należy czytać razem.",
+      "signalBehavior": "Wskaźnik poziomu przepuszcza dźwięk. Skonfigurowane połączenie może być ciche, a sam stan działania nie dowodzi obecności sygnału. Cisza jest w telemetrii API reprezentowana skończoną podłogą, a nie nieskończonością JSON.",
+      "recipes": [
+        {
+          "title": "Znajdź miejsce, gdzie ginie sygnał",
+          "steps": [
+            "Umieść wskaźnik poziomu za źródłem, a drugi za podejrzanym procesorem.",
+            "Przepuść to samo źródło przez trasę.",
+            "Porównaj świeże odczyty i sprawdź stan włączenia, pominięcia oraz błędu na pierwszym cichym etapie."
+          ]
+        },
+        {
+          "title": "Porównuj poziom uczciwie",
+          "steps": [
+            "Obserwuj zarówno szczyt, jak i RMS, odtwarzając ten sam fragment.",
+            "Dopasuj poziom odsłuchu, zanim ocenisz, czy procesor brzmi lepiej."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "RMS nie jest pełnym pomiarem odczuwanej głośności ani LUFS.",
+        "Płaski wskaźnik może oznaczać ciszę albo niedostępną lub nieaktualną telemetrię; odczytaj jego stan.",
+        "Obecny przygotowany migawka grafu ma blokowy RMS i skumulowany przytrzymany szczyt; nie obiecuj konfigurowalnych elementów sterujących 300 ms / 1 s."
+      ]
+    },
+    "funVoiceChanger": {
+      "title": "Zabawowy zmieniacz głosu",
+      "purpose": "Zamień swój głos w postać za pomocą presetów, które możesz dostroić.",
+      "concept": "Wybierz preset, na przykład Korekta wysokości, Niski, Robot lub Radio, a potem dostosuj dowolne jego ustawienie. Korekta wysokości przyciąga głos do nut skali; przesunięcie wysokości i formantu zmienia, jak wysoko i jak duży brzmi głos; modulacja pierścieniowa, bit crusher, nasycenie, szept, ton, modulacja i przestrzeń dodają charakteru.",
+      "signalBehavior": "Narzędzie zawsze opóźnia głos o 21 ms, niezależnie od aktywnego presetu, i wyprowadza ten sam głos na obu kanałach. Limiter bezpieczeństwa utrzymuje szczyty poniżej −1 dBFS. To efekt rozrywkowy, a nie anonimizacja głosu: ludzie mogą Cię nadal rozpoznać.",
+      "properties": {
+        "preset": {
+          "label": "Preset",
+          "meaning": "Głos wyjściowy. Wybranie presetu zapisuje wszystkie jego ustawienia naraz.",
+          "increase": "Wybierz postać taką jak Robot lub Niski.",
+          "decrease": "Wybierz Własny, aby zacząć z wyłączonymi wszystkimi efektami.",
+          "example": "Zacznij od Korekty wysokości (twardej) dla brzmienia strojonego wokalu.",
+          "caution": "Po zmianie ustawienia preset pokazuje się jako edytowany; „Resetuj do presetu” przywraca go."
+        },
+        "gateDb": {
+          "label": "Bramka szumów",
+          "meaning": "Wycisza dźwięk cichszy od tego poziomu przed efektami.",
+          "increase": "Ignoruje więcej szumu pomieszczenia i klawiatury.",
+          "decrease": "Przepuszcza cichsze dźwięki; −90 dB oznacza wyłączenie.",
+          "example": "Wypróbuj −55 dB z mikrofonem słuchawkowym.",
+          "caution": "Zbyt wysoki poziom ucina początek i koniec słów."
+        },
+        "correctEnabled": {
+          "label": "Korekta wysokości",
+          "meaning": "Przyciąga głos do najbliższej nuty skali.",
+          "increase": "Włączone: nuty przyciągają się do skali.",
+          "decrease": "Wyłączone: głos zachowuje własną wysokość.",
+          "example": "Włącz i zaśpiewaj powoli skalę.",
+          "caution": "Wymaga czystego, dźwięcznego głosu; szum i szept są pomijane."
+        },
+        "key": {
+          "label": "Tonacja",
+          "meaning": "Tonacja skali korekty.",
+          "increase": "Wybierz tonację piosenki, do której śpiewasz.",
+          "decrease": "Chromatyczna ignoruje tonację.",
+          "example": "C-dur pasuje do wielu prostych melodii.",
+          "caution": "W trybie Monotone tonacja to jedyna przytrzymywana nuta."
+        },
+        "scale": {
+          "label": "Skala",
+          "meaning": "Które nuty może używać korekta.",
+          "increase": "Węższe skale przeskakują między mniejszą liczbą nut.",
+          "decrease": "Chromatyczna pozwala na każdą nutę.",
+          "example": "Monotone z szybkością strojenia 0 ms daje płaski głos robota.",
+          "caution": "Skala niezgodna z piosenką ściąga nuty do złej wysokości."
+        },
+        "retuneMs": {
+          "label": "Szybkość strojenia",
+          "meaning": "Jak szybko nuta jest ściągana do czystej wysokości.",
+          "increase": "Wolniejsza, bardziej naturalna korekta.",
+          "decrease": "Szybsza korekta; 0 ms przyciąga natychmiast.",
+          "example": "0 ms dla twardego efektu strojonego wokalu; 80 ms dla subtelnej pomocy.",
+          "caution": "Bardzo wolne strojenie ledwo zmienia krótkie nuty."
+        },
+        "humanizePercent": {
+          "label": "Humanizacja",
+          "meaning": "Rozluźnia korektę przytrzymywanych nut.",
+          "increase": "Długie nuty zachowują więcej naturalnego wibracji.",
+          "decrease": "Przytrzymywane nuty pozostają zablokowane na nucie.",
+          "example": "Wypróbuj 40% dla subtelnej korekty.",
+          "caution": "Nie działa, gdy szybkość strojenia wynosi 0 ms."
+        },
+        "shiftEnabled": {
+          "label": "Wysokość i formant",
+          "meaning": "Włącza przesunięcie wysokości i formantu.",
+          "increase": "Włączone: działają wysokość i formant.",
+          "decrease": "Wyłączone: głos zachowuje swoją wysokość i rozmiar.",
+          "example": "Włącz dla Niskiego, Wiewiórki lub Potwora.",
+          "caution": "Duże przesunięcia mogą brzmieć brzęcząco; to część zabawy."
+        },
+        "pitchSemitones": {
+          "label": "Wysokość",
+          "meaning": "Przesuwa głos w górę lub w dół w półtonach.",
+          "increase": "Wyższy głos; 12 to oktawa w górę.",
+          "decrease": "Niższy głos; −12 to oktawa w dół.",
+          "example": "−5 dla głębokiego głosu, +7 dla wiewiórki.",
+          "caution": "Słowa zachowują tempo; zmienia się tylko wysokość."
+        },
+        "pitchCents": {
+          "label": "Precyzja wysokości",
+          "meaning": "Drobne kroki wysokości dodawane do wysokości.",
+          "increase": "Lekko wyżej.",
+          "decrease": "Lekko niżej.",
+          "example": "100 centów to jeden półton.",
+          "caution": "Przydatne do rozstrojonych, chwiejnych głosów."
+        },
+        "formantSemitones": {
+          "label": "Formant",
+          "meaning": "Zmienia rozmiar głosu bez zmiany jego nuty.",
+          "increase": "Mniejszy, młodziej brzmiący głos.",
+          "decrease": "Większy, ciemniejszy głos.",
+          "example": "Połącz formant −3 z wysokością −5, aby uzyskać Niski.",
+          "caution": "Przesuwanie formantów daleko od przesunięcia wysokości brzmi nienaturalnie."
+        },
+        "ringEnabled": {
+          "label": "Modulator pierścieniowy",
+          "meaning": "Mnoży głos przez ton.",
+          "increase": "Włączone: metaliczny, robotyczny lub kosmiczny dźwięk.",
+          "decrease": "Wyłączone: brak modulacji pierścieniowej.",
+          "example": "Robot używa 50 Hz przy głębokości 70%.",
+          "caution": "Wysokie częstotliwości utrudniają zrozumienie słów."
+        },
+        "ringHz": {
+          "label": "Częstotliwość pierścieniowa",
+          "meaning": "Częstotliwość tonu modulującego.",
+          "increase": "Dzwonowe, kosmiczne brzmienie.",
+          "decrease": "Niskie brzęczenie.",
+          "example": "30–80 Hz dla robotów, 300 Hz dla kosmitów.",
+          "caution": "W okolicy 100–200 Hz głos może brzmieć fałszywie."
+        },
+        "ringDepthPercent": {
+          "label": "Głębokość pierścieniowa",
+          "meaning": "Ile dźwięku z modulacją pierścieniową zastępuje głos.",
+          "increase": "Mocniejszy efekt.",
+          "decrease": "Więcej normalnego głosu.",
+          "example": "Zacznij od 50%.",
+          "caution": "100% całkowicie zastępuje głos."
+        },
+        "crushEnabled": {
+          "label": "Bit crusher",
+          "meaning": "Celowo obniża jakość dźwięku.",
+          "increase": "Włączone: ziarnisty, cyfrowy dźwięk.",
+          "decrease": "Wyłączone: czysty dźwięk.",
+          "example": "Telefon używa 12 bitów i downsample 6.",
+          "caution": "Mocne ustawienia dodają ostry szum."
+        },
+        "crushBits": {
+          "label": "Bity",
+          "meaning": "Rozdzielczość zniekształconego dźwięku.",
+          "increase": "Czyściej; 16 jest czyste.",
+          "decrease": "Bardziej ziarniste zniekształcenie.",
+          "example": "Wypróbuj 8 bitów dla starej konsoli do gier.",
+          "caution": "Poniżej 6 bitów słowa stają się trudne do śledzenia."
+        },
+        "crushDownsample": {
+          "label": "Downsample",
+          "meaning": "Przytrzymuje każdą próbkę dłużej.",
+          "increase": "Lo-fi, stłumione i z alisingiem.",
+          "decrease": "Bliżej oryginału; 1 oznacza wyłączenie.",
+          "example": "6 daje dźwięk telefonu o częstotliwości około 8 kHz.",
+          "caution": "Dodaje metaliczne tony aliasingu."
+        },
+        "driveEnabled": {
+          "label": "Nasycenie",
+          "meaning": "Zniekształca głos.",
+          "increase": "Włączone: szorstkość, dźwięk radia lub megafonu.",
+          "decrease": "Wyłączone: brak zniekształcenia.",
+          "example": "Megafon używa 70% drive.",
+          "caution": "Zniekształcenie dodaje głośności; sprawdź poziom wyjścia."
+        },
+        "drivePercent": {
+          "label": "Drive",
+          "meaning": "Jak mocno głos jest wpychany w zniekształcenie.",
+          "increase": "Więcej zniekształcenia.",
+          "decrease": "Czyściej.",
+          "example": "30% dla radia, 70% dla megafonu.",
+          "caution": "Wyjście jest wyrównywane automatycznie, ale bardzo wysoki drive nadal brzmi głośniej."
+        },
+        "whisperPercent": {
+          "label": "Szept",
+          "meaning": "Zastępuje dźwięczną barwę oddechem.",
+          "increase": "Bardziej oddechowy szept.",
+          "decrease": "Bardziej normalny głos; 0% oznacza wyłączenie.",
+          "example": "100% dla pełnego szeptu.",
+          "caution": "Redukcja szumu Discorda może usunąć szeptany dźwięk."
+        },
+        "toneEnabled": {
+          "label": "Ton",
+          "meaning": "Włącza filtry tonu.",
+          "increase": "Włączone: działają odcięcie niskich, odcięcie wysokich i szczyt.",
+          "decrease": "Wyłączone: pełne pasmo.",
+          "example": "Radio używa 300–3000 Hz.",
+          "caution": "Wąskie zakresy brzmią cienko; o to chodzi w radiu i telefonie."
+        },
+        "lowCutHz": {
+          "label": "Odcięcie niskich",
+          "meaning": "Usuwa bas poniżej tej częstotliwości.",
+          "increase": "Cieńszy dźwięk.",
+          "decrease": "Więcej basu.",
+          "example": "300 Hz dla radia.",
+          "caution": "Nie działa, gdy Ton jest wyłączony."
+        },
+        "highCutHz": {
+          "label": "Odcięcie wysokich",
+          "meaning": "Usuwa wysokie tony powyżej tej częstotliwości.",
+          "increase": "Jaśniejszy dźwięk.",
+          "decrease": "Stłumiony, bardziej przytłumiony dźwięk.",
+          "example": "3000 Hz dla radia.",
+          "caution": "Nie działa, gdy Ton jest wyłączony."
+        },
+        "peakHz": {
+          "label": "Częstotliwość szczytu",
+          "meaning": "Gdzie działa szczyt tonu.",
+          "increase": "Jaśniejszy, cieńszy charakter.",
+          "decrease": "Cieplejszy, bardziej pudłowaty charakter.",
+          "example": "2 kHz dla nosowego megafonu.",
+          "caution": "Nie działa, gdy Szczyt wynosi 0 dB."
+        },
+        "peakDb": {
+          "label": "Szczyt",
+          "meaning": "Podbicie lub obniżenie przy częstotliwości szczytu.",
+          "increase": "Mocniejsza nosowość przy tej częstotliwości.",
+          "decrease": "Obniża tę częstotliwość.",
+          "example": "+6 dB przy 2 kHz dla megafonu.",
+          "caution": "Duże podbicia mogą brzmieć ostro."
+        },
+        "modEnabled": {
+          "label": "Modulacja",
+          "meaning": "Włącza chorus lub flanger.",
+          "increase": "Włączone: zdwojony lub przesuwający się dźwięk.",
+          "decrease": "Wyłączone: brak modulacji.",
+          "example": "Kosmita używa chorus; Robot używa flanger.",
+          "caution": "Modulacja lekko rozmazuje mowę."
+        },
+        "modType": {
+          "label": "Typ modulacji",
+          "meaning": "Chorus podwaja głos; flanger przesuwa go.",
+          "increase": "Flanger dla przesuwającego się, przypominającego odrzutowiec brzmienia.",
+          "decrease": "Chorus dla gęstego, zdwojonego głosu.",
+          "example": "Flanger ze sprzężeniem dla robotów.",
+          "caution": "Przy przełączaniu typu efekt wygasza się i włącza ponownie."
+        },
+        "modRateHz": {
+          "label": "Tempo",
+          "meaning": "Jak szybko przesuwa się modulacja.",
+          "increase": "Szybsze kołysanie.",
+          "decrease": "Wolniejsze przesuwanie.",
+          "example": "0.2 Hz dla wolnego przesuwania robota.",
+          "caution": "Szybkie tempo brzmi jak choroba morska."
+        },
+        "modDepthPercent": {
+          "label": "Głębokość",
+          "meaning": "Jak szeroko przesuwa się modulacja.",
+          "increase": "Mocniejszy efekt.",
+          "decrease": "Subtelniejszy efekt.",
+          "example": "60% dla kosmicznego migotania.",
+          "caution": "Nie działa, gdy Modulacja jest wyłączona."
+        },
+        "modFeedbackPercent": {
+          "label": "Sprzężenie",
+          "meaning": "Tylko flanger: zawraca przesunięcie.",
+          "increase": "Dzwoniące, metaliczne przesunięcia.",
+          "decrease": "Wartości ujemne odwracają dzwonienie.",
+          "example": "50% dla robota.",
+          "caution": "Ignorowane przez chorus."
+        },
+        "spaceEnabled": {
+          "label": "Przestrzeń",
+          "meaning": "Dodaje echo pomieszczenia lub jaskini.",
+          "increase": "Włączone: echo wokół głosu.",
+          "decrease": "Wyłączone: suchy głos.",
+          "example": "Jaskinia używa dużej, długiej przestrzeni.",
+          "caution": "Echo utrudnia śledzenie mowy przy szybkim mówieniu."
+        },
+        "spaceSizePercent": {
+          "label": "Rozmiar pomieszczenia",
+          "meaning": "Rozmiar symulowanego pomieszczenia.",
+          "increase": "Większa, odleglejsza przestrzeń.",
+          "decrease": "Mniejsze, bliższe pomieszczenie.",
+          "example": "90% dla jaskini.",
+          "caution": "Nie działa, gdy Przestrzeń jest wyłączona."
+        },
+        "spaceDecayMs": {
+          "label": "Długość echa",
+          "meaning": "Jak długo wybrzmiewa echo.",
+          "increase": "Dłuższe echo.",
+          "decrease": "Krótsze echo.",
+          "example": "2500 ms dla jaskini.",
+          "caution": "Długie echa narastają przy ciągłej mowie."
+        },
+        "spaceLevelPercent": {
+          "label": "Poziom echa",
+          "meaning": "Jak głośne jest echo.",
+          "increase": "Więcej echa.",
+          "decrease": "Mniej echa.",
+          "example": "50% dla jaskini.",
+          "caution": "Nie działa, gdy Przestrzeń jest wyłączona."
+        },
+        "mixPercent": {
+          "label": "Miks",
+          "meaning": "Mieszanie zmienionego i normalnego głosu.",
+          "increase": "Przy 100% tylko zmieniony głos.",
+          "decrease": "Więcej normalnego głosu; 0% oznacza brak zmian.",
+          "example": "Użyj 0%, aby porównać bez skoku czasu od pominięcia.",
+          "caution": "Mieszanie przesuniętego głosu z oryginałem brzmi jak dwa głosy."
+        },
+        "outputDb": {
+          "label": "Wyjście",
+          "meaning": "Poziom po efektach.",
+          "increase": "Głośniej.",
+          "decrease": "Ciszej.",
+          "example": "Presety ustawiają to tak, aby każdy głos pasował do normalnego poziomu.",
+          "caution": "Limiter bezpieczeństwa utrzymuje szczyty poniżej −1 dBFS."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Brzmij jak strojony wokal",
+          "steps": [
+            "Wybierz Korektę wysokości (twardą).",
+            "Ustaw tonację i skalę do piosenki lub zostaw chromatyczną.",
+            "Śpiewaj powoli; zwiększ szybkość strojenia dla bardziej naturalnego brzmienia."
+          ]
+        },
+        {
+          "title": "Stwórz robota",
+          "steps": [
+            "Wybierz Robot.",
+            "Obniż częstotliwość pierścieniową dla głębszego brzęczenia.",
+            "Zmniejsz liczbę bitów dla bardziej szorstkiej, starszej maszyny."
+          ]
+        },
+        {
+          "title": "Użyj w Discordzie",
+          "steps": [
+            "Umieść zabawowy zmieniacz głosu między łańcuchem mikrofonu a kablem, którego Discord używa jako mikrofonu.",
+            "W Discordzie wyłącz redukcję szumu lub ustaw Standard dla tego wejścia.",
+            "Zapytaj znajomego, czy poziom pasuje do Twojego normalnego głosu; dostosuj wyjście."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Redukcja szumu Discorda może usunąć szept i brzęczenie robota; wyłącz ją dla wejścia kabla.",
+        "Odsłuchiwanie własnego zmienionego głosu podczas mówienia rozprasza, bo dociera z opóźnieniem.",
+        "Pomiń omija opóźnienie 21 ms, więc dźwięk przeskakuje w czasie; lepiej porównuj z miksem na 0%."
+      ]
+    }
+  }
+}

@@ -1,0 +1,755 @@
+{
+  "tools": {
+    "physicalInput": {
+      "title": "Giriş aygıtı",
+      "purpose": "Bir mikrofonu, ses arabirimini veya sanal kayıt uç noktasını yolunuza ekleyin.",
+      "concept": "Giriş, örneklerin grafiğe girdiği yerdir. Giden bağlantısı birden çok kolu besleyebilir.",
+      "signalBehavior": "Normal yakalama stereoyu korur; mono işleme iki kulakta aynı sinyali oluşturur. Surround işleme, uygun bir 5.1/7.1 kaynaktan stereo üretir.",
+      "properties": {
+        "endpointId": {
+          "label": "Ses aygıtı",
+          "meaning": "Bu düğümü tek bir belirli Windows ses uç noktasına bağlar. Kanal düzeni kolay adından önce görünür. Benzer adlar farklı aygıtları anlatabilir.",
+          "example": "Tam mikrofonu veya yakalama uç noktasını seçin, sonra konuşurken ölçerini doğrulayın.",
+          "caution": "Yeni bir düğümde aygıt seçili değildir. Bilerek seçin ve Kaydet’e tıklayın; aygıtı değiştirmeden önce oynatmayı durdurun."
+        },
+        "channelMode": {
+          "label": "Kanallar",
+          "meaning": "Stereo sol ve sağı ayrı tutar. Mono, 0.5L + 0.5R ortalamasını iki kanala da verir. Sol veya sağ, yalnızca o arabirim kanalını iki kulakta kullanır.",
+          "example": "Mikrofonunuz arabirimin 1. girişindeyse ve yalnızca solda duyuyorsanız Mono: yalnızca sol kanal’ı seçin.",
+          "caution": "Uzamsal ses surround işlerken yok sayılır. Yanlış tek kanalı seçmek sesinizi kaldırabilir."
+        },
+        "spatialMode": {
+          "label": "Uzamsal ses",
+          "meaning": "Kapalı normal yakalar. Kulaklık, her 5.1/7.1 hoparlörü ölçülmüş bir stereo kafa yanıtına işler. Hoparlörler, ortadaki dinleyicinin önünde yaklaşık ±30° konumdaki iki hoparlör için çapraz karışma iptali ekler.",
+          "example": "7.1 oyun karışımı için Surround’dan kulaklığa seçeneğini seçin ve stereo çıkışı kulaklığınıza bağlayın.",
+          "caution": "Seçilen gerçek uç noktanın, desteklenen bir surround maskesiyle 8–192 kHz’de 6 veya 8 float32 kanal sunması gerekir. Stereo uç nokta reddedilir. Değişiklikleri uygulamak için Durdur, sonra Oynat’a tıklayın."
+        },
+        "spatialRoomPercent": {
+          "label": "Oda",
+          "meaning": "Sanal hoparlörlerin çevresine küçük, benzetilmiş bir oda ekler. Sıfır oda efektini kapatır; yüksek değerler daha uzak duyulur.",
+          "increase": "Daha fazla benzetilmiş oda karakteri ve algılanan mesafe ekler.",
+          "decrease": "Doğrudan sanal hoparlör yanıtını öne çıkarır.",
+          "example": "Doğrudan konumlandırma ile biraz oda arasındaki farkı duymak için aynı oyun sahnesinde %0 ile %20’yi karşılaştırın.",
+          "caution": "Yalnızca surround modunda görünür. Değişiklikler Durdur ve Oynat sonrası uygulanır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Ortaya alınmış bir arabirim mikrofonu",
+          "steps": [
+            "Tam arabirim yakalama uç noktasını seçin.",
+            "Mikrofonunuzun takılı olduğu yuvaya uyan Sol veya Sağ’ı seçin.",
+            "Bir Seviye Ölçer’e, sonra istediğiniz hedefe bağlayın. Kaydet ve Oynat’a tıklayın."
+          ]
+        },
+        {
+          "title": "Surround oyundan kulaklığa",
+          "steps": [
+            "Oyunun oynatma uç noktasını Windows’ta 5.1 veya 7.1 olarak yapılandırın.",
+            "Kulaklık modunu, sonra karşılık gelen surround geri döngü seçeneğini seçin.",
+            "Farklı bir kulaklık uç noktasına bağlayın, Kaydet ve Oynat’a tıklayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Output adlı bir Windows kayıt uç noktası, sanal bir kablonun alıcı ucu olabilir; yönü ve kanalları inceleyin.",
+        "Bir geri döngü kaynağını aynı uç noktaya geri yönlendirmeyin.",
+        "Eksik bir mikrofon eksik kalır; AudioRouter sessizce başka birini yerine koymaz."
+      ]
+    },
+    "physicalOutput": {
+      "title": "Çıkış aygıtı",
+      "purpose": "Bir yolu seçilen tek bir Windows oynatma uç noktasından dinleyin.",
+      "concept": "Çıkış, girişine bağlı kolun hedefidir.",
+      "signalBehavior": "Yönlendirilen örnekleri tüketir; koldaki efektler Windows ana ses düzeyini değil, bu yolu değiştirir.",
+      "properties": {
+        "endpointId": {
+          "label": "Ses aygıtı",
+          "meaning": "Bu düğümü tek bir belirli Windows ses uç noktasına bağlar. Kanal düzeni kolay adından önce görünür. Benzer adlar farklı aygıtları anlatabilir.",
+          "example": "Yakalama için USB mikrofonunuzu, çıkış için kablolu kulaklığınızı seçin.",
+          "caution": "Yeni bir düğümde aygıt seçili değildir. Bilerek seçin ve Kaydet’e tıklayın; aygıtı değiştirmeden önce oynatmayı durdurun."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Kulaklıkla dinleyin",
+          "steps": [
+            "Tam kulaklık oynatma uç noktanızı seçin.",
+            "Son aracı veya Mikseri bu çıkışa bağlayın.",
+            "Kaydet ve Oynat’a tıklayın; giriş ölçerini doğrulayın."
+          ]
+        },
+        {
+          "title": "Ayrı ayrı dinleyin ve kaydedin",
+          "steps": [
+            "Aynı işlenmiş aracı bir Çıkış aygıtına ve bir Kaydediciye dallandırın.",
+            "Dinlemek için Oynat’a tıklayın; Kaydediciyi yalnızca hazır olunca başlatın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Bir çıkış seçmek onu bağlamaz: bir kablo ekleyin.",
+        "Aynı dinleme uç noktasını yukarıda yakalamak geri besleme yaratabilir.",
+        "Bluetooth gecikmesi ve profil değişiklikleri aygıta bağlıdır."
+      ]
+    },
+    "applicationCapture": {
+      "title": "Uygulama Yakalama",
+      "purpose": "Seçilen tek bir uygulama işlem ağacını yakalayın.",
+      "concept": "Seçiciyi açmak için Uygulama kaynağı seçin’e tıklayın, sonra çalışan bir uygulama seçin. AudioRouter yalnızca geçerli PID’yi değil, uygulamanın kimliğini hatırlar. Uygulama kapanınca yakalama bekler; yeni bir PID ile yeniden başladığında AudioRouter eşleşen uygulamayı tekrar bulur. Birden fazla eşleşen örnek çalışıyorsa istediğinizi seçin. Uygulamanın normal oynatması sürer.",
+      "signalBehavior": "Seçili uygulamanın sesini üretir; kapalı bir uygulama sessizlik verir ama düğümü korunur.",
+      "properties": {
+        "application": {
+          "label": "Yakalanacak uygulama",
+          "meaning": "Çalışan bir uygulama seçin. Seçim, çalıştırılabilir dosya/yol kimliğini ve işlem oluşturma bilgisini saklar; PID etiketi yalnızca şu anki örnekleri ayırt etmeye yarar.",
+          "example": "Şu anda ses kullananlar’dan müzik çalarınızı seçin, sonra bir Miksere bağlayın.",
+          "caution": "Uygulamayı değiştirmeden önce durdurun. Yeni başlamışsa uygulamaları yenileyin. Tarayıcı sekmeleri ayrı yakalama kaynakları değildir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Oyun ile konuşmayı ayırın",
+          "steps": [
+            "Oyun için bir Uygulama Yakalama, mikrofonunuz için bir Giriş aygıtı ekleyin.",
+            "Her birini kendi işleme zincirine yönlendirin.",
+            "Yalnızca karışım istediğiniz yerde birleştirin."
+          ]
+        },
+        {
+          "title": "Sessiz bir uygulamanın sorununu giderin",
+          "steps": [
+            "Düğümün uygulama kapalı, belirsiz, desteklenmiyor veya bağlı deyip demediğine bakın.",
+            "Seçilen uygulamada ses başlatın ve listesini yenileyin.",
+            "Bağlı demek duyuluyor demek değildir; gerçek düğüm ölçerini doğrulayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Bir uygulamayı yakalamak, normal hoparlör oynatmasını susturmaz; çift dinleme olabilir.",
+        "Ayırt edilemeyen iki doğrulanmış örnek, bilinçli seçim gerektirir.",
+        "Korumalı veya alışılmadık uygulamaların yakalanacağı garanti değildir."
+      ]
+    },
+    "endpointLoopback": {
+      "title": "Uç nokta geri döngüsü",
+      "purpose": "Seçilen çıkış uç noktasında çalan karışımı yakalayın.",
+      "concept": "Geri döngü, bir uygulama ağacını izleyen işlem yakalamadan farklı olarak bir çıkış aygıtı karışımını izler.",
+      "signalBehavior": "O uç noktaya gönderilen sesleri içerir; yalnızca başka uç noktalara gönderilen sesleri dışarıda bırakır.",
+      "recipes": [
+        {
+          "title": "Bir oynatma karışımını yakalayın",
+          "steps": [
+            "İstenen uygulamaların hangi oynatma uç noktasına ses verdiğini belirleyin.",
+            "O uç nokta için açıkça yapılandırılmış bir geri döngü kaynağı kullanın.",
+            "Kendinizi yeniden yakalamamak için yakalananı farklı bir dinleme uç noktasına gönderin."
+          ]
+        },
+        {
+          "title": "Daha dar bir kaynak seçin",
+          "steps": [
+            "Yalnızca bir uygulamaya ihtiyacınız varsa Uygulama Yakalama kullanın.",
+            "Ortak bir oynatma yolu gerekiyorsa bir kablo girişi veya açıkça yapılandırılmış bir geri döngü kullanın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Mevcut Özellikler panelinde Uç nokta geri döngüsü için ayrı bir uç nokta seçici yoktur; Çıkış aygıtı seçicisinin bu düğümü yapılandırdığını varsaymayın.",
+        "Masaüstü karışımı, bilgisayardaki her çıkış aygıtı demek değildir."
+      ]
+    },
+    "virtualRenderSource": {
+      "title": "Kablo girişi",
+      "purpose": "Kurulu bir AudioRouter kablosundan bir uygulamanın oynatma akışını grafiğe alın.",
+      "concept": "Kablonun hoparlör olarak seçilen bir oynatma tarafı ve mikrofon olarak seçilen bir kayıt tarafı vardır.",
+      "signalBehavior": "Harici bir uygulamanın seçilen kabloya gönderdiği örnekleri alır.",
+      "properties": {
+        "busId": {
+          "label": "Kablo",
+          "meaning": "Oynatma tarafı uygulamanızın sesini alan kurulu kabloyu seçin.",
+          "example": "Kablo A’yı seçin, sonra gösterilen oynatma adını oyunun hoparlörü olarak seçin.",
+          "caution": "Sürücü kurulu ve kullanılabilir olmalıdır; seçici eksik bir kablo oluşturamaz."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Uygulamadan işlemeye",
+          "steps": [
+            "Özellikler’de kurulu bir kablo seçin.",
+            "Kaynak uygulamada gösterilen hoparlör adını seçin.",
+            "Bu kaynağı araçlara ve istediğiniz hedefe bağlayın. Kaydet ve Oynat’a tıklayın."
+          ]
+        },
+        {
+          "title": "İki tarafı kontrol edin",
+          "steps": [
+            "Özellikler’in gösterdiği taraf adını okuyun.",
+            "Oynatmayı uygulamanın hoparlörüyle, yakalamayı uygulamanın mikrofonuyla eşleştirin.",
+            "Başka ayarları değiştirmeden önce sesi ölçerlerle doğrulayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kablo seçici kurulu sürücü yeteneklerini gösterir; bir kurulum işlemi değildir.",
+        "Kaynak ile hedefi aynı kablo üzerinden geri besleme döngüsüne bağlamayın."
+      ]
+    },
+    "virtualCaptureSink": {
+      "title": "Kablo çıkışı",
+      "purpose": "Grafiğin bir kolunu, başka bir uygulamanın kaydetmesi için kurulu bir AudioRouter kablosuna gönderin.",
+      "concept": "Kablonun hoparlör olarak seçilen bir oynatma tarafı ve mikrofon olarak seçilen bir kayıt tarafı vardır.",
+      "signalBehavior": "Bu kolu seçilen kablonun kayıt tarafına gönderir.",
+      "properties": {
+        "busId": {
+          "label": "Kablo",
+          "meaning": "Kayıt tarafının bu kolu sunacağı kurulu kabloyu seçin.",
+          "example": "Kablo B’yi seçin, sonra gösterilen kayıt adını sohbet mikrofonu olarak seçin.",
+          "caution": "Sürücü kurulu ve kullanılabilir olmalıdır; seçici eksik bir kablo oluşturamaz."
+        }
+      },
+      "recipes": [
+        {
+          "title": "İşlenmiş sesten sohbete",
+          "steps": [
+            "Ses zincirinizi bu hedefe bağlayın.",
+            "Kurulu bir kablo seçin. Kaydet ve Oynat’a tıklayın.",
+            "Alıcı uygulamada gösterilen mikrofon adını seçin."
+          ]
+        },
+        {
+          "title": "İki tarafı kontrol edin",
+          "steps": [
+            "Özellikler’in gösterdiği taraf adını okuyun.",
+            "Oynatmayı uygulamanın hoparlörüyle, yakalamayı uygulamanın mikrofonuyla eşleştirin.",
+            "Başka ayarları değiştirmeden önce sesi ölçerlerle doğrulayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kablo seçici kurulu sürücü yeteneklerini gösterir; bir kurulum işlemi değildir.",
+        "Kaynak ile hedefi aynı kablo üzerinden geri besleme döngüsüne bağlamayın."
+      ]
+    },
+    "testSignal": {
+      "title": "Test Sinyali",
+      "purpose": "Bağlantıları, düzeyleri ve hedefleri kontrol etmek için öngörülebilir bir ton üretin.",
+      "concept": "Bilinen bir sinyal, mikrofonun veya uygulamanın o anda ses üretip üretmediği belirsizliğini kaldırır.",
+      "signalBehavior": "Karttaki Tonu çal düğmesi, sınırlı süreli tonu bağlı yoldan başlatır; Tonu durdur yalnızca tonu durdurur, yol çalışmaya devam eder.",
+      "properties": {
+        "frequencyHz": {
+          "label": "Ton frekansı",
+          "meaning": "Tonun perdesini belirler. 440 Hz, orta Do’nun üstündeki müzikal La’dır.",
+          "increase": "Sinüs dalgası daha hızlı salınır ve daha tiz duyulur.",
+          "decrease": "Salınım yavaşlar ve perde pesleşir.",
+          "example": "Sinyali bulmak için 440 Hz kullanın, sonra sabit bir orta referans için 1000 Hz deneyin."
+        },
+        "levelDb": {
+          "label": "Düzey",
+          "meaning": "Dijital ton genliğini belirler. Daha negatif olan daha kısıktır; 0 dBFS dijital tavandır.",
+          "increase": "Ton genliğini dijital tavana doğru yükseltir.",
+          "decrease": "Ton genliğini azaltır.",
+          "example": "−18 dBFS ve rahat bir kulaklık ses düzeyiyle başlayın.",
+          "caution": "Doğrudan 0 dBFS’ye atlamaktan kaçının."
+        },
+        "durationMs": {
+          "label": "Süre",
+          "meaning": "Tonu çal’a her basışta tonun ne kadar süre üretileceğini belirler.",
+          "increase": "Her Tonu çal sonrasında ton daha uzun sürer.",
+          "decrease": "Daha kısa bir patlama üretir.",
+          "example": "1000 ms bir saniyelik kontrol verir; 5000 ms ölçerleri incelemek için zaman tanır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Kopuk bir bağlantıyı bulun",
+          "steps": [
+            "Test Sinyali → Seviye Ölçer → Çıkış aygıtı bağlantısını kurun.",
+            "Çıkışı seçin ve Kaydet’e tıklayın.",
+            "Düğümün Oynat düğmesine basın ve yol boyunca ölçerleri izleyin."
+          ]
+        },
+        {
+          "title": "Ton ile oturum oynatmasını ayırın",
+          "steps": [
+            "Tonu kartındaki Tonu çal ile başlatın.",
+            "Yol çalışmaya devam ederken Tonu durdur ile durdurun.",
+            "Tüm yolu durdurmak için üst çubuktaki Durdur’u kullanın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Yalnızca bir kablo, yapılandırılmış bağlantı demektir; sinyal için güncel ölçerleri doğrulayın.",
+        "Düğüm oynatması ile başlıktaki oturum oynatmasının kapsamları farklıdır."
+      ]
+    },
+    "audioFile": {
+      "title": "Ses dosyası",
+      "purpose": "Sınırlı bir WAV veya MP3 dosyasını aynı işleme yolundan yeniden oynatın.",
+      "concept": "İçe aktarılan medya bir grafik kaynağıdır; ayarları tekrarlanabilir malzemeyle karşılaştırmak için kullanışlıdır.",
+      "signalBehavior": "Oynat, Duraklat ve Durdur, hazırlanan yerel yoldaki bu kaynağı yönetir. Döngü, sonraki işlemeyi değiştirmek yerine örneği yeniden başlatır.",
+      "properties": {
+        "mediaId": {
+          "label": "WAV veya MP3 seç",
+          "meaning": "Bir WAV veya MP3 içe aktarın; arka uç bir medya başvurusu saklar ve dosya adını gösterir. En fazla 64 MiB ve 120 saniye.",
+          "example": "Kısa bir konuşma cümlesi içe aktarın ve aynı performansla kompresör ayarlarını karşılaştırın.",
+          "caution": "Oynatmadan önce seçilen kaynağı kaydedin. Dosya adı gösterimi üst veridir, bir yol metin alanı değildir."
+        },
+        "loop": {
+          "label": "Döngü",
+          "meaning": "İçe aktarılan ses sona gelince baştan tekrarlar.",
+          "example": "EQ’yu ayarlarken tekrarlanabilir 10 saniyelik bir ses örneği için Döngüyü açın."
+        },
+        "temporaryRecorder": {
+          "label": "Zaten bağlı bir Kaydedici düğümü",
+          "meaning": "Mevcut bir kaynağı zaten alan, etkin bir Kaydedici seçin. Geçici çekim kaydet bu yolu kullanır; mikrofon açmaz veya seçmez.",
+          "example": "Mikrofonunuzu bir Kaydediciye yönlendirin, oturumu başlatın, bir cümle kaydedin, sonra Durdurup çekimi kullanın.",
+          "caution": "Çekimler 120 saniyede kendiliğinden durur; içe aktarılan geçici örneklerin süresi 24 saat sonra dolar."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Tekrarlanabilir bir cümleyle ayarlayın",
+          "steps": [
+            "Kısa bir konuşma WAV veya MP3’ü içe aktarın.",
+            "Efekt zincirinden geçirip çıkışınıza bağlayın.",
+            "Kaydedin, Döngüyü açın ve Oynat’a tıklayın."
+          ]
+        },
+        {
+          "title": "Geçici bir ses referansı oluşturun",
+          "steps": [
+            "Mevcut bir mikrofon veya uygulama kaynağını etkin bir Kaydediciye bağlayın.",
+            "Oturumu başlatın, Ses dosyası Özellikleri’nde o Kaydediciyi seçin ve çekimi kaydedin.",
+            "Durdurup çekimi kullanın, sonra ses dosyası kaynağını kaydedin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "İçe aktarılan dosya henüz bir çıkışa bağlı değil.",
+        "Duraklat/Sürdür Özellikler’dedir; küçük düğüm Oynat/Durdur sunar.",
+        "Geçici bir çekim, mikrofon seçemez veya açamaz."
+      ]
+    },
+    "soundboard": {
+      "title": "Ses paneli",
+      "purpose": "Kısa sesleri istendiğinde çalın: ekranda, bir Stream Deck’ten veya yerel API üzerinden bastığınız dokuz düğme.",
+      "concept": "Ses paneli girişi olmayan bir kaynaktır. Her düğme, yerleşik kitaplıktan veya kendi dosyalarınızdan tek bir ses tutar ve bağladığınız yere karışır.",
+      "signalBehavior": "Bir düğmeye basmak sesini bir sonraki ses bloğunda başlatır. Tekrar basmak, tıkırtı olmaması için kısa bir geçişle yeniden başlatır. Üst üste binen sesler karıştırılır ve kırpılması engellenir. Bir düğme bir kez çalabilir, döngüye girebilir, aç/kapat yapabilir veya yalnızca basılı tutulurken çalabilir.",
+      "properties": {
+        "slotMediaId": {
+          "label": "Ses",
+          "meaning": "Yerleşik bir ses seçin veya kendi WAV ya da MP3’ünüzü içe aktarın. Yerleşik bir ses kitaplığa başvuru olarak saklanır, böylece kayıtlı oturumlar küçük kalır.",
+          "example": "İlk düğmeye Tantanalar kategorisinden kısa bir ta-da ekleyin.",
+          "caution": "Kendi dosyalarınız en fazla 120 saniye olabilir; bir panel toplamda yaklaşık 256 MB çözülmüş ses tutar."
+        },
+        "slotCaption": {
+          "label": "Başlık",
+          "meaning": "Düğmede gösterilen ad. Boşsa sesin dosya adı kullanılır.",
+          "example": "Üçüncü düğmeye Applause crowd 02 yerine Alkış adını verin."
+        },
+        "slotGainDb": {
+          "label": "Düzey",
+          "meaning": "Bu tek sesi karışmadan önce -24 dB ile +6 dB arasında kısar veya yükseltir. Kaydırıcıyı sürükleyin ya da yanına tam bir değer yazın. Sıfırlama düğmesi veya kaydırıcıya çift tıklama 0 dB’yi geri getirir.",
+          "increase": "Ses daha yüksek çalar.",
+          "decrease": "Ses daha kısık çalar.",
+          "example": "Konuşmanızı bastırmaması için yüksek bir havalı kornayı 6 dB kısın.",
+          "caution": "Üst üste binen seslerin toplamı sınırlanır, ama çok yüksek tek bir ses dinleyicileriniz için yine de fazla yüksek olabilir."
+        },
+        "slotMode": {
+          "label": "Basıldığında",
+          "meaning": "Bir kez çal (ikinci basış yeniden başlatır), Döngü, Aç/kapat veya Basılıyken çal. Basılıyken çal için fare düğmesini, Boşluk’u veya Enter’ı basılı tutun; durdurmak için bırakın. Odağı başka yere taşımak da basılı tutulan sesi bırakır.",
+          "example": "Bir arka plan tezahüratını Aç/kapat yapın, başlatmak için bir kez, durdurmak için bir kez daha basın."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Panele bir ses ekleyin",
+          "steps": [
+            "Kaynak grubundan bir Ses paneli ekleyin ve çıkışınıza veya bir Miksere bağlayın.",
+            "Özelliklerini açın ve Ses ekle’yi seçin.",
+            "Kitaplıkta arayın, dinlemek için Önizle’ye, sonra Kullan’a basın.",
+            "Yolu kaydedin, sonra araçtaki düğmeye basın."
+          ]
+        },
+        {
+          "title": "Stream Deck’ten bir sese basın",
+          "steps": [
+            "AudioRouter API’sini başlatın ve Stream Deck eklentisini kurun.",
+            "Ses işlemini bir tuşa sürükleyin, Ses panelini ve ses numarasını seçin.",
+            "Tuşa basın; oturum durmuşsa AudioRouter önce onu başlatır."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Ses paneli bir çıkışa bağlı değil, bu yüzden düğmeye basmak sessiz kalır.",
+        "Basılıyken çal olarak ayarlı bir ses, tuş bırakılır bırakılmaz durur.",
+        "Seçicideki önizlemeler yalnızca bu bilgisayarda çalar; yolunuza asla gitmez."
+      ]
+    },
+    "recorder": {
+      "title": "Kaydedici",
+      "purpose": "Bir yol koluna ulaşan sinyali dosyaya kaydedin.",
+      "concept": "Kayıt ayrı bir hedeftir; dinleme ve diğer kollar bağımsız devam edebilir.",
+      "signalBehavior": "Kayda başla, çalışan ve etkin bir yoldan bir çekim başlatır. Durdur dosyayı boşaltıp kaydeder; oynatmayı durdurmak etkin kayıtları sonlandırır.",
+      "properties": {
+        "format": {
+          "label": "Dosya biçimi",
+          "meaning": "WAV 16/24 bit, WAV 32 bit float, FLAC 16/24 bit veya MP3 seçin. Varsayılan WAV PCM24’tür; MP3 sabit 192 kbps profilini kullanır.",
+          "example": "Düzenleme ana kopyası için WAV 24 bit, kayıpsız sıkıştırma için FLAC 24 bit kullanın.",
+          "caution": "Bu sürümde MP3 bölme desteklenmez. Gizli limiter veya normalleştirme uygulanmaz."
+        },
+        "autoRecord": {
+          "label": "Oynat başladığında otomatik kaydet",
+          "meaning": "Bunu açıkça etkinleştirdikten sonra, her oturum Oynat işleminde yeni bir kayıt başlatır. Durdur onu kaydeder.",
+          "example": "Her zaman kaydetmek istediğiniz özel bir röportaj oturumu için açın.",
+          "caution": "Bir oturumu açmak veya içe aktarmak kendiliğinden kayıt başlatmaz."
+        },
+        "splitMinutes": {
+          "label": "Yeni dosya her",
+          "meaning": "Bu süreden sonra başka bir dosya başlatır; sıfır, işletim biçimi sınırlarına bağlı olarak çekim başına tek dosya tutar.",
+          "increase": "Sonraki dosyadan önce daha uzun kayıt parçaları oluşturur.",
+          "decrease": "Daha kısa parçalar oluşturur; sıfır, biçim sınırlarına bağlı olarak çekim başına tek dosya seçer.",
+          "example": "Uzun bir oturumda daha küçük parçalar için 30 dakika seçin.",
+          "caution": "Bölmeyi destekleyen bir biçim kullanın; MP3 bölmeyi desteklemez."
+        },
+        "recordingRoot": {
+          "label": "Kayıt klasörü",
+          "meaning": "İlk kaydınızdan önce klasörü seçip onaylayın. Bu, düğüme özel bir ses parametresi değil, paylaşılan kayıt yapılandırmasıdır.",
+          "example": "Önerilen Müzik/AudioRouter Recordings klasörünü veya onaylı başka bir yerel konumu kullanın.",
+          "caution": "Öneri sessizce uygulanmaz; Bu klasörü kullan’ı kullanın."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Ham ve işlenmiş sesi kaydedin",
+          "steps": [
+            "Mikrofonu bir Kaydediciye dallandırın.",
+            "İşlenmiş ses zincirini başka bir Kaydediciye dallandırın.",
+            "Klasörü seçin, Kaydet ve Oynat’a tıklayın, sonra istediğiniz her kolda Kayda başla’ya basın."
+          ]
+        },
+        {
+          "title": "Kulaklıksız kaydedin",
+          "steps": [
+            "Kaynağınızı istediğiniz araçlardan geçirip Kaydediciye bağlayın.",
+            "Klasörü seçip onaylayın.",
+            "Kaydet, Oynat, sonra Kayda başla; Durdur çekimi kaydeder."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kaydediciye giden bir kablo yoksa istenen hiçbir kaynak ona ulaşmaz.",
+        "Otomatik kayıt bilerek açılmadıysa yalnızca Oynat kayıt yapmaz.",
+        "Kitaplık girişini kaldırmak ile dosyasını geri dönüşüme göndermek ayrı işlemlerdir."
+      ]
+    },
+    "networkSend": {
+      "title": "Ağ Gönderimi",
+      "purpose": "Bir kolu UDP üzerinden başka bir AudioRouter bilgisayarına gönderin.",
+      "concept": "Ağ Gönderimi, B bilgisayarındaki (başka bir bilgisayar) ikinci bir AudioRouter oturumunda Ağ Alımı’nı bekler. İki düğüm de diğer bilgisayarın adresini girer ve aynı UDP bağlantı noktası ile eşleştirme anahtarını kullanır. Eşleştirmeden sonra ses paketleri IP ağı üzerinden B bilgisayarının yoluna geçer.",
+      "signalBehavior": "Grafik sesini tüketir ve yalnızca yapılandırılmış adrese gönderir.",
+      "properties": {
+        "host": {
+          "label": "Alıcı bilgisayarın IP adresi",
+          "meaning": "Hedef bilgisayarın IPv4 veya IPv6 adresini yazın. Ana bilgisayar adları çözümlenmez.",
+          "example": "İkinci bilgisayar 192.168.1.42 ise o adresi Ağ Gönderimi’ne girin.",
+          "caution": "Diğer bilgisayarda gösterilen gerçek ağ adresini kullanın; kaynak ile hedefi karıştırmayın."
+        },
+        "port": {
+          "label": "UDP bağlantı noktası",
+          "meaning": "Alıcı UDP dinleyicisini belirtir. İki düğümde aynı bağlantı noktasını ayarlayın.",
+          "example": "Tek akış için iki bilgisayarda da 47800’ü koruyun.",
+          "caution": "Bir güvenlik duvarı veya başka bir dinleyici teslimatı engelleyebilir."
+        },
+        "pairingKey": {
+          "label": "Eşleştirme anahtarı",
+          "meaning": "Paketlerin kimliğini doğrulamak için iki düğümde aynı üretilmiş anahtarı kullanın. Boş bırakılırsa eşleştirme yapılmaz; yalnızca yazdırılabilir ASCII, baş ve sonda boşluk olmadan.",
+          "example": "Oluştur’u kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
+          "caution": "Eşleştirme sesi şifrelemez. Güvendiğiniz bir yerel ağ kullanın. Örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
+        }
+      },
+      "recipes": [
+        {
+          "title": "İki bilgisayarı bağlayın",
+          "steps": [
+            "Birinci bilgisayarda bir kaynağı veya karışımı Ağ Gönderimi’ne bağlayın.",
+            "İkinci bilgisayarın adresini girin; o bilgisayarda birinci bilgisayarın adresiyle Ağ Alımı ekleyin.",
+            "Bağlantı noktasını ve üretilen eşleştirme anahtarını eşleştirin. Alımı bir çıkışa bağlayın, iki yolu da Kaydedip Oynatın."
+          ]
+        },
+        {
+          "title": "Ses bekleme durumunu çözün",
+          "steps": [
+            "Kaynak ve hedef adreslerinin doğru alanlarda olduğunu kontrol edin.",
+            "Bağlantı noktasının ve eşleştirmenin, anahtarlardan birinin boş olup olmadığı dahil, eşleştiğini kontrol edin.",
+            "Düğüm sayaçlarını ve güvenlik duvarı erişimini inceleyin; yalnızca çalışan bir gönderici, alımı kanıtlamaz."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Eşleşen bir eşleştirme anahtarı sesi şifreler ve kimliğini doğrular, alıcı yeniden başlatıldıktan sonra tekrar oynatmayı engeller. AudioRouter’ı iki bilgisayarda birlikte güncelleyin.",
+        "Ana bilgisayar adları desteklenmez; IP adreslerini doğrudan girin.",
+        "Alıcı tamponu, gecikmeyi dayanıklılıkla takas eder."
+      ]
+    },
+    "networkReceive": {
+      "title": "Ağ Alımı",
+      "purpose": "Seçilen tek bir AudioRouter bilgisayarından ses alın.",
+      "concept": "B bilgisayarındaki Ağ Alımı, A bilgisayarındaki ikinci bir AudioRouter oturumunda Ağ Gönderimi’ni bekler. Yalnızca yapılandırılmış gönderici adresini, UDP bağlantı noktasını ve eşleşen eşleştirme anahtarını kabul eder, sonra paketleri sınırlı bir alım tamponundan çalar. Daha büyük tampon biraz gecikme ve paket zamanlamasındaki dalgalanmaya tolerans ekler; eksik paketler sessizliğe dönüşür.",
+      "signalBehavior": "Yapılandırılmış gönderici adresini kabul eder ve sınırlı bir titreme tamponundan çalar; eksik paketler sessizliğe dönüşür.",
+      "properties": {
+        "sender": {
+          "label": "Gönderen bilgisayarın IP adresi",
+          "meaning": "Kaynak bilgisayarın IPv4 veya IPv6 adresini yazın. Diğer adreslerden gelen ses yok sayılır.",
+          "example": "Birinci bilgisayar 192.168.1.21 ise o adresi Ağ Alımı’na girin.",
+          "caution": "Diğer bilgisayarda gösterilen gerçek ağ adresini kullanın; kaynak ile hedefi karıştırmayın."
+        },
+        "port": {
+          "label": "UDP bağlantı noktası",
+          "meaning": "Alıcı UDP dinleyicisini belirtir. İki düğümde aynı bağlantı noktasını ayarlayın.",
+          "example": "Tek akış için iki bilgisayarda da 47800’ü koruyun.",
+          "caution": "Bir güvenlik duvarı veya başka bir dinleyici teslimatı engelleyebilir."
+        },
+        "bufferMs": {
+          "label": "Alım tamponu",
+          "meaning": "Paket zamanlamasındaki dalgalanmayı karşılamak için az miktarda sesi hazır tutar. Daha çok tampon gecikme ekler; daha azı boşluklardan önce daha az pay bırakır.",
+          "increase": "Daha fazla gelen sesi hazır tutar; gecikme ve titreme payı ekler.",
+          "decrease": "Tamponlama gecikmesini azaltır ama paket zamanlamasındaki dalgalanmaya daha az tolerans bırakır.",
+          "example": "40 ms ile başlayın. Yoğun bir yerel ağda boşluk oluşuyorsa 80 ms’ye çıkarın.",
+          "caution": "Bu, mikrofon yakalama gecikmesini değil, ağ tamponlamasını değiştirir."
+        },
+        "pairingKey": {
+          "label": "Eşleştirme anahtarı",
+          "meaning": "Paketlerin kimliğini doğrulamak için iki düğümde aynı üretilmiş anahtarı kullanın. Boş bırakılırsa eşleştirme yapılmaz; yalnızca yazdırılabilir ASCII, baş ve sonda boşluk olmadan.",
+          "example": "Oluştur’u kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
+          "caution": "Eşleştirme sesi şifrelemez. Güvendiğiniz bir yerel ağ kullanın. Örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
+        }
+      },
+      "recipes": [
+        {
+          "title": "İki bilgisayarı bağlayın",
+          "steps": [
+            "Birinci bilgisayarda bir kaynağı veya karışımı Ağ Gönderimi’ne bağlayın.",
+            "İkinci bilgisayarın adresini girin; o bilgisayarda birinci bilgisayarın adresiyle Ağ Alımı ekleyin.",
+            "Bağlantı noktasını ve üretilen eşleştirme anahtarını eşleştirin. Alımı bir çıkışa bağlayın, iki yolu da Kaydedip Oynatın."
+          ]
+        },
+        {
+          "title": "Ses bekleme durumunu çözün",
+          "steps": [
+            "Kaynak ve hedef adreslerinin doğru alanlarda olduğunu kontrol edin.",
+            "Bağlantı noktasının ve eşleştirmenin, anahtarlardan birinin boş olup olmadığı dahil, eşleştiğini kontrol edin.",
+            "Düğüm sayaçlarını ve güvenlik duvarı erişimini inceleyin; yalnızca çalışan bir gönderici, alımı kanıtlamaz."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Eşleşen bir eşleştirme anahtarı sesi şifreler ve kimliğini doğrular, alıcı yeniden başlatıldıktan sonra tekrar oynatmayı engeller. AudioRouter’ı iki bilgisayarda birlikte güncelleyin.",
+        "Ana bilgisayar adları desteklenmez; IP adreslerini doğrudan girin.",
+        "Alıcı tamponu, gecikmeyi dayanıklılıkla takas eder."
+      ]
+    },
+    "plugin": {
+      "title": "VST Eklentisi",
+      "purpose": "Uyumlu, kurulu bir x64 VST efektini yalıtılmış bir işçide kullanın.",
+      "concept": "Her eklenti kendi otomasyona açık kontrollerini tanımlar; tarama üst veriyi keşfeder, eklentiyi ekleyip hazırlamak ise ayrı bir işlemdir. VST3 için Programları yükle, varsa eklentinin bildirdiği birim hiyerarşisini ve program adlarını da gösterir.",
+      "signalBehavior": "Efekt, kolu yalıtılmış işçisi üzerinden işler. Korumalı seste başarısız olan bir işlemci, bilinçli kurtarmaya kadar sessizlik üretir.",
+      "properties": {
+        "path": {
+          "label": "Taranan eklenti",
+          "meaning": "Açıkça seçtiğiniz tam bir klasör yolunu tarayın, desteklenen bir sonucu inceleyin, sonra Taslağa ekle’yi seçin. Seçilen tam ikili kimliği korunur.",
+          "example": "Kurulu x64 VST3 klasörünüzü tarayın ve istediğiniz efekti ekleyin.",
+          "caution": "Uyumluluk etiketleri her eklentinin çalışacağını garanti etmez. x64 VST2 hâlâ nitelendirme koşuluna bağlıdır."
+        },
+        "passThroughAllowed": {
+          "label": "Değişmemiş sese izin ver",
+          "meaning": "Bu eklentinin veya paylaşılan VST2 zincirinin, lisans koruması susturmadan, korumalı sesi değiştirmeden bırakmasına bilerek izin verin.",
+          "example": "Sesinizi değiştirmesi gereken bir efektte bunu kapalı bırakın. Yalnızca ölçer, analizör veya bilerek atlatılan bir eklenti için bilinçli olarak açın.",
+          "caution": "Bunu açmak, eklenti veya paylaşılan zincir için konuşma korumasını zayıflatır. Canlı bir değişiklik eklentiyi yeniden yükler ve kısa bir boşluğa yol açabilir."
+        },
+        "recovery": {
+          "label": "Eklenti kurtarma",
+          "meaning": "Yolu durdurun ve güncellenen eklentinin klasörünü yeniden tarayın. Taranan sürümü kullan, durumunuzu ve bağlantılarınızı koruyarak yeni parmak izini hazırlar. Uygulamak için yolu kaydedin. Varsayılanlarla başla, kayıtlı durumu ve kaydırıcı değerlerini bilerek yok sayar; eski durum dosyaları saklanır.",
+          "example": "Satıcı güncellemesi eklenti dosyasını değiştirirse, düğümü silip bağlantılarını yeniden kurmak yerine taranan sürümü kullanın.",
+          "caution": "Daha yeni bir eklenti önceki durumunu reddedebilir. Varsayılanlarla başla açık bir yedek seçenektir, asla otomatik bir kuru mikrofon atlatması değildir."
+        },
+        "sidechain": {
+          "label": "Yan zincir girişi",
+          "meaning": "Anahtar kaynağını tuvaldeki adlandırılmış yan zincir girişine bağlayın. AudioRouter onu ana girişten ayrı gönderir. Nasıl kullanılacağına efekt karar verir. Bağlantı noktasını kaldırmadan önce anahtarın bağlantısını kesin.",
+          "example": "Kısma efekti için bir ses kaynağını eklentinin ana girişine, bir müzik kaynağını Yan zincir girişine bağlayın.",
+          "caution": "Efekt bir VST3 yardımcı yolu bildirmeli veya VST2 anahtar pinlerini açıkça etiketlemelidir. VST2 kabuk efektleri bu yolu kullanamaz. Dolu bir anahtarı değiştirmek önce sorar ve asla Mikser eklemez."
+        },
+        "pluginParameter:<parameterId>": {
+          "label": "Eklentinin sağladığı parametre adı",
+          "meaning": "Taranan eklenti her adı, en düşük, en yüksek ve varsayılan değeri sağlar. Denetçi bir kaydırıcı ve 0.001 adımlı hassas bir değer sunar.",
+          "example": "Eklentinin tanımladığı eşik kontrolünü, tam o eklenti için döndürülen aralıkla ayarlayın.",
+          "caution": "Evrensel parametre aralıkları veya fiziksel birimler varsayılamaz. Bazı eklentiler otomasyona açık hiçbir parametre sunmaz."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Bir efekti güvenle ekleyin",
+          "steps": [
+            "Açıkça belirtilen kurulu eklenti klasörünü tarayın.",
+            "Desteklenen bir sonucu inceleyin ve Taslağa ekle’yi seçin.",
+            "İstenen kola bağlayın, Kaydedin, sonra çalışma telemetrisini ve çıkış ölçerini kontrol edin."
+          ]
+        },
+        {
+          "title": "Kuru yolla karşılaştırın",
+          "steps": [
+            "Bilinçli bir kuru karşılaştırma için Atlatmayı kullanın.",
+            "Sonucu değerlendirmeden önce algılanan ses yüksekliğini eşitleyin.",
+            "Eklenti hata verirse hatayı inceleyin ve bilinçli olarak kurtarın."
+          ]
+        },
+        {
+          "title": "VST3 program yapısını okuyun",
+          "steps": [
+            "Yol oynarken eklentinin Özellikler’ini açın ve Programları yükle’yi seçin.",
+            "Eklentinin bildirdiği birim hiyerarşisini ve program adlarını gözden geçirin.",
+            "Bir VST3 programını eklentinin kendi penceresinden seçin; AudioRouter VST3 üst verisini yalnızca bilgi için listeler."
+          ]
+        },
+        {
+          "title": "VST3 yan zinciri kurun",
+          "steps": [
+            "Yardımcı girişini bildiren bir VST3 efekti veya anahtar pinleri açıkça etiketlenmiş, kabuk olmayan bir VST2 efekti ekleyin, sonra yolu kaydedin.",
+            "Özellikler’de Yan zincir girişi ekle’yi seçin ve yolu yeniden kaydedin.",
+            "Program sesini eklentinin ana girişine, sonra anahtar kaynağını tuvaldeki Yan zincir girişi etiketli tutamağa bağlayın.",
+            "Anahtar, eklentiyi yardımcı yolundan kontrol eder; ana sinyale eklenmez. Zaten bir anahtar bağlıysa değiştirmek için Yan zincir kaynağını değiştir’i onaylayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Taramanın tamamlanması, eklenti kodunun yüklendiği veya ses işlediği anlamına gelmez.",
+        "Çalışan bir oturum, sessizce başarısız olan bir eklenti yolu içerebilir.",
+        "Parametre kimlikleri veya ölçekleri ortakmış gibi başka bir eklentinin değerlerini kullanmayın.",
+        "Eklentiye özgü VST3 bağlam menüsü komutları AudioRouter’da yoktur; eklentinin kendi penceresini kullanın.",
+        "Dolu bir ana girişe ikinci bağlantı bir Mikser/toplama seçimidir. Kısma için eklentinin adlandırılmış Yan zincir girişini ekleyin ve anahtarı o tutamağa bağlayın."
+      ]
+    },
+    "instrument": {
+      "title": "Enstrüman",
+      "purpose": "Kurulu bir VST enstrümanını (synth veya sampler) yolunuzda ses kaynağı olarak çalın.",
+      "concept": "Enstrüman, gelen sesi değiştirmek yerine notalardan ses üretir. Çıkışı vardır, girişi yoktur. Notalar ekran klavyesinden, bağlı bir MIDI klavyesinden veya bir betik ya da asistandan gelir.",
+      "signalBehavior": "Enstrüman kendi yalıtılmış işçisinde çalışır ve nota alana kadar sessizdir. Yolu durdurmak veya işçinin yeniden başlaması, basılı tüm notaları bırakır.",
+      "properties": {
+        "path": {
+          "label": "Taranan enstrüman",
+          "meaning": "Bir eklenti klasörünü tarayın, sonra enstrümanı Enstrümanlar (VST2/VST3) altından seçip ekleyin. Seçtiğiniz tam dosya hatırlanır.",
+          "example": "VST3 klasörünüzü tarayın ve zaten sahip olduğunuz bir synth ekleyin.",
+          "caution": "Bazı enstrümanlar ancak efekt olarak ilk kullanma denemesi reddedildikten sonra tanınır; sonra Enstrümanlar listesine geçerler."
+        },
+        "midiInput": {
+          "label": "Notalar şuradan gelir",
+          "meaning": "Nota kaynağını seçer: yalnızca ekran klavyesi, bağlı tüm MIDI aygıtları veya adı verilen tek bir MIDI aygıtı. Ekran klavyesi ve API her zaman çalışır.",
+          "example": "İkinci bir kontrolcü de bu enstrümanı çalmasın diye MIDI klavyenizi adıyla seçin.",
+          "caution": "Fişi çekilmiş kayıtlı bir aygıt seçili kalır ve bağlı değil olarak gösterilir; geri gelene veya siz başka kaynak seçene kadar enstrüman sessizdir."
+        },
+        "keyboard": {
+          "label": "Ekran klavyesi",
+          "meaning": "C4’ten iki oktav. Bir notayı çalmak için tuşa basın, durdurmak için bırakın. Tuşlar yol oynarken çalışır.",
+          "example": "Oynat’a basın, sonra enstrümanın çıkışınıza ulaştığını kontrol etmek için C4’ü basılı tutun.",
+          "caution": "Uzun bırakmalı bir enstrüman, siz bıraktıktan sonra bir süre daha ses verir."
+        },
+        "stopAllNotes": {
+          "label": "Tüm notaları durdur",
+          "meaning": "Bu enstrümanda basılı tüm notaları bir kerede bırakır.",
+          "example": "MIDI aygıtı nota ortasında çıkarıldıktan sonra bir nota çalmaya devam ederse kullanın."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Kulaklığınıza bir synth çalın",
+          "steps": [
+            "Eklenti klasörünüzü tarayın ve synth’i Enstrümanlar listesinden ekleyin.",
+            "Enstrüman → Çıkış aygıtı bağlantısını kurun, çıkışı seçin ve Kaydet’e tıklayın.",
+            "Oynat’a basın, sonra ekran klavyesinde tuşlara basın."
+          ]
+        },
+        {
+          "title": "MIDI klavyesi kullanın",
+          "steps": [
+            "Özellikleri açmadan önce klavyeyi takın.",
+            "Notalar şuradan gelir altında seçin ve Kaydet’e tıklayın.",
+            "Oynat’a basın ve çalın; bir nota takılırsa Tüm notaları durdur’u kullanın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Yol oynayana kadar tuşlar devre dışıdır.",
+        "Enstrümanın girişi yoktur: çıkışını bir mikrofonun ardına değil, bir Miksere veya bir çıkışa bağlayın.",
+        "Lisanslı bir enstrüman, satıcı uygulamasında oturum açılana kadar yüklenip sessiz kalabilir."
+      ]
+    },
+    "group": {
+      "title": "Görsel grup",
+      "purpose": "Tuvalinizin bölgelerini etiketleyip düzenleyin.",
+      "concept": "Grup, düğümlerin ve kabloların arkasında duran, ses bağlantı noktası olmayan bir sunum dikdörtgenidir.",
+      "signalBehavior": "Taşımak, yeniden boyutlandırmak veya adını değiştirmek ses bağlantılarını asla değiştirmez.",
+      "properties": {
+        "name": {
+          "label": "Ad",
+          "meaning": "Görsel bölgeye ad verir.",
+          "example": "Bir gruba Ses işleme veya Oyun sesi adını verin.",
+          "caution": "Gruplar oturum başına yerel olarak saklanır ve dışa aktarılan ses oturumu dosyalarında yer almaz."
+        },
+        "color": {
+          "label": "Arka plan rengi",
+          "meaning": "Dikdörtgenin rengini altı haneli bir onaltılık renkle belirler.",
+          "example": "Etiketler okunaklı kalacak biçimde konuşma için mavi, masaüstü için yeşil kullanın."
+        },
+        "opacity": {
+          "label": "Opaklık",
+          "meaning": "Arka planın gücünü kontrol eder. Küçük bir değer, kabloları ve düğüm kontrollerini görünür tutar.",
+          "increase": "Dikdörtgen arka planını güçlendirir.",
+          "decrease": "Başlığı korurken bölgeyi daha belirsiz yapar.",
+          "example": "%5 ile başlayın; yalnızca bölgeleri ayırt edecek kadar artırın."
+        },
+        "fontSize": {
+          "label": "Yazı tipi boyutu",
+          "meaning": "Başlık boyutunu belirler.",
+          "increase": "Başlığı büyütür.",
+          "decrease": "Başlığı küçültür.",
+          "example": "Daha büyük bir tuval bölgesini etiketlemek için 24 px kullanın."
+        },
+        "locked": {
+          "label": "Konumu ve boyutu kilitle",
+          "meaning": "Yanlışlıkla sürüklemeyi, yeniden boyutlandırmayı ve tuvalden silmeyi önler. Özellikler’den görünümü yine düzenlenebilir ve kilidi açılabilir.",
+          "example": "Yakındaki araçları bağlarken bitmiş bir Ses grubunu kilitleyin.",
+          "caution": "Taşımak veya boyutlandırmak için kilidini açın."
+        },
+        "moveContents": {
+          "label": "İçeriği grupla taşı",
+          "meaning": "Tamamen içine alınmış araçları ve iç içe grupları, göreli konumlarını koruyarak birlikte sürükleyin. Çerçeveyi boyutlandırmak içeriği yerinde bırakır.",
+          "example": "Tam bir işleme bölgesini birlikte taşımak için etkinleştirin.",
+          "caution": "Üst üste binen çerçevelerde bir aracın sahibi, onu tümüyle içeren en küçük gruptur. Seçili bir alt öğe, onu taşıyan üst öğeyi yalnızca bir kez izler. Kilitli iç içe gruplar taşımayı engeller; dış çerçeveyi tek başına taşımak için kilitlerini açın veya bu seçeneği kapatın. Mevcut gruplar, etkinleştirilene kadar yalnızca çerçeve davranışını korur."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Bağlantıları değiştirmeden düzenleyin",
+          "steps": [
+            "Araçlar’dan bir Grup ekleyin.",
+            "İlgili düğümlerin arkasına taşıyın ve kenarlığını boyutlandırın.",
+            "Adlandırın, sade bir renk seçin ve konumunu kilitleyin."
+          ]
+        },
+        {
+          "title": "Genel bir bakış hazırlayın",
+          "steps": [
+            "Anlaşılır her işleme bölgesi için bir grup kullanın.",
+            "Başlıkları önemli kontrollerin dışında tutun.",
+            "Sığdır veya düzenli yerleşimi kullanın ve grupların yolu hâlâ anlattığını kontrol edin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Gruplar sesi karıştırmaz; sürüklemek de düğümleri bağlamaz.",
+        "Gruplar yerel sunum depolamasını kullanır; oturum dışa aktarımı onları taşımaz.",
+        "Birkaç öğe seçmek için Ctrl ile araçlara ve grup başlıklarına tıklayın. Özellikler hizalama, en küçük veya en büyük genişlik ve yükseklik ile eşit yatay veya dikey kenar boşlukları sunar. Kilitli gruplar yerinde kalır. Hizalama ve aralık düğmelerinde simgeler vardır. Seçili gruplar Kilit ve İçeriği taşı seçeneklerini de paylaşır; Karışık, kayıtlı ayarlarının farklı olduğunu gösterir ve tıklamak seçeneği seçili tüm gruplara uygular.",
+        "Sunum değişikliklerini (bağlayıcı tarafı seçimleri dahil) geri almak için Yerleşimi geri al ve Yerleşimi yinele’yi kullanın. Araç içeriği en küçük kullanılabilir boyutunu korur; grup içeriği ölçeklenmez."
+      ]
+    }
+  }
+}

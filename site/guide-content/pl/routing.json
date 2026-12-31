@@ -1,0 +1,755 @@
+{
+  "tools": {
+    "physicalInput": {
+      "title": "Urządzenie wejściowe",
+      "purpose": "Wprowadź do trasy mikrofon, interfejs audio lub wirtualny punkt końcowy nagrywania.",
+      "concept": "Wejście to miejsce, w którym próbki wchodzą do grafu. Połączenie wychodzące może zasilać kilka gałęzi.",
+      "signalBehavior": "Normalne przechwytywanie zachowuje stereo; obsługa mono tworzy ten sam sygnał w obu uszach. Renderowanie surround tworzy stereo z obsługiwanego źródła 5.1/7.1.",
+      "properties": {
+        "endpointId": {
+          "label": "Urządzenie audio",
+          "meaning": "Wiąże to narzędzie z jednym dokładnym punktem końcowym audio Windows. Układ kanałów jest wyświetlany przed przyjazną nazwą. Podobne nazwy mogą dotyczyć różnych urządzeń.",
+          "example": "Wybierz dokładny mikrofon lub punkt końcowy przechwytywania, a potem sprawdź jego wskaźnik poziomu, mówiąc.",
+          "caution": "W nowym narzędziu nie wybrano żadnego urządzenia. Wybierz je świadomie i zapisz; zatrzymaj odtwarzanie przed zmianą urządzenia."
+        },
+        "channelMode": {
+          "label": "Kanały",
+          "meaning": "Stereo zachowuje lewy i prawy kanał osobno. Mono uśrednia 0.5L + 0.5R do obu kanałów. Lewy lub prawy używa tylko tego kanału interfejsu w obu uszach.",
+          "example": "Jeśli mikrofon zajmuje wejście 1 interfejsu i słyszysz go tylko po lewej stronie, wybierz Mono: tylko kanał lewy.",
+          "caution": "Ignorowane, gdy dźwięk przestrzenny renderuje surround. Wybranie złego pojedynczego kanału może usunąć Twój głos."
+        },
+        "spatialMode": {
+          "label": "Dźwięk przestrzenny",
+          "meaning": "Wyłączone przechwytuje normalnie. Słuchawki renderują każdy głośnik 5.1/7.1 do zmierzonej odpowiedzi stereo głowy. Głośniki dodają kasowanie przesłuchów dla dwóch głośników wokół ±30° przed wyśrodkowanym słuchaczem.",
+          "example": "Wybierz Surround do słuchawek dla miksu gry 7.1 i podłącz wyjście stereo do słuchawek.",
+          "caution": "Wymaga, aby faktycznie wybrany punkt końcowy udostępniał 6 lub 8 kanałów float32 przy 8–192 kHz z obsługiwaną maską surround. Punkt końcowy stereo zostanie odrzucony. Zatrzymaj i odtwórz, aby zastosować zmiany."
+        },
+        "spatialRoomPercent": {
+          "label": "Pomieszczenie",
+          "meaning": "Dodaje niewielkie symulowane pomieszczenie wokół wirtualnych głośników. Zero wyłącza efekt pomieszczenia; wyższe wartości brzmią odleglej.",
+          "increase": "Dodaje więcej symulowanego charakteru pomieszczenia i odczuwanej odległości.",
+          "decrease": "Podkreśla bezpośrednią odpowiedź wirtualnych głośników.",
+          "example": "Porównaj 0% i 20% na tej samej scenie gry, aby usłyszeć bezpośrednie pozycjonowanie kontra odrobinę pomieszczenia.",
+          "caution": "Widoczne tylko w trybie surround. Zmiany działają po zatrzymaniu i odtworzeniu."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Wyśrodkowany mikrofon interfejsu",
+          "steps": [
+            "Wybierz dokładny punkt końcowy przechwytywania interfejsu.",
+            "Wybierz Lewy lub Prawy, aby dopasować gniazdo, w którym jest mikrofon.",
+            "Podłącz do wskaźnika poziomu, a potem do zamierzonego celu. Zapisz i odtwórz."
+          ]
+        },
+        {
+          "title": "Surround z gry do słuchawek",
+          "steps": [
+            "Skonfiguruj punkt końcowy odtwarzania gry jako 5.1 lub 7.1 w Windows.",
+            "Wybierz tryb Słuchawki, a potem odpowiedni wybór pętli zwrotnej surround.",
+            "Podłącz do innego punktu końcowego słuchawek, zapisz i odtwórz."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Punkt końcowy nagrywania Windows o nazwie Output może być stroną odbierającą kabla wirtualnego; sprawdź kierunek i kanały.",
+        "Nie kieruj źródła pętli zwrotnej z powrotem do tego samego punktu końcowego.",
+        "Brakujący mikrofon pozostaje brakujący; AudioRouter nie podstawia po cichu innego."
+      ]
+    },
+    "physicalOutput": {
+      "title": "Urządzenie wyjściowe",
+      "purpose": "Odsłuchaj trasę przez jeden wybrany punkt końcowy odtwarzania Windows.",
+      "concept": "Wyjście jest celem dla gałęzi podłączonej do jego wejścia.",
+      "signalBehavior": "Zużywa kierowane próbki; efekty gałęzi zmieniają tę trasę, a nie główną głośność Windows.",
+      "properties": {
+        "endpointId": {
+          "label": "Urządzenie audio",
+          "meaning": "Wiąże to narzędzie z jednym dokładnym punktem końcowym audio Windows. Układ kanałów jest wyświetlany przed przyjazną nazwą. Podobne nazwy mogą dotyczyć różnych urządzeń.",
+          "example": "Wybierz mikrofon USB do przechwytywania lub przewodowe słuchawki do wyjścia.",
+          "caution": "W nowym narzędziu nie wybrano żadnego urządzenia. Wybierz je świadomie i zapisz; zatrzymaj odtwarzanie przed zmianą urządzenia."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Słuchaj przez słuchawki",
+          "steps": [
+            "Wybierz dokładny punkt końcowy odtwarzania słuchawek.",
+            "Podłącz ostatnie narzędzie lub mikser do tego wyjścia.",
+            "Zapisz i odtwórz; potwierdź odczyt jego wskaźnika wejścia."
+          ]
+        },
+        {
+          "title": "Słuchaj i nagrywaj niezależnie",
+          "steps": [
+            "Rozgałęź to samo przetworzone narzędzie do urządzenia wyjściowego i nagrywarki.",
+            "Odtwarzaj do odsłuchu; rozpocznij nagrywanie dopiero wtedy, gdy wszystko jest przygotowane."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Wybranie wyjścia go nie podłącza: dodaj połączenie.",
+        "Przechwytywanie tego samego punktu końcowego odsłuchu wcześniej na torze może tworzyć sprzężenie.",
+        "Opóźnienie Bluetooth i zmiany profilu zależą od urządzenia."
+      ]
+    },
+    "applicationCapture": {
+      "title": "Przechwytywanie aplikacji",
+      "purpose": "Przechwyć drzewo procesów jednej wybranej aplikacji.",
+      "concept": "Kliknij Wybierz aplikację źródłową, aby otworzyć selektor, a potem wybierz działającą aplikację. AudioRouter zapamiętuje tożsamość aplikacji, a nie tylko bieżący PID. Gdy aplikacja się zamknie, przechwytywanie czeka; gdy uruchomi się ponownie z nowym PID, AudioRouter znowu znajduje pasującą aplikację. Jeśli działa więcej niż jedna pasująca instancja, wybierz tę, której chcesz. Normalne odtwarzanie aplikacji trwa dalej.",
+      "signalBehavior": "Wytwarza dźwięk wybranej aplikacji; gdy aplikacja jest zamknięta, słychać ciszę, a narzędzie pozostaje na trasie.",
+      "properties": {
+        "application": {
+          "label": "Aplikacja do przechwytywania",
+          "meaning": "Wybierz działającą aplikację. Wybór zapisuje tożsamość pliku wykonywalnego i ścieżki oraz informacje o utworzeniu procesu; etykieta PID pomaga tylko rozróżnić bieżące instancje.",
+          "example": "Wybierz odtwarzacz muzyki w sekcji Używające dźwięku teraz, a potem podłącz go do miksera.",
+          "caution": "Zatrzymaj przed zmianą aplikacji. Odśwież aplikacje, jeśli właśnie się uruchomiła. Karty przeglądarki nie są osobnymi źródłami przechwytywania."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Oddziel grę od głosu",
+          "steps": [
+            "Dodaj przechwytywanie aplikacji dla gry i urządzenie wejściowe dla mikrofonu.",
+            "Skieruj każde z nich do własnego łańcucha przetwarzania.",
+            "Połącz je tylko tam, gdzie chcesz miks."
+          ]
+        },
+        {
+          "title": "Rozwiąż problem z cichą aplikacją",
+          "steps": [
+            "Sprawdź, czy narzędzie pokazuje stan aplikacja zamknięta, niejednoznaczny, nieobsługiwany lub połączono.",
+            "Uruchom dźwięk w wybranej aplikacji i odśwież jej listę.",
+            "Potwierdź rzeczywisty wskaźnik poziomu narzędzia, zamiast zakładać, że połączono oznacza słyszalny."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Przechwytywanie aplikacji nie wycisza jej normalnego odtwarzania na głośnikach; może powstać podwójny odsłuch.",
+        "Dwie nierozróżnialne zweryfikowane instancje wymagają świadomego wyboru.",
+        "Nie ma gwarancji przechwycenia chronionych lub nietypowych aplikacji."
+      ]
+    },
+    "endpointLoopback": {
+      "title": "Pętla zwrotna",
+      "purpose": "Przechwyć miks odtwarzany na wybranym punkcie końcowym wyjścia.",
+      "concept": "Pętla zwrotna obserwuje miks urządzenia wyjściowego, inaczej niż przechwytywanie procesu, które podąża za drzewem aplikacji.",
+      "signalBehavior": "Obejmuje dźwięki renderowane na ten punkt końcowy; wyklucza dźwięk renderowany tylko na inne punkty końcowe.",
+      "recipes": [
+        {
+          "title": "Przechwyć miks odtwarzania",
+          "steps": [
+            "Ustal, który punkt końcowy odtwarzania odbiera pożądane aplikacje.",
+            "Użyj jawnie skonfigurowanego źródła pętli zwrotnej dla tego punktu końcowego.",
+            "Wyślij przechwytywanie do innego punktu końcowego odsłuchu, aby nie przechwytywać samego siebie."
+          ]
+        },
+        {
+          "title": "Wybierz węższe źródło",
+          "steps": [
+            "Jeśli potrzebujesz tylko jednej aplikacji, użyj przechwytywania aplikacji.",
+            "Jeśli potrzebujesz wspólnej magistrali odtwarzania, użyj źródła wirtualnego renderowania lub jawnie skonfigurowanej pętli zwrotnej."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Obecny panel Właściwości nie ma osobnego selektora punktu końcowego dla pętli zwrotnej; nie zakładaj, że selektor urządzenia wyjściowego konfiguruje to narzędzie.",
+        "Miks pulpitu to nie każde urządzenie wyjściowe na komputerze."
+      ]
+    },
+    "virtualRenderSource": {
+      "title": "Wejście kabla",
+      "purpose": "Wprowadź strumień odtwarzania aplikacji z zainstalowanego kabla AudioRouter do grafu.",
+      "concept": "Kabel ma stronę odtwarzania wybieraną jako głośnik i stronę nagrywania wybieraną jako mikrofon.",
+      "signalBehavior": "Odbiera próbki, które zewnętrzna aplikacja odtwarza do wybranego kabla.",
+      "properties": {
+        "busId": {
+          "label": "Kabel",
+          "meaning": "Wybierz zainstalowany kabel, którego strona odtwarzania odbiera dźwięk aplikacji.",
+          "example": "Wybierz Kabel A, a potem ustaw jego wyświetlaną nazwę odtwarzania jako głośnik gry.",
+          "caution": "Sterownik musi być zainstalowany i dostępny; selektor nie może utworzyć brakującego kabla."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Aplikacja do przetwarzania",
+          "steps": [
+            "Wybierz zainstalowany kabel we Właściwościach.",
+            "Wybierz wyświetlaną nazwę głośnika w aplikacji źródłowej.",
+            "Podłącz to źródło do narzędzi i zamierzonego celu. Zapisz i odtwórz."
+          ]
+        },
+        {
+          "title": "Sprawdź obie strony",
+          "steps": [
+            "Odczytaj nazwę strony pokazaną we Właściwościach.",
+            "Dopasuj odtwarzanie do głośnika aplikacji, a przechwytywanie do mikrofonu aplikacji.",
+            "Użyj wskaźników poziomu, aby potwierdzić dźwięk przed zmianą innych ustawień."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Selektor kabla odwołuje się do możliwości zainstalowanego sterownika; to nie jest akcja instalacji.",
+        "Nie łącz źródła i celu przez ten sam kabel w pętli sprzężenia."
+      ]
+    },
+    "virtualCaptureSink": {
+      "title": "Wyjście kabla",
+      "purpose": "Dostarcz gałąź grafu do zainstalowanego kabla AudioRouter, aby inna aplikacja mogła ją nagrać.",
+      "concept": "Kabel ma stronę odtwarzania wybieraną jako głośnik i stronę nagrywania wybieraną jako mikrofon.",
+      "signalBehavior": "Wysyła tę gałąź do strony nagrywania wybranego kabla.",
+      "properties": {
+        "busId": {
+          "label": "Kabel",
+          "meaning": "Wybierz zainstalowany kabel, którego strona nagrywania ma udostępniać tę gałąź.",
+          "example": "Wybierz Kabel B, a potem ustaw jego wyświetlaną nazwę nagrywania jako mikrofon czatu.",
+          "caution": "Sterownik musi być zainstalowany i dostępny; selektor nie może utworzyć brakującego kabla."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Przetworzony głos do czatu",
+          "steps": [
+            "Podłącz swój łańcuch głosu do tego wyjścia.",
+            "Wybierz zainstalowany kabel. Zapisz i odtwórz.",
+            "Wybierz wyświetlaną nazwę mikrofonu w odbierającej aplikacji."
+          ]
+        },
+        {
+          "title": "Sprawdź obie strony",
+          "steps": [
+            "Odczytaj nazwę strony pokazaną we Właściwościach.",
+            "Dopasuj odtwarzanie do głośnika aplikacji, a przechwytywanie do mikrofonu aplikacji.",
+            "Użyj wskaźników poziomu, aby potwierdzić dźwięk przed zmianą innych ustawień."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Selektor kabla odwołuje się do możliwości zainstalowanego sterownika; to nie jest akcja instalacji.",
+        "Nie łącz źródła i celu przez ten sam kabel w pętli sprzężenia."
+      ]
+    },
+    "testSignal": {
+      "title": "Sygnał testowy",
+      "purpose": "Generuj przewidywalny ton, aby sprawdzić połączenia, poziomy i cele.",
+      "concept": "Znany sygnał usuwa niepewność, czy mikrofon lub aplikacja obecnie wytwarza dźwięk.",
+      "signalBehavior": "Przycisk Odtwórz ton na karcie uruchamia ograniczony ton przez podłączoną trasę; Zatrzymaj ton zatrzymuje tylko ton, a trasa działa dalej.",
+      "properties": {
+        "frequencyHz": {
+          "label": "Częstotliwość tonu",
+          "meaning": "Ustawia wysokość tonu. 440 Hz to muzyczne A powyżej środkowego C.",
+          "increase": "Powoduje szybsze drganie fali sinusoidalnej i wyższy dźwięk.",
+          "decrease": "Spowalnia drganie i obniża wysokość.",
+          "example": "Użyj 440 Hz, aby zlokalizować sygnał, a potem wypróbuj 1000 Hz jako stałe odniesienie średnich."
+        },
+        "levelDb": {
+          "label": "Poziom",
+          "meaning": "Ustawia cyfrową amplitudę tonu. Bardziej ujemna to ciszej; 0 dBFS to cyfrowy sufit.",
+          "increase": "Podnosi amplitudę tonu w stronę cyfrowego sufitu.",
+          "decrease": "Zmniejsza amplitudę tonu.",
+          "example": "Zacznij od −18 dBFS i komfortowej głośności słuchawek.",
+          "caution": "Nie przeskakuj od razu do 0 dBFS."
+        },
+        "durationMs": {
+          "label": "Czas trwania",
+          "meaning": "Ustawia, jak długo każde kliknięcie Odtwórz ton wytwarza ton.",
+          "increase": "Utrzymuje ton dłużej po każdym Odtwórz ton.",
+          "decrease": "Wytwarza krótszy sygnał.",
+          "example": "1000 ms daje jednosekundową próbę; 5000 ms daje czas na sprawdzenie wskaźników."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Znajdź zerwane połączenie",
+          "steps": [
+            "Podłącz Sygnał testowy → Wskaźnik poziomu → Urządzenie wyjściowe.",
+            "Wybierz wyjście i zapisz.",
+            "Naciśnij przycisk Odtwórz na narzędziu i śledź wskaźniki wzdłuż trasy."
+          ]
+        },
+        {
+          "title": "Oddziel ton od odtwarzania sesji",
+          "steps": [
+            "Uruchom ton przyciskiem Odtwórz ton na jego karcie.",
+            "Zatrzymaj go przyciskiem Zatrzymaj ton, gdy trasa działa dalej.",
+            "Użyj Zatrzymaj na górnym pasku, aby zatrzymać całą trasę."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Samo połączenie to skonfigurowana łączność; potwierdź świeżymi odczytami wskaźników, że płynie sygnał.",
+        "Odtwarzanie narzędzia i odtwarzanie sesji w nagłówku mają różny zasięg."
+      ]
+    },
+    "audioFile": {
+      "title": "Plik audio",
+      "purpose": "Odtwarzaj ograniczony plik WAV lub MP3 przez tę samą trasę przetwarzania.",
+      "concept": "Zaimportowane multimedia to źródło grafu, przydatne do porównywania ustawień na powtarzalnym materiale.",
+      "signalBehavior": "Odtwórz, Wstrzymaj i Zatrzymaj sterują tym źródłem w przygotowanej trasie natywnej. Pętla restartuje próbkę, zamiast zmieniać przetwarzanie dalej.",
+      "properties": {
+        "mediaId": {
+          "label": "Wybierz WAV lub MP3",
+          "meaning": "Zaimportuj plik WAV lub MP3; backend zapisuje odwołanie do multimediów i wyświetla nazwę pliku. Maksymalnie 64 MiB i 120 sekund.",
+          "example": "Zaimportuj krótką wypowiedź i porównaj ustawienia kompresora na tym samym wykonaniu.",
+          "caution": "Zapisz wybrane źródło przed odtworzeniem. Wyświetlana nazwa pliku to metadane, a nie pole tekstowe ścieżki."
+        },
+        "loop": {
+          "label": "Pętla",
+          "meaning": "Powtarza zaimportowany dźwięk po dojściu do końca.",
+          "example": "Włącz pętlę dla powtarzalnej 10-sekundowej próbki głosu podczas dostrajania korektora."
+        },
+        "temporaryRecorder": {
+          "label": "Już podłączone narzędzie Nagrywarka",
+          "meaning": "Wybierz włączoną nagrywarkę, która już odbiera istniejące źródło. Funkcja Nagraj tymczasowe ujęcie używa tej trasy; nie otwiera ani nie wybiera mikrofonu.",
+          "example": "Skieruj mikrofon do nagrywarki, uruchom sesję, nagraj frazę, a potem zatrzymaj i użyj ujęcia.",
+          "caution": "Ujęcia zatrzymują się automatycznie po 120 sekundach; zaimportowane próbki tymczasowe wygasają po 24 godzinach."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Dostrój na powtarzalnej frazie",
+          "steps": [
+            "Zaimportuj krótki plik WAV lub MP3 z głosem.",
+            "Podłącz go przez łańcuch efektów do wyjścia.",
+            "Zapisz, włącz pętlę i odtwórz."
+          ]
+        },
+        {
+          "title": "Utwórz tymczasowe odniesienie głosu",
+          "steps": [
+            "Podłącz istniejące źródło mikrofonu lub aplikacji do włączonej nagrywarki.",
+            "Uruchom sesję, wybierz tę nagrywarkę we Właściwościach pliku audio i nagraj ujęcie.",
+            "Zatrzymaj i użyj ujęcia, a potem zapisz źródło pliku audio."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Zaimportowany plik nie jest jeszcze podłączony do wyjścia.",
+        "Wstrzymaj/Wznów znajduje się we Właściwościach; kompaktowe narzędzie oferuje Odtwórz/Zatrzymaj.",
+        "Tymczasowe ujęcie nie może wybrać ani otworzyć mikrofonu."
+      ]
+    },
+    "soundboard": {
+      "title": "Tablica dźwięków",
+      "purpose": "Odtwarzaj krótkie dźwięki na żądanie: dziewięć przycisków na ekranie, ze Stream Deck lub przez lokalne API.",
+      "concept": "Tablica dźwięków to źródło bez wejścia. Każdy przycisk mieści jeden dźwięk, z wbudowanej biblioteki lub z własnego pliku, i miesza go do wszystkiego, do czego go podłączysz.",
+      "signalBehavior": "Naciśnięcie przycisku uruchamia jego dźwięk w następnym bloku audio. Ponowne naciśnięcie restartuje go z krótkim przenikaniem, więc nigdy nie trzaska. Nakładające się dźwięki są miksowane i chronione przed przesterowaniem. Przycisk może odtworzyć raz, zapętlać, przełączać włącz/wyłącz lub grać tylko przy przytrzymaniu.",
+      "properties": {
+        "slotMediaId": {
+          "label": "Dźwięk",
+          "meaning": "Wybierz wbudowany dźwięk lub zaimportuj własny plik WAV czy MP3. Wbudowany dźwięk jest zapisywany jako odwołanie do biblioteki, więc zapisane sesje pozostają małe.",
+          "example": "Dodaj krótkie ta-da z kategorii Fanfary do pierwszego przycisku.",
+          "caution": "Własne pliki mogą mieć maksymalnie 120 sekund; tablica mieści w sumie około 256 MB zdekodowanego dźwięku."
+        },
+        "slotCaption": {
+          "label": "Podpis",
+          "meaning": "Nazwa wyświetlana na przycisku. Gdy jest pusta, używana jest nazwa pliku dźwięku.",
+          "example": "Nazwij trzeci przycisk Oklaski, zamiast Oklaski tłum 02."
+        },
+        "slotGainDb": {
+          "label": "Poziom",
+          "meaning": "Czyni ten jeden dźwięk cichszym lub głośniejszym przed zmiksowaniem, od -24 dB do +6 dB. Przeciągnij suwak lub wpisz dokładną wartość obok niego. Przycisk resetowania lub dwukrotne kliknięcie suwaka przywraca 0 dB.",
+          "increase": "Dźwięk gra głośniej.",
+          "decrease": "Dźwięk gra ciszej.",
+          "example": "Obniż głośny klakson o 6 dB, aby nie zagłuszał głosu.",
+          "caution": "Suma nakładających się dźwięków jest ograniczana, ale jeden bardzo głośny dźwięk nadal może być zbyt głośny dla słuchaczy."
+        },
+        "slotMode": {
+          "label": "Po naciśnięciu",
+          "meaning": "Odtwórz raz (drugie naciśnięcie restartuje), Pętla, Przełącz włącz/wyłącz lub „Odtwarzaj, dopóki przytrzymywane”. Przy opcji „Odtwarzaj, dopóki przytrzymywane” trzymaj przycisk myszy, Spację lub Enter; puść, aby zatrzymać. Przeniesienie fokusu także zwalnia przytrzymywany dźwięk.",
+          "example": "Ustaw tło z owacjami na Przełącz i naciśnij raz, aby włączyć, a ponownie, aby zatrzymać."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Dodaj dźwięk do tablicy",
+          "steps": [
+            "Dodaj tablicę dźwięków z grupy Źródła i podłącz ją do wyjścia lub miksera.",
+            "Otwórz jej właściwości i wybierz Dodaj dźwięk.",
+            "Przeszukaj bibliotekę, naciśnij Podgląd, aby posłuchać, a potem naciśnij Użyj.",
+            "Zapisz trasę, a potem naciśnij przycisk na narzędziu."
+          ]
+        },
+        {
+          "title": "Naciśnij dźwięk ze Stream Deck",
+          "steps": [
+            "Uruchom API AudioRouter i zainstaluj wtyczkę Stream Deck.",
+            "Przeciągnij akcję Dźwięk na klawisz i wybierz tablicę dźwięków oraz numer dźwięku.",
+            "Naciśnij klawisz; AudioRouter najpierw uruchomi sesję, jeśli jest zatrzymana."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Tablica dźwięków nie jest podłączona do wyjścia, więc naciśnięcie przycisku daje ciszę.",
+        "Dźwięk ustawiony na „Odtwarzaj, dopóki przytrzymywane” zatrzymuje się, gdy tylko puścisz klawisz.",
+        "Podgląd w selektorze gra tylko na tym komputerze; nigdy nie trafia do trasy."
+      ]
+    },
+    "recorder": {
+      "title": "Nagrywarka",
+      "purpose": "Zapisz sygnał docierający do jednej gałęzi trasy do pliku.",
+      "concept": "Nagrywanie jest osobnym wyjściem; odsłuch i inne gałęzie mogą działać niezależnie.",
+      "signalBehavior": "Nagraj rozpoczyna ujęcie z działającej, włączonej trasy. Zatrzymaj zapisuje pozostały dźwięk z bufora i kończy plik; zatrzymanie odtwarzania finalizuje aktywne nagrania.",
+      "properties": {
+        "format": {
+          "label": "Format pliku",
+          "meaning": "Wybierz WAV 16/24-bit, WAV 32-bit float, FLAC 16/24-bit lub MP3. WAV PCM24 jest domyślny; MP3 używa stałego profilu 192 kbps.",
+          "example": "Użyj WAV 24-bit dla materiału źródłowego do edycji lub FLAC 24-bit dla kompresji bezstratnej.",
+          "caution": "Dzielenie MP3 nie jest obsługiwane w tym wydaniu. Nie jest stosowany żaden ukryty limiter ani normalizacja."
+        },
+        "autoRecord": {
+          "label": "Nagrywaj automatycznie przy rozpoczęciu odtwarzania",
+          "meaning": "Rozpoczyna nowe nagranie przy każdym odtworzeniu sesji po jawnym włączeniu. Zatrzymaj zapisuje je.",
+          "example": "Włącz dla dedykowanej sesji wywiadu, którą zawsze chcesz nagrywać.",
+          "caution": "Otwarcie lub zaimportowanie sesji samo nie rozpoczyna nagrywania."
+        },
+        "splitMinutes": {
+          "label": "Nowy plik co",
+          "meaning": "Rozpoczyna kolejny plik po tym czasie; zero utrzymuje jeden plik na ujęcie, z zastrzeżeniem limitów formatu.",
+          "increase": "Tworzy dłuższe segmenty nagrania przed następnym plikiem.",
+          "decrease": "Tworzy krótsze segmenty; zero wybiera jeden plik na ujęcie, z zastrzeżeniem limitów formatu.",
+          "example": "Wybierz 30 minut dla mniejszych fragmentów podczas długiej sesji.",
+          "caution": "Użyj formatu obsługującego dzielenie; MP3 nie obsługuje dzielenia."
+        },
+        "recordingRoot": {
+          "label": "Folder nagrań",
+          "meaning": "Wybierz i zatwierdź folder przed pierwszym nagraniem. To wspólna konfiguracja nagrywania, a nie parametr audio pojedynczego narzędzia.",
+          "example": "Użyj sugerowanego folderu Muzyka/AudioRouter Recordings lub innej zatwierdzonej lokalnej lokalizacji.",
+          "caution": "Sugestia nie jest stosowana po cichu; użyj przycisku Użyj tego folderu."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Nagraj surowy i przetworzony głos",
+          "steps": [
+            "Rozgałęź mikrofon do jednej nagrywarki.",
+            "Rozgałęź przetworzony łańcuch głosu do drugiej nagrywarki.",
+            "Wybierz folder, zapisz i odtwórz, a potem kliknij Nagraj w każdej zamierzonej gałęzi."
+          ]
+        },
+        {
+          "title": "Nagrywaj bez słuchawek",
+          "steps": [
+            "Podłącz źródło przez wybrane narzędzia do nagrywarki.",
+            "Wybierz i zatwierdź folder.",
+            "Zapisz, odtwórz, a potem kliknij Nagraj; Zatrzymaj zapisuje ujęcie."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Brak połączenia do nagrywarki oznacza, że żadne pożądane źródło do niej nie dociera.",
+        "Samo odtworzenie nie nagrywa, chyba że automatyczne nagrywanie zostało świadomie włączone.",
+        "Usunięcie wpisu z biblioteki i przeniesienie jego pliku do kosza to osobne działania."
+      ]
+    },
+    "networkSend": {
+      "title": "Wysyłanie sieciowe",
+      "purpose": "Wyślij jedną gałąź do innego komputera z AudioRouter przez UDP.",
+      "concept": "Wysyłanie sieciowe czeka na odbiór sieciowy w drugiej sesji AudioRouter na komputerze B, innym komputerze. Oba narzędzia wskazują drugi komputer i używają tego samego portu UDP oraz klucza parowania. Po sparowaniu pakiety audio przechodzą przez sieć IP do trasy na komputerze B.",
+      "signalBehavior": "Zużywa dźwięk grafu i wysyła go wyłącznie na skonfigurowany adres.",
+      "properties": {
+        "host": {
+          "label": "Adres IP komputera odbierającego",
+          "meaning": "Wpisz docelowy adres IPv4 lub IPv6 komputera. Nazwy hostów nie są rozwiązywane.",
+          "example": "Jeśli drugi komputer ma adres 192.168.1.42, wpisz ten adres w wysyłaniu sieciowym.",
+          "caution": "Użyj rzeczywistego adresu sieciowego pokazanego dla drugiego komputera; nie zamieniaj źródła i celu."
+        },
+        "port": {
+          "label": "Port UDP",
+          "meaning": "Identyfikuje odbiornik UDP. Ustaw ten sam port w obu narzędziach.",
+          "example": "Zostaw 47800 na obu komputerach dla jednego strumienia.",
+          "caution": "Zapora lub inny nasłuch może uniemożliwić dostarczenie."
+        },
+        "pairingKey": {
+          "label": "Klucz parowania",
+          "meaning": "Użyj tego samego wygenerowanego klucza w obu narzędziach do uwierzytelniania pakietów. Pusty oznacza niesparowany; tylko drukowany ASCII, bez zewnętrznych spacji.",
+          "example": "Użyj Wygeneruj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
+          "caution": "Parowanie nie szyfruje dźwięku. Używaj zaufanej sieci lokalnej. Nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Połącz dwa komputery",
+          "steps": [
+            "Na pierwszym komputerze podłącz źródło lub miks do wysyłania sieciowego.",
+            "Wpisz adres drugiego komputera; na tamtym komputerze dodaj odbiór sieciowy z adresem pierwszego.",
+            "Dopasuj port i wygenerowany klucz parowania. Podłącz odbiór do wyjścia, zapisz i odtwórz obie trasy."
+          ]
+        },
+        {
+          "title": "Rozwiąż oczekiwanie na dźwięk",
+          "steps": [
+            "Sprawdź, czy adresy źródła i celu są w poprawnych polach.",
+            "Sprawdź zgodność portu i parowania, w tym czy któryś klucz nie jest pusty.",
+            "Sprawdź liczniki narzędzia i dostęp przez zaporę; samo działanie nadajnika nie dowodzi odbioru."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Zgodny klucz parowania szyfruje i uwierzytelnia dźwięk oraz zapobiega powtórzeniu po restarcie odbiornika. Zaktualizuj AudioRouter na obu komputerach razem.",
+        "Nazwy hostów nie są obsługiwane; wpisz dosłowne adresy IP.",
+        "Bufor odbiornika to kompromis między opóźnieniem a odpornością."
+      ]
+    },
+    "networkReceive": {
+      "title": "Odbiór sieciowy",
+      "purpose": "Odbieraj dźwięk z jednego wybranego komputera z AudioRouter.",
+      "concept": "Odbiór sieciowy na komputerze B czeka na wysyłanie sieciowe w drugiej sesji AudioRouter na komputerze A. Akceptuje tylko skonfigurowany adres nadawcy, port UDP i pasujący klucz parowania, a potem odtwarza pakiety przez ograniczony bufor odbioru. Większy bufor dodaje trochę opóźnienia i tolerancji na zmiany czasu pakietów; brakujące pakiety stają się ciszą.",
+      "signalBehavior": "Akceptuje skonfigurowany adres nadawcy i odtwarza przez ograniczony bufor drgań; brakujące pakiety stają się ciszą.",
+      "properties": {
+        "sender": {
+          "label": "Adres IP komputera wysyłającego",
+          "meaning": "Wpisz adres IPv4 lub IPv6 komputera źródłowego. Dźwięk z innych adresów jest ignorowany.",
+          "example": "Jeśli pierwszy komputer ma adres 192.168.1.21, wpisz ten adres w odbiorze sieciowym.",
+          "caution": "Użyj rzeczywistego adresu sieciowego pokazanego dla drugiego komputera; nie zamieniaj źródła i celu."
+        },
+        "port": {
+          "label": "Port UDP",
+          "meaning": "Identyfikuje odbiornik UDP. Ustaw ten sam port w obu narzędziach.",
+          "example": "Zostaw 47800 na obu komputerach dla jednego strumienia.",
+          "caution": "Zapora lub inny nasłuch może uniemożliwić dostarczenie."
+        },
+        "bufferMs": {
+          "label": "Bufor odbioru",
+          "meaning": "Utrzymuje niewielką ilość dźwięku gotową do absorbowania zmian czasu pakietów. Większy bufor dodaje opóźnienie; mniejszy zostawia mniejszy margines przed lukami.",
+          "increase": "Utrzymuje więcej przychodzącego dźwięku w gotowości, dodając opóźnienie i margines na drgania.",
+          "decrease": "Zmniejsza opóźnienie buforowania, ale zostawia mniejszą tolerancję na zmiany czasu pakietów.",
+          "example": "Zacznij od 40 ms. Zwiększ do 80 ms, jeśli zajęta sieć lokalna powoduje luki.",
+          "caution": "To zmienia buforowanie sieciowe, a nie opóźnienie przechwytywania mikrofonu."
+        },
+        "pairingKey": {
+          "label": "Klucz parowania",
+          "meaning": "Użyj tego samego wygenerowanego klucza w obu narzędziach do uwierzytelniania pakietów. Pusty oznacza niesparowany; tylko drukowany ASCII, bez zewnętrznych spacji.",
+          "example": "Użyj Wygeneruj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
+          "caution": "Parowanie nie szyfruje dźwięku. Używaj zaufanej sieci lokalnej. Nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Połącz dwa komputery",
+          "steps": [
+            "Na pierwszym komputerze podłącz źródło lub miks do wysyłania sieciowego.",
+            "Wpisz adres drugiego komputera; na tamtym komputerze dodaj odbiór sieciowy z adresem pierwszego.",
+            "Dopasuj port i wygenerowany klucz parowania. Podłącz odbiór do wyjścia, zapisz i odtwórz obie trasy."
+          ]
+        },
+        {
+          "title": "Rozwiąż oczekiwanie na dźwięk",
+          "steps": [
+            "Sprawdź, czy adresy źródła i celu są w poprawnych polach.",
+            "Sprawdź zgodność portu i parowania, w tym czy któryś klucz nie jest pusty.",
+            "Sprawdź liczniki narzędzia i dostęp przez zaporę; samo działanie nadajnika nie dowodzi odbioru."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Zgodny klucz parowania szyfruje i uwierzytelnia dźwięk oraz zapobiega powtórzeniu po restarcie odbiornika. Zaktualizuj AudioRouter na obu komputerach razem.",
+        "Nazwy hostów nie są obsługiwane; wpisz dosłowne adresy IP.",
+        "Bufor odbiornika to kompromis między opóźnieniem a odpornością."
+      ]
+    },
+    "plugin": {
+      "title": "Wtyczka VST",
+      "purpose": "Użyj zgodnej zainstalowanej 64-bitowej wtyczki VST w odizolowanym procesie roboczym.",
+      "concept": "Każda wtyczka definiuje własne automatyzowalne elementy sterujące; skanowanie odnajduje metadane, a dodanie i przygotowanie wtyczki to osobne działanie. Dla VST3 opcja Wczytaj programy pokazuje też zadeklarowaną hierarchię jednostek i nazwy programów, jeśli są dostępne.",
+      "signalBehavior": "Efekt przetwarza gałąź przez swój odizolowany proces roboczy. Uszkodzony procesor na chronionej ścieżce głosu daje ciszę do świadomego odzyskania.",
+      "properties": {
+        "path": {
+          "label": "Zeskanowana wtyczka",
+          "meaning": "Zeskanuj jawnie wybrany folder bezwzględny, sprawdź obsługiwany wynik, a potem dodaj go do wersji roboczej. Wybrana dokładna tożsamość pliku binarnego jest zachowywana.",
+          "example": "Zeskanuj zainstalowany folder VST3 x64 i dodaj zamierzony efekt.",
+          "caution": "Etykiety zgodności nie gwarantują, że każda wtyczka działa. Obsługa 64-bitowych VST2 nadal wymaga kwalifikacji."
+        },
+        "passThroughAllowed": {
+          "label": "Zezwól na niezmieniony dźwięk",
+          "meaning": "Świadomie pozwala tej wtyczce lub jej wspólnemu łańcuchowi VST2 pozostawić chroniony głos bez zmian, bez wyciszania przez zabezpieczenie licencyjne.",
+          "example": "Zostaw wyłączone dla efektu, który ma zmieniać głos. Włącz tylko świadomie dla wskaźnika, analizatora lub celowo pominiętej wtyczki.",
+          "caution": "Włączenie osłabia ochronę głosu dla wtyczki lub wspólnego łańcucha. Zmiana na żywo przeładowuje wtyczkę i może spowodować krótką lukę."
+        },
+        "recovery": {
+          "label": "Odzyskiwanie wtyczki",
+          "meaning": "Zatrzymaj trasę i ponownie zeskanuj folder zaktualizowanej wtyczki. Funkcja Użyj zeskanowanej wersji przygotowuje jej nowy odcisk, zachowując Twój stan i połączenia. Zapisz trasę, aby to zastosować. Funkcja Zacznij od domyślnych świadomie ignoruje zapisany stan i wartości suwaków; stare pliki stanu są zachowywane.",
+          "example": "Jeśli aktualizacja dostawcy zmieni plik wtyczki, użyj zeskanowanej wersji zamiast usuwać narzędzie i odtwarzać połączenia.",
+          "caution": "Nowsza wtyczka może odrzucić swój poprzedni stan. Funkcja Zacznij od domyślnych to świadomie wybierane wyjście awaryjne; nieprzetworzony mikrofon nigdy nie jest przepuszczany automatycznie."
+        },
+        "sidechain": {
+          "label": "Wejście łańcucha bocznego",
+          "meaning": "Podłącz źródło klucza do nazwanego wejścia łańcucha bocznego na płótnie. AudioRouter wysyła je osobno od głównego wejścia. Efekt decyduje, jak je wykorzystać. Odłącz klucz przed usunięciem portu.",
+          "example": "Podłącz źródło głosu do głównego wejścia wtyczki, a źródło muzyki do wejścia łańcucha bocznego, aby uzyskać efekt automatycznego ściszania.",
+          "caution": "Efekt musi deklarować pomocniczą magistralę VST3 lub jawnie oznaczyć piny klucza VST2. Efekty powłoki VST2 nie mogą używać tej ścieżki. Zastąpienie zajętego klucza najpierw pyta i nigdy nie dodaje miksera."
+        },
+        "pluginParameter:<parameterId>": {
+          "label": "Nazwa parametru dostarczona przez wtyczkę",
+          "meaning": "Zeskanowana wtyczka dostarcza każdą nazwę, minimum, maksimum i wartość domyślną. Inspektor oferuje suwak i dokładną wartość z krokiem 0.001.",
+          "example": "Dostosuj zdefiniowany przez wtyczkę element sterujący progiem, używając zakresu zwróconego dla tej dokładnej wtyczki.",
+          "caution": "Nie można zakładać uniwersalnych zakresów parametrów ani jednostek fizycznych. Niektóre wtyczki nie udostępniają żadnych automatyzowalnych parametrów."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Dodaj jeden efekt bezpiecznie",
+          "steps": [
+            "Zeskanuj jawnie wskazany zainstalowany folder wtyczek.",
+            "Sprawdź obsługiwany wynik i dodaj go do wersji roboczej.",
+            "Podłącz go do zamierzonej gałęzi, zapisz, a potem sprawdź telemetrię działania i wskaźnik wyjścia."
+          ]
+        },
+        {
+          "title": "Porównaj z trasą suchą",
+          "steps": [
+            "Użyj Pomiń do świadomego porównania na sucho.",
+            "Dopasuj odczuwaną głośność, zanim ocenisz wynik.",
+            "Jeśli wtyczka zgłosi błąd, sprawdź błąd i odzyskaj ją świadomie."
+          ]
+        },
+        {
+          "title": "Odczytaj strukturę programów VST3",
+          "steps": [
+            "Otwórz Właściwości wtyczki podczas odtwarzania trasy i wybierz Wczytaj programy.",
+            "Przejrzyj hierarchię jednostek i nazwy programów zgłaszane przez wtyczkę.",
+            "Wybierz program VST3 w oknie samej wtyczki; AudioRouter wyświetla metadane VST3 tylko informacyjnie."
+          ]
+        },
+        {
+          "title": "Skonfiguruj łańcuch boczny VST3",
+          "steps": [
+            "Dodaj efekt VST3 z zadeklarowanym wejściem pomocniczym lub efekt VST2, który nie jest powłoką i ma jawnie oznaczone piny klucza, a potem zapisz trasę.",
+            "We Właściwościach wybierz Dodaj wejście łańcucha bocznego i ponownie zapisz trasę.",
+            "Podłącz dźwięk programu do głównego wejścia wtyczki, a potem podłącz źródło klucza do uchwytu na płótnie oznaczonego Wejście łańcucha bocznego.",
+            "Klucz steruje wtyczką przez jej magistralę pomocniczą; nie jest sumowany z sygnałem głównym. Jeśli klucz jest już podłączony, potwierdź Zastąp źródło łańcucha bocznego, aby go zmienić."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Zakończenie skanowania nie oznacza, że kod wtyczki został wczytany lub przetworzył dźwięk.",
+        "Działająca sesja może zawierać cichą, uszkodzoną ścieżkę wtyczki.",
+        "Nie używaj wartości innej wtyczki tak, jakby identyfikatory parametrów lub skale były wspólne.",
+        "Polecenia menu kontekstowego VST3 specyficzne dla wtyczki są niedostępne w AudioRouter; użyj okna samej wtyczki.",
+        "Drugie połączenie z zajętym głównym wejściem to wybór miksera lub sumy. Do ściszania dodaj nazwane Wejście łańcucha bocznego wtyczki i podłącz klucz do tego uchwytu."
+      ]
+    },
+    "instrument": {
+      "title": "Instrument",
+      "purpose": "Graj zainstalowanym instrumentem VST (syntezatorem lub próbkarzem) jako źródłem dźwięku w trasie.",
+      "concept": "Instrument wytwarza dźwięk z nut, zamiast zmieniać przychodzący dźwięk. Ma wyjście i nie ma wejścia. Nuty pochodzą z klawiatury ekranowej, podłączonej klawiatury MIDI lub skryptu czy asystenta.",
+      "signalBehavior": "Instrument działa we własnym odizolowanym procesie roboczym i jest cichy, dopóki nie otrzyma nuty. Zatrzymanie trasy lub restart procesu roboczego zwalnia każdą przytrzymywaną nutę.",
+      "properties": {
+        "path": {
+          "label": "Zeskanowany instrument",
+          "meaning": "Zeskanuj folder wtyczek, a potem wybierz instrument na liście Instrumenty (VST2/VST3) i dodaj go. Dokładny wybrany plik jest zapamiętywany.",
+          "example": "Zeskanuj folder VST3 i dodaj syntezator, który już posiadasz.",
+          "caution": "Niektóre instrumenty są rozpoznawane dopiero po odrzuceniu pierwszej próby użycia ich jako efektu; wtedy trafiają na listę Instrumenty."
+        },
+        "midiInput": {
+          "label": "Nuty pochodzą z",
+          "meaning": "Wybiera źródło nut: tylko klawiaturę ekranową, każde podłączone urządzenie MIDI lub jedno nazwane urządzenie MIDI. Klawiatura na ekranie i API zawsze działają.",
+          "example": "Wybierz klawiaturę MIDI po nazwie, aby drugi kontroler nie grał też tym instrumentem.",
+          "caution": "Zapisane urządzenie po odłączeniu pozostaje wybrane i jest pokazywane jako niepołączone; instrument jest cichy, dopóki nie wróci lub nie wybierzesz innego źródła."
+        },
+        "keyboard": {
+          "label": "Klawiatura na ekranie",
+          "meaning": "Dwie oktawy od C4. Naciśnij klawisz, aby zagrać nutę, i puść, aby zatrzymać. Klawisze działają, gdy trasa jest odtwarzana.",
+          "example": "Naciśnij Odtwórz, a potem przytrzymaj C4, aby sprawdzić, że instrument dociera do wyjścia.",
+          "caution": "Instrument z długim uwolnieniem brzmi jeszcze przez chwilę po puszczeniu klawisza."
+        },
+        "stopAllNotes": {
+          "label": "Zatrzymaj wszystkie nuty",
+          "meaning": "Zwalnia naraz każdą przytrzymywaną nutę tego instrumentu.",
+          "example": "Użyj, jeśli nuta nadal brzmi po odłączeniu urządzenia MIDI w trakcie jej grania."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Zagraj syntezatorem w słuchawkach",
+          "steps": [
+            "Zeskanuj folder wtyczek i dodaj syntezator z listy Instrumenty.",
+            "Podłącz Instrument → Urządzenie wyjściowe, wybierz wyjście i zapisz.",
+            "Naciśnij Odtwórz, a potem naciskaj klawisze na klawiaturze ekranowej."
+          ]
+        },
+        {
+          "title": "Użyj klawiatury MIDI",
+          "steps": [
+            "Podłącz klawiaturę przed otwarciem Właściwości.",
+            "Wybierz ją w polu Nuty pochodzą z i zapisz.",
+            "Naciśnij Odtwórz i graj; użyj Zatrzymaj wszystkie nuty, jeśli nuta zawiesi się."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Klawisze są wyłączone, dopóki trasa nie jest odtwarzana.",
+        "Instrument nie ma wejścia: podłącz jego wyjście do miksera lub wyjścia, a nie za mikrofonem.",
+        "Licencjonowany instrument może wczytać się i pozostać cichy, dopóki nie zalogujesz się w aplikacji dostawcy."
+      ]
+    },
+    "group": {
+      "title": "Grupa wizualna",
+      "purpose": "Oznaczaj i porządkuj obszary płótna.",
+      "concept": "Grupa to prostokąt prezentacyjny za narzędziami i połączeniami, bez portów audio.",
+      "signalBehavior": "Przesuwanie, zmiana rozmiaru lub nazwy nigdy nie zmienia połączeń audio.",
+      "properties": {
+        "name": {
+          "label": "Nazwa",
+          "meaning": "Nadaje nazwę obszarowi wizualnemu.",
+          "example": "Nazwij grupę Przetwarzanie głosu lub Dźwięk gry.",
+          "caution": "Grupy są zapisywane lokalnie dla każdej sesji i nie są częścią eksportowanych plików sesji audio."
+        },
+        "color": {
+          "label": "Kolor tła",
+          "meaning": "Ustawia kolor prostokąta za pomocą sześciocyfrowego koloru szesnastkowego.",
+          "example": "Użyj niebieskiego dla głosu i zielonego dla pulpitu, zachowując czytelne etykiety."
+        },
+        "opacity": {
+          "label": "Krycie",
+          "meaning": "Kontroluje siłę tła. Mała wartość utrzymuje widoczność połączeń i elementów narzędzi.",
+          "increase": "Wzmacnia tło prostokąta.",
+          "decrease": "Czyni obszar subtelniejszym, zachowując jego podpis.",
+          "example": "Zacznij od 5%; zwiększaj tylko tyle, aby rozróżnić obszary."
+        },
+        "fontSize": {
+          "label": "Rozmiar czcionki",
+          "meaning": "Ustawia rozmiar podpisu.",
+          "increase": "Powiększa podpis.",
+          "decrease": "Zmniejsza podpis.",
+          "example": "Użyj 24 px, aby oznaczyć większy obszar płótna."
+        },
+        "locked": {
+          "label": "Zablokuj położenie i rozmiar",
+          "meaning": "Zapobiega przypadkowemu przeciąganiu, zmianie rozmiaru i usunięciu z płótna. Właściwości nadal mogą zmieniać wygląd i odblokować grupę.",
+          "example": "Zablokuj gotową grupę Głos, gdy podłączasz pobliskie narzędzia.",
+          "caution": "Odblokuj, aby ją przenieść lub zmienić rozmiar."
+        },
+        "moveContents": {
+          "label": "Przenoś zawartość z grupą",
+          "meaning": "Przeciągaj w pełni zamknięte narzędzia i zagnieżdżone grupy razem, zachowując ich względne położenie. Zmiana rozmiaru ramki zostawia zawartość bez ruchu.",
+          "example": "Włącz, aby przenosić cały obszar przetwarzania razem.",
+          "caution": "W nakładających się ramkach narzędzie należy do najmniejszej grupy, która w pełni je zawiera. Wybrane dziecko podąża za przenoszącym je przodkiem tylko raz. Zablokowane zagnieżdżone grupy blokują przenoszenie; odblokuj je lub wyłącz tę opcję, aby przenieść samą zewnętrzną ramkę. Istniejące grupy przesuwają tylko ramkę, dopóki nie włączysz tej opcji."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Porządkuj bez przepinania",
+          "steps": [
+            "Dodaj grupę z Narzędzi.",
+            "Przenieś ją za powiązane narzędzia i zmień rozmiar obramowania.",
+            "Nadaj nazwę, wybierz subtelny kolor i zablokuj położenie."
+          ]
+        },
+        {
+          "title": "Przygotuj przegląd",
+          "steps": [
+            "Użyj jednej grupy dla każdego zrozumiałego obszaru przetwarzania.",
+            "Trzymaj podpisy z dala od ważnych elementów sterujących.",
+            "Użyj dopasowania lub uporządkowanego układu i sprawdź, czy grupy nadal przekazują trasę."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Grupy nie mieszają dźwięku, a przeciąganie ich nie łączy narzędzi.",
+        "Grupy używają lokalnego magazynu prezentacji; eksport sesji ich nie przenosi.",
+        "Ctrl-kliknięcie narzędzi i podpisów grup zaznacza kilka elementów. Właściwości oferują wyrównywanie, najmniejszą lub największą szerokość i wysokość oraz równe odstępy poziome lub pionowe krawędzi. Zablokowane grupy pozostają nieruchome. Przyciski wyrównywania i odstępów mają ikony. Wybrane grupy współdzielą też opcje „Zablokuj położenie i rozmiar” i „Przenoś zawartość z grupą”; „Różne” oznacza, że ich zapisane ustawienia się różnią, a kliknięcie stosuje opcję do wszystkich wybranych grup.",
+        "Użyj Cofnij układ i Ponów układ, aby odwrócić zmiany prezentacji, w tym wybory stron łączników. Zawartość narzędzi zachowuje minimalny użyteczny rozmiar; zawartość grup nie jest skalowana."
+      ]
+    }
+  }
+}

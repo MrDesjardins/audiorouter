@@ -159,7 +159,7 @@ export async function checkPackagedAccessibility(
   const selects = page.locator("section.theme-options select");
   await expect(selects).toHaveCount(2);
   const languageRows = [];
-  for (const language of ["en", "fr", "zh-Hans"]) {
+  for (const language of ["en", "fr", "pl", "ru", "tr", "zh-Hans"]) {
     await selects.nth(0).selectOption(language);
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await expect
@@ -198,6 +198,9 @@ export async function checkPackagedAccessibility(
     const settingsNames = {
       en: "Settings",
       fr: "Paramètres",
+      pl: "Ustawienia",
+      ru: "Параметры",
+      tr: "Ayarlar",
       "zh-Hans": "设置",
     };
     await page

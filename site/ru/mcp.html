@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Настройте встроенный локальный MCP-сервер AudioRouter в Windows для Codex, Claude Code, локального Cowork или ChatGPT. Зарегистрируйте клиента, дайте доступ только на чтение и проверьте первый запрос."><title>Настройка MCP для Codex, Claude Code и ChatGPT — AudioRouter</title><link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/site.css"><script defer src="../assets/site.js"></script><!-- social --><link rel="canonical" href="https://audiorouter.org/ru/mcp.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/mcp.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/mcp.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/mcp.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/mcp.html"><link rel="alternate" hreflang="ru" href="https://audiorouter.org/ru/mcp.html"><link rel="alternate" hreflang="tr" href="https://audiorouter.org/tr/mcp.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/mcp.html"><meta property="og:type" content="website"><meta property="og:locale" content="ru_RU"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="pl_PL"><meta property="og:locale:alternate" content="tr_TR"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Настройка MCP для Codex, Claude Code и ChatGPT — AudioRouter"><meta property="og:description" content="Настройте встроенный локальный MCP-сервер AudioRouter в Windows для Codex, Claude Code, локального Cowork или ChatGPT. Зарегистрируйте клиента, дайте доступ только на чтение и проверьте первый запрос."><meta property="og:url" content="https://audiorouter.org/ru/mcp.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+<body><div data-header></div><main class="mcp-guide">
+<section class="page-hero wrap">
+<div class="eyebrow">Model Context Protocol</div>
+<h1>Подключите Codex, Claude или ChatGPT<br><em>к AudioRouter.</em></h1>
+<p>AudioRouter включает локальный MCP-сервер для Windows. Пользуйтесь им из Codex, Claude Code, локального Cowork или ChatGPT с тем доступом, который выберете. Начните с доступа только на чтение, проверьте запрос, а затем давайте только то, что нужно для задачи.</p>
+<div class="actions"><a class="button primary" href="download.html">Скачать AudioRouter</a><a class="button" href="#local">Настроить клиента</a><a class="button" href="#troubleshooting">Решение проблем</a></div>
+<img class="hero-graphic short" src="../assets/mcp-visual.svg" alt="Ассистент предлагает маршрут, а AudioRouter показывает изменение заранее">
+</section>
+
+<section class="section wrap" id="install">
+<div class="heading"><div><div class="eyebrow">1 / Установить и открыть</div><h2>Начните с AudioRouter на нужном компьютере.</h2></div><p>Сервер входит в AudioRouter, отдельно его скачивать не нужно.</p></div>
+<div class="split">
+<div>
+<p>Установите AudioRouter на тот компьютер с Windows, к которому подключены ваши микрофон и колонки. Используйте ту же учётную запись Windows, под которой будет работать ассистент, и держите AudioRouter открытым, пока клиент подключён. MCP-сервер использует бэкенд приложения и его локальный именованный канал.</p>
+<p>Сервер поставляется вместе с установленной программой командной строки. Для прямого локального подключения не нужны ни HTTP API, ни туннель OpenAI.</p>
+<p>Откройте в AudioRouter <b>Параметры → ИИ-помощники (MCP)</b> и выберите, где работает ваш помощник. Установка AudioRouter делает сервер доступным на этом компьютере, но его ещё нужно настроить в самом ассистенте.</p>
+<p>Хотите, чтобы ассистент распознавал вопросы о настройке AudioRouter? Установите в поддерживаемом приложении необязательный <a href="https://github.com/MrDesjardins/audiorouter/tree/main/integrations/assistant/audiorouter-setup">навык настройки AudioRouter</a>. Он проверяет, доступны ли уже инструменты, и подсказывает нужные шаги. MCP-подключение и его разрешения настраиваются отдельно.</p>
+</div>
+<div class="principles">
+<div><b>Тот же компьютер</b><small>Ассистент должен работать на этом компьютере с Windows, рядом с AudioRouter и аудиоустройствами. Облачные задачи не могут запустить эту локальную команду.</small></div>
+<div><b>Отдельное подключение</b><small>Дайте каждому ассистенту своё имя и сначала роль «Наблюдатель». Имя определяет разрешения внутри AudioRouter, а не вашу учётную запись ассистента.</small></div>
+<div><b>Без токена в команде</b><small>Сгенерированные команда и конфигурация содержат пути и идентификатор клиента. Не вставляйте API-токен и не открывайте локальный канал в сеть.</small></div>
+</div>
+</div>
+</section>
+
+<section class="section muted" id="local"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">2 / Локальные клиенты</div><h2>Подключите локального ассистента.</h2></div><p>Codex, Claude Code и другие stdio-клиенты сами запускают сервер.</p></div>
+<p>После новой установки, прежде чем авторизовать клиента, разрешите AudioRouter использовать ваши устройства в разделе <b>Параметры → Доступ к устройствам</b>. Ассистенту это доступа к устройствам не даёт. Если в вашей версии нет новых пошаговых элементов (в том числе в 0.0.37), используйте доступные настройки Codex, Claude Code или <b>Другое MCP-приложение</b>. Для Claude Desktop и настольного ChatGPT возьмите исполняемый файл и аргументы из <b>Другое MCP-приложение</b>. Чтобы проверить чтение в такой версии, после первого запроса посмотрите <b>Недавняя активность MCP</b>.</p>
+<p>В поле <b>Где работает ваш помощник?</b> выберите <b>На этом ПК</b>, введите имя подключения и авторизуйте именно это имя как <b>Наблюдателя</b> в разделе <b>Разрешения клиента</b>. Точные значения берутся из «Параметров»; фрагменты ниже показывают только формат. Перейти к <a href="#codex">Codex</a>, <a href="#claude-code">Claude Code</a>, <a href="#other-host">другому stdio-приложению</a>, <a href="#desktop-chat">чату Claude Desktop</a>, <a href="#cowork">локальному Cowork</a> или <a href="#chatgpt">ChatGPT</a>.</p>
+<div class="cards two">
+<article class="client-card" id="codex">
+<div class="eyebrow">Codex</div>
+<h3>Используйте общую конфигурацию Codex.</h3>
+<ol>
+<li>В AudioRouter выберите <b>Codex</b> и в разделе <b>Проверить локальный доступ</b> убедитесь, что команда, бэкенд и разрешение готовы.</li>
+<li>Нажмите <b>Копировать конфигурацию Codex</b>. В Codex откройте пользовательскую конфигурацию <code>%USERPROFILE%\.codex\config.toml</code> (домашняя папка Codex по умолчанию или настроенная вами). Добавьте в неё скопированный блок <code>[mcp_servers.audiorouter]</code>; не заменяйте остальные настройки.</li>
+<li>Переподключите MCP в Codex или перезапустите Codex. Затем попросите его перечислить ваши сессии AudioRouter.</li>
+</ol>
+<div class="code-card"><div class="code-title">Формат config.toml<i></i></div><pre>[mcp_servers.audiorouter]
+command = "&lt;installed executable from Settings&gt;"
+args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--database", "&lt;database path&gt;", "--pipe", "&lt;named pipe&gt;"]</pre></div>
+<p>Codex CLI, расширение IDE и настольное приложение используют эту локальную конфигурацию, только когда работают с одним и тем же хостом Codex. Веб- и облачные задачи Codex не читают и не запускают конфигурацию этого компьютера.</p>
+<a href="https://developers.openai.com/codex/extend/mcp">Документация Codex по MCP (на английском) ↗</a>
+</article>
+<article class="client-card" id="claude-code">
+<div class="eyebrow">Claude Code</div>
+<h3>Добавьте локальный сервер для своего пользователя.</h3>
+<ol>
+<li>В AudioRouter выберите <b>Claude Code</b> и проверьте состояние в разделе <b>Проверить локальный доступ</b>.</li>
+<li>Нажмите <b>Копировать команду Claude</b>, откройте <b>Windows PowerShell</b> и выполните её один раз. Она добавит на уровне пользователя сервер <code>audiorouter</code> с исполняемым файлом, идентификатором клиента, базой данных и каналом этой установки.</li>
+<li>Перезапустите Claude Code или переподключите его MCP-сервер. Проверьте обнаружение командой <code>claude mcp list</code> или <code>/mcp</code>.</li>
+</ol>
+<div class="code-card"><div class="code-title">Формат команды PowerShell<i></i></div><pre>claude mcp add --scope user --transport stdio audiorouter -- '&lt;installed executable&gt;' mcp serve --client-id '&lt;connection name&gt;' --database '&lt;database&gt;' --pipe '&lt;named pipe&gt;'</pre></div>
+<p>Не используйте <code>${</code> в имени подключения и путях: Claude Code подставляет переменные окружения при запуске MCP. Эта команда настраивает Claude Code. Чат Claude Desktop она не настраивает.</p>
+<a href="https://code.claude.com/docs/en/mcp">Документация Claude Code по MCP (на английском) ↗</a>
+</article>
+<article class="client-card" id="other-host">
+<div class="eyebrow">Другое MCP-приложение</div>
+<h3>Используйте стандартный транспорт команд.</h3>
+<ol>
+<li>Выберите <b>Другое MCP-приложение</b> и проверьте состояние в разделе <b>Проверить локальный доступ</b>.</li>
+<li>В настройках MCP этого приложения выберите локальную команду или стандартный транспорт stdio. Введите <b>исполняемый файл</b> и <b>аргументы</b> в отдельные поля точно так, как они показаны в «Параметрах»; аргументы — это JSON-массив.</li>
+<li>Не вставляйте команду в поле удалённого URL. Держите AudioRouter открытым, затем перезапустите или переподключите это MCP-подключение.</li>
+</ol>
+<p>Если приложение спрашивает только URL сервера, оно ожидает удалённую конечную точку MCP, а AudioRouter такой не предоставляет. Используйте приложение с поддержкой stdio или туннель ChatGPT ниже.</p>
+</article>
+<article class="client-card" id="desktop-chat">
+<div class="eyebrow">Чат Claude Desktop</div>
+<h3>Необязательный непроверенный вариант.</h3>
+<p>Если ваш Claude Desktop поддерживает локальный MCP, выберите в AudioRouter <b>Claude Desktop (Chat)</b> и нажмите <b>Копировать конфигурацию Claude Desktop</b>. В Claude Desktop откройте <b>Настройки → Разработчик → Изменить конфигурацию</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>). Добавьте скопированную запись в <code>mcpServers</code>, сохранив остальные. Закройте и снова запустите Claude Desktop. AudioRouter проверил сгенерированную конфигурацию с локальным MCP-процессом, но не проверял живой разговор в Claude Desktop.</p>
+<div class="code-card"><div class="code-title">Формат claude_desktop_config.json<i></i></div><pre>{
+  "mcpServers": {
+    "audiorouter": {
+      "command": "&lt;installed executable from Settings&gt;",
+      "args": ["mcp", "serve", "--client-id", "&lt;connection name&gt;", "--database", "&lt;database path&gt;", "--pipe", "&lt;named pipe&gt;"]
+    }
+  }
+}</pre></div>
+<p>Команда для Claude Code выше не настраивает чат Claude Desktop. Если это приложение не может запустить локальную команду, используйте Codex, Claude Code или локальный Cowork.</p>
+<a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">Руководство по локальным MCP-серверам (на английском) ↗</a>
+</article>
+<article class="client-card" id="chatgpt-desktop">
+<div class="eyebrow">ChatGPT для компьютера</div>
+<h3>Подключение на этом компьютере через локальный хост Codex.</h3>
+<p>Если в вашем настольном приложении есть <b>Settings → MCP servers</b>, нажмите <b>Add server</b>, выберите <b>STDIO</b> и укажите исполняемый файл и аргументы из локальной настройки AudioRouter. Сохраните и нажмите <b>Restart</b>. В поле ввода проверьте подключение командой <code>/mcp</code>. Если в Codex на том же хосте уже есть запись AudioRouter, используйте её.</p>
+<p>Этот вариант зависит от локального хоста и от того, что разрешает ваше рабочее пространство. Для обычного разговора в веб-версии ChatGPT используйте <a href="#chatgpt">настройку туннеля ниже</a>.</p>
+<a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli#connect-an-existing-mcp-server">Настройка локального MCP от OpenAI (на английском) ↗</a>
+</article>
+</div>
+</div></section>
+
+<section class="section wrap" id="cowork">
+<div class="heading"><div><div class="eyebrow">3 / Локальный Cowork</div><h2>Экспортируйте локальный плагин.</h2></div><p>ZIP только с конфигурацией для поддерживаемой локальной задачи Cowork на этом компьютере.</p></div>
+<div class="split">
+<div>
+<ol class="setup-steps">
+<li>Используйте поддерживаемое <b>локальное</b> развёртывание Cowork на этом компьютере с Windows. Облачные задачи Cowork не могут запустить локальную команду MCP, даже из настольного приложения, а политика рабочего пространства может отключать локальные плагины.</li>
+<li>В «Параметры → ИИ-помощники (MCP)» выберите <b>Локальный Cowork</b>. Страница покажет точного клиента <code>audiorouter-cowork-local</code> и его роль. Нажмите <b>Экспортировать плагин Cowork</b>.</li>
+<li>AudioRouter сохранит в «Загрузки» файл с уникальным именем <code>AudioRouter-Cowork-….zip</code> и покажет полный путь. Экспорт включает доступ только для чтения и сохраняет уже выданные разрешения.</li>
+<li>В Cowork откройте <b>Customize → Plugins</b>, загрузите ZIP и включите AudioRouter в <b>локальной</b> задаче.</li>
+<li>Сначала спрашивайте только на чтение. Для изменений выберите <b>Редактор</b> для <code>audiorouter-cowork-local</code>; <b>Оператор</b> также управляет уже воспроизводимым звуком.</li>
+</ol>
+</div>
+<div class="principles">
+<div><b>Только конфигурация</b><small>В ZIP лежат манифест и README с путями этого компьютера. В нём нет ни исполняемого файла, ни ключа, ни звука, ни содержимого базы. Не публикуйте его.</small></div>
+<div><b>То же имя</b><small>Экспорт использует <code>audiorouter-cowork-local</code>. Выдавайте и отзывайте разрешения именно этого клиента, а не отображаемого имени из Cowork.</small></div>
+<div><b>Как убрать доступ</b><small>Отзовите <code>audiorouter-cowork-local</code> в «Разрешениях клиента» и удалите плагин в Cowork. Одно только удаление ZIP доступ не отзывает.</small></div>
+</div>
+</div>
+<p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/cowork-mcp.md">Инструкция по настройке Cowork (на английском) ↗</a> &nbsp; <a href="https://support.claude.com/en/articles/13837440-use-plugins-in-claude">Руководство Anthropic по плагинам (на английском) ↗</a></p>
+</section>
+
+<section class="section muted" id="chatgpt"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">4 / ChatGPT в браузере</div><h2>Подключение через туннель OpenAI.</h2></div><p>Отдельный путь, не связанный с локальной настройкой Codex, Claude Code и Cowork.</p></div>
+<p class="section-intro">ChatGPT в браузере не может запустить команду на вашем компьютере. Для этого случая AudioRouter поддерживает необязательный OpenAI Secure MCP Tunnel. Нужны существующий туннель на платформе OpenAI и ограниченный runtime-ключ с правами <b>Tunnels Read + Use</b>; никогда не вставляйте ключ администратора. Кому доступна эта функция, решает OpenAI, поэтому проверьте её документацию для своего тарифа.</p>
+<ol class="setup-steps">
+<li>В <a href="https://platform.openai.com/settings/organization/tunnels">OpenAI Platform → Tunnels</a> создайте или выберите туннель, затем в разделе <a href="https://platform.openai.com/settings/organization/api-keys">API keys</a> создайте ограниченный runtime-ключ с правами Tunnels Read + Use.</li>
+<li>В AudioRouter откройте «Параметры → ИИ-помощники (MCP)» и выберите <b>ChatGPT</b>. Введите ID туннеля и runtime-ключ, затем нажмите <b>Сохранить безопасно и подключить</b>. Ключ защищён для вашей учётной записи Windows и не сохраняется в ChatGPT.</li>
+<li>Дождитесь состояния <b>Туннель готов</b>. Оно означает, что локальная часть подключена, но ещё не доказывает, что ChatGPT может ею пользоваться.</li>
+<li>В ChatGPT откройте <b>Plugins → Add → Add custom MCP server</b>. Назовите сервер AudioRouter, выберите <b>Tunnel</b> и тот же туннель. Для самого MCP-сервера выберите <b>No authentication</b>: туннель по-прежнему использует ограниченный ключ в AudioRouter. Прочитайте предупреждение и выберите <b>Create as a plugin</b>.</li>
+<li>Установите плагин, затем в новом разговоре выберите AudioRouter через <b>@</b> или из меню добавления инструментов. Попросите перечислить ваши сессии, затем посмотрите <b>Недавняя активность MCP</b> в AudioRouter.</li>
+</ol>
+<p>Первое подключение регистрирует <code>audiorouter-chatgpt</code> как <b>Наблюдателя</b>. Дайте роль <b>Редактор</b>, чтобы создавать и изменять сессии; роль <b>Оператор</b> позволяет также управлять уже воспроизводимым звуком. «Воспроизвести» нажимается только в AudioRouter. «Отключиться» останавливает локальную часть и оставляет туннель и ключ OpenAI на месте; отзывайте или меняйте их на платформе OpenAI. <b>Забыть сохранённые данные</b> удаляет только локальную защищённую копию.</p>
+<p><a href="https://github.com/openai/tunnel-client/blob/master/docs/end-user-guide.md">Руководство OpenAI по туннелю (на английском) ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/chatgpt-mcp-example.md">Пример AudioRouter с ChatGPT с иллюстрациями (на английском) ↗</a> &nbsp; <a href="https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt">Справка ChatGPT по MCP (на английском) ↗</a></p>
+<p class="callout">Обходного пути через localhost или открытого сервера нет. Стандартная форма удалённого коннектора ожидает удалённый URL, а AudioRouter не открывает свой локальный канал как веб-адрес.</p>
+</div></section>
+
+<section class="section wrap" id="first-request">
+<div class="heading"><div><div class="eyebrow">5 / Первый запрос</div><h2>Попросите что-нибудь только прочитать.</h2></div><p>Проверьте путь, прежде чем давать доступ на изменение.</p></div>
+<div class="split">
+<div>
+<p>Добавив AudioRouter в прямой локальный клиент, нажмите <b>Проверить подключение помощника</b>, если эта кнопка есть. В течение двух минут после начала проверки отправьте в окне самого ассистента этот запрос только на чтение. Его можно отправить и тогда, когда проверка недоступна:</p>
+<div class="code-card"><div class="code-title">Первый запрос только на чтение<i></i></div><pre>Используй AudioRouter и перечисли мои сессии. Ничего не меняй.</pre></div>
+</div>
+<div>
+<p>Для прямого локального клиента смотрите результат в разделе <b>Проверить подключение помощника</b> в AudioRouter. Там ищется свежий успешный вызов <code>list_sessions</code> именно от этого подключения на бэкенде этого окна. <b>Проверить локальный доступ</b> лишь проверяет установленную команду и разрешение до того, как вы обратитесь к ассистенту.</p>
+<p>Если проверка недоступна (старая версия, окно с внешним бэкендом, локальный Cowork или туннель ChatGPT), найдите в <b>Недавней активности MCP</b> нужного клиента и успешный вызов <code>list_sessions</code> после вашего запроса. Там видны названия инструментов и результаты без звука и значений аргументов. Это помогает разобраться с подключением, но не доказывает, какой бэкенд обработал запрос.</p>
+</div>
+</div>
+</section>
+
+<section class="section muted" id="permissions"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">Разрешения и приватность</div><h2>Ассистент получает только тот доступ, который вы даёте.</h2></div><p>Роли обеспечивает бэкенд, а не текст запроса.</p></div>
+<div class="cards three">
+<article><h3>Наблюдатель</h3><p>Читает сессии, устройства, состояние, схемы и сохранённые метаданные. Безопасный вариант по умолчанию для проверки настройки и вопросов.</p></article>
+<article><h3>Редактор</h3><p>Создаёт и изменяет сессии: добавляет, соединяет и настраивает инструменты, заполняет кнопки звуковой панели, отменяет изменения, дублирует и удаляет сессии.</p></article>
+<article><h3>Оператор</h3><p>Также управляет уже воспроизводимым звуком: нажимает и останавливает звуки панели, запускает и ставит на паузу «Аудиофайл», перемещает «Сдвиг по времени», сбрасывает «Индикатор уровня», отключает микрофон или останавливает сессию.</p></article>
+</div>
+<p>«Воспроизвести» — отдельный случай. Чтобы открыть аудиоустройства, нужно право администрирования устройств, а MCP-клиенты его никогда не получают. Нажимайте <b>Воспроизвести</b> в AudioRouter сами. Управление записью — отдельный выбор для каждого клиента: отметьте для него <b>Также разрешить записи</b> в «Подключённых клиентах». По умолчанию это выключено, а отзыв разрешения сбрасывает этот выбор.</p>
+<p>MCP передаёт настройки и сводную телеметрию, а не необработанный звук с микрофона. Локальный транспорт говорит только о том, где работает процесс инструментов; поставщик вашего ассистента всё равно может получать результаты запрошенных инструментов, например названия сессий и настройки, по своим условиям.</p>
+<p>Чтобы убрать доступ, отзовите клиента в <b>Разрешениях клиента</b>. Это действует даже на уже работающее подключение. Можно также удалить сервер из конфигурации ассистента и перезапустить его, но одно это не отзывает разрешение AudioRouter. Для ChatGPT отключите туннель в AudioRouter и отзовите runtime-ключ на платформе OpenAI, если он больше не нужен.</p>
+</div></section>
+
+<section class="section wrap" id="troubleshooting">
+<div class="heading"><div><div class="eyebrow">Решение проблем</div><h2>Если подключение не работает.</h2></div><p>Начните с точных значений и списка активности.</p></div>
+<div class="faq">
+<details><summary>«Проверить локальный доступ» сообщает, что команды нет.</summary><p>Приложение не нашло свою установленную команду MCP. Обновите или восстановите AudioRouter, затем снова откройте «Параметры». Устаревшая команда от прежней установки тоже может не пройти проверку протокола.</p></details>
+<details><summary>Клиент запускается, но AudioRouter недоступен.</summary><p>Держите AudioRouter открытым на том же компьютере с Windows под той же учётной записью. Снова скопируйте настройку из AudioRouter, чтобы команда содержала его именованный канал, затем ещё раз проверьте локальное состояние.</p></details>
+<details><summary>Клиент использует не то имя или пути.</summary><p>Снова скопируйте из «Параметров» исполняемый файл, идентификатор клиента, базу данных и именованный канал. После переустановки или переноса старые пути и каналы не действуют. Авторизуйте ровно то имя подключения, что показано в «Параметрах»; не используйте идентификатор другого клиента.</p></details>
+<details><summary>У клиента нет инструментов AudioRouter.</summary><p>Переподключите его MCP или перезапустите клиента. В Claude Code выполните <code>claude mcp list</code> или <code>/mcp</code>. В Cowork включите плагин в локальной задаче. В поддерживаемом локальном настольном ChatGPT проверьте <b>Settings → MCP servers</b> и перезапустите. Для ChatGPT в браузере установите плагин с туннелем и включите его в разговоре.</p></details>
+<details><summary>Изменения или управление звуком запрещены.</summary><p>Наблюдатель может только читать. Дайте роль «Редактор», чтобы создавать и изменять сессии, или «Оператор», чтобы управлять уже воспроизводимым звуком. Текст запроса не может обойти разрешения бэкенда. Для записи нужно отдельно включить «Также разрешить записи».</p></details>
+<details><summary>Облачная задача не видит инструменты.</summary><p>Облачные задачи и ChatGPT в браузере не могут запустить локальный процесс на вашем компьютере. Используйте локальный Cowork, Codex или Claude Code локально либо туннель OpenAI для ChatGPT. Обычный удалённый MCP пока недоступен.</p></details>
+<details><summary>Туннель готов, но в ChatGPT нет инструментов.</summary><p>Состояние «Туннель готов» охватывает только путь от AudioRouter до OpenAI. Добавьте и выберите тот же туннель в ChatGPT Plugins, создайте плагин и включите его в этом разговоре. Проверьте текущие требования OpenAI к учётной записи и рабочему пространству.</p></details>
+<details><summary>Чат Claude Desktop не видит сервер.</summary><p>AudioRouter не проверял чат Claude Desktop. Убедитесь, что ваша сборка Desktop поддерживает локальные MCP-серверы, проверьте файл JSON и перезапустите Desktop. Команда для Claude Code не настраивает чат Claude Desktop.</p></details>
+<details><summary>Где посмотреть, что произошло?</summary><p>Откройте «Недавнюю активность MCP» в «Параметры → ИИ-помощники (MCP)». Там видны названия инструментов и результаты для каждого клиента; исходные аргументы и звук туда не входят. Для администраторов команда stdio описана в инструкции по работе без интерфейса.</p></details>
+</div>
+<p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/headless-runbook.md">Инструкция по работе без интерфейса (на английском) ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/cowork-mcp.md">Настройка Cowork (на английском) ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/chatgpt-mcp-example.md">Пример с ChatGPT (на английском) ↗</a></p>
+</section>
+
+<section class="bottom-cta wrap"><div><h2>Подключите клиента.</h2><p>Откройте «Параметры», затем «ИИ-помощники (MCP)» и начните с подключения только на чтение.</p></div><a class="button primary" href="download.html">Получить AudioRouter ↗</a></section>
+</main><div data-footer></div></body></html>

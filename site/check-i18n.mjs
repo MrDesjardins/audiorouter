@@ -1,12 +1,13 @@
-// Checks the French (fr/) and Simplified Chinese (zh-hans/) pages against their
-// English originals. Run from any directory:
+// Checks the French (fr/), Simplified Chinese (zh-hans/), Polish (pl/), Russian
+// (ru/) and Turkish (tr/) pages against their English originals. Run from any directory:
 //   node site/check-i18n.mjs            fail on any mismatch in translated pages
 //   node site/check-i18n.mjs --strict   also fail on English pages with no translation
 // For every English page (top level and tools/) that has a translated counterpart:
 // same element ids in the same order, the right <html lang>, every local href/src
 // resolves (with exact case: GitHub Pages is case-sensitive), lowercase language
 // folders, the same data-notice markers (for example the unsigned-preview notice),
-// and no leftover English sentences.
+// no leftover English sentences, and no English thousands comma where the comma
+// is the decimal mark (fr, pl, ru, tr), in the pages and the guide overlays.
 import { readFile, readdir } from 'node:fs/promises';
 import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,9 @@ import { fileURLToPath } from 'node:url';
 export const locales = [
   { dir: 'fr/', lang: 'fr' },
   { dir: 'zh-hans/', lang: 'zh-Hans' },
+  { dir: 'pl/', lang: 'pl' },
+  { dir: 'ru/', lang: 'ru' },
+  { dir: 'tr/', lang: 'tr' },
 ];
 
 // Product, format and protocol names stay English everywhere.
@@ -34,6 +38,17 @@ const commonWords = new Set(`the and of to in is are you your it its this that t
   run turn turns send sends play plays lets whether until during since through under up down out off per via
   tool tools device devices app apps file files sound sounds mic microphone speakers headphones input output
   inputs outputs setting settings control controls level volume mute volume`.split(/\s+/).filter(Boolean));
+
+// Per-language words that are also in `commonWords` but are ordinary words in
+// that language. For that language only they neither count towards a run nor
+// end one; fr and zh-Hans keep
+// the full list. Polish: to, do, we, my, by, no, one. Turkish: can, it, in, is.
+// Russian is written in Cyrillic, so no Latin word needed excluding.
+const languageExclusions = {
+  pl: new Set(['to', 'do', 'we', 'my', 'by', 'no', 'one']),
+  ru: new Set(),
+  tr: new Set(['can', 'it', 'in', 'is']),
+};
 
 // A single pass over the string: an entity is decoded once, so "&amp;lt;" ends
 // as "&lt;" and never as "<". Unknown entities become a space, as before.
@@ -226,7 +241,8 @@ export function textFragments(html) {
 }
 
 /** Runs of `minWords` or more consecutive common English words in one text fragment. */
-export function englishRuns(fragment, minWords = 4) {
+export function englishRuns(fragment, minWords = 4, lang = 'en') {
+  const excluded = languageExclusions[lang] ?? new Set();
   let text = fragment;
   for (const name of [...allowlist].sort((a, b) => b.length - a.length)) {
     text = text.split(name).join(' | ');
@@ -239,7 +255,11 @@ export function englishRuns(fragment, minWords = 4) {
       run = [];
     };
     for (const word of piece.toLowerCase().match(/[\p{L}][\p{L}'’-]*/gu) ?? []) {
-      if (commonWords.has(word.replace(/[’]/g, "'"))) run.push(word);
+      const normalized = word.replace(/[’]/g, "'");
+      // An excluded word is skipped: untranslated English that contains "to"
+      // or "is" must still add up to a run.
+      if (excluded.has(normalized)) continue;
+      if (commonWords.has(normalized)) run.push(word);
       else flush();
     }
     flush();
@@ -248,8 +268,24 @@ export function englishRuns(fragment, minWords = 4) {
 }
 
 /** Leftover-English findings for a whole translated page. */
-export function leftoverEnglish(html) {
-  return textFragments(html).flatMap((f) => englishRuns(f).map((run) => ({ fragment: f, run })));
+export function leftoverEnglish(html, lang = 'en') {
+  return textFragments(html).flatMap((f) => englishRuns(f, 4, lang).map((run) => ({ fragment: f, run })));
+}
+
+// Languages that read "1,500" as one and a half. They write four digits without
+// a separator and group longer numbers with a space (tr: a dot).
+export const decimalCommaLanguages = ['fr', 'pl', 'ru', 'tr'];
+
+/** English-style grouped numbers ("1,500") in a text of a decimal-comma language. */
+export function englishThousands(fragment, lang) {
+  if (!decimalCommaLanguages.includes(lang)) return [];
+  return fragment.match(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?!\d)/g) ?? [];
+}
+
+/** Every string value of parsed JSON. */
+function stringValues(value) {
+  if (typeof value === 'string') return [value];
+  return value && typeof value === 'object' ? Object.values(value).flatMap(stringValues) : [];
 }
 
 async function htmlNames(dir) {
@@ -342,8 +378,27 @@ async function run(strict) {
         } else fail(`link "${ref}" does not resolve to a file (case-sensitive)`);
       }
 
-      for (const { fragment, run: words } of leftoverEnglish(tr)) {
+      for (const { fragment, run: words } of leftoverEnglish(tr, l.lang)) {
         fail(`leftover English "${words}" in "${fragment.slice(0, 80)}"`);
+      }
+
+      for (const fragment of textFragments(tr)) {
+        for (const number of englishThousands(fragment, l.lang)) {
+          fail(`"${number}" reads as a decimal in ${l.lang}; in "${fragment.slice(0, 80)}"`);
+        }
+      }
+    }
+  }
+
+  // Guide overlays also feed text the pages keep in attributes and scripts
+  // (clip captions), so read the source strings too.
+  for (const l of locales) {
+    const folder = resolve(site, 'guide-content', l.dir);
+    for (const name of (await readdir(folder).catch(() => [])).filter((n) => n.endsWith('.json')).sort()) {
+      for (const value of stringValues(JSON.parse(await readFile(resolve(folder, name), 'utf8')))) {
+        for (const number of englishThousands(value, l.lang)) {
+          failures.push(`guide-content/${l.dir}${name}: "${number}" reads as a decimal in ${l.lang}; in "${value.slice(0, 80)}"`);
+        }
       }
     }
   }

@@ -8,7 +8,7 @@ import { openSettings } from "./workbench";
  * browser build; the English cases always run.
  */
 const THEMES = ["dark", "light", "high-contrast"];
-const LANGUAGE_TAGS = ["en", "fr", "zh-Hans", "en-XA"];
+const LANGUAGE_TAGS = ["en", "fr", "pl", "ru", "tr", "zh-Hans", "en-XA"];
 
 async function horizontalOverflow(page: Parameters<typeof openSettings>[0]) {
   return page.evaluate(() => {

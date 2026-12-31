@@ -362,9 +362,7 @@ export function SignalFlowPanel({
                           return;
                         }
                         setGroupExecutablePaths((paths) =>
-                          paths.some((item) => item.toLocaleLowerCase() === path.toLocaleLowerCase())
-                            ? paths
-                            : [...paths, path],
+                          paths.some((item) => item.toLowerCase() === path.toLowerCase()) ? paths : [...paths, path],
                         );
                         setExecutablePath("");
                         setPickerMessage("");
@@ -460,7 +458,7 @@ export function SignalFlowPanel({
                           );
                         })}
                         {groupExecutablePaths.map((path) => (
-                          <label key={path.toLocaleLowerCase()} className="checkbox-row">
+                          <label key={path.toLowerCase()} className="checkbox-row">
                             <input
                               type="checkbox"
                               checked

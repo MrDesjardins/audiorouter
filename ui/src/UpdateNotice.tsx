@@ -172,7 +172,7 @@ export function VersionLine({
   }
   return (
     <p className="eyebrow app-version-line">
-      AudioRouter{" "}
+      <span lang="en">AudioRouter</span>{" "}
       <span className="app-version" aria-label={tr("version.versionLabel", { version: APP_VERSION })}>
         {APP_VERSION}
       </span>

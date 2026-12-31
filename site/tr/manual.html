@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Temel kılavuz — AudioRouter</title>
+    <meta name="description" content="AudioRouter’da ilk ses yolunuzu kurun, grupları düzenleyin, bağlantıları özelleştirin, efekt ekleyin ve kayıt yapın.">
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <script defer src="../assets/site.js"></script>
+
+  <!-- social --><link rel="canonical" href="https://audiorouter.org/tr/manual.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/manual.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/manual.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/manual.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/manual.html"><link rel="alternate" hreflang="ru" href="https://audiorouter.org/ru/manual.html"><link rel="alternate" hreflang="tr" href="https://audiorouter.org/tr/manual.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/manual.html"><meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="pl_PL"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Temel kılavuz — AudioRouter"><meta property="og:description" content="AudioRouter’da ilk ses yolunuzu kurun, grupları düzenleyin, bağlantıları özelleştirin, efekt ekleyin ve kayıt yapın."><meta property="og:url" content="https://audiorouter.org/tr/manual.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+  <body>
+    <div data-header></div>
+    <main>
+      <section class="page-hero wrap">
+        <div class="eyebrow">Sade dille kılavuz</div>
+        <h1> İlk ses yolunuzu<br /> <em>kurun.</em>
+        </h1>
+        <p>Yol, sesin izlediği bir güzergâhtır. Bir mikrofonu bir efektten geçirip bir uygulamaya ulaştırmak için şu adımları izleyin.</p>
+        <div class="manual-flow">
+          <span>Mikrofon</span> <b>→</b> <span>Efekt</span> <b>→</b> <span>Hedef</span>
+        </div>
+      </section>
+      <section class="manual-content wrap">
+        <nav class="manual-index">
+          <b>Bu kılavuzda</b> <a href="#first-route">İlk yolunuz</a> <a href="#canvas">Gruplar ve bağlantılar</a> <a href="stream-deck.html#macros">Makro düğmeleri</a> <a href="#virtual">Sanal kablo</a> <a href="#record">Kayıt yapın</a> <a href="#api">API veya MCP</a> <a href="#themes">Kendi temanız</a> <a href="#keybindings">Klavye kısayolları</a> <a href="#trouble">Ses yok mu?</a>
+        </nav>
+        <div class="manual-steps">
+          <section id="first-route">
+            <div class="eyebrow">01 / Bağlanın</div>
+            <h2>İlk yolunuzu oluşturun.</h2>
+            <p> AudioRouter’ı ilk açtığınızda <em>Ne yapmak istiyorsunuz?</em> diye sorar ve <em>Mikrofonumu temizle</em> ile <em>Discord’a mikrofon</em> (Mikrofon, Konuşma Gürültü Azaltma, Kapı, Kompresör, sonra Discord’un dinlediği kablo) gibi başlangıç yolları sunar. Oynat’a basana kadar hiçbir şey çalmaz. <em>Boş başla</em> seçeneğini seçip aşağıdaki adımları da izleyebilirsiniz. </p>
+            <ol>
+              <li>
+                <b>AudioRouter’ı açın.</b> Windows sorduğunda aygıt erişimine izin verin. Ses yalnızca bir oturumu başlatmayı seçtiğinizde başlar. </li>
+              <li>
+                <b>Bir giriş ekleyin.</b> Duymak istediğiniz mikrofonu veya ses aygıtını seçin. </li>
+              <li>
+                <b>İsterseniz bir efekt ekleyin.</b> Girişten sonra bir EQ, kapı veya kompresör bağlayın. </li>
+              <li>
+                <b>Bir hedef ekleyin.</b> Bir çıkış veya uyumlu bir sanal uç nokta seçin. </li>
+              <li>
+                <b>Blokları bağlayın.</b> Kaynak çıkışından sonraki aracın girişine sürükleyin. </li>
+              <li>
+                <b>Oynat’a basın.</b> Ölçerleri izleyin. Mikrofona konuşun ve düzeyleri ayarlayın. </li>
+            </ol>
+            <img
+              class="manual-image"
+              src="../assets/hero-route.svg"
+              alt="Efektlerden geçip bir aramaya ve kulaklığa yönlendirilen mikrofon"
+            />
+          </section>
+          <section id="canvas">
+            <h2>Bir zinciri bir arada tutun.</h2>
+            <p>Araçlar’da bir Grup ekleyin ve çerçevesini bir arada tutmak istediğiniz kartları tamamen kapsayacak şekilde boyutlandırın. Örneğin Kapı ve Kompresörünüzü içine koyup kulaklığınızı dışarıda bırakın. <b>Düzenle</b>’ye tıklayın. Çerçeve ve içindekiler, seçtiğiniz aralıkları koruyarak tek parça olarak taşınır. Yalnızca çerçeveyle kısmen çakışan bir kart ayrı kalır. Kilitli gruplar yerinde kalır. Geri dönmek için <b>Düzenlemeyi geri al</b>’ı kullanın.</p>
+            <h3>Sesi değiştirmeden çizgileri değiştirin</h3>
+            <p><b>Ayarlar → Görünüm → Bağlantı kıvrımları</b> bölümünü açın. Klasik eğri, Yumuşak yay, Dik açılı kıvrımlar veya Düz çizgiler seçeneklerinden birini seçin. AudioRouter bu bilgisayardaki tüm oturumlar için tek bir stil hatırlar. Yalnızca bir bağlantı için, çizginin her kartın hangi tarafına bağlanacağını <b>+</b> menüsünden seçin.</p>
+            <h3>İki kartın arasına araç ekleyin</h3>
+            <p>Çizgideki <b>+</b> simgesine tıklayın. İşaretçiyi listenin üzerinde tutup kaydırarak tuvali yakınlaştırmadan alttaki araçlara ulaşın. Ok tuşlarını, Home ve End’i de kullanabilirsiniz. Enter ile veya tıklayarak bir araç seçin; Escape vazgeçer. İki yeni bağlantıyı kontrol edin, sonra yolu <b>Kaydet</b> ile kaydedin.</p>
+            <p>Bu talimatlar 0.0.38’den sonraki güncellemeyi anlatır. Bir denetim eksikse <a href="releases.html">sürüm notlarına</a> bakın.</p>
+          </section>
+          <section id="virtual">
+            <div class="eyebrow">02 / Bir uygulama bağlayın</div>
+            <h2>Sesi sanal bir kabloya gönderin.</h2>
+            <p>Sanal kablo, uygulamalar arasında bir tel gibi çalışır. Bir uygulama içine ses çalar; bir diğeri onu giriş olarak seçer.</p>
+            <ol>
+              <li>VB-CABLE veya Voicemeeter gibi uyumlu bir sanal ses uç noktası kurun.</li>
+              <li>Kaynak uygulamada çıkış olarak kablonun oynatma tarafını seçin.</li>
+              <li> AudioRouter’da desteklenen bir giriş veya çıkış aygıtı düğümünde kablo uç noktasını seçin ve yolunuza bağlayın. </li>
+              <li>Hedef uygulamada mikrofon olarak kablonun yakalama tarafını seçin.</li>
+              <li>Ses çalın ve her adımda ölçerleri kontrol edin.</li>
+            </ol>
+            <p class="callout">
+              <b>İpucu:</b> Aygıt yönünü dikkatle okuyun. Önce kısık bir sinyalle deneyin. </p>
+          </section>
+          <section id="record">
+            <div class="eyebrow">03 / Bir kayıt alın</div>
+            <h2>Bir kolu kaydedin.</h2>
+            <ol>
+              <li>Yakalamak istediğiniz yol bölümüne bir Kaydedici düğümü ekleyin.</li>
+              <li>Bir klasör ve WAV, FLAC veya MP3 seçin.</li>
+              <li>O kaydediciyi bilerek kayda hazırlayın ve hedefi kontrol edin.</li>
+              <li>Oturumu başlatın ve kayda başlayın.</li>
+              <li>Kaydediciyi durdurun ve kayıt kitaplığını açın.</li>
+            </ol>
+            <p class="callout">Ses ve masaüstü için ayrı dosyalar istiyorsanız her kola bir kaydedici koyun.</p>
+          </section>
+          <section id="api">
+            <div class="eyebrow">04 / Tuvalin ötesine geçin</div>
+            <h2>Bir geliştirici aracı veya asistan bağlayın.</h2>
+            <p> Dişli simgesiyle Ayarlar’ı açın; yerel HTTP dinleyicisi için API’yi, bir asistan kurmak için Yapay zekâ asistanları (MCP) bölümünü seçin. </p>
+            <ol>
+              <li>Betikler ve uygulamalar için CLI’yi veya yerel HTTP API’yi kullanın.</li>
+              <li>Codex, Claude Code, yerel Cowork veya ChatGPT için istemcinizin kurulum rehberini izleyin.</li>
+              <li>Salt okunur erişimle başlayın ve yalnızca gerektiğinde daha fazla izin verin.</li>
+            </ol>
+            <a href="api.html">API rehberi →</a> &nbsp; <a href="mcp.html">MCP kurulum rehberi →</a>
+          </section>
+          <section id="themes">
+            <div class="eyebrow">05 / Kendinize göre yapın</div>
+            <h2>Bir renk teması seçin veya oluşturun.</h2>
+            <p> Dişli simgesiyle Ayarlar’ı, ardından <b>Görünüm</b> bölümünü açın. <b>Renk teması</b> Koyu, Açık, Yüksek kontrast, hazır Neon Cyber Punk, Hacker ve Altın Zeytin temalarını ve oluşturduğunuz tüm temaları listeler. </p>
+            <ol>
+              <li> <b>Yeni tema oluştur</b>’u seçin. Varsayılan paletten veya kullandığınız özel temadan başlar. </li>
+              <li>Bir ad verin ve koyu veya açık bir temel görünüm seçin.</li>
+              <li> <b>Palet renklerini düzenle</b>’yi açarak arka planı, panelleri, metni, vurgu rengini, ses sinyalini, bağlantı noktalarını ve daha fazlasını ayarlayın. Değişiklikler küçük bir önizleme çalışma alanında hemen görünür ve bu bilgisayara otomatik kaydedilir. Bir renk çifti okunması çok zorsa bir uyarı onu adıyla belirtir; renk adına tıklayınca, yönergeyi karşılamayan tonları işaretleyen o seçiciye gidersiniz. </li>
+              <li> Küçük bir JSON dosyası olarak kaydetmek için <b>Bu temayı dışa aktar</b>’ı, birinin sizinle paylaştığı bir temayı eklemek için <b>Tema dosyası içe aktar</b>’ı kullanın. </li>
+              <li> Özel bir temayı kaldırmak için onu seçin, ardından <b>Bu temayı sil…</b> seçeneğini kullanıp onaylayın. Yerleşik temalar silinemez. </li>
+            </ol>
+            <p class="callout"> Tema dosyasında yalnızca renkler ve bir ad bulunur. Bir temayı içe aktarmak sesinizi, aygıtlarınızı veya oturumlarınızı asla değiştirmez. </p>
+            <p> AudioRouter <b>Windows Ekran Okuyucusu</b> ile çalışır (Win+Ctrl+Enter’a basın): Sekme tuşuyla ilerlerken her düğme, kart ve ayar adını okur. <b>Yol listesinden</b> fare kullanmadan bir yol kurabilirsiniz; pencere %150 ve %200 ekran ölçeklendirmesinde okunaklı kalır. </p>
+          </section>
+          <section id="keybindings">
+            <div class="eyebrow">06 / Klavye kısayolları</div>
+            <h2>Bir yolu her pencereden kontrol edin.</h2>
+            <p> Genel tuş bağlamaları, AudioRouter tepsiye küçültülmüş olsa bile Windows’ta çalışır; böylece oyundan çıkmadan mikrofonunuzu sessize alabilir veya bir ses çalabilirsiniz. </p>
+            <ol>
+              <li> Dişli simgesiyle Ayarlar’ı, ardından <b>Klavye kısayolları</b> bölümünü açın ve <b>Tuş bağlaması ekle</b>’yi seçin. </li>
+              <li> Bir ad verin ve <b>Eylem</b> seçin: oturumu başlat veya durdur, mikrofonu sessize al, bas konuş (tuşu basılı tuttuğunuz sürece sessizliği kaldırır) veya bir <b>Ses paneli</b> yuvasını çal. Yuva için önce oturuma bir Ses paneli aracı ekleyin. </li>
+              <li>Kısayol alanına tıklayın ve bir tuş birleşimine, bir işlev tuşuna (F1–F24) veya farenin yan düğmesine basın.</li>
+              <li> <b>Tuş bağlamasını kaydet</b>’i seçin. Yalnızca kaydettikten sonra etkin olur. </li>
+            </ol>
+            <p class="callout"> Varsayılan olarak tuş diğer uygulamalara da ulaşır. Onlardan gizlemek için <b>Tuşu geçir</b> işaretini kaldırın. İki tuş bağlaması aynı kısayolu paylaşırsa ikisi de çalışır. Uygulamanın ses kısayolları yalnızca bunlardır. </p>
+          </section>
+          <section id="trouble">
+            <div class="eyebrow">07 / Hızlı çözümler</div>
+            <h2>Ses duyamıyorsanız.</h2>
+            <ul>
+              <li>
+                <b>Her bağlantıyı kontrol edin.</b> Bağlanmamış bir blok ses almaz. </li>
+              <li>
+                <b>Aygıtı kontrol edin.</b> Takılı olduğunu ve uygulamanın beklenen uç noktayı kullandığını doğrulayın. </li>
+              <li>
+                <b>Ölçerleri izleyin.</b> Sinyalin nerede kaybolduğunu bulun. </li>
+              <li>
+                <b>Sessize almayı ve atlatmayı kontrol edin.</b> Sessize alınan susar; atlatma efekti es geçer. </li>
+              <li>
+                <b>Uygulamanın kendi giriş ayarını kontrol edin.</b> AudioRouter uygulama seçimlerini gizlice değiştirmez. </li>
+              <li>
+                Aygıt veya eklenti hatası varsa <b>Günlükler’i açın</b>. </li>
+            </ul>
+            <p class="callout">Eksik bir mikrofon sessiz kalır. AudioRouter sessizce başka bir girişe geçmez.</p>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div data-footer></div>
+  </body>
+</html>

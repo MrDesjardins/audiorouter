@@ -10032,6 +10032,11 @@ button.danger {
   display: grid;
   place-items: center;
 }
+/* Russian tab names are long: smaller text keeps the gear inside a default-width panel. */
+:root:lang(ru) .workbench-tabs button {
+  font-size: var(--text-xs);
+  padding-inline: 2px;
+}
 .status-views {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

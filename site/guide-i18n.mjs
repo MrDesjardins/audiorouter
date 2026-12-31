@@ -20,6 +20,9 @@ export const siteDir = dirname(fileURLToPath(import.meta.url));
 export const languages = [
   { lang: "fr", dir: "fr" },
   { lang: "zh-Hans", dir: "zh-hans" },
+  { lang: "pl", dir: "pl" },
+  { lang: "ru", dir: "ru" },
+  { lang: "tr", dir: "tr" },
 ];
 export const overlayFolder = (dir) => dir; // guide-content/<dir>/
 

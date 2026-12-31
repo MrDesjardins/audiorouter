@@ -1,0 +1,744 @@
+{
+  "gain": {
+    "gain-demo": {
+      "title": "Kazanç",
+      "description": "Yaklaşık üç saniye sonra Kazanç: 0 dB → −60 dB. Bu sırada Kazanç aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. Daha yüksek negatif değerler sesi kısar."
+    },
+    "gain--gainDb": {
+      "title": "Kazanç",
+      "description": "Yaklaşık üç saniye sonra Kazanç: 0 dB → −12 dB. Bu sırada Kazanç aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. Daha yüksek negatif değerler sesi kısar."
+    },
+    "gain-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Kazanç Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "volume": {
+    "volume-demo": {
+      "title": "Ses düzeyi",
+      "description": "Yaklaşık üç saniye sonra Ses düzeyi: 100% → 0%. Bu sırada Ses düzeyi aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. %0 bu çıkışı susturur."
+    },
+    "volume--percent": {
+      "title": "Ses düzeyi",
+      "description": "Yaklaşık üç saniye sonra Ses düzeyi: 100% → 0%. Bu sırada Ses düzeyi aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. %0 bu çıkışı susturur."
+    },
+    "volume-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Ses düzeyi Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "bassTreble": {
+    "bassTreble-demo": {
+      "title": "Bas",
+      "description": "Yaklaşık üç saniye sonra Bas: 0 dB → −12 dB. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Alçak frekansları keser."
+    },
+    "bassTreble--bassDb": {
+      "title": "Bas",
+      "description": "Yaklaşık üç saniye sonra Bas: 0 dB → −12 dB. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Alçak frekansları keser."
+    },
+    "bassTreble--trebleDb": {
+      "title": "Tiz",
+      "description": "Yaklaşık üç saniye sonra Tiz: 0 dB → −12 dB. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Parlaklığı azaltır."
+    },
+    "bassTreble--bassFrequencyHz": {
+      "title": "Bas frekansı",
+      "description": "Yaklaşık üç saniye sonra Bas frekansı: 500 Hz → 160 Hz. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Ayarı spektrumun daha alt bölümünde tutar."
+    },
+    "bassTreble--trebleFrequencyHz": {
+      "title": "Tiz frekansı",
+      "description": "Yaklaşık üç saniye sonra Tiz frekansı: 1500 Hz → 5000 Hz. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Ayarı daha yüksek frekanslarda tutar."
+    },
+    "bassTreble-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Bas ve Tiz Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "graphicEq": {
+    "graphicEq--band0Db": {
+      "title": "31.5 Hz",
+      "description": "Yaklaşık üç saniye sonra 31.5 Hz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Yalnızca kaynağınızda temiz alt bas varsa ve hoparlörleriniz bunu üretebiliyorsa yükseltin."
+    },
+    "graphicEq--band1Db": {
+      "title": "63 Hz",
+      "description": "Yaklaşık üç saniye sonra 63 Hz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Temiz bir kaynak alt uçta çok ince duyulduğunda biraz ekleyin."
+    },
+    "graphicEq--band2Db": {
+      "title": "125 Hz",
+      "description": "Yaklaşık üç saniye sonra 125 Hz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Yakından kaydedilen bir ses veya enstrüman çok cılız geliyorsa biraz ekleyin."
+    },
+    "graphicEq--band3Db": {
+      "title": "250 Hz",
+      "description": "Yaklaşık üç saniye sonra 250 Hz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Kaynak gövdesiz ve küçük duyulduğunda hafifçe yükseltin."
+    },
+    "graphicEq--band4Db": {
+      "title": "500 Hz",
+      "description": "Yaklaşık üç saniye sonra 500 Hz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Diğer kesmelerden sonra gövde kaybolduysa ölçülü biçimde yükseltin."
+    },
+    "graphicEq-demo": {
+      "title": "1 kHz",
+      "description": "Yaklaşık üç saniye sonra 1 kHz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Düzey eşitlemesinden sonra orta aralık uzak geliyorsa biraz ekleyin."
+    },
+    "graphicEq--band5Db": {
+      "title": "1 kHz",
+      "description": "Yaklaşık üç saniye sonra 1 kHz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Düzey eşitlemesinden sonra orta aralık uzak geliyorsa biraz ekleyin."
+    },
+    "graphicEq--band6Db": {
+      "title": "2 kHz",
+      "description": "Yaklaşık üç saniye sonra 2 kHz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Ses net ama telaffuzu gömülü kalıyorsa hafifçe yükseltin."
+    },
+    "graphicEq--band7Db": {
+      "title": "4 kHz",
+      "description": "Yaklaşık üç saniye sonra 4 kHz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Konuşma arka plan sesine karşı yeterince öne çıkmıyorsa biraz ekleyin."
+    },
+    "graphicEq--band8Db": {
+      "title": "8 kHz",
+      "description": "Yaklaşık üç saniye sonra 8 kHz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Temiz bir kaynak donuk geliyor ve biraz parıltı gerekiyorsa hafifçe yükseltin."
+    },
+    "graphicEq--band9Db": {
+      "title": "16 kHz",
+      "description": "Yaklaşık üç saniye sonra 16 kHz: 0 dB → 12 dB. Bu sırada Grafik EQ aracından sabit pembe gürültü geçer. Temiz ve tam bantlı bir kaynağa minik bir yükseltme hava katabilir."
+    },
+    "graphicEq-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Grafik EQ Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "parametricEq": {
+    "parametricEq--band0Enabled": {
+      "title": "Bant etkin · bant 1",
+      "description": "Yaklaşık üç saniye sonra Bant etkin · bant 1 kapatılır. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Kapalı, filtrenin işleme katkısını kaldırır."
+    },
+    "parametricEq--band0Type": {
+      "title": "Filtre türü · bant 1",
+      "description": "Yaklaşık üç saniye sonra Filtre türü · bant 1: Tepe → Alçak geçiren. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Seçili filtrenin biçimi."
+    },
+    "parametricEq-demo": {
+      "title": "Frekans · bant 1",
+      "description": "Yaklaşık üç saniye sonra Frekans · bant 1: 1000 Hz → 20 Hz. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Daha pes içeriğe doğru taşır."
+    },
+    "parametricEq--band0FrequencyHz": {
+      "title": "Frekans · bant 1",
+      "description": "Yaklaşık üç saniye sonra Frekans · bant 1: 1000 Hz → 20 Hz. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Daha pes içeriğe doğru taşır."
+    },
+    "parametricEq--band0Q": {
+      "title": "Q · bant 1",
+      "description": "Yaklaşık üç saniye sonra Q · bant 1: 1 → 8. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Çan/çentik/bant geçiren filtreleri daraltır; geçiren filtrelerde rezonansı artırabilir."
+    },
+    "parametricEq--band0GainDb": {
+      "title": "Kazanç · bant 1",
+      "description": "Yaklaşık üç saniye sonra Kazanç · bant 1: 9 dB → −12 dB. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Etkilediği bölgeyi keser."
+    },
+    "parametricEq--other-bands": {
+      "title": "Diğer bantlar",
+      "description": "2–16 numaralı bantlar 1. bant ile aynı çalışır, bu yüzden yalnızca 1. bant alan alan kaydedilmiştir. Yaklaşık üç saniye sonra, grafikte olması gereken yere çift tıklanarak ikinci bir bant eklenir (Nokta ekle düğmesi ise 1000 Hz’e ekler), sonra 5000 Hz’de 9 dB kesmeye ayarlanır. 1. bant 1000 Hz’deki 9 dB yükseltmesini korur; böylece sabit pembe gürültü Gelişmiş EQ’dan geçerken iki bandı birlikte duyarsınız. Panel her banda nokta der: filtresini, frekansını, kazancını ve Q’sunu değiştirmek için Nokta seç’ten herhangi birini seçin."
+    },
+    "parametricEq-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Gelişmiş EQ Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "compressor": {
+    "compressor-demo": {
+      "title": "Eşik",
+      "description": "Yaklaşık üç saniye sonra Eşik: −18 dBFS → −60 dBFS. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Düşük değerler sinyalin daha büyük bölümünü sıkıştırır."
+    },
+    "compressor--thresholdDb": {
+      "title": "Eşik",
+      "description": "Yaklaşık üç saniye sonra Eşik: −35 dBFS → −60 dBFS. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Düşük değerler sinyalin daha büyük bölümünü sıkıştırır."
+    },
+    "compressor--ratio": {
+      "title": "Oran",
+      "description": "Yaklaşık üç saniye sonra Oran: 3:1 → 8:1. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Daha güçlü düzey azaltma uygular."
+    },
+    "compressor--attackMs": {
+      "title": "Atak",
+      "description": "Yaklaşık üç saniye sonra Atak: 10 ms → 100 ms. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Devreye girmeyi yavaşlatır."
+    },
+    "compressor--releaseMs": {
+      "title": "Bırakma",
+      "description": "Yaklaşık üç saniye sonra Bırakma: 150 ms → 600 ms. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Toparlanmayı yavaşlatır."
+    },
+    "compressor--kneeDb": {
+      "title": "Diz",
+      "description": "Yaklaşık üç saniye sonra Diz: 6 dB → 18 dB. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Sıkıştırma sınır çevresinde daha kademeli başlar."
+    },
+    "compressor--makeupDb": {
+      "title": "Telafi kazancı",
+      "description": "Yaklaşık üç saniye sonra Telafi kazancı: 0 dB → 24 dB. Bu sırada Kompresör aracından kısa, vızıltılı bir test sesi geçer. Sıkıştırılmış çıkışı yükseltir."
+    },
+    "compressor-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Kompresör Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "gate": {
+    "gate-demo": {
+      "title": "Eşik",
+      "description": "Yaklaşık üç saniye sonra Eşik: −45 dBFS → −80 dBFS. Bu sırada Kapı / Genişletici aracından kısa, vızıltılı bir test sesi geçer. Daha kısık seslerde ve muhtemelen oda gürültüsünde açılır."
+    },
+    "gate--thresholdDb": {
+      "title": "Eşik",
+      "description": "Yaklaşık üç saniye sonra Eşik: −35 dBFS → −80 dBFS. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Daha kısık seslerde ve muhtemelen oda gürültüsünde açılır."
+    },
+    "gate--rangeDb": {
+      "title": "Aralık",
+      "description": "Yaklaşık üç saniye sonra Aralık: 60 dB → 12 dB. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Arka planı daha fazla korur; 0 dB zayıflatmayı devre dışı bırakır."
+    },
+    "gate--attackMs": {
+      "title": "Atak",
+      "description": "Yaklaşık üç saniye sonra Atak: 5 ms → 100 ms. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Devreye girmeyi yavaşlatır."
+    },
+    "gate--hysteresisDb": {
+      "title": "Histerezis",
+      "description": "Yaklaşık üç saniye sonra Histerezis: 3 dB → 9 dB. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Daha büyük düzey düşüşlerinde kapıyı açık tutar."
+    },
+    "gate--ratio": {
+      "title": "Oran",
+      "description": "Yaklaşık üç saniye sonra Oran: 4:1 → 1:1. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. 1:1’de dinamikler değişmeden kalmaya yaklaşır."
+    },
+    "gate--holdMs": {
+      "title": "Tutma",
+      "description": "Yaklaşık üç saniye sonra Tutma: 50 ms → 600 ms. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Daha uzun boşlukları köprüler."
+    },
+    "gate--releaseMs": {
+      "title": "Bırakma",
+      "description": "Yaklaşık üç saniye sonra Bırakma: 150 ms → 600 ms. Bu sırada Kapı / Genişletici aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Toparlanmayı yavaşlatır."
+    },
+    "gate-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Kapı / Genişletici Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "limiter": {
+    "limiter-demo": {
+      "title": "Tavan",
+      "description": "Yaklaşık üç saniye sonra Tavan: −1 dBFS → −12 dBFS. Bu sırada Limiter aracından kısa, vızıltılı bir test sesi geçer. Daha fazla pay bırakır."
+    },
+    "limiter--ceilingDb": {
+      "title": "Tavan",
+      "description": "Yaklaşık üç saniye sonra Tavan: −10 dBFS → −12 dBFS. Bu sırada Limiter aracından basit bir davul döngüsü geçer. Daha fazla pay bırakır."
+    },
+    "limiter--lookaheadMs": {
+      "title": "Önceden bakma",
+      "description": "Yaklaşık üç saniye sonra Önceden bakma: 5 ms → 10 ms. Bu sırada Limiter aracından basit bir davul döngüsü geçer. Daha fazla önceden bakma ve gecikme ekler."
+    },
+    "limiter--releaseMs": {
+      "title": "Bırakma",
+      "description": "Yaklaşık üç saniye sonra Bırakma: 100 ms → 600 ms. Bu sırada Limiter aracından basit bir davul döngüsü geçer. Toparlanmayı yavaşlatır."
+    },
+    "limiter-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Limiter Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "delay": {
+    "delay-demo": {
+      "title": "Gecikme",
+      "description": "Yaklaşık üç saniye sonra Gecikme: 0 ms → 1000 ms. Bu sırada Senkronizasyon (gecikme) aracından basit bir davul döngüsü geçer. Sesi daha sonraya kaydırır."
+    },
+    "delay--delayMs": {
+      "title": "Gecikme",
+      "description": "Yaklaşık üç saniye sonra Gecikme: 0 ms → 1000 ms. Bu sırada Senkronizasyon (gecikme) aracından basit bir davul döngüsü geçer. Sesi daha sonraya kaydırır."
+    },
+    "delay-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Senkronizasyon (gecikme) Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "pitch": {
+    "pitch-demo": {
+      "title": "Yarım tonlar",
+      "description": "Yaklaşık üç saniye sonra Yarım tonlar: 0 → −12. Bu sırada Perde aracından 220 Hz’den 1760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi düşürür."
+    },
+    "pitch--semitones": {
+      "title": "Yarım tonlar",
+      "description": "Yaklaşık üç saniye sonra Yarım tonlar: 0 → −12. Bu sırada Perde aracından 220 Hz’den 1760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi düşürür."
+    },
+    "pitch--cents": {
+      "title": "İnce ayar",
+      "description": "Yaklaşık üç saniye sonra İnce ayar: 0 sent → 70 sent. Bu sırada Perde aracından 220 Hz’den 1760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi hafifçe yükseltir."
+    },
+    "pitch-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Perde Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "dehum": {
+    "dehum-demo": {
+      "title": "Şebeke frekansı",
+      "description": "Yaklaşık üç saniye sonra Şebeke frekansı: 60 Hz → 45 Hz. Bu sırada Uğultu Giderme aracından 50 Hz şebeke uğultusu üzerinde bir test sesi geçer. Seriyi daha aşağı taşır."
+    },
+    "dehum--frequencyHz": {
+      "title": "Şebeke frekansı",
+      "description": "Yaklaşık üç saniye sonra Şebeke frekansı: 60 Hz → 45 Hz. Bu sırada Uğultu Giderme aracından 50 Hz şebeke uğultusu üzerinde bir test sesi geçer. Seriyi daha aşağı taşır."
+    },
+    "dehum--amountPercent": {
+      "title": "Miktar",
+      "description": "Yaklaşık üç saniye sonra Miktar: 50% → 0%. Bu sırada Uğultu Giderme aracından 50 Hz şebeke uğultusu üzerinde bir test sesi geçer. %0’da sesi aynen bırakmaya yaklaşır."
+    },
+    "dehum--harmonics": {
+      "title": "Harmonikler",
+      "description": "Yaklaşık üç saniye sonra Harmonikler: 4 → 1. Bu sırada Uğultu Giderme aracından 50 Hz uğultu ve üst tonları üzerinde bir test sesi geçer. İşlemi daha az uğultu bileşeniyle sınırlar."
+    },
+    "dehum-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Uğultu Giderme Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "declick": {
+    "declick-demo": {
+      "title": "Eşik",
+      "description": "Yaklaşık üç saniye sonra Eşik: 50% → 0%. Bu sırada Tık Giderme aracından keskin tıkırtılı kısık bir cızırtı geçer. Daha ince tıkları da algılar."
+    },
+    "declick--thresholdPercent": {
+      "title": "Eşik",
+      "description": "Yaklaşık üç saniye sonra Eşik: 50% → 0%. Bu sırada Tık Giderme aracından keskin tıkırtılı kısık bir cızırtı geçer. Daha ince tıkları da algılar."
+    },
+    "declick-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Tık Giderme Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "denoise": {
+    "denoise-demo": {
+      "title": "Azaltma",
+      "description": "Yaklaşık üç saniye sonra Azaltma: 70% → 0%. Bu sırada Gürültü Azaltma aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Özgün sesin daha fazlasını korur."
+    },
+    "denoise--reductionPercent": {
+      "title": "Azaltma",
+      "description": "Yaklaşık üç saniye sonra Azaltma: 70% → 0%. Bu sırada Gürültü Azaltma aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Özgün sesin daha fazlasını korur."
+    },
+    "denoise--floorPercent": {
+      "title": "Kalan gürültü",
+      "description": "Yaklaşık üç saniye sonra Kalan gürültü: 10% → 60%. Bu sırada Gürültü Azaltma aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Arka planı daha fazla korur ve daha doğal duyulabilir."
+    },
+    "denoise--learning": {
+      "title": "Gürültü öğren",
+      "description": "Yaklaşık üç saniye sonra Gürültü öğren açılır. Bu sırada Gürültü Azaltma aracından kısık arka plan cızırtısı geçer. Öğrenmeyi yalnızca istenmeyen arka plan varken başlatın."
+    },
+    "denoise-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Gürültü Azaltma Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "speechDenoise": {
+    "speechDenoise-demo": {
+      "title": "Güç",
+      "description": "Yaklaşık üç saniye sonra Güç: 70% → 0%. Bu sırada Konuşma Gürültü Azaltma aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Özgün sinyalin daha fazlasını korur."
+    },
+    "speechDenoise--strengthPercent": {
+      "title": "Güç",
+      "description": "Yaklaşık üç saniye sonra Güç: 70% → 0%. Bu sırada Konuşma Gürültü Azaltma aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Özgün sinyalin daha fazlasını korur."
+    },
+    "speechDenoise-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Konuşma Gürültü Azaltma Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "spectralGate": {
+    "spectralGate-demo": {
+      "title": "Gürültü üstü eşik",
+      "description": "Yaklaşık üç saniye sonra Gürültü üstü eşik: 3 dB → −20 dB. Bu sırada Spektral Kapı aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Daha fazla frekans bölgesinin geçmesine izin verir."
+    },
+    "spectralGate--thresholdDb": {
+      "title": "Gürültü üstü eşik",
+      "description": "Yaklaşık üç saniye sonra Gürültü üstü eşik: 3 dB → −20 dB. Bu sırada Spektral Kapı aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Daha fazla frekans bölgesinin geçmesine izin verir."
+    },
+    "spectralGate--reductionDb": {
+      "title": "Azaltma",
+      "description": "Yaklaşık üç saniye sonra Azaltma: 40 dB → 10 dB. Bu sırada Spektral Kapı aracından arka plan cızırtısı üzerinde vızıltılı bir test sesi geçer. Engellenen bölgelerde daha fazla ses bırakır."
+    },
+    "spectralGate--learning": {
+      "title": "Gürültü öğren",
+      "description": "Yaklaşık üç saniye sonra Gürültü öğren açılır. Bu sırada Spektral Kapı aracından kısık arka plan cızırtısı geçer. Öğrenmeyi yalnızca istenmeyen arka plan varken başlatın."
+    },
+    "spectralGate-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Spektral Kapı Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "firFilter": {
+    "firFilter-demo": {
+      "title": "Islak karışım",
+      "description": "Yaklaşık üç saniye sonra Islak karışım: 100% → 0%. Bu sırada FIR Filtresi aracından sabit pembe gürültü geçer. Daha fazla kuru ses içerir."
+    },
+    "firFilter--gainDb": {
+      "title": "Çıkış kazancı",
+      "description": "Yaklaşık üç saniye sonra Çıkış kazancı: 0 dB → −12 dB. Bu sırada FIR Filtresi aracından sabit pembe gürültü geçer. Daha yüksek negatif değerler sesi kısar."
+    },
+    "firFilter-overview": {
+      "title": "Tüm ayarlar",
+      "description": "FIR Filtresi Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "mute": {
+    "mute-demo": {
+      "title": "Sessize alındı",
+      "description": "Yaklaşık üç saniye sonra “Sessize alındı” açılır. Bu sırada Sessize Al aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. Açık, bu araçtan sessizlik gönderir."
+    },
+    "mute-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Sessize Al Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "inputSwitch": {
+    "inputSwitch-demo": {
+      "title": "Etkin giriş",
+      "description": "Yaklaşık üç saniye sonra Etkin giriş A’dan B’ye geçer; A girişi pes 110 Hz, B girişi tiz 880 Hz ton taşır. Açıkça bağlanmış hangi bağlantı noktasının duyulacağı."
+    },
+    "inputSwitch--fade": {
+      "title": "Geçiş hızı",
+      "description": "Yaklaşık üç saniye sonra Geçiş hızı Normal’den Yavaş’a geçer; A girişi pes 110 Hz, B girişi tiz 880 Hz ton taşır. Eşit güç giriş geçişinin süresi."
+    },
+    "inputSwitch-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Giriş Anahtarı Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "outputSwitch": {
+    "outputSwitch-demo": {
+      "title": "Etkin çıkış",
+      "description": "Yaklaşık üç saniye sonra Etkin çıkış: A → B. Bu sırada Çıkış Anahtarı aracından pes bir 110 Hz ton geçer. Sesi hangi çıkış bağlantı noktasının aldığı. A çıkışını dinliyorsunuz, bu yüzden anahtar B’ye geçince ses durur."
+    },
+    "outputSwitch-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Çıkış Anahtarı Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "duck": {
+    "duck-demo": {
+      "title": "Tetik düzeyi",
+      "description": "Yaklaşık üç saniye sonra Tetik düzeyi: −35 dBFS → −80 dBFS. Bu sırada Otomatik Kısma aracından kısa, vızıltılı bir test sesi geçer. Daha kısık tetikleyici sesinde, muhtemelen oda gürültüsünde de devreye girer."
+    },
+    "duck--amountDb": {
+      "title": "Miktar",
+      "description": "Yaklaşık üç saniye sonra Miktar: 6 dB → 0 dB. Bu sırada Otomatik Kısma aracından kısa, vızıltılı bir test sesi geçer. Normal düzeye daha yakın tutar; 0 dB hiç azaltma yapmaz."
+    },
+    "duck--attackMs": {
+      "title": "Atak",
+      "description": "Yaklaşık üç saniye sonra Atak: 20 ms → 100 ms. Bu sırada Otomatik Kısma aracından kısa, vızıltılı bir test sesi geçer. Devreye girmeyi yavaşlatır."
+    },
+    "duck--holdMs": {
+      "title": "Tutma",
+      "description": "Yaklaşık üç saniye sonra Tutma: 300 ms → 600 ms. Bu sırada Otomatik Kısma aracından kısa, vızıltılı bir test sesi geçer. Daha uzun boşlukları köprüler."
+    },
+    "duck--releaseMs": {
+      "title": "Bırakma",
+      "description": "Yaklaşık üç saniye sonra Bırakma: 500 ms → 600 ms. Bu sırada Otomatik Kısma aracından kısa, vızıltılı bir test sesi geçer. Toparlanmayı yavaşlatır."
+    },
+    "duck-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Otomatik Kısma Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    },
+    "duck--game": {
+      "title": "Siege turu tetikleyicisi",
+      "description": "Siege turu tetikleyicisine sessiz bir bakış: bir Siege maçının hangi bölümlerinin sesi kısacağını seçin. Çalışırken duymak için süren bir maçtan canlı oyun verisi gerekir, bu yüzden bu klipte ses yoktur."
+    },
+    "duck--level": {
+      "title": "Başka bir düğümle tetikleme",
+      "description": "Tetikleyen ayarına sessiz bir bakış: aynı oturumdan, düzeyi bu sesi kısacak başka bir düğüm seçin, örneğin işlenmiş sesiniz. Çalışırken duymak için ikinci kaynağın çalması gerekir, bu yüzden bu klipte ses yoktur."
+    }
+  },
+  "timeShift": {
+    "timeShift-demo": {
+      "title": "Geri sarma tamponu",
+      "description": "Yaklaşık üç saniye sonra Geri sarma tamponu: 60 s → 10 s. Bu sırada Zaman Kaydırma aracından basit bir davul döngüsü geçer. Daha az geçmiş tutar."
+    },
+    "timeShift-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Zaman Kaydırma Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "mixer": {
+    "mixer-demo": {
+      "title": "Giriş ses düzeyi",
+      "description": "Yaklaşık üç saniye sonra Giriş ses düzeyi: 100% → 0%. Bu sırada Mikser aracından 110 Hz ve 880 Hz’den oluşan iki tonlu bir akor geçer. Kısar; %0 katkısını kaldırır."
+    },
+    "mixer-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Mikser Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "meter": {
+    "meter-demo": {
+      "title": "Canlı düzey",
+      "description": "Kısık ve yüksek arasında atlayan 220 Hz bir ton Seviye Ölçer’den geçer. Okumaların onunla birlikte yükselip düşmesini izleyin."
+    },
+    "meter-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Seviye Ölçer Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "funVoiceChanger": {
+    "funVoiceChanger--preset": {
+      "title": "Ön ayar",
+      "description": "Yaklaşık üç saniye sonra Ön ayar: Özel → Robot. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Başlangıç sesi. Birini seçmek tüm ayarlarını bir kerede yazar."
+    },
+    "funVoiceChanger-demo": {
+      "title": "Gürültü kapısı",
+      "description": "Yaklaşık üç saniye sonra Gürültü kapısı: −90 dBFS → −20 dBFS. Bu sırada Eğlenceli Ses Değiştirici aracından kısa, vızıltılı bir test sesi geçer. Daha çok oda ve klavye gürültüsünü yok sayar."
+    },
+    "funVoiceChanger--correctEnabled": {
+      "title": "Perde düzeltme",
+      "description": "Yaklaşık üç saniye sonra Perde düzeltme kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Ses kendi perdesini korur."
+    },
+    "funVoiceChanger--key": {
+      "title": "Tonalite",
+      "description": "Yaklaşık üç saniye sonra Tonalite: C → C♯. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Düzeltme gamının tonalitesi."
+    },
+    "funVoiceChanger--scale": {
+      "title": "Gam",
+      "description": "Yaklaşık üç saniye sonra Gam: Majör → Kromatik. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Düzeltmenin kullanabileceği notalar."
+    },
+    "funVoiceChanger--retuneMs": {
+      "title": "Yeniden ayar hızı",
+      "description": "Yaklaşık üç saniye sonra Yeniden ayar hızı: 50 ms → 150 ms. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha yavaş, daha doğal düzeltme."
+    },
+    "funVoiceChanger--humanizePercent": {
+      "title": "İnsancıllaştır",
+      "description": "Yaklaşık üç saniye sonra İnsancıllaştır: 0% → 80%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Uzun notalar daha doğal vibratoyu korur."
+    },
+    "funVoiceChanger--shiftEnabled": {
+      "title": "Perde ve formant",
+      "description": "Yaklaşık üç saniye sonra Perde ve formant kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Ses perdesini ve boyutunu korur."
+    },
+    "funVoiceChanger--pitchSemitones": {
+      "title": "Perde",
+      "description": "Yaklaşık üç saniye sonra Perde: 7 st → −7 st. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha pes ses; −12 bir oktav aşağıdır."
+    },
+    "funVoiceChanger--pitchCents": {
+      "title": "İnce perde",
+      "description": "Yaklaşık üç saniye sonra İnce perde: 0 sent → 70 sent. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Biraz daha tiz."
+    },
+    "funVoiceChanger--formantSemitones": {
+      "title": "Formant",
+      "description": "Yaklaşık üç saniye sonra Formant: 3 st → −4 st. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha büyük, daha koyu ses."
+    },
+    "funVoiceChanger--ringEnabled": {
+      "title": "Halka modülatörü",
+      "description": "Yaklaşık üç saniye sonra Halka modülatörü kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Halka modülasyonu yoktur."
+    },
+    "funVoiceChanger--ringHz": {
+      "title": "Halka frekansı",
+      "description": "Yaklaşık üç saniye sonra Halka frekansı: 70 Hz → 160 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Çan gibi, uzaylı sesi."
+    },
+    "funVoiceChanger--ringDepthPercent": {
+      "title": "Halka derinliği",
+      "description": "Yaklaşık üç saniye sonra Halka derinliği: 70% → 20%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Normal sesten daha fazla."
+    },
+    "funVoiceChanger--crushEnabled": {
+      "title": "Bit kırıcı",
+      "description": "Yaklaşık üç saniye sonra Bit kırıcı kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Temiz ses."
+    },
+    "funVoiceChanger--crushBits": {
+      "title": "Bit",
+      "description": "Yaklaşık üç saniye sonra Bit: 6 → 12. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha temiz; 16 temizdir."
+    },
+    "funVoiceChanger--crushDownsample": {
+      "title": "Örnek seyreltme",
+      "description": "Yaklaşık üç saniye sonra Örnek seyreltme: 4 → 12. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Lo-fi, boğuk ve örtüşmeli."
+    },
+    "funVoiceChanger--driveEnabled": {
+      "title": "Doygunluk",
+      "description": "Yaklaşık üç saniye sonra Doygunluk kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Bozulma yoktur."
+    },
+    "funVoiceChanger--drivePercent": {
+      "title": "Drive",
+      "description": "Yaklaşık üç saniye sonra Drive: 45% → 80%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha fazla bozulma."
+    },
+    "funVoiceChanger--whisperPercent": {
+      "title": "Fısıltı",
+      "description": "Yaklaşık üç saniye sonra Fısıltı: 0% → 85%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha nefesli fısıltı."
+    },
+    "funVoiceChanger--toneEnabled": {
+      "title": "Ton",
+      "description": "Yaklaşık üç saniye sonra Ton kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Tam aralık."
+    },
+    "funVoiceChanger--lowCutHz": {
+      "title": "Alçak kesim",
+      "description": "Yaklaşık üç saniye sonra Alçak kesim: 20 Hz → 350 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha ince ses."
+    },
+    "funVoiceChanger--highCutHz": {
+      "title": "Yüksek kesim",
+      "description": "Yaklaşık üç saniye sonra Yüksek kesim: 20.000 Hz → 3000 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha donuk, daha boğuk ses."
+    },
+    "funVoiceChanger--peakHz": {
+      "title": "Tepe frekansı",
+      "description": "Yaklaşık üç saniye sonra Tepe frekansı: 1000 Hz → 2500 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha parlak, daha ince karakter."
+    },
+    "funVoiceChanger--peakDb": {
+      "title": "Tepe",
+      "description": "Yaklaşık üç saniye sonra Tepe: 9 dB → −12 dB. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. O frekansı keser."
+    },
+    "funVoiceChanger--modEnabled": {
+      "title": "Modülasyon",
+      "description": "Yaklaşık üç saniye sonra Modülasyon kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Modülasyon yoktur."
+    },
+    "funVoiceChanger--modType": {
+      "title": "Modülasyon türü",
+      "description": "Yaklaşık üç saniye sonra Modülasyon türü: Chorus → Flanger. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Chorus sesi çiftler; flanger süpürür."
+    },
+    "funVoiceChanger--modRateHz": {
+      "title": "Hız",
+      "description": "Yaklaşık üç saniye sonra Hız: 0.5 Hz → 5 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha hızlı dalgalanma."
+    },
+    "funVoiceChanger--modDepthPercent": {
+      "title": "Derinlik",
+      "description": "Yaklaşık üç saniye sonra Derinlik: 60% → 15%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha ince efekt."
+    },
+    "funVoiceChanger--modFeedbackPercent": {
+      "title": "Geri besleme",
+      "description": "Yaklaşık üç saniye sonra Geri besleme: 0% → 70%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Çınlayan, metalik süpürmeler."
+    },
+    "funVoiceChanger--spaceEnabled": {
+      "title": "Uzam",
+      "description": "Yaklaşık üç saniye sonra Uzam kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Kuru ses."
+    },
+    "funVoiceChanger--spaceSizePercent": {
+      "title": "Oda boyutu",
+      "description": "Yaklaşık üç saniye sonra Oda boyutu: 50% → 85%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha büyük, daha uzak uzam."
+    },
+    "funVoiceChanger--spaceDecayMs": {
+      "title": "Yankı uzunluğu",
+      "description": "Yaklaşık üç saniye sonra Yankı uzunluğu: 1000 ms → 3000 ms. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha uzun yankı."
+    },
+    "funVoiceChanger--spaceLevelPercent": {
+      "title": "Yankı düzeyi",
+      "description": "Yaklaşık üç saniye sonra Yankı düzeyi: 40% → 75%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha fazla yankı."
+    },
+    "funVoiceChanger--mixPercent": {
+      "title": "Karışım",
+      "description": "Yaklaşık üç saniye sonra Karışım: 100% → 30%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Normal sesinizden daha fazla; %0 değişiklik yapmaz."
+    },
+    "funVoiceChanger--outputDb": {
+      "title": "Çıkış",
+      "description": "Yaklaşık üç saniye sonra Çıkış: 0 dB → −12 dB. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha kısık."
+    },
+    "funVoiceChanger-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Eğlenceli Ses Değiştirici Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "physicalInput": {
+    "physicalInput-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Giriş aygıtı Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "physicalOutput": {
+    "physicalOutput-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Çıkış aygıtı Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "applicationCapture": {
+    "applicationCapture-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Uygulama Yakalama Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "endpointLoopback": {
+    "endpointLoopback-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Uç nokta geri döngüsü Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "virtualRenderSource": {
+    "virtualRenderSource-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Kablo girişi Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "virtualCaptureSink": {
+    "virtualCaptureSink-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Kablo çıkışı Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "testSignal": {
+    "testSignal-demo": {
+      "title": "Ton frekansı",
+      "description": "Yaklaşık üç saniye sonra Ton frekansı: 440 Hz → 880 Hz. Bu sırada Test Sinyali test tonunu çalar. Sinüs dalgası daha hızlı salınır ve daha tiz duyulur."
+    },
+    "testSignal--levelDb": {
+      "title": "Düzey",
+      "description": "Yaklaşık üç saniye sonra Düzey: −18 dBFS → −30 dBFS. Bu sırada Test Sinyali test tonunu çalar. Ton genliğini azaltır."
+    },
+    "testSignal--durationMs": {
+      "title": "Süre",
+      "description": "Yaklaşık üç saniye sonra Süre: 8000 ms → 2000 ms. Bu sırada Test Sinyali test tonunu çalar. Daha kısa bir patlama üretir."
+    },
+    "testSignal-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Test Sinyali Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "audioFile": {
+    "audioFile-demo": {
+      "title": "Döngü",
+      "description": "Yaklaşık üç saniye sonra Döngü açılır. Bu sırada Ses dosyası hazır bir ton dosyasını çalar. İçe aktarılan ses sona gelince baştan tekrarlar. Klip dosyadan kısadır, bu yüzden baştan başladığını duymazsınız."
+    },
+    "audioFile-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Ses dosyası Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "soundboard": {
+    "soundboard--slot1Caption": {
+      "title": "Başlık · düğme 1",
+      "description": "Yaklaşık üç saniye sonra Başlık · düğme 1 “Bright tone” olarak ayarlanır. Değişikliğin kendi sesi yoktur, bu yüzden klip sessizdir. Düğmede gösterilen ad. Boşsa sesin dosya adı kullanılır."
+    },
+    "soundboard-demo": {
+      "title": "Düzey · düğme 1",
+      "description": "Yaklaşık üç saniye sonra Düzey · düğme 1: 0 dB → −24 dB. Bu sırada Ses paneli hazır bir ton dosyasını çalar. Ses daha kısık çalar."
+    },
+    "soundboard--slot1Mode": {
+      "title": "Basıldığında · düğme 1",
+      "description": "Yaklaşık üç saniye sonra Basıldığında · düğme 1 Aç/kapat olarak ayarlanır. Değişikliğin kendi sesi yoktur, bu yüzden klip sessizdir. Bir kez çal (ikinci basış yeniden başlatır), Döngü, Aç/kapat veya Basılıyken çal. Basılıyken çal için fare düğmesini, Boşluk’u veya Enter’ı basılı tutun; durdurmak için bırakın. Odağı başka yere taşımak da basılı tutulan sesi bırakır."
+    },
+    "soundboard--other-buttons": {
+      "title": "Diğer düğmeler",
+      "description": "2–9 numaralı düğmelerde 1. düğmeyle aynı Başlık, Düzey ve Basıldığında kontrolleri vardır. Bu sessiz yapılandırma klibi 2. düğmenin başlığını Applause yapar, düzeyini -12 dB’ye indirir ve Döngü seçer (durdurmak için tekrar basın), sonra başa döner. Ayrı Düzey kaydı, düzey değişikliğini üretim motoru üzerinden duymanızı sağlar. Sesini değiştirmek için bir düğmeye, sıradaki boş düğmeyi doldurmak için karta veya Özellikler’e bir WAV ya da MP3 bırakın."
+    },
+    "soundboard-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Ses paneli Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "recorder": {
+    "recorder-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Kaydedici Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  },
+  "networkSend": {
+    "networkSend-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Örnek bir eşleştirme anahtarı ve şifreli ses notu dahil, Ağ Gönderimi Özellikler panelinin sessiz turu. İki tarafı birlikte güncelleyin. Bu yapılandırma kaydı canlı bir ağ akışını göstermez."
+    }
+  },
+  "networkReceive": {
+    "networkReceive-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Örnek bir eşleştirme anahtarı ve şifreli ses notu dahil, Ağ Alımı Özellikler panelinin sessiz turu. İki tarafı birlikte güncelleyin. Bu yapılandırma kaydı canlı bir ağ akışını göstermez."
+    }
+  },
+  "plugin": {
+    "plugin-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Eklenti Özellikler panelinin sessiz turu. Kurtarma seçeneklerini gösterir, Değişmemiş sese izin ver’i kısaca açar, sonra bir VST3 yan zincir girişi ekleyip kaldırır ve başa döner. Yan zincir anahtarı tuvalde bağlanır ve ana sinyale karıştırılmaz. Bu yapılandırma kaydında hiçbir eklenti yüklenmez ve hiçbir ses işlenmez."
+    }
+  },
+  "instrument": {
+    "instrument-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Enstrüman Özellikler panelinin sessiz turu. Notalar şuradan gelir altında bir MIDI aygıtı seçer, ekran tuşlarını Enter, işaretçi ve Boşluk ile çalar, sonra Tüm notaları durdur’u kullanır. Bir notayı bitirmek için tuşu bırakın veya odağı başka yere taşıyın. Kayıt gerçek bir enstrüman çalmaz."
+    }
+  },
+  "group": {
+    "group-overview": {
+      "title": "Tüm ayarlar",
+      "description": "Görsel grup Özellikler panelinin sessiz turu. Tüm ayarlar arasında kaydırır, sonra başa döner."
+    }
+  }
+}

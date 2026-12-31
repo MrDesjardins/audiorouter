@@ -1,0 +1,120 @@
+{
+  "physicalInput": {
+    "description": "Seçilen mikrofonu veya başka bir Windows yakalama uç noktasını ekler."
+  },
+  "applicationCapture": {
+    "name": "Uygulama Yakalama",
+    "description": "Seçilen çalışan bir uygulama işlem ağacının sesini yakalar."
+  },
+  "endpointLoopback": {
+    "name": "Uç nokta geri döngüsü",
+    "description": "Seçilen bir çıkış uç noktasının çaldığı sesi yakalar."
+  },
+  "testSignal": {
+    "name": "Test Sinyali",
+    "description": "Bir yolu ve düzeylerini kontrol etmek için denetimli bir ton üretir."
+  },
+  "audioFile": {
+    "name": "Ses dosyası",
+    "description": "İçe aktarılan WAV veya MP3 sesini, isteğe bağlı döngüyle bir oturumda çalar."
+  },
+  "soundboard": {
+    "description": "Kısa WAV veya MP3 sesleri düğmelerden, kısayollardan, Stream Deck’ten veya API’den istendiğinde çalar."
+  },
+  "networkReceive": {
+    "name": "Ağ Alımı",
+    "description": "Ağınızdaki başka bir bilgisayardan AudioRouter ses akışı alır."
+  },
+  "physicalOutput": {
+    "description": "Bir yolu seçilen bir Windows ses çıkışına gönderir."
+  },
+  "recorder": {
+    "description": "Tek bir yol kolunu WAV, FLAC veya MP3 olarak kaydeder."
+  },
+  "networkSend": {
+    "name": "Ağ Gönderimi",
+    "description": "Bir koldaki sesi UDP üzerinden başka bir AudioRouter bilgisayarına gönderir."
+  },
+  "mixer": {
+    "description": "Açıkça bağlanmış önceki kaynakları birleştirir ve her girişin düzeyini ayarlar."
+  },
+  "inputSwitch": {
+    "name": "Giriş Anahtarı",
+    "description": "Çapraz geçişle A veya B girişini seçer."
+  },
+  "outputSwitch": {
+    "name": "Çıkış Anahtarı",
+    "description": "Tek bir girişi kulaklık veya OBS sanal girişi gibi A ya da B çıkışına gönderir."
+  },
+  "gain": {
+    "description": "Kazancı desibel cinsinden hassas biçimde ayarlar."
+  },
+  "volume": {
+    "description": "Yüzde 0 ile 200 arasında basit bir düzey ayarlar."
+  },
+  "mute": {
+    "description": "Yolunu koruyarak bir kolu susturur veya geri getirir."
+  },
+  "meter": {
+    "description": "Tepe, RMS, kırpılma ve azaltma telemetrisini inceler."
+  },
+  "parametricEq": {
+    "name": "Parametrik EQ",
+    "description": "Raf, geçiren ve çentik filtreleriyle en fazla on altı etkin bandı biçimlendirir."
+  },
+  "graphicEq": {
+    "description": "Tanıdık on grafik ekolayzer bandını ayarlar."
+  },
+  "bassTreble": {
+    "description": "Alçak ve yüksek raf filtrelerini sade kontrollerle ayarlar."
+  },
+  "firFilter": {
+    "description": "Sağlanan bir dürtü yanıtını konvolüsyonla uygular."
+  },
+  "compressor": {
+    "description": "Eşik, oran, zamanlama ve telafi kazancıyla tepeleri denetler ve düzeyi dengeler."
+  },
+  "gate": {
+    "description": "Bilinçli sinyal akışını koruyarak eşiğin altındaki sesi kısar."
+  },
+  "limiter": {
+    "description": "Önceden bakmalı bir örnek tepesi tavanı belirler."
+  },
+  "duck": {
+    "description": "Başka bir düğümün düzeyine veya desteklenen oyun aşamasına göre hedef kaynağı kısar."
+  },
+  "delay": {
+    "name": "Gecikme",
+    "description": "0 ile 1000 ms arasında denetimli bir gecikme ekler."
+  },
+  "timeShift": {
+    "description": "Sınırlı bir tamponla canlı sesi duraklatır, geri veya ileri atlar ve canlıya döner."
+  },
+  "pitch": {
+    "description": "Akış işlemcisinde perdeyi yarım ton ve sentlerle kaydırır."
+  },
+  "funVoiceChanger": {
+    "description": "Ayarlanabilir ön ayarlarla sesinizi bir karaktere dönüştürür: perde düzeltme, derin, robot, telsiz ve daha fazlası."
+  },
+  "dehum": {
+    "description": "50 veya 60 Hz’de şebeke uğultusunu ve harmonikleri azaltır."
+  },
+  "declick": {
+    "description": "Tıkırtı ve çıtırtı geçici seslerini onarır."
+  },
+  "denoise": {
+    "description": "Bir gürültü profili öğrenir ve sürekli arka plan gürültüsünü azaltır."
+  },
+  "speechDenoise": {
+    "description": "Konuşmaya göre ayarlanmış spektral işlemeyle gürültüyü azaltır."
+  },
+  "spectralGate": {
+    "description": "Frekans başına bir gürültü tabanı öğrenir ve altında kalan bantları kısar."
+  },
+  "plugin": {
+    "description": "Kurulu bir VST3 veya VST2 efektini, 64 bit veya 32 bit, yalıtılmış bir işçide barındırır."
+  },
+  "instrument": {
+    "description": "Kurulu bir VST enstrümanını ekran klavyesinden, bir MIDI klavyesinden veya bir betikten çalar."
+  }
+}

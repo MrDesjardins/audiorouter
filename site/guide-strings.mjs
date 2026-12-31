@@ -2,11 +2,22 @@
 // exact text the generator has always written. Per-tool prose lives in
 // guide-content/ (and guide-content/<lang>/); only the page frame is here.
 // Control names (Properties, Enabled, Bypass, Save, Threshold...) follow
-// ui/src/i18n/locales/{fr,zh-Hans}.json so the guides name what the app shows.
+// ui/src/i18n/locales/{fr,zh-Hans,pl,ru,tr}.json so the guides name what the app shows.
 // French strings get no-break spaces before : ; ! ? and around « » when loaded.
 import { french } from "./guide-i18n.mjs";
 
 const pad = (n) => String(n).padStart(2, "0");
+// Polish counts: 1 element, 2–4 elementy (few), 5+ elementów (many), also for 22–24.
+// Russian counts: 1 гид (also 21), 2–4 гида (also 22–24), 5+ гидов (also 11–14).
+const slavic = (lang) => {
+  const rules = new Intl.PluralRules(lang);
+  return (n, one, few, many) => {
+    const c = rules.select(n);
+    return c === "one" ? one : c === "few" ? few : many;
+  };
+};
+const plForm = slavic("pl");
+const ruForm = slavic("ru");
 
 const en = {
   skip: "Skip to guide",
@@ -416,6 +427,432 @@ const zh = {
   },
 };
 
+const pl = {
+  ...en,
+  skip: "Przejdź do przewodnika",
+  exploreAll: "Zobacz wszystkie wizualne przewodniki →",
+  footerTag: "AudioRouter · Lokalne audio. Widoczny przepływ sygnału.",
+  manual: "Podręcznik",
+  source: "Kod źródłowy i opinie ↗",
+  back: "← Przewodniki narzędzi",
+  eyebrow: (n, total) => `Audio wyjaśnione · ${pad(n)} / ${total}`,
+  tagVisual: "Wizualny przewodnik",
+  tagControls: (n) => `${n} ${plForm(n, "element sterujący", "elementy sterujące", "elementów sterujących")}`,
+  tagAudio: "Przewodnik z synchronizowanym dźwiękiem",
+  tagAnimated: "Animowany przewodnik",
+  seeHow: "Zobacz, jak to działa ↓",
+  onThisPage: "Na tej stronie",
+  tocIdea: "Zasada działania",
+  tocSee: "Zobacz w ruchu",
+  tocControls: "Wszystkie elementy sterujące",
+  tocApp: "W aplikacji",
+  tocExamples: "Przykłady",
+  tocMistakes: "Częste błędy",
+  tabsLabel: "Sekcje przewodnika",
+  tabOverview: "Przegląd",
+  tabSettings: "Ustawienia",
+  tabVideos: "Filmy",
+  tabExamples: "Przykłady i poprawki",
+  step1: "01 / Zrozum",
+  howItWorks: "Jak to działa.",
+  routeLabel: "Przykładowa ścieżka sygnału",
+  useIt: "Użyj w AudioRouter",
+  success: "Jak wygląda poprawny efekt",
+  fails: "Jeśli nie działa",
+  noteGroup: "Grupy porządkują płótno i nigdy nie przetwarzają dźwięku.",
+  noteGeneric:
+    "Wybierz narzędzie, aby otworzyć Właściwości. Kliknij jego nazwę, aby zmienić nazwę. Podczas odtwarzania zmiany samych parametrów zapisują się po krótkiej pauzie. Przy zmianach strukturalnych kliknij Zapisz, gdy płótno oznaczy zmianę. Włączone i Pomiń to odrębne przełączniki działające na żywo; ich działanie opisuje pomoc w aplikacji.",
+  step2: "02 / Poznaj",
+  tryExample: "Wypróbuj przykład.",
+  bandPickerLabel: "Przykładowe ustawienia pasm korektora parametrycznego",
+  bandToEdit: "Pasmo do edycji",
+  bandSelectAria: "Wybierz pasmo do edycji",
+  filterShape: "Kształt filtra",
+  filterShapeAria: "Kształt filtra wybranego pasma",
+  bandOption: (n, label, hz) => `Pasmo ${n} · ${label} · ${hz} Hz`,
+  illusControls: "Elementy sterujące ilustracji",
+  illusAria: (label) => `Ilustracja: ${label}`,
+  noteRecorder:
+    "Nagraj przykład przechwytuje syntetyczne źródło raz; Zatrzymaj nagrywanie kończy ujęcie, a Odtwórz nagranie odtwarza je z etapu Plik audio. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteTimeline:
+    "Przykład powtarza się do chwili kliknięcia Zatrzymaj, a zmiany ustawień słychać od razu. Przebiegi są rysowane z tego dźwięku, a linia oznacza chwilę, którą słyszysz. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteAudio:
+    "Przykład powtarza się do chwili kliknięcia Zatrzymaj, a zmiany ustawień słychać od razu. Obraz pokazuje kształt narzędzia, a nie upływ czasu; zmiany w czasie śledź poniżej w sekcji „Podążaj za dźwiękiem”. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteStill:
+    "Ten diagram jest poglądowy i się nie porusza. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteAnimated:
+    "Ten animowany diagram jest poglądowy. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  step3: "03 / Skonfiguruj",
+  settingsH: "Ustawienia.",
+  bandsIntro:
+    "Każde pasmo ma te ustawienia. Dodaj maksymalnie 16 pasm (wyświetlanych jako 1–16), wybierz pasmo, a następnie dostosuj jego kształt, częstotliwość, Q i wzmocnienie, jeśli są dostępne.",
+  noNumericTitle: "Żadnych zgadywanych wartości liczbowych",
+  noNumericMeter:
+    "Wskaźnik poziomu obserwuje sygnał. We Właściwościach odczytasz RMS, bieżący szczyt, przytrzymany szczyt i przesterowanie; nie zmienia on poziomu.",
+  noNumericOther:
+    "To narzędzie konfiguruje się przez wybór źródła lub punktu końcowego opisany powyżej. Nie ma osobnego edytora właściwości liczbowych.",
+  rangeChoices: "Zakres / opcje",
+  defaultLabel: "Domyślnie",
+  lower: "↓ Niżej / inna opcja",
+  higher: "↑ Wyżej / inna opcja",
+  tryThis: "Wypróbuj",
+  keepInMind: "Pamiętaj",
+  watch: (label) => ` Zobacz ${label} w aplikacji`,
+  onOff: "Włączone / wyłączone",
+  explicitAction: "Działanie ręczne",
+  dependsSel: "Zależy od wyboru",
+  chooseExplicitly: "Wybierz jawnie",
+  shapesEyebrow: "Wybierz właściwy kształt",
+  shapesH: "Każdy filtr ma inne zadanie.",
+  actionsEyebrow: "Poza ustawieniami",
+  actionsH: "Działania i odtwarzanie",
+  actionDefault: "Działanie",
+  step4: "04 / Przykłady",
+  examplesH: "Przykładowe konfiguracje.",
+  exampleN: (n) => `Przykład ${n}`,
+  startingPoints:
+    "To punkty wyjścia. Porównuj przy komfortowym poziomie odsłuchu i dostosuj je do własnego źródła.",
+  step5: "05 / Rozwiązywanie problemów",
+  mistakesH: "Częste błędy.",
+  moreGuides: "Więcej przewodników",
+  inAppH: "W aplikacji.",
+  clipsSound:
+    "To nagrania ekranu prawdziwego panelu Właściwości. Jeśli klip ma dźwięk, to przygotowany sygnał testowy przetworzony przez własny silnik audio AudioRouter, a nie nagranie czyjegokolwiek mikrofonu lub urządzenia audio.",
+  clipsSilent:
+    "To nagrania ekranu prawdziwego panelu Właściwości. Nie mają dźwięku.",
+  pickClip: " Wybierz klip z listy, aby wczytać go do odtwarzacza.",
+  videoLanguage: "Nagrania pokazują aplikację w języku angielskim.",
+  recordingsLabel: "Nagrania",
+  sound: "Dźwięk",
+  silent: "Bez dźwięku",
+  indexTitle: "Przewodniki po narzędziach audio z przykładami na żywo",
+  indexDesc:
+    "Poznaj każde narzędzie AudioRouter dzięki animowanym schematom sygnału, objaśnieniom ustawień i przykładom.",
+  indexEyebrow: "Przewodniki po narzędziach AudioRouter",
+  indexLead:
+    "Jeden skupiony przewodnik na każde narzędzie. Zobacz, jak porusza się sygnał, dowiedz się, co oznacza każde ustawienie, i przejdź przez przykład, który możesz wypróbować.",
+  searchLabel: "Znajdź narzędzie lub ustawienie",
+  searchPlaceholder: "Wpisz próg, szum, opóźnienie, kabel…",
+  count: (n) =>
+    `${n} ${plForm(n, "wizualny przewodnik", "wizualne przewodniki", "wizualnych przewodników")}`,
+  gridLabel: "Wizualne przewodniki po narzędziach",
+  noResults: "Żaden przewodnik nie pasuje. Wpisz nazwę narzędzia lub ustawienie, np. próg.",
+  controlsCount: (n) =>
+    `${n} ${plForm(n, "element sterujący", "elementy sterujące", "elementów sterujących")}`,
+  cardAudio: "zsynchronizowany dźwięk i animacja",
+  cardAnim: "animacja i przykłady",
+  explore: "Poznaj to narzędzie ↗",
+  moreInEnglish: "Więcej przewodników jest na razie tylko po angielsku.",
+  moreInEnglishLink: "Zobacz wszystkie przewodniki po angielsku",
+  shapes: {
+    peaking: "Szczytowe/pasmowe",
+    lowShelf: "Półka niska",
+    highShelf: "Półka wysoka",
+    lowPass: "Dolnoprzepustowy",
+    highPass: "Górnoprzepustowy",
+    bandPass: "Pasmowy",
+    allPass: "Wszechprzepustowy",
+    notch: "Zaporowy",
+  },
+  units: { semitones: "półtony" },
+  categories: {
+    Sources: "Źródła",
+    Destinations: "Wyjścia",
+    Routing: "Routing",
+    Level: "Poziom",
+    Tone: "Brzmienie",
+    Dynamics: "Dynamika",
+    "Time & pitch": "Czas i wysokość",
+    Cleanup: "Oczyszczanie",
+    Plugins: "Wtyczki",
+    "Virtual cables": "Kable wirtualne",
+    Organization: "Organizacja",
+  },
+};
+
+const ru = {
+  ...en,
+  skip: "Перейти к гиду",
+  exploreAll: "Все наглядные гиды →",
+  footerTag: "AudioRouter · Звук на вашем компьютере. Путь сигнала на виду.",
+  manual: "Справка",
+  source: "Исходный код и отзывы ↗",
+  back: "← Гиды по инструментам",
+  eyebrow: (n, total) => `Разбираемся в звуке · ${pad(n)} / ${total}`,
+  tagVisual: "Наглядный разбор",
+  tagControls: (n) =>
+    `${n} ${ruForm(n, "параметр настройки", "параметра настройки", "параметров настройки")}`,
+  tagAudio: "Разбор с синхронным звуком",
+  tagAnimated: "Анимированный разбор",
+  seeHow: "Посмотреть, как это работает ↓",
+  onThisPage: "На этой странице",
+  tocIdea: "Идея",
+  tocSee: "В движении",
+  tocControls: "Все настройки",
+  tocApp: "В приложении",
+  tocExamples: "Примеры настройки",
+  tocMistakes: "Частые ошибки",
+  tabsLabel: "Разделы гида",
+  tabOverview: "Обзор",
+  tabSettings: "Настройки",
+  tabVideos: "Видео",
+  tabExamples: "Примеры и решения",
+  step1: "01 / Понять",
+  howItWorks: "Как это работает.",
+  routeLabel: "Пример пути сигнала",
+  useIt: "Как использовать в AudioRouter",
+  success: "Как выглядит успех",
+  fails: "Если не работает",
+  noteGroup: "Группы только упорядочивают холст и никогда не обрабатывают звук.",
+  noteGeneric:
+    "Выберите инструмент, чтобы открыть «Свойства». Нажмите на его название, чтобы переименовать. Во время воспроизведения поддерживаемые изменения, затрагивающие только параметры, сохраняются после короткой паузы. При изменениях структуры нажмите «Сохранить», когда холст отметит изменение. «Включено» и «Обход» — разные переключатели, действующие на ходу; как они работают, объясняет справка в приложении.",
+  step2: "02 / Исследовать",
+  tryExample: "Попробуйте пример.",
+  bandPickerLabel: "Пример настроек полос параметрического эквалайзера",
+  bandToEdit: "Полоса для настройки",
+  bandSelectAria: "Выберите полосу для настройки",
+  filterShape: "Форма фильтра",
+  filterShapeAria: "Форма фильтра выбранной полосы",
+  bandOption: (n, label, hz) => `Полоса ${n} · ${label} · ${hz} Hz`,
+  illusControls: "Элементы управления иллюстрацией",
+  illusAria: (label) => `Иллюстрация: ${label}`,
+  noteRecorder:
+    "Кнопка «Записать пример» один раз захватывает синтетический источник; «Остановить запись» завершает дубль, а «Воспроизвести запись» проигрывает его на этапе «Аудиофайл». Это не измерение DSP и не управление вашей запущенной сессией AudioRouter.",
+  noteTimeline:
+    "Пример повторяется, пока вы не нажмёте «Остановить», а изменения настроек слышны сразу. Графики построены по этому звуку, а линия отмечает момент, который вы слышите. Это не измерение DSP и не управление вашей запущенной сессией AudioRouter.",
+  noteAudio:
+    "Пример повторяется, пока вы не нажмёте «Остановить», а изменения настроек слышны сразу. Картинка показывает форму действия инструмента, а не ход времени; за временем следите в разделе «Следите за звуком» ниже. Это не измерение DSP и не управление вашей запущенной сессией AudioRouter.",
+  noteStill:
+    "Эта схема лишь поясняет принцип и не движется. Это не измерение DSP и не управление вашей запущенной сессией AudioRouter.",
+  noteAnimated:
+    "Эта анимированная схема лишь поясняет принцип. Это не измерение DSP и не управление вашей запущенной сессией AudioRouter.",
+  step3: "03 / Настроить",
+  settingsH: "Настройки.",
+  bandsIntro:
+    "У каждой полосы есть эти настройки. Можно добавить до 16 полос (они обозначаются 1–16): выберите полосу, затем настройте её форму, частоту, Q и усиление там, где это применимо.",
+  noNumericTitle: "Числовых настроек здесь нет",
+  noNumericMeter:
+    "Индикатор уровня только наблюдает за сигналом. RMS, текущий пик, удерживаемый пик и клиппинг смотрите в «Свойствах»; уровень он не меняет.",
+  noNumericOther:
+    "Этот инструмент настраивается выбором источника или конечной точки, описанным выше. Отдельного редактора числовых параметров у него нет.",
+  rangeChoices: "Диапазон / варианты",
+  defaultLabel: "По умолчанию",
+  lower: "↓ Ниже / другой вариант",
+  higher: "↑ Выше / другой вариант",
+  tryThis: "Попробуйте",
+  keepInMind: "Учтите",
+  watch: (label) => ` Видео о настройке «${label}» в приложении`,
+  onOff: "Вкл. / выкл.",
+  explicitAction: "Только по вашей команде",
+  dependsSel: "Зависит от вашего выбора",
+  chooseExplicitly: "Нужно выбрать явно",
+  shapesEyebrow: "Выберите подходящую форму",
+  shapesH: "У каждого фильтра своя задача.",
+  actionsEyebrow: "Не только настройки",
+  actionsH: "Действия и управление воспроизведением",
+  actionDefault: "Действие",
+  step4: "04 / Примеры",
+  examplesH: "Примеры настройки.",
+  exampleN: (n) => `Пример ${n}`,
+  startingPoints:
+    "Это отправные точки. Сравнивайте на комфортной громкости прослушивания и подстраивайте под свой источник.",
+  step5: "05 / Устранение неполадок",
+  mistakesH: "Частые ошибки.",
+  moreGuides: "Другие гиды",
+  inAppH: "В приложении.",
+  clipsSound:
+    "Это записи экрана с настоящей панелью «Свойства». Если в ролике есть звук, это заранее подготовленный тестовый сигнал, прошедший через собственный аудиодвижок AudioRouter, а не запись чьего-либо микрофона или аудиоустройства.",
+  clipsSilent: "Это записи экрана с настоящей панелью «Свойства». Звука в них нет.",
+  pickClip: " Выберите ролик в списке, чтобы загрузить его в проигрыватель.",
+  videoLanguage: "В записях показано приложение на английском языке.",
+  recordingsLabel: "Записи экрана",
+  sound: "Со звуком",
+  silent: "Без звука",
+  indexTitle: "Гиды по аудиоинструментам с живыми примерами",
+  indexDesc:
+    "Разберитесь в каждом инструменте AudioRouter с помощью анимированных схем сигнала, объяснений настроек и готовых примеров.",
+  indexEyebrow: "Гиды по инструментам AudioRouter",
+  indexLead:
+    "Отдельный гид для каждого инструмента. Посмотрите, как движется сигнал, узнайте, что означает каждая настройка, и повторите пример сами.",
+  searchLabel: "Найти инструмент или настройку",
+  searchPlaceholder: "Попробуйте: порог, шум, задержка, кабель…",
+  count: (n) => `${n} ${ruForm(n, "наглядный гид", "наглядных гида", "наглядных гидов")}`,
+  gridLabel: "Наглядные гиды по инструментам",
+  noResults:
+    "Подходящих гидов нет. Введите название инструмента или настройки, например «порог».",
+  controlsCount: (n) => `${n} ${ruForm(n, "настройка", "настройки", "настроек")}`,
+  cardAudio: "звук и анимация синхронно",
+  cardAnim: "анимация и примеры",
+  explore: "Изучить инструмент ↗",
+  moreInEnglish: "Другие гиды пока есть только на английском.",
+  moreInEnglishLink: "Все гиды на английском",
+  shapes: {
+    peaking: "Пиковый (колокол)",
+    lowShelf: "Низкочастотная полка",
+    highShelf: "Высокочастотная полка",
+    lowPass: "Фильтр низких частот",
+    highPass: "Фильтр высоких частот",
+    bandPass: "Полосовой фильтр",
+    allPass: "Всепропускающий",
+    notch: "Режекторный",
+  },
+  units: { semitones: "полутоны" },
+  categories: {
+    Sources: "Источники",
+    Destinations: "Назначения",
+    Routing: "Маршрутизация",
+    Level: "Уровень",
+    Tone: "Тембр",
+    Dynamics: "Динамика",
+    "Time & pitch": "Время и высота тона",
+    Cleanup: "Очистка звука",
+    Plugins: "Плагины",
+    "Virtual cables": "Виртуальные кабели",
+    Organization: "Организация",
+  },
+};
+
+const tr = {
+  ...en,
+  skip: "Rehbere geç",
+  exploreAll: "Tüm görsel rehberleri inceleyin →",
+  footerTag: "AudioRouter · Yerel ses. Görünür sinyal akışı.",
+  manual: "Kılavuz",
+  source: "Kaynak kodu ve geri bildirim ↗",
+  back: "← Araç rehberleri",
+  eyebrow: (n, total) => `Ses, anlaşılır biçimde · ${pad(n)} / ${total}`,
+  tagVisual: "Görsel anlatım",
+  tagControls: (n) => `${n} yapılandırma kontrolü`,
+  tagAudio: "Sesle eşzamanlı anlatım",
+  tagAnimated: "Animasyonlu anlatım",
+  seeHow: "Nasıl çalıştığını görün ↓",
+  onThisPage: "Bu sayfada",
+  tocIdea: "Fikir",
+  tocSee: "Hareket halinde",
+  tocControls: "Tüm kontroller",
+  tocApp: "Uygulamada",
+  tocExamples: "Örnek kurulumlar",
+  tocMistakes: "Sık yapılan hatalar",
+  tabsLabel: "Rehber bölümleri",
+  tabOverview: "Genel bakış",
+  tabSettings: "Ayarlar",
+  tabVideos: "Videolar",
+  tabExamples: "Örnekler ve çözümler",
+  step1: "01 / Anlayın",
+  howItWorks: "Nasıl çalışır.",
+  routeLabel: "Örnek sinyal yolu",
+  useIt: "AudioRouter’da kullanın",
+  success: "Başarılı olunca ne görürsünüz",
+  fails: "Çalışmıyorsa",
+  noteGroup: "Gruplar tuvali düzenler ve sesi hiçbir zaman işlemez.",
+  noteGeneric:
+    "Özellikler’i açmak için düğümü seçin. Yeniden adlandırmak için adına tıklayın. Oynatma sırasında yalnızca parametre içeren desteklenen değişiklikler kısa bir duraklamadan sonra kaydedilir. Yapısal değişikliklerde tuval bir değişikliği işaretlediğinde Kaydet’i kullanın. Etkin ve Atlatma, canlı çalışan ayrı kontrollerdir; davranışları için uygulama içi yardıma bakın.",
+  step2: "02 / Keşfedin",
+  tryExample: "Örneği deneyin.",
+  bandPickerLabel: "Örnek parametrik EQ bant ayarları",
+  bandToEdit: "Düzenlenecek bant",
+  bandSelectAria: "Düzenlenecek bandı seçin",
+  filterShape: "Filtre biçimi",
+  filterShapeAria: "Seçili bandın filtre biçimi",
+  bandOption: (n, label, hz) => `Bant ${n} · ${label} · ${hz} Hz`,
+  illusControls: "Çizim kontrolleri",
+  illusAria: (label) => `Çizim: ${label}`,
+  noteRecorder:
+    "Örneği kaydet, yapay kaynağı bir kez yakalar; Kaydı durdur çekimi bitirir, Kaydı oynat ise Ses dosyası aşamasından yeniden çalar. Bu, çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteTimeline:
+    "Örnek, Durdur’a basana kadar tekrar eder ve kontrol değişiklikleri hemen duyulur. Eğriler o sesten çizilir ve çizgi duyduğunuz anı işaretler. Bu, çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteAudio:
+    "Örnek, Durdur’a basana kadar tekrar eder ve kontrol değişiklikleri hemen duyulur. Resim zamanı değil, aracın biçimini gösterir; zamanlamayı aşağıdaki Sesi takip edin bölümünden izleyin. Bu, çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteStill:
+    "Bu şema kavramsaldır ve hareket etmez. Çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteAnimated:
+    "Bu animasyonlu şema kavramsaldır. Çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  step3: "03 / Yapılandırın",
+  settingsH: "Ayarlar.",
+  bandsIntro:
+    "Her bantta bu kontroller vardır. 16 banda kadar ekleyin (1–16 olarak gösterilir), bir bant seçin, sonra biçimini, frekansını, Q değerini ve uygulanabiliyorsa kazancını ayarlayın.",
+  noNumericTitle: "Tahmin edilecek sayısal ayar yok",
+  noNumericMeter:
+    "Seviye Ölçer sinyali gözlemler. RMS, anlık tepe, tutulan tepe ve kırpılmayı Özellikler’de okuyun; düzeyi değiştirmez.",
+  noNumericOther:
+    "Bu düğüm, yukarıda anlatılan kaynak veya uç nokta seçimiyle yapılandırılır. Ayrı bir sayısal özellik düzenleyicisi yoktur.",
+  rangeChoices: "Aralık / seçenekler",
+  defaultLabel: "Varsayılan",
+  lower: "↓ Daha düşük / alternatif",
+  higher: "↑ Daha yüksek / alternatif",
+  tryThis: "Bunu deneyin",
+  keepInMind: "Aklınızda bulunsun",
+  watch: (label) => ` Uygulamada ${label} ayarını izleyin`,
+  onOff: "Açık / kapalı",
+  explicitAction: "Açık bir işlem",
+  dependsSel: "Seçiminize bağlıdır",
+  chooseExplicitly: "Açıkça seçin",
+  shapesEyebrow: "Doğru biçimi seçin",
+  shapesH: "Her filtrenin farklı bir görevi vardır.",
+  actionsEyebrow: "Kontrollerin ötesinde",
+  actionsH: "İşlemler ve oynatma",
+  actionDefault: "İşlem",
+  step4: "04 / Örnekler",
+  examplesH: "Örnek kurulumlar.",
+  exampleN: (n) => `Örnek ${n}`,
+  startingPoints:
+    "Bunlar başlangıç noktalarıdır. Rahat bir dinleme düzeyinde karşılaştırın ve kendi kaynağınıza göre ayarlayın.",
+  step5: "05 / Sorun giderme",
+  mistakesH: "Sık yapılan hatalar.",
+  moreGuides: "Diğer rehberler",
+  inAppH: "Uygulamada.",
+  clipsSound:
+    "Bunlar gerçek Özellikler panelinin ekran kayıtlarıdır. Bir klipte ses varsa bu, AudioRouter’ın kendi ses motorundan geçirilen hazır bir test sinyalidir; kimsenin mikrofonundan veya ses aygıtından yapılmış bir kayıt değildir.",
+  clipsSilent: "Bunlar gerçek Özellikler panelinin ekran kayıtlarıdır. Sesleri yoktur.",
+  pickClip: " Oynatıcıya yüklemek için listeden bir klip seçin.",
+  videoLanguage: "Kayıtlarda uygulama İngilizce gösterilir.",
+  recordingsLabel: "Ekran kayıtları",
+  sound: "Sesli",
+  silent: "Sessiz",
+  indexTitle: "Canlı örnekli ses aracı rehberleri",
+  indexDesc:
+    "Her AudioRouter aracını animasyonlu sinyal şemaları, yapılandırma açıklamaları ve çalışılmış örneklerle anlayın.",
+  indexEyebrow: "AudioRouter araç rehberleri",
+  indexLead:
+    "Her araç için odaklı bir rehber. Sinyalin hareketini görün, her ayarın ne anlama geldiğini öğrenin ve deneyebileceğiniz bir örneği izleyin.",
+  searchLabel: "Araç veya özellik bulun",
+  searchPlaceholder: "Eşik, gürültü, gecikme, kablo deneyin…",
+  count: (n) => `${n} görsel rehber`,
+  gridLabel: "Görsel araç rehberleri",
+  noResults: "Eşleşen rehber yok. Bir araç adı veya eşik gibi bir özellik deneyin.",
+  controlsCount: (n) => `${n} kontrol`,
+  cardAudio: "eşzamanlı ses ve animasyon",
+  cardAnim: "animasyon ve örnekler",
+  explore: "Bu aracı inceleyin ↗",
+  moreInEnglish: "Diğer rehberler şimdilik yalnızca İngilizce.",
+  moreInEnglishLink: "Tüm İngilizce rehberler",
+  titleSuffix: " — AudioRouter",
+  shapes: {
+    peaking: "Tepe / çan",
+    lowShelf: "Alçak raf",
+    highShelf: "Yüksek raf",
+    lowPass: "Alçak geçiren",
+    highPass: "Yüksek geçiren",
+    bandPass: "Bant geçiren",
+    allPass: "Tüm geçiren",
+    notch: "Çentik",
+  },
+  units: { semitones: "yarım ton" },
+  categories: {
+    Sources: "Kaynaklar",
+    Destinations: "Hedefler",
+    Routing: "Yönlendirme",
+    Level: "Düzey",
+    Tone: "Ton",
+    Dynamics: "Dinamik",
+    "Time & pitch": "Zaman ve perde",
+    Cleanup: "Temizleme",
+    Plugins: "Eklentiler",
+    "Virtual cables": "Sanal kablolar",
+    Organization: "Düzenleme",
+  },
+};
+
 const frenchTable = (table) =>
   Object.fromEntries(
     Object.entries(table).map(([key, value]) => [
@@ -428,4 +865,4 @@ const frenchTable = (table) =>
     ]),
   );
 
-export const strings = { en, fr: frenchTable(fr), "zh-Hans": zh };
+export const strings = { en, fr: frenchTable(fr), "zh-Hans": zh, pl, ru, tr };

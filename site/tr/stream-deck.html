@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0d1017" />
+    <meta name="description" content="Windows’ta Stream Deck tuşlarını ve Stream Deck + kadranlarını ayarlayın veya AudioRouter’ı Macro Deck 3, Touch Portal ya da OpenDeck’ten kontrol edin.">
+    <title>Stream Deck kontrolleri — AudioRouter</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <script defer src="../assets/site.js"></script>
+
+  <!-- social --><link rel="canonical" href="https://audiorouter.org/tr/stream-deck.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/stream-deck.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/stream-deck.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/stream-deck.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/stream-deck.html"><link rel="alternate" hreflang="ru" href="https://audiorouter.org/ru/stream-deck.html"><link rel="alternate" hreflang="tr" href="https://audiorouter.org/tr/stream-deck.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/stream-deck.html"><meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="pl_PL"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Stream Deck kontrolleri — AudioRouter"><meta property="og:description" content="Windows’ta Stream Deck tuşlarını ve Stream Deck + kadranlarını ayarlayın veya AudioRouter’ı Macro Deck 3, Touch Portal ya da OpenDeck’ten kontrol edin."><meta property="og:url" content="https://audiorouter.org/tr/stream-deck.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+  <body>
+    <div data-header></div>
+    <main>
+      <section class="page-hero wrap integration-hero">
+        <div>
+          <div class="eyebrow">Parmaklarınızın ucunda</div>
+          <h1> Oyundan çıkmadan<br /> <em>sesinizi kontrol edin.</em>
+          </h1>
+          <p> AudioRouter’ın Stream Deck entegrasyonu, zaten kullandığınız kontrolleri özel tuşlara koyar. Stream Deck’i başlatın ve oynatmayı, oturumları, kaydı, araç durumlarını, mikrofon gizliliğini ve canlı düzeyleri AudioRouter eylemleriyle yönetin. </p>
+          <div class="actions">
+            <a class="button primary streamdeck-link" href="https://github.com/MrDesjardins/audiorouter/releases"> Stream Deck eklentisini edinin ↓ </a>
+            <a class="button" href="#get-started">Nasıl kurulur</a>
+            <a class="button" href="#dials">Stream Deck + kadranları</a>
+            <a class="button" href="#macros">Diğer makro uygulamaları</a>
+          </div>
+          <div class="facts">
+            <b>Yerel API</b> <b>Tek ortak bağlantı</b> <b>Sekiz tuş eylemi</b>
+          </div>
+          <small class="release-note" data-streamdeck-status>Eklenti bağlantısı GitHub Releases’ten yüklenir</small>
+          <small class="release-note"> AudioRouter ( <a href="download.html">uygulamayı edinin</a> ) ve Stream Deck 7.1 veya daha yenisi gerekir. </small>
+        </div>
+        <img
+          class="integration-art"
+          src="../assets/streamdeck.svg"
+          alt="Oynatma, kayıt, gizlilik sessizliği, seviye ölçerler, oturumlar ve düzey kontrolleri için Stream Deck tuşları"
+        />
+      </section>
+      <section class="section muted">
+        <div class="wrap">
+          <div class="heading">
+            <div>
+              <div class="eyebrow">İhtiyacınız olan kontrolü seçin</div>
+              <h2>Kullanılabilir eylemler.</h2>
+            </div>
+            <p> Tuşlar varsayılan olarak seçili AudioRouter oturumunu izler; böylece deck’iniz uygulamada açık olan oturumla uyumlu kalır. </p>
+          </div>
+          <div class="cards three">
+            <article>
+              <div class="symbol">◉</div>
+              <h3>Bir aracı aç/kapat</h3>
+              <p> Herhangi bir aracı etkinleştirin veya atlatın ya da desteklenen iki seçenekli bir ayarı değiştirin. Basınca değişen bir tuş kullanın veya bas konuş ya da hızlı A/B eklenti denetimi gibi anlık bir değişiklik için basılı tutun. </p>
+            </article>
+            <article>
+              <div class="symbol">▥</div>
+              <h3>Canlı düzeyleri görün</h3>
+              <p> Deck’te bir seviye ölçer bulundurun. Çalarken seçili düğümün sinyalini görün; canlı sorgulama yalnızca bir ölçer tuşu görünürken çalışır. </p>
+            </article>
+            <article>
+              <div class="symbol">●</div>
+              <h3>Gizlilik sessizliği</h3>
+              <p> AudioRouter mikrofon gizlilik sessizliğini özel bir tuştan açıp kapatın. Durumu tuşta yansır; böylece yakalamanın ne zaman sessize alındığını görürsünüz. </p>
+            </article>
+            <article>
+              <div class="symbol">▶</div>
+              <h3>Oynat veya durdur</h3>
+              <p>Oyundan, aramadan veya kayıt uygulamasından ayrılmadan seçili oturumu başlatın veya durdurun.</p>
+            </article>
+            <article>
+              <div class="symbol">↻</div>
+              <h3>Bir oturum seçin</h3>
+              <p>Kullanılabilir oturumları bir tuşta gösterin, sonra istediğiniz kurulumu seçin. Deck açıkken oturum değiştirin.</p>
+            </article>
+            <article>
+              <div class="symbol">●</div>
+              <h3>Bir kayıt alın</h3>
+              <p> Seçili bir Kaydedici düğümünü başlatın veya durdurun. Oturum oynatılıyor olmalıdır; kayıtlar AudioRouter’da zaten ayarlı klasöre gider. </p>
+            </article>
+            <article>
+              <div class="symbol">±</div>
+              <h3>Bir düzeyi adımlayın</h3>
+              <p>Ses düzeyi veya Kazanç’ı adım adım artırın veya azaltın ve geçerli değeri tuşta görün.</p>
+            </article>
+            <article>
+              <div class="symbol">▦</div>
+              <h3>Bir ses çalın</h3>
+              <p> Bir Ses paneli aracının havalı korna, alkış veya ta-da gibi tek bir sesini çalmak için bir tuşa basın. Basılı tutulurken çalacak şekilde ayarlanan sesler bırakınca durur. AudioRouter sesin adını tuşta gösterir. </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="section wrap" id="get-started">
+        <div class="split">
+          <div>
+            <div class="eyebrow">Basit kurulum</div>
+            <h2>Stream Deck eklentisini kurun.</h2>
+            <p> Stream Deck eklentisi AudioRouter kurulum dosyasıyla gelir (0.0.14 ve sonrası). Bir kez kurun; AudioRouter eylemleri Stream Deck’in eylem listesinde görünür. İstediklerinizi tuşlara sürükleyin. Betik, bulut hesabı veya ayrı bir yönlendirme hizmeti gerekmez. </p>
+            <ol class="setup-steps">
+              <li> AudioRouter’da <b>API</b> sekmesini açıp <b>Stream Deck eklentisini kur</b> seçeneğini seçin, ardından Stream Deck’te (7.1 veya daha yenisi) onaylayın. Başka bir bilgisayardaki Stream Deck için orada <a class="streamdeck-link" href="https://github.com/MrDesjardins/audiorouter/releases">eklentiyi indirin</a> ve <b>.streamDeckPlugin</b> dosyasına çift tıklayın. </li>
+              <li> AudioRouter’ı açın ve yerel API’nin çalıştığından emin olun. API başlangıç seçeneğiyle yeniden başlatmadan sonra hazır tutulabilir. </li>
+              <li> Stream Deck’i açın ve eylemlerinde <b>AudioRouter</b>’ı arayın. </li>
+              <li>Bir kontrolü bir tuşa sürükleyin. Hangi oturumu, aracı veya ayarı kontrol edeceğini seçmek için o tuşun Özellikler’ini açın.</li>
+              <li> Bu bilgisayardaki ilk bağlantıysa yerel API adresini ve belirtecini herhangi bir AudioRouter tuşunun bağlantı ayarlarına bir kez girin. Tüm AudioRouter tuşları bu kayıtlı bağlantıyı paylaşır. </li>
+            </ol>
+            <p> Kurulumdan sonra Stream Deck, iki uygulama da çalışırken yerel API’ye yeniden bağlanır. Ses ve kontrol bu bilgisayarda kalır. </p>
+          </div>
+          <div class="connection-diagram">
+            <div class="connection-app">
+              <span>●</span> <b>Stream Deck</b>
+              <small>Seçtiğiniz tuşa basış</small>
+            </div>
+            <div class="connection-link">
+              <i></i> <span>yerel API</span> <i></i>
+            </div>
+            <div class="connection-app">
+              <span>⌁</span> <b>AudioRouter</b>
+              <small>Geçerli oturum ve yol</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section muted">
+        <div class="wrap split">
+          <div>
+            <div class="eyebrow">Kendi kontrol yüzeyinizi yapın</div>
+            <h2>Tuşlarınızı ayarlayın.</h2>
+            <p> Bir oynatma tuşu, bir oturum tuşu, bir gizlilik sessizliği tuşu, canlı bir oyun ölçeri ve bir VST veya EQ için aç/kapat tuşu kullanın. Stream Deck’te tuşlara kendi başlıklarınızı ve görsellerinizi verin. Her eylemin ayarları AudioRouter oturumundan seçenekler sunar. </p>
+            <p> Eklenti AudioRouter’ın geri döngü HTTP API’siyle konuşur ve diğer API istemcileriyle aynı yerel izinleri kullanır. Bulut hizmetine ne ses ne de kontrol trafiği gönderir. </p>
+          </div>
+          <img class="wide-art" src="../assets/api-visual.svg" alt="Yerel bir kontrol isteği seçili bir AudioRouter düğümünü sürüyor" />
+        </div>
+      </section>
+      <section class="section wrap" id="dials">
+        <h2>Kazancı ayarlamak için bir kadran çevirin.</h2>
+        <p>Eşleşen AudioRouter güncellemesiyle birlikte <b>0.2.0.0</b> eklentisini kullanın. Kadran ve makro yardımcısı 0.0.38’de yoktur. Kurmadan önce <a href="releases.html">sürüm notlarına</a> bakın.</p>
+        <ol class="setup-steps">
+          <li>Yolunuzu kaydedin, AudioRouter’da Oynat’ın çalıştığını kontrol edin ve <a href="#get-started">eklentiyi bağlayın</a>.</li>
+          <li><b>Value dial</b>’ı bir Stream Deck + kadranına sürükleyin. Kazanç aracını, <b>Gain Db</b> ayarını ve her tık için <b>0.5</b> miktarını seçin. Pozitif bir sayı kullanın. Liste sürekli ayarları sunar, tek tek Mikser girişlerini değil.</li>
+          <li>+1 dB için sağa iki tık, kazancı azaltmak için sola çevirin. Ayarı uygulayıp kaydetmek için çeyrek saniye bekleyin. Dokunmatik şerit kaydedilen değeri gösterir. Başka bir düzenleme üstün gelirse değeri kontrol edip yeniden çevirin.</li>
+        </ol>
+        <p>Oynatma için bir tuşa <b>Play / Stop</b> atayın ve <b>Plays and stops (toggle)</b> seçeneğini seçin. Seçili oturumu başlatmak için bir kez, durdurmak için tekrar, sonra yeniden başlatmak için bir kez daha basın. Yalnızca duruyorsa AudioRouter’da aygıt erişimini ve kayıtlı giriş ile çıkışı kontrol edin, sonra hem uygulamayı hem eklentiyi güncelleyin.</p>
+      </section>
+      <section class="section muted" id="macros"><div class="wrap">
+        <h2>Telefonu veya tableti düğme paneli olarak kullanın.</h2>
+        <p>Masaüstü makro uygulaması, AudioRouter bilgisayarında bir komut çalıştırır. Elgato donanımına veya AudioRouter’a ağ erişimine gerek yoktur. Bu düğmeler canlı düzeyleri göstermeden komut gönderir.</p>
+        <ol class="setup-steps">
+          <li>AudioRouter’da <b>Ayarlar → API</b> bölümünü açın, <b>Yalnızca bu bilgisayar</b> seçeneğini seçin, API’yi başlatın ve belirteci kopyalayın.</li>
+          <li>Kurulu uygulamanın yanındaki <b>AudioRouter.ps1</b> dosyasının bulunduğu klasörde bir terminal açın. Aşağıdaki kurulum komutunu çalıştırın. Belirteci yalnızca gizli istemde yapıştırın. Windows onu hesabınız için şifreler.</li>
+        </ol>
+        <pre style="overflow:auto"><code>powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\AudioRouter.ps1 -Action Setup</code></pre>
+        <p>Macro Deck 3’te <b>System → Launch Application</b>, Touch Portal’da <b>Start / Run Application</b> seçeneğini seçin. Yalnızca basmayı bağlayın. Program olarak <b>powershell.exe</b> ve örnek yolu kendinizinkiyle değiştirerek aşağıdaki bağımsız değişkenleri kullanın:</p>
+        <pre style="overflow:auto"><code>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Tools\AudioRouter.ps1" -Action PlayStop</code></pre>
+        <p>OpenDeck’te <b>Run Command</b>’ı seçin. Komutun tamamını, betik yolunuzla birlikte <b>Key down</b> alanına koyun. <b>Key up</b> alanını boş bırakın.</p>
+        <pre style="overflow:auto"><code>powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Tools\AudioRouter.ps1" -Action PlayStop</code></pre>
+        <p><code>PlayStop</code> yerine <code>Play</code>, <code>Stop</code>, <code>Mute</code>, <code>Unmute</code> veya <code>ToggleMute</code> yazabilirsiniz. Gizlilik sessizliği tüm oturumları etkiler. Belirli bir araç için tam kayıtlı adıyla <code>-Action Set -Node "Mic gain" -Setting gainDb -Value -3.5</code> veya <code>-Action Toggle -Node "Voice EQ" -Setting bypass</code> kullanın.</p>
+        <p>17891 dışında bir bağlantı noktası mı kullanıyorsunuz? Kurulum komutuna ve her düğmeye kendi bağlantı noktanızla <code>-Port 18000</code> ekleyin. Belirteci değiştirdikten sonra kurulumu yineleyin. Daha fazla örnek için <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/macro-buttons.md">makro rehberine</a> bakın.</p>
+      </div></section>
+    </main>
+    <div data-footer></div>
+  </body>
+</html>

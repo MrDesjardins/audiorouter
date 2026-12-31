@@ -1,4 +1,5 @@
 import type { IconName } from "./icons";
+import { searchFold } from "./searchText";
 
 export type PaletteGroup = "Actions" | "Tools" | "Settings" | "On this route" | "Sessions";
 export const PALETTE_GROUPS: readonly PaletteGroup[] = ["Actions", "Tools", "Settings", "On this route", "Sessions"];
@@ -19,14 +20,14 @@ const SHOWN_PER_GROUP = 6;
 
 /** 0 when it does not match. A title start beats a word start, which beats any other match. */
 export function paletteScore(item: Pick<PaletteItem, "title" | "detail" | "keywords">, query: string): number {
-  const needle = query.trim().toLowerCase();
+  const needle = searchFold(query.trim());
   if (!needle) return 1;
-  const title = item.title.toLowerCase();
+  const title = searchFold(item.title);
   if (title.startsWith(needle)) return 5;
   if (title.split(/\s+/).some((word) => word.startsWith(needle))) return 4;
   if (title.includes(needle)) return 3;
-  if (item.keywords?.toLowerCase().includes(needle)) return 2;
-  if (item.detail.toLowerCase().includes(needle)) return 1;
+  if (item.keywords && searchFold(item.keywords).includes(needle)) return 2;
+  if (searchFold(item.detail).includes(needle)) return 1;
   return 0;
 }
 

@@ -33,11 +33,7 @@ export function FirstRunGuide({
         </p>
       ) : hasRouteEndpoints ? (
         <p className="muted" role="status">
-          {tr("firstRun.found", {
-            count: captures,
-            renders,
-            outputs: tr(renders === 1 ? "firstRun.outputOne" : "firstRun.outputOther"),
-          })}
+          {tr("firstRun.found", { count: captures, outputs: tr("firstRun.outputs", { count: renders }) })}
         </p>
       ) : (
         <p className="muted" role="status">

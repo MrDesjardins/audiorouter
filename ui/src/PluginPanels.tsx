@@ -12,6 +12,7 @@ import { uiIdempotencyKey } from "./idempotency";
 import { PanelMessage } from "./PanelMessage";
 import { BooleanField } from "./BooleanField";
 import { endLibraryDrag, startPluginDrag } from "./libraryDrag";
+import { searchFold } from "./searchText";
 
 const pluginErrorCode = (error: unknown) =>
   error instanceof AudioRouterRpcError
@@ -443,11 +444,11 @@ export function PluginToolsGroup({
     );
     setBusy(false);
   };
-  const query = search.trim().toLocaleLowerCase();
+  const query = searchFold(search.trim());
   const catalog = pluginCatalog(inventories).filter(
     (item) =>
       !query ||
-      `${item.name} ${item.format} ${item.entry.identity?.vendor ?? ""} plugin vst`.toLocaleLowerCase().includes(query),
+      searchFold(`${item.name} ${item.format} ${item.entry.identity?.vendor ?? ""} plugin vst`).includes(query),
   );
   const renderRows = (items: typeof catalog) =>
     items.map((item) => {

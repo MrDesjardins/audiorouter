@@ -37,7 +37,7 @@ jobs:
           node site/generate-csp.mjs
           node site/generate-csp.mjs --check
           node --test site/generate-csp.test.mjs
-      - name: Check French and Simplified Chinese pages against English
+      - name: Check translated pages against English
         run: |
           node site/check-i18n.mjs --strict
           node --test site/check-i18n.test.mjs site/guide-i18n.test.mjs

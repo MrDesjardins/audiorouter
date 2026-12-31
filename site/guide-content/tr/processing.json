@@ -1,0 +1,1675 @@
+{
+  "tools": {
+    "gain": {
+      "title": "Kazanç",
+      "purpose": "Düzeyi desibel cinsinden hassas biçimde ayarlayın.",
+      "concept": "Kazanç, her örneği aynı miktarda çarpar. +6 dB’lik bir değişiklik sinyal genliğini yaklaşık iki katına çıkarır; −6 dB yaklaşık yarıya indirir. Yüksek ve kısık anları birbirine daha fazla benzetmez.",
+      "signalBehavior": "Düzey değişiklikleri, sonraki bir aşama aşırı yüklenene kadar sesin biçimini korur. Gürültülü ve kısık bir kayıt, gürültüsüyle birlikte yükselir.",
+      "properties": {
+        "gainDb": {
+          "label": "Kazanç",
+          "meaning": "Desibel cinsinden ifade edilen düzey ayarı.",
+          "increase": "Daha yüksek pozitif değerler bu çıkışın sesini yükseltir.",
+          "decrease": "Daha yüksek negatif değerler sesi kısar.",
+          "example": "Pay (headroom) bırakmak için −6 dB deneyin.",
+          "caution": "Önceki aşamadaki bir aşırı yüklenme, sonradan kazanç kısılarak onarılmaz."
+        }
+      },
+      "recipes": [
+        {
+          "title": "İki kaynağı eşitleyin",
+          "steps": [
+            "Kaynakları birer birer oynatın.",
+            "0 dB ile başlayın ve ölçerler benzer olana kadar daha yüksek kaynağı kısın.",
+            "Aynı dinleme düzeyinde dinleyin."
+          ]
+        },
+        {
+          "title": "Pay bırakın",
+          "steps": [
+            "Kazanç aracını, yükseltme uygulayan bir EQ’dan veya Mikserden önce koyun.",
+            "Sonraki aşamadan önce −6 dB deneyin.",
+            "Sonraki aşamalardaki tepeleri izleyin; zaten kırpılmış bir kaynak, sesi kısılarak onarılamaz."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kazancı yükseltmek kırpılmış sesi geri getiremez.",
+        "Eşit genlik, eşit algılanan ses yüksekliğini garanti etmez."
+      ]
+    },
+    "volume": {
+      "title": "Ses düzeyi",
+      "purpose": "Bir kaynağı tanıdık bir yüzde kontrolüyle dengeleyin.",
+      "concept": "Bu doğrusal bir genlik kontrolüdür: %100 değişiklik yapmaz, %50 genliği yarıya indirir, %200 ise iki katına çıkarır. Yüzde, algılanan ses yüksekliği ölçeği değildir.",
+      "signalBehavior": "Bir kaynak girer, bir kaynak çıkar. Ses düzeyi aracı, Kazanç işleme yolunu kullanır.",
+      "properties": {
+        "percent": {
+          "label": "Ses düzeyi",
+          "meaning": "Girişe göre doğrusal sinyal genliği.",
+          "increase": "%200 genliği iki katına çıkarır.",
+          "decrease": "%0 bu çıkışı susturur.",
+          "example": "%50 yaklaşık −6 dB’dir.",
+          "caution": "Yüzde, algılanan ses yüksekliği değildir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Oyun ve konuşma dengesi",
+          "steps": [
+            "Ses düzeyi aracını Mikserden önce, oyun koluna yerleştirin.",
+            "Oyunu %50, konuşmayı %100 ile başlatın.",
+            "Normal oyun sesi üzerine konuşurken ayarlayın."
+          ]
+        },
+        {
+          "title": "Sessiz karşılaştırma",
+          "steps": [
+            "Diğer yolu duymak için Ses düzeyini %0 yapın.",
+            "İşiniz bitince önceki yüzdeyi aynen geri yükleyin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "%200 sonraki aşamayı aşırı yükleyebilir.",
+        "%50 genlik yaklaşık −6 dB’dir; yarı yarıya yüksek duyulacağı garanti değildir."
+      ]
+    },
+    "bassTreble": {
+      "title": "Bas ve Tiz",
+      "purpose": "Sıcaklığı ve parlaklığı iki raf filtresiyle ayarlayın.",
+      "concept": "Alt ve üst uçları iki ayrı raf filtresi biçimlendirir. Bas ve Tiz’in her birinin kendi kazancı ve geçiş frekansı vardır; bu, yeri değiştirilebilen tek bir tepe bandı değildir.",
+      "signalBehavior": "İki ayar birlikte uygulanır. Varsayılan 500 Hz ve 1500 Hz değerleri, ilk ayar olan 120 Hz / 6000 Hz’e göre konuşmanın daha büyük bölümünü kapsar.",
+      "properties": {
+        "bassDb": {
+          "label": "Bas",
+          "meaning": "Geniş alçak frekans raf miktarı.",
+          "increase": "Alçak frekansları yükseltir.",
+          "decrease": "Alçak frekansları keser.",
+          "example": "Fazla sıcaklığı azaltmak için −3 dB deneyin.",
+          "caution": "Frekansı, konuşmanın ne kadarının etkileneceğini değiştirir."
+        },
+        "trebleDb": {
+          "label": "Tiz",
+          "meaning": "Geniş yüksek frekans raf miktarı.",
+          "increase": "Parlaklığı artırır.",
+          "decrease": "Parlaklığı azaltır.",
+          "example": "Ölçülü bir yükseltme için +2 dB deneyin.",
+          "caution": "Yükseltme, cızırtıyı ve ünsüz sesleri de öne çıkarabilir."
+        },
+        "bassFrequencyHz": {
+          "label": "Bas frekansı",
+          "meaning": "Bas raf geçişinin sınırı.",
+          "increase": "Bas ayarına sesin daha büyük bölümünü dahil eder.",
+          "decrease": "Ayarı spektrumun daha alt bölümünde tutar.",
+          "example": "Odaklı bir alçak bas değişikliği için 120 Hz deneyin; 500 Hz alt-orta sıcaklığın daha büyük bölümüne ulaşır.",
+          "caution": "Frekans değişikliği, aynı dB değerinin daha güçlü duyulmasına yol açabilir."
+        },
+        "trebleFrequencyHz": {
+          "label": "Tiz frekansı",
+          "meaning": "Tiz raf geçişinin sınırı.",
+          "increase": "Ayarı daha yüksek frekanslarda tutar.",
+          "decrease": "Tiz ayarına konuşmanın daha büyük bölümünü dahil eder.",
+          "example": "Konuşma varlığını daha çok korurken üst ucu değiştirmek için 6000 Hz deneyin.",
+          "caution": "Kullanılabilir frekans aralığı, çalışma anında örnekleme hızına bağlıdır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Uğultulu bir mikrofonu toparlayın",
+          "steps": [
+            "500 Hz’de Bas −3 dB deneyin.",
+            "Değerlendirirken Tizi 0 dB’de tutun.",
+            "Eşit dinleme düzeyinde atlatma ile karşılaştırın."
+          ]
+        },
+        {
+          "title": "Frekans uçlarına odaklanın",
+          "steps": [
+            "Bas frekansını 120 Hz, Tiz frekansını 6000 Hz yapın.",
+            "Seçtiğiniz kazanç miktarlarını koruyun ve daralan bölgelerin etkisini karşılaştırın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Büyük yükseltmeler payı tüketebilir.",
+        "Frekansı değiştirmek, aynı kazanç ayarının çok daha güçlü duyulmasına yol açabilir."
+      ]
+    },
+    "graphicEq": {
+      "title": "Grafik EQ",
+      "purpose": "Spektrumun on sabit bölgesini biçimlendirin.",
+      "concept": "Merkezi sabit on kaydırıcı 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 ve 16000 Hz’i kontrol eder. Örtüşen yükseltme ve kesmeler tek bir yanıt eğrisinde birleşir.",
+      "signalBehavior": "On merkez frekansı 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 ve 16000 Hz’dir.",
+      "properties": {
+        "band0Db": {
+          "label": "31.5 Hz",
+          "meaning": "31.5 Hz, alt bas aralığının en altını kontrol eder. Çoğu konuşma ve günlük dinlemede burada işe yarar içerik azdır; bu bant esas olarak derin gümbürtüyü ve en alt uçtaki ağırlığı değiştirir.",
+          "increase": "Yalnızca kaynağınızda temiz alt bas varsa ve hoparlörleriniz bunu üretebiliyorsa yükseltin.",
+          "decrease": "Zemin, tutma veya mekanik gümbürtüyü azaltmak için biraz kesin.",
+          "example": "Cümleler arasında gümbürtüyü dinleyerek −3 dB deneyin; eşit ses yüksekliğinde karşılaştırın.",
+          "caution": "Burada büyük yükseltmeler payı tüketir ve sesi netleştirmeden hoparlör veya kulaklık sürücüsünü hareket ettirebilir."
+        },
+        "band1Db": {
+          "label": "63 Hz",
+          "meaning": "63 Hz derin bas ağırlığını artırır veya azaltır: kick davulu vuruşu, bas temel sesleri ve alçak sinematik darbeler çoğunlukla buradadır.",
+          "increase": "Temiz bir kaynak alt uçta çok ince duyulduğunda biraz ekleyin.",
+          "decrease": "Kick veya bas uğultulu geliyorsa ya da konuşmayı bastırıyorsa azaltın.",
+          "example": "Bas ağırlıklı bir müzik döngüsünde +2 dB deneyin, sonra konuşmanın hâlâ kolay duyulduğunu kontrol edin.",
+          "caution": "Yükseltme küçük hoparlörlerde bozulmaya yol açabilir; bu bant, üstündeki oda gümbürtüsü için çözüm değildir."
+        },
+        "band2Db": {
+          "label": "125 Hz",
+          "meaning": "125 Hz bas gövdesini ve sıcaklığı biçimlendirir. Bir sese veya enstrümana dolgunluk katabilir; fazlası karışımı kalın veya uğultulu yapabilir.",
+          "increase": "Yakından kaydedilen bir ses veya enstrüman çok cılız geliyorsa biraz ekleyin.",
+          "decrease": "Sesler boğuk geliyorsa veya bas notaları birbirine karışıyorsa birkaç dB kısın.",
+          "example": "Uğultulu bir konuşma kaydında −2 dB deneyin ve dinleme düzeyini değiştirmeden karşılaştırın.",
+          "caution": "Bağlam içinde dinleyin: tek bir sesi temizleyen bir kesme, tam karışımı inceltebilir."
+        },
+        "band3Db": {
+          "label": "250 Hz",
+          "meaning": "250 Hz alt-orta sıcaklığı ve birkaç sesin aynı alanı paylaşmasıyla biriken kutu gibi, çamurlu tınıyı etkiler.",
+          "increase": "Kaynak gövdesiz ve küçük duyulduğunda hafifçe yükseltin.",
+          "decrease": "Bir ses bulanık geliyorsa veya karışımda karton gibi bir birikme varsa hafifçe kesin.",
+          "example": "Çamurlu bir konuşma-müzik karışımında −2 dB deneyin, sonra netliğin arttığını doğrulamak için atlatın.",
+          "caution": "Geniş kesmeler bir kaynağın içini boşaltabilir; her seferinde tek bandı değiştirin."
+        },
+        "band4Db": {
+          "label": "500 Hz",
+          "meaning": "500 Hz alt-orta gövdeyi ve ahşap ya da kutu gibi tınıyı biçimlendirir. Bir sesin veya enstrümanın dolgun mu sıkışık mı duyulacağını çoğu zaman bu belirler.",
+          "increase": "Diğer kesmelerden sonra gövde kaybolduysa ölçülü biçimde yükseltin.",
+          "decrease": "Kaynak alt ortalarda genizden, içi boş veya sıkışık geliyorsa biraz kesin.",
+          "example": "Kutu gibi duyulan bir seste küçük bir −2 dB kesme deneyin, ses incelirse geri alın.",
+          "caution": "Etiket merkez frekansıdır; sabit bant yakın frekansları da etkiler."
+        },
+        "band5Db": {
+          "label": "1 kHz",
+          "meaning": "1 kHz sesin ortasında yer alır ve kaynağın çekirdek, öne çıkan tınısını değiştirir. Fazlası burundan konuşur gibi duyulur; azı sesi geriye iter.",
+          "increase": "Düzey eşitlemesinden sonra orta aralık uzak geliyorsa biraz ekleyin.",
+          "decrease": "Bir seste veya enstrümanda süren bir burunsu tını varsa hafifçe azaltın.",
+          "example": "Burunsu bir seste −1.5 dB deneyin, sonra aynı ses yüksekliğinde karşılaştırın.",
+          "caution": "Anlaşılırlığı çözmek için bu bandı tek başına kullanmayın; ünsüz netliği daha yüksek frekanslardadır."
+        },
+        "band6Db": {
+          "label": "2 kHz",
+          "meaning": "2 kHz üst-orta telaffuzu ve atağı etkiler. Sözcükleri ve enstrüman kenarlarını öne çıkarabilir, ama sesi sertleştirebilir de.",
+          "increase": "Ses net ama telaffuzu gömülü kalıyorsa hafifçe yükseltin.",
+          "decrease": "Konuşma veya enstrümanlar saldırgan ya da yorucu geliyorsa hafifçe kesin.",
+          "example": "Biraz daha belirginlik gereken bir seste +1.5 dB deneyin, sonra sertliği dinleyin.",
+          "caution": "Büyük bir yükseltme oda gürültüsünü abartabilir ve dinlemeyi yorucu yapabilir."
+        },
+        "band7Db": {
+          "label": "4 kHz",
+          "meaning": "4 kHz varlık ve keskin netlik ekler ya da azaltır. Burada küçük bir ayar bir sesi daha yakın veya daha keskin yapabilir.",
+          "increase": "Konuşma arka plan sesine karşı yeterince öne çıkmıyorsa biraz ekleyin.",
+          "decrease": "Seste sert bir kenar varsa veya karışım yorucuysa biraz kesin.",
+          "example": "+1 dB deneyin ve eşit ses yüksekliğinde karşılaştırın; yalnızca sözcükleri takip etmek kolaylaşıyorsa koruyun.",
+          "caution": "Güçlü yükseltmeler ünsüz kenarlarını ve yorgunluğu artırabilir; ıslık sesleri için çoğu zaman daha hedefli bir araç gerekir."
+        },
+        "band8Db": {
+          "label": "8 kHz",
+          "meaning": "8 kHz parlaklığı ve hava hissini, bununla birlikte bir miktar ıslık sesini ve cızırtıyı değiştirir. Zilleri veya ünsüzleri daha belirgin yapabilir.",
+          "increase": "Temiz bir kaynak donuk geliyor ve biraz parıltı gerekiyorsa hafifçe yükseltin.",
+          "decrease": "“s” sesleri, ziller veya kayıt cızırtısı fazla öne çıkıyorsa azaltın.",
+          "example": "Cızırtılı bir konuşma kaydında −2 dB deneyin ve ünsüzlerin doğal kaldığını kontrol edin.",
+          "caution": "Bu bant gürültüyü daha belirgin yapabilir; belirli bir sorun için ıslık sesi giderme veya gürültü azaltma daha uygun olabilir."
+        },
+        "band9Db": {
+          "label": "16 kHz",
+          "meaning": "16 kHz en üst uçtaki küçük “hava” payını, bunu içeren kaynaklarda değiştirir. Birçok hoparlör, kulaklık ve kayıtta bu kadar yukarıda işe yarar enerji azdır.",
+          "increase": "Temiz ve tam bantlı bir kaynağa minik bir yükseltme hava katabilir.",
+          "decrease": "Üst uçta cızırtı veya fışırtı varsa kesin.",
+          "example": "Parlak ve temiz bir kayıtta hafif bir +1 dB değişikliği karşılaştırın; fayda duymuyorsanız düz bırakın.",
+          "caution": "Büyük yükseltmeler gürültü ekler, payı tüketir ve dinleme sisteminizde duyulmayabilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Küçük bir ton düzeltmesi yapın",
+          "steps": [
+            "Tüm kaydırıcılar 0 dB’de başlayın.",
+            "Fazla alt-orta gövde için 250 Hz’i 2 dB kesmeyi deneyin.",
+            "Her seferinde tek kaydırıcıyı oynatın ve atlatma ile karşılaştırın."
+          ]
+        },
+        {
+          "title": "Aşırı parlaklığı azaltın",
+          "steps": [
+            "8 kHz’de −2 dB deneyin.",
+            "Cızırtının yanında ünsüz sesleri de dinleyin.",
+            "Birkaç derin kesmeyi birleştirmeden önce küçük bir kesmeyi tercih edin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Sabit bir bant, cerrahi bir çentik değildir.",
+        "Birden fazla yükseltme üst üste biner ve sonraki aşamaları aşırı yükleyebilir."
+      ]
+    },
+    "parametricEq": {
+      "title": "Gelişmiş EQ",
+      "purpose": "On altıya kadar filtrenin her birinin nerede ve nasıl etki edeceğini seçin.",
+      "concept": "Gelişmiş EQ, birbirinden bağımsız etkinleştirilebilen on altıya kadar filtre barındırır. Bir bant seçin, sekiz biçimden birini belirleyin, sonra frekansını ve Q değerini ayarlayın. Kazanç, tepe ve raf filtrelerinde geçerlidir; Tüm geçiren genliği düz tutup fazı değiştirir.",
+      "signalBehavior": "Yanıt eğrisi, yapılandırılan filtreleri gösterir. Canlı spektrum, EQ’ya giren sesi gösterir; yanıt eğrisi değildir. Grafik ±12 dB gösterir, hassas kazanç kontrolleri ise ±24 dB’ye izin verir.",
+      "properties": {
+        "band{index}Enabled": {
+          "label": "Bant etkin",
+          "meaning": "Bu numaralı filtrenin eğriye katkı yapıp yapmadığı.",
+          "increase": "Açık, bu filtreyi birleşik yanıta ekler.",
+          "decrease": "Kapalı, filtrenin işleme katkısını kaldırır.",
+          "example": "Tam katkısını karşılaştırmak için tek bir bandı devre dışı bırakın.",
+          "caution": "Bir bandı kapatmak, kayıtlı diğer ayarlarını korur."
+        },
+        "band{index}Type": {
+          "label": "Filtre türü",
+          "meaning": "Seçili filtrenin biçimi.",
+          "increase": "Farklı bir iş için farklı bir tür seçin.",
+          "decrease": "Çan biçimli yükseltme veya kesme için Tepe’ye dönün.",
+          "example": "Yüksek geçiren alçak frekansları, Alçak geçiren yüksek frekansları kaldırır.",
+          "caution": "Kazanç yalnızca Tepe ve raf filtrelerinde geçerlidir; Tüm geçiren, genlik düz kalırken fazı değiştirir."
+        },
+        "band{index}FrequencyHz": {
+          "label": "Frekans",
+          "meaning": "Türe göre merkez, raf geçişi veya kesim noktası.",
+          "increase": "Filtreyi daha tiz içeriğe doğru taşır.",
+          "decrease": "Daha pes içeriğe doğru taşır.",
+          "example": "300 Hz’deki bir tepe noktası alt-orta bölgeyi hedefler.",
+          "caution": "Geçerli üst sınır, grafiğin örnekleme hızına da bağlıdır."
+        },
+        "band{index}Q": {
+          "label": "Q",
+          "meaning": "Bu filtrenin seçiciliği veya rezonansı.",
+          "increase": "Çan/çentik/bant geçiren filtreleri daraltır; geçiren filtrelerde rezonansı artırabilir.",
+          "decrease": "Bu seçici filtreleri genişletir.",
+          "example": "Küçük bir tepe kesmesinde Q 1 ile Q 4’ü karşılaştırın.",
+          "caution": "Q’nun anlamı seçilen filtre biçimine bağlıdır; geçiren filtreler daha rezonanslı hâle gelebilir."
+        },
+        "band{index}GainDb": {
+          "label": "Kazanç",
+          "meaning": "Tepe ve raf filtreleri için yükseltme veya kesme.",
+          "increase": "Etkilediği bölgeyi yükseltir.",
+          "decrease": "Etkilediği bölgeyi keser.",
+          "example": "Derin bir kesme denemeden önce −3 dB deneyin.",
+          "caution": "Grafik yalnızca ±12 dB gösterir; hassas kontroller ±24 dB’yi destekler."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Dar bir rezonansı kesin",
+          "steps": [
+            "300 Hz’e bir tepe noktası ekleyin.",
+            "−3 dB ve Q 2 deneyin.",
+            "Frekansı yavaşça sorunlu bölgeye kaydırın, sonra işe yarayan en küçük kesmeyi kullanın."
+          ]
+        },
+        {
+          "title": "Alçak gümbürtüyü kaldırın",
+          "steps": [
+            "80 Hz civarına yüksek geçiren bir bant ekleyin.",
+            "Ses notalarının pes olanlarını dinleyin; gövde kaybediyorlarsa kesim frekansını daha aşağı çekin."
+          ]
+        },
+        {
+          "title": "Fazı keşfedin",
+          "steps": [
+            "1000 Hz, Q 1 için Tüm geçiren seçin.",
+            "Genlik eğrisinin düz kaldığına dikkat edin.",
+            "Fazı veya bir dürtü gösterimini karşılaştırın; düz genlik grafiği, işlem yapılmadığı anlamına gelmez."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kazanç, çentik, geçiren, bant geçiren ve tüm geçiren türlerde uygulanmaz.",
+        "Yüksek Q, çan/çentik/bant geçiren filtrelerde daha seçicidir, ama geçiren filtrelerde rezonans da ekleyebilir.",
+        "Bir geçiren filtreyi biçimlendirmek için mevcut filtre türü ve Q kontrollerini kullanın; ayrı bir eğim kontrolü yoktur."
+      ],
+      "filterTypes": {
+        "peaking": {
+          "meaning": "Frekans çevresinde çan biçimli yükseltme/kesme; Kazanç ve Q uygulanır."
+        },
+        "lowShelf": {
+          "meaning": "Geçişin altında yükseltme/kesme; Kazanç uygulanır."
+        },
+        "highShelf": {
+          "meaning": "Geçişin üstünde yükseltme/kesme; Kazanç uygulanır."
+        },
+        "lowPass": {
+          "meaning": "Kesimin üstünü zayıflatır; Kazanç yoktur."
+        },
+        "highPass": {
+          "meaning": "Kesimin altını zayıflatır; Kazanç yoktur."
+        },
+        "bandPass": {
+          "meaning": "Merkezde birim genlikle bir bandı geçirir; Q genişliği ayarlar; Kazanç yoktur."
+        },
+        "allPass": {
+          "meaning": "Fazı değiştirirken genliği korur; Frekans ve Q uygulanır; Kazanç yoktur."
+        },
+        "notch": {
+          "meaning": "Dar bir frekans bölgesini kaldırır; Kazanç yoktur."
+        }
+      },
+      "propertyFamily": {
+        "recordingNote": "Aşağıdaki kayıtlar 1. bandı alan alan değiştirir. 2–16 numaralı bantlar 1. bant ile aynı çalışır; Diğer bantlar klibi yeni bir bandın nasıl ekleneceğini gösterir."
+      }
+    },
+    "compressor": {
+      "title": "Kompresör",
+      "purpose": "Kısık ve yüksek anlar arasındaki farkı azaltın.",
+      "concept": "Eşiğin üstünde, ne kadar fazla düzeyin geçeceğini oran belirler. 4:1 oranında, kararlı durumdaki sert dizli örnekte eşiğin 4 dB üstü, 1 dB üstüne iner. Atak ve bırakma, azaltmanın ne kadar hızlı hareket edeceğini kontrol eder.",
+      "signalBehavior": "Bu, tepeleri daha yumuşak seslere göre azaltır. Telafi kazancı sonucu sonradan yükseltir; eşiği değiştirmez. Stereoda algılama iki kanal için bağlantılıdır.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Eşik",
+          "meaning": "Sıkıştırmanın fazla düzeyi azaltmaya başladığı düzey.",
+          "increase": "Yüksek değerler daha az anı sıkıştırır.",
+          "decrease": "Düşük değerler sinyalin daha büyük bölümünü sıkıştırır.",
+          "example": "Başlangıç için eşik −18 dBFS ve oran 3:1 uygundur.",
+          "caution": "Sıkıştırma eşiğin üstünde çalışır."
+        },
+        "ratio": {
+          "label": "Oran",
+          "meaning": "Eşiğin ötesinde düzey azaltmanın gücü.",
+          "increase": "Daha güçlü düzey azaltma uygular.",
+          "decrease": "1:1’de dinamikler değişmeden kalmaya yaklaşır.",
+          "example": "Kompresör 4:1’de, 4 dB’lik sabit bir fazlalık 1 dB olur.",
+          "caution": "Kapı azaltmayı eşiğinin altında, Kompresör ise eşiğinin üstünde uygular."
+        },
+        "attackMs": {
+          "label": "Atak",
+          "meaning": "İşlemcinin devreye girme hızı.",
+          "increase": "Devreye girmeyi yavaşlatır.",
+          "decrease": "Devreye girmeyi hızlandırır.",
+          "example": "Kompresörde 10 ms bir başlangıç değeridir; otomatik kalibrasyon değildir.",
+          "caution": "Kapıda bu, açılmadır; Kompresör ve Otomatik Kısmada ise zayıflatmanın artmasıdır."
+        },
+        "releaseMs": {
+          "label": "Bırakma",
+          "meaning": "Tetikleyen koşul bittikten sonra işlemcinin ne kadar hızlı geri döndüğü.",
+          "increase": "Toparlanmayı yavaşlatır.",
+          "decrease": "Toparlanmayı hızlandırır.",
+          "example": "100 ms ani geliyorsa 200 ms deneyin.",
+          "caution": "Aşırı hızlı değişiklikler pompalama veya bozulma gibi duyulabilir."
+        },
+        "kneeDb": {
+          "label": "Diz",
+          "meaning": "Kompresör eşiği çevresindeki yumuşak geçişin genişliği.",
+          "increase": "Sıkıştırma sınır çevresinde daha kademeli başlar.",
+          "decrease": "0 dB’de ani, sert dize yaklaşır.",
+          "example": "Yanıt eğrisini izleyerek 0 dB ile 6 dB’yi karşılaştırın.",
+          "caution": "Diz, geçişi değiştirir; eşiğin çok üstündeki oranı değil."
+        },
+        "makeupDb": {
+          "label": "Telafi kazancı",
+          "meaning": "Sıkıştırmadan sonra eklenen düzey.",
+          "increase": "Sıkıştırılmış çıkışı yükseltir.",
+          "decrease": "Eklenen kazancı 0 dB’ye doğru azaltır.",
+          "example": "0 ile başlayın ve adil bir atlatma karşılaştırması için yalnızca gerektiği kadar artırın.",
+          "caution": "Eklenen düzey, sonraki aşamaların payını tüketir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Konuşmayı dengeleyin",
+          "steps": [
+            "Eşik −18 dBFS, oran 3:1, atak 10 ms ve bırakma 150 ms ile başlayın.",
+            "Normal konuşun ve yüksek cümlelerdeki kazanç azaltmasını izleyin.",
+            "Adil bir atlatma karşılaştırması için yalnızca gerektiği kadar telafi kazancı ekleyin."
+          ]
+        },
+        {
+          "title": "Ani sesleri canlı tutun",
+          "steps": [
+            "Atağı 10 ms’den 25 ms’ye çıkarmayı deneyin.",
+            "Ünsüz seslerin veya vurmalıların başlangıcını dinleyin.",
+            "Örnek tepe tavanı gerekiyorsa sonrasına bir Limiter koyun."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Kompresör garantili bir tepe tavanı değildir.",
+        "Fazla telafi kazancı sonraki aşamayı kırpabilir.",
+        "Çok hızlı bırakma, düzey değişikliklerini duyulur hâle getirebilir."
+      ]
+    },
+    "gate": {
+      "title": "Kapı / Genişletici",
+      "purpose": "İstenen sesler arasındaki sessiz boşlukları kısın.",
+      "concept": "Kapı düzeyi izler; sözcük anlamını veya frekansı değil. Eşiğini oda gürültüsünün üstüne, duyulmasını istediğiniz en kısık konuşmanın altına koyun. Oran geçişi güçlendirir; Aralık en fazla zayıflatmayı sınırlar.",
+      "signalBehavior": "Atak kapıyı açar. Tutma, düzey düştükten sonra kapıyı kısa süre açık tutar. Bırakma kapıyı kademeli olarak kapatır. Histerezis, titreşimi azaltmak için açılma ve kapanma eşiklerini ayırır.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Eşik",
+          "meaning": "Genel sinyal düzeyi için açılma eşiği.",
+          "increase": "Açılmak için daha yüksek ses ister; kısık sözcükleri kaldırabilir.",
+          "decrease": "Daha kısık seslerde ve muhtemelen oda gürültüsünde açılır.",
+          "example": "Ölçülen oda gürültüsü ile kısık konuşma arasına koyun.",
+          "caution": "Histerezis, daha düşük bir kapanma sınırı belirler."
+        },
+        "rangeDb": {
+          "label": "Aralık",
+          "meaning": "Açık düzeyin altında en fazla kapı zayıflatması.",
+          "increase": "Sessiz boşluklarda daha derin azaltmaya izin verir.",
+          "decrease": "Arka planı daha fazla korur; 0 dB zayıflatmayı devre dışı bırakır.",
+          "example": "Yumuşak, genişletici benzeri bir sonuç için 20 dB deneyin.",
+          "caution": "Aralık azaltmanın üst sınırıdır, açılma eşiği değildir."
+        },
+        "attackMs": {
+          "label": "Atak",
+          "meaning": "İstenen sinyal açılma eşiğini aştığında kapının ne kadar hızlı açıldığı.",
+          "increase": "Devreye girmeyi yavaşlatır.",
+          "decrease": "Devreye girmeyi hızlandırır.",
+          "example": "2 ms deneyin; baştaki ünsüzler kesiliyorsa kısaltın.",
+          "caution": "Kapıda bu, açılmadır; Kompresör ve Otomatik Kısmada ise zayıflatmanın artmasıdır."
+        },
+        "hysteresisDb": {
+          "label": "Histerezis",
+          "meaning": "Kapının kapanabileceği düzeyin açılma eşiğinin ne kadar altında olduğu.",
+          "increase": "Daha büyük düzey düşüşlerinde kapıyı açık tutar.",
+          "decrease": "Açılma ve kapanma eşiklerini birbirine yaklaştırır.",
+          "example": "Eşik −45 dBFS ve histerezis 3 dB iken kapanma sınırı −48 dBFS’dir.",
+          "caution": "Tutma ve Bırakma da sonraki kapanma hareketini etkiler."
+        },
+        "ratio": {
+          "label": "Oran",
+          "meaning": "Eşiğin altında, Aralık ile sınırlı aşağı yönlü genişletme. Yüksek oranlar kısık içeriği daha güçlü bastırır.",
+          "increase": "Daha güçlü düzey azaltma uygular.",
+          "decrease": "1:1’de dinamikler değişmeden kalmaya yaklaşır.",
+          "example": "2:1’de, eşiğin 6 dB altındaki sabit bir giriş, Aralık azaltmayı sınırlayana kadar yaklaşık 6 dB daha aşağı itilir.",
+          "caution": "Kapı azaltmayı eşiğinin altında, Kompresör ise eşiğinin üstünde uygular."
+        },
+        "holdMs": {
+          "label": "Tutma",
+          "meaning": "Sinyal kapanma eşiğinin altına düştükten sonra kapının ne kadar açık kaldığı.",
+          "increase": "Daha uzun boşlukları köprüler.",
+          "decrease": "Daha erken devreden çıkmaya izin verir.",
+          "example": "Heceler arasındaki küçük boşlukları köprülemek için 100 ms deneyin.",
+          "caution": "Bırakma, tutma süresinin ardından gelir."
+        },
+        "releaseMs": {
+          "label": "Bırakma",
+          "meaning": "Tutma süresi dolduktan sonra kapının ne kadar kademeli kapandığı.",
+          "increase": "Toparlanmayı yavaşlatır.",
+          "decrease": "Toparlanmayı hızlandırır.",
+          "example": "Sözcüklerin doğal kuyruklarını korumak için 200 ms deneyin.",
+          "caution": "Aşırı hızlı değişiklikler pompalama veya bozulma gibi duyulabilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Cümleler arasındaki oda gürültüsünü azaltın",
+          "steps": [
+            "Oda gürültüsünü ve kısık konuşmayı gözlemleyin.",
+            "Gözü kapalı −45 dBFS kullanmak yerine eşiği ikisinin arasına koyun.",
+            "Daha derin zayıflatmadan önce yumuşak bir azaltma için Aralık 20 dB deneyin."
+          ]
+        },
+        {
+          "title": "Sözcük sonlarını koruyun",
+          "steps": [
+            "Sözcük sonları kayboluyorsa Tutmayı 50’den 100 ms’ye çıkarın.",
+            "200 ms gibi daha uzun bir Bırakma deneyin.",
+            "Kısık sözcükler kapıyı hiç açmıyorsa Eşiği düşürün."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Konuşmanız kapıyı açık tuttuğu sürece kapı gürültüyü kaldıramaz.",
+        "Çok yüksek bir eşik, kısık sözcükleri tümüyle kaldırabilir.",
+        "Aralık 0 dB, kapı durum bildirimini korurken zayıflatmayı kaldırır."
+      ]
+    },
+    "limiter": {
+      "title": "Limiter",
+      "purpose": "Örnek tepelerini bir çıkış tavanının altında tutun.",
+      "concept": "Tavan, hedeflenen en yüksek örnek düzeyidir. Önceden bakma, limiterin tepelere tepki verebilmesi için sinyali geciktirir; Bırakma, azaltmanın sonradan nasıl toparlandığını belirler.",
+      "signalBehavior": "Bu, örnek tepesi sınırlamasıdır. Gerçek tepe (true-peak) veya örnekler arası koruma iddiası yoktur ve yukarıda zaten oluşmuş kırpılmayı onarmaz.",
+      "properties": {
+        "ceilingDb": {
+          "label": "Tavan",
+          "meaning": "Hedeflenen en yüksek çıkış örnek tepesi düzeyi.",
+          "increase": "Tam ölçeğe daha yakın tepelere izin verir.",
+          "decrease": "Daha fazla pay bırakır.",
+          "example": "−1 dBFS, varsayılan örnek tepesi tavanıdır.",
+          "caution": "Bu bir gerçek tepe (true-peak) garantisi değildir; sonradan yapılan bir yükseltme tavanı aşabilir."
+        },
+        "lookaheadMs": {
+          "label": "Önceden bakma",
+          "meaning": "Limiterin örnek tepelerini önceden görmesini sağlayan gecikme.",
+          "increase": "Daha fazla önceden bakma ve gecikme ekler.",
+          "decrease": "Bilinçli eklenen önceden bakmayı ve gecikmeyi azaltır.",
+          "example": "Varsayılan 5 ms’dir.",
+          "caution": "Toplam dinleme gecikmesini hesaba katın."
+        },
+        "releaseMs": {
+          "label": "Bırakma",
+          "meaning": "Tetikleyen koşul bittikten sonra işlemcinin ne kadar hızlı geri döndüğü.",
+          "increase": "Toparlanmayı yavaşlatır.",
+          "decrease": "Toparlanmayı hızlandırır.",
+          "example": "100 ms ani geliyorsa 200 ms deneyin.",
+          "caution": "Aşırı hızlı değişiklikler pompalama veya bozulma gibi duyulabilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Ara sıra gelen tepeleri yakalayın",
+          "steps": [
+            "Limiteri EQ ve kazanç ayarlarından sonraya koyun.",
+            "Tavan −1 dBFS, önceden bakma 5 ms ve bırakma 100 ms ile başlayın.",
+            "Ara sıra gelen tepeleri mi yakaladığını, yoksa sürekli mi azaltma yaptığını izleyin."
+          ]
+        },
+        {
+          "title": "Konuşmanın dinamiğini koruyun",
+          "steps": [
+            "Sınırlama sürekliyse önceki Kazanç değerini azaltın.",
+            "Genel düzey kontrolü için Kompresör kullanın, Limiteri tepelere ayırın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Sonradan yapılan bir yükseltme bu tavanı aşabilir.",
+        "Önceden bakma gecikme ekler.",
+        "0 ms önceden bakma farklı bir tepki ödünleşimidir; geleceği bedava bilmek değildir."
+      ]
+    },
+    "delay": {
+      "title": "Senkronizasyon (gecikme)",
+      "purpose": "Sesi başka bir sinyalle hizalamak için bekletin.",
+      "concept": "Gecikme, sinyali zamanda ileriye alır. Geç kalan bir kaynağın daha erken gelmesini sağlayamaz. Elle hizalama, Mikserin otomatik yol telafisinden ayrıdır.",
+      "signalBehavior": "Yerleşik aralık 0–1000 ms’dir. Canlı değişiklikler, tıkırtıları azaltmak için kısa bir okuma noktası çapraz geçişi kullanır; büyük atlamalar yine duyulabilir.",
+      "properties": {
+        "delayMs": {
+          "label": "Gecikme",
+          "meaning": "Bu sinyale bilerek eklenen süre.",
+          "increase": "Sesi daha sonraya kaydırır.",
+          "decrease": "Sesi asıl geliş zamanına yaklaştırır.",
+          "example": "Yalnızca sesin 40 ms sonra gelmesi gerekiyorsa 40 ms ekleyin.",
+          "caution": "Tıkırtı azaltmaya rağmen büyük canlı değişiklikler duyulabilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Sesi videoyla hizalayın",
+          "steps": [
+            "Alkış veya başka görünür bir ani ses kullanın.",
+            "Ses görüntüden önce geliyorsa küçük bir pozitif gecikme ekleyin.",
+            "Her değişiklikten sonra kayıtlı sonucu tekrar kontrol edin."
+          ]
+        },
+        {
+          "title": "İki yolu karşılaştırın",
+          "steps": [
+            "Gecikme aracını daha erken gelen yola koyun.",
+            "Aynı ani sesi karşılaştırarak küçük adımlarla ayarlayın.",
+            "Normal kullanımda aynı hoparlörlere çift kopya göndermekten kaçının."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Gecikme, zaten videodan geç olan sesi düzeltemez.",
+        "Büyük bir canlı gecikme değişikliğinin kesintisiz duyulacağını vaat etmeyin."
+      ]
+    },
+    "pitch": {
+      "title": "Perde",
+      "purpose": "Çalma süresini koruyarak perdeyi değiştirin.",
+      "concept": "Yarım tonlar müzikal adımlardır: 12 adım bir oktav eder. Sentler ince ayar sağlar: 100 sent bir yarım ton eder. İki kontrol birlikte uygulanır.",
+      "signalBehavior": "İşlemci algoritmik gecikme ekler. Konuşmada yapay izler oluşabilir; perde değiştirmek, formant koruma veya ses kimliği dönüştürme değildir.",
+      "properties": {
+        "semitones": {
+          "label": "Yarım tonlar",
+          "meaning": "Kaba müzikal perde kaydırması.",
+          "increase": "Perdeyi yükseltir.",
+          "decrease": "Perdeyi düşürür.",
+          "example": "+12 bir oktav yukarıdır; −12 bir oktav aşağıdır.",
+          "caution": "Gelecekte eklenebilecek isteğe bağlı formant kontrolünü sağlamaz."
+        },
+        "cents": {
+          "label": "İnce ayar",
+          "meaning": "Yarım tonlara eklenen ince perde kaydırması.",
+          "increase": "Perdeyi hafifçe yükseltir.",
+          "decrease": "Perdeyi hafifçe düşürür.",
+          "example": "+50 sent, yarım tonun yarısıdır.",
+          "caution": "100 sent bir yarım tona eşittir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Hafif bir karakter sesi deneyin",
+          "steps": [
+            "−2 yarım ton ve 0 sent ile başlayın.",
+            "Islıklı sesler dahil tam bir cümleyi dinleyin.",
+            "Daha büyük bir kaydırmadan önce gecikmeyi ve netliği karşılaştırın."
+          ]
+        },
+        {
+          "title": "Sabit bir kaynakta ince ayar yapın",
+          "steps": [
+            "Yarım tonları 0’da bırakın.",
+            "Küçük bir yukarı ayar için +10 sent deneyin.",
+            "İşlemci ısındıktan sonra değerlendirin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Perde kaydırma, bir dosyanın süre ayarını değiştirmez.",
+        "Büyük kaydırmalar konuşmanın anlaşılırlığını etkileyebilir."
+      ]
+    },
+    "dehum": {
+      "title": "Uğultu Giderme",
+      "purpose": "Şebeke uğultusunu ve harmonik serisini kesin.",
+      "concept": "Seçilen 50 veya 60 Hz şebeke temel frekansı, harmoniklerinde en fazla sekiz dar, sınırlı derinlikte kesme serisi oluşturur. Miktar, çentik derinliğini kontrol eder.",
+      "signalBehavior": "Miktar çentik derinliğini değiştirir; geniş bantlı gürültü düzeyini değil. Sıfır Miktar sesi aynen bırakır. Harmonik merkezleri, grafik hızına bağlı uygunluk sınırının altında kalmalıdır.",
+      "properties": {
+        "frequencyHz": {
+          "label": "Şebeke frekansı",
+          "meaning": "İstenmeyen uğultu serisinin temel frekansı.",
+          "increase": "Harmonik serideki her çentiği daha yukarı taşır.",
+          "decrease": "Seriyi daha aşağı taşır.",
+          "example": "Ölçülen 60 Hz uğultu için 60 Hz, 50 Hz uğultu için 50 Hz kullanın.",
+          "caution": "Gerçek gürültüyle eşleştirin; yalnızca bulunduğunuz yer ölçüm sayılmaz."
+        },
+        "amountPercent": {
+          "label": "Miktar",
+          "meaning": "Her uğultu çentiğinin derinliği.",
+          "increase": "Seçili dar kesmeleri derinleştirir.",
+          "decrease": "%0’da sesi aynen bırakmaya yaklaşır.",
+          "example": "%50, her çentik merkezinde −18 dB’ye karşılık gelir.",
+          "caution": "%100, çentik başına −36 dB’ye karşılık gelir; sonsuz bir kaldırma değildir."
+        },
+        "harmonics": {
+          "label": "Harmonikler",
+          "meaning": "Temel frekans dahil seçili kat sayısı.",
+          "increase": "Daha yüksek katları da keser.",
+          "decrease": "İşlemi daha az uğultu bileşeniyle sınırlar.",
+          "example": "60 Hz ve dört harmonikte: 60, 120, 180 ve 240 Hz.",
+          "caution": "Yalnızca grafik hızı sınırının altındaki uygun harmonikler kullanılır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "60 Hz vızıltısını giderin",
+          "steps": [
+            "60 Hz, Miktar %50 ve dört harmonik seçin.",
+            "İstenen sesler arasındaki uğultuyu karşılaştırın.",
+            "Miktarı veya harmonik sayısını yalnızca istenmeyen seri sürüyorsa artırın."
+          ]
+        },
+        {
+          "title": "50 Hz şebeke uğultusunu giderin",
+          "steps": [
+            "50 Hz seçin.",
+            "İki harmonikle başlayın ve dinleyin.",
+            "Daha yüksek katlar hâlâ duyuluyorsa sayıyı artırın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Yanlış temel frekans, gerçek uğultuyu kaçırır.",
+        "Daha fazla harmonik, istenen sesin daha çok dar bölgesini etkiler.",
+        "Uğultu Giderme genel bir fan gürültüsü giderici değildir."
+      ]
+    },
+    "declick": {
+      "title": "Tık Giderme",
+      "purpose": "Çok kısa dürtü tepelerini onarın.",
+      "concept": "Tık Giderme, olağandışı keskin değişiklikleri algılar ve işaretlenen çok kısa dizileri aradeğerlemeyle doldurur. 64 örneklik önceden bakması, en fazla 32 örneklik dizileri onarır; uzun kesintiler için değildir.",
+      "signalBehavior": "Algoritma 64 örneklik önceden bakma kullanır ve en fazla 32 örneklik işaretli dizileri onarır. Uzun kesintiler için bir kurtarma yöntemi değildir.",
+      "properties": {
+        "thresholdPercent": {
+          "label": "Eşik",
+          "meaning": "Kısa bir dürtünün onarılması için ne kadar olağandışı olması gerektiği.",
+          "increase": "Daha belirgin bir tepe ister, bu yüzden daha az tık algılar.",
+          "decrease": "Daha ince tıkları da algılar.",
+          "example": "Bilinen bir tık kalıyorsa %50’yi dikkatle %30’a düşürün.",
+          "caution": "Aşırı hassas bir ayar, istenen keskin sesleri etkileyebilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Tekil çıtırtıları giderin",
+          "steps": [
+            "Eşik %50 ile başlayın.",
+            "Aynı tıkı tekrar oynatırken kademeli olarak düşürün.",
+            "Ünsüzlerde ve vurmalılarda istenmeyen yumuşama olup olmadığını kontrol edin."
+          ]
+        },
+        {
+          "title": "İstenen keskin sesleri koruyun",
+          "steps": [
+            "Davul vuruşları veya konuşma ünsüzleri yumuşuyorsa Eşiği yükseltin.",
+            "Aynı kısa bölümü atlatma ile karşılaştırın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Daha düşük eşik, daha az değil daha çok algılama demektir.",
+        "Uzun çıtırtılar ve eksik bloklar onarım penceresini aşabilir."
+      ]
+    },
+    "denoise": {
+      "title": "Gürültü Azaltma",
+      "purpose": "Arka planı öğrenin ve benzer spektral gürültüyü azaltın.",
+      "concept": "İstenen ses yokken arka plan gürültü profilini öğrenin, sonra bu profille eşleşen spektral içeriği azaltın. Azaltma gücü ayarlar; Kalan gürültü ise en düşük kazanç tabanını belirler.",
+      "signalBehavior": "Öğrenme sırasında ses değişmeden geçer. Öğrenme için çalışan, etkin ve atlatılmamış bir araç gerekir. Algoritma 1024 örneklik analiz çerçeveleri kullanır ve 1024 örneklik gecikme bildirir.",
+      "properties": {
+        "reductionPercent": {
+          "label": "Azaltma",
+          "meaning": "Öğrenilen profile dayalı spektral çıkarmanın gücü.",
+          "increase": "Öğrenilen spektral arka planın daha fazlasını kaldırır.",
+          "decrease": "Özgün sesin daha fazlasını korur.",
+          "example": "Oda gürültüsünü öğrendikten sonra %70 ile başlayın.",
+          "caution": "Yüksek değerler sulu veya müzikal yapay sesler oluşturabilir."
+        },
+        "floorPercent": {
+          "label": "Kalan gürültü",
+          "meaning": "Her spektral dilimde izin verilen en düşük kazanç.",
+          "increase": "Arka planı daha fazla korur ve daha doğal duyulabilir.",
+          "decrease": "Daha derin spektral zayıflatmaya izin verir.",
+          "example": "%10 taban fazla boş geliyorsa %20 deneyin.",
+          "caution": "Bu bir kazanç tabanıdır; belirli bir son gürültü yüzdesini garanti etmez."
+        },
+        "learning": {
+          "label": "Gürültü öğren",
+          "meaning": "Öğren ve Profili koru işlemleriyle yönetilen çalışma anı öğrenmesi.",
+          "increase": "Öğrenmeyi yalnızca istenmeyen arka plan varken başlatın.",
+          "decrease": "Konuşmayı değerlendirmeden önce öğrenmeyi durdurun ve ölçülen profili koruyun.",
+          "example": "Fan çalışırken sessiz kalın, sonra profilini koruyun.",
+          "caution": "Çalışan, etkin ve atlatılmamış bir araç gerektirir; profil ham onaltılık olarak yazılmaz, düzenleyici tarafından saklanır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Oda gürültüsünü öğrenin",
+          "steps": [
+            "Yolu başlatın ve sessiz kalın.",
+            "Fan veya oda arka planı varken Gürültü öğren’e tıklayın.",
+            "Öğrenmeyi durdur ve profili koru’ya tıklayın, sonra konuşun ve Azaltmayı ayarlayın."
+          ]
+        },
+        {
+          "title": "Sulu yapay sesleri azaltın",
+          "steps": [
+            "Konuşma sulu geliyorsa Azaltmayı düşürün.",
+            "Kalan gürültüyü biraz artırın, örneğin %10’dan %20’ye.",
+            "Mikrofonu taşıdıktan veya oda arka planı değiştikten sonra yeniden öğrenin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Öğrenme sırasında konuşmak, aracın sesinizin bazı kısımlarını kaldırmayı öğrenmesine yol açabilir.",
+        "Kalan gürültü %0 olunca daha derin bastırma mümkün olur; her istenmeyen sesin kaldırılacağını garanti etmez."
+      ],
+      "actions": {
+        "learning": {
+          "label": "Gürültü öğren",
+          "meaning": "Yol çalışırken, araç etkin ve atlatılmamışken ve yalnızca istenmeyen arka plan varken başlatın."
+        },
+        "noiseProfile": {
+          "label": "Öğrenmeyi durdur ve profili koru",
+          "meaning": "Canlı 64 bantlı profili kaydeder ve öğrenme modundan çıkar. Sınırlı profili düzenleyici yazar; kullanıcılar 128 karakterlik onaltılık gösterimi elle yazmaz."
+        }
+      }
+    },
+    "speechDenoise": {
+      "title": "Konuşma Gürültü Azaltma",
+      "purpose": "Konuşma çevresindeki gürültüye yerel olarak uyum sağlayın.",
+      "concept": "Konuşma Gürültü Azaltma, Öğren adımı olmadan konuşma çevresindeki arka plan gürültüsüne yerel olarak uyum sağlar. Bulut çıkarımı değil, klasik bir sinyal işleme aracıdır.",
+      "signalBehavior": "Güç, bastırma tabanını değiştirir. Öğrenilmiş gürültü azaltıcıyla aynı 1024 örneklik gecikme sınırını paylaşır.",
+      "properties": {
+        "strengthPercent": {
+          "label": "Güç",
+          "meaning": "Konuşma çevresinde uyarlamalı bastırma miktarı.",
+          "increase": "Tahmin edilen gürültünün daha güçlü zayıflatılmasına izin verir.",
+          "decrease": "Özgün sinyalin daha fazlasını korur.",
+          "example": "Kısık konuşmada %70 ile %40’ı karşılaştırın.",
+          "caution": "Müzik ve konuşma olmayan malzeme değişebilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Sohbet mikrofonuyla başlayın",
+          "steps": [
+            "Konuşma Gürültü Azaltma aracını bir Kompresörden önce koyun.",
+            "Güç %70 ile başlayın.",
+            "Gücü azaltıp artırırken kısık heceleri dinleyin."
+          ]
+        },
+        {
+          "title": "Hassas malzemeyi koruyun",
+          "steps": [
+            "Nefes, müzik veya yumuşak ses inceliyorsa Gücü düşürün.",
+            "Atlatma ile karşılaştırın ve işe yarayan en düşük ayarı seçin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Konuşma odaklı bir araç, müziği veya konuşma dışındaki istenen başka malzemeyi değiştirebilir.",
+        "Daha güçlü bastırma, kendiliğinden daha net konuşma demek değildir."
+      ]
+    },
+    "spectralGate": {
+      "title": "Spektral Kapı",
+      "purpose": "Tek tek frekans bölgelerini öğrenilmiş bir gürültü profiline göre kapılayın.",
+      "concept": "Spektral Kapı bir gürültü profili öğrenir, ardından her frekans bölgesini o profilin üstündeki bir eşikle karşılaştırır. Azaltma, eşiğin altındaki dilimlerin ne kadar derin zayıflatılacağını belirler.",
+      "signalBehavior": "Gürültü üstü eşik göreli bir paydır; mutlak bir dBFS eşiği değildir. Azaltma, engellenen bölgelerin ne kadar zayıflatılacağını belirler. Yalnızca istenmeyen arka plan varken öğrenin.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Gürültü üstü eşik",
+          "meaning": "Her frekans bölgesinde öğrenilmiş gürültünün üstünde gereken pay.",
+          "increase": "Daha fazla bölgeyi engeller.",
+          "decrease": "Daha fazla frekans bölgesinin geçmesine izin verir.",
+          "example": "3 dB deneyin, ses inceliyorsa 0 dB’ye doğru düşürün.",
+          "caution": "Bu, profile göre göreli dB’dir; dBFS değildir."
+        },
+        "reductionDb": {
+          "label": "Azaltma",
+          "meaning": "Spektral kapının engellediği frekans bölgelerinin zayıflatılması.",
+          "increase": "Engellenen bölgeleri daha da kısar.",
+          "decrease": "Engellenen bölgelerde daha fazla ses bırakır.",
+          "example": "Varsayılan 40 dB’dir; spektral boşluklar duyuluyorsa daha azını deneyin.",
+          "caution": "Neyin engelleneceğini Eşik, ne kadar derin olacağını Azaltma belirler."
+        },
+        "learning": {
+          "label": "Gürültü öğren",
+          "meaning": "Öğren ve Profili koru işlemleriyle yönetilen çalışma anı öğrenmesi.",
+          "increase": "Öğrenmeyi yalnızca istenmeyen arka plan varken başlatın.",
+          "decrease": "Konuşmayı değerlendirmeden önce öğrenmeyi durdurun ve ölçülen profili koruyun.",
+          "example": "Fan çalışırken sessiz kalın, sonra profilini koruyun.",
+          "caution": "Çalışan, etkin ve atlatılmamış bir araç gerektirir; profil ham onaltılık olarak yazılmaz, düzenleyici tarafından saklanır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Bir gürültü sınırı oluşturun",
+          "steps": [
+            "Yolu başlatın ve sessiz kalırken Gürültü öğren’e tıklayın.",
+            "Öğrenilen profili koruyun.",
+            "Gürültü üstü eşik 3 dB ve Azaltma 40 dB ile başlayın, sonra kısık konuşmayı değerlendirin."
+          ]
+        },
+        {
+          "title": "İnce kalan bir sesi toparlayın",
+          "steps": [
+            "Gürültü üstü eşiği 0 dB’ye doğru düşürün.",
+            "Spektral boşluklar hâlâ duyuluyorsa zayıflatma derinliğini azaltın.",
+            "Gürültü profili istenen sesi de içerdiyse yeniden öğrenin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Eşiği yükseltmek daha az frekans bölgesinin geçmesine yol açar.",
+        "Derin bir azaltma, spektrumda doğal olmayan boşluklar oluşturabilir."
+      ],
+      "actions": {
+        "learning": {
+          "label": "Gürültü öğren",
+          "meaning": "Yol çalışırken, araç etkin ve atlatılmamışken ve yalnızca istenmeyen arka plan varken başlatın."
+        },
+        "noiseProfile": {
+          "label": "Öğrenmeyi durdur ve profili koru",
+          "meaning": "Canlı 64 bantlı profili kaydeder ve öğrenme modundan çıkar. Sınırlı profili düzenleyici yazar; kullanıcılar 128 karakterlik onaltılık gösterimi elle yazmaz."
+        }
+      }
+    },
+    "firFilter": {
+      "title": "FIR Filtresi",
+      "purpose": "İçe aktarılan bir dürtü dosyasının yanıtını uygulayın.",
+      "concept": "Bir dürtü yanıtı WAV veya MP3 dosyası seçin. AudioRouter en fazla ilk iki saniyeyi kullanır, birim enerjiye normalleştirir ve girişle konvolüsyona sokar. Islak karışım, filtrelenmiş sonucu aynı miktarda geciktirilmiş kuru yolla harmanlar; Çıkış kazancı son düzeyi belirler. Dosya seçilmemişse düğüm sesi değiştirmeden geçirir.",
+      "signalBehavior": "WAV veya MP3 seçin. Arka uç, grafik hızında çözer, ilk iki saniyeyi kullanır ve birim enerjiye normalleştirir. İşleme 512 örneklik gecikme bildirir; ıslak ve kuru yollar aynı miktarda geciktirilir. Yanıt dosyası yoksa ses değişmeden geçer.",
+      "properties": {
+        "mediaId": {
+          "label": "WAV veya MP3 seç",
+          "meaning": "Dürtü yanıtını dosya seçiciden seçin. Arka uç medyayı içe aktarır, düzenleyici de medya kimliğini saklar; fileName görünen addır, ikinci bir efekt kontrolü değildir.",
+          "increase": "Filtreleme davranışını değiştirmek için farklı bir yanıt seçin.",
+          "decrease": "Dosya seçimine sayısal artırma veya azaltma uygulanmaz.",
+          "example": "Kısa bir WAV dürtü yanıtı seçin, sonra %100 ıslak ile %50 ıslağı karşılaştırın.",
+          "caution": "Yalnızca ilk iki saniye kullanılır ve birim enerjiye normalleştirilir. Yanıt seçilmemişse araç sesi değiştirmeden geçirir."
+        },
+        "wetPercent": {
+          "label": "Islak karışım",
+          "meaning": "Filtrelenmiş ses ile aynı miktarda geciktirilmiş kuru ses arasındaki karışım.",
+          "increase": "Daha fazla konvolüsyon çıkışı içerir.",
+          "decrease": "Daha fazla kuru ses içerir.",
+          "example": "%100 yalnızca filtrelenmiş sestir; %50 ikisini harmanlar.",
+          "caution": "Dürtü dosyası yoksa düğüm sesi değiştirmeden geçirir."
+        },
+        "gainDb": {
+          "label": "Çıkış kazancı",
+          "meaning": "Desibel cinsinden ifade edilen düzey ayarı.",
+          "increase": "Daha yüksek pozitif değerler bu çıkışın sesini yükseltir.",
+          "decrease": "Daha yüksek negatif değerler sesi kısar.",
+          "example": "Pay (headroom) bırakmak için −6 dB deneyin.",
+          "caution": "FIR’da bu, filtrelemeden sonraki çıkış kazancıdır; önceki aşamadaki aşırı yüklenme onarılmaz."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Sağlanan bir yanıtı keşfedin",
+          "steps": [
+            "Kullanma izniniz olan bir WAV dürtü yanıtı seçin.",
+            "Islak karışım %100 ve Çıkış kazancı 0 dB ile başlayın.",
+            "Atlatma ile karşılaştırın, sonra harman için Islak karışımı düşürün."
+          ]
+        },
+        {
+          "title": "Ses yüksekliğini eşitleyin",
+          "steps": [
+            "Bir yanıt seçiliyken aynı bölümü aracın içinden ve etrafından geçirerek karşılaştırın.",
+            "Beklenmedik derecede yüksek bir sonucu azaltmak için Çıkış kazancını kullanın.",
+            "Algılanan ses yüksekliğinin yanında sonraki aşamalardaki tepeleri de izleyin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Bir şarkı dosyası genellikle işe yarar bir dürtü yanıtı değildir.",
+        "Yalnızca ilk iki saniye kullanılır.",
+        "Birim enerji normalleştirmesi, eşit algılanan ses yüksekliği garanti etmez."
+      ]
+    },
+    "mute": {
+      "title": "Sessize Al",
+      "purpose": "Grafiğin belirli bir kolunu susturun.",
+      "concept": "Sessize Al aracını susturmak istediğiniz tam kola koyun. Etki alanı bu düğümden geçen bağlantıları izler; hangi girişin veya karışımın etkilendiği böylece açıkça görülür.",
+      "signalBehavior": "“Sessize alındı”, bu düğümün sıfır çıkış verdiği anlamına gelir. Diğer bağımsız kollar bu düğümden etkilenmez.",
+      "properties": {
+        "muted": {
+          "label": "Sessize alındı",
+          "meaning": "Bu düğümden geçen kolu susturur.",
+          "increase": "Açık, bu araçtan sessizlik gönderir.",
+          "decrease": "Kapalı, bu aracın girişini geçirmesine izin verir.",
+          "example": "Uygulama sesini susturmadan bir mikrofon kolunu susturun.",
+          "caution": "Düğümün etrafından dolaşan paralel yollar duyulmaya devam eder."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Tek bir mikrofonu susturun",
+          "steps": [
+            "Sessize Al aracını doğrudan o mikrofonun ardına koyun.",
+            "Sonraki ses araçlarını Sessize Al çıkışına bağlayın.",
+            "“Sessize alındı” ayarını açıp kapatın ve ilgisiz kaynaklar sürerken bu kolun durduğunu doğrulayın."
+          ]
+        },
+        {
+          "title": "Bir karışımın tamamını susturun",
+          "steps": [
+            "Sessize Al aracını Mikserden sonra koyun.",
+            "O Mikser çıkışında birleşen tüm kaynakları susturmak için kullanın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Bir koldaki Sessize Al, etrafından dolaşan ikinci bir paralel bağlantıyı susturmaz.",
+        "Susturan bir aracı atlatmak, kuru sesini geri getirebilir."
+      ]
+    },
+    "inputSwitch": {
+      "title": "Giriş Anahtarı",
+      "purpose": "Açıkça bağlanmış iki girişten birini seçin.",
+      "concept": "Bir kaynağı A’ya, diğerini B’ye bağlayın. Seçilen taraf tek çıkıştan duyulur. Geçiş, ani kesmek yerine çapraz geçiş yapar.",
+      "signalBehavior": "Normal, 0.5 saniyelik eşit güç çapraz geçişi kullanır; Yavaş ise iki saniye. Tuvalde Shift ile tıklamak yavaş seçeneği sunar. Tek bağlı kaynak yalnızca tarafı seçiliyken duyulur.",
+      "properties": {
+        "selected": {
+          "label": "Etkin giriş",
+          "meaning": "Açıkça bağlanmış hangi bağlantı noktasının duyulacağı.",
+          "increase": "B’ye doğru geçiş için B’yi seçin.",
+          "decrease": "A’ya doğru geçiş için A’yı seçin.",
+          "example": "A konuşma, B yedek kaynak olabilir.",
+          "caution": "Boş bir tarafı seçmek sessizlik verir."
+        },
+        "fade": {
+          "label": "Geçiş hızı",
+          "meaning": "Eşit güç giriş geçişinin süresi.",
+          "increase": "Yavaş iki saniye kullanır.",
+          "decrease": "Normal yarım saniye kullanır.",
+          "example": "Ağır bir program devri için Yavaş’ı seçin.",
+          "caution": "Geçiş kısa süre iki kaynağı da içerir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "İki programı sırayla kullanın",
+          "steps": [
+            "Birinci programı A’ya, ikinci programı B’ye bağlayın.",
+            "A’yı seçin, sonra oynatma sırasında B’yi seçin.",
+            "Bilinçli bir geçiş için Normal kullanın."
+          ]
+        },
+        {
+          "title": "Daha yavaş bir devir yapın",
+          "steps": [
+            "Yavaş’ı seçin veya tuvalde Shift ile tıklama işlemini kullanın.",
+            "Bir kez geçiş yapın ve iki saniyelik geçişin tamamlanmasını bekleyin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Giriş Anahtarı bir Mikser değildir: iki girişi de tam ses düzeyinde tutmaz.",
+        "Bağlantısız bir tarafı seçmek sessizlik üretir."
+      ]
+    },
+    "outputSwitch": {
+      "title": "Çıkış Anahtarı",
+      "purpose": "Tek bir sinyali kulaklık veya OBS sanal girişi gibi iki hedeften birine gönderin.",
+      "concept": "Bir kaynağı girişe bağlayın, sonra A ve B hedeflerini iki çıkışa bağlayın. Sinyali seçilen hedef alır; diğeri sessiz kalır.",
+      "signalBehavior": "Geçişte etkin hedef 10 ms’de kısılır, sonra yeni hedef 10 ms’de açılır. İki hedef hiçbir zaman birlikte etkin olmaz ve bağlantısız seçili taraf sessiz kalır.",
+      "properties": {
+        "selected": {
+          "label": "Etkin çıkış",
+          "meaning": "Sesi hangi çıkış bağlantı noktasının aldığı.",
+          "increase": "Sesi B çıkışına göndermek için B’yi seçin.",
+          "decrease": "Sesi A çıkışına göndermek için A’yı seçin.",
+          "example": "Kulaklık için A’yı, OBS’yi besleyen sanal kablo için B’yi kullanın.",
+          "caution": "Boş bir çıkışı seçmek sessizlik verir; anahtar hiçbir zaman diğer tarafa geri dönmez."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Kulaklık ile OBS arasında seçim yapın",
+          "steps": [
+            "Mikrofonunuzu veya işlenmiş sesinizi Çıkış Anahtarı girişine bağlayın.",
+            "A çıkışını kulaklığınıza, B çıkışını OBS’nin seçtiği sanal kabloya bağlayın.",
+            "Yalnızca kendiniz dinlemek için A’yı, sesi OBS’ye göndermek için B’yi seçin."
+          ]
+        },
+        {
+          "title": "Oynatırken geçiş yapın",
+          "steps": [
+            "Yolu başlatın ve seçili hedefin ses aldığını doğrulayın.",
+            "Diğer hedefi Özellikler’de, tuval düğümünde veya bir Stream Deck geçiş işlemiyle seçin.",
+            "Kısa devirden sonra önceki hedefin sustuğunu doğrulayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Çıkış Anahtarı, Giriş Anahtarı değildir: tek bir girişi iki çıkış hedefinden birine gönderir.",
+        "İki çıkış bağlantı noktası da birden çok hedefi besleyebilir, ama yalnızca seçili taraf duyulur.",
+        "Bağlantısız bir tarafı seçmek geri dönüş yerine sessizlik üretir."
+      ]
+    },
+    "duck": {
+      "title": "Otomatik Kısma",
+      "purpose": "Başka bir sinyal veya desteklenen bir oyun aşaması tetiklediğinde bu kolu kısın.",
+      "concept": "Otomatik Kısma aracını, müzik gibi kısılmasını istediğiniz sesin üzerine koyun. Düzey modunda, konuşma zinciri gibi başka bir düğümü tetikleyici olarak seçin. Tetikleyici düzey azaltmayı kontrol eder ama bu kola karıştırılmaz.",
+      "signalBehavior": "Tetik düzeyinde veya üstünde, Otomatik Kısma Atak süresiyle Miktar kadar azaltır. Tutma kısa duraklamaları köprüler, Bırakma ses düzeyini geri getirir. 100 ms boyunca düzey yayınlamayan bir tetikleyici sessiz sayılır. Siege tur modu Stats.cc’yi yerel olarak izler; eksik, bilinmeyen veya eski durum tam ses düzeyine bırakır.",
+      "properties": {
+        "thresholdDb": {
+          "label": "Tetik düzeyi",
+          "meaning": "Seçilen tetikleyicinin, kısmanın devreye girdiği tepe düzeyi.",
+          "increase": "Daha yüksek bir tetikleyici gerektirir.",
+          "decrease": "Daha kısık tetikleyici sesinde, muhtemelen oda gürültüsünde de devreye girer.",
+          "example": "Oda gürültüsü ile ses düzeyi arasına koyun.",
+          "caution": "Düzey modunda kullanılır; tetikleyici telemetrisi yoksa sessiz sayılır."
+        },
+        "amountDb": {
+          "label": "Miktar",
+          "meaning": "Otomatik Kısma devredeyken bu sesten çıkarılan pozitif miktar.",
+          "increase": "Tetikleyici sırasında bu kolu daha da kısar.",
+          "decrease": "Normal düzeye daha yakın tutar; 0 dB hiç azaltma yapmaz.",
+          "example": "6 dB yaklaşık yarı genliktir; 12 dB yaklaşık dörtte birdir.",
+          "caution": "Bu genlik örnekleri, algılanan ses yüksekliği garantisi değildir."
+        },
+        "attackMs": {
+          "label": "Atak",
+          "meaning": "Ayrı tetikleyici Eşiği aştığında hedefin ne kadar hızlı kısıldığı.",
+          "increase": "Devreye girmeyi yavaşlatır.",
+          "decrease": "Devreye girmeyi hızlandırır.",
+          "example": "Bir cümlenin başında hızlı kısma için 10 ms deneyin.",
+          "caution": "Kapıda bu, açılmadır; Kompresör ve Otomatik Kısmada ise zayıflatmanın artmasıdır."
+        },
+        "holdMs": {
+          "label": "Tutma",
+          "meaning": "Tetikleyici Eşiğin altına düştükten sonra hedef zayıflatmanın ne kadar sürdüğü.",
+          "increase": "Daha uzun boşlukları köprüler.",
+          "decrease": "Daha erken devreden çıkmaya izin verir.",
+          "example": "Kısa konuşma duraklarını köprülemek için 300 ms deneyin.",
+          "caution": "Bırakma, tutma süresinin ardından gelir."
+        },
+        "releaseMs": {
+          "label": "Bırakma",
+          "meaning": "Tetikleyici ve Tutma bittikten sonra hedef ses düzeyinin ne kadar kademeli toparlandığı.",
+          "increase": "Toparlanmayı yavaşlatır.",
+          "decrease": "Toparlanmayı hızlandırır.",
+          "example": "Müziğin yumuşak dönüşü için 500 ms deneyin.",
+          "caution": "Aşırı hızlı değişiklikler pompalama veya bozulma gibi duyulabilir."
+        },
+        "trigger": {
+          "label": "Tetikleyici",
+          "meaning": "Otomatik Kısmanın devreye girme kararının kaynağı.",
+          "increase": "Desteklenen yerel oyun aşaması tetiklemesi için Siege turu’nu seçin.",
+          "decrease": "Başka bir düğümün düzeyini izlemek için Düzey’i seçin.",
+          "example": "Müziğin üstüne konuşma için Düzey kullanın.",
+          "caution": "Siege turu, yapılandırılmış Stats.cc akışına bağlıdır."
+        },
+        "keyNodeId": {
+          "label": "Tetikleyen",
+          "meaning": "Aynı oturumdaki ses üreten başka bir düğüm.",
+          "increase": "İstenen sinyali adıyla seçin.",
+          "decrease": "Farklı bir sinyali izlemek için farklı bir düğüm seçin.",
+          "example": "Kısılan müziği değil, işlenmiş sesi seçin.",
+          "caution": "Başvurulan düğüm kazancı kontrol eder ama Otomatik Kısma çıkışına karıştırılmaz."
+        },
+        "duckMenu": {
+          "label": "Menü ve eşleştirme",
+          "meaning": "Menü/eşleştirmenin Siege tur kısmasını devreye sokup sokmadığı.",
+          "increase": "Açık, o aşamada bu kolu azaltır.",
+          "decrease": "Kapalı, bu aşamayı normal ses düzeyinde bırakır.",
+          "example": "Beklerken oyunu kısmak için etkinleştirin.",
+          "caution": "Yalnızca Siege tur tetikleyici modunda kullanılır."
+        },
+        "duckPrep": {
+          "label": "Planlama, operatör seçimi ve hazırlık",
+          "meaning": "Aksiyon dışı hazırlık aşamalarının Otomatik Kısmayı devreye sokup sokmadığı.",
+          "increase": "Açık, hazırlık sırasında bu kolu azaltır.",
+          "decrease": "Kapalı, hazırlığı normal ses düzeyinde bırakır.",
+          "example": "Daha sessiz bir operatör seçimi süresi için etkinleştirin.",
+          "caution": "Yalnızca Siege tur tetikleyici modunda kullanılır."
+        },
+        "duckAction": {
+          "label": "Tur içinde, oynanıyor",
+          "meaning": "Oynanan bir turun Siege tur kısmasını devreye sokup sokmadığı.",
+          "increase": "Açık, siz bir tur oynarken bu kolu azaltır.",
+          "decrease": "Kapalı, turları normal ses düzeyinde bırakır.",
+          "example": "Oynarken kısmak için müzik veya yayın kolunda etkinleştirin.",
+          "caution": "Varsayılan olarak kapalıdır; böylece oyun sesi turlar sırasında tam düzeyde kalır."
+        },
+        "duckBetweenRounds": {
+          "label": "Tur araları ve sonuçlar",
+          "meaning": "Sonuç ve turlar arası aşamaların Otomatik Kısmayı devreye sokup sokmadığı.",
+          "increase": "Açık, turlar arasında bu kolu azaltır.",
+          "decrease": "Kapalı, sonuçları normal ses düzeyinde bırakır.",
+          "example": "Skor/sonuç ekranlarını kısmak için etkinleştirin.",
+          "caution": "Bilinmeyen, bağlantısı kesilmiş veya eski akış durumu tam ses düzeyine bırakır."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Müziğin üstüne konuşun",
+          "steps": [
+            "Otomatik Kısma aracını müzik koluna koyun.",
+            "Tetikleyen olarak mikrofonunuzu veya işlenmiş sesinizi seçin.",
+            "Tetik düzeyini oda gürültüsü ile konuşma arasına ayarlayın; Miktar 6 dB, Atak 20 ms, Tutma 300 ms ve Bırakma 500 ms ile başlayın."
+          ]
+        },
+        {
+          "title": "Sözcükler arasında pompalamayı önleyin",
+          "steps": [
+            "Müzik heceler arasında geri geliyorsa Tutmayı artırın.",
+            "Dönüş fazla aniyse Bırakmayı uzatın.",
+            "Oda gürültüsünün tek başına tetikleyiciyi devreye sokmadığını kontrol edin."
+          ]
+        },
+        {
+          "title": "Siege aşamalarını izleyin",
+          "steps": [
+            "Siege turu tetikleyicisini seçin ve yapılandırılmış yerel Stats.cc akışını çalıştırın.",
+            "Kısılacak aşamaları işaretleyin: varsayılan olarak menü, hazırlık ve turlar arası; oynarken müziği kısmak için Tur içinde, oynanıyor.",
+            "Akış durumunu kontrol edin; işaretlenmemiş aşamalar ve kullanılamayan bir akış tam ses düzeyinde çalar."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Otomatik Kısma aracını yanlışlıkla konuşma tetikleyicisine değil, kısılan sese koyun.",
+        "6 dB yaklaşık yarı genliktir; algılanan ses yüksekliği sabit bir oran değildir.",
+        "Stats.cc entegrasyonu belirli bir yerel bağımlılıktır; genel uygulama algılama değildir."
+      ]
+    },
+    "timeShift": {
+      "title": "Zaman Kaydırma",
+      "purpose": "Son canlı sesi duraklatıp yeniden oynatın.",
+      "concept": "Bellekte dönen bir tampon en son girişi saklar. Kayıt sürerken çıkışı duraklatabilir, daha önceki sesi yeniden oynatabilir ve canlı noktaya dönebilirsiniz. Bu geçici bir oynatma geçmişidir, tamamlanmış bir kayıt dosyası değildir.",
+      "signalBehavior": "Geri sarma tamponu 10–120 saniye için önceden ayrılır. Duraklat sessizlik verir. Atlamalar kayıtlı ses kadarla sınırlıdır. Canlı, bilinçli gecikme eklemez; atlamalar ve sürdürmeler 256 örneklik bir açılışla yumuşatılır.",
+      "properties": {
+        "bufferSeconds": {
+          "label": "Geri sarma tamponu",
+          "meaning": "Bellekteki son ses geçmişinin kapasitesi.",
+          "increase": "Daha uzun bir geçmiş tutar ve daha çok tampon belleği gerektirir.",
+          "decrease": "Daha az geçmiş tutar.",
+          "example": "60 saniye, tampon dolunca bir dakikaya kadar kayıtlı geçmiş verir.",
+          "caution": "Daha büyük kapasite, başlatmadan öncesine ait bir ses kaydı oluşturmaz."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Kaçırdığınız bir anı yakalayın",
+          "steps": [
+            "Yolu başlatın ve biraz ses birikmesini bekleyin.",
+            "10 saniye geri atla’ya tıklayın.",
+            "Güncel girişi tekrar istediğinizde Canlı’ya tıklayın."
+          ]
+        },
+        {
+          "title": "Yakın geçmişi kaybetmeden duraklatın",
+          "steps": [
+            "Duraklat’a tıklayın; giriş geçmişi sürerken çıkış sessizleşir.",
+            "Canlı noktanın gerisinden devam etmek için Sürdür’e tıklayın.",
+            "İhtiyacınız olan dönen geçmişin üzerine yazılmadan Canlı’ya dönün."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Tampon, yol başlamadan önceki sesi yeniden oynatamaz.",
+        "Dönen tampon kalıcı bir kayıt değildir.",
+        "Durdur, çalışan hiçbir grafik kullanmadığında tamponu serbest bırakır."
+      ],
+      "actions": {
+        "pause": {
+          "label": "Duraklat",
+          "meaning": "Giriş dönen tampona yazılmaya devam ederken çıkışı susturur."
+        },
+        "resume": {
+          "label": "Sürdür",
+          "meaning": "Saklanan oynatma konumundan kısa bir açılışla devam eder."
+        },
+        "back": {
+          "label": "10 saniye geri atla",
+          "meaning": "Mevcut geçmişle sınırlı olarak, daha eski saklı sese doğru gider."
+        },
+        "forward": {
+          "label": "10 saniye ileri atla",
+          "meaning": "Canlı noktayla sınırlı olarak, daha yeni saklı sese doğru gider."
+        },
+        "live": {
+          "label": "Canlı",
+          "meaning": "Güncel girişe döner."
+        }
+      }
+    },
+    "mixer": {
+      "title": "Mikser",
+      "purpose": "Açıkça bağlanmış kaynakları ayrı giriş düzeyleriyle birleştirin.",
+      "concept": "Mikser girişlerini toplar. Her kaynağın kendi %0–100 ses düzeyi vardır; böylece kaynağı grafiğin başka yerinde değiştirmeden dengeleyebilirsiniz. Tek bir yüksek kaynak da birkaç orta düzeyli kaynak da toplamı aşırı yükleyebilir.",
+      "signalBehavior": "Her düzey, önceki düğümün kimliğiyle saklanır. Bağlantısız bir ses düzeyi anahtarının duyulur etkisi yoktur. Birleşik çıkışı bir hedefe veya ek işlemeye yönlendirin.",
+      "properties": {
+        "inputVolume:<upstreamNodeId>": {
+          "label": "Giriş ses düzeyi",
+          "meaning": "Bu Mikser içinde bağlı tek bir kaynağa uygulanan düzey.",
+          "increase": "Değişmeyen %100 genliğine doğru yükseltir.",
+          "decrease": "Kısar; %0 katkısını kaldırır.",
+          "example": "Konuşma %100’de kalırken oyunu %50 yapın.",
+          "caution": "%100’deki birkaç kaynak birleşik çıkışı aşırı yükleyebilir."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Konuşma ile uygulama sesini karıştırın",
+          "steps": [
+            "Konuşma ve uygulama kaynaklarını Miksere bağlayın.",
+            "Konuşmayı %100’de tutun, uygulama girişini %50 ile başlatın.",
+            "İkisi aynı anda çalarken dinleyin; toplam tepeler aşırı yükleniyorsa düzeyleri düşürün."
+          ]
+        },
+        {
+          "title": "Bir kaynağı bağımsız bir kolda tutun",
+          "steps": [
+            "Yalnızca bu karışımda kısmak için Mikser giriş düzeyini kullanın.",
+            "Diğer hedefi için kaynağın ayrı bir çıkış bağlantısını koruyun.",
+            "Bir hedefin istenmeyen çift yol da almadığını kontrol edin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Her girişte %100, güvenli bir toplamı garanti etmez.",
+        "Mikser giriş ses düzeyi %100 ile sınırlıdır; bilinçli yükseltme için önceden Kazanç veya Ses düzeyi kullanın."
+      ]
+    },
+    "meter": {
+      "title": "Seviye Ölçer",
+      "purpose": "Bir sinyali değiştirmeden inceleyin.",
+      "concept": "Tepe, en büyük örnek genliğini anlatır. RMS ortalama sinyal enerjisini anlatır. Kırpılma sayısı aşırı yüklenme gözlemlerini bildirir; bunlar farklı ölçümlerdir ve birlikte okunmalıdır.",
+      "signalBehavior": "Seviye Ölçer sesi olduğu gibi geçirir. Yapılandırılmış bir bağlantı sessiz olabilir ve yalnızca çalışıyor durumu sinyal olduğunu kanıtlamaz. Sessizlik, API telemetrisinde JSON sonsuzu yerine sonlu bir tabanla gösterilir.",
+      "recipes": [
+        {
+          "title": "Sinyalin kaybolduğu yeri bulun",
+          "steps": [
+            "Bir Seviye Ölçeri kaynaktan sonraya, bir diğerini şüpheli bir işlemciden sonraya koyun.",
+            "Aynı kaynağı yoldan geçirin.",
+            "Güncel okumaları karşılaştırın ve ilk sessiz aşamada etkin, atlatma ve hata durumlarını inceleyin."
+          ]
+        },
+        {
+          "title": "Düzeyi adil biçimde karşılaştırın",
+          "steps": [
+            "Aynı bölümü yeniden oynatırken hem tepeyi hem RMS’yi gözlemleyin.",
+            "Bir işlemcinin daha iyi duyulduğuna karar vermeden önce dinleme düzeyini eşitleyin."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "RMS, tam bir algılanan ses yüksekliği veya LUFS ölçümü değildir.",
+        "Düz duran bir ölçer sessizlik veya kullanılamayan/eski telemetri anlamına gelebilir; durumunu okuyun.",
+        "Mevcut hazırlanan grafik anlık görüntüsünde blok RMS ve birikimli tepe tutma vardır; yapılandırılabilir 300 ms / 1 s kontrolleri vaat etmeyin."
+      ]
+    },
+    "funVoiceChanger": {
+      "title": "Eğlenceli Ses Değiştirici",
+      "purpose": "Ayarlayabileceğiniz ön ayarlarla sesinizi bir karaktere dönüştürün.",
+      "concept": "Perde düzeltme, Derin, Robot veya Telsiz gibi bir ön ayar seçin, sonra ayarlarından dilediğinizi değiştirin. Perde düzeltme sesinizi bir gamın notalarına çeker; perde ve formant kaydırma sesin ne kadar tiz ve ne kadar büyük duyulacağını değiştirir; halka modülasyonu, bit kırma, doygunluk, fısıltı, ton, modülasyon ve uzam karakter katar.",
+      "signalBehavior": "Hangi ön ayar etkin olursa olsun araç sesi her zaman 21 ms geciktirir ve iki kanala aynı sesi verir. Güvenlik limiteri tepeleri −1 dBFS’nin altında tutar. Bu eğlence amaçlı bir efekttir, ses anonimleştirme değildir: insanlar sizi yine de tanıyabilir.",
+      "properties": {
+        "preset": {
+          "label": "Ön ayar",
+          "meaning": "Başlangıç sesi. Birini seçmek tüm ayarlarını bir kerede yazar.",
+          "increase": "Robot veya Derin gibi bir karakter seçin.",
+          "decrease": "Tüm efektler kapalıyken başlamak için Özel’i seçin.",
+          "example": "Ayarlanmış vokal tınısı için Perde Düzeltme (sert) ile başlayın.",
+          "caution": "Bir ayarı değiştirdikten sonra ön ayar düzenlenmiş görünür; Ön ayara sıfırla onu geri yükler."
+        },
+        "gateDb": {
+          "label": "Gürültü kapısı",
+          "meaning": "Efektlerden önce bundan daha kısık sesi susturur.",
+          "increase": "Daha çok oda ve klavye gürültüsünü yok sayar.",
+          "decrease": "Daha kısık sesleri geçirir; −90 dB kapalıdır.",
+          "example": "Kulaklıklı mikrofonla −55 dB deneyin.",
+          "caution": "Çok yüksek olursa sözcüklerin başı ve sonu kesilir."
+        },
+        "correctEnabled": {
+          "label": "Perde düzeltme",
+          "meaning": "Sesi gamdaki en yakın notaya çeker.",
+          "increase": "Açık: notalar gama doğru oturur.",
+          "decrease": "Kapalı: ses kendi perdesini korur.",
+          "example": "Açın ve yavaşça bir gam söyleyin.",
+          "caution": "Net, sesli bir ses gerektirir; gürültü ve fısıltılar olduğu gibi bırakılır."
+        },
+        "key": {
+          "label": "Tonalite",
+          "meaning": "Düzeltme gamının tonalitesi.",
+          "increase": "Eşlik ettiğiniz şarkının tonalitesini seçin.",
+          "decrease": "“Kromatik”, tonaliteyi yok sayar.",
+          "example": "Do majör birçok basit melodiye uyar.",
+          "caution": "Monoton’da tonalite, tutulan tek notadır."
+        },
+        "scale": {
+          "label": "Gam",
+          "meaning": "Düzeltmenin kullanabileceği notalar.",
+          "increase": "Daha dar gamlar daha az nota arasında atlar.",
+          "decrease": "Kromatik her notaya izin verir.",
+          "example": "Yeniden ayar 0 ms ile Monoton, düz bir robot sesi verir.",
+          "caution": "Şarkıya uymayan bir gam notaları yanlış perdelere çeker."
+        },
+        "retuneMs": {
+          "label": "Yeniden ayar hızı",
+          "meaning": "Bir notanın ne kadar hızlı akorda çekildiği.",
+          "increase": "Daha yavaş, daha doğal düzeltme.",
+          "decrease": "Daha hızlı düzeltme; 0 ms anında oturtur.",
+          "example": "Sert ayarlanmış vokal efekti için 0 ms; ince destek için 80 ms.",
+          "caution": "Çok yavaş yeniden ayar kısa notaları neredeyse değiştirmez."
+        },
+        "humanizePercent": {
+          "label": "İnsancıllaştır",
+          "meaning": "Uzun tutulan notalarda düzeltmeyi gevşetir.",
+          "increase": "Uzun notalar daha doğal vibratoyu korur.",
+          "decrease": "Tutulan notalar notaya kilitli kalır.",
+          "example": "İnce düzeltme için %40 deneyin.",
+          "caution": "Yeniden ayar hızı 0 ms iken etkisi yoktur."
+        },
+        "shiftEnabled": {
+          "label": "Perde ve formant",
+          "meaning": "Perde ve formant kaydırmayı açar.",
+          "increase": "Açık: Perde ve Formant uygulanır.",
+          "decrease": "Kapalı: ses perdesini ve boyutunu korur.",
+          "example": "Derin, Sincap veya Canavar için açın.",
+          "caution": "Büyük kaydırmalar vızıltılı duyulabilir; eğlencenin bir parçası bu."
+        },
+        "pitchSemitones": {
+          "label": "Perde",
+          "meaning": "Sesi yarım tonlarla yukarı veya aşağı taşır.",
+          "increase": "Daha tiz ses; 12 bir oktav yukarıdır.",
+          "decrease": "Daha pes ses; −12 bir oktav aşağıdır.",
+          "example": "Derin bir ses için −5, sincap sesi için +7.",
+          "caution": "Sözcüklerin zamanlaması korunur; yalnızca nota değişir."
+        },
+        "pitchCents": {
+          "label": "İnce perde",
+          "meaning": "Perde’ye eklenen küçük perde adımları.",
+          "increase": "Biraz daha tiz.",
+          "decrease": "Biraz daha pes.",
+          "example": "100 sent bir yarım tondur.",
+          "caution": "Akordu bozuk, dalgalanan karakterler için işe yarar."
+        },
+        "formantSemitones": {
+          "label": "Formant",
+          "meaning": "Notasını değiştirmeden sesin boyutunu değiştirir.",
+          "increase": "Daha küçük, daha genç duyulan ses.",
+          "decrease": "Daha büyük, daha koyu ses.",
+          "example": "Derin için −3 formantı −5 perdeyle birleştirin.",
+          "caution": "Formantları perde kaydırmasından uzağa taşımak doğal duyulmaz."
+        },
+        "ringEnabled": {
+          "label": "Halka modülatörü",
+          "meaning": "Sesi bir tonla çarpar.",
+          "increase": "Açık: metalik, robotik veya uzaylı sesi.",
+          "decrease": "Kapalı: halka modülasyonu yok.",
+          "example": "Robot, %70 derinlikte 50 Hz kullanır.",
+          "caution": "Yüksek frekanslar sözcükleri anlamayı zorlaştırır."
+        },
+        "ringHz": {
+          "label": "Halka frekansı",
+          "meaning": "Modülasyon tonunun frekansı.",
+          "increase": "Çan gibi, uzaylı sesi.",
+          "decrease": "Alçak vızıltı.",
+          "example": "Robotlar için 30–80 Hz, uzaylılar için 300 Hz.",
+          "caution": "100–200 Hz civarında ses akortsuz duyulabilir."
+        },
+        "ringDepthPercent": {
+          "label": "Halka derinliği",
+          "meaning": "Halka modülasyonlu sesin asıl sesin yerini ne kadar aldığı.",
+          "increase": "Daha güçlü efekt.",
+          "decrease": "Normal sesten daha fazla.",
+          "example": "%50 ile başlayın.",
+          "caution": "%100 sesin yerini tamamen alır."
+        },
+        "crushEnabled": {
+          "label": "Bit kırıcı",
+          "meaning": "Ses kalitesini bilerek düşürür.",
+          "increase": "Açık: taneli, dijital ses.",
+          "decrease": "Kapalı: temiz ses.",
+          "example": "Telefon 12 bit ve 6 örnek seyreltme kullanır.",
+          "caution": "Güçlü ayarlar sert gürültü ekler."
+        },
+        "crushBits": {
+          "label": "Bit",
+          "meaning": "Kırılan sesin çözünürlüğü.",
+          "increase": "Daha temiz; 16 temizdir.",
+          "decrease": "Daha taneli bozulma.",
+          "example": "Eski bir oyun konsolu için 8 bit deneyin.",
+          "caution": "6 bitin altında sözcükleri takip etmek zorlaşır."
+        },
+        "crushDownsample": {
+          "label": "Örnek seyreltme",
+          "meaning": "Her örneği daha uzun tutar.",
+          "increase": "Lo-fi, boğuk ve örtüşmeli.",
+          "decrease": "Aslına daha yakın; 1 kapalıdır.",
+          "example": "6, yaklaşık 8 kHz telefon sesi verir.",
+          "caution": "Metalik örtüşme tonları ekler."
+        },
+        "driveEnabled": {
+          "label": "Doygunluk",
+          "meaning": "Sesi bozar.",
+          "increase": "Açık: pürüzlü, telsiz veya megafon sesi.",
+          "decrease": "Kapalı: bozulma yok.",
+          "example": "Megafon %70 sürüş kullanır.",
+          "caution": "Bozulma ses yüksekliği ekler; çıkış düzeyini kontrol edin."
+        },
+        "drivePercent": {
+          "label": "Drive",
+          "meaning": "Sesin bozulmaya ne kadar zorlandığı.",
+          "increase": "Daha fazla bozulma.",
+          "decrease": "Daha temiz.",
+          "example": "Telsiz için %30, megafon için %70.",
+          "caution": "Çıkış otomatik olarak dengelenir, ama çok yüksek sürüş yine de daha yüksek duyulur."
+        },
+        "whisperPercent": {
+          "label": "Fısıltı",
+          "meaning": "Sesli tonun yerine nefes koyar.",
+          "increase": "Daha nefesli fısıltı.",
+          "decrease": "Daha normal ses; %0 kapalıdır.",
+          "example": "Tam fısıltı için %100.",
+          "caution": "Discord’un gürültü bastırması fısıltılı sesi kaldırabilir."
+        },
+        "toneEnabled": {
+          "label": "Ton",
+          "meaning": "Ton filtrelerini açar.",
+          "increase": "Açık: alçak kesim, yüksek kesim ve tepe uygulanır.",
+          "decrease": "Kapalı: tam aralık.",
+          "example": "Telsiz 300–3000 Hz kullanır.",
+          "caution": "Dar aralıklar ince duyulur; telsiz ve telefon için amaç budur."
+        },
+        "lowCutHz": {
+          "label": "Alçak kesim",
+          "meaning": "Bu frekansın altındaki bası kaldırır.",
+          "increase": "Daha ince ses.",
+          "decrease": "Daha fazla bas.",
+          "example": "Telsiz için 300 Hz.",
+          "caution": "Ton kapalıyken etkisi yoktur."
+        },
+        "highCutHz": {
+          "label": "Yüksek kesim",
+          "meaning": "Bu frekansın üstündeki tizi kaldırır.",
+          "increase": "Daha parlak ses.",
+          "decrease": "Daha donuk, daha boğuk ses.",
+          "example": "Telsiz için 3000 Hz.",
+          "caution": "Ton kapalıyken etkisi yoktur."
+        },
+        "peakHz": {
+          "label": "Tepe frekansı",
+          "meaning": "Ton tepesinin etki ettiği yer.",
+          "increase": "Daha parlak, daha ince karakter.",
+          "decrease": "Daha sıcak, kutu gibi karakter.",
+          "example": "Burunsu bir megafon için 2 kHz.",
+          "caution": "Tepe 0 dB iken etkisi yoktur."
+        },
+        "peakDb": {
+          "label": "Tepe",
+          "meaning": "Tepe frekansında yükseltme veya kesme.",
+          "increase": "O frekansta daha güçlü burunsu tını.",
+          "decrease": "O frekansı keser.",
+          "example": "Megafon için 2 kHz’de +6 dB.",
+          "caution": "Büyük yükseltmeler sert duyulabilir."
+        },
+        "modEnabled": {
+          "label": "Modülasyon",
+          "meaning": "Chorus veya flanger açar.",
+          "increase": "Açık: çiftlenmiş veya süpüren ses.",
+          "decrease": "Kapalı: modülasyon yok.",
+          "example": "Uzaylı chorus, Robot flanger kullanır.",
+          "caution": "Modülasyon konuşmayı hafifçe bulanıklaştırır."
+        },
+        "modType": {
+          "label": "Modülasyon türü",
+          "meaning": "Chorus sesi çiftler; flanger süpürür.",
+          "increase": "Jet benzeri süpürme için flanger.",
+          "decrease": "Kalın, çiftlenmiş bir ses için chorus.",
+          "example": "Robotlar için geri beslemeli flanger.",
+          "caution": "Tür değiştirmek efekti önce kapatıp sonra açar."
+        },
+        "modRateHz": {
+          "label": "Hız",
+          "meaning": "Modülasyonun ne kadar hızlı süpürdüğü.",
+          "increase": "Daha hızlı dalgalanma.",
+          "decrease": "Daha yavaş süpürme.",
+          "example": "Yavaş bir robot süpürmesi için 0.2 Hz.",
+          "caution": "Hızlı oranlar mide bulandırıcı duyulur."
+        },
+        "modDepthPercent": {
+          "label": "Derinlik",
+          "meaning": "Modülasyonun ne kadar geniş süpürdüğü.",
+          "increase": "Daha güçlü efekt.",
+          "decrease": "Daha ince efekt.",
+          "example": "Uzaylı parıltısı için %60.",
+          "caution": "Modülasyon kapalıyken etkisi yoktur."
+        },
+        "modFeedbackPercent": {
+          "label": "Geri besleme",
+          "meaning": "Yalnızca flanger: süpürmeyi geri besler.",
+          "increase": "Çınlayan, metalik süpürmeler.",
+          "decrease": "Negatif değerler çınlamayı tersine çevirir.",
+          "example": "Robot için %50.",
+          "caution": "Chorus bunu yok sayar."
+        },
+        "spaceEnabled": {
+          "label": "Uzam",
+          "meaning": "Oda veya mağara yankısı ekler.",
+          "increase": "Açık: sesin çevresinde yankı.",
+          "decrease": "Kapalı: kuru ses.",
+          "example": "Mağara büyük, uzun bir uzam kullanır.",
+          "caution": "Yankı, hızlı konuşmada anlamayı zorlaştırır."
+        },
+        "spaceSizePercent": {
+          "label": "Oda boyutu",
+          "meaning": "Benzetilen odanın boyutu.",
+          "increase": "Daha büyük, daha uzak uzam.",
+          "decrease": "Daha küçük, daha yakın oda.",
+          "example": "Mağara için %90.",
+          "caution": "Uzam kapalıyken etkisi yoktur."
+        },
+        "spaceDecayMs": {
+          "label": "Yankı uzunluğu",
+          "meaning": "Yankının sönmesinin ne kadar sürdüğü.",
+          "increase": "Daha uzun yankı.",
+          "decrease": "Daha kısa yankı.",
+          "example": "Mağara için 2500 ms.",
+          "caution": "Uzun yankılar kesintisiz konuşmada üst üste birikir."
+        },
+        "spaceLevelPercent": {
+          "label": "Yankı düzeyi",
+          "meaning": "Yankının ne kadar yüksek olduğu.",
+          "increase": "Daha fazla yankı.",
+          "decrease": "Daha az yankı.",
+          "example": "Mağara için %50.",
+          "caution": "Uzam kapalıyken etkisi yoktur."
+        },
+        "mixPercent": {
+          "label": "Karışım",
+          "meaning": "Değiştirilmiş ses ile normal ses arasındaki karışım.",
+          "increase": "%100’de yalnızca değiştirilmiş ses.",
+          "decrease": "Normal sesinizden daha fazla; %0 değişiklik yapmaz.",
+          "example": "Atlatmanın zamanlama sıçraması olmadan karşılaştırmak için %0 kullanın.",
+          "caution": "Kaydırılmış bir sesi aslıyla karıştırmak iki ses gibi duyulur."
+        },
+        "outputDb": {
+          "label": "Çıkış",
+          "meaning": "Efektlerden sonraki düzey.",
+          "increase": "Daha yüksek.",
+          "decrease": "Daha kısık.",
+          "example": "Ön ayarlar, her sesin normal düzeyinize uyması için bunu belirler.",
+          "caution": "Güvenlik limiteri tepeleri −1 dBFS’nin altında tutar."
+        }
+      },
+      "recipes": [
+        {
+          "title": "Ayarlanmış vokal gibi duyulun",
+          "steps": [
+            "Perde Düzeltme (sert) seçin.",
+            "Tonalite ve Gamı şarkıya göre ayarlayın veya Kromatik bırakın.",
+            "Yavaşça söyleyin; daha doğal bir ses için Yeniden ayar hızını yükseltin."
+          ]
+        },
+        {
+          "title": "Bir robot yapın",
+          "steps": [
+            "Robot’u seçin.",
+            "Daha derin bir vızıltı için Halka frekansını düşürün.",
+            "Daha pürüzlü, eski bir makine için Bit değerini düşürün."
+          ]
+        },
+        {
+          "title": "Discord’da kullanın",
+          "steps": [
+            "Eğlenceli Ses Değiştirici aracını mikrofon zinciriniz ile Discord’un mikrofon olarak kullandığı kablo arasına koyun.",
+            "Discord’da o giriş için gürültü bastırmayı kapatın veya Standart yapın.",
+            "Bir arkadaşınıza düzeyin normal sesinize uyup uymadığını sorun; Çıkışı ayarlayın."
+          ]
+        }
+      ],
+      "commonMistakes": [
+        "Discord’un gürültü bastırması fısıltıyı ve robot vızıltısını kaldırabilir; kablo girişi için kapatın.",
+        "Konuşurken kendi değiştirilmiş sesinizi dinlemek, ses geç geldiği için dikkat dağıtır.",
+        "Atlatma 21 ms gecikmeyi de atlar, zamanlama sıçrar; bunun yerine Karışım %0 ile karşılaştırın."
+      ]
+    }
+  }
+}

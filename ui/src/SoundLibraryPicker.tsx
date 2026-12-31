@@ -5,6 +5,7 @@ import type { MethodResult } from "@audiorouter/contracts";
 import { formatUiError, type UiBackend } from "./backend";
 import { audioUploadProblem } from "./audioUpload";
 import { tx } from "./i18n";
+import { searchFold } from "./searchText";
 import { useMessages } from "./i18n/useMessages";
 import { MAX_USER_SOUND_SECONDS } from "./soundImport";
 
@@ -16,7 +17,7 @@ type LibrarySound = Library["sounds"][number];
  * search in the title, a tag or the category name, sorted by category and then title.
  */
 export function pickerSounds(library: Library | null, query: string, category: string): LibrarySound[] {
-  const needle = query.trim().toLowerCase();
+  const needle = searchFold(query.trim());
   const titles = new Map((library?.categories ?? []).map((item) => [item.id, item.title]));
   const categoryTitle = (id: string) => titles.get(id) ?? id;
   return (library?.sounds ?? [])
@@ -24,9 +25,9 @@ export function pickerSounds(library: Library | null, query: string, category: s
       (sound) =>
         (category === "" || sound.category === category) &&
         (needle === "" ||
-          sound.title.toLowerCase().includes(needle) ||
-          sound.tags.some((tag) => tag.toLowerCase().includes(needle)) ||
-          categoryTitle(sound.category).toLowerCase().includes(needle)),
+          searchFold(sound.title).includes(needle) ||
+          sound.tags.some((tag) => searchFold(tag).includes(needle)) ||
+          searchFold(categoryTitle(sound.category)).includes(needle)),
     )
     .sort(
       (left, right) =>

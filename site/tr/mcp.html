@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Codex, Claude Code ve ChatGPT için MCP kurulumu — AudioRouter</title><meta name="description" content="AudioRouter ile gelen yerel MCP sunucusunu Windows’ta Codex, Claude Code, yerel Cowork veya ChatGPT için kurun. Bir istemci kaydedin, salt okunur erişim verin ve ilk isteği kontrol edin."><link rel="icon" href="../assets/mark.svg"><link rel="stylesheet" href="../assets/site.css"><script defer src="../assets/site.js"></script><!-- social --><link rel="canonical" href="https://audiorouter.org/tr/mcp.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/mcp.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/mcp.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/mcp.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/mcp.html"><link rel="alternate" hreflang="ru" href="https://audiorouter.org/ru/mcp.html"><link rel="alternate" hreflang="tr" href="https://audiorouter.org/tr/mcp.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/mcp.html"><meta property="og:type" content="website"><meta property="og:locale" content="tr_TR"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:locale:alternate" content="pl_PL"><meta property="og:locale:alternate" content="ru_RU"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Codex, Claude Code ve ChatGPT için MCP kurulumu — AudioRouter"><meta property="og:description" content="AudioRouter ile gelen yerel MCP sunucusunu Windows’ta Codex, Claude Code, yerel Cowork veya ChatGPT için kurun. Bir istemci kaydedin, salt okunur erişim verin ve ilk isteği kontrol edin."><meta property="og:url" content="https://audiorouter.org/tr/mcp.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+<body><div data-header></div><main class="mcp-guide">
+<section class="page-hero wrap">
+<div class="eyebrow">Model Context Protocol</div>
+<h1>Codex, Claude veya ChatGPT’yi<br><em>AudioRouter’a bağlayın.</em></h1>
+<p>AudioRouter, Windows’ta yerel bir MCP sunucusu içerir. Onu Codex, Claude Code, yerel Cowork veya ChatGPT’den, seçtiğiniz erişimle kullanın. Salt okunur başlayın, bir isteği doğrulayın, sonra yalnızca görevin gerektirdiğini verin.</p>
+<div class="actions"><a class="button primary" href="download.html">AudioRouter’ı indirin</a><a class="button" href="#local">Bir istemci kurun</a><a class="button" href="#troubleshooting">Sorun giderme</a></div>
+<img class="hero-graphic short" src="../assets/mcp-visual.svg" alt="Asistan bir yol öneriyor, AudioRouter da değişikliği önizliyor">
+</section>
+
+<section class="section wrap" id="install">
+<div class="heading"><div><div class="eyebrow">1 / Kurun ve açın</div><h2>AudioRouter’ı doğru bilgisayarda kurarak başlayın.</h2></div><p>Sunucu AudioRouter’ın parçasıdır, ayrı bir indirme değildir.</p></div>
+<div class="split">
+<div>
+<p>AudioRouter’ı mikrofonunuzun ve hoparlörlerinizin bulunduğu Windows bilgisayarına kurun. Asistanı çalıştıracak Windows hesabını kullanın ve bir istemci bağlıyken AudioRouter’ı açık tutun. MCP sunucusu uygulamanın arka ucunu ve yerel adlandırılmış kanalını kullanır.</p>
+<p>Sunucu, kurulan komut satırı programıyla birlikte gelir. Doğrudan yerel bağlantılar ne bir HTTP API dinleyicisi ne de bir OpenAI tüneli gerektirir.</p>
+<p>AudioRouter’da <b>Ayarlar → Yapay zekâ asistanları (MCP)</b> bölümünü açın ve asistanınızın nerede çalıştığını seçin. AudioRouter’ı kurmak sunucuyu bu bilgisayarda kullanılabilir yapar; asistanınızda yine de kurmanız gerekir.</p>
+<p>Asistanınızın AudioRouter kurulum sorularını tanımasını mı istiyorsunuz? Desteklenen bir barındırıcıda isteğe bağlı <a href="https://github.com/MrDesjardins/audiorouter/tree/main/integrations/assistant/audiorouter-setup">AudioRouter kurulum becerisini</a> kurun. Araçların zaten kullanılabilir olup olmadığını kontrol edebilir ve sizi doğru kurulum adımlarına yönlendirebilir. MCP bağlantısı ve izinleri ayrıca kurulur.</p>
+</div>
+<div class="principles">
+<div><b>Aynı bilgisayar</b><small>Asistan bu Windows bilgisayarında, AudioRouter ve ses aygıtlarının yanında çalışmalıdır. Bulut görevleri bu yerel komutu başlatamaz.</small></div>
+<div><b>Ayrı bağlantı</b><small>Her asistana kendi adını ve önce bir Gözlemci izni verin. Ad, asistan hesabınızı değil, AudioRouter içindeki izinleri tanımlar.</small></div>
+<div><b>Komutta belirteç yok</b><small>Oluşturulan komut ve yapılandırma yolları ve istemci kimliğini içerir. API belirteci yapıştırmayın ve yerel kanalı ağa açmayın.</small></div>
+</div>
+</div>
+</section>
+
+<section class="section muted" id="local"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">2 / Yerel istemciler</div><h2>Yerel bir asistan bağlayın.</h2></div><p>Codex, Claude Code ve diğer stdio barındırıcıları sunucuyu kendileri başlatır.</p></div>
+<p>Yeni bir kurulumda, bir istemciyi yetkilendirmeden önce <b>Ayarlar → Aygıt erişimi</b> bölümünden AudioRouter’ın aygıtlarınızı kullanmasına izin verin. Bu, asistana aygıt erişimi vermez. Sürümünüzde yeni yönlendirmeli denetimler yoksa (0.0.37 dahil), mevcut Codex, Claude Code veya <b>Başka bir MCP uygulaması</b> ayarlarını kullanın. Claude Desktop veya ChatGPT masaüstü için <b>Başka bir MCP uygulaması</b> bölümündeki çalıştırılabilir dosyayı ve bağımsız değişkenleri kullanın. O sürümde bir okumayı doğrulamak için ilk istekten sonra <b>Son MCP etkinliği</b> bölümüne bakın.</p>
+<p><b>Asistanınız nerede çalışıyor?</b> altında <b>Bu bilgisayarda</b> seçeneğini seçin, bir bağlantı adı girin ve tam olarak bu adı <b>İstemci izinleri</b> altında <b>Gözlemci</b> olarak yetkilendirin. Kesin değerler Ayarlar’dan gelir; aşağıdaki parçacıklar yalnızca biçimi gösterir. Şuraya atlayın: <a href="#codex">Codex</a>, <a href="#claude-code">Claude Code</a>, <a href="#other-host">başka bir stdio uygulaması</a>, <a href="#desktop-chat">Claude Desktop Chat</a>, <a href="#cowork">yerel Cowork</a> veya <a href="#chatgpt">ChatGPT</a>.</p>
+<div class="cards two">
+<article class="client-card" id="codex">
+<div class="eyebrow">Codex</div>
+<h3>Paylaşılan Codex yapılandırmasını kullanın.</h3>
+<ol>
+<li>AudioRouter’da <b>Codex</b>’i seçin ve komutun, arka ucun ve iznin hazır olduğunu doğrulamak için <b>Yerel erişimi kontrol et</b> altına bakın.</li>
+<li><b>Codex yapılandırmasını kopyala</b>’ya tıklayın. Codex’te kullanıcı yapılandırmanızı <code>%USERPROFILE%\.codex\config.toml</code> konumunda açın (varsayılan Codex ana klasörü veya sizin ayarladığınız). Kopyalanan <code>[mcp_servers.audiorouter]</code> bloğunu birleştirin; ilgisiz ayarların yerine yazmayın.</li>
+<li>Codex’in MCP bağlantılarını yeniden yükleyin veya Codex’i yeniden başlatın. Sonra AudioRouter oturumlarınızı listelemesini isteyin.</li>
+</ol>
+<div class="code-card"><div class="code-title">config.toml biçimi<i></i></div><pre>[mcp_servers.audiorouter]
+command = "&lt;installed executable from Settings&gt;"
+args = ["mcp", "serve", "--client-id", "&lt;your connection name&gt;", "--database", "&lt;database path&gt;", "--pipe", "&lt;named pipe&gt;"]</pre></div>
+<p>Codex CLI, IDE ve masaüstü uygulaması bu yerel yapılandırmayı yalnızca aynı Codex barındırıcısını kullandıklarında paylaşır. Web ve bulut Codex işleri bu bilgisayarın yapılandırmasını okumaz veya çalıştırmaz.</p>
+<a href="https://developers.openai.com/codex/extend/mcp">Codex MCP belgeleri ↗</a>
+</article>
+<article class="client-card" id="claude-code">
+<div class="eyebrow">Claude Code</div>
+<h3>Kullanıcı kapsamlı yerel bir sunucu ekleyin.</h3>
+<ol>
+<li>AudioRouter’da <b>Claude Code</b>’u seçin ve <b>Yerel erişimi kontrol et</b> altındaki durumu kontrol edin.</li>
+<li><b>Claude komutunu kopyala</b>’ya tıklayın, <b>Windows PowerShell</b>’i açın ve bir kez çalıştırın. Bu kurulumun çalıştırılabilir dosyası, istemci kimliği, veritabanı ve kanalıyla <code>audiorouter</code> adlı kullanıcı kapsamlı bir sunucu ekler.</li>
+<li>Claude Code’u yeniden başlatın veya MCP sunucusunu yeniden bağlayın. Keşfi <code>claude mcp list</code> veya <code>/mcp</code> komutuyla kontrol edin.</li>
+</ol>
+<div class="code-card"><div class="code-title">PowerShell komutu biçimi<i></i></div><pre>claude mcp add --scope user --transport stdio audiorouter -- '&lt;installed executable&gt;' mcp serve --client-id '&lt;connection name&gt;' --database '&lt;database&gt;' --pipe '&lt;named pipe&gt;'</pre></div>
+<p><code>${</code> ifadesini bağlantı adında ve yollarda kullanmayın: Claude Code MCP’yi başlatırken ortam değişkenlerini genişletir. Bu komut Claude Code’u yapılandırır. Claude Desktop Chat’i yapılandırmaz.</p>
+<a href="https://code.claude.com/docs/en/mcp">Claude Code MCP belgeleri ↗</a>
+</article>
+<article class="client-card" id="other-host">
+<div class="eyebrow">Başka bir MCP uygulaması</div>
+<h3>Standart bir komut aktarımı kullanın.</h3>
+<ol>
+<li><b>Başka bir MCP uygulaması</b>’nı seçin ve <b>Yerel erişimi kontrol et</b> altındaki durumu kontrol edin.</li>
+<li>Uygulamanın MCP ayarlarında yerel bir komut veya standart stdio aktarımı seçin. Ayarlar’da gösterilen değerleri aynen kullanarak <b>Çalıştırılabilir dosya</b> ve <b>Bağımsız değişkenler</b> alanlarını ayrı ayrı girin; bağımsız değişkenler bir JSON dizisidir.</li>
+<li>Komutu uzak URL alanına yapıştırmayın. AudioRouter’ı açık tutun, sonra o MCP bağlantısını yeniden başlatın veya yeniden bağlayın.</li>
+</ol>
+<p>Uygulama yalnızca bir sunucu URL’si istiyorsa uzak bir MCP uç noktası bekliyordur; AudioRouter böyle bir uç nokta sunmaz. stdio destekleyen bir barındırıcı veya aşağıdaki ChatGPT tünelini kullanın.</p>
+</article>
+<article class="client-card" id="desktop-chat">
+<div class="eyebrow">Claude Desktop Chat</div>
+<h3>İsteğe bağlı, doğrulanmamış barındırıcı.</h3>
+<p>Claude Desktop’ınız yerel MCP’yi destekliyorsa AudioRouter’da <b>Claude Desktop (Chat)</b> seçeneğini seçip <b>Claude Desktop yapılandırmasını kopyala</b>’ya tıklayın. Claude Desktop’ta <b>Settings → Developer → Edit Config</b> (<code>%APPDATA%\Claude\claude_desktop_config.json</code>) dosyasını açın. Kopyalanan girdiyi, diğer girdileri koruyarak <code>mcpServers</code> içine ekleyin. Claude Desktop’tan çıkıp yeniden başlatın. AudioRouter oluşturulan yapılandırmayı yerel bir MCP işlemiyle test etti, ancak canlı bir Claude Desktop konuşmasını doğrulamadı.</p>
+<div class="code-card"><div class="code-title">claude_desktop_config.json biçimi<i></i></div><pre>{
+  "mcpServers": {
+    "audiorouter": {
+      "command": "&lt;installed executable from Settings&gt;",
+      "args": ["mcp", "serve", "--client-id", "&lt;connection name&gt;", "--database", "&lt;database path&gt;", "--pipe", "&lt;named pipe&gt;"]
+    }
+  }
+}</pre></div>
+<p>Yukarıdaki Claude Code komutu Desktop Chat’i yapılandırmaz. Bu barındırıcı yerel bir komut başlatamıyorsa Codex, Claude Code veya yerel Cowork kullanın.</p>
+<a href="https://modelcontextprotocol.io/docs/develop/connect-local-servers">MCP yerel sunucu rehberi ↗</a>
+</article>
+<article class="client-card" id="chatgpt-desktop">
+<div class="eyebrow">ChatGPT masaüstü</div>
+<h3>Yerel Codex barındırıcısı üzerinden bu bilgisayarda bağlanın.</h3>
+<p>Masaüstü uygulamanızda <b>Settings → MCP servers</b> varsa <b>Add server</b>’ı, ardından <b>STDIO</b>’yu seçin ve AudioRouter’ın yerel kurulumundaki çalıştırılabilir dosyayı ve bağımsız değişkenleri kullanın. Kaydedip <b>Restart</b>’ı seçin. Bağlantıyı kontrol etmek için ileti alanında <code>/mcp</code> kullanın. Codex’te aynı barındırıcıda AudioRouter girdisi zaten varsa onu yeniden kullanın.</p>
+<p>Bu seçenek yerel barındırıcıya ve çalışma alanınızın izin verdiklerine bağlıdır. Sıradan bir ChatGPT web konuşması için <a href="#chatgpt">aşağıdaki tünel kurulumunu</a> kullanın.</p>
+<a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli#connect-an-existing-mcp-server">OpenAI’ın yerel MCP kurulumu ↗</a>
+</article>
+</div>
+</div></section>
+
+<section class="section wrap" id="cowork">
+<div class="heading"><div><div class="eyebrow">3 / Yerel Cowork</div><h2>Yerel bir eklenti dışa aktarın.</h2></div><p>Bu bilgisayardaki desteklenen bir yerel Cowork görevi için yalnızca yapılandırma içeren bir ZIP.</p></div>
+<div class="split">
+<div>
+<ol class="setup-steps">
+<li>Bu Windows bilgisayarında desteklenen bir <b>yerel</b> Cowork dağıtımı kullanın. Bulut Cowork görevleri, masaüstü uygulamasından bile yerel bir MCP komutu başlatamaz; çalışma alanı ilkesi de yerel eklentileri devre dışı bırakabilir.</li>
+<li>Ayarlar → Yapay zekâ asistanları (MCP) bölümünde <b>Yerel Cowork</b> seçeneğini seçin. Sayfa tam <code>audiorouter-cowork-local</code> istemcisini ve rolünü gösterir. <b>Cowork eklentisini dışa aktar</b>’a tıklayın.</li>
+<li>AudioRouter, İndirilenler’e benzersiz adlı bir <code>AudioRouter-Cowork-….zip</code> kaydeder ve tam yolu gösterir. Dışa aktarma salt okunur erişimi etkinleştirir ve mevcut izinleri korur.</li>
+<li>Cowork’te <b>Customize → Plugins</b> bölümünü açın, ZIP’i yükleyin ve AudioRouter’ı <b>yerel</b> bir görevde etkinleştirin.</li>
+<li>Önce salt okunur isteyin. Düzenlemeler için <code>audiorouter-cowork-local</code> istemcisine <b>Düzenleyici</b> rolünü seçin; <b>Operatör</b> ayrıca çalmakta olan sesi de kontrol eder.</li>
+</ol>
+</div>
+<div class="principles">
+<div><b>Yalnızca yapılandırma</b><small>ZIP, bu bilgisayarın yollarını içeren bir bildirim ve README barındırır. Çalıştırılabilir dosya, anahtar, ses veya veritabanı içeriği yoktur. Yayımlamayın.</small></div>
+<div><b>Aynı kimlik</b><small>Dışa aktarma <code>audiorouter-cowork-local</code> kullanır. Cowork’teki görünen bir adı değil, tam bu istemciyi yetkilendirin ve iptal edin.</small></div>
+<div><b>Erişimi kaldırın</b><small>İstemci izinleri’nde <code>audiorouter-cowork-local</code> iznini iptal edin ve eklentiyi Cowork’ten kaldırın. Yalnızca ZIP’i silmek erişimi iptal etmez.</small></div>
+</div>
+</div>
+<p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/cowork-mcp.md">Cowork kurulum kılavuzunu okuyun ↗</a> &nbsp; <a href="https://support.claude.com/en/articles/13837440-use-plugins-in-claude">Anthropic eklenti rehberi ↗</a></p>
+</section>
+
+<section class="section muted" id="chatgpt"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">4 / ChatGPT web</div><h2>OpenAI tüneli üzerinden bağlanın.</h2></div><p>Yerel Codex, Claude Code ve Cowork yapılandırmasından ayrı bir yol.</p></div>
+<p class="section-intro">Web’deki ChatGPT bilgisayarınızda komut başlatamaz. AudioRouter bu durum için isteğe bağlı OpenAI Secure MCP Tunnel’ı destekler. Mevcut bir OpenAI Platform tüneline ve <b>Tunnels Read + Use</b> izinli kısıtlı bir çalışma anahtarına ihtiyacınız vardır; asla yönetici anahtarı yapıştırmayın. Güncel hesap ve çalışma alanı uygunluğuna OpenAI karar verir; bu yüzden sahip olduğunuz plan için belgelerine bakın.</p>
+<ol class="setup-steps">
+<li><a href="https://platform.openai.com/settings/organization/tunnels">OpenAI Platform → Tunnels</a> bölümünde bir tünel oluşturun veya seçin, ardından <a href="https://platform.openai.com/settings/organization/api-keys">API keys</a> altında Tunnels Read + Use izinli kısıtlı bir çalışma anahtarı oluşturun.</li>
+<li>AudioRouter’da Ayarlar → Yapay zekâ asistanları (MCP) bölümünde <b>ChatGPT</b>’yi seçin. Tünel kimliğini ve çalışma anahtarını girin, sonra <b>Güvenle kaydet ve bağlan</b>’ı seçin. Anahtar Windows hesabınız için korunur ve ChatGPT’ye kaydedilmez.</li>
+<li><b>Tünel hazır</b> durumunu bekleyin. Bu, yerel çalışma zamanının bağlı olduğunu gösterir; ChatGPT’nin onu kullanabildiğini henüz kanıtlamaz.</li>
+<li>ChatGPT’de <b>Plugins → Add → Add custom MCP server</b> yolunu açın. Ona AudioRouter adını verin, <b>Tunnel</b> seçin ve aynı tüneli işaretleyin. MCP sunucusunun kendisi için <b>No authentication</b> seçin: tünel yine AudioRouter’daki kısıtlı anahtarı kullanır. Uyarıyı inceleyin ve <b>Create as a plugin</b> seçeneğini seçin.</li>
+<li>Eklentiyi kurun, sonra yeni bir konuşmada <b>@</b> ile veya araç ekleme menüsünden AudioRouter’ı seçin. Oturumlarınızı listelemesini isteyin, ardından AudioRouter’da <b>Son MCP etkinliği</b> bölümüne bakın.</li>
+</ol>
+<p>İlk bağlantı <code>audiorouter-chatgpt</code> istemcisini <b>Gözlemci</b> olarak kaydeder. Oturum oluşturmak veya düzenlemek için <b>Düzenleyici</b>, ayrıca çalmakta olan sesi de kontrol etmek için <b>Operatör</b> rolünü verin. Oynat AudioRouter’da kalır. Bağlantıyı kes, yerel çalışma zamanını durdurur; OpenAI tünelini ve anahtarını yerinde bırakır. Bunları OpenAI Platform’da iptal edin veya değiştirin. <b>Kayıtlı ayrıntıları unut</b> yalnızca yerel korumalı kopyayı kaldırır.</p>
+<p><a href="https://github.com/openai/tunnel-client/blob/master/docs/end-user-guide.md">OpenAI tüneli kullanıcı rehberi ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/chatgpt-mcp-example.md">Resimli AudioRouter ChatGPT örneği ↗</a> &nbsp; <a href="https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt">ChatGPT MCP yardımı ↗</a></p>
+<p class="callout">localhost geçici çözümü veya herkese açık dinleyici yoktur. Standart uzak bağlayıcı formu uzak bir URL bekler ve AudioRouter yerel kanalını web uç noktası olarak sunmaz.</p>
+</div></section>
+
+<section class="section wrap" id="first-request">
+<div class="heading"><div><div class="eyebrow">5 / İlk istek</div><h2>Salt okunur bir sonuç isteyin.</h2></div><p>Yazma erişimi vermeden önce yolu doğrulayın.</p></div>
+<div class="split">
+<div>
+<p>AudioRouter’ı doğrudan yerel bir istemciye ekledikten sonra, varsa <b>Asistan bağlantısını doğrula</b>’ya tıklayın. Denetimi başlattıktan sonraki iki dakika içinde bu salt okunur istemi asistanın kendi penceresinde gönderin. Doğrulama yoksa da gönderebilirsiniz:</p>
+<div class="code-card"><div class="code-title">Salt okunur ilk istem<i></i></div><pre>AudioRouter’ı kullanarak oturumlarımı listeleyin. Hiçbir şeyi değiştirmeyin.</pre></div>
+</div>
+<div>
+<p>Doğrudan yerel bir istemcide sonucu AudioRouter’da <b>Asistan bağlantısını doğrula</b> altında okuyun. Tam o bağlantıdan, bu pencerenin arka ucunda yeni ve başarılı bir <code>list_sessions</code> arar. <b>Yerel erişimi kontrol et</b>, asistana sormadan önce yalnızca kurulan komutu ve izni sınar.</p>
+<p>Doğrulama yoksa (eski bir sürüm, harici arka uç kullanan bir pencere, yerel Cowork veya ChatGPT tüneli), isteminizden sonra <b>Son MCP etkinliği</b> bölümünde eşleşen istemciyi ve başarılı bir <code>list_sessions</code> arayın. Bu görünüm ses veya bağımsız değişken değerleri olmadan araç adlarını ve sonuçları gösterir. Bağlantıyı teşhis etmeye yardımcı olur, ancak isteği hangi arka ucun işlediğini kanıtlamaz.</p>
+</div>
+</div>
+</section>
+
+<section class="section muted" id="permissions"><div class="wrap">
+<div class="heading"><div><div class="eyebrow">İzinler ve gizlilik</div><h2>Bir asistan yalnızca sizin verdiğiniz erişimi alır.</h2></div><p>Roller bir istemle değil, arka uç tarafından uygulanır.</p></div>
+<div class="cards three">
+<article><h3>Gözlemci</h3><p>Oturumları, aygıtları, durumu, şemaları ve saklanan üst verileri okur. Kurulum denetimleri ve sorular için güvenli bir varsayılan.</p></article>
+<article><h3>Düzenleyici</h3><p>Oturum oluşturur ve değiştirir: araç ekler, bağlar ve yapılandırır, Ses paneli yuvalarını doldurur, geri alır, oturumları çoğaltır veya siler.</p></article>
+<article><h3>Operatör</h3><p>Ayrıca çalmakta olan sesi de kontrol eder: Ses paneli seslerini çalar veya durdurur, bir Ses dosyasını oynatır veya duraklatır, Zaman Kaydırma’yı taşır, bir Seviye Ölçer’i sıfırlar, mikrofonu sessize alır veya bir oturumu durdurur.</p></article>
+</div>
+<p>Oynat farklıdır. Ses aygıtlarını açmak, MCP istemcilerinin asla almadığı aygıt yönetimini gerektirir. AudioRouter’da <b>Oynat</b>’a kendiniz basın. Kayıt kontrolü istemci başına ayrı bir seçimdir: Bağlı istemciler’de o istemci için <b>Kayıtlara da izin ver</b> kutusunu işaretleyin. Varsayılan olarak kapalıdır ve iznin iptali onu temizler.</p>
+<p>MCP ham mikrofon sesini değil, yapılandırmayı ve özet telemetriyi taşır. Yerel aktarım yalnızca araç işleminin nerede çalıştığını belirtir; asistan sağlayıcınız, oturum adları ve ayarlar gibi istediği araç sonuçlarını kendi koşulları altında yine de alabilir.</p>
+<p>Erişimi kaldırmak için istemciyi <b>İstemci izinleri</b> bölümünde iptal edin. Bu, çalışan bir bağlantıya bile uygulanır. Sunucuyu asistanın yapılandırmasından kaldırıp yeniden de başlatabilirsiniz, ancak bu tek başına AudioRouter iznini iptal etmez. ChatGPT için tüneli AudioRouter’da kesin ve artık gerekmiyorsa çalışma anahtarını OpenAI Platform’da iptal edin.</p>
+</div></section>
+
+<section class="section wrap" id="troubleshooting">
+<div class="heading"><div><div class="eyebrow">Sorun giderme</div><h2>Bağlantı çalışmadığında.</h2></div><p>Kesin değerler ve etkinlik görünümüyle başlayın.</p></div>
+<div class="faq">
+<details><summary>Yerel erişim denetimi komutun eksik olduğunu söylüyor.</summary><p>Uygulama kurulu MCP komutunu bulamadı. AudioRouter’ı güncelleyin veya onarın, sonra Ayarlar’ı yeniden açın. Eski bir kurulumdan kalan bayat bir komut da protokol denetimini geçemeyebilir.</p></details>
+<details><summary>İstemci başlıyor ama AudioRouter’a ulaşılamıyor.</summary><p>AudioRouter’ı aynı Windows bilgisayarında ve hesabında açık tutun. Komutun adlandırılmış kanalını içermesi için kurulumu AudioRouter’dan yeniden kopyalayın, sonra yerel durumu tekrar kontrol edin.</p></details>
+<details><summary>İstemci yanlış kimliği veya yolları kullanıyor.</summary><p>Kurulu çalıştırılabilir dosyayı, istemci kimliğini, veritabanını ve adlandırılmış kanalı Ayarlar’dan yeniden kopyalayın. Yeniden kurulum veya taşımadan sonra eski yollar ve kanallar geçersizdir. Ayarlar’da gösterilen bağlantı adını tam olarak yetkilendirin; başka bir istemcinin kimliğini kullanmayın.</p></details>
+<details><summary>İstemcide AudioRouter araçları yok.</summary><p>MCP bağlantılarını yeniden yükleyin veya istemciyi yeniden başlatın. Claude Code’da <code>claude mcp list</code> veya <code>/mcp</code> çalıştırın. Cowork’te eklentiyi yerel bir görevde etkinleştirin. Desteklenen bir yerel ChatGPT masaüstü barındırıcısında <b>Settings → MCP servers</b> bölümüne bakıp yeniden başlatın. ChatGPT web için tünel destekli eklentiyi kurun ve konuşmada etkinleştirin.</p></details>
+<details><summary>Yazma veya ses kontrolleri reddediliyor.</summary><p>Gözlemci yalnızca okuyabilir. Oturum oluşturmak veya değiştirmek için Düzenleyici, çalmakta olan sesi kontrol etmek için Operatör rolünü verin. İstemler arka uç izinlerini geçersiz kılamaz. Kayıt için ayrıca Kayıtlara da izin ver seçeneği gerekir.</p></details>
+<details><summary>Bir bulut görevi araçları göremiyor.</summary><p>Bulut görevleri ve web’deki ChatGPT bilgisayarınızda yerel bir işlem başlatamaz. Yerel olarak Cowork, Codex veya Claude Code’u ya da ChatGPT OpenAI tünelini kullanın. Genel uzak MCP henüz yok.</p></details>
+<details><summary>Tünel hazır diyor ama ChatGPT’de araç yok.</summary><p>Tünel hazır yalnızca AudioRouter’dan OpenAI’a kadar olan kısmı kapsar. Aynı tüneli ChatGPT Plugins’te ekleyip seçin, eklentiyi oluşturun ve o konuşmada etkinleştirin. OpenAI’ın güncel hesap ve çalışma alanı gereksinimlerini inceleyin.</p></details>
+<details><summary>Claude Desktop Chat sunucuyu görmüyor.</summary><p>AudioRouter Desktop Chat’i doğrulamadı. Desktop sürümünüzün yerel MCP sunucularını desteklediğini doğrulayın, JSON dosyasını geçerlilik denetiminden geçirin ve Desktop’ı yeniden başlatın. Claude Code komutu Desktop Chat’i yapılandırmaz.</p></details>
+<details><summary>Ne olduğunu nereden görebilirim?</summary><p>Ayarlar → Yapay zekâ asistanları (MCP) bölümünde Son MCP etkinliği’ni açın. Her istemci için araç adlarını ve sonuçları gösterir; ham bağımsız değişkenler ve ses dahil edilmez. Başsız çalışma kılavuzu, yöneticiler için altta yatan stdio komutunu belgeler.</p></details>
+</div>
+<p><a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/headless-runbook.md">Başsız çalışma kılavuzu ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/cowork-mcp.md">Cowork kurulumu ↗</a> &nbsp; <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/chatgpt-mcp-example.md">ChatGPT örneği ↗</a></p>
+</section>
+
+<section class="bottom-cta wrap"><div><h2>Bir istemci bağlayın.</h2><p>Ayarlar’ı, ardından Yapay zekâ asistanları (MCP) bölümünü açın ve salt okunur bir bağlantıyla başlayın.</p></div><a class="button primary" href="download.html">AudioRouter’ı edinin ↗</a></section>
+</main><div data-footer></div></body></html>

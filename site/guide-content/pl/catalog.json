@@ -1,0 +1,120 @@
+{
+  "physicalInput": {
+    "description": "Wprowadź wybrany mikrofon lub inny punkt końcowy przechwytywania Windows."
+  },
+  "applicationCapture": {
+    "name": "Przechwytywanie aplikacji",
+    "description": "Przechwytuj dźwięk z drzewa procesów wybranej działającej aplikacji."
+  },
+  "endpointLoopback": {
+    "name": "Pętla zwrotna",
+    "description": "Przechwytuj dźwięk renderowany przez wybrany punkt końcowy wyjścia."
+  },
+  "testSignal": {
+    "name": "Sygnał testowy",
+    "description": "Generuj kontrolowany ton, aby sprawdzić trasę i jej poziomy."
+  },
+  "audioFile": {
+    "name": "Plik audio",
+    "description": "Odtwarzaj zaimportowane audio WAV lub MP3 w sesji, z opcjonalną pętlą."
+  },
+  "soundboard": {
+    "description": "Odtwarzaj krótkie dźwięki WAV lub MP3 na żądanie z przycisków, skrótów klawiszowych, Stream Deck lub API."
+  },
+  "networkReceive": {
+    "name": "Odbiór sieciowy",
+    "description": "Odbieraj strumień audio AudioRouter z innego komputera w sieci."
+  },
+  "physicalOutput": {
+    "description": "Renderuj trasę na wybrane wyjście audio Windows."
+  },
+  "recorder": {
+    "description": "Nagraj jedną gałąź trasy do WAV, FLAC lub MP3."
+  },
+  "networkSend": {
+    "name": "Wysyłanie sieciowe",
+    "description": "Wysyłaj dźwięk z gałęzi do innego komputera z AudioRouter przez UDP."
+  },
+  "mixer": {
+    "description": "Łącz jawne źródła wcześniejsze i ustaw poziom każdego wejścia."
+  },
+  "inputSwitch": {
+    "name": "Przełącznik wejścia",
+    "description": "Wybierz między wejściem A i B z płynnym przenikaniem."
+  },
+  "outputSwitch": {
+    "name": "Przełącznik wyjścia",
+    "description": "Wyślij jedno wejście do wyjścia A lub B, na przykład słuchawek lub wirtualnego wejścia OBS."
+  },
+  "gain": {
+    "description": "Ustaw dokładne wzmocnienie w decybelach."
+  },
+  "volume": {
+    "description": "Ustaw prosty poziom od 0 do 200 procent."
+  },
+  "mute": {
+    "description": "Wycisz lub przywróć gałąź, zachowując jej trasę."
+  },
+  "meter": {
+    "description": "Sprawdzaj telemetrię szczytu, RMS, przesterowania i redukcji."
+  },
+  "parametricEq": {
+    "name": "Zaawansowany korektor",
+    "description": "Kształtuj do szesnastu włączonych pasm filtrami półkowymi, przepustowymi i zaporowymi."
+  },
+  "graphicEq": {
+    "description": "Dostosuj dziesięć znanych pasm graficznego korektora."
+  },
+  "bassTreble": {
+    "description": "Dostosuj półki niskich i wysokich tonów prostymi elementami sterującymi."
+  },
+  "firFilter": {
+    "description": "Zastosuj dostarczoną odpowiedź impulsową za pomocą splotu."
+  },
+  "compressor": {
+    "description": "Kontroluj szczyty i wyrównuj poziom progiem, współczynnikiem, czasami reakcji i wzmocnieniem wyrównującym."
+  },
+  "gate": {
+    "description": "Ściszaj dźwięk poniżej progu, zachowując zamierzony przepływ sygnału."
+  },
+  "limiter": {
+    "description": "Ustaw limit szczytowy próbek z wyprzedzeniem."
+  },
+  "duck": {
+    "description": "Ściszaj źródło docelowe w reakcji na poziom innego narzędzia lub obsługiwaną fazę gry."
+  },
+  "delay": {
+    "name": "Synchronizacja (opóźnienie)",
+    "description": "Dodaj kontrolowane opóźnienie od 0 do 1000 ms."
+  },
+  "timeShift": {
+    "description": "Wstrzymuj, przeskakuj w tył lub do przodu i wracaj do dźwięku na żywo z ograniczonym buforem."
+  },
+  "pitch": {
+    "description": "Przesuwaj wysokość w półtonach i centach w procesorze strumieniowym."
+  },
+  "funVoiceChanger": {
+    "description": "Zamień głos w postać za pomocą dostrajalnych presetów: korekta wysokości, niski, robot, radio i więcej."
+  },
+  "dehum": {
+    "description": "Redukuj przydźwięk sieci i harmoniczne przy 50 lub 60 Hz."
+  },
+  "declick": {
+    "description": "Naprawiaj stany przejściowe trzasków i kliknięć."
+  },
+  "denoise": {
+    "description": "Naucz się profilu szumu i redukuj stały szum tła."
+  },
+  "speechDenoise": {
+    "description": "Redukuj szum przetwarzaniem widmowym dostrojonym do mowy."
+  },
+  "spectralGate": {
+    "description": "Naucz się progu szumu dla każdej częstotliwości i ściszaj pasma poniżej niego."
+  },
+  "plugin": {
+    "description": "Uruchamiaj zainstalowany efekt VST3 lub VST2, 64- lub 32-bitowy, w odizolowanym procesie roboczym."
+  },
+  "instrument": {
+    "description": "Grać zainstalowanym instrumentem VST z klawiatury ekranowej, klawiatury MIDI lub skryptu."
+  }
+}
