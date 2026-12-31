@@ -45,11 +45,15 @@ pairing-encryption text in the network guides and README. The node-limit work on
 `feat/raise-graph-limits` is a feature and is not included. Checks on the branch
 (Windows, 2026-12-31): UI unit tests 1503,
 typecheck, lint, format, i18n check, site tests 33, guide-tool tests 19, site
-checks, and the picker and site Playwright specs that need no real backend; the
-picker was viewed in dark, light and high contrast. Not run locally: any Cargo
-build or test (the owner's app was running) and the real-backend Playwright
-specs, which CI runs. Release steps and rollback as for 0.0.41, keeping the
-0.0.41 installer. Next: owner approval to open the PR.
+checks, and the picker, style-audit and site Playwright specs that need no real
+backend (one in-app update test timed out in the 4.5-minute audit run and passed
+with its file alone, 19/19). `file-field.pw.ts` clicks the drawn button and
+checks the fit in six languages. The picker was viewed in dark, light and high
+contrast in English, in the narrow Properties panel in Russian and French, and
+matches the native control there, so no guide video changes. Not run locally:
+any Cargo build or test (the owner's app was running) and the real-backend
+Playwright specs, which CI runs. Release steps and rollback as for 0.0.41,
+keeping the 0.0.41 installer. Next: owner approval to open the PR.
 
 ### 0.0.41 app-only preview — 2026-12-31
 
