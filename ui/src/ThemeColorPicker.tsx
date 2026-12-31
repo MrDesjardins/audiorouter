@@ -4,6 +4,7 @@ import { SliderInput } from "./Slider";
 import { useMessages } from "./i18n/useMessages";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 import { hexToHsv, hexToRgb, hsvToHex, hsvToRgb, type Hsv } from "./themeColor";
+import { languageLowerCase } from "./searchText";
 import {
   contrastForRequirement,
   contrastFromLuminance,
@@ -364,7 +365,7 @@ export function ThemeColorPicker({
                     ? tr("g1.pickAllPass")
                     : tr("g1.pickPair", {
                         fore: themeColorLabel(worst.fore),
-                        back: themeColorLabel(worst.back).toLowerCase(),
+                        back: languageLowerCase(themeColorLabel(worst.back)),
                       })}
                 </p>
                 <p className="theme-color-contrast-hint">

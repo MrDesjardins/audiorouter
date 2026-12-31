@@ -1,4 +1,5 @@
 import { useState, type DragEvent, type ReactNode, type RefObject } from "react";
+import { searchFold } from "./searchText";
 import { Icon, libraryEntryIcon, type IconName } from "./icons";
 import { endLibraryDrag, startLibraryDrag } from "./libraryDrag";
 import { toolHelp, toolLabel, type LibraryEntry } from "./library";
@@ -99,10 +100,10 @@ export function ToolShelf({
   const [openGroups, setOpenGroups] = useState(readOpenGroups);
   const [describedId, setDescribedId] = useState<string | null>(null);
   const tr = useMessages();
-  const query = search.trim().toLocaleLowerCase();
+  const query = searchFold(search.trim());
 
   const all = (() => {
-    const matches = (text: string) => !query || text.toLocaleLowerCase().includes(query);
+    const matches = (text: string) => !query || searchFold(text).includes(query);
     const fromLibrary = tools.map((entry): ShelfTool => {
       const kind = libraryEntryKind(entry);
       const setup = needsSetup(entry);

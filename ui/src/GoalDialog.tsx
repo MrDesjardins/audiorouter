@@ -6,6 +6,7 @@ import { formatUiError, type ApplicationRow, type UiBackend } from "./backend";
 
 import { Icon, type IconName } from "./icons";
 import { uiIdempotencyKey } from "./idempotency";
+import { searchFold } from "./searchText";
 
 const GOAL_ICONS: Record<string, IconName> = {
   "clean-mic": "mic",
@@ -132,12 +133,12 @@ export function GoalDialog({
   }, [backend]);
 
   // Typing narrows the list by shown name or executable; the chosen app stays listed.
-  const filterText = appFilter.trim().toLocaleLowerCase();
+  const filterText = searchFold(appFilter.trim());
   const filteredApps = filterText
     ? apps.filter(
         (row) =>
           row.executable === app ||
-          `${row.audioDisplayNames[0] ?? ""} ${row.executable}`.toLocaleLowerCase().includes(filterText),
+          searchFold(`${row.audioDisplayNames[0] ?? ""} ${row.executable}`).includes(filterText),
       )
     : apps;
   const create = async (goal: SessionGoal, chosen: ApplicationRow | null) => {

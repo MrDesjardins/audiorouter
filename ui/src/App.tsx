@@ -1,4 +1,5 @@
 import { optionalLocalStorage, readPresentationJson, writePresentationJson } from "./presentationStorage";
+import { searchFold } from "./searchText";
 import { Icon } from "./icons";
 import { CopyErrorButton } from "./CopyErrorButton";
 import { StartupRecovery } from "./StartupRecovery";
@@ -1573,11 +1574,11 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
   const currentRecordings = recordingsSessionId === session.id ? recordings : [];
   const currentRecordingsLoading = backend.connected && (recordingsSessionId !== session.id || recordingsLoading);
   const visibleRecordings = currentRecordings.filter((recording) => {
-    const query = recordingSearch.trim().toLocaleLowerCase();
+    const query = searchFold(recordingSearch.trim());
     if (!query) return true;
     return [recording.id, recording.title, recording.artist, recording.comment, recording.path]
       .filter((value): value is string => value !== null)
-      .some((value) => value.toLocaleLowerCase().includes(query));
+      .some((value) => searchFold(value).includes(query));
   });
   const cableStatus = useVirtualCableStatus();
   const visibleLibraryEntries = filterLibraryEntries(

@@ -26,6 +26,7 @@ import { ThemePreview } from "./ThemePreview";
 import { themeContrastWarnings } from "./themeContrast";
 import { supportedLocales } from "./i18n";
 import { useMessages } from "./i18n/useMessages";
+import { languageLowerCase } from "./searchText";
 
 function ThemeContrastReport({
   theme,
@@ -61,7 +62,7 @@ function ThemeContrastReport({
                   title={tr("g1.themeGoTo", { color: themeColorLabel(warning.back) })}
                   onClick={() => onSelectColor(warning.back)}
                 >
-                  {themeColorLabel(warning.back).toLowerCase()}
+                  {languageLowerCase(themeColorLabel(warning.back))}
                 </button>
                 {tr("g1.themeRatio", { ratio: warning.ratio.toFixed(1), minimum: warning.minimum })}
               </li>

@@ -1,5 +1,6 @@
 import { themeColorLabel, type CustomTheme, type ThemeColor } from "./customTheme";
 import { tx } from "./i18n";
+import { languageLowerCase } from "./searchText";
 
 // WCAG 1.4.3 / 1.4.11: text needs 4.5:1; state colours and accents used for marks and
 // large labels need 3:1. Each pair is a foreground the app draws on a backdrop.
@@ -95,7 +96,7 @@ export function themeContrastWarnings(theme: CustomTheme): ContrastWarning[] {
       minimum,
       text: tx("h2.contrastText", {
         fore: themeColorLabel(fore),
-        back: themeColorLabel(back).toLowerCase(),
+        back: languageLowerCase(themeColorLabel(back)),
         ratio: ratio.toFixed(1),
         minimum,
       }),

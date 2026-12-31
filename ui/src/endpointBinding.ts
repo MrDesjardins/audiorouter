@@ -169,7 +169,7 @@ export function findVbCableEndpointPair(
   devices: DeviceListItem[],
 ): { captureEndpointId: string; renderEndpointId: string } | null {
   const isVbCable = (name: string) => {
-    const normalized = name.toLocaleLowerCase();
+    const normalized = name.toLowerCase();
     return (
       normalized.includes("vb-audio") ||
       normalized.includes("vb audio") ||
@@ -183,7 +183,7 @@ export function findVbCableEndpointPair(
       device.state === "active" &&
       device.direction === "render" &&
       isVbCable(device.name) &&
-      device.name.toLocaleLowerCase().includes("cable input"),
+      device.name.toLowerCase().includes("cable input"),
   );
   return capture.length === 1 && render.length === 1
     ? { captureEndpointId: capture[0].id, renderEndpointId: render[0].id }
@@ -193,7 +193,7 @@ export function findVbCableEndpointPair(
 /** Return the unambiguous active VB-Cable capture endpoint, if present. */
 export function findVbCableCaptureEndpointId(devices: DeviceListItem[]): string | null {
   const capture = devices.filter((device) => {
-    const normalized = device.name.toLocaleLowerCase();
+    const normalized = device.name.toLowerCase();
     return (
       device.state === "active" &&
       device.direction === "capture" &&

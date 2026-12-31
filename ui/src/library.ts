@@ -1,4 +1,5 @@
 import { cableUnavailableReason } from "./virtualCableStatus";
+import { searchFold } from "./searchText";
 import { tx } from "./i18n";
 import type { MessageKey } from "./i18n/generated/messageKeys";
 import type { NodeKind, VirtualCableStatus } from "@audiorouter/contracts";
@@ -299,12 +300,12 @@ export function applyCableAvailability(entries: LibraryEntry[], status: VirtualC
 }
 
 export function filterLibraryEntries(entries: LibraryEntry[], query: string): LibraryEntry[] {
-  const normalized = query.trim().toLocaleLowerCase();
+  const normalized = searchFold(query.trim());
   if (!normalized) return entries;
   return entries.filter((entry) =>
-    `${entry.label} ${entry.category} ${entry.note ?? ""} ${entry.unavailableReason ?? ""} ${toolLabel(entry)} ${toolHelp(entry)}`
-      .toLocaleLowerCase()
-      .includes(normalized),
+    searchFold(
+      `${entry.label} ${entry.category} ${entry.note ?? ""} ${entry.unavailableReason ?? ""} ${toolLabel(entry)} ${toolHelp(entry)}`,
+    ).includes(normalized),
   );
 }
 

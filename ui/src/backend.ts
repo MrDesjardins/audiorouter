@@ -269,7 +269,7 @@ export function plainSentence(text: string): string {
     if (sentence.startsWith('"') && sentence.endsWith('"')) sentence = sentence.slice(1, -1).replace(/\\"/g, '"');
   }
   if (!sentence) return tm("backendErrors.emptyFailure");
-  sentence = sentence[0].toLocaleUpperCase() + sentence.slice(1);
+  sentence = sentence.charAt(0).toUpperCase() + sentence.slice(1);
   return /[.!?…。！？]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
