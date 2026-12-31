@@ -22,6 +22,9 @@ const distinct: [string, string][] = [
   // A muted microphone must not read like a quiet one.
   ["g4Canvas.signalMuted", "g4Canvas.signalSilent"],
   ["g4Canvas.muted", "g5.tvSilent"],
+  ["g4Canvas.hdrMuted", "g4Canvas.signalSilent"],
+  ["g4Panel.nodeStateMuted", "g4Canvas.signalSilent"],
+  ["g3Plug.unload", "g4Panel.remove"],
   ["topbar.save", "workflowUi.record"],
   ["g4Panel.alignCenter", "g4Panel.alignMiddle"],
   ["recordingUi.arm", "g3Cable.install"],
@@ -46,6 +49,12 @@ describe.each(catalogs)("%s catalog", (tag, messages) => {
       if (shared.has(`${tag}:${first}`)) continue;
       expect(text(first), `${first} and ${second}`).not.toBe(text(second));
     }
+  });
+
+  it("keeps saving apart from recording", () => {
+    if (shared.has(`${tag}:topbar.save`)) return;
+    const bare = (key: string) => text(key).replace(/…$/, "");
+    expect(bare("g4Canvas.saving")).not.toBe(bare("g4Canvas.recStateRecording"));
   });
 
   it("does not send a reader who wants to save to the Record button", () => {

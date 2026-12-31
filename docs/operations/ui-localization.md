@@ -40,6 +40,8 @@ string (never an array or object).
    `_other`. Base keys stay in `en.json`.
 5. Run the checks below. Language discovery is automatic: the build glob and
    the generated native lookup include the new file on the next build.
+6. Add the tag to the list in `ui/src/i18n/catalogs.test.ts`, which also keeps
+   easily confused labels (muted/silent, Save/Record) apart.
 
 An unreviewed draft belongs outside `ui/src/i18n/locales/` until a fluent
 reviewer approves it (L10N-04). Delete it or keep it in a separate folder; the

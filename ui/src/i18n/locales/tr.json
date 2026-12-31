@@ -595,7 +595,7 @@
       "sendHandle": "Gönder (başlangıç)",
       "receiveHandle": "Al (son) — gönderen aracın mavi noktasından alan aracın turuncu noktasına sürükleyin.",
       "connectionLegend": "Bağlantı çizgisi açıklaması",
-      "active": "Hareket eden ışıklar: ses akıyor. Renk, parlama ve ışık sayısı düzeye göre değişir (turkuaz sessiz, altın konuşma, turuncu yüksek, kırmızı kırpılmaya yakın)",
+      "active": "Hareket eden ışıklar: ses akıyor. Renk, parlama ve ışık sayısı düzeye göre değişir (turkuaz kısık, altın konuşma, turuncu yüksek, kırmızı kırpılmaya yakın)",
       "configured": "Düz gri: bağlı, oturum durdurulmuş veya ölçülmüyor",
       "silent": "Gri noktalar: çalışıyor ama sessiz",
       "disabled": "Turuncu kesikler: bağlantı duraklatıldı, araç devre dışı veya sessize alındı",
@@ -804,7 +804,7 @@
       },
       "gate": {
         "name": "Kapı",
-        "help": "Kelimeler arasındaki sessiz arka plan gürültüsünü susturun; konuştuğunuzda açılır."
+        "help": "Kelimeler arasındaki kısık arka plan gürültüsünü susturun; konuştuğunuzda açılır."
       },
       "limiter": {
         "name": "Limiter",
@@ -856,7 +856,7 @@
       "redoTitle": "Yinele (Ctrl+Y)",
       "save": "Kaydet",
       "saving": "Kaydediliyor…",
-      "confirmSave": "Kaydı onayla",
+      "confirmSave": "Kaydetmeyi onayla",
       "saveTitleSaved": "Yol kaydedildi: değişiklikler yeniden başlatmadan sonra da kalır ve dışa aktarmalara dahil edilir",
       "saveTitlePending": "Kaydedilmemiş düzenlemeleriniz var; bunları bu oturuma kaydedin",
       "saveTitleAuto": "Parametre değişiklikleri kısa bir duraklamadan sonra otomatik kaydedilir",
@@ -1080,7 +1080,7 @@
       "gaming": "Oyun + Discord",
       "recording": "Bir uygulamayı kaydet",
       "step1Recording": "Araçlar'da Uygulama Yakalama ekleyin ve Özellikler'de tam çalışan süreci seçin. Yakalama, tarayıcı sekmesini değil süreç ağacını içerir.",
-      "step1Voice": "Tam mikrofonunuzu ve eşleştirilmiş ses kablonuzu seçmek ve isteğe bağlı ses temizliği eklemek için Discord için kur'a kullanın.",
+      "step1Voice": "Tam mikrofonunuzu ve eşleştirilmiş ses kablonuzu seçmek ve isteğe bağlı ses temizliği eklemek için Discord için kur'u kullanın.",
       "step2Recording": "Bir Kaydedici ekleyin ve ona yalnızca o uygulamayı bağlayın. Bilerek kaydetmeye karar verene kadar onu kayda hazır bırakmayın.",
       "step2Voice": "Ses kablosuna yalnızca işlenmiş mikrofonunuzu gönderin. Mikrofon dinlemeyi sessize alınmış tutun; bilerek istemedikçe kulaklık dinleme dalı bağlamayın.",
       "deviceLabel": "Aygıt kullanılabilirliği:",
@@ -2038,7 +2038,7 @@
       "appRouteSaved": "Yol kaydedildi (revizyon {{revision}}). Oynatmadan önce aygıtları hazırlayın.",
       "appCheckingRoute": "Kaydetmeden önce yol kontrol ediliyor...",
       "appEditsChangedInReview": "İnceleme sırasında düzenlemeleriniz değişti. Bunları inceleyip yeniden kaydedin.",
-      "appReviewWarnings": "Oturum'daki uyarıları inceleyin, sonra Kaydı onayla ve yolu kaydet'i seçin. Henüz hiçbir şey kaydedilmedi.",
+      "appReviewWarnings": "Oturum'daki uyarıları inceleyin, sonra Kaydetmeyi onayla'yı seçin. Henüz hiçbir şey kaydedilmedi.",
       "appGraphElsewhere": "Grafik başka bir yerde değişti.",
       "appGraphApplyFail": "Grafik değişiklikleri uygulanamadı.",
       "appGraphCommitFail": "Onaylanan değişiklikler kaydedilemedi.",
@@ -3127,7 +3127,7 @@
       "mixerInputAria": "{{input}} için {{mixer}} giriş ses düzeyi",
       "recStateIdle": "Boşta",
       "recStateArmed": "Kayda hazır",
-      "recStateRecording": "Kaydediliyor",
+      "recStateRecording": "Kayıt yapılıyor",
       "recStatePaused": "Duraklatıldı",
       "recStateStopping": "Durduruluyor",
       "recStateCompleted": "Tamamlandı",

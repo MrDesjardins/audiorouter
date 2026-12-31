@@ -76,8 +76,8 @@ describe("setupCheckSummary", () => {
   });
   // truncated counts findings left out, so it belongs with the findings, not after the session count.
   it.each([
-    ["pl", "Znaleziono — 1 problem, 1 wskazówka", "(jeszcze 4 niepokazanych)", "sesje"],
-    ["ru", "Найдено — 1 проблема, 1 совет", "(ещё 4 не показано)", "сессий"],
+    ["pl", "1 problem, 1 wskazówka", "(niepokazane: 4)", "sesje"],
+    ["ru", "1 проблема, 1 совет", "(не показано: 4)", "сессий"],
   ])("sums up in %s with any session count", async (language, found, more, sessions) => {
     await applyLanguage(language);
     try {

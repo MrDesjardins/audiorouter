@@ -162,7 +162,8 @@ and the catalog messages. `generate-social.mjs` adds `hreflang` alternates,
 `og:locale` and sitemap alternates for the language versions that exist.
 `node site/check-i18n.mjs` compares every translated page with its English
 original (ids, `lang`, links, `data-notice` markers such as the unsigned-preview
-notice, leftover English); `--strict` also fails on pages with no translation.
+notice, leftover English, and English-style thousands separators such as
+"1,500" in French, Polish, Russian and Turkish); `--strict` also fails on pages with no translation.
 Add `data-notice="..."` to an English element when its translation must not be
 dropped.
 

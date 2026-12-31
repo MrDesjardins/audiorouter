@@ -1378,7 +1378,7 @@
           "label": "Tonalite",
           "meaning": "Düzeltme gamının tonalitesi.",
           "increase": "Eşlik ettiğiniz şarkının tonalitesini seçin.",
-          "decrease": "Kromatik tonaliteyi yok sayar.",
+          "decrease": "“Kromatik”, tonaliteyi yok sayar.",
           "example": "Do majör birçok basit melodiye uyar.",
           "caution": "Monoton’da tonalite, tutulan tek notadır."
         },

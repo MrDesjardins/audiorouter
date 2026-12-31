@@ -175,8 +175,8 @@ test("every tool has English text for each translatable field and the total is c
   assert(Object.values(counts).reduce((a, b) => a + b, 0) > 2000);
 });
 
-// guide-i18n.js: every literal passed to t()/tr() has a French and a Chinese entry.
-test("script strings wrapped in t() are translated in both languages", () => {
+// guide-i18n.js: every literal passed to t()/tr() has an entry in every language.
+test("script strings wrapped in t() are translated in every language", () => {
   const source = readFileSync(resolve(site, "assets/guide-i18n.js"), "utf8");
   const window = {};
   vm.runInNewContext(source, { window, document: { documentElement: { lang: "en" } } });

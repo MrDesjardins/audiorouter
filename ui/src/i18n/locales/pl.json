@@ -372,7 +372,7 @@
       "clips": "przesterowanie",
       "voice": "typowy głos −18 dBFS",
       "graph": "Typowy głos na poziomie {{input}} dBFS daje na wyjściu {{output}} dBFS",
-      "graphSilent": "Typowy głos na poziomie {{input}} dBFS jest na wyjściu wyciszony"
+      "graphSilent": "Typowy głos na poziomie {{input}} dBFS jest na wyjściu niesłyszalny"
     },
     "parameterUi": {
       "help": {
@@ -1246,7 +1246,7 @@
         "manualBinding": "Ręczne przypisanie urządzeń",
         "manualHelp": "Zwykle nie jest to potrzebne. Wybierz każde urządzenie we Właściwościach narzędzia Urządzenie wejściowe lub Urządzenie wyjściowe i kliknij Odtwórz. Użyj tych elementów sterujących, aby sprawdzić format urządzenia, ponownie otworzyć urządzenie po zresetowaniu przez Windows, wykonać celowy test pętli zwrotnej VB-Cable lub dodać źródło pętli zwrotnej.",
         "crashRecovery": "Odzyskiwanie po awarii",
-        "recent": "{{count}} ostatnich",
+        "recent": "ostatnie: {{count}}",
         "safeMode": "Tryb awaryjny jest aktywny.",
         "normalMode": "Normalny tryb uruchamiania.",
         "recoveryOwned": "Stan odzyskiwania należy do backendu.",
@@ -1828,8 +1828,8 @@
       "setupSessions1": "sesje: {{count}}",
       "setupSessionsMany": "sesje: {{count}}",
       "setupNoneFound": "Nie znaleziono problemów — sprawdzone {{sessions}}.",
-      "setupMore": " (jeszcze {{count}} niepokazanych)",
-      "setupFound": "Znaleziono — {{parts}}{{more}}; {{sessions}}.",
+      "setupMore": " (niepokazane: {{count}})",
+      "setupFound": "{{parts}}{{more}}; {{sessions}}.",
       "setupNotConnected": "Brak połączenia; sprawdzenie uruchomi się, gdy usługa będzie dostępna.",
       "setupLastFailed": "Ostatnie sprawdzenie nie powiodło się: {{failure}}",
       "setupCheckingAgain": "Sprawdzanie ponownie…",
@@ -3244,7 +3244,7 @@
       "noiseBlocking": "Blokowanie wyuczonego szumu",
       "noiseLearnHint": "Naucz się szumu we Właściwościach",
       "tsLive": "Odtwarza na żywo, gdy trasa działa",
-      "tsPaused": "Wstrzymane · {{seconds}} s za tyłu",
+      "tsPaused": "Wstrzymane · {{seconds}} s opóźnienia",
       "tsBehind": "{{seconds}} s za trybem na żywo",
       "tsTransport": "Transport: {{name}}",
       "jumpBack": "Przeskocz 10 sekund w tył",
@@ -4043,10 +4043,10 @@
       "previewStopped": "Dźwięk się zatrzymał, ponieważ urządzenie zmieniło się podczas podglądu niezapisanej zmiany. AudioRouter nie uruchamia ponownie podglądu i nie odtworzy w jego miejsce starszej zapisanej trasy. Kliknij Odtwórz, aby ponownie uruchomić trasę.",
       "deviceChanged": "Urządzenie audio używane przez tę trasę zostało rozłączone lub zmienione, więc dźwięk się zatrzymał. Podłącz ponownie to samo urządzenie. Jeśli dźwięk nie wróci, kliknij Zatrzymaj, a potem Odtwórz.",
       "deviceChangedNamed": "Dźwięk się zatrzymał, ponieważ {{devices}} został rozłączony lub zmieniony. Podłącz ponownie to samo urządzenie. Jeśli dźwięk nie wróci, kliknij Zatrzymaj, a potem Odtwórz.",
-      "bridgeTimedOut": "Połączenie kabla wirtualnego dla {{bus}} przekroczyło limit czasu, więc ten dźwięk jest wyciszony. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
-      "bridgeTimedOutUnnamed": "Połączenie kabla wirtualnego dla objętej magistrali przekroczyło limit czasu, więc ten dźwięk jest wyciszony. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
-      "bridgeFailed": "Połączenie kabla wirtualnego dla {{bus}} nie powiodło się, więc ten dźwięk jest wyciszony. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
-      "bridgeFailedUnnamed": "Połączenie kabla wirtualnego dla objętej magistrali nie powiodło się, więc ten dźwięk jest wyciszony. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
+      "bridgeTimedOut": "Połączenie kabla wirtualnego dla {{bus}} przekroczyło limit czasu, więc tego dźwięku nie słychać. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
+      "bridgeTimedOutUnnamed": "Połączenie kabla wirtualnego dla objętej magistrali przekroczyło limit czasu, więc tego dźwięku nie słychać. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
+      "bridgeFailed": "Połączenie kabla wirtualnego dla {{bus}} nie powiodło się, więc tego dźwięku nie słychać. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
+      "bridgeFailedUnnamed": "Połączenie kabla wirtualnego dla objętej magistrali nie powiodło się, więc tego dźwięku nie słychać. Kliknij Zatrzymaj i Odtwórz, aby je zrestartować.",
       "comparisonRestoreFailed": "Nie udało się przywrócić porównania, więc część przetwarzania może być nadal pominięta. Kliknij Zatrzymaj i Odtwórz, aby ponownie wczytać trasę."
     },
     "appShell": {
