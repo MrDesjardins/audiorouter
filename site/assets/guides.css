@@ -39,8 +39,9 @@
   line-height: 1.06;
   margin: 15px 0 24px;
 }
-/* Long Russian words in a tool name must fit a 360 px screen. */
+/* Long Polish and Russian words in a tool name must fit a 360 px screen. */
 @media (max-width: 620px) {
+  html:lang(pl) .guide-hero h1,
   html:lang(ru) .guide-hero h1 {
     font-size: 34px;
   }

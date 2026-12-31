@@ -26,6 +26,7 @@ const locales = [
   { dir: "zh-hans/", hreflang: "zh-Hans", og: "zh_CN" },
   { dir: "pl/", hreflang: "pl", og: "pl_PL" },
   { dir: "ru/", hreflang: "ru", og: "ru_RU" },
+  { dir: "tr/", hreflang: "tr", og: "tr_TR" },
 ];
 const localeOf = (path) => locales.find((l) => l.dir && path.startsWith(l.dir)) ?? locales[0];
 const baseOf = (path) => path.slice(localeOf(path).dir.length);

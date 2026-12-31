@@ -323,7 +323,9 @@
   const search = document.getElementById("guide-search");
   if (search)
     search.addEventListener("input", () => {
-      const words = search.value.toLowerCase().trim().split(/\s+/);
+      // Fold every I form to "i", as the card text is (Turkish İ and ı).
+      const fold = (s) => s.toLowerCase().replace(/i\u0307/g, "i").replace(/ı/g, "i");
+      const words = fold(search.value).trim().split(/\s+/);
       let count = 0;
       document.querySelectorAll("[data-guide-search]").forEach((card) => {
         card.hidden = !words.every((word) =>

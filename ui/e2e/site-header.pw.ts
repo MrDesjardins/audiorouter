@@ -13,6 +13,7 @@ const locales = [
   { prefix: "zh-hans/", name: "zh-Hans" },
   { prefix: "pl/", name: "pl" },
   { prefix: "ru/", name: "ru" },
+  { prefix: "tr/", name: "tr" },
 ];
 
 type HeaderMetrics = {

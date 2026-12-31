@@ -10,7 +10,7 @@ import { test, expect } from "./real-backend";
 // is the one test allowed to write into the repository.
 const out = path.resolve(process.env.AUDIOROUTER_SITE_SHOTS_DIR ?? "../site/assets/screens");
 
-type Language = "en" | "fr" | "zh-Hans";
+type Language = "en" | "fr" | "zh-Hans" | "pl" | "ru" | "tr";
 
 // Node names are the user's own words, so each language names its own route.
 const names: Record<Language, Record<string, string>> = {
@@ -46,6 +46,39 @@ const names: Record<Language, Record<string, string>> = {
     discord: "Discord",
     obs: "OBS",
     headphones: "耳机",
+  },
+  pl: {
+    session: "Głos streamera",
+    mic: "Mikrofon",
+    gate: "Bramka szumów",
+    denoise: "Redukcja szumu",
+    eq: "Korektor głosu",
+    comp: "Kompresor",
+    discord: "Discord",
+    obs: "OBS",
+    headphones: "Słuchawki",
+  },
+  ru: {
+    session: "Голос стримера",
+    mic: "Микрофон",
+    gate: "Шумовой гейт",
+    denoise: "Шумоподавление",
+    eq: "Эквалайзер голоса",
+    comp: "Компрессор",
+    discord: "Discord",
+    obs: "OBS",
+    headphones: "Наушники",
+  },
+  tr: {
+    session: "Yayıncı sesi",
+    mic: "Mikrofon",
+    gate: "Gürültü kapısı",
+    denoise: "Gürültü Azaltma",
+    eq: "Ses EQ’su",
+    comp: "Kompresör",
+    discord: "Discord",
+    obs: "OBS",
+    headphones: "Kulaklık",
   },
 };
 
@@ -84,6 +117,9 @@ const shots: { file: string; language: Language; theme: string }[] = [
   { file: "app-en-dark", language: "en", theme: "dark" },
   { file: "app-fr-dark", language: "fr", theme: "dark" },
   { file: "app-zh-hans-dark", language: "zh-Hans", theme: "dark" },
+  { file: "app-pl-dark", language: "pl", theme: "dark" },
+  { file: "app-ru-dark", language: "ru", theme: "dark" },
+  { file: "app-tr-dark", language: "tr", theme: "dark" },
   { file: "app-en-light", language: "en", theme: "light" },
   { file: "app-en-high-contrast", language: "en", theme: "high-contrast" },
   { file: "app-en-neon-cyber-punk", language: "en", theme: "neon-cyber-punk" },
@@ -116,17 +152,22 @@ function layoutFor(language: Language) {
   return { id: session.id, positions, sides };
 }
 
+// The Russian tab labels do not fit the default 400 px side panel (the Settings
+// gear is cut off), so that shot uses a slightly wider panel.
+const panelWidth: Partial<Record<Language, number>> = { ru: 430 };
+
 async function setPreferences(page: Page, language: Language, theme: string) {
   const layout = layoutFor(language);
   await page.evaluate(
-    ([lang, themeId, saved]) => {
+    ([lang, themeId, saved, width]) => {
+      localStorage.setItem("audiorouter.ui.sidebar-width", String(width));
       localStorage.setItem("audiorouter.ui.language", lang);
       localStorage.setItem("audiorouter.ui.theme", themeId);
       const key = `audiorouter.ui.layout.${(saved as { id: string }).id}`;
       localStorage.setItem(key, JSON.stringify((saved as { positions: unknown }).positions));
       localStorage.setItem(`${key}.edges`, JSON.stringify((saved as { sides: unknown }).sides));
     },
-    [language, theme, layout] as const,
+    [language, theme, layout, panelWidth[language] ?? 400] as const,
   );
 }
 
@@ -134,7 +175,7 @@ test.skip(!process.env.AUDIOROUTER_SITE_SHOTS, "Website screenshots are generate
 test.setTimeout(240_000);
 test("website screenshots", async ({ page, backend }) => {
   mkdirSync(out, { recursive: true });
-  for (const language of ["en", "fr", "zh-Hans"] as const)
+  for (const language of ["en", "fr", "zh-Hans", "pl", "ru", "tr"] as const)
     await backend.call("sessions.create", {
       session: streamerScene(language),
       idempotencyKey: `site-${language}`,
@@ -181,6 +222,9 @@ test("website screenshots", async ({ page, backend }) => {
     await page.locator(".react-flow__controls-fitview").click();
     await page.waitForTimeout(700);
     await page.mouse.move(2, 2);
+    // The app sets this at startup (main.tsx), which the harness does not run.
+    // CSS upper-casing needs it: without it Turkish "i" loses its dot.
+    await page.evaluate((lang) => (document.documentElement.lang = lang), shot.language);
     await page.screenshot({ path: path.join(out, `${shot.file}.png`) });
   }
 });

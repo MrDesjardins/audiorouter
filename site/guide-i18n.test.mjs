@@ -121,7 +121,7 @@ test("catalog text follows the guide unless the English catalog differs from it"
 
 test("the page frame tables have the same keys in every language", () => {
   const keys = (table) => Object.keys(table).sort();
-  for (const lang of ["fr", "zh-Hans", "pl", "ru"]) {
+  for (const lang of ["fr", "zh-Hans", "pl", "ru", "tr"]) {
     assert.deepEqual(keys(strings[lang]), keys(strings.en), lang);
     assert.deepEqual(keys(strings[lang].shapes), keys(strings.en.shapes), lang + " shapes");
   }
@@ -160,6 +160,14 @@ test("Russian count strings use the Russian plural categories", () => {
   assert.equal(strings.ru.exampleN(3), "Пример 3");
 });
 
+// Turkish does not change the noun after a number.
+test("Turkish count strings keep the noun singular", () => {
+  assert.equal(strings.tr.count(1), "1 görsel rehber");
+  assert.equal(strings.tr.count(3), "3 görsel rehber");
+  assert.equal(strings.tr.controlsCount(1), "1 kontrol");
+  assert.equal(strings.tr.exampleN(3), "Örnek 3");
+});
+
 test("every tool has English text for each translatable field and the total is counted", () => {
   const counts = countTranslatable(english);
   for (const file of ["processing", "routing", "tutorials", "recordings", "page-text"])
@@ -179,16 +187,16 @@ test("script strings wrapped in t() are translated in both languages", () => {
     for (const m of text.matchAll(/\b(?:tr|t)\(\s*("(?:[^"\\]|\\.)*")/g)) used.add(JSON.parse(m[1]));
   }
   assert(used.size > 60, "found " + used.size + " strings");
-  for (const lang of ["fr", "zh-Hans", "pl", "ru"]) {
+  for (const lang of ["fr", "zh-Hans", "pl", "ru", "tr"]) {
     const missing = [...used].filter((s) => !Object.hasOwn(tables[lang], s));
     assert.deepEqual(missing, [], lang + " lacks translations for wrapped strings");
     const stale = Object.keys(tables[lang]).filter((s) => !used.has(s));
     assert.deepEqual(stale, [], lang + " has entries nothing uses");
   }
-  for (const lang of ["zh-Hans", "pl", "ru"])
+  for (const lang of ["zh-Hans", "pl", "ru", "tr"])
     assert.deepEqual(Object.keys(tables.fr).sort(), Object.keys(tables[lang]).sort());
   // The placeholders must survive translation.
-  for (const lang of ["fr", "zh-Hans", "pl", "ru"])
+  for (const lang of ["fr", "zh-Hans", "pl", "ru", "tr"])
     for (const [key, value] of Object.entries(tables[lang]))
       assert.deepEqual(
         (value.match(/\{\w+\}/g) ?? []).sort(),
@@ -215,5 +223,24 @@ test("t() fills placeholders, falls back to English and applies French spacing",
   assert.equal(load("ru").t("Paused"), "Пауза");
   assert.equal(load("ru-RU").lang, "ru");
   assert.equal(load("ru").t("Copy link to {title}", { title: "Гейт" }), "Скопировать ссылку на раздел «Гейт»");
+  assert.equal(load("tr").t("Paused"), "Duraklatıldı");
+  assert.equal(load("tr-TR").lang, "tr");
+  assert.equal(load("tr").t("Copy link to {title}", { title: "Kazanç" }), "Bağlantıyı kopyala: Kazanç");
   assert.equal(load("fr").t("A string nobody translated"), "A string nobody translated");
+});
+
+test("site searches fold every Turkish I form to the same letter", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
+  for (const [name, pattern] of [
+    ["./assets/site.js", /const fold=(.+?);\r?\n/],
+    ["./assets/guides.js", /const fold = (.+?);\r?\n/],
+    ["./generate-guides.mjs", /const searchFold = (.+?);\r?\n/],
+  ]) {
+    const source = read(name).match(pattern);
+    assert(source, name + " defines a search fold");
+    const fold = new Function("return " + source[1])();
+    for (const typed of ["İ", "I", "ı", "i"]) assert.equal(fold(typed), "i", name + " " + typed);
+    assert.equal(fold("GİRİŞ Aygıtı"), fold("giriş aygiti"), name);
+  }
 });

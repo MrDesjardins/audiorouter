@@ -1,0 +1,291 @@
+{
+  "gain": {
+    "searchTitle": "Kazanç: ses düzeyini desibel cinsinden yükseltin veya kısın",
+    "demo": {
+      "gainDb": "Kazanç"
+    }
+  },
+  "volume": {
+    "searchTitle": "Windows’ta her ses kaynağı için ses düzeyi kontrolü",
+    "demo": {
+      "percent": "Ses düzeyi"
+    }
+  },
+  "bassTreble": {
+    "searchTitle": "Windows sesi için bas ve tiz kontrolü",
+    "demo": {
+      "bassDb": "Bas",
+      "bassFrequencyHz": "Bas frekansı",
+      "trebleDb": "Tiz",
+      "trebleFrequencyHz": "Tiz frekansı"
+    }
+  },
+  "graphicEq": {
+    "searchTitle": "Windows sesi için 10 bantlı grafik ekolayzer"
+  },
+  "parametricEq": {
+    "searchTitle": "Windows’ta mikrofonunuz için parametrik EQ",
+    "demo": {
+      "frequencyHz": "Seçili bant frekansı",
+      "gainDb": "Seçili bant kazancı",
+      "q": "Seçili bant Q değeri"
+    },
+    "bands": [
+      "Alçak",
+      "Gövde",
+      "Varlık",
+      "Hava"
+    ]
+  },
+  "compressor": {
+    "searchTitle": "Mikrofon ve yayın için ses kompresörü",
+    "demo": {
+      "thresholdDb": "Eşik",
+      "ratio": "Oran"
+    }
+  },
+  "gate": {
+    "searchTitle": "Mikrofonunuz için gürültü kapısı (Discord, OBS)",
+    "demo": {
+      "thresholdDb": "Eşik",
+      "rangeDb": "En fazla azaltma"
+    }
+  },
+  "limiter": {
+    "searchTitle": "Ses limiteri: kırpılmayı ve yüksek tepeleri durdurun",
+    "demo": {
+      "ceilingDb": "Tavan"
+    }
+  },
+  "delay": {
+    "searchTitle": "Ses gecikmesi: sesi video veya başka bir kaynakla eşitleyin",
+    "demo": {
+      "delayMs": "Gecikme"
+    }
+  },
+  "pitch": {
+    "searchTitle": "Windows’ta canlı ses için perde kaydırıcı",
+    "demo": {
+      "semitones": "Perde"
+    }
+  },
+  "dehum": {
+    "searchTitle": "Mikrofonunuzdan 50/60 Hz uğultuyu giderin",
+    "demo": {
+      "frequencyHz": "Şebeke frekansı",
+      "harmonics": "Harmonikler",
+      "amountPercent": "Çentik derinliği"
+    }
+  },
+  "declick": {
+    "searchTitle": "Canlı sesten tıkırtı ve çıtırtıları giderin",
+    "demo": {
+      "thresholdPercent": "Tık eşiği"
+    }
+  },
+  "denoise": {
+    "searchTitle": "Mikrofonunuzdan arka plan gürültüsünü kaldırın",
+    "demo": {
+      "reductionPercent": "Azaltma",
+      "floorPercent": "Kalan gürültü"
+    }
+  },
+  "speechDenoise": {
+    "searchTitle": "Sesli sohbet ve yayın için konuşma gürültü azaltma",
+    "demo": {
+      "strengthPercent": "Güç"
+    }
+  },
+  "spectralGate": {
+    "searchTitle": "Spektral gürültü kapısı: fan gürültüsünü ve cızırtıyı giderin",
+    "demo": {
+      "thresholdDb": "Gürültü üstü eşik",
+      "reductionDb": "Engellenen dilim azaltması"
+    }
+  },
+  "firFilter": {
+    "searchTitle": "Konvolüsyon: dürtü yanıtını (IR) canlı uygulayın",
+    "demo": {
+      "wetPercent": "Islak karışım",
+      "gainDb": "Çıkış kazancı"
+    }
+  },
+  "mute": {
+    "searchTitle": "Diğerlerine dokunmadan tek bir ses yolunu susturun",
+    "route": [
+      "Yol kolu",
+      "Sustur / geri getir",
+      "Aynı hedef"
+    ],
+    "selects": {
+      "muted": {
+        "caption": "Kol durumu",
+        "aria": "Çizim sessiz durumu",
+        "options": {
+          "false": "Sinyal geçiyor",
+          "true": "Sessiz"
+        }
+      }
+    }
+  },
+  "inputSwitch": {
+    "searchTitle": "İki ses girişi arasında anında geçiş yapın",
+    "selects": {
+      "selected": {
+        "caption": "Seçili giriş",
+        "aria": "Çizim seçili giriş",
+        "options": {
+          "a": "Giriş A",
+          "b": "Giriş B"
+        }
+      },
+      "fade": {
+        "caption": "Geçiş",
+        "aria": "Çizim geçiş yumuşatması",
+        "options": {
+          "normal": "Normal · 0.5 s",
+          "slow": "Yavaş · 2 s"
+        }
+      }
+    }
+  },
+  "outputSwitch": {
+    "searchTitle": "Tek bir ses sinyalini iki çıkış hedefi arasında değiştirin",
+    "selects": {
+      "selected": {
+        "caption": "Seçili hedef",
+        "aria": "Çizim seçili çıkış",
+        "options": {
+          "a": "A · Kulaklık",
+          "b": "B · OBS kablosu"
+        }
+      }
+    }
+  },
+  "duck": {
+    "searchTitle": "Ses kısma: müzik veya oyun sesini otomatik kısın",
+    "demo": {
+      "amountDb": "Hedef zayıflatma"
+    }
+  },
+  "timeShift": {
+    "searchTitle": "Canlı sesi duraklatıp yeniden oynatın (zaman kaydırma)"
+  },
+  "mixer": {
+    "searchTitle": "Windows’ta birkaç ses kaynağını tek çıkışta karıştırın",
+    "demo": {
+      "track1Percent": "Giriş A ses düzeyi",
+      "track2Percent": "Giriş B ses düzeyi"
+    }
+  },
+  "meter": {
+    "searchTitle": "Yolunuzun herhangi bir noktası için ses seviyesi ölçer"
+  },
+  "funVoiceChanger": {
+    "searchTitle": "Discord ve OBS için ücretsiz gerçek zamanlı ses değiştirici",
+    "demo": {
+      "pitchSemitones": "Perde",
+      "formantSemitones": "Formant",
+      "ringDepthPercent": "Robot vızıltısı"
+    }
+  },
+  "physicalInput": {
+    "searchTitle": "Mikrofonunuzu veya ses arabiriminizi kaynak olarak kullanın",
+    "selects": {
+      "channelMode": {
+        "caption": "Kanal modu",
+        "aria": "Çizim kanal modu",
+        "options": {
+          "mono": "Mono ortalama",
+          "stereo": "Stereo",
+          "left": "Yalnızca sol",
+          "right": "Yalnızca sağ"
+        }
+      }
+    }
+  },
+  "physicalOutput": {
+    "searchTitle": "Sesi kulaklığınıza veya hoparlörlerinize gönderin",
+    "route": [
+      "AudioRouter yolu",
+      "Çıkış aygıtı",
+      "Hoparlör / kablo"
+    ]
+  },
+  "applicationCapture": {
+    "searchTitle": "Sesi yalnızca tek bir uygulamadan yakalayın (oyun, tarayıcı)",
+    "route": [
+      "Seçilen uygulama",
+      "İşlem yakalama",
+      "AudioRouter yolu"
+    ]
+  },
+  "endpointLoopback": {
+    "searchTitle": "Windows çıkışında çalanı yakalayın (geri döngü)",
+    "route": [
+      "Windows çıkışı",
+      "Geri döngü yakalaması",
+      "AudioRouter yolu"
+    ]
+  },
+  "virtualRenderSource": {
+    "searchTitle": "Bir AudioRouter sanal kablosundan uygulama sesini alın",
+    "route": [
+      "Uygulama oynatması",
+      "Kablo A oynatma ucu",
+      "AudioRouter kaynağı"
+    ]
+  },
+  "virtualCaptureSink": {
+    "searchTitle": "Sesi bir AudioRouter sanal kablosuna gönderin",
+    "route": [
+      "AudioRouter yolu",
+      "Kablo A yakalama ucu",
+      "Alıcı uygulama"
+    ]
+  },
+  "testSignal": {
+    "searchTitle": "Ses yönlendirmenizi kontrol etmek için test tonu üreteci",
+    "demo": {
+      "frequencyHz": "Frekans",
+      "levelDb": "Düzey"
+    }
+  },
+  "audioFile": {
+    "searchTitle": "Ses yolunuzdan bir WAV veya MP3 dosyası çalın"
+  },
+  "soundboard": {
+    "searchTitle": "Ses paneli: düğmelerden veya Stream Deck’ten istendiğinde ses çalın"
+  },
+  "recorder": {
+    "searchTitle": "Herhangi bir ses yolunu WAV, FLAC veya MP3 olarak kaydedin"
+  },
+  "networkSend": {
+    "searchTitle": "Sesi ev ağınız üzerinden başka bir bilgisayara gönderin",
+    "route": [
+      "A bilgisayarı · Ağ Gönderimi",
+      "UDP / IP ağı",
+      "B bilgisayarı · AudioRouter"
+    ]
+  },
+  "networkReceive": {
+    "searchTitle": "Başka bir bilgisayardan ses alın (iki bilgisayarlı yayın)",
+    "demo": {
+      "bufferMs": "Alım tamponu"
+    },
+    "route": [
+      "A bilgisayarı · AudioRouter",
+      "UDP / IP ağı",
+      "B bilgisayarı · Ağ Alımı"
+    ]
+  },
+  "plugin": {
+    "searchTitle": "Mikrofonunuzda VST eklentilerini çökmeye karşı güvenle kullanın"
+  },
+  "instrument": {
+    "searchTitle": "Ses yolunuzda bir VST enstrümanı veya synth çalın"
+  },
+  "group": {
+    "searchTitle": "Ses yönlendirme tuvalinizi gruplarla düzenleyin"
+  }
+}

@@ -2,7 +2,7 @@
 // exact text the generator has always written. Per-tool prose lives in
 // guide-content/ (and guide-content/<lang>/); only the page frame is here.
 // Control names (Properties, Enabled, Bypass, Save, Threshold...) follow
-// ui/src/i18n/locales/{fr,zh-Hans,pl,ru}.json so the guides name what the app shows.
+// ui/src/i18n/locales/{fr,zh-Hans,pl,ru,tr}.json so the guides name what the app shows.
 // French strings get no-break spaces before : ; ! ? and around « » when loaded.
 import { french } from "./guide-i18n.mjs";
 
@@ -712,6 +712,147 @@ const ru = {
   },
 };
 
+const tr = {
+  ...en,
+  skip: "Rehbere geç",
+  exploreAll: "Tüm görsel rehberleri inceleyin →",
+  footerTag: "AudioRouter · Yerel ses. Görünür sinyal akışı.",
+  manual: "Kılavuz",
+  source: "Kaynak kodu ve geri bildirim ↗",
+  back: "← Araç rehberleri",
+  eyebrow: (n, total) => `Ses, anlaşılır biçimde · ${pad(n)} / ${total}`,
+  tagVisual: "Görsel anlatım",
+  tagControls: (n) => `${n} yapılandırma kontrolü`,
+  tagAudio: "Sesle eşzamanlı anlatım",
+  tagAnimated: "Animasyonlu anlatım",
+  seeHow: "Nasıl çalıştığını görün ↓",
+  onThisPage: "Bu sayfada",
+  tocIdea: "Fikir",
+  tocSee: "Hareket halinde",
+  tocControls: "Tüm kontroller",
+  tocApp: "Uygulamada",
+  tocExamples: "Örnek kurulumlar",
+  tocMistakes: "Sık yapılan hatalar",
+  tabsLabel: "Rehber bölümleri",
+  tabOverview: "Genel bakış",
+  tabSettings: "Ayarlar",
+  tabVideos: "Videolar",
+  tabExamples: "Örnekler ve çözümler",
+  step1: "01 / Anlayın",
+  howItWorks: "Nasıl çalışır.",
+  routeLabel: "Örnek sinyal yolu",
+  useIt: "AudioRouter’da kullanın",
+  success: "Başarılı olunca ne görürsünüz",
+  fails: "Çalışmıyorsa",
+  noteGroup: "Gruplar tuvali düzenler ve sesi hiçbir zaman işlemez.",
+  noteGeneric:
+    "Özellikler’i açmak için düğümü seçin. Yeniden adlandırmak için adına tıklayın. Oynatma sırasında yalnızca parametre içeren desteklenen değişiklikler kısa bir duraklamadan sonra kaydedilir. Yapısal değişikliklerde tuval bir değişikliği işaretlediğinde Kaydet’i kullanın. Etkin ve Atlatma, canlı çalışan ayrı kontrollerdir; davranışları için uygulama içi yardıma bakın.",
+  step2: "02 / Keşfedin",
+  tryExample: "Örneği deneyin.",
+  bandPickerLabel: "Örnek parametrik EQ bant ayarları",
+  bandToEdit: "Düzenlenecek bant",
+  bandSelectAria: "Düzenlenecek bandı seçin",
+  filterShape: "Filtre biçimi",
+  filterShapeAria: "Seçili bandın filtre biçimi",
+  bandOption: (n, label, hz) => `Bant ${n} · ${label} · ${hz} Hz`,
+  illusControls: "Çizim kontrolleri",
+  illusAria: (label) => `Çizim: ${label}`,
+  noteRecorder:
+    "Örneği kaydet, yapay kaynağı bir kez yakalar; Kaydı durdur çekimi bitirir, Kaydı oynat ise Ses dosyası aşamasından yeniden çalar. Bu, çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteTimeline:
+    "Örnek, Durdur’a basana kadar tekrar eder ve kontrol değişiklikleri hemen duyulur. Eğriler o sesten çizilir ve çizgi duyduğunuz anı işaretler. Bu, çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteAudio:
+    "Örnek, Durdur’a basana kadar tekrar eder ve kontrol değişiklikleri hemen duyulur. Resim zamanı değil, aracın biçimini gösterir; zamanlamayı aşağıdaki Sesi takip edin bölümünden izleyin. Bu, çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteStill:
+    "Bu şema kavramsaldır ve hareket etmez. Çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  noteAnimated:
+    "Bu animasyonlu şema kavramsaldır. Çalışan AudioRouter oturumunuz için bir DSP ölçümü veya kontrol değildir.",
+  step3: "03 / Yapılandırın",
+  settingsH: "Ayarlar.",
+  bandsIntro:
+    "Her bantta bu kontroller vardır. 16 banda kadar ekleyin (1–16 olarak gösterilir), bir bant seçin, sonra biçimini, frekansını, Q değerini ve uygulanabiliyorsa kazancını ayarlayın.",
+  noNumericTitle: "Tahmin edilecek sayısal ayar yok",
+  noNumericMeter:
+    "Seviye Ölçer sinyali gözlemler. RMS, anlık tepe, tutulan tepe ve kırpılmayı Özellikler’de okuyun; düzeyi değiştirmez.",
+  noNumericOther:
+    "Bu düğüm, yukarıda anlatılan kaynak veya uç nokta seçimiyle yapılandırılır. Ayrı bir sayısal özellik düzenleyicisi yoktur.",
+  rangeChoices: "Aralık / seçenekler",
+  defaultLabel: "Varsayılan",
+  lower: "↓ Daha düşük / alternatif",
+  higher: "↑ Daha yüksek / alternatif",
+  tryThis: "Bunu deneyin",
+  keepInMind: "Aklınızda bulunsun",
+  watch: (label) => ` Uygulamada ${label} ayarını izleyin`,
+  onOff: "Açık / kapalı",
+  explicitAction: "Açık bir işlem",
+  dependsSel: "Seçiminize bağlıdır",
+  chooseExplicitly: "Açıkça seçin",
+  shapesEyebrow: "Doğru biçimi seçin",
+  shapesH: "Her filtrenin farklı bir görevi vardır.",
+  actionsEyebrow: "Kontrollerin ötesinde",
+  actionsH: "İşlemler ve oynatma",
+  actionDefault: "İşlem",
+  step4: "04 / Örnekler",
+  examplesH: "Örnek kurulumlar.",
+  exampleN: (n) => `Örnek ${n}`,
+  startingPoints:
+    "Bunlar başlangıç noktalarıdır. Rahat bir dinleme düzeyinde karşılaştırın ve kendi kaynağınıza göre ayarlayın.",
+  step5: "05 / Sorun giderme",
+  mistakesH: "Sık yapılan hatalar.",
+  moreGuides: "Diğer rehberler",
+  inAppH: "Uygulamada.",
+  clipsSound:
+    "Bunlar gerçek Özellikler panelinin ekran kayıtlarıdır. Bir klipte ses varsa bu, AudioRouter’ın kendi ses motorundan geçirilen hazır bir test sinyalidir; kimsenin mikrofonundan veya ses aygıtından yapılmış bir kayıt değildir.",
+  clipsSilent: "Bunlar gerçek Özellikler panelinin ekran kayıtlarıdır. Sesleri yoktur.",
+  pickClip: " Oynatıcıya yüklemek için listeden bir klip seçin.",
+  videoLanguage: "Kayıtlarda uygulama İngilizce gösterilir.",
+  recordingsLabel: "Ekran kayıtları",
+  sound: "Sesli",
+  silent: "Sessiz",
+  indexTitle: "Canlı örnekli ses aracı rehberleri",
+  indexDesc:
+    "Her AudioRouter aracını animasyonlu sinyal şemaları, yapılandırma açıklamaları ve çalışılmış örneklerle anlayın.",
+  indexEyebrow: "AudioRouter araç rehberleri",
+  indexLead:
+    "Her araç için odaklı bir rehber. Sinyalin hareketini görün, her ayarın ne anlama geldiğini öğrenin ve deneyebileceğiniz bir örneği izleyin.",
+  searchLabel: "Araç veya özellik bulun",
+  searchPlaceholder: "Eşik, gürültü, gecikme, kablo deneyin…",
+  count: (n) => `${n} görsel rehber`,
+  gridLabel: "Görsel araç rehberleri",
+  noResults: "Eşleşen rehber yok. Bir araç adı veya eşik gibi bir özellik deneyin.",
+  controlsCount: (n) => `${n} kontrol`,
+  cardAudio: "eşzamanlı ses ve animasyon",
+  cardAnim: "animasyon ve örnekler",
+  explore: "Bu aracı inceleyin ↗",
+  moreInEnglish: "Diğer rehberler şimdilik yalnızca İngilizce.",
+  moreInEnglishLink: "Tüm İngilizce rehberler",
+  titleSuffix: " — AudioRouter",
+  shapes: {
+    peaking: "Tepe / çan",
+    lowShelf: "Alçak raf",
+    highShelf: "Yüksek raf",
+    lowPass: "Alçak geçiren",
+    highPass: "Yüksek geçiren",
+    bandPass: "Bant geçiren",
+    allPass: "Tüm geçiren",
+    notch: "Çentik",
+  },
+  units: { semitones: "yarım ton" },
+  categories: {
+    Sources: "Kaynaklar",
+    Destinations: "Hedefler",
+    Routing: "Yönlendirme",
+    Level: "Düzey",
+    Tone: "Ton",
+    Dynamics: "Dinamik",
+    "Time & pitch": "Zaman ve perde",
+    Cleanup: "Temizleme",
+    Plugins: "Eklentiler",
+    "Virtual cables": "Sanal kablolar",
+    Organization: "Düzenleme",
+  },
+};
+
 const frenchTable = (table) =>
   Object.fromEntries(
     Object.entries(table).map(([key, value]) => [
@@ -724,4 +865,4 @@ const frenchTable = (table) =>
     ]),
   );
 
-export const strings = { en, fr: frenchTable(fr), "zh-Hans": zh, pl, ru };
+export const strings = { en, fr: frenchTable(fr), "zh-Hans": zh, pl, ru, tr };

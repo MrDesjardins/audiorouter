@@ -31,6 +31,8 @@ const esc = (value) =>
         c
       ],
   );
+// Turkish İ and ı would not match a typed i; guides.js folds the query the same way.
+const searchFold = (s) => s.toLowerCase().replace(/i\u0307/g, "i").replace(/ı/g, "i");
 const slug = (kind) => kind.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 const argument = (name) => {
   const hit = process.argv.findIndex((a) => a === name || a.startsWith(name + "="));
@@ -695,13 +697,15 @@ function renderLanguage({ lang, dir, S, list }) {
         '<a class="guide-index-card" href="' +
         slug(t.kind) +
         '.html" data-guide-search="' +
-        esc(
-          t.title +
-            " " +
-            t.purpose +
-            " " +
-            t.properties.map((p) => p.label).join(" "),
-        ).toLowerCase() +
+        searchFold(
+          esc(
+            t.title +
+              " " +
+              t.purpose +
+              " " +
+              t.properties.map((p) => p.label).join(" "),
+          ),
+        ) +
         '"><span class="guide-card-symbol" aria-hidden="true">∿</span><h2>' +
         esc(t.title) +
         "</h2><p>" +

@@ -46,8 +46,8 @@ the production renderer. Site deployment remains the normal human merge step.
 
 ## App screenshots
 
-`assets/screens/` holds eight WebP screenshots of the real main window (1600 x 1000):
-`app-{en,fr,zh-hans}-dark` and English in `light`, `high-contrast`, `neon-cyber-punk`,
+`assets/screens/` holds eleven WebP screenshots of the real main window (1600 x 1000):
+`app-{en,fr,zh-hans,pl,ru,tr}-dark` and English in `light`, `high-contrast`, `neon-cyber-punk`,
 `hacker` and `golden-olive`. The homepage shows them in two galleries (`#theme-shots`
 in `#themes`, `#language-shots` in `#languages`). In the markup each choice is a plain
 link with `data-shot-alt`; `site.js` turns the links into toggle buttons and swaps one
@@ -66,7 +66,7 @@ the generator uses the Playwright harness and its own `e2e_backend` process, no 
 3. Convert every PNG and keep only the WebP files in the repository:
    `ffmpeg -i app-en-dark.png -c:v libwebp -quality 82 site/assets/screens/app-en-dark.webp`
    (each should stay under about 250 KB).
-4. Look at every image: no clipped pills, no English left in the French and Chinese
+4. Look at every image: no clipped pills, no English left in the translated
    shots, no error toasts. The scene is built in `ui/e2e/site-screenshots.pw.ts`
    (route names are given per language there; builders are shared with the README
    screenshots in `ui/e2e/shot-scenes.ts`).
@@ -152,8 +152,9 @@ generator copies both into the preview tags.
 ## Languages
 
 Pages exist in English (site root), French (`fr/`), Simplified Chinese
-(`zh-hans/`), Polish (`pl/`) and Russian (`ru/`). Folder names are lowercase because GitHub Pages
-is case-sensitive; `<html lang>` is `en`, `fr`, `zh-Hans`, `pl` or `ru`. A translated page keeps the English
+(`zh-hans/`), Polish (`pl/`), Russian (`ru/`) and Turkish (`tr/`). Folder names
+are lowercase because GitHub Pages is case-sensitive; `<html lang>` is `en`,
+`fr`, `zh-Hans`, `pl`, `ru` or `tr`. A translated page keeps the English
 file name, the same element ids and the same asset references (`../assets/...`).
 `assets/site.js` reads `<html lang>` to build the header, footer, language
 switcher (same page in the other languages), download and release status text,
@@ -168,6 +169,11 @@ dropped.
 The switcher fills two rows, so six languages take the width of three. The
 language claims on the homepage (`#languages`) list the languages of the app,
 which can be more than the website has.
+
+Turkish has a dotted and a dotless I. Site search folds `İ`, `I`, `ı` and `i` to
+one letter (`assets/site.js`, `assets/guides.js`, `generate-guides.mjs`), and
+`site.css` switches off CSS upper-casing under `:lang(tr)`, which would otherwise
+turn the `i` of a product name into `İ`.
 
 ### Adding a website language
 

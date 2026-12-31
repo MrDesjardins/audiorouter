@@ -12,7 +12,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Périphérique d’entrée",
@@ -33,6 +34,11 @@
         "name": "Устройство ввода",
         "category": "Источники",
         "description": "Подключает выбранный микрофон или другую конечную точку захвата Windows."
+      },
+      "tr": {
+        "name": "Giriş aygıtı",
+        "category": "Kaynaklar",
+        "description": "Seçilen mikrofonu veya başka bir Windows yakalama uç noktasını ekler."
       }
     },
     {
@@ -46,7 +52,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Capture d’application",
@@ -67,6 +74,11 @@
         "name": "Захват приложения",
         "category": "Источники",
         "description": "Захватывает звук дерева процессов выбранного запущенного приложения."
+      },
+      "tr": {
+        "name": "Uygulama Yakalama",
+        "category": "Kaynaklar",
+        "description": "Seçilen çalışan bir uygulama işlem ağacının sesini yakalar."
       }
     },
     {
@@ -80,7 +92,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Bouclage de sortie",
@@ -101,6 +114,11 @@
         "name": "Обратная петля конечной точки",
         "category": "Источники",
         "description": "Захватывает звук, который воспроизводит выбранная конечная точка вывода."
+      },
+      "tr": {
+        "name": "Uç nokta geri döngüsü",
+        "category": "Kaynaklar",
+        "description": "Seçilen bir çıkış uç noktasının çaldığı sesi yakalar."
       }
     },
     {
@@ -114,7 +132,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Signal de test",
@@ -135,6 +154,11 @@
         "name": "Тестовый сигнал",
         "category": "Источники",
         "description": "Генерирует управляемый тон, чтобы проверить маршрут и его уровни."
+      },
+      "tr": {
+        "name": "Test Sinyali",
+        "category": "Kaynaklar",
+        "description": "Bir yolu ve düzeylerini kontrol etmek için denetimli bir ton üretir."
       }
     },
     {
@@ -148,7 +172,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Fichier audio",
@@ -169,6 +194,11 @@
         "name": "Аудиофайл",
         "category": "Источники",
         "description": "Воспроизводит в сессии загруженный звук WAV или MP3, при желании с повтором."
+      },
+      "tr": {
+        "name": "Ses dosyası",
+        "category": "Kaynaklar",
+        "description": "İçe aktarılan WAV veya MP3 sesini, isteğe bağlı döngüyle bir oturumda çalar."
       }
     },
     {
@@ -182,7 +212,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Boîte à sons",
@@ -203,6 +234,11 @@
         "name": "Звуковая панель",
         "category": "Источники",
         "description": "Проигрывает короткие звуки WAV или MP3 по запросу: с кнопок, сочетаний клавиш, Stream Deck или API."
+      },
+      "tr": {
+        "name": "Ses paneli",
+        "category": "Kaynaklar",
+        "description": "Kısa WAV veya MP3 sesleri düğmelerden, kısayollardan, Stream Deck’ten veya API’den istendiğinde çalar."
       }
     },
     {
@@ -216,7 +252,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Réception réseau",
@@ -237,6 +274,11 @@
         "name": "Сетевой приём",
         "category": "Источники",
         "description": "Принимает аудиопоток AudioRouter с другого компьютера в вашей сети."
+      },
+      "tr": {
+        "name": "Ağ Alımı",
+        "category": "Kaynaklar",
+        "description": "Ağınızdaki başka bir bilgisayardan AudioRouter ses akışı alır."
       }
     },
     {
@@ -250,7 +292,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Périphérique de sortie",
@@ -271,6 +314,11 @@
         "name": "Устройство вывода",
         "category": "Назначения",
         "description": "Выводит маршрут на выбранный аудиовыход Windows."
+      },
+      "tr": {
+        "name": "Çıkış aygıtı",
+        "category": "Hedefler",
+        "description": "Bir yolu seçilen bir Windows ses çıkışına gönderir."
       }
     },
     {
@@ -284,7 +332,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Enregistreur",
@@ -305,6 +354,11 @@
         "name": "Рекордер",
         "category": "Назначения",
         "description": "Записывает одну ветвь маршрута в WAV, FLAC или MP3."
+      },
+      "tr": {
+        "name": "Kaydedici",
+        "category": "Hedefler",
+        "description": "Tek bir yol kolunu WAV, FLAC veya MP3 olarak kaydeder."
       }
     },
     {
@@ -318,7 +372,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Envoi réseau",
@@ -339,6 +394,11 @@
         "name": "Сетевая передача",
         "category": "Назначения",
         "description": "Передаёт звук ветви на другой компьютер с AudioRouter по UDP."
+      },
+      "tr": {
+        "name": "Ağ Gönderimi",
+        "category": "Hedefler",
+        "description": "Bir koldaki sesi UDP üzerinden başka bir AudioRouter bilgisayarına gönderir."
       }
     },
     {
@@ -352,7 +412,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Mélangeur",
@@ -373,6 +434,11 @@
         "name": "Микшер",
         "category": "Маршрутизация",
         "description": "Объединяет подключённые источники и задаёт уровень каждого входа."
+      },
+      "tr": {
+        "name": "Mikser",
+        "category": "Yönlendirme",
+        "description": "Açıkça bağlanmış önceki kaynakları birleştirir ve her girişin düzeyini ayarlar."
       }
     },
     {
@@ -386,7 +452,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Sélecteur d’entrée",
@@ -407,6 +474,11 @@
         "name": "Переключатель входа",
         "category": "Маршрутизация",
         "description": "Выбирает вход A или B с плавным переходом."
+      },
+      "tr": {
+        "name": "Giriş Anahtarı",
+        "category": "Yönlendirme",
+        "description": "Çapraz geçişle A veya B girişini seçer."
       }
     },
     {
@@ -420,7 +492,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Sélecteur de sortie",
@@ -441,6 +514,11 @@
         "name": "Переключатель выхода",
         "category": "Маршрутизация",
         "description": "Отправляет один вход на выход A или B, например в наушники или на виртуальный вход OBS."
+      },
+      "tr": {
+        "name": "Çıkış Anahtarı",
+        "category": "Yönlendirme",
+        "description": "Tek bir girişi kulaklık veya OBS sanal girişi gibi A ya da B çıkışına gönderir."
       }
     },
     {
@@ -454,7 +532,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Gain",
@@ -475,6 +554,11 @@
         "name": "Усиление",
         "category": "Уровень",
         "description": "Задаёт точное усиление в децибелах."
+      },
+      "tr": {
+        "name": "Kazanç",
+        "category": "Düzey",
+        "description": "Kazancı desibel cinsinden hassas biçimde ayarlar."
       }
     },
     {
@@ -488,7 +572,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Volume",
@@ -509,6 +594,11 @@
         "name": "Громкость",
         "category": "Уровень",
         "description": "Задаёт простой уровень от 0 до 200 процентов."
+      },
+      "tr": {
+        "name": "Ses düzeyi",
+        "category": "Düzey",
+        "description": "Yüzde 0 ile 200 arasında basit bir düzey ayarlar."
       }
     },
     {
@@ -522,7 +612,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Coupure du son",
@@ -543,6 +634,11 @@
         "name": "Заглушение",
         "category": "Уровень",
         "description": "Заглушает или возвращает ветвь, сохраняя её маршрут."
+      },
+      "tr": {
+        "name": "Sessize Al",
+        "category": "Düzey",
+        "description": "Yolunu koruyarak bir kolu susturur veya geri getirir."
       }
     },
     {
@@ -556,7 +652,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Vumètre",
@@ -577,6 +674,11 @@
         "name": "Индикатор уровня",
         "category": "Уровень",
         "description": "Показывает пики, RMS, клиппинг и телеметрию ослабления."
+      },
+      "tr": {
+        "name": "Seviye Ölçer",
+        "category": "Düzey",
+        "description": "Tepe, RMS, kırpılma ve azaltma telemetrisini inceler."
       }
     },
     {
@@ -590,7 +692,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Égaliseur paramétrique",
@@ -611,6 +714,11 @@
         "name": "Параметрический эквалайзер",
         "category": "Тембр",
         "description": "Формируйте звук до шестнадцати включаемыми полосами с фильтрами: полочными, пропускающими и режекторным."
+      },
+      "tr": {
+        "name": "Parametrik EQ",
+        "category": "Ton",
+        "description": "Raf, geçiren ve çentik filtreleriyle en fazla on altı etkin bandı biçimlendirir."
       }
     },
     {
@@ -624,7 +732,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Égaliseur graphique",
@@ -645,6 +754,11 @@
         "name": "Графический эквалайзер",
         "category": "Тембр",
         "description": "Настраивает десять привычных полос графического эквалайзера."
+      },
+      "tr": {
+        "name": "Grafik EQ",
+        "category": "Ton",
+        "description": "Tanıdık on grafik ekolayzer bandını ayarlar."
       }
     },
     {
@@ -658,7 +772,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Graves et aigus",
@@ -679,6 +794,11 @@
         "name": "Низкие и высокие частоты",
         "category": "Тембр",
         "description": "Настраивает низкочастотную и высокочастотную полки простыми регуляторами."
+      },
+      "tr": {
+        "name": "Bas ve Tiz",
+        "category": "Ton",
+        "description": "Alçak ve yüksek raf filtrelerini sade kontrollerle ayarlar."
       }
     },
     {
@@ -692,7 +812,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Filtre FIR",
@@ -713,6 +834,11 @@
         "name": "FIR-фильтр",
         "category": "Тембр",
         "description": "Применяет загруженную импульсную характеристику с помощью свёртки."
+      },
+      "tr": {
+        "name": "FIR Filtresi",
+        "category": "Ton",
+        "description": "Sağlanan bir dürtü yanıtını konvolüsyonla uygular."
       }
     },
     {
@@ -726,7 +852,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Compresseur",
@@ -747,6 +874,11 @@
         "name": "Компрессор",
         "category": "Динамика",
         "description": "Укрощает пики и выравнивает уровень с помощью порога, соотношения, времени реакции и компенсации усиления."
+      },
+      "tr": {
+        "name": "Kompresör",
+        "category": "Dinamik",
+        "description": "Eşik, oran, zamanlama ve telafi kazancıyla tepeleri denetler ve düzeyi dengeler."
       }
     },
     {
@@ -760,7 +892,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Porte de bruit / expandeur",
@@ -781,6 +914,11 @@
         "name": "Гейт / экспандер",
         "category": "Динамика",
         "description": "Приглушает звук ниже порога, не нарушая намеренного хода сигнала."
+      },
+      "tr": {
+        "name": "Kapı / Genişletici",
+        "category": "Dinamik",
+        "description": "Bilinçli sinyal akışını koruyarak eşiğin altındaki sesi kısar."
       }
     },
     {
@@ -794,7 +932,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Limiteur",
@@ -815,6 +954,11 @@
         "name": "Лимитер",
         "category": "Динамика",
         "description": "Задаёт потолок по пикам сэмплов с упреждением."
+      },
+      "tr": {
+        "name": "Limiter",
+        "category": "Dinamik",
+        "description": "Önceden bakmalı bir örnek tepesi tavanı belirler."
       }
     },
     {
@@ -828,7 +972,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Atténuation automatique",
@@ -849,6 +994,11 @@
         "name": "Приглушение",
         "category": "Динамика",
         "description": "Приглушает целевой источник в ответ на уровень другого узла или поддерживаемую фазу игры."
+      },
+      "tr": {
+        "name": "Otomatik Kısma",
+        "category": "Dinamik",
+        "description": "Başka bir düğümün düzeyine veya desteklenen oyun aşamasına göre hedef kaynağı kısar."
       }
     },
     {
@@ -862,7 +1012,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Retard",
@@ -883,6 +1034,11 @@
         "name": "Задержка",
         "category": "Время и высота тона",
         "description": "Добавляет управляемую задержку от 0 до 1000 ms."
+      },
+      "tr": {
+        "name": "Gecikme",
+        "category": "Zaman ve perde",
+        "description": "0 ile 1,000 ms arasında denetimli bir gecikme ekler."
       }
     },
     {
@@ -896,7 +1052,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Décalage temporel",
@@ -917,6 +1074,11 @@
         "name": "Сдвиг по времени",
         "category": "Время и высота тона",
         "description": "Ставьте на паузу, перематывайте назад и вперёд и возвращайтесь в эфир с ограниченным буфером."
+      },
+      "tr": {
+        "name": "Zaman Kaydırma",
+        "category": "Zaman ve perde",
+        "description": "Sınırlı bir tamponla canlı sesi duraklatır, geri veya ileri atlar ve canlıya döner."
       }
     },
     {
@@ -930,7 +1092,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Transposition",
@@ -951,6 +1114,11 @@
         "name": "Высота тона",
         "category": "Время и высота тона",
         "description": "Сдвигает высоту тона на полутоны и центы в потоковом процессоре."
+      },
+      "tr": {
+        "name": "Perde",
+        "category": "Zaman ve perde",
+        "description": "Akış işlemcisinde perdeyi yarım ton ve sentlerle kaydırır."
       }
     },
     {
@@ -964,7 +1132,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Transformateur de voix",
@@ -985,6 +1154,11 @@
         "name": "Забавный преобразователь голоса",
         "category": "Время и высота тона",
         "description": "Превратите голос в персонажа настраиваемыми пресетами: коррекция высоты, низкий голос, робот, радио и другие."
+      },
+      "tr": {
+        "name": "Eğlenceli Ses Değiştirici",
+        "category": "Zaman ve perde",
+        "description": "Ayarlanabilir ön ayarlarla sesinizi bir karaktere dönüştürür: perde düzeltme, derin, robot, telsiz ve daha fazlası."
       }
     },
     {
@@ -998,7 +1172,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Suppresseur de ronflement",
@@ -1019,6 +1194,11 @@
         "name": "Подавление фона",
         "category": "Очистка звука",
         "description": "Ослабляет сетевой фон и гармоники на 50 или 60 Hz."
+      },
+      "tr": {
+        "name": "Uğultu Giderme",
+        "category": "Temizleme",
+        "description": "50 veya 60 Hz’de şebeke uğultusunu ve harmonikleri azaltır."
       }
     },
     {
@@ -1032,7 +1212,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Suppresseur de craquements",
@@ -1053,6 +1234,11 @@
         "name": "Удаление щелчков",
         "category": "Очистка звука",
         "description": "Исправляет щелчки и потрескивание."
+      },
+      "tr": {
+        "name": "Tık Giderme",
+        "category": "Temizleme",
+        "description": "Tıkırtı ve çıtırtı geçici seslerini onarır."
       }
     },
     {
@@ -1066,7 +1252,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Réduction du bruit",
@@ -1087,6 +1274,11 @@
         "name": "Шумоподавление",
         "category": "Очистка звука",
         "description": "Изучает профиль шума и подавляет постоянный фоновый шум."
+      },
+      "tr": {
+        "name": "Gürültü Azaltma",
+        "category": "Temizleme",
+        "description": "Bir gürültü profili öğrenir ve sürekli arka plan gürültüsünü azaltır."
       }
     },
     {
@@ -1100,7 +1292,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Réduction du bruit de fond de la voix",
@@ -1121,6 +1314,11 @@
         "name": "Шумоподавление речи",
         "category": "Очистка звука",
         "description": "Подавляет шум спектральной обработкой, настроенной на речь."
+      },
+      "tr": {
+        "name": "Konuşma Gürültü Azaltma",
+        "category": "Temizleme",
+        "description": "Konuşmaya göre ayarlanmış spektral işlemeyle gürültüyü azaltır."
       }
     },
     {
@@ -1134,7 +1332,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Porte spectrale",
@@ -1155,6 +1354,11 @@
         "name": "Спектральный гейт",
         "category": "Очистка звука",
         "description": "Изучает уровень шума по каждой частоте и приглушает полосы ниже него."
+      },
+      "tr": {
+        "name": "Spektral Kapı",
+        "category": "Temizleme",
+        "description": "Frekans başına bir gürültü tabanı öğrenir ve altında kalan bantları kısar."
       }
     },
     {
@@ -1168,7 +1372,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Plugin VST",
@@ -1189,6 +1394,11 @@
         "name": "Плагин VST",
         "category": "Плагины",
         "description": "Запускайте установленный эффект VST3 или VST2, 64- или 32-разрядный, в изолированном рабочем процессе."
+      },
+      "tr": {
+        "name": "VST Eklentisi",
+        "category": "Eklentiler",
+        "description": "Kurulu bir VST3 veya VST2 efektini, 64 bit veya 32 bit, yalıtılmış bir işçide barındırır."
       }
     },
     {
@@ -1202,7 +1412,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Instrument",
@@ -1223,6 +1434,11 @@
         "name": "VST-инструмент",
         "category": "Плагины",
         "description": "Играйте на установленном VST-инструменте с экранной клавиатуры, MIDI-клавиатуры или из скрипта."
+      },
+      "tr": {
+        "name": "Enstrüman",
+        "category": "Eklentiler",
+        "description": "Kurulu bir VST enstrümanını ekran klavyesinden, bir MIDI klavyesinden veya bir betikten çalar."
       }
     },
     {
@@ -1236,7 +1452,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Entrée de câble",
@@ -1257,6 +1474,11 @@
         "name": "Вход кабеля",
         "category": "Виртуальные кабели",
         "description": "Подаёт в граф поток воспроизведения приложения из установленного кабеля AudioRouter."
+      },
+      "tr": {
+        "name": "Kablo girişi",
+        "category": "Sanal kablolar",
+        "description": "Kurulu bir AudioRouter kablosundan bir uygulamanın oynatma akışını grafiğe alın."
       }
     },
     {
@@ -1270,7 +1492,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Sortie de câble",
@@ -1291,6 +1514,11 @@
         "name": "Выход кабеля",
         "category": "Виртуальные кабели",
         "description": "Отдаёт ветвь графа в установленный кабель AudioRouter, чтобы другое приложение могло её записывать."
+      },
+      "tr": {
+        "name": "Kablo çıkışı",
+        "category": "Sanal kablolar",
+        "description": "Grafiğin bir kolunu, başka bir uygulamanın kaydetmesi için kurulu bir AudioRouter kablosuna gönderin."
       }
     },
     {
@@ -1304,7 +1532,8 @@
         "fr",
         "zh-Hans",
         "pl",
-        "ru"
+        "ru",
+        "tr"
       ],
       "fr": {
         "name": "Groupe visuel",
@@ -1325,6 +1554,11 @@
         "name": "Визуальная группа",
         "category": "Организация",
         "description": "Подписывайте и упорядочивайте области холста."
+      },
+      "tr": {
+        "name": "Görsel grup",
+        "category": "Düzenleme",
+        "description": "Tuvalinizin bölgelerini etiketleyip düzenleyin."
       }
     }
   ],

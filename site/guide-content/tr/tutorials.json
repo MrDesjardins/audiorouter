@@ -1,0 +1,601 @@
+{
+  "gain": {
+    "route": [
+      "Kaynak",
+      "Kazanç",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Kazanç aracını daha fazla pay isteyen aşamadan önce bağlayın, sonra arkasına bir Seviye Ölçer ekleyin.",
+      "0 dB ile başlayın. Temsili, yüksek bir bölüm çalın; sonraki aşama aşırı yükleniyorsa Kazancı 3–6 dB azaltın.",
+      "Aynı dinleme düzeyinde karşılaştırın. Yalnızca sonraki aşamanın tepesinde pay varken artırın."
+    ],
+    "success": "Ritim ve ton aynı kalırken düzey değişir. −6 dB kesme, örnek genliğini yaklaşık yarıya indirir.",
+    "check": "Kesmeden sonra bozulma sürüyorsa kaynağı ve önceki aşamaları inceleyin: zayıflatma zaten kırpılmış örnekleri geri getiremez.",
+    "listen": "Giriş referansı ile Çıkışı karşılaştırın. Davul ve bas cümlesi, Kazanç değişirken zamanlamasını korur."
+  },
+  "volume": {
+    "route": [
+      "Kaynak",
+      "Ses düzeyi",
+      "Mikser → Çıkış"
+    ],
+    "steps": [
+      "Ses düzeyi aracını, diğer kaynaklara katılmadan önce dengelemek istediğiniz kola koyun.",
+      "%100 ile başlayın, sonra diğer kaynak çalarken bu kolu kısın.",
+      "Sessizlik için %0 kullanın, işiniz bitince önceki yüzdeyi geri yükleyin."
+    ],
+    "success": "%50 yarı genliktir, yaklaşık −6 dB; %200 genliği iki katına çıkarır ve pay ister.",
+    "check": "Bunu kısmak yanlış sesi değiştiriyorsa, hangi kolu kontrol ettiğini doğrulamak için gelen kabloyu izleyin.",
+    "listen": "%50, %100 ve %200’ü karşılaştırmak için aynı cümleyi kullanın. Çıkış perdeyi değiştirmeden düzeyi değiştirir."
+  },
+  "bassTreble": {
+    "route": [
+      "Kaynak",
+      "Bas ve Tiz",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Raf filtreleri düz olsun diye Bas ve Tizi 0 dB ile başlatın.",
+      "Uğultu için Bas −3 dB deneyin ve tüm alt ortalar yerine en alta odaklanmak için Bas frekansını düşürün.",
+      "Parlaklık için Tiz +2 dB deneyin. Esas olarak üst ucu etkilemek için Tiz frekansını yükseltin.",
+      "Atlatma ile karşılaştırmadan önce çıkış ses yüksekliğini eşitleyin; yükseltmelerden sonra payı kontrol edin."
+    ],
+    "success": "Raf filtreleri geniş bölgeleri değiştirir. Frekans geçişi taşır; ayrı bir kazanç ayarı değildir.",
+    "check": "Ses ince veya sert geliyorsa miktarı azaltın veya geçişi önemli ses frekanslarından uzaklaştırın.",
+    "listen": "Örnek ses; bas, çan harmonikleri ve geniş bantlı dokuyu birleştirir. Yalnızca genel ses yüksekliğine değil, alçak ağırlık ile yüksek parlaklığa kulak verin."
+  },
+  "graphicEq": {
+    "route": [
+      "Geniş bantlı kaynak",
+      "Grafik EQ",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "On bandın hepsiyle 0 dB’den başlayın ve dinleyerek belirli bir sorun saptayın.",
+      "Aşağıdaki bant açıklamalarını okuyun; ilgili tek bir kaydırıcıyı 1–3 dB değiştirin.",
+      "Giriş referansı ile Çıkışı karşılaştırın; yalnızca düzeltme daha geniş bir biçim gerektiriyorsa komşu bantlara bakın.",
+      "Yükseltmelerden sonra sonraki aşamalardaki tepeleri kontrol edin ve gerekiyorsa önceki Kazancı azaltın."
+    ],
+    "success": "Her sabit bant örtüşen bir bölgeyi biçimlendirir: alçak kaydırıcılar ağırlığı, orta kaydırıcılar gövdeyi ve telaffuzu, yüksek kaydırıcılar parlaklığı etkiler.",
+    "check": "16 kHz yükseltmesi donanımınızda neredeyse duyulmayabilir. Aşırı kazanç ekleyerek telafi etmeyin; o aralığı içeren malzeme kullanın.",
+    "listen": "Bas notaları, alçak gümbürtü, çan üst tonları ve sessiz geniş bantlı doku, on banda üzerinde çalışacağı malzeme verir. Her bandın amacı ve ödünleşimi aşağıda açıklanır."
+  },
+  "parametricEq": {
+    "route": [
+      "Kaynak",
+      "Gelişmiş EQ",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Bir bant ekleyin ve görevini seçin: yerel düzeltme için Tepe, geniş bölge için raf filtresi, bir frekans ucunu kaldırmak için Yüksek/Alçak geçiren.",
+      "O bandın noktasını veya satırını seçin. Frekansı, sonra genişlik/rezonans için Q’yu ayarlayın; Kazancı yalnızca Tepe ve raf filtrelerinde kullanın.",
+      "Bir tane daha eklemeden önce katkısını karşılaştırmak için o bandın Etkin kontrolünü açıp kapatın.",
+      "Birleşik eğriyi ve sonraki aşamalardaki payı inceleyin. Sorunu çözen en az bantla yetinin."
+    ],
+    "success": "Seçili bandın biçimi, konumu ve genişliği toplam yanıttan ayırt edilebilir. Düz bir Tüm geçiren genliği yine de fazı değiştirebilir.",
+    "check": "Kazanç hiçbir şey yapmıyorsa filtre türünü kontrol edin: geçiren, çentik ve Tüm geçiren filtreler bu kazanç kontrolünü kullanmaz.",
+    "listen": "Dört örnek banttan herhangi birini düzenleyin, sonra dinlemeyi Giriş ile Çıkış arasında değiştirin. Tarayıcı biquad’ları seçilen biçimleri gösterir; eğri motor ölçümü değil, temsilidir."
+  },
+  "compressor": {
+    "route": [
+      "Konuşma / enstrüman",
+      "Kompresör",
+      "Limiter → Çıkış"
+    ],
+    "steps": [
+      "Hem kısık hem yüksek cümleler çalın. Eşik −18 dBFS, Oran 3:1, Atak 10 ms ve Bırakma 150 ms ile başlayın.",
+      "Yüksek cümlelerde işe yarar azaltma görülene kadar Eşiği düşürün; kısık cümleleri doğal tutun.",
+      "Başlangıçları korumak veya yumuşatmak için Atağı, toparlanmanın heceler arasında pompalamaması için Bırakmayı ayarlayın.",
+      "Telafi kazancını yalnızca atlatılan dinleme düzeyine uyacak kadar ekleyin."
+    ],
+    "success": "Yüksek bölümler kısık olanlara yaklaşır. Oran eşiğin üstündeki düzeyi değiştirir, Telafi kazancı ise tüm sonucu yükseltir.",
+    "check": "Yalnızca daha yüksek duyuluyorsa Telafi kazancını 0 dB’ye döndürüp yeniden karşılaştırın. Azaltma sürekliyse Eşiği yükseltin veya girişi kısın.",
+    "listen": "Titreşen bir ton dört düzey bölümü hâlinde gelir. Yüksek üçüncü bölümü daha kısık birinciyle karşılaştırın, sonra Eşik ve Oranı değiştirin; bu basitleştirilmiş bir zarf kompresörüdür."
+  },
+  "gate": {
+    "route": [
+      "Mikrofon",
+      "Kapı / Genişletici",
+      "Kompresör → Çıkış"
+    ],
+    "steps": [
+      "Sessizken arka planı, sonra duyulmasını istediğiniz en kısık konuşmayı ölçün.",
+      "Eşiği bu iki düzeyin arasına koyun ve 20 dB gibi ölçülü bir Aralık ile başlayın.",
+      "Sözcük sonları kayboluyorsa Tutma veya Bırakmayı artırın; kısık sözcükler kapıyı hiç açmıyorsa Eşiği düşürün.",
+      "Sınır yakınında hızlı yeniden açılmayı durdurmak için Histerezis, daha yumuşak aşağı yönlü genişletme için Oran kullanın."
+    ],
+    "success": "Duraklamalarda arka plan alçalır, istenen cümleler kapıyı açar. Kapı, konuşmanın altındaki gürültüyü kaldıramaz.",
+    "check": "Titreşiyorsa Aralığı derinleştirmeden önce Histerezis/Tutmayı artırın. İlk ünsüz kesiliyorsa Atağı kısaltın veya Eşiği düşürün.",
+    "listen": "Ses benzeri yapay cümleler sessiz bir zeminin üstünde durur. Duraklamaları ve sözcük kuyruklarını dinleyin; Girişi zayıflatılmış Çıkışla karşılaştırın."
+  },
+  "limiter": {
+    "route": [
+      "İşlenmiş karışım",
+      "Limiter",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Limiteri yükseltmelerden ve karıştırmadan sonra, duyulan yolun sonuna yakın koyun.",
+      "Tavan −1 dBFS, Önceden bakma 5 ms ve Bırakma 100 ms ile başlayın.",
+      "Beklenen en yüksek bölümü çalın ve tepe sınırlamasını kontrol edin.",
+      "Sınırlama kesintisizse önceki düzeyleri azaltın; rutin dinamik kontrol için Kompresör kullanın."
+    ],
+    "success": "Ara sıra gelen örnek tepeleri tutulurken malzemenin çoğu geçer. Örnek tepesi tavanı, gerçek tepe (true-peak) ses yüksekliği garantisi değildir.",
+    "check": "Her şey düzleşmiş gibi duyuluyorsa Tavanı sürekli indirmek yerine limiteri besleyen düzeyi azaltın.",
+    "listen": "Üçüncü bölüm kasıtlı olarak aşırı büyük tepeler içerir. Sınırlı örnek, üretimdeki önceden bakma algoritmasını değil, örnek tavanını ve bırakmayı gösterir."
+  },
+  "delay": {
+    "route": [
+      "Daha erken gelen ses yolu",
+      "Senkronizasyon (gecikme)",
+      "Hizalanmış hedef"
+    ],
+    "steps": [
+      "Hangi yolun erken geldiğine karar vermek için kayıtlı bir alkış gibi tekrarlanabilir bir olay kullanın.",
+      "O erken yola Senkronizasyon ekleyin ve 0 ms’den başlayın.",
+      "Ölçülen pozitif farkı küçük adımlarla ekleyin, sonra kayıtlı sonucu yeniden karşılaştırın."
+    ],
+    "success": "Sinyalin tamamı aynı biçimle daha geç gelir. Bu araç kuru bir kopya karıştırmaz ve yankı efekti oluşturmaz.",
+    "check": "Ses zaten geç geliyorsa gecikme eklemek durumu kötüleştirir. Erken olan yolu veya diğer sistemin zamanlamasını ayarlayın.",
+    "listen": "300 ms deneyin ve zaman çizelgesinin aynı noktasında Giriş referansı ile Çıkışı karşılaştırın. Gecikmeli kaynak gelene kadar ilk çıkış sessizdir."
+  },
+  "pitch": {
+    "route": [
+      "Konuşma / enstrüman",
+      "Perde",
+      "Çıkış"
+    ],
+    "steps": [
+      "0 Yarım ton ve 0 Sent ile başlayın.",
+      "−2 yarım ton gibi küçük bir kaydırma deneyin, sonra tam bir cümleyi dinleyin.",
+      "İnce ayar için Sent kullanın. Büyük bir aralık kullanmadan önce netliği ve gecikmeyi kontrol edin."
+    ],
+    "success": "Cümlenin süresi aynı kalırken müzikal perde değişir; +12 yarım ton bir oktavdır.",
+    "check": "Anlaşılırlık bozuluyorsa kaydırmayı azaltın ve işlenmemiş kaynakla karşılaştırın. Büyük kaydırmalar yapay izleri ortaya çıkarabilir.",
+    "listen": "Yapay olarak üretilen bir çan melodisi, özgün nota zamanlamasıyla yeni perdede yeniden üretilir. Bu, motorun perde kaydırma izlerini değil, aralık ve zamanlamayı öğretir."
+  },
+  "dehum": {
+    "route": [
+      "Uğultulu kaynak",
+      "Uğultu Giderme",
+      "Çıkış"
+    ],
+    "steps": [
+      "İstenmeyen temel frekansın 50 Hz’e mi yoksa 60 Hz’e mi yakın olduğunu belirleyin.",
+      "O Frekansı seçin, Miktar %50 ve az sayıda harmonikle başlayın.",
+      "Yalnızca yüksek vızıltı sürüyorsa harmonik ekleyin, sonra pes ses notalarında veya basta hasar olup olmadığını karşılaştırın."
+    ],
+    "success": "Dar çentikler, çevredeki sesin çoğunu olduğu gibi bırakarak temel frekansı ve seçili katları azaltır.",
+    "check": "Vızıltı sürüyorsa frekansını doğrulayın. Geniş bantlı cızırtı farklı bir işlem ister; daha çok çentik, istenen alçak notaları kaldırabilir.",
+    "listen": "Girişte sekiz harmonikli bilinen bir 60 Hz uğultu var. Eşleştirmenin neden önemli olduğunu duymak için 50 ile 60 Hz’i karşılaştırın ve harmonik sayısını değiştirin."
+  },
+  "declick": {
+    "route": [
+      "Çıtırtılı kaynak",
+      "Tık Giderme",
+      "Çıkış"
+    ],
+    "steps": [
+      "Yalıtılmış istenmeyen bir tık ile istenen keskin sesler içeren bir bölümü döngüye alın.",
+      "Eşik %50 ile başlayın, tık sürüyorsa kademeli olarak düşürün.",
+      "Ünsüzler veya vurmalılar donuklaşıyorsa Eşiği yükseltin."
+    ],
+    "success": "Olağandışı kısa dürtüler azaltılırken sıradan ataklar tanınır kalır.",
+    "check": "Süren boşluklar, kırpılma veya sürücü kesintileri için kaynağı onarmak gerekir; bir tık onarma aracı eksik bölümleri yeniden oluşturamaz.",
+    "listen": "Yapay cümleleri birkaç kısa, eklenmiş dürtü böler. Ders yalnızca bu bilinen dürtüleri eşiği aştıklarında onarır; motorun algılayıcısını yeniden üretmez."
+  },
+  "denoise": {
+    "route": [
+      "Sürekli gürültülü mikrofon",
+      "Gürültü Azaltma",
+      "Kompresör → Çıkış"
+    ],
+    "steps": [
+      "Yolu oynatın ve istenen kaynağı sessiz tutun.",
+      "Yalnızca sabit oda/fan arka planı varken Gürültü öğren’e, sonra Öğrenmeyi durdur ve profili koru’ya tıklayın.",
+      "Konuşmaya devam edin ve Azaltmayı ayarlayın. Konuşma sulu geliyorsa Kalan gürültüyü artırın.",
+      "Mikrofonu taşıdıktan veya arka plan değiştikten sonra yeniden öğrenin."
+    ],
+    "success": "Öğrenilen arka plan, cümlelerin altında da, istenen ayrıntıya aşırı zarar vermeden düşer.",
+    "check": "Profil konuşma içeriyorsa sessizlikte yeniden öğrenin. Azaltmayı artırmak bozuk bir profili onaramaz.",
+    "listen": "Ders, hazır bir yapay cızırtı profiliyle başlar. Gerçek bir spektral çıkarma uygulamasını değil, ayrıca bilinen bir gürültü katmanını zayıflatır; azaltmayı ve kalan gürültüyü karşılaştırmak için kullanın."
+  },
+  "speechDenoise": {
+    "route": [
+      "Sohbet mikrofonu",
+      "Konuşma Gürültü Azaltma",
+      "Kompresör → Çıkış"
+    ],
+    "steps": [
+      "Konuşma Gürültü Azaltma aracını gürültüyü yükselten aşamalardan önce koyun.",
+      "Güç %70 ile başlayın ve kısık heceler dahil normal konuşun.",
+      "Nefes, ünsüzler veya istenen ortam sesi doğal duyulmuyorsa Gücü azaltın."
+    ],
+    "success": "Elle bir Öğren adımı olmadan sohbet konuşmasının çevresindeki arka plan azaltılır.",
+    "check": "Müzik veya hassas malzemede Atlatma ile dikkatlice karşılaştırın; konuşmaya yönelik bir temizleyici korumak istediğiniz sesi bastırabilir.",
+    "listen": "Yapay, ses benzeri cümleler ve cızırtı daha güçlü ve daha yumuşak temizlemeyi gösterir. Bilinen gürültü katmanı öğretmek için zayıflatılır; bu, üretimdeki konuşma algılayıcısı değildir."
+  },
+  "spectralGate": {
+    "route": [
+      "Gürültülü kaynak",
+      "Spektral Kapı",
+      "Çıkış"
+    ],
+    "steps": [
+      "Yalnızca gürültü içeren bir aralığı öğrenin, sonra konuşmayı değerlendirmeden önce profili koruyun.",
+      "Öğrenilen gürültünün 3 dB üstünde Eşik ve 40 dB Azaltma ile başlayın.",
+      "Kısık hecelerde boşluklar oluşuyorsa Eşik veya Azaltmayı düşürün; gürültü değişince yeniden öğrenin."
+    ],
+    "success": "Öğrenilen arka plana yakın frekans bölgeleri zayıflatılır; bu, Kapı ile tüm sinyali kapatmaktan farklıdır.",
+    "check": "Konuşma sırasında öğrenilen bir profil, istenen frekansları kaldırabilir. Daha güçlü ayarlar uygulamadan önce profili düzeltin.",
+    "listen": "Hazır bir gürültü katmanı eşiği ve engellenen bölgelerin azalmasını duyulur kılar. Bilerek basitleştirilmiş bu ayrıştırma modeli, FFT dilimlerini veya üretimdeki yapay izleri benzetmez."
+  },
+  "firFilter": {
+    "route": [
+      "Kaynak",
+      "FIR Filtresi",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Gerçek FIR denetçisinde bir dürtü yanıtı WAV dosyası seçip onaylayın.",
+      "Yanıtın hazırlanmasını bekleyin; süresini, bölmelerini ve sabit gecikmesini inceleyin.",
+      "Islak %100 ve Kazanç 0 dB ile başlayın. Eşit ses yüksekliğinde kuru ile karşılaştırın, işe yararsa harmanlayın.",
+      "Yükleme başarısızsa, istenen yolu kaydetmeden önce dosyayı/hatayı inceleyin."
+    ],
+    "success": "Kaynak, yüklenen yanıtla konvolüsyona sokulur. Islak/Kuru hizalı yolları harmanlar; çıkış Kazancı sonucu ayarlar.",
+    "check": "Uzun veya güçlü renklendiren bir yanıt atakları bulanıklaştırabilir veya düzeyi artırabilir. Kaynağı suçlamadan önce dürtü yanıtını ve payı kontrol edin.",
+    "listen": "Tarayıcı konvolüsyonu dosyanızı değil, kısa ve yerleşik çok vuruşlu bir yanıtı kullanır. Kuyruğu duymak için Kuru ile Islağı karşılaştırın; gerçek denetçinin yükleme/hazırlama/bölme akışı aşağıda anlatılır."
+  },
+  "mute": {
+    "route": [
+      "Kol",
+      "Sessize Al",
+      "Hedef"
+    ],
+    "steps": [
+      "Sessize Al aracını susturmak istediğiniz belirli kola koyun.",
+      "Sessiz’i seçin ve sonraki ölçerin sustuğunu doğrulayın.",
+      "Hazır olunca sinyali bilerek geri getirin; diğer kollar kendi durumlarını korur."
+    ],
+    "success": "Yalnızca bu düğümden geçen ses susturulur; genel bir mikrofon anahtarı gibi çalışmaz.",
+    "check": "Başka bir kaynak hâlâ duyuluyorsa ayrı yolunu izleyin. Tek bir sessize almanın her girişi kontrol ettiğini varsaymayın.",
+    "listen": "Çıkış sessizken bile Giriş referansı karşılaştırma için kullanılabilir. Bu dinleme seçimi yalnızca dersin monitörünü etkiler."
+  },
+  "inputSwitch": {
+    "route": [
+      "Giriş A + Giriş B",
+      "Giriş Anahtarı",
+      "Çıkış"
+    ],
+    "steps": [
+      "İki alternatif kaynağı anahtara bağlayın.",
+      "Duymak istediğiniz kaynağı seçin ve geçişe uygun bir yumuşatma belirleyin.",
+      "İki kaynak da etkinken geçiş yapın ve tüm yumuşatmayı dinleyin."
+    ],
+    "success": "Bir kaynak bir geçişle diğerinin yerini alır; bu, Mikser gibi kalıcı bir toplam değildir.",
+    "check": "Seçilen giriş sessizse, tekrar tekrar geçiş yapmadan önce gelen kaynağını kontrol edin.",
+    "listen": "Giriş A davul/bas, Giriş B bir çan melodisidir. İki referansı ayrı ayrı, sonra seçimi değiştirirken Çıkışı dinleyin. Bu örnekte yavaş geçiş iki saniye sürer."
+  },
+  "outputSwitch": {
+    "route": [
+      "Tek kaynak",
+      "Çıkış Anahtarı",
+      "Kulaklık (A) veya OBS kablosu (B)"
+    ],
+    "steps": [
+      "Bir kaynağı Çıkış Anahtarı girişine bağlayın.",
+      "A hedefini kulaklığa, B hedefini OBS’nin kullandığı sanal kabloya bağlayın.",
+      "Yalnızca kendiniz dinlemek için A’yı, sinyali OBS’ye göndermek için B’yi seçin. Seçimi yol oynarken değiştirin."
+    ],
+    "success": "Seçilen hedef sesi alır, diğer hedef devir boyunca sessiz kalır.",
+    "check": "İki hedef de duyulmuyorsa, seçili çıkış bağlantı noktasının bağlı ve hedefinin etkin olduğunu kontrol edin. Boş bir taraf tasarım gereği sessiz kalır.",
+    "listen": "Rehber dinlemesi, bir hedefin etkin olduğunu göstermek için seçilen sinyali bir kez çalar. AudioRouter’da A ve B, kulaklık ve OBS sanal girişi gibi ayrı grafik çıkışlarıdır."
+  },
+  "duck": {
+    "route": [
+      "Hedef müzik + ses anahtarı",
+      "Otomatik Kısma",
+      "Müzik çıkışı"
+    ],
+    "steps": [
+      "Müziği hedef olarak Otomatik Kısma üzerinden bağlayın.",
+      "Tetikleyici olarak ayrı bir ses düğümü seçin; anahtar zayıflatmayı kontrol eder ve Otomatik Kısma çıkışına karıştırılmaz.",
+      "Konuşma algılayıcıyı tetikleyecek biçimde Eşiği ayarlayın, sonra müzik azaltması için Miktarı ayarlayın.",
+      "Kısa duraklamaları köprülemek için Atak, Tutma ve Bırakmayı ayarlayın. Sesi yalnızca son çıkışta istiyorsanız sonradan karıştırın."
+    ],
+    "success": "Anahtar cümleler sırasında müzik kısılır ve sonra toparlanır. Yalnızca müzik düzeyini değiştirmek konuşma tetikleyiciniz olmamalıdır.",
+    "check": "Müzik hiç kısılmıyorsa tetikleyici düğümü ve düzeyini Eşiğe göre doğrulayın. Son karışımda ses yoksa duyulan kolunu ayrıca bağlayın.",
+    "listen": "Giriş A müziktir; tetikleyici referansı duraklamaları olan, ses benzeri farklı bir cümledir. Çıkış yalnızca bu anahtarı izleyen müziği içerir. Zamanlamayı anlamak için anahtarı ayrıca dinleyin."
+  },
+  "timeShift": {
+    "route": [
+      "Canlı kaynak",
+      "Zaman Kaydırma",
+      "Çıkış"
+    ],
+    "steps": [
+      "İhtiyacınız olan geçmişe yetecek uzunlukta bir tampon ayarlayın ve yolu başlatın.",
+      "Geçmiş biriksin, sonra Duraklatın veya mevcut aralıkta konum arayın.",
+      "Geçmişten devam edin; güncel sesi tekrar istediğinizde canlı nokta işlemini kullanın."
+    ],
+    "success": "Oynatma saklanan geçmişi okurken kaynak ilerlemeye devam eder. Saklanan pencereden önceki geçmiş kullanılamaz.",
+    "check": "Yeterince geriye gidemiyorsanız tampon kapasitesini ve yolun ne kadar süredir çalıştığını kontrol edin.",
+    "listen": "Sabit hikâye iki saniye canlı, bir saniye duraklatılmış, sonra canlının gerisinde, altıncı saniyede tekrar canlıdır. Çıkış dalga biçimi boşluğu ve yeniden oynatılan içeriği gösterir."
+  },
+  "mixer": {
+    "route": [
+      "Davul/bas + çan melodisi",
+      "Mikser",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "İstenen her kaynağı aynı Miksere bağlayın; giriş satırları önceki bağlantıları izler.",
+      "Satırlarını belirlemek için kaynakları ayrı ayrı oynatın, sonra her birinin ses düzeyini ayarlayın.",
+      "İkisini birlikte oynatın ve toplam çıkışı kontrol edin. Birleşik tepeleri sonraki aşamayı aşırı yüklüyorsa girişleri kısın."
+    ],
+    "success": "Çıkışta iki farklı parça da duyulur ve her ses düzeyi yalnızca kendi katkısını değiştirir. %100 + %100 mevcut payı aşabilir.",
+    "check": "Bir kaydırıcı etkisiz görünüyorsa yalnızca o giriş referansını dinleyin ve kablosunun/kaynağının etkin olduğunu doğrulayın.",
+    "listen": "Senkoplu bir davul-bas parçası ile daha tiz bir çan melodisinin ritimleri ve spektrumları farklıdır. Diğerini yalnız duymak için bir kaydırıcıyı sıfırlayın; iki ham giriş dalga biçimi de görünür kalır."
+  },
+  "meter": {
+    "route": [
+      "İncelenecek sinyal",
+      "Seviye Ölçer",
+      "Aynı sinyal devam eder"
+    ],
+    "steps": [
+      "Seviye Ölçeri incelemek istediğiniz aşamanın öncesine veya sonrasına koyun.",
+      "Ortalama enerji için stereo RMS çubuklarını, ani sesler için beyaz anlık tepe işaretlerini, son uç değerler için altın tutulan tepeleri okuyun.",
+      "En yüksek bölüm çalarken kırpılma sayısını ve sonraki aşamalardaki payı kontrol edin."
+    ],
+    "success": "Seviye Ölçer sesi değiştirmeden geçirir. RMS genellikle tepenin altındadır; tutulan tepeler gözden kaçırdığınız olayları yakalamanızı sağlar.",
+    "check": "Bu ölçerde sessizlik, sorunun yukarıda olduğunu gösterir. Burada sağlıklı sinyal olup sonrasında sessizlik varsa sorun sonraki bir yolda, sessize almada veya aygıttadır.",
+    "listen": "Dört düzey bölümü, kasıtlı olarak aralık dışı üçüncü bir bölüm içerir. Dersin çubuğu, anlık tepesi, tutulan tepesi ve kırpılma sayısı, sessiz tarayıcı monitör kazancından önce duyduğunuz stereo örneklerin aynısından hesaplanır."
+  },
+  "physicalInput": {
+    "route": [
+      "Seçilen yakalama aygıtı",
+      "Kanal seçimi",
+      "AudioRouter yolu"
+    ],
+    "steps": [
+      "Özellikler’de tam mikrofonu veya yakalama uç noktasını seçin; aygıtı seçilmemiş bırakmayın.",
+      "Aygıtın bağlanış biçimine uyan Mono, Stereo, Sol veya Sağ’ı seçin.",
+      "Yolu kaydedin, Oynat’a tıklayın ve ses çıkarırken giriş ölçerini kontrol edin."
+    ],
+    "success": "Bu kolu yalnızca açıkça seçilen yakalama aygıtı besler. Sol/Sağ, yalnızca bir tarafta bulunan mikrofonu seçebilir.",
+    "check": "Windows iznini, aygıtın kullanılabilirliğini ve kanal seçimini kontrol edin. Eksik bir mikrofon bilinçli olarak yeniden bağlanmalıdır.",
+    "listen": "Bu şema yalnızca kanal seçimini açıklar. Mikrofonunuzu asla açmaz ve seçilen aygıtın tarayıcı kaydını uydurmaz."
+  },
+  "physicalOutput": {
+    "route": [
+      "AudioRouter yolu",
+      "Seçilen oynatma aygıtı",
+      "Kulaklık / hoparlör"
+    ],
+    "steps": [
+      "Özellikler’de istediğiniz oynatma uç noktasını açıkça seçin.",
+      "İşlenmiş kolu ona bağlayın, kaydedin ve düşük dinleme düzeyinde Oynat’a tıklayın.",
+      "Yol ölçerini ve seçilen Windows çıkışının ses düzeyi/sessize alma durumunu kontrol edin."
+    ],
+    "success": "Kol o çıkış aygıtına ulaşır. Bir çıkış seçmek, yakalama aygıtı seçmez.",
+    "check": "Ölçerler oynuyor ama hiçbir şey duyulmuyorsa uç noktayı, Windows ses düzeyini ve fiziksel bağlantıyı doğrulayın. Aynı yakalanan çıkışa geri dönen bir döngüden kaçının.",
+    "listen": "Şema, hoparlörlerinize erişmeden veya gerçek bir yolu doğruladığını öne sürmeden hedef seçimini gösterir."
+  },
+  "applicationCapture": {
+    "route": [
+      "Seçilen uygulama işlemi",
+      "Uygulama Yakalama",
+      "AudioRouter yolu"
+    ],
+    "steps": [
+      "Uygulamayı açın ve ses çalmasını sağlayın.",
+      "Çalışan uygulamalar listesini yenileyin ve Araçlar’da istenen işlemi seçin.",
+      "Kaynağı ekleyin, işleme/çıkışınıza bağlayın, kaydedip Oynat’a tıklayın.",
+      "Seçili uygulama ses çıkarırken kaynak ölçerini kontrol edin."
+    ],
+    "success": "Seçilen uygulamanın sesi, tüm çıkışın geri döngüsünden bağımsız olarak yola girer.",
+    "check": "Yeniden başlatılan bir uygulamanın yeni bir işlem kimliği olabilir. Listeyi yenileyip bilinçli olarak seçin; hedef uygulamanın gerçekten ses üretip üretmediğini kontrol edin.",
+    "listen": "Bu işlem seçimi şeması yalnızca görseldir; web sitesi çalışan uygulamalarınızı inceleyemez veya yakalayamaz."
+  },
+  "endpointLoopback": {
+    "route": [
+      "Windows oynatma karışımı",
+      "Uç nokta geri döngüsü",
+      "AudioRouter yolu"
+    ],
+    "steps": [
+      "Oynatmasını yakalamak istediğiniz Windows oynatma uç noktasını seçin.",
+      "O uç noktaya ses çalın, sonra Geri döngüyü istediğiniz yola bağlayın.",
+      "Ayrı bir dinleme hedefi veya yakalanan sesi kendine geri beslemeyen bir düzen seçin."
+    ],
+    "success": "Tek bir uygulamanın işlemi yerine uç noktanın birleşik oynatması yakalanır.",
+    "check": "Sinyal tekrarlanıyor veya büyüyorsa yolu durdurun ve geri besleme yolunu kaldırın. Sessizse Windows’un oynatmayı nereye gönderdiğini doğrulayın.",
+    "listen": "Şema, tüm uç nokta yakalamayı uygulama yakalamadan ayırır; tarayıcıda geri döngü yakalaması yapmaz."
+  },
+  "virtualRenderSource": {
+    "route": [
+      "Uygulama kablo oynatma ucuna çalar",
+      "Kablo girişi",
+      "AudioRouter yolu"
+    ],
+    "steps": [
+      "Sanal kablolar ile istediğiniz kabloyu kurun/etkinleştirin ve oynatma/kayıt adlarını belirleyin.",
+      "Gönderen uygulamada kablonun oynatma uç noktasını hoparlör olarak seçin.",
+      "AudioRouter’da o kablo kaynağını seçin, işlemeyi/çıkışı bağlayın, kaydedip Oynat’a tıklayın."
+    ],
+    "success": "Uygulamanın kabloya gönderdiği ses bir AudioRouter girişine dönüşür. Yön, uygulama oynatmasından yola doğrudur.",
+    "check": "Kablo kimliğini ve gönderen uygulamanın oynatma seçimini doğrulayın; benzer adlı fiziksel uç noktalar aynı kablo değildir.",
+    "listen": "Yön şeması, sanal bir aygıt kurmadan veya açmadan Windows/uygulama sınırını açıklar."
+  },
+  "virtualCaptureSink": {
+    "route": [
+      "AudioRouter yolu",
+      "Kablo çıkışı",
+      "Uygulama mikrofon girişi"
+    ],
+    "steps": [
+      "AudioRouter’da kurulu kablo hedefini seçin ve işlenmiş kolunuzu ona bağlayın.",
+      "Alıcı uygulamada o kablonun yakalama uç noktasını mikrofon/giriş olarak seçin.",
+      "Yolu kaydedip Oynat’a tıklayın, sonra alıcı uygulamanın giriş ölçerini kontrol edin."
+    ],
+    "success": "İşlenmiş AudioRouter sesi diğer uygulamada giriş olarak görünür. Hoparlörlerden kendiliğinden çalmaz.",
+    "check": "Uygulama ham mikrofonu duyuyorsa o uygulamada seçili girişi kablo yakalama uç noktasına değiştirin.",
+    "listen": "Şema, yoldan uygulamaya yönü öğretir. Uygulamalarınıza erişmez veya Windows varsayılanlarını değiştirmez."
+  },
+  "testSignal": {
+    "route": [
+      "Üretilen sinüs",
+      "Test edilen araçlar",
+      "Seviye Ölçer / Çıkış"
+    ],
+    "steps": [
+      "Test Sinyali ekleyin ve −24 dBFS gibi kısık bir Düzey ile başlayın.",
+      "Tekrarlanabilir bir kontrol için Frekans ve Süre seçin.",
+      "Yalnızca test etmek istediğiniz yolu bağlayın, kaydedip Oynat’a tıklayın. Dinleme sesini yükseltmeden önce ölçerleri kontrol edin."
+    ],
+    "success": "Bilinen bir kaynak, işleme/yönlendirme hatalarını yakalama aygıtı sorunlarından ayırmaya yardım eder. Mikrofon girişi yoktur.",
+    "check": "Ölçer tonu görüyor ama hedef görmüyorsa sonraki yolu inceleyin. Yüksek, kesintisiz tonlardan kaçının.",
+    "listen": "Frekans ve Düzey, gerçekten üretilen bir sinüsü kontrol eder. Web sitesi dersi ortak zaman çizelgesi için sekiz saniyelik bir kaynak kullanır; uygulamadaki Süre gerçek test uzunluğunu belirler."
+  },
+  "audioFile": {
+    "route": [
+      "Seçilen yerel dosya",
+      "Ses dosyası",
+      "İşleme / Çıkış"
+    ],
+    "steps": [
+      "Gerçek Ses dosyası denetçisinde yerel dosyayı seçip onaylayın.",
+      "Oynatıcıyı istediğiniz işlemeye ve çıkışa bağlayın, sonra yolu kaydedin.",
+      "Oynat/Duraklat/Durdur/Konum kontrollerini kullanın; efektleri ayarlarken tekrarlanabilir bir bölümü karşılaştırın."
+    ],
+    "success": "Duraklat konumu korur, Durdur başa döner, konum arama dosyada bilinçli bir noktayı seçer.",
+    "check": "Yükleme başarısızsa biçimi/yol erişimini inceleyin. Tarayıcı dersinin başarıyla çalması, yerel dosyanızın desteklendiğini kanıtlamaz.",
+    "listen": "Oynat, duraklat ve konum aramayı deneyebilmeniz için yerleşik bir yapay melodi dosyanın yerine geçer. Hiçbir kullanıcı dosyası okunmaz veya yüklenmez."
+  },
+  "recorder": {
+    "route": [
+      "İstenen kol",
+      "Kaydedici",
+      "Tamamlanan çekim → Ses dosyası"
+    ],
+    "steps": [
+      "Kaydedilecek kolu Kaydediciye bağlayın ve ilk çekimden önce bir kayıt klasörü seçip onaylayın.",
+      "Oturumu kaydedip oynatın, sonra Kaydet’e basın. Otomatik kayıt etkin değilse kayıt ayrı ve bilinçli bir işlemdir.",
+      "Çekimi sonlandırmak için Durdur’a basın, Kayıt bölümünde bulun ve tamamlanan dosyayı oynatın.",
+      "Uzun bir çekime güvenmeden önce kaydedilen dosyayı ve kolu kontrol edin; bölmeyi yalnızca işe yarıyorsa ayarlayın."
+    ],
+    "success": "Yakalama etkinliği Kaydedicide kalır; tamamlanan dosyanın oynatılması Ses dosyasına aittir. Durdurmak, gerçekten kaydedilen aralığı sonlandırır.",
+    "check": "Çekim başlamıyorsa onaylı klasörü, oturum durumunu ve bağlı kolu kontrol edin. Yalnızca çalışan bir yol, kaydın etkin olduğu anlamına gelmez.",
+    "listen": "Örneği kaydet’e basın, birkaç saniye sonra durdurun, ardından Kaydı oynat’a basın. Yalnızca bellekteki o yapay aralık yeniden çalınır; mikrofon, diske yazma veya indirme yoktur."
+  },
+  "networkSend": {
+    "route": [
+      "A bilgisayarı kaynağı → Gönderim",
+      "Ağ",
+      "B bilgisayarı Alımı → Çıkış"
+    ],
+    "steps": [
+      "A bilgisayarında bir kaynağı Ağ Gönderimi’ne bağlayın ve B bilgisayarının IP adresini doğrudan girin.",
+      "B bilgisayarında A bilgisayarının gönderici adresiyle Ağ Alımı ekleyin ve bir çıkışa bağlayın.",
+      "UDP bağlantı noktasını ve özel olarak kopyalanan üretilmiş eşleştirme anahtarını iki bilgisayarda eşleştirin.",
+      "İki yolu da kaydedip oynatın, sonra alıcı etkinliğini ve çıkışı inceleyin."
+    ],
+    "success": "Paket akışından önce eşleştirme gelir. Alıcı, başka bir bilgisayardaki başka bir AudioRouter’dır; göndericinin çalışması başarılı alımı kanıtlamaz.",
+    "check": "Tamponu artırmadan önce adres yönünü, eşleşen bağlantı noktası/anahtarı, güvenlik duvarı erişimini ve alıcı durumunu kontrol edin.",
+    "listen": "İlk 2.4 saniye, hiç ses alınmadan eşleştirmeyi gösterir. Sonra gecikmeli bir kopya, gösterilen ağı geçip B bilgisayarına ulaşır. Bu, paket veya uzak bağlantı içermeyen yerel bir zamanlama modelidir."
+  },
+  "networkReceive": {
+    "route": [
+      "A bilgisayarı kaynağı → Gönderim",
+      "Ağ",
+      "B bilgisayarı Alımı → Çıkış"
+    ],
+    "steps": [
+      "B bilgisayarında, Gönderici alanına gönderen bilgisayarın adresini doğrudan girin ve alıcı UDP bağlantı noktasını seçin.",
+      "Göndericinin bağlantı noktasını ve eşleştirme anahtarını eşleştirin; Alımı yerel bir çıkışa bağlayın.",
+      "İki bilgisayarı da kaydedip oynatın. Tampon 40 ms ile başlayın ve gelen etkinliği inceleyin.",
+      "Tamponu yalnızca zamanlama dalgalanması boşluk yaratıyorsa artırın; eklenen gecikmeyi yeniden kontrol edin."
+    ],
+    "success": "Bu kaynağı yalnızca yapılandırılmış gönderici/anahtar besler. Daha çok tampon, paket zamanlaması dalgalanmasına toleransı gecikmeyle takas eder.",
+    "check": "Alınan paket olmaması genellikle adres, anahtar, bağlantı noktası veya güvenlik duvarı demektir; daha büyük bir tampon eşleşmeyen eşleştirmeyi onaramaz.",
+    "listen": "Alınan ses B bilgisayarında başlamadan önce eşleştirme tamamlanır. Eklenen yerel benzetim gecikmesini duymak için Tamponu artırın ve gönderici referansıyla karşılaştırın; gerçek ağ kullanılmaz."
+  },
+  "plugin": {
+    "route": [
+      "Kaynak",
+      "Seçilen VST efekti",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Açıkça seçtiğiniz, kurulu bir x64 eklenti klasörünü tarayın ve desteklenen bir sonucu inceleyin.",
+      "İstediğiniz tam eklentiyi taslağa ekleyin ve kola bağlayın.",
+      "Kaydedip oynatın, sonra eklentinin çalışma telemetrisini ve sonraki ölçeri doğrulayın.",
+      "Eklentinin tanımladığı parametre aralıklarını ve düzeyi eşitlenmiş Atlatma karşılaştırmalarını kullanın."
+    ],
+    "success": "Kontrolleri seçilen eklentinin kimliği ve kendi parametre üst verisi belirler. Yalnızca bir tarama sonucu, canlı işlemenin başarılı olduğunu kanıtlamaz.",
+    "check": "Hata verirse hatayı inceleyip bilinçli olarak kurtarın. Korumalı ses yolları, başarısız bir işlemciyi sessizce atlatmak yerine sessiz kalır.",
+    "listen": "Genel bir web sitesi sesi, rastgele kurulu bir eklentiyi gösteremez. Bu sayfa görsel bir yaşam döngüsü açıklaması kullanır ve gerçek efekti nasıl doğrulayacağınızı öğretir."
+  },
+  "instrument": {
+    "route": [
+      "Notalar",
+      "Seçilen VST enstrümanı",
+      "Seviye Ölçer → Çıkış"
+    ],
+    "steps": [
+      "Eklenti klasörünüzü tarayın ve enstrümanı Enstrümanlar listesinden ekleyin.",
+      "Çıkışını bir Seviye Ölçer’e ve bir çıkışa bağlayın, sonra kaydedip oynatın.",
+      "Ekran klavyesinde tuşlara basın veya Notalar şuradan gelir altında bir MIDI aygıtı seçin.",
+      "Herhangi bir ses sürüyorsa Tüm notaları durdur’u kullanın."
+    ],
+    "success": "Bir tuş basılı tutulurken ölçer hareket eder, bıraktığınızda geri düşer.",
+    "check": "Klavye hareket ettiği hâlde ses yoksa genellikle yol durmuştur, çıkış seçilmemiştir veya enstrümanın satıcı lisans uygulamasında oturum açılması gerekir.",
+    "listen": "Web sitesi sesi, bilgisayarınızda kurulu bir enstrümanın yerini tutamaz. Bu sayfa kontrollerin nerede olduğunu ve gerçek olanı nasıl kontrol edeceğinizi gösterir."
+  },
+  "group": {
+    "route": [
+      "İlgili düğümler",
+      "Görsel bölge",
+      "Aynı ses bağlantıları"
+    ],
+    "steps": [
+      "Araçlar’dan bir Grup ekleyin ve ilgili düğümlerin arkasında taşıyıp boyutlandırın.",
+      "Yeniden adlandırmak için adına tıklayın, okunaklı bir renk seçin ve arka plan opaklığını düşük tutun.",
+      "Yakında çalışırken yanlışlıkla hareket etmemesi için bitmiş bölgeyi kilitleyin."
+    ],
+    "success": "Adlandırılmış bir bölge yolun okunmasını kolaylaştırır. Ses yine mevcut kabloları izler; dikdörtgen bir ses işlemcisi değildir.",
+    "check": "Taşıma veya boyutlandırma yapılamıyorsa Kilitli ayarını kontrol edin. Başlığı kontrollerden ve kablolardan uzak tutun.",
+    "listen": "Bu düzenleme şemasının ilgili bir ses örneği yoktur. Gruplamak yalnızca tuval sunumunu değiştirir."
+  },
+  "funVoiceChanger": {
+    "route": [
+      "Mikrofon zinciri",
+      "Eğlenceli Ses Değiştirici",
+      "Discord’a giden kablo"
+    ],
+    "steps": [
+      "Eğlenceli Ses Değiştirici aracını mikrofon araçlarınızdan sonra, Discord’un mikrofon olarak kullandığı çıkıştan önce ekleyin.",
+      "Bir ön ayar seçin, Oynat’a basıp konuşun; perde aşamaları çalışırken denetçi duyduğu notayı gösterir.",
+      "Ön ayarın kaydırıcılarını ayarlayın veya her ayar için aşağıdaki bölümleri açın. Ön ayara sıfırla tarifi geri getirir."
+    ],
+    "success": "Sesiniz, 21 ms sonra, normal sesinizle yaklaşık aynı ses yüksekliğinde seçilen karakter olarak çıkar.",
+    "check": "Efekt Discord’da bozuk duyuluyorsa kablo girişi için Discord’un gürültü bastırmasını kapatın. Perde düzeltme titriyorsa gürültü kapısını düşürün veya araçtan önce Gürültü Azaltma ekleyin.",
+    "listen": "Yapay bir şarkı sesi, seçilen perde ve formantla yeniden üretilir, sonra halka vızıltısı eklenir. Motorun tam sesini değil, her kontrolün neyi değiştirdiğini öğretir."
+  },
+  "soundboard": {
+    "route": [
+      "Ses paneli",
+      "Mikser veya Çıkış"
+    ],
+    "steps": [
+      "Bir Ses paneli ekleyin, çıkışınıza (veya sesinizin olduğu bir Miksere) bağlayın, sonra özelliklerini açın.",
+      "Ses ekle’yi seçin, kitaplıkta arayın, dinlemek için Önizle’ye, bir düğmeye koymak için Kullan’a basın. Planlayın ve uygulayın.",
+      "Araçtaki düğmeye veya özelliklerdeki Oynat’a basın. Her şeyi kesmek için Tümünü durdur’u ekleyin."
+    ],
+    "success": "Ses basar basmaz başlar, tekrar basmak temiz biçimde yeniden başlatır, Tümünü durdur her şeyi yumuşakça kısar.",
+    "check": "Hiçbir şey duyulmuyorsa Ses panelinin bir çıkışa bağlı olduğunu ve oturumun çalıştığını kontrol edin. Seçicideki önizlemeler yalnızca bu bilgisayarda çalar ve yola asla ulaşmaz.",
+    "listen": "Ders, bir düğme basışının nasıl duyulduğunu göstermek için kısa, yerleşik bir ta-da çalar. Bilgisayarınızdan hiçbir dosya okunmaz."
+  }
+}
