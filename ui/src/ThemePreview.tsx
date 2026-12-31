@@ -21,7 +21,9 @@ export function ThemePreview({ theme }: { theme: CustomTheme }) {
       aria-label={tr("g1.previewAria")}
     >
       <div className="theme-preview-topbar">
-        <span className="theme-preview-brand">AudioRouter</span>
+        <span className="theme-preview-brand" lang="en">
+          AudioRouter
+        </span>
         <span className="theme-preview-status">
           <span className="theme-preview-status-dot" />
           {tr("g1.previewRunning")}

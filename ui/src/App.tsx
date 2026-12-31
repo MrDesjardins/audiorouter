@@ -3281,7 +3281,7 @@ function AppContent({ backend = defaultBackend }: { backend?: UiBackend } = {}) 
           aria-busy={!snapshotState.error || reconnecting}
         >
           <p className="eyebrow">{tm("g1.appWorkspace")}</p>
-          <h1>AudioRouter</h1>
+          <h1 lang="en">AudioRouter</h1>
           <p role="status">
             {reconnecting
               ? tm("g1.appReconnectingEllipsis")

@@ -154,7 +154,7 @@ function layoutFor(language: Language) {
 
 // The Russian tab labels do not fit the default 400 px side panel (the Settings
 // gear is cut off), so that shot uses a slightly wider panel.
-const panelWidth: Partial<Record<Language, number>> = { ru: 430 };
+const panelWidth: Partial<Record<Language, number>> = {};
 
 async function setPreferences(page: Page, language: Language, theme: string) {
   const layout = layoutFor(language);
