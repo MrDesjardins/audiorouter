@@ -1,5 +1,24 @@
 # AudioRouter release notes
 
+## 0.0.41 — unsigned experimental preview
+
+- **AudioRouter now speaks Russian, Turkish and Polish,** in addition to
+  English, French and Simplified Chinese. The website and tool guides are
+  translated too. These three translations have not been reviewed by a fluent
+  speaker yet; please [open an issue](https://github.com/MrDesjardins/audiorouter/issues)
+  if something reads wrong.
+- **Search and capitals work correctly in Turkish,** where dotted and dotless I
+  are different letters.
+- **A tool added from the Tools panel appears in the middle of what you are
+  looking at,** without moving the view or covering another tool.
+- **Stream Deck plugin security update.** Its WebSocket library has fixes for
+  four denial-of-service problems. Install the plugin again from the **API** tab
+  after upgrading AudioRouter.
+- **Installing or rolling back:** This Windows x64 per-user MSI requires
+  WebView2 Evergreen and includes no AudioRouter virtual cable driver. Quit
+  AudioRouter before installing manually. Back up your database and recordings
+  and keep the 0.0.40 installer in case you need to revert.
+
 ## 0.0.40 — unsigned experimental preview
 
 - **Version 0.0.39 was never published.** Its changes are included here, below the large-route item.
