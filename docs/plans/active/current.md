@@ -43,7 +43,7 @@ L10N-01–08, SEC-13, DIST-02/05/08. Contents: translated file pickers
 (`FileField`), release cards that wrap long tokens on the website, and corrected
 pairing-encryption text in the network guides and README. The node-limit work on
 `feat/raise-graph-limits` is a feature and is not included. Checks on the branch
-(Windows, 2026-12-31): UI unit tests 1503 (before the three new picker tests),
+(Windows, 2026-12-31): UI unit tests 1503,
 typecheck, lint, format, i18n check, site tests 33, guide-tool tests 19, site
 checks, and the picker and site Playwright specs that need no real backend; the
 picker was viewed in dark, light and high contrast. Not run locally: any Cargo
