@@ -1,5 +1,18 @@
 # AudioRouter release notes
 
+## 0.0.42 — unsigned experimental preview
+
+- **File pickers are translated.** The "Choose File" button and "No file
+  chosen" now follow the language you picked in AudioRouter, not the language
+  of the window.
+- **Network audio guides corrected.** A pairing key does encrypt the audio
+  between your two computers; without one the audio travels unencrypted. The
+  guides said pairing did not encrypt.
+- **Installing or rolling back:** This Windows x64 per-user MSI requires
+  WebView2 Evergreen and includes no AudioRouter virtual cable driver. Quit
+  AudioRouter before installing manually. Back up your database and recordings
+  and keep the 0.0.41 installer in case you need to revert.
+
 ## 0.0.41 — unsigned experimental preview
 
 - **AudioRouter now speaks Russian, Turkish and Polish,** in addition to
