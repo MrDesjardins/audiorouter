@@ -36,6 +36,20 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### 0.0.41 app-only preview — 2026-12-31
+
+Owner asked for a release after merging #277 and will arrange the fluent review
+separately, so Russian, Turkish and Polish ship unreviewed. M08, UI-37,
+L10N-01–08, DIST-02/05/08, SEC-11. Contents: #276, #277 and `ws` 8.23.4 in the
+Stream Deck plugin (the 2026-12-31 scheduled audit failed on it). Bump every
+`audiorouter-*` package by name, merge the version PR, tag the merge commit,
+build `-AppOnly -PerUserMsi` in a fresh clone, compare digests and the update
+feed, run `fresh_install_shell` on the built exe with nothing else running,
+check the three new languages in that exe, then publish as a prerelease. No
+driver or full M08 claim. Rollback: keep the 0.0.40 installer and the
+pre-upgrade database backup; withdraw the feed if necessary. Next: validate the
+version branch.
+
 ### 0.0.39 app-only preview — 2026-12-27
 
 Owner requested a release after #262. M08, DIST-02/05/08, SEC-11, NFR-06.
