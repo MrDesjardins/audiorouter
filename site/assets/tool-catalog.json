@@ -1220,7 +1220,7 @@
         "description": "Grać zainstalowanym instrumentem VST z klawiatury ekranowej, klawiatury MIDI lub skryptu."
       },
       "ru": {
-        "name": "Инструмент",
+        "name": "VST-инструмент",
         "category": "Плагины",
         "description": "Играйте на установленном VST-инструменте с экранной клавиатуры, MIDI-клавиатуры или из скрипта."
       }
