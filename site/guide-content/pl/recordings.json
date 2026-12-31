@@ -37,16 +37,16 @@
       "description": "Bas zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Obniża niskie częstotliwości."
     },
     "bassTreble--trebleDb": {
-      "title": "Sopran",
-      "description": "Sopran zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Zmniejsza jasność."
+      "title": "Wysokie tony",
+      "description": "Wysokie tony zmieniają się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Zmniejsza jasność."
     },
     "bassTreble--bassFrequencyHz": {
       "title": "Częstotliwość basu",
       "description": "Częstotliwość basu zmienia się z 500 Hz na 160 Hz około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Utrzymuje regulację niżej w widmie."
     },
     "bassTreble--trebleFrequencyHz": {
-      "title": "Częstotliwość sopranu",
-      "description": "Częstotliwość sopranu zmienia się z 1,500 Hz na 5,000 Hz około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Utrzymuje regulację w wyższych częstotliwościach."
+      "title": "Częstotliwość wysokich tonów",
+      "description": "Częstotliwość wysokich tonów zmienia się z 1500 Hz na 5000 Hz około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Utrzymuje regulację w wyższych częstotliwościach."
     },
     "bassTreble-overview": {
       "title": "Wszystkie ustawienia",
@@ -114,11 +114,11 @@
     },
     "parametricEq-demo": {
       "title": "Częstotliwość · pasmo 1",
-      "description": "Częstotliwość · pasmo 1 zmienia się z 1,000 Hz na 20 Hz około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Przesuwa go w stronę niższych dźwięków."
+      "description": "Częstotliwość · pasmo 1 zmienia się z 1000 Hz na 20 Hz około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Przesuwa go w stronę niższych dźwięków."
     },
     "parametricEq--band0FrequencyHz": {
       "title": "Częstotliwość · pasmo 1",
-      "description": "Częstotliwość · pasmo 1 zmienia się z 1,000 Hz na 20 Hz około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Przesuwa go w stronę niższych dźwięków."
+      "description": "Częstotliwość · pasmo 1 zmienia się z 1000 Hz na 20 Hz około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Przesuwa go w stronę niższych dźwięków."
     },
     "parametricEq--band0Q": {
       "title": "Q · pasmo 1",
@@ -130,7 +130,7 @@
     },
     "parametricEq--other-bands": {
       "title": "Inne pasma",
-      "description": "Pasmo 2–16 działa tak samo jak pasmo 1, więc tylko pasmo 1 jest nagrywane pole po polu. Około trzeciej sekundy dodawane jest drugie pasmo przez dwukrotne kliknięcie wykresu w miejscu, gdzie ma leżeć (przycisk Dodaj punkt dodaje je zamiast tego przy 1,000 Hz), a potem ustawiane na obniżenie 9 dB przy 5,000 Hz. Pasmo 1 zachowuje podbicie 9 dB przy 1,000 Hz, więc słychać oba pasma naraz, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Panel nazywa każde pasmo punktem: wybierz dowolny z nich w polu Wybierz punkt, aby zmienić jego filtr, częstotliwość, wzmocnienie i Q."
+      "description": "Pasmo 2–16 działa tak samo jak pasmo 1, więc tylko pasmo 1 jest nagrywane pole po polu. Około trzeciej sekundy dodawane jest drugie pasmo przez dwukrotne kliknięcie wykresu w miejscu, gdzie ma leżeć (przycisk Dodaj punkt dodaje je zamiast tego przy 1000 Hz), a potem ustawiane na obniżenie 9 dB przy 5000 Hz. Pasmo 1 zachowuje podbicie 9 dB przy 1000 Hz, więc słychać oba pasma naraz, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Panel nazywa każde pasmo punktem: wybierz dowolny z nich w polu Wybierz punkt, aby zmienić jego filtr, częstotliwość, wzmocnienie i Q."
     },
     "parametricEq-overview": {
       "title": "Wszystkie ustawienia",
@@ -234,11 +234,11 @@
   "delay": {
     "delay-demo": {
       "title": "Opóźnienie",
-      "description": "Opóźnienie zmienia się z 0 ms na 1,000 ms około trzeciej sekundy, gdy przez Synchronizację (opóźnienie) przechodzi prosta pętla perkusji. Przesuwa dźwięk później."
+      "description": "Opóźnienie zmienia się z 0 ms na 1000 ms około trzeciej sekundy, gdy przez Synchronizację (opóźnienie) przechodzi prosta pętla perkusji. Przesuwa dźwięk później."
     },
     "delay--delayMs": {
       "title": "Opóźnienie",
-      "description": "Opóźnienie zmienia się z 0 ms na 1,000 ms około trzeciej sekundy, gdy przez Synchronizację (opóźnienie) przechodzi prosta pętla perkusji. Przesuwa dźwięk później."
+      "description": "Opóźnienie zmienia się z 0 ms na 1000 ms około trzeciej sekundy, gdy przez Synchronizację (opóźnienie) przechodzi prosta pętla perkusji. Przesuwa dźwięk później."
     },
     "delay-overview": {
       "title": "Wszystkie ustawienia",
@@ -248,15 +248,15 @@
   "pitch": {
     "pitch-demo": {
       "title": "Półtony",
-      "description": "Półtony zmieniają się z 0 na −12 około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1,760 Hz. Obniża wysokość."
+      "description": "Półtony zmieniają się z 0 na −12 około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1760 Hz. Obniża wysokość."
     },
     "pitch--semitones": {
       "title": "Półtony",
-      "description": "Półtony zmieniają się z 0 na −12 około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1,760 Hz. Obniża wysokość."
+      "description": "Półtony zmieniają się z 0 na −12 około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1760 Hz. Obniża wysokość."
     },
     "pitch--cents": {
       "title": "Dokładne strojenie",
-      "description": "Dokładne strojenie zmienia się z 0 centów na 70 centów około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1,760 Hz. Lekko podnosi wysokość."
+      "description": "Dokładne strojenie zmienia się z 0 centów na 70 centów około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1760 Hz. Lekko podnosi wysokość."
     },
     "pitch-overview": {
       "title": "Wszystkie ustawienia",
@@ -338,23 +338,23 @@
   "spectralGate": {
     "spectralGate-demo": {
       "title": "Próg ponad szumem",
-      "description": "Próg ponad szumem zmienia się z 3 dB na −20 dB około trzeciej sekundy, gdy przez Bramę spektralną przechodzi brzęczący głos testowy na tle syczenia. Przepuszcza więcej obszarów częstotliwości."
+      "description": "Próg ponad szumem zmienia się z 3 dB na −20 dB około trzeciej sekundy, gdy przez Bramkę spektralną przechodzi brzęczący głos testowy na tle syczenia. Przepuszcza więcej obszarów częstotliwości."
     },
     "spectralGate--thresholdDb": {
       "title": "Próg ponad szumem",
-      "description": "Próg ponad szumem zmienia się z 3 dB na −20 dB około trzeciej sekundy, gdy przez Bramę spektralną przechodzi brzęczący głos testowy na tle syczenia. Przepuszcza więcej obszarów częstotliwości."
+      "description": "Próg ponad szumem zmienia się z 3 dB na −20 dB około trzeciej sekundy, gdy przez Bramkę spektralną przechodzi brzęczący głos testowy na tle syczenia. Przepuszcza więcej obszarów częstotliwości."
     },
     "spectralGate--reductionDb": {
       "title": "Redukcja",
-      "description": "Redukcja zmienia się z 40 dB na 10 dB około trzeciej sekundy, gdy przez Bramę spektralną przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej dźwięku w zablokowanych obszarach."
+      "description": "Redukcja zmienia się z 40 dB na 10 dB około trzeciej sekundy, gdy przez Bramkę spektralną przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej dźwięku w zablokowanych obszarach."
     },
     "spectralGate--learning": {
       "title": "Naucz się szumu",
-      "description": "Naucz się szumu jest włączane około trzeciej sekundy, gdy przez Bramę spektralną przechodzi ciche syczenie tła. Rozpocznij uczenie tylko wtedy, gdy obecne jest niechciane tło."
+      "description": "Naucz się szumu jest włączane około trzeciej sekundy, gdy przez Bramkę spektralną przechodzi ciche syczenie tła. Rozpocznij uczenie tylko wtedy, gdy obecne jest niechciane tło."
     },
     "spectralGate-overview": {
       "title": "Wszystkie ustawienia",
-      "description": "Cichy przegląd panelu Właściwości narzędzia Brama spektralna. Przewija wszystkie ustawienia, a potem wraca na górę."
+      "description": "Cichy przegląd panelu Właściwości narzędzia Bramka spektralna. Przewija wszystkie ustawienia, a potem wraca na górę."
     }
   },
   "firFilter": {
@@ -560,11 +560,11 @@
     },
     "funVoiceChanger--highCutHz": {
       "title": "Odcięcie wysokich",
-      "description": "Odcięcie wysokich zmienia się z 20,000 Hz na 3,000 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Stłumiony, bardziej przytłumiony dźwięk."
+      "description": "Odcięcie wysokich zmienia się z 20 000 Hz na 3000 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Stłumiony, bardziej przytłumiony dźwięk."
     },
     "funVoiceChanger--peakHz": {
       "title": "Częstotliwość szczytu",
-      "description": "Częstotliwość szczytu zmienia się z 1,000 Hz na 2,500 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Jaśniejszy, cieńszy charakter."
+      "description": "Częstotliwość szczytu zmienia się z 1000 Hz na 2500 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Jaśniejszy, cieńszy charakter."
     },
     "funVoiceChanger--peakDb": {
       "title": "Szczyt",
@@ -600,7 +600,7 @@
     },
     "funVoiceChanger--spaceDecayMs": {
       "title": "Długość echa",
-      "description": "Długość echa zmienia się z 1,000 ms na 3,000 ms około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Dłuższe echo."
+      "description": "Długość echa zmienia się z 1000 ms na 3000 ms około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Dłuższe echo."
     },
     "funVoiceChanger--spaceLevelPercent": {
       "title": "Poziom echa",
@@ -666,7 +666,7 @@
     },
     "testSignal--durationMs": {
       "title": "Czas trwania",
-      "description": "Czas trwania zmienia się z 8,000 ms na 2,000 ms około trzeciej sekundy, gdy Sygnał testowy odtwarza swój ton testowy. Wytwarza krótszy sygnał."
+      "description": "Czas trwania zmienia się z 8000 ms na 2000 ms około trzeciej sekundy, gdy Sygnał testowy odtwarza swój ton testowy. Wytwarza krótszy sygnał."
     },
     "testSignal-overview": {
       "title": "Wszystkie ustawienia",

@@ -120,10 +120,10 @@
     "selects": {
       "muted": {
         "caption": "Kol durumu",
-        "aria": "Çizim sessiz durumu",
+        "aria": "Çizim sessize alma durumu",
         "options": {
           "false": "Sinyal geçiyor",
-          "true": "Sessiz"
+          "true": "Sessize alındı"
         }
       }
     }

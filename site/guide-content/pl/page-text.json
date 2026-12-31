@@ -12,12 +12,12 @@
     }
   },
   "bassTreble": {
-    "searchTitle": "Regulacja basu i sopranu dla dźwięku w Windows",
+    "searchTitle": "Regulacja basu i wysokich tonów dla dźwięku w Windows",
     "demo": {
       "bassDb": "Bas",
       "bassFrequencyHz": "Częstotliwość basu",
-      "trebleDb": "Sopran",
-      "trebleFrequencyHz": "Częstotliwość sopranu"
+      "trebleDb": "Wysokie tony",
+      "trebleFrequencyHz": "Częstotliwość wysokich tonów"
     }
   },
   "graphicEq": {
@@ -97,7 +97,7 @@
     }
   },
   "spectralGate": {
-    "searchTitle": "Brama szumów spektralna: usuń szum wentylatora i syczenie",
+    "searchTitle": "Spektralna bramka szumów: usuń szum wentylatora i syczenie",
     "demo": {
       "thresholdDb": "Próg ponad szumem",
       "reductionDb": "Redukcja zablokowanych pasm"

@@ -52,7 +52,7 @@
         }
       ],
       "commonMistakes": [
-        "Çıkış adlı bir Windows kayıt uç noktası, sanal bir kablonun alıcı ucu olabilir; yönü ve kanalları inceleyin.",
+        "Output adlı bir Windows kayıt uç noktası, sanal bir kablonun alıcı ucu olabilir; yönü ve kanalları inceleyin.",
         "Bir geri döngü kaynağını aynı uç noktaya geri yönlendirmeyin.",
         "Eksik bir mikrofon eksik kalır; AudioRouter sessizce başka birini yerine koymaz."
       ]
@@ -389,7 +389,7 @@
       "title": "Kaydedici",
       "purpose": "Bir yol koluna ulaşan sinyali dosyaya kaydedin.",
       "concept": "Kayıt ayrı bir hedeftir; dinleme ve diğer kollar bağımsız devam edebilir.",
-      "signalBehavior": "Kaydet, çalışan ve etkin bir yoldan bir çekim başlatır. Durdur dosyayı boşaltıp kaydeder; oynatmayı durdurmak etkin kayıtları sonlandırır.",
+      "signalBehavior": "Kayda başla, çalışan ve etkin bir yoldan bir çekim başlatır. Durdur dosyayı boşaltıp kaydeder; oynatmayı durdurmak etkin kayıtları sonlandırır.",
       "properties": {
         "format": {
           "label": "Dosya biçimi",
@@ -424,7 +424,7 @@
           "steps": [
             "Mikrofonu bir Kaydediciye dallandırın.",
             "İşlenmiş ses zincirini başka bir Kaydediciye dallandırın.",
-            "Klasörü seçin, Kaydet ve Oynat’a tıklayın, sonra istediğiniz her kolda Kaydet’e basın."
+            "Klasörü seçin, Kaydet ve Oynat’a tıklayın, sonra istediğiniz her kolda Kayda başla’ya basın."
           ]
         },
         {
@@ -432,7 +432,7 @@
           "steps": [
             "Kaynağınızı istediğiniz araçlardan geçirip Kaydediciye bağlayın.",
             "Klasörü seçip onaylayın.",
-            "Kaydet, Oynat, sonra Kaydet; Durdur çekimi kaydeder."
+            "Kaydet, Oynat, sonra Kayda başla; Durdur çekimi kaydeder."
           ]
         }
       ],
@@ -463,7 +463,7 @@
         "pairingKey": {
           "label": "Eşleştirme anahtarı",
           "meaning": "Paketlerin kimliğini doğrulamak için iki düğümde aynı üretilmiş anahtarı kullanın. Boş bırakılırsa eşleştirme yapılmaz; yalnızca yazdırılabilir ASCII, baş ve sonda boşluk olmadan.",
-          "example": "Üret’i kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
+          "example": "Oluştur’u kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
           "caution": "Eşleştirme sesi şifrelemez. Güvendiğiniz bir yerel ağ kullanın. Örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
         }
       },
@@ -520,7 +520,7 @@
         "pairingKey": {
           "label": "Eşleştirme anahtarı",
           "meaning": "Paketlerin kimliğini doğrulamak için iki düğümde aynı üretilmiş anahtarı kullanın. Boş bırakılırsa eşleştirme yapılmaz; yalnızca yazdırılabilir ASCII, baş ve sonda boşluk olmadan.",
-          "example": "Üret’i kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
+          "example": "Oluştur’u kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
           "caution": "Eşleştirme sesi şifrelemez. Güvendiğiniz bir yerel ağ kullanın. Örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
         }
       },
@@ -568,9 +568,9 @@
         },
         "recovery": {
           "label": "Eklenti kurtarma",
-          "meaning": "Yolu durdurun ve güncellenen eklentinin klasörünü yeniden tarayın. Taranan sürümü kullan, durumunuzu ve bağlantılarınızı koruyarak yeni parmak izini hazırlar. Uygulamak için yolu kaydedin. Varsayılanlardan başla, kayıtlı durumu ve kaydırıcı değerlerini bilerek yok sayar; eski durum dosyaları saklanır.",
+          "meaning": "Yolu durdurun ve güncellenen eklentinin klasörünü yeniden tarayın. Taranan sürümü kullan, durumunuzu ve bağlantılarınızı koruyarak yeni parmak izini hazırlar. Uygulamak için yolu kaydedin. Varsayılanlarla başla, kayıtlı durumu ve kaydırıcı değerlerini bilerek yok sayar; eski durum dosyaları saklanır.",
           "example": "Satıcı güncellemesi eklenti dosyasını değiştirirse, düğümü silip bağlantılarını yeniden kurmak yerine taranan sürümü kullanın.",
-          "caution": "Daha yeni bir eklenti önceki durumunu reddedebilir. Varsayılanlardan başla açık bir yedek seçenektir, asla otomatik bir kuru mikrofon atlatması değildir."
+          "caution": "Daha yeni bir eklenti önceki durumunu reddedebilir. Varsayılanlarla başla açık bir yedek seçenektir, asla otomatik bir kuru mikrofon atlatması değildir."
         },
         "sidechain": {
           "label": "Yan zincir girişi",

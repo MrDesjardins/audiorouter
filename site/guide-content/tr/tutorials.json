@@ -255,7 +255,7 @@
     ],
     "steps": [
       "Sessize Al aracını susturmak istediğiniz belirli kola koyun.",
-      "Sessiz’i seçin ve sonraki ölçerin sustuğunu doğrulayın.",
+      "“Sessize alındı” seçeneğini açın ve sonraki ölçerin sustuğunu doğrulayın.",
       "Hazır olunca sinyali bilerek geri getirin; diğer kollar kendi durumlarını korur."
     ],
     "success": "Yalnızca bu düğümden geçen ses susturulur; genel bir mikrofon anahtarı gibi çalışmaz.",
@@ -482,7 +482,7 @@
     ],
     "steps": [
       "Kaydedilecek kolu Kaydediciye bağlayın ve ilk çekimden önce bir kayıt klasörü seçip onaylayın.",
-      "Oturumu kaydedip oynatın, sonra Kaydet’e basın. Otomatik kayıt etkin değilse kayıt ayrı ve bilinçli bir işlemdir.",
+      "Oturumu kaydedip oynatın, sonra Kayda başla’ya basın. Otomatik kayıt etkin değilse kayıt ayrı ve bilinçli bir işlemdir.",
       "Çekimi sonlandırmak için Durdur’a basın, Kayıt bölümünde bulun ve tamamlanan dosyayı oynatın.",
       "Uzun bir çekime güvenmeden önce kaydedilen dosyayı ve kolu kontrol edin; bölmeyi yalnızca işe yarıyorsa ayarlayın."
     ],

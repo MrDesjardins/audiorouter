@@ -36,9 +36,9 @@
       "Wskaźnik poziomu → Wyjście"
     ],
     "steps": [
-      "Zacznij od Basu i Sopranu na 0 dB, aby półki były płaskie.",
+      "Zacznij od Basu i Wysokich tonów na 0 dB, aby półki były płaskie.",
       "Na dudnienie wypróbuj Bas −3 dB i obniż częstotliwość basu, aby skupić się na dole, a nie na wszystkich niskich średnich.",
-      "Dla jasności wypróbuj Sopran +2 dB. Podnieś częstotliwość sopranu, aby wpływać głównie na górę pasma.",
+      "Dla jasności wypróbuj Wysokie tony +2 dB. Podnieś częstotliwość wysokich tonów, aby wpływać głównie na górę pasma.",
       "Dopasuj głośność wyjścia przed porównaniem z pominięciem; sprawdź zapas poziomu po podbiciach."
     ],
     "success": "Półki zmieniają szerokie obszary. Częstotliwość przesuwa przejście; to nie jest osobna regulacja wzmocnienia.",
@@ -219,7 +219,7 @@
   "spectralGate": {
     "route": [
       "Szumiące źródło",
-      "Brama spektralna",
+      "Bramka spektralna",
       "Wyjście"
     ],
     "steps": [

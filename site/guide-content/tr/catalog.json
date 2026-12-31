@@ -85,7 +85,7 @@
   },
   "delay": {
     "name": "Gecikme",
-    "description": "0 ile 1,000 ms arasında denetimli bir gecikme ekler."
+    "description": "0 ile 1000 ms arasında denetimli bir gecikme ekler."
   },
   "timeShift": {
     "description": "Sınırlı bir tamponla canlı sesi duraklatır, geri veya ileri atlar ve canlıya döner."

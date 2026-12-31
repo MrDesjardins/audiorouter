@@ -1028,7 +1028,7 @@
       "pl": {
         "name": "Synchronizacja (opóźnienie)",
         "category": "Czas i wysokość",
-        "description": "Dodaj kontrolowane opóźnienie od 0 do 1,000 ms."
+        "description": "Dodaj kontrolowane opóźnienie od 0 do 1000 ms."
       },
       "ru": {
         "name": "Задержка",
@@ -1038,7 +1038,7 @@
       "tr": {
         "name": "Gecikme",
         "category": "Zaman ve perde",
-        "description": "0 ile 1,000 ms arasında denetimli bir gecikme ekler."
+        "description": "0 ile 1000 ms arasında denetimli bir gecikme ekler."
       }
     },
     {
@@ -1346,7 +1346,7 @@
         "description": "学习每个频率的噪声底限，并把低于它的频段调低。"
       },
       "pl": {
-        "name": "Brama spektralna",
+        "name": "Bramka spektralna",
         "category": "Oczyszczanie",
         "description": "Naucz się progu szumu dla każdej częstotliwości i ściszaj pasma poniżej niego."
       },

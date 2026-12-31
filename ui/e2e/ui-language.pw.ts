@@ -346,3 +346,41 @@ for (const [tag, tools, search, common, guide, gain, help, properties, enabled] 
     await expect(editor.getByRole("group", { name: gainChoicesByTag[tag], exact: true })).toBeVisible();
   });
 }
+
+// The header status and the Setup check summary are one-line slots of a fixed width.
+for (const tag of ["pl", "ru", "tr"]) {
+  test(`${tag}: the muted status and a short setup summary are not cut off`, async ({ page }) => {
+    await page.addInitScript((tag) => {
+      localStorage.setItem("audiorouter.ui.language", tag);
+      const finding = (severity: string) => ({
+        code: "cableRate",
+        severity,
+        sessionId: "test",
+        sessionName: "Test",
+        message: "message",
+        fix: "fix",
+      });
+      Object.assign(window, {
+        // The harness starts with the microphone privacy mute on.
+        __routeFixtureRunning: true,
+        __routeFixtureSetupCheck: {
+          findings: [finding("problem"), finding("tip")],
+          truncated: 0,
+          sessionsChecked: 2,
+          devicesChecked: 8,
+          notChecked: [],
+        },
+      });
+    }, tag);
+    await page.goto("/route-harness.html");
+    const cutOff = (selector: string) => page.locator(selector).evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect(page.locator(".audio-run-state.is-mic-muted")).toBeVisible();
+    expect(await cutOff(".audio-run-state")).toBeLessThanOrEqual(0);
+    await page
+      .getByRole("tab")
+      .filter({ has: page.getByTestId("status-problem-indicator") })
+      .click();
+    await expect(page.locator(".setup-check-summary")).toContainText("2");
+    expect(await cutOff(".setup-check-summary")).toBeLessThanOrEqual(0);
+  });
+}

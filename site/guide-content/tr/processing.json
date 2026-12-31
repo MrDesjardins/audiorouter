@@ -973,10 +973,10 @@
       "title": "Sessize Al",
       "purpose": "Grafiğin belirli bir kolunu susturun.",
       "concept": "Sessize Al aracını susturmak istediğiniz tam kola koyun. Etki alanı bu düğümden geçen bağlantıları izler; hangi girişin veya karışımın etkilendiği böylece açıkça görülür.",
-      "signalBehavior": "Sessiz, bu düğümün sıfır çıkış verdiği anlamına gelir. Diğer bağımsız kollar bu düğümden etkilenmez.",
+      "signalBehavior": "“Sessize alındı”, bu düğümün sıfır çıkış verdiği anlamına gelir. Diğer bağımsız kollar bu düğümden etkilenmez.",
       "properties": {
         "muted": {
-          "label": "Sessiz",
+          "label": "Sessize alındı",
           "meaning": "Bu düğümden geçen kolu susturur.",
           "increase": "Açık, bu araçtan sessizlik gönderir.",
           "decrease": "Kapalı, bu aracın girişini geçirmesine izin verir.",
@@ -990,7 +990,7 @@
           "steps": [
             "Sessize Al aracını doğrudan o mikrofonun ardına koyun.",
             "Sonraki ses araçlarını Sessize Al çıkışına bağlayın.",
-            "Sessiz ayarını açıp kapatın ve ilgisiz kaynaklar sürerken bu kolun durduğunu doğrulayın."
+            "“Sessize alındı” ayarını açıp kapatın ve ilgisiz kaynaklar sürerken bu kolun durduğunu doğrulayın."
           ]
         },
         {
@@ -1177,7 +1177,7 @@
           "caution": "Varsayılan olarak kapalıdır; böylece oyun sesi turlar sırasında tam düzeyde kalır."
         },
         "duckBetweenRounds": {
-          "label": "Turlar ve sonuçlar arasında",
+          "label": "Tur araları ve sonuçlar",
           "meaning": "Sonuç ve turlar arası aşamaların Otomatik Kısmayı devreye sokup sokmadığı.",
           "increase": "Açık, turlar arasında bu kolu azaltır.",
           "decrease": "Kapalı, sonuçları normal ses düzeyinde bırakır.",
@@ -1375,12 +1375,12 @@
           "caution": "Net, sesli bir ses gerektirir; gürültü ve fısıltılar olduğu gibi bırakılır."
         },
         "key": {
-          "label": "Ton",
-          "meaning": "Düzeltme gamının tonu.",
-          "increase": "Eşlik ettiğiniz şarkının tonunu seçin.",
-          "decrease": "Kromatik tonu yok sayar.",
+          "label": "Tonalite",
+          "meaning": "Düzeltme gamının tonalitesi.",
+          "increase": "Eşlik ettiğiniz şarkının tonalitesini seçin.",
+          "decrease": "Kromatik tonaliteyi yok sayar.",
           "example": "Do majör birçok basit melodiye uyar.",
-          "caution": "Monoton’da ton, tutulan tek notadır."
+          "caution": "Monoton’da tonalite, tutulan tek notadır."
         },
         "scale": {
           "label": "Gam",
@@ -1495,7 +1495,7 @@
           "caution": "Bozulma ses yüksekliği ekler; çıkış düzeyini kontrol edin."
         },
         "drivePercent": {
-          "label": "Sürüş",
+          "label": "Drive",
           "meaning": "Sesin bozulmaya ne kadar zorlandığı.",
           "increase": "Daha fazla bozulma.",
           "decrease": "Daha temiz.",
@@ -1515,7 +1515,7 @@
           "meaning": "Ton filtrelerini açar.",
           "increase": "Açık: alçak kesim, yüksek kesim ve tepe uygulanır.",
           "decrease": "Kapalı: tam aralık.",
-          "example": "Telsiz 300–3,000 Hz kullanır.",
+          "example": "Telsiz 300–3000 Hz kullanır.",
           "caution": "Dar aralıklar ince duyulur; telsiz ve telefon için amaç budur."
         },
         "lowCutHz": {
@@ -1531,7 +1531,7 @@
           "meaning": "Bu frekansın üstündeki tizi kaldırır.",
           "increase": "Daha parlak ses.",
           "decrease": "Daha donuk, daha boğuk ses.",
-          "example": "Telsiz için 3,000 Hz.",
+          "example": "Telsiz için 3000 Hz.",
           "caution": "Ton kapalıyken etkisi yoktur."
         },
         "peakHz": {
@@ -1611,7 +1611,7 @@
           "meaning": "Yankının sönmesinin ne kadar sürdüğü.",
           "increase": "Daha uzun yankı.",
           "decrease": "Daha kısa yankı.",
-          "example": "Mağara için 2,500 ms.",
+          "example": "Mağara için 2500 ms.",
           "caution": "Uzun yankılar kesintisiz konuşmada üst üste birikir."
         },
         "spaceLevelPercent": {
@@ -1644,7 +1644,7 @@
           "title": "Ayarlanmış vokal gibi duyulun",
           "steps": [
             "Perde Düzeltme (sert) seçin.",
-            "Ton ve Gamı şarkıya göre ayarlayın veya Kromatik bırakın.",
+            "Tonalite ve Gamı şarkıya göre ayarlayın veya Kromatik bırakın.",
             "Yavaşça söyleyin; daha doğal bir ses için Yeniden ayar hızını yükseltin."
           ]
         },

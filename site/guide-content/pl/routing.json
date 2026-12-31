@@ -414,7 +414,7 @@
         "recordingRoot": {
           "label": "Folder nagrań",
           "meaning": "Wybierz i zatwierdź folder przed pierwszym nagraniem. To wspólna konfiguracja nagrywania, a nie parametr audio pojedynczego narzędzia.",
-          "example": "Użyj sugerowanego folderu Muzyka/Nagrania AudioRouter lub innej zatwierdzonej lokalnej lokalizacji.",
+          "example": "Użyj sugerowanego folderu Muzyka/AudioRouter Recordings lub innej zatwierdzonej lokalnej lokalizacji.",
           "caution": "Sugestia nie jest stosowana po cichu; użyj przycisku Użyj tego folderu."
         }
       },
@@ -463,7 +463,7 @@
         "pairingKey": {
           "label": "Klucz parowania",
           "meaning": "Użyj tego samego wygenerowanego klucza w obu narzędziach do uwierzytelniania pakietów. Pusty oznacza niesparowany; tylko drukowany ASCII, bez zewnętrznych spacji.",
-          "example": "Użyj Generuj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
+          "example": "Użyj Wygeneruj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
           "caution": "Parowanie nie szyfruje dźwięku. Używaj zaufanej sieci lokalnej. Nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
         }
       },
@@ -520,7 +520,7 @@
         "pairingKey": {
           "label": "Klucz parowania",
           "meaning": "Użyj tego samego wygenerowanego klucza w obu narzędziach do uwierzytelniania pakietów. Pusty oznacza niesparowany; tylko drukowany ASCII, bez zewnętrznych spacji.",
-          "example": "Użyj Generuj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
+          "example": "Użyj Wygeneruj, a potem prywatnie skopiuj wynikowy klucz do drugiego narzędzia.",
           "caution": "Parowanie nie szyfruje dźwięku. Używaj zaufanej sieci lokalnej. Nigdy nie umieszczaj prawdziwego klucza parowania w przykładach ani diagnostyce."
         }
       },

@@ -46,7 +46,7 @@
     },
     "bassTreble--trebleFrequencyHz": {
       "title": "Tiz frekansı",
-      "description": "Yaklaşık üç saniye sonra Tiz frekansı: 1,500 Hz → 5,000 Hz. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Ayarı daha yüksek frekanslarda tutar."
+      "description": "Yaklaşık üç saniye sonra Tiz frekansı: 1500 Hz → 5000 Hz. Bu sırada Bas ve Tiz aracından sabit pembe gürültü geçer. Ayarı daha yüksek frekanslarda tutar."
     },
     "bassTreble-overview": {
       "title": "Tüm ayarlar",
@@ -114,11 +114,11 @@
     },
     "parametricEq-demo": {
       "title": "Frekans · bant 1",
-      "description": "Yaklaşık üç saniye sonra Frekans · bant 1: 1,000 Hz → 20 Hz. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Daha pes içeriğe doğru taşır."
+      "description": "Yaklaşık üç saniye sonra Frekans · bant 1: 1000 Hz → 20 Hz. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Daha pes içeriğe doğru taşır."
     },
     "parametricEq--band0FrequencyHz": {
       "title": "Frekans · bant 1",
-      "description": "Yaklaşık üç saniye sonra Frekans · bant 1: 1,000 Hz → 20 Hz. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Daha pes içeriğe doğru taşır."
+      "description": "Yaklaşık üç saniye sonra Frekans · bant 1: 1000 Hz → 20 Hz. Bu sırada Gelişmiş EQ aracından sabit pembe gürültü geçer. Daha pes içeriğe doğru taşır."
     },
     "parametricEq--band0Q": {
       "title": "Q · bant 1",
@@ -130,7 +130,7 @@
     },
     "parametricEq--other-bands": {
       "title": "Diğer bantlar",
-      "description": "2–16 numaralı bantlar 1. bant ile aynı çalışır, bu yüzden yalnızca 1. bant alan alan kaydedilmiştir. Yaklaşık üç saniye sonra, grafikte olması gereken yere çift tıklanarak ikinci bir bant eklenir (Nokta ekle düğmesi ise 1,000 Hz’e ekler), sonra 5,000 Hz’de 9 dB kesmeye ayarlanır. 1. bant 1,000 Hz’deki 9 dB yükseltmesini korur; böylece sabit pembe gürültü Gelişmiş EQ’dan geçerken iki bandı birlikte duyarsınız. Panel her banda nokta der: filtresini, frekansını, kazancını ve Q’sunu değiştirmek için Nokta seç’ten herhangi birini seçin."
+      "description": "2–16 numaralı bantlar 1. bant ile aynı çalışır, bu yüzden yalnızca 1. bant alan alan kaydedilmiştir. Yaklaşık üç saniye sonra, grafikte olması gereken yere çift tıklanarak ikinci bir bant eklenir (Nokta ekle düğmesi ise 1000 Hz’e ekler), sonra 5000 Hz’de 9 dB kesmeye ayarlanır. 1. bant 1000 Hz’deki 9 dB yükseltmesini korur; böylece sabit pembe gürültü Gelişmiş EQ’dan geçerken iki bandı birlikte duyarsınız. Panel her banda nokta der: filtresini, frekansını, kazancını ve Q’sunu değiştirmek için Nokta seç’ten herhangi birini seçin."
     },
     "parametricEq-overview": {
       "title": "Tüm ayarlar",
@@ -234,11 +234,11 @@
   "delay": {
     "delay-demo": {
       "title": "Gecikme",
-      "description": "Yaklaşık üç saniye sonra Gecikme: 0 ms → 1,000 ms. Bu sırada Senkronizasyon (gecikme) aracından basit bir davul döngüsü geçer. Sesi daha sonraya kaydırır."
+      "description": "Yaklaşık üç saniye sonra Gecikme: 0 ms → 1000 ms. Bu sırada Senkronizasyon (gecikme) aracından basit bir davul döngüsü geçer. Sesi daha sonraya kaydırır."
     },
     "delay--delayMs": {
       "title": "Gecikme",
-      "description": "Yaklaşık üç saniye sonra Gecikme: 0 ms → 1,000 ms. Bu sırada Senkronizasyon (gecikme) aracından basit bir davul döngüsü geçer. Sesi daha sonraya kaydırır."
+      "description": "Yaklaşık üç saniye sonra Gecikme: 0 ms → 1000 ms. Bu sırada Senkronizasyon (gecikme) aracından basit bir davul döngüsü geçer. Sesi daha sonraya kaydırır."
     },
     "delay-overview": {
       "title": "Tüm ayarlar",
@@ -248,15 +248,15 @@
   "pitch": {
     "pitch-demo": {
       "title": "Yarım tonlar",
-      "description": "Yaklaşık üç saniye sonra Yarım tonlar: 0 → −12. Bu sırada Perde aracından 220 Hz’den 1,760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi düşürür."
+      "description": "Yaklaşık üç saniye sonra Yarım tonlar: 0 → −12. Bu sırada Perde aracından 220 Hz’den 1760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi düşürür."
     },
     "pitch--semitones": {
       "title": "Yarım tonlar",
-      "description": "Yaklaşık üç saniye sonra Yarım tonlar: 0 → −12. Bu sırada Perde aracından 220 Hz’den 1,760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi düşürür."
+      "description": "Yaklaşık üç saniye sonra Yarım tonlar: 0 → −12. Bu sırada Perde aracından 220 Hz’den 1760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi düşürür."
     },
     "pitch--cents": {
       "title": "İnce ayar",
-      "description": "Yaklaşık üç saniye sonra İnce ayar: 0 sent → 70 sent. Bu sırada Perde aracından 220 Hz’den 1,760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi hafifçe yükseltir."
+      "description": "Yaklaşık üç saniye sonra İnce ayar: 0 sent → 70 sent. Bu sırada Perde aracından 220 Hz’den 1760 Hz’e basamaklı yükselen bir ton geçer. Perdeyi hafifçe yükseltir."
     },
     "pitch-overview": {
       "title": "Tüm ayarlar",
@@ -373,8 +373,8 @@
   },
   "mute": {
     "mute-demo": {
-      "title": "Sessiz",
-      "description": "Yaklaşık üç saniye sonra Sessiz açılır. Bu sırada Sessize Al aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. Açık, bu araçtan sessizlik gönderir."
+      "title": "Sessize alındı",
+      "description": "Yaklaşık üç saniye sonra “Sessize alındı” açılır. Bu sırada Sessize Al aracından kısık ve yüksek arasında atlayan 220 Hz bir ton geçer. Açık, bu araçtan sessizlik gönderir."
     },
     "mute-overview": {
       "title": "Tüm ayarlar",
@@ -483,8 +483,8 @@
       "description": "Yaklaşık üç saniye sonra Perde düzeltme kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Ses kendi perdesini korur."
     },
     "funVoiceChanger--key": {
-      "title": "Ton",
-      "description": "Yaklaşık üç saniye sonra Ton: C → C♯. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Düzeltme gamının tonu."
+      "title": "Tonalite",
+      "description": "Yaklaşık üç saniye sonra Tonalite: C → C♯. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Düzeltme gamının tonalitesi."
     },
     "funVoiceChanger--scale": {
       "title": "Gam",
@@ -543,8 +543,8 @@
       "description": "Yaklaşık üç saniye sonra Doygunluk kapatılır. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Bozulma yoktur."
     },
     "funVoiceChanger--drivePercent": {
-      "title": "Sürüş",
-      "description": "Yaklaşık üç saniye sonra Sürüş: 45% → 80%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha fazla bozulma."
+      "title": "Drive",
+      "description": "Yaklaşık üç saniye sonra Drive: 45% → 80%. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha fazla bozulma."
     },
     "funVoiceChanger--whisperPercent": {
       "title": "Fısıltı",
@@ -560,11 +560,11 @@
     },
     "funVoiceChanger--highCutHz": {
       "title": "Yüksek kesim",
-      "description": "Yaklaşık üç saniye sonra Yüksek kesim: 20,000 Hz → 3,000 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha donuk, daha boğuk ses."
+      "description": "Yaklaşık üç saniye sonra Yüksek kesim: 20.000 Hz → 3000 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha donuk, daha boğuk ses."
     },
     "funVoiceChanger--peakHz": {
       "title": "Tepe frekansı",
-      "description": "Yaklaşık üç saniye sonra Tepe frekansı: 1,000 Hz → 2,500 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha parlak, daha ince karakter."
+      "description": "Yaklaşık üç saniye sonra Tepe frekansı: 1000 Hz → 2500 Hz. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha parlak, daha ince karakter."
     },
     "funVoiceChanger--peakDb": {
       "title": "Tepe",
@@ -600,7 +600,7 @@
     },
     "funVoiceChanger--spaceDecayMs": {
       "title": "Yankı uzunluğu",
-      "description": "Yaklaşık üç saniye sonra Yankı uzunluğu: 1,000 ms → 3,000 ms. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha uzun yankı."
+      "description": "Yaklaşık üç saniye sonra Yankı uzunluğu: 1000 ms → 3000 ms. Bu sırada Eğlenceli Ses Değiştirici aracından perdesi yükselip alçalan bir test sesi geçer. Daha uzun yankı."
     },
     "funVoiceChanger--spaceLevelPercent": {
       "title": "Yankı düzeyi",
@@ -666,7 +666,7 @@
     },
     "testSignal--durationMs": {
       "title": "Süre",
-      "description": "Yaklaşık üç saniye sonra Süre: 8,000 ms → 2,000 ms. Bu sırada Test Sinyali test tonunu çalar. Daha kısa bir patlama üretir."
+      "description": "Yaklaşık üç saniye sonra Süre: 8000 ms → 2000 ms. Bu sırada Test Sinyali test tonunu çalar. Daha kısa bir patlama üretir."
     },
     "testSignal-overview": {
       "title": "Tüm ayarlar",

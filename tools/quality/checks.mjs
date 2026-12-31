@@ -23,6 +23,9 @@ export const checks = {
   'ui-format': [npm('ui', 'run', 'format:check')],
   'ui-lint': [npm('ui', 'run', 'lint')],
   'ui-type': [npm('ui', 'run', 'typecheck:all')],
+  // Every catalog key, plural form and placeholder, and the generated key and
+  // tray-text files. Comparing ui_language.rs needs rustfmt.
+  'ui-i18n': [npm('ui', 'run', 'i18n:check')],
   'ui-tests': [npm('ui', 'test')],
   'ui-build': [npm('ui', 'run', 'build')],
   browser: [process.env.BROWSER_SHARD
@@ -45,7 +48,7 @@ export function fullChecks(flags) {
     ...(flags.docs ? ['docs'] : []), ...(flags.site ? ['site'] : []),
     ...(flags.backend ? ['rust-format', 'rust-clippy', 'rust-tests', 'shell-tests', 'cli-parity'] : []),
     ...(flags.backend || flags.contracts ? ['contract-type', 'contract-drift'] : []),
-    ...(flags.ui ? ['ui-format', 'ui-lint', 'ui-tests', 'ui-build'] : []),
+    ...(flags.ui ? ['ui-format', 'ui-lint', 'ui-i18n', 'ui-tests', 'ui-build'] : []),
     ...(flags.backend || flags.ui ? ['browser'] : []),
     ...(flags.streamdeck ? ['streamdeck-type', 'streamdeck-tests', 'streamdeck-build'] : []),
     ...(flags.probe ? ['probe-build'] : []), ...(flags.sdk ? ['sdk-provenance'] : []),

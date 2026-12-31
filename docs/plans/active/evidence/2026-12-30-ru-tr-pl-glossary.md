@@ -1,6 +1,6 @@
 # Translation glossary for Russian, Turkish and Polish (app and website)
 
-Date: 2026-12-30. Written by the agent for [the l10n plan](l10n-ru-tr-pl-2026-12-30.md).
+Date: 2026-12-30. Written by the agent for [the l10n plan](../l10n-ru-tr-pl-2026-12-30.md).
 Russian and Turkish were added with their app catalogs. A fluent reviewer must
 still approve every term (L10N-04).
 
@@ -27,7 +27,7 @@ phrase instead ("Aygıt: {{name}}").
 | output device | urządzenie wyjściowe | устройство вывода | çıkış aygıtı | tool name: "Urządzenie wyjściowe" / "Устройство вывода" / "Çıkış Aygıtı" |
 | virtual cable | kabel wirtualny | виртуальный кабель | sanal kablo | Cable input: "Wejście kabla" / "Вход кабеля" / "Kablo Girişi"; Cable output: "Wyjście kabla" / "Выход кабеля" / "Kablo Çıkışı" |
 | endpoint | punkt końcowy | конечная точка | uç nokta | pt. Windows: "punkt końcowy urządzenia" / "конечная точка устройства" / "aygıt uç noktası" |
-| mute (noun/state) | wyciszenie | без звука, заглушение | sessiz, sessize alma | state "Wyciszono" / "Без звука" / "Sessiz"; button "Wycisz" / "Заглушить" / "Sessize al" |
+| mute (noun/state) | wyciszenie | без звука, заглушение | sessize alma | state "Wyciszono" / "Без звука" / "Sessize alındı"; button "Wycisz" / "Заглушить" / "Sessize al". A quiet but live signal is "cisza" / "тишина" / "sessiz", never the muted word |
 | privacy mute | wyciszenie prywatności | приватное отключение звука | gizlilik sessizliği | the microphone privacy latch; never softened |
 | gate | bramka szumów | гейт (шумовой гейт) | kapı (gürültü kapısı) | tool name "Bramka szumów" / "Гейт" / "Kapı" |
 | limiter | limiter | лимитер | limiter | tool name "Limiter" / "Лимитер" / "Limiter" |
@@ -53,6 +53,8 @@ phrase instead ("Aygıt: {{name}}").
 | threshold | próg | порог | eşik | |
 | duck | automatyczne ściszanie | приглушение | otomatik kısma | tool name "Automatyczne ściszanie" / "Приглушение" / "Otomatik Kısma" |
 | soundboard | tablica dźwięków | звуковая панель | ses paneli | |
+| arm (recorder) | uzbrój | взвести | kayda hazırla | never the word for Install |
+| treble | wysokie tony | высокие частоты | tiz | Polish "sopran" is a singing voice |
 | meter | wskaźnik poziomu | индикатор уровня | seviye ölçer | tool name "Wskaźnik poziomu" / "Индикатор уровня" / "Seviye Ölçer" |
 | tray | zasobnik | системный трей | sistem tepsisi | Windows notification area |
 | token (bearer) | token | токен | belirteç | |
@@ -91,7 +93,7 @@ phrase instead ("Aygıt: {{name}}").
 | declick | Usuwanie trzasków | Удаление щелчков | Tık Giderme |
 | denoise | Redukcja szumu | Шумоподавление | Gürültü Azaltma |
 | speech-denoise | Redukcja szumu mowy | Шумоподавление речи | Konuşma Gürültü Azaltma |
-| spectral-gate | Brama spektralna | Спектральный гейт | Spektral Kapı |
+| spectral-gate | Bramka spektralna | Спектральный гейт | Spektral Kapı |
 | fir-filter | Filtr FIR | FIR-фильтр | FIR Filtresi |
 | time-shift | Przesunięcie w czasie | Сдвиг по времени | Zaman Kaydırma |
 | mixer | Mikser | Микшер | Mikser |

@@ -1122,10 +1122,11 @@
       "eyebrow": "Premiers pas",
       "heading": "Configurer une route sur ce PC",
       "connect": "Connectez-vous à AudioRouter pour vérifier les périphériques disponibles.",
-      "found_one": "{{count}} entrée et {{renders}} {{outputs}} détectées. Choisissez les périphériques voulus dans les propriétés de chaque outil.",
-      "found_other": "{{count}} entrées et {{renders}} {{outputs}} détectées. Choisissez les périphériques voulus dans les propriétés de chaque outil.",
-      "outputOne": "sortie",
-      "outputOther": "sorties",
+      "found_one": "{{count}} entrée et {{outputs}} détectées. Choisissez les périphériques voulus dans les propriétés de chaque outil.",
+      "found_other": "{{count}} entrées et {{outputs}} détectées. Choisissez les périphériques voulus dans les propriétés de chaque outil.",
+      "outputs_one": "{{count}} sortie",
+      "outputs_many": "{{count}} sorties",
+      "outputs_other": "{{count}} sorties",
       "noPair": "Aucune paire entrée-sortie complète n’est disponible. Branchez ou activez vos périphériques audio, puis actualisez la liste. AudioRouter n’installe jamais de pilote audio de lui-même.",
       "step1": "Ouvrez Outils et ajoutez Input Device et Output Device, ou commencez avec Test Signal.",
       "step2": "Choisissez un périphérique disponible dans les propriétés de chaque outil, puis reliez les outils pour former la route.",
@@ -1134,7 +1135,7 @@
       "setUpDiscord": "Configurer pour Discord",
       "refresh": "Actualiser les périphériques",
       "virtualCable": "Pour envoyer le son du micro à une autre application, utilisez un périphérique audio virtuel compatible déjà installé, comme VB-Cable ou Voicemeeter. Téléchargez-le auprès de son fournisseur et installez-le séparément.",
-      "found_many": "{{count}} entrées et {{renders}} {{outputs}} détectées. Choisissez les périphériques voulus dans les propriétés de chaque outil."
+      "found_many": "{{count}} entrées et {{outputs}} détectées. Choisissez les périphériques voulus dans les propriétés de chaque outil."
     },
     "quit": {
       "quitting": "Fermeture…",

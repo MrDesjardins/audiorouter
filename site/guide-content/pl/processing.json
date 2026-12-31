@@ -78,7 +78,7 @@
     "bassTreble": {
       "title": "Niskie i wysokie tony",
       "purpose": "Dostosuj ciepło i jasność za pomocą dwóch półek.",
-      "concept": "Dwie osobne półki kształtują niski i wysoki koniec pasma. Bas i Sopran mają własne wzmocnienie i częstotliwość przejścia; nie jest to jedno ruchome pasmo szczytowe.",
+      "concept": "Dwie osobne półki kształtują niski i wysoki koniec pasma. Bas i Wysokie tony mają własne wzmocnienie i częstotliwość przejścia; nie jest to jedno ruchome pasmo szczytowe.",
       "signalBehavior": "Oba ustawienia działają łącznie. Obecne domyślne wartości 500 Hz i 1500 Hz obejmują więcej mowy niż pierwotne strojenie 120 Hz / 6000 Hz.",
       "properties": {
         "bassDb": {
@@ -90,7 +90,7 @@
           "caution": "Częstotliwość zmienia, jak duża część mowy jest objęta."
         },
         "trebleDb": {
-          "label": "Sopran",
+          "label": "Wysokie tony",
           "meaning": "Wielkość szerokiej półki wysokich częstotliwości.",
           "increase": "Zwiększa jasność.",
           "decrease": "Zmniejsza jasność.",
@@ -106,10 +106,10 @@
           "caution": "Zmiana częstotliwości może sprawić, że ta sama wartość dB zabrzmi mocniej."
         },
         "trebleFrequencyHz": {
-          "label": "Częstotliwość sopranu",
-          "meaning": "Granica przejścia półki sopranu.",
+          "label": "Częstotliwość wysokich tonów",
+          "meaning": "Granica przejścia półki wysokich tonów.",
           "increase": "Utrzymuje regulację w wyższych częstotliwościach.",
-          "decrease": "Obejmuje więcej mowy regulacją sopranu.",
+          "decrease": "Obejmuje więcej mowy regulacją wysokich tonów.",
           "example": "Wypróbuj 6000 Hz, aby zmienić górę pasma, zostawiając więcej obecności głosu.",
           "caution": "Dopuszczalny zakres częstotliwości w czasie działania zależy od częstotliwości próbkowania."
         }
@@ -119,14 +119,14 @@
           "title": "Zmniejsz dudniący mikrofon",
           "steps": [
             "Wypróbuj Bas −3 dB przy 500 Hz.",
-            "Podczas oceny zostaw Sopran na 0 dB.",
+            "Podczas oceny zostaw Wysokie tony na 0 dB.",
             "Porównaj z pominięciem przy dopasowanym poziomie odsłuchu."
           ]
         },
         {
           "title": "Skup się na skrajnych częstotliwościach",
           "steps": [
-            "Ustaw częstotliwość basu na 120 Hz, a częstotliwość sopranu na 6000 Hz.",
+            "Ustaw częstotliwość basu na 120 Hz, a częstotliwość wysokich tonów na 6000 Hz.",
             "Zachowaj wybrane wartości wzmocnienia i porównaj węższe obszary, których dotyczą."
           ]
         }
@@ -851,9 +851,9 @@
       ]
     },
     "spectralGate": {
-      "title": "Brama spektralna",
+      "title": "Bramka spektralna",
       "purpose": "Bramkuj poszczególne obszary częstotliwości względem wyuczonego profilu szumu.",
-      "concept": "Brama spektralna uczy się profilu szumu, a potem porównuje każdy obszar częstotliwości z progiem ponad tym profilem. Redukcja określa, jak głęboko tłumione są pasma poniżej progu.",
+      "concept": "Bramka spektralna uczy się profilu szumu, a potem porównuje każdy obszar częstotliwości z progiem ponad tym profilem. Redukcja określa, jak głęboko tłumione są pasma poniżej progu.",
       "signalBehavior": "Próg ponad szumem to względny margines, a nie bezwzględny próg dBFS. Redukcja określa, jak mocno tłumione są zablokowane obszary. Ucz narzędzie szumu, gdy słychać tylko niechciane tło.",
       "properties": {
         "thresholdDb": {
@@ -866,7 +866,7 @@
         },
         "reductionDb": {
           "label": "Redukcja",
-          "meaning": "Tłumienie obszarów częstotliwości blokowanych przez bramę spektralną.",
+          "meaning": "Tłumienie obszarów częstotliwości blokowanych przez bramkę spektralną.",
           "increase": "Wycisza zablokowane obszary.",
           "decrease": "Zachowuje więcej dźwięku w zablokowanych obszarach.",
           "example": "40 dB to wartość domyślna; wypróbuj mniej, jeśli słychać dziury widmowe.",
@@ -1177,7 +1177,7 @@
           "caution": "Domyślnie wyłączone, więc sama gra pozostaje przy pełnej głośności podczas rund."
         },
         "duckBetweenRounds": {
-          "label": "Między rundami a wynikami",
+          "label": "Przerwy między rundami i wyniki",
           "meaning": "Czy fazy wyników lub między rundami włączają automatyczne ściszanie.",
           "increase": "Włączone redukuje tę gałąź między rundami.",
           "decrease": "Wyłączone zostawia wyniki przy normalnej głośności.",
@@ -1515,7 +1515,7 @@
           "meaning": "Włącza filtry tonu.",
           "increase": "Włączone: działają odcięcie niskich, odcięcie wysokich i szczyt.",
           "decrease": "Wyłączone: pełne pasmo.",
-          "example": "Radio używa 300–3,000 Hz.",
+          "example": "Radio używa 300–3000 Hz.",
           "caution": "Wąskie zakresy brzmią cienko; o to chodzi w radiu i telefonie."
         },
         "lowCutHz": {
@@ -1528,10 +1528,10 @@
         },
         "highCutHz": {
           "label": "Odcięcie wysokich",
-          "meaning": "Usuwa sopran powyżej tej częstotliwości.",
+          "meaning": "Usuwa wysokie tony powyżej tej częstotliwości.",
           "increase": "Jaśniejszy dźwięk.",
           "decrease": "Stłumiony, bardziej przytłumiony dźwięk.",
-          "example": "3,000 Hz dla radia.",
+          "example": "3000 Hz dla radia.",
           "caution": "Nie działa, gdy Ton jest wyłączony."
         },
         "peakHz": {
@@ -1611,7 +1611,7 @@
           "meaning": "Jak długo wybrzmiewa echo.",
           "increase": "Dłuższe echo.",
           "decrease": "Krótsze echo.",
-          "example": "2,500 ms dla jaskini.",
+          "example": "2500 ms dla jaskini.",
           "caution": "Długie echa narastają przy ciągłej mowie."
         },
         "spaceLevelPercent": {

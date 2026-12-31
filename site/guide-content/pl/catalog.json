@@ -85,7 +85,7 @@
   },
   "delay": {
     "name": "Synchronizacja (opóźnienie)",
-    "description": "Dodaj kontrolowane opóźnienie od 0 do 1,000 ms."
+    "description": "Dodaj kontrolowane opóźnienie od 0 do 1000 ms."
   },
   "timeShift": {
     "description": "Wstrzymuj, przeskakuj w tył lub do przodu i wracaj do dźwięku na żywo z ograniczonym buforem."

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  elementIds, englishRuns, hasUppercase, htmlLang, leftoverEnglish, localRefs, notices, resolveRef,
+  elementIds, englishRuns, englishThousands, hasUppercase, htmlLang, leftoverEnglish, localRefs, notices, resolveRef,
 } from './check-i18n.mjs';
 
 test('element ids come back in document order and ignore scripts and comments', () => {
@@ -76,4 +76,22 @@ test('per-language exclusions ignore ordinary Polish and Turkish words without w
   assert.equal(found[0].fragment, 'Choose the output from your list');
   assert.equal(found[0].run, 'choose the output from your');
   assert.equal(leftoverEnglish(html).length, 2);
+});
+
+test('an excluded word inside an English sentence neither counts nor ends the run', () => {
+  // Three countable words on each side of "to": below the limit if "to" ended the run.
+  assert.deepEqual(englishRuns('you can use to open the', 4, 'pl'), ['you can use open the']);
+  assert.deepEqual(englishRuns('when you choose it for your', 4, 'tr'), ['when you choose for your']);
+  // Excluded words alone never reach the limit.
+  assert.deepEqual(englishRuns('you can to do we my', 4, 'pl'), []);
+});
+
+test('an English thousands comma is refused where the comma is the decimal mark', () => {
+  for (const lang of ['fr', 'pl', 'ru', 'tr']) {
+    assert.deepEqual(englishThousands('1,500 Hz to 20,000 Hz', lang), ['1,500', '20,000']);
+    assert.deepEqual(englishThousands('1500 Hz, 20 000 Hz, 20.000 Hz', lang), []);
+    // Decimals and number lists stay allowed.
+    assert.deepEqual(englishThousands('1,5 dB, 0,125 s, 2, 4 i 8', lang), []);
+  }
+  assert.deepEqual(englishThousands('1,500 Hz', 'zh-Hans'), []);
 });

@@ -152,8 +152,8 @@ function layoutFor(language: Language) {
   return { id: session.id, positions, sides };
 }
 
-// The Russian tab labels do not fit the default 400 px side panel (the Settings
-// gear is cut off), so that shot uses a slightly wider panel.
+// A language whose tab labels need more than the default 400 px side panel can
+// be listed here; none does at present.
 const panelWidth: Partial<Record<Language, number>> = {};
 
 async function setPreferences(page: Page, language: Language, theme: string) {
