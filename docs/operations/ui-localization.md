@@ -10,6 +10,9 @@ contributor workflow for adding or changing a language (requirement L10N-08).
 ui/src/i18n/
   locales/en.json              English reference; edit this first
   locales/fr.json              French
+  locales/pl.json              Polish
+  locales/ru.json              Russian
+  locales/tr.json              Turkish
   locales/zh-Hans.json         Simplified Chinese
   locales/<tag>.json           any added language (canonical BCP 47 tag)
   generated/messageKeys.ts     generated key union; never edit
@@ -31,7 +34,9 @@ string (never an array or object).
    other placeholder exactly as written, including the surrounding spaces and
    punctuation the sentence needs.
 4. Supply the plural categories the language requires. English uses `_one`
-   and `_other`; French uses `_one`, `_other` and `_many`; Chinese uses
+   and `_other`; French uses `_one`, `_other` and `_many`; Polish and Russian
+   use `_one`, `_few`, `_many` and `_other`; Turkish uses `_one` and `_other`;
+   Chinese uses
    `_other`. Base keys stay in `en.json`.
 5. Run the checks below. Language discovery is automatic: the build glob and
    the generated native lookup include the new file on the next build.
@@ -100,7 +105,7 @@ probe, never translation evidence.
 
 ## Review
 
-The French and Simplified Chinese text was written by the agent from existing
+The French, Polish, Russian, Turkish and Simplified Chinese text was written by the agent from existing
 catalog terms. A fluent speaker must approve terminology and safety wording
 before a language is called supported. The current queue, with screen context
 and open wording decisions, is

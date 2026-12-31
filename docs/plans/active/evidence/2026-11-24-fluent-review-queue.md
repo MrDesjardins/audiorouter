@@ -1,5 +1,12 @@
 # Fluent-review queue for the French and Simplified Chinese catalogs
 
+**Added 2026-12-30:** Polish (`pl.json`), Russian (`ru.json`) and Turkish
+(`tr.json`), with the matching website pages and tool guides (`site/pl/`,
+`site/ru/`, `site/tr/`, `site/guide-content/`), are also agent-written and
+unreviewed. Review them the same way, using the
+[glossary](2026-12-30-ru-tr-pl-glossary.md). Third-party menu names (Discord,
+OBS, Windows SmartScreen) need a check against real localized installs.
+
 Date: 2026-11-24. Status: **not reviewed by a fluent speaker.** The text below
 was written by the agent from the existing catalog terms. It passes the
 mechanical checks (`npm --prefix ui run i18n:check`); it is not translation or
