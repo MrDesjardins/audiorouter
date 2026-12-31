@@ -1,0 +1,601 @@
+{
+  "gain": {
+    "route": [
+      "Źródło",
+      "Wzmocnienie",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Podłącz Wzmocnienie przed etapem, który potrzebuje więcej zapasu poziomu, a potem dodaj Wskaźnik poziomu dalej na torze.",
+      "Zacznij od 0 dB. Odtwórz typowo głośny fragment i zmniejsz Wzmocnienie o 3–6 dB, jeśli następny etap jest przeciążony.",
+      "Porównuj przy tej samej głośności odsłuchu. Zwiększaj tylko wtedy, gdy szczyt na dalszym torze ma zapas."
+    ],
+    "success": "Poziom się zmienia, a rytm i barwa pozostają takie same. Obniżenie o −6 dB w przybliżeniu zmniejsza amplitudę próbek o połowę.",
+    "check": "Jeśli po obniżeniu nadal słychać zniekształcenie, sprawdź źródło i wcześniejsze etapy: tłumienie nie przywróci próbek już przesterowanych.",
+    "listen": "Porównaj odniesienie wejścia z wyjściem. Fraza perkusji i basu zachowuje timing, gdy zmienia się Wzmocnienie."
+  },
+  "volume": {
+    "route": [
+      "Źródło",
+      "Głośność",
+      "Mikser → Wyjście"
+    ],
+    "steps": [
+      "Umieść Głośność na gałęzi, którą chcesz wyrównać, zanim połączy się z innymi źródłami.",
+      "Zacznij od 100%, a potem obniżaj tę gałąź, gdy gra drugie źródło.",
+      "Użyj 0% dla ciszy i przywróć wcześniejszy procent po zakończeniu."
+    ],
+    "success": "50% to połowa amplitudy, około −6 dB; 200% podwaja amplitudę i wymaga zapasu poziomu.",
+    "check": "Jeśli ściszanie zmienia niewłaściwy dźwięk, prześledź połączenie wejściowe, aby potwierdzić, którą gałąź kontroluje.",
+    "listen": "Na tej samej frazie porównaj 50%, 100% i 200%. Wyjście zmienia poziom bez zmiany wysokości dźwięku."
+  },
+  "bassTreble": {
+    "route": [
+      "Źródło",
+      "Niskie i wysokie tony",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Zacznij od Basu i Sopranu na 0 dB, aby półki były płaskie.",
+      "Na dudnienie wypróbuj Bas −3 dB i obniż częstotliwość basu, aby skupić się na dole, a nie na wszystkich niskich średnich.",
+      "Dla jasności wypróbuj Sopran +2 dB. Podnieś częstotliwość sopranu, aby wpływać głównie na górę pasma.",
+      "Dopasuj głośność wyjścia przed porównaniem z pominięciem; sprawdź zapas poziomu po podbiciach."
+    ],
+    "success": "Półki zmieniają szerokie obszary. Częstotliwość przesuwa przejście; to nie jest osobna regulacja wzmocnienia.",
+    "check": "Jeśli głos brzmi cienko lub ostro, zmniejsz wartość lub przesuń przejście z dala od ważnych częstotliwości głosu.",
+    "listen": "Przykład łączy bas, harmoniczne dzwonków i szerokopasmową teksturę. Słuchaj wagi dołu kontra jasności góry, a nie tylko ogólnej głośności."
+  },
+  "graphicEq": {
+    "route": [
+      "Szerokopasmowe źródło",
+      "Graficzny korektor",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Zacznij od wszystkich dziesięciu pasm na 0 dB i wskaż konkretny problem, słuchając.",
+      "Przeczytaj opisy pasm poniżej; zmień jeden odpowiedni suwak o 1–3 dB.",
+      "Porównaj odniesienie wejścia z wyjściem, a potem sprawdź sąsiednie pasma tylko wtedy, gdy korekta potrzebuje szerszego kształtu.",
+      "Po podbiciach sprawdź szczyty na dalszym torze i w razie potrzeby zmniejsz Wzmocnienie wcześniej."
+    ],
+    "success": "Każde stałe pasmo kształtuje nakładający się obszar: niskie suwaki wpływają na wagę, środkowe na masę i artykulację, wysokie na jasność.",
+    "check": "Podbicie 16 kHz może być ledwo słyszalne na Twoim sprzęcie. Nie kompensuj skrajnym wzmocnieniem; użyj materiału zawierającego ten zakres.",
+    "listen": "Nuty basu, niskie dudnienie, alikwoty dzwonków i cicha szerokopasmowa tekstura dają dziesięciu pasmom materiał do pracy. Cel i kompromis każdego pasma opisano poniżej."
+  },
+  "parametricEq": {
+    "route": [
+      "Źródło",
+      "Zaawansowany korektor",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Dodaj pasmo i wybierz jego zadanie: Szczytowe/pasmowe do lokalnej korekty, półka do szerokiego obszaru lub górno-/dolnoprzepustowe do usunięcia skrajnej częstotliwości.",
+      "Wybierz punkt lub wiersz tego pasma. Ustaw Częstotliwość, a potem Q dla szerokości lub rezonansu; używaj Wzmocnienia tylko w Szczytowym/pasmowym i półkach.",
+      "Przełącz element Włączone tego pasma, aby porównać jego wkład przed dodaniem kolejnego.",
+      "Sprawdź łączną krzywą i zapas poziomu na dalszym torze. Zostaw najmniej pasm, które rozwiązują problem."
+    ],
+    "success": "Kształt, położenie i szerokość wybranego pasma można odróżnić w połączonej odpowiedzi. Płaska amplituda filtra wszechprzepustowego nadal może zmieniać fazę.",
+    "check": "Jeśli Wzmocnienie nic nie robi, sprawdź typ filtra: filtry przepustowe, zaporowe i wszechprzepustowe nie używają tego elementu wzmocnienia.",
+    "listen": "Edytuj dowolne z czterech przykładowych pasm, a potem przełączaj odsłuch między wejściem i wyjściem. Bikwady przeglądarki demonstrują wybrane kształty; krzywa jest poglądowa, a nie pomiarem silnika."
+  },
+  "compressor": {
+    "route": [
+      "Głos / instrument",
+      "Kompresor",
+      "Limiter → Wyjście"
+    ],
+    "steps": [
+      "Odtwórz ciche i głośne frazy. Zacznij od progu −18 dBFS, współczynnika 3:1, ataku 10 ms i uwolnienia 150 ms.",
+      "Obniżaj próg, aż głośne frazy pokażą użyteczną redukcję; ciche frazy zostaw naturalne.",
+      "Dostosuj atak, aby zachować lub okiełznać początki, a uwolnienie, aby powrót nie pompował między sylabami.",
+      "Dodaj tylko tyle wzmocnienia wyrównującego, aby dopasować poziom odsłuchu z pominięciem."
+    ],
+    "success": "Głośne fragmenty zbliżają się do cichych. Współczynnik zmienia poziom powyżej progu, a wzmocnienie wyrównujące podnosi cały wynik.",
+    "check": "Jeśli brzmi tylko głośniej, przywróć wzmocnienie wyrównujące na 0 dB i porównaj ponownie. Jeśli redukcja jest stała, podnieś próg lub obniż wejście.",
+    "listen": "Pulsujący ton dociera w czterech sekcjach poziomu. Porównaj głośną trzecią sekcję z cichszą pierwszą, a potem zmień próg i współczynnik; to uproszczony kompresor obwiedni."
+  },
+  "gate": {
+    "route": [
+      "Mikrofon",
+      "Bramka szumów",
+      "Kompresor → Wyjście"
+    ],
+    "steps": [
+      "Zmierz tło w ciszy, a potem najcichszą mowę, którą chcesz zachować.",
+      "Ustaw próg między tymi poziomami i zacznij od umiarkowanego zakresu, na przykład 20 dB.",
+      "Zwiększ przytrzymanie lub uwolnienie, jeśli końcówki słów znikają; obniż próg, jeśli ciche słowa nigdy nie otwierają bramki.",
+      "Użyj histerezy, aby zatrzymać szybkie ponowne otwieranie przy granicy; użyj współczynnika do łagodniejszej ekspansji w dół."
+    ],
+    "success": "Tło spada podczas pauz, a pożądane frazy otwierają bramkę. Bramka nie usunie szumu pod mową.",
+    "check": "Jeśli drga, zwiększ histerezę/przytrzymanie, zanim pogłębisz zakres. Jeśli pierwsza spółgłoska jest ucięta, skróć atak lub obniż próg.",
+    "listen": "Syntetyczne frazy przypominające głos leżą nad cichym tłem. Słuchaj pauz i końcówek słów; porównaj wejście z wyciszonym wyjściem."
+  },
+  "limiter": {
+    "route": [
+      "Przetworzony miks",
+      "Limiter",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Umieść limiter po podbiciach i miksowaniu, blisko końca słyszalnej ścieżki.",
+      "Zacznij od limitu −1 dBFS, wyprzedzenia 5 ms i uwolnienia 100 ms.",
+      "Odtwórz najgłośniejszy oczekiwany fragment i sprawdź limitowanie szczytów.",
+      "Zmniejsz poziomy wcześniej, jeśli limitowanie jest ciągłe; do rutynowej kontroli dynamiki użyj kompresora."
+    ],
+    "success": "Okazjonalne szczyty próbek są powstrzymywane, a większość materiału przechodzi. Limit szczytowy próbek nie jest gwarancją głośności true-peak.",
+    "check": "Jeśli wszystko brzmi spłaszczone, zmniejsz poziom wchodzący do limitera, zamiast stale obniżać limit.",
+    "listen": "Trzecia sekcja zawiera celowo przesadzone szczyty. Ograniczony przykład pokazuje limit próbek i uwolnienie, a nie produkcyjny algorytm wyprzedzenia."
+  },
+  "delay": {
+    "route": [
+      "Wcześniejsza ścieżka audio",
+      "Synchronizacja (opóźnienie)",
+      "Wyrównany cel"
+    ],
+    "steps": [
+      "Użyj powtarzalnego zdarzenia, na przykład nagranego klaśnięcia, aby ustalić, która ścieżka dociera wcześniej.",
+      "Wstaw synchronizację na tej wcześniejszej ścieżce i zacznij od 0 ms.",
+      "Dodaj zmierzone dodatnie przesunięcie w małych krokach, a potem ponownie porównaj nagrany wynik."
+    ],
+    "success": "Cały sygnał dociera później z tym samym kształtem. To narzędzie nie miksuje suchej kopii ani nie tworzy efektu echa.",
+    "check": "Jeśli dźwięk już dociera późno, dodanie opóźnienia pogorszy sprawę. Dostosuj wcześniejszą ścieżkę lub timing drugiego systemu.",
+    "listen": "Wypróbuj 300 ms i porównaj odniesienie wejścia z wyjściem w tej samej pozycji osi czasu. Pierwsze wyjście jest ciche, dopóki nie dotrze opóźnione źródło."
+  },
+  "pitch": {
+    "route": [
+      "Głos / instrument",
+      "Zmiana wysokości",
+      "Wyjście"
+    ],
+    "steps": [
+      "Zacznij od 0 półtonów i 0 centów.",
+      "Wypróbuj niewielkie przesunięcie, na przykład −2 półtony, a potem posłuchaj całej frazy.",
+      "Użyj centów do dokładnej regulacji. Sprawdź wyrazistość i opóźnienie, zanim użyjesz dużego interwału."
+    ],
+    "success": "Muzyczna wysokość się zmienia, a czas trwania frazy pozostaje ten sam; +12 półtonów to oktawa.",
+    "check": "Jeśli zrozumiałość się pogarsza, zmniejsz przesunięcie i porównaj z nieprzetworzonym źródłem. Duże przesunięcia mogą ujawniać artefakty.",
+    "listen": "Syntetyczna melodia dzwonków jest generowana od nowa w nowej wysokości z dokładnie oryginalnym timingiem nut. To uczy interwału i timingu, a nie artefaktów zmiany wysokości w silniku."
+  },
+  "dehum": {
+    "route": [
+      "Brzęczące źródło",
+      "Usuwanie przydźwięku",
+      "Wyjście"
+    ],
+    "steps": [
+      "Ustal, czy niechciana częstotliwość podstawowa jest blisko 50 czy 60 Hz.",
+      "Ustaw tę częstotliwość, zacznij od wielkości 50% i małej liczby harmonicznych.",
+      "Dodawaj harmoniczne tylko tam, gdzie pozostaje wyższe brzęczenie, a potem sprawdź niższe nuty głosu lub bas pod kątem uszkodzeń."
+    ],
+    "success": "Wąskie nacięcia zmniejszają częstotliwość podstawową i wybrane wielokrotności, zostawiając większość otaczającego dźwięku nietkniętą.",
+    "check": "Jeśli brzęczenie pozostaje, sprawdź jego częstotliwość. Szerokopasmowy szum wymaga innej obróbki; więcej nacięć może usuwać pożądane niskie nuty.",
+    "listen": "Wejście zawiera znany przydźwięk 60 Hz z ośmioma harmonicznymi. Porównaj 50 i 60 Hz oraz zmień liczbę harmonicznych, aby usłyszeć, dlaczego dopasowanie ma znaczenie."
+  },
+  "declick": {
+    "route": [
+      "Trzeszczące źródło",
+      "Usuwanie trzasków",
+      "Wyjście"
+    ],
+    "steps": [
+      "Zapętl fragment zawierający pojedynczy niechciany trzask i pożądane ostre dźwięki.",
+      "Zacznij od progu 50%, a potem stopniowo go obniżaj, jeśli trzask pozostaje.",
+      "Podnieś próg, jeśli spółgłoski lub perkusja stają się tępe."
+    ],
+    "success": "Wyjątkowe krótkie impulsy są redukowane, a zwykłe ataki pozostają rozpoznawalne.",
+    "check": "Uporczywe luki, przesterowanie lub przerwy sterownika wymagają naprawy źródła; narzędzie do trzasków nie zrekonstruuje brakujących fragmentów.",
+    "listen": "Kilka krótkich wstrzykniętych impulsów przerywa syntetyczne frazy. Lekcja naprawia tylko te znane impulsy, gdy przekroczą próg; nie odtwarza detektora silnika."
+  },
+  "denoise": {
+    "route": [
+      "Stały szumiący mikrofon",
+      "Redukcja szumu",
+      "Kompresor → Wyjście"
+    ],
+    "steps": [
+      "Odtwarzaj trasę i zachowaj ciszę pożądanego źródła.",
+      "Kliknij Naucz się szumu, gdy obecne jest tylko stałe tło pomieszczenia lub wentylatora, a potem „Zatrzymaj uczenie i zachowaj profil”.",
+      "Wznów mowę i dostosuj redukcję. Zwiększ „Pozostawiony szum”, jeśli mowa staje się wodnista.",
+      "Naucz się od nowa po przeniesieniu mikrofonu lub zmianie tła."
+    ],
+    "success": "Wyuczone tło spada, także pod frazami, bez nadmiernego niszczenia pożądanych szczegółów.",
+    "check": "Jeśli profil zawiera mowę, naucz się go ponownie w ciszy. Zwiększanie redukcji nie naprawi skażonego profilu.",
+    "listen": "Lekcja zaczyna od przygotowanego syntetycznego profilu syczenia. Tłumi osobną, znaną warstwę szumu; to nie jest prawdziwa implementacja odejmowania widmowego; użyj jej do porównania redukcji i pozostałego szumu."
+  },
+  "speechDenoise": {
+    "route": [
+      "Mikrofon do rozmów",
+      "Redukcja szumu mowy",
+      "Kompresor → Wyjście"
+    ],
+    "steps": [
+      "Umieść redukcję szumu mowy przed etapami, które wzmacniają szum.",
+      "Zacznij od siły 70% i mów normalnie, w tym ciche sylaby.",
+      "Zmniejsz siłę, jeśli oddech, spółgłoski lub pożądane tło pomieszczenia stają się nienaturalne."
+    ],
+    "success": "Tło jest redukowane wokół mowy konwersacyjnej bez ręcznego kroku uczenia.",
+    "check": "W przypadku muzyki lub delikatnego materiału porównuj z pominięciem ostrożnie; oczyszczacz skupiony na mowie może tłumić dźwięk, który chcesz zachować.",
+    "listen": "Syntetyczne frazy przypominające głos i syczenie pokazują mocniejsze kontra łagodniejsze oczyszczanie. Znana warstwa szumu jest tłumiona do nauki; to nie jest produkcyjny detektor mowy."
+  },
+  "spectralGate": {
+    "route": [
+      "Szumiące źródło",
+      "Brama spektralna",
+      "Wyjście"
+    ],
+    "steps": [
+      "Naucz się szumu na fragmencie bez mowy, a potem zachowaj profil przed oceną mowy.",
+      "Zacznij od progu 3 dB ponad wyuczonym szumem i redukcji 40 dB.",
+      "Obniż próg lub redukcję, jeśli ciche sylaby nabierają dziur; naucz się od nowa, gdy szum się zmieni."
+    ],
+    "success": "Obszary częstotliwości bliskie wyuczonemu tłu są tłumione; różni się to od zamykania całego sygnału bramką szumów.",
+    "check": "Profil nauczony podczas mowy może usuwać pożądane częstotliwości. Popraw profil przed zastosowaniem mocniejszych ustawień.",
+    "listen": "Przygotowana warstwa szumu pokazuje próg i redukcję zablokowanych obszarów. Ten celowo uproszczony model separacji nie symuluje pasm FFT ani artefaktów produkcyjnych."
+  },
+  "firFilter": {
+    "route": [
+      "Źródło",
+      "Filtr FIR",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Wybierz i zatwierdź plik WAV z odpowiedzią impulsową w rzeczywistym inspektorze filtra FIR.",
+      "Poczekaj na przygotowaną odpowiedź i sprawdź jej czas trwania, podziały oraz stałe opóźnienie.",
+      "Zacznij od miksu mokrego 100% i wzmocnienia 0 dB. Porównaj z suchym przy dopasowanej głośności, a potem mieszaj, jeśli to przydatne.",
+      "Jeśli wczytywanie się nie powiedzie, sprawdź plik lub błąd przed zapisaniem zamierzonej trasy."
+    ],
+    "success": "Źródło jest splatane z wczytaną odpowiedzią. Miks mokry/suchy miesza wyrównane ścieżki; wzmocnienie wyjścia reguluje wynik.",
+    "check": "Długa lub mocno zabarwiona odpowiedź może rozmazywać ataki lub zwiększać poziom. Sprawdź odpowiedź impulsową i zapas poziomu, zanim obwinisz źródło.",
+    "listen": "Splot w przeglądarce używa krótkiej wbudowanej odpowiedzi wielokrotnego odbicia, a nie Twojego pliku. Porównaj suchy z mokrym, aby usłyszeć ogon; rzeczywisty proces wczytywania, przygotowania i podziału w inspektorze opisano poniżej."
+  },
+  "mute": {
+    "route": [
+      "Gałąź",
+      "Wyciszenie",
+      "Cel"
+    ],
+    "steps": [
+      "Umieść wyciszenie na konkretnej gałęzi, którą chcesz wyciszyć.",
+      "Wybierz Wyciszono i sprawdź, że wskaźnik poziomu na dalszym torze milknie.",
+      "Przywróć sygnał świadomie, gdy będzie gotowy; inne gałęzie zachowują własne stany."
+    ],
+    "success": "Wyciszany jest tylko dźwięk przechodzący przez to narzędzie; nie działa ono jako globalny przełącznik mikrofonu.",
+    "check": "Jeśli inne źródło pozostaje słyszalne, prześledź jego osobną ścieżkę. Nie zakładaj, że jedno wyciszenie kontroluje każde wejście.",
+    "listen": "Odniesienie wejścia pozostaje dostępne do porównania, nawet gdy wyjście jest wyciszone. Ten wybór odsłuchu wpływa tylko na odsłuch lekcji."
+  },
+  "inputSwitch": {
+    "route": [
+      "Wejście A + Wejście B",
+      "Przełącznik wejścia",
+      "Wyjście"
+    ],
+    "steps": [
+      "Podłącz dwa alternatywne źródła do przełącznika.",
+      "Wybierz źródło do odsłuchu i wybierz przenikanie odpowiednie do przejścia.",
+      "Przełączaj, gdy oba źródła są aktywne, i słuchaj całego przenikania."
+    ],
+    "success": "Jedno źródło zastępuje drugie przez przejście; to nie jest stała suma jak w mikserze.",
+    "check": "Jeśli wybrane wejście jest ciche, sprawdź jego źródło wejściowe, zanim będziesz wielokrotnie przełączać.",
+    "listen": "Wejście A to perkusja/bas; Wejście B to melodia dzwonków. Odsłuchaj każde odniesienie osobno, a potem wyjście podczas zmiany wyboru. Powolne przenikanie trwa w tym przykładzie dwie sekundy."
+  },
+  "outputSwitch": {
+    "route": [
+      "Jedno źródło",
+      "Przełącznik wyjścia",
+      "Słuchawki (A) lub kabel OBS (B)"
+    ],
+    "steps": [
+      "Podłącz jedno źródło do wejścia przełącznika wyjścia.",
+      "Podłącz cel A do słuchawek, a cel B do kabla wirtualnego używanego przez OBS.",
+      "Wybierz A do prywatnego odsłuchu lub B, aby wysłać sygnał do OBS. Zmieniaj wybór, gdy trasa jest odtwarzana."
+    ],
+    "success": "Wybrany cel odbiera dźwięk, a drugi cel pozostaje cichy przez całe przekazanie.",
+    "check": "Jeśli żaden cel nie jest słyszalny, sprawdź, czy wybrane gniazdo wyjściowe jest podłączone, a jego cel aktywny. Pusta strona pozostaje cicha z założenia.",
+    "listen": "Odsłuch przewodnika odtwarza wybrany sygnał raz, aby zilustrować, że cel jest aktywny. W AudioRouter A i B to osobne wyjścia grafu, na przykład słuchawki i wirtualne wejście OBS."
+  },
+  "duck": {
+    "route": [
+      "Cel muzyczny + klucz głosu",
+      "Automatyczne ściszanie",
+      "Wyjście muzyki"
+    ],
+    "steps": [
+      "Podłącz muzykę przez automatyczne ściszanie jako cel.",
+      "Wybierz osobne narzędzie głosu jako wyzwalacz; klucz kontroluje tłumienie i nie jest wmiksowany do wyjścia automatycznego ściszania.",
+      "Ustaw próg tak, aby mowa wyzwalała detektor, a potem dostosuj wielkość redukcji muzyki.",
+      "Dostrój atak, przytrzymanie i uwolnienie, aby łączyć krótkie pauzy. Wmiksuj głos dalej tylko wtedy, gdy chcesz go w końcowym wyjściu."
+    ],
+    "success": "Muzyka ścisza się podczas fraz klucza i wraca potem. Sama zmiana poziomu muzyki nie powinna być wyzwalaczem mowy.",
+    "check": "Jeśli muzyka nigdy się nie ścisza, sprawdź narzędzie wyzwalacza i jego poziom względem progu. Jeśli głosu brakuje w końcowym miksie, podłącz jego słyszalną gałąź osobno.",
+    "listen": "Wejście A to muzyka; odniesienie wyzwalacza to inna fraza przypominająca głos z pauzami. Wyjście zawiera tylko muzykę podążającą za tym kluczem. Odsłuchaj klucz osobno, aby zrozumieć timing."
+  },
+  "timeShift": {
+    "route": [
+      "Źródło na żywo",
+      "Przesunięcie w czasie",
+      "Wyjście"
+    ],
+    "steps": [
+      "Ustaw bufor wystarczająco długi dla potrzebnej historii i uruchom trasę.",
+      "Pozwól historii się zgromadzić, a potem wstrzymaj lub przejdź w dostępnym zakresie.",
+      "Wznów z historii i wybierz „Wróć do trybu na żywo”, gdy znowu chcesz słyszeć bieżący dźwięk."
+    ],
+    "success": "Źródło nadal się posuwa, a odtwarzanie czyta zachowaną historię. Historia sprzed zachowanego okna jest niedostępna.",
+    "check": "Jeśli nie możesz cofnąć się wystarczająco, sprawdź pojemność bufora i czas działania trasy.",
+    "listen": "Stała historia jest na żywo przez dwie sekundy, wstrzymana przez jedną, potem za bieżącym momentem, a potem wraca na żywo w szóstej sekundzie. Przebieg wyjścia pokazuje lukę i odtworzoną treść."
+  },
+  "mixer": {
+    "route": [
+      "Perkusja/bas + melodia dzwonków",
+      "Mikser",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Podłącz każde pożądane źródło do tego samego miksera; jego wiersze wejść podążają za połączeniami od wcześniejszych narzędzi.",
+      "Odtwarzaj źródła osobno, aby rozpoznać ich wiersze, a potem ustaw ich indywidualne głośności.",
+      "Odtwórz oba razem i sprawdź zsumowane wyjście. Obniż wejścia, jeśli ich połączone szczyty przeciążają następny etap."
+    ],
+    "success": "Oba różne utwory są słyszalne na wyjściu, a każda głośność zmienia tylko własny wkład. 100% + 100% może przekroczyć dostępny zapas poziomu.",
+    "check": "Jeśli jeden suwak wydaje się nieskuteczny, odsłuchaj samo odniesienie tego wejścia i sprawdź, czy jego połączenie/źródło jest aktywne.",
+    "listen": "Synkopowany utwór perkusji i basu oraz wyższa melodia dzwonków mają różne rytmy i widma. Ustaw dowolny suwak na zero, aby odizolować drugi; oba surowe przebiegi wejścia pozostają widoczne."
+  },
+  "meter": {
+    "route": [
+      "Sygnał do sprawdzenia",
+      "Wskaźnik poziomu",
+      "Ten sam sygnał dalej"
+    ],
+    "steps": [
+      "Umieść wskaźnik poziomu przed lub po etapie, który chcesz sprawdzić.",
+      "Odczytaj słupki RMS stereo dla średniej energii, białe znaczniki bieżącego szczytu dla stanów przejściowych i złote przytrzymane szczyty dla niedawnych ekstremów.",
+      "Sprawdź licznik przesterowań i zapas poziomu na dalszym torze podczas odtwarzania najgłośniejszego fragmentu."
+    ],
+    "success": "Wskaźnik poziomu przepuszcza dźwięk bez zmian. RMS jest zwykle poniżej szczytu; przytrzymane szczyty pozwalają złapać zdarzenia przegapione wzrokiem.",
+    "check": "Cisza na tym wskaźniku wskazuje problem wcześniej na torze. Zdrowy sygnał tutaj, ale cisza dalej wskazuje na późniejszą trasę, wyciszenie lub urządzenie.",
+    "listen": "Cztery sekcje poziomu zawierają celowo nadzakresową trzecią sekcję. Słupek lekcji, bieżący szczyt, przytrzymany szczyt i licznik przesterowań są obliczane z tych samych próbek stereo, które słyszysz, przed cichym wzmocnieniem odsłuchu przeglądarki."
+  },
+  "physicalInput": {
+    "route": [
+      "Wybrane urządzenie przechwytywania",
+      "Wybór kanału",
+      "Trasa AudioRouter"
+    ],
+    "steps": [
+      "Wybierz dokładny mikrofon lub punkt końcowy przechwytywania we Właściwościach; nie zostawiaj urządzenia niewybranego.",
+      "Wybierz Mono, Stereo, Lewy lub Prawy, aby dopasować okablowanie urządzenia.",
+      "Zapisz trasę, odtwórz i sprawdź wskaźnik wejścia, wydając dźwięk."
+    ],
+    "success": "Tylko jawnie wybrane urządzenie przechwytywania zasila tę gałąź. Lewy/Prawy może wybrać mikrofon obecny tylko po jednej stronie.",
+    "check": "Sprawdź uprawnienia Windows, dostępność urządzenia i wybór kanału. Brakujący mikrofon musi zostać świadomie przypisany ponownie.",
+    "listen": "Ten diagram wyjaśnia tylko wybór kanału. Nigdy nie otwiera mikrofonu ani nie wymyśla nagrania przeglądarkowego wybranego urządzenia."
+  },
+  "physicalOutput": {
+    "route": [
+      "Trasa AudioRouter",
+      "Wybrane urządzenie renderowania",
+      "Słuchawki / głośniki"
+    ],
+    "steps": [
+      "Wybierz zamierzony punkt końcowy renderowania jawnie we Właściwościach.",
+      "Podłącz do niego przetworzoną gałąź, zapisz i odtwórz przy niskim poziomie odsłuchu.",
+      "Sprawdź wskaźnik trasy oraz stan głośności i wyciszenia wybranego wyjścia Windows."
+    ],
+    "success": "Gałąź dociera do tego urządzenia wyjściowego. Wybranie wyjścia nie wybiera urządzenia przechwytującego.",
+    "check": "Jeśli wskaźniki się poruszają, ale nic nie słychać, potwierdź punkt końcowy, głośność Windows i połączenie fizyczne. Unikaj pętli zwrotnej do tego samego przechwytywanego wyjścia.",
+    "listen": "Diagram pokazuje wybór celu bez dostępu do głośników i bez twierdzenia, że weryfikuje prawdziwą trasę."
+  },
+  "applicationCapture": {
+    "route": [
+      "Wybrany proces aplikacji",
+      "Przechwytywanie aplikacji",
+      "Trasa AudioRouter"
+    ],
+    "steps": [
+      "Otwórz aplikację i spraw, aby odtwarzała dźwięk.",
+      "Odśwież listę działających aplikacji i wybierz zamierzony proces w Narzędziach.",
+      "Dodaj źródło, podłącz je do przetwarzania i wyjścia, zapisz i odtwórz.",
+      "Sprawdź wskaźnik źródła, gdy wybrana aplikacja wydaje dźwięk."
+    ],
+    "success": "Dźwięk wybranej aplikacji trafia do trasy niezależnie od pętli zwrotnej całego wyjścia.",
+    "check": "Zrestartowana aplikacja może mieć nową tożsamość procesu. Odśwież i wybierz ją świadomie; sprawdź, czy docelowa aplikacja faktycznie wydaje dźwięk.",
+    "listen": "Ten diagram wyboru procesu jest wyłącznie wizualny; strona nie może sprawdzić ani przechwycić Twoich działających aplikacji."
+  },
+  "endpointLoopback": {
+    "route": [
+      "Miks odtwarzania Windows",
+      "Pętla zwrotna",
+      "Trasa AudioRouter"
+    ],
+    "steps": [
+      "Wybierz punkt końcowy renderowania Windows, którego odtwarzanie chcesz przechwycić.",
+      "Odtwórz dźwięk na ten punkt końcowy, a potem podłącz pętlę zwrotną do zamierzonej trasy.",
+      "Wybierz osobny cel odsłuchu lub układ, który nie kieruje przechwytywanego dźwięku z powrotem do siebie."
+    ],
+    "success": "Przechwytywane jest połączone odtwarzanie punktu końcowego, a nie proces jednej aplikacji.",
+    "check": "Jeśli sygnał się powtarza lub narasta, zatrzymaj trasę i usuń ścieżkę sprzężenia. Jeśli jest cisza, sprawdź, gdzie Windows wysyła odtwarzanie.",
+    "listen": "Diagram odróżnia przechwytywanie całego punktu końcowego od przechwytywania aplikacji; nie wykonuje przechwytywania pętli zwrotnej w przeglądarce."
+  },
+  "virtualRenderSource": {
+    "route": [
+      "Aplikacja odtwarza do renderowania kabla",
+      "Wejście kabla",
+      "Trasa AudioRouter"
+    ],
+    "steps": [
+      "Zainstaluj lub włącz zamierzony kabel w Kablach wirtualnych i ustal jego nazwy renderowania i przechwytywania.",
+      "W aplikacji wysyłającej wybierz punkt końcowy renderowania kabla jako odtwarzanie.",
+      "Wybierz to źródło kabla w AudioRouter, podłącz przetwarzanie i wyjście, zapisz i odtwórz."
+    ],
+    "success": "Dźwięk wysyłany przez aplikację do kabla staje się wejściem AudioRouter. Kierunek prowadzi od odtwarzania aplikacji do trasy.",
+    "check": "Potwierdź tożsamość kabla i wybór odtwarzania w aplikacji wysyłającej; podobnie nazwane punkty końcowe fizyczne to nie ten sam kabel.",
+    "listen": "Diagram kierunku wyjaśnia granicę Windows/aplikacja bez instalowania i otwierania urządzenia wirtualnego."
+  },
+  "virtualCaptureSink": {
+    "route": [
+      "Trasa AudioRouter",
+      "Wyjście kabla",
+      "Wejście mikrofonu aplikacji"
+    ],
+    "steps": [
+      "Wybierz zamierzone zainstalowane wyjście kabla w AudioRouter i podłącz do niego przetworzoną gałąź.",
+      "W odbierającej aplikacji wybierz punkt końcowy przechwytywania tego kabla jako mikrofon lub wejście.",
+      "Zapisz i odtwórz trasę, a potem sprawdź wskaźnik wejścia aplikacji odbierającej."
+    ],
+    "success": "Przetworzony dźwięk AudioRouter pojawia się jako wejście innej aplikacji. Nie odtwarza się automatycznie przez głośniki.",
+    "check": "Jeśli aplikacja słyszy surowy mikrofon, zmień jej wybrane wejście na punkt końcowy przechwytywania kabla.",
+    "listen": "Diagram uczy kierunku od trasy do aplikacji. Nie uzyskuje dostępu do Twoich aplikacji ani nie zmienia ustawień domyślnych Windows."
+  },
+  "testSignal": {
+    "route": [
+      "Generowana sinusoida",
+      "Narzędzia testowane",
+      "Wskaźnik poziomu / Wyjście"
+    ],
+    "steps": [
+      "Dodaj sygnał testowy i zacznij od cichego poziomu, na przykład −24 dBFS.",
+      "Wybierz częstotliwość i czas trwania dla powtarzalnej próby.",
+      "Podłącz tylko ścieżkę, którą zamierzasz testować, zapisz i odtwórz. Sprawdź wskaźniki, zanim podniesiesz głośność odsłuchu."
+    ],
+    "success": "Znane źródło pomaga oddzielić usterki przetwarzania i routingu od problemów z urządzeniem przechwytującym. Nie ma wejścia mikrofonu.",
+    "check": "Jeśli wskaźnik widzi ton, a cel nie, sprawdź ścieżkę dalej. Unikaj głośnych ciągłych tonów.",
+    "listen": "Częstotliwość i poziom kontrolują rzeczywistą generowaną sinusoidę. Lekcja na stronie używa ośmiosekundowego źródła dla wspólnej osi czasu; czas trwania w aplikacji ustawia rzeczywistą długość testu."
+  },
+  "audioFile": {
+    "route": [
+      "Wybrany plik lokalny",
+      "Plik audio",
+      "Przetwarzanie / Wyjście"
+    ],
+    "steps": [
+      "Wybierz i zatwierdź plik lokalny w rzeczywistym inspektorze pliku audio.",
+      "Podłącz odtwarzacz do zamierzonego przetwarzania i wyjścia, a potem zapisz trasę.",
+      "Użyj jego elementów Odtwórz/Wstrzymaj/Zatrzymaj/Przewiń; porównuj powtarzalny fragment podczas dostrajania efektów."
+    ],
+    "success": "Wstrzymanie zachowuje pozycję, zatrzymanie wraca na początek, a przewijanie wybiera świadomy punkt w pliku.",
+    "check": "Jeśli wczytywanie się nie powiedzie, sprawdź format i dostęp do ścieżki. Pomyślne odtworzenie lekcji w przeglądarce nie dowodzi, że Twój lokalny plik jest obsługiwany.",
+    "listen": "Wbudowana syntetyczna melodia zastępuje plik, żeby można było przećwiczyć odtwarzanie, wstrzymanie i przewijanie. Żaden plik użytkownika nie jest czytany ani wysyłany."
+  },
+  "recorder": {
+    "route": [
+      "Pożądana gałąź",
+      "Nagrywarka",
+      "Ukończone ujęcie → Plik audio"
+    ],
+    "steps": [
+      "Podłącz gałąź do nagrania do nagrywarki i wybierz oraz zatwierdź folder nagrań przed pierwszym ujęciem.",
+      "Zapisz i odtwórz sesję, a potem naciśnij Nagraj. Nagrywanie to osobne świadome działanie, chyba że włączono automatyczne nagrywanie.",
+      "Naciśnij Zatrzymaj, aby sfinalizować ujęcie, znajdź je w Nagrywaniu i odtwórz ukończony plik.",
+      "Sprawdź zapisany plik i gałąź, zanim zaufasz długiemu ujęciu; ustaw dzielenie tylko wtedy, gdy jest przydatne."
+    ],
+    "success": "Aktywność przechwytywania pozostaje w nagrywarce; odtwarzanie ukończonego pliku należy do pliku audio. Zatrzymanie finalizuje faktycznie nagrany przedział.",
+    "check": "Jeśli żadne ujęcie się nie zaczyna, sprawdź zatwierdzony folder, stan sesji i podłączoną gałąź. Samo działanie trasy nie oznacza aktywnego nagrywania.",
+    "listen": "Naciśnij Nagraj przykład, zatrzymaj po kilku sekundach, a potem odtwórz nagranie. Odtwarzany jest tylko ten syntetyczny przedział w pamięci; nie ma mikrofonu, zapisu na dysk ani pobierania."
+  },
+  "networkSend": {
+    "route": [
+      "Źródło PC A → Wysyłanie",
+      "Sieć",
+      "Odbiór PC B → Wyjście"
+    ],
+    "steps": [
+      "Na PC A podłącz źródło do wysyłania sieciowego i wpisz dosłowny adres IP PC B.",
+      "Na PC B dodaj odbiór sieciowy z adresem nadawcy PC A i podłącz go do wyjścia.",
+      "Dopasuj port UDP i prywatnie skopiowany wygenerowany klucz parowania na obu komputerach.",
+      "Zapisz i odtwórz obie trasy, a potem sprawdź aktywność odbiornika i wyjście."
+    ],
+    "success": "Parowanie poprzedza przepływ pakietów. Odbiornik to inny AudioRouter na innym komputerze; działanie nadajnika nie dowodzi udanego odbioru.",
+    "check": "Sprawdź kierunek adresów, zgodność portu i klucza, dostęp przez zaporę oraz stan odbiornika, zanim zwiększysz bufory.",
+    "listen": "Pierwsze 2.4 sekundy pokazują parowanie bez odbieranego dźwięku. Potem opóźniona kopia przechodzi przez zilustrowaną sieć do PC B. To lokalny model timingu bez pakietów i bez zdalnego połączenia."
+  },
+  "networkReceive": {
+    "route": [
+      "Źródło PC A → Wysyłanie",
+      "Sieć",
+      "Odbiór PC B → Wyjście"
+    ],
+    "steps": [
+      "Na PC B wpisz dosłowny adres komputera wysyłającego w polu Nadawca i wybierz port UDP odbioru.",
+      "Dopasuj port nadawcy i klucz parowania; podłącz odbiór do lokalnego wyjścia.",
+      "Zapisz i odtwórz na obu komputerach. Zacznij od bufora 40 ms i sprawdź przychodzącą aktywność.",
+      "Zwiększ bufor tylko wtedy, gdy zmiany czasu powodują luki; ponownie sprawdź dodane opóźnienie."
+    ],
+    "success": "Tylko skonfigurowany nadawca i klucz zasilają to źródło. Większy bufor daje większą tolerancję na zmiany czasu pakietów kosztem opóźnienia.",
+    "check": "Brak odebranych pakietów zwykle oznacza problem z adresem, kluczem, portem lub zaporą; większy bufor nie naprawi niezgodnego parowania.",
+    "listen": "Parowanie kończy się, zanim na PC B zacznie się odbierany dźwięk. Zwiększ bufor i porównaj z odniesieniem nadawcy, aby usłyszeć dodatkowe lokalne symulowane opóźnienie; nie jest używana prawdziwa sieć."
+  },
+  "plugin": {
+    "route": [
+      "Źródło",
+      "Wybrany efekt VST",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Zeskanuj jawnie wybrany zainstalowany folder wtyczek x64 i sprawdź obsługiwany wynik.",
+      "Dodaj zamierzoną dokładną wtyczkę do wersji roboczej i podłącz ją do gałęzi.",
+      "Zapisz i odtwórz, a potem sprawdź telemetrię działania wtyczki i wskaźnik na dalszym torze.",
+      "Używaj zakresów parametrów zdefiniowanych przez wtyczkę i porównań z pominięciem przy dopasowanym poziomie."
+    ],
+    "success": "Tożsamość wybranej wtyczki i jej metadane parametrów określają elementy sterujące. Sam wynik skanowania nie dowodzi udanego przetwarzania na żywo.",
+    "check": "Jeśli wtyczka zgłosi błąd, sprawdź błąd i odzyskaj ją świadomie. Chronione ścieżki głosu pozostają ciche, zamiast po cichu omijać uszkodzony procesor.",
+    "listen": "Ogólny dźwięk na stronie nie może zademonstrować dowolnej zainstalowanej wtyczki. Ta strona używa wizualnego opisu cyklu życia i uczy, jak zweryfikować rzeczywisty efekt."
+  },
+  "instrument": {
+    "route": [
+      "Nuty",
+      "Wybrany instrument VST",
+      "Wskaźnik poziomu → Wyjście"
+    ],
+    "steps": [
+      "Zeskanuj folder wtyczek i dodaj instrument z listy Instrumenty.",
+      "Podłącz jego wyjście do wskaźnika poziomu i wyjścia, a potem zapisz i odtwórz.",
+      "Naciskaj klawisze na klawiaturze ekranowej lub wybierz urządzenie MIDI w polu Nuty pochodzą z.",
+      "Użyj Zatrzymaj wszystkie nuty, jeśli coś nadal brzmi."
+    ],
+    "success": "Wskaźnik się porusza, gdy klawisz jest przytrzymany, i opada po puszczeniu.",
+    "check": "Brak dźwięku przy poruszającej się klawiaturze zwykle oznacza, że trasa jest zatrzymana, wyjście nie jest wybrane lub instrument wymaga zalogowania w aplikacji licencyjnej dostawcy.",
+    "listen": "Dźwięk na stronie nie zastąpi instrumentu zainstalowanego na Twoim komputerze. Ta strona pokazuje, gdzie są elementy sterujące i jak sprawdzić prawdziwy instrument."
+  },
+  "group": {
+    "route": [
+      "Powiązane narzędzia",
+      "Obszar wizualny",
+      "Te same połączenia audio"
+    ],
+    "steps": [
+      "Dodaj grupę z Narzędzi i przesuń lub zmień jej rozmiar za powiązanymi narzędziami.",
+      "Kliknij jej nazwę, aby zmienić nazwę, wybierz czytelny kolor i zachowaj subtelne krycie tła.",
+      "Zablokuj gotowy obszar, aby zapobiec przypadkowemu przesunięciu podczas pracy obok."
+    ],
+    "success": "Nazwany obszar ułatwia czytanie trasy. Dźwięk nadal podąża istniejącymi połączeniami; prostokąt nie jest procesorem audio.",
+    "check": "Jeśli przesuwanie lub zmiana rozmiaru są niedostępne, sprawdź, czy grupa nie jest zablokowana. Trzymaj podpis z dala od elementów sterujących i połączeń.",
+    "listen": "Ten diagram organizacyjny nie ma odpowiedniego przykładu audio. Grupowanie zmienia tylko prezentację płótna."
+  },
+  "funVoiceChanger": {
+    "route": [
+      "Łańcuch mikrofonu",
+      "Zabawowy zmieniacz głosu",
+      "Kabel do Discorda"
+    ],
+    "steps": [
+      "Dodaj zabawowy zmieniacz głosu po narzędziach mikrofonu i przed wyjściem, którego Discord używa jako mikrofonu.",
+      "Wybierz preset, naciśnij Odtwórz i mów; inspektor pokazuje nutę, którą słyszy, gdy działają etapy wysokości.",
+      "Dostosuj suwaki presetu lub otwórz sekcje poniżej, aby zobaczyć każde ustawienie. „Resetuj do presetu” przywraca recepturę."
+    ],
+    "success": "Twój głos wychodzi jako wybrana postać, z mniej więcej taką samą głośnością jak normalny głos, 21 ms później.",
+    "check": "Jeśli efekt brzmi źle w Discordzie, wyłącz redukcję szumu Discorda dla wejścia kabla. Jeśli korekta wysokości drży, obniż bramkę szumów lub dodaj redukcję szumu przed narzędziem.",
+    "listen": "Syntetyczny śpiewany głos jest generowany od nowa z wybraną wysokością i formantem, a potem dostaje brzęczenie pierścieniowe. Uczy, co zmienia każdy element sterujący, a nie dokładnego brzmienia silnika."
+  },
+  "soundboard": {
+    "route": [
+      "Tablica dźwięków",
+      "Mikser lub Wyjście"
+    ],
+    "steps": [
+      "Dodaj tablicę dźwięków, podłącz ją do wyjścia (lub miksera z Twoim głosem), a potem otwórz jej właściwości.",
+      "Wybierz Dodaj dźwięk, przeszukaj bibliotekę, naciśnij Podgląd, aby posłuchać, i Użyj, aby umieścić dźwięk na przycisku. Zaplanuj i zatwierdź.",
+      "Naciśnij przycisk na narzędziu lub jego Odtwórz we właściwościach. Dodaj „Zatrzymaj wszystkie”, aby uciąć wszystkie dźwięki."
+    ],
+    "success": "Dźwięk zaczyna się od razu po naciśnięciu, ponowne naciśnięcie restartuje go czysto, a „Zatrzymaj wszystkie” płynnie wygasza wszystkie dźwięki.",
+    "check": "Jeśli nic nie słychać, sprawdź, czy tablica dźwięków jest podłączona do wyjścia i czy sesja działa. Podgląd w selektorze gra tylko na tym komputerze i nigdy nie trafia do trasy.",
+    "listen": "Lekcja odtwarza krótkie wbudowane ta-da, żeby było słychać, jak brzmi naciśnięcie przycisku. Żaden plik nie jest czytany z Twojego komputera."
+  }
+}

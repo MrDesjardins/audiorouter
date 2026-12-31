@@ -133,7 +133,7 @@ console.log(
   "PASS: all " + manifest.guides.length + " guides match UI and native destination allowlists.",
 );
 
-// ---- Translated guides (site/fr/tools, site/zh-hans/tools) -----------------
+// ---- Translated guides (site/<dir>/tools for every language in guide-i18n.mjs) ----
 import { readdir } from "node:fs/promises";
 import { languages, loadEnglish, loadOverlay, localizeKind } from "./guide-i18n.mjs";
 import { loadGuideRecordings } from "./guide-recordings.mjs";

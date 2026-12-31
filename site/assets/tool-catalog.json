@@ -10,7 +10,8 @@
       "guide": "tools/physical-input.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Périphérique d’entrée",
@@ -21,6 +22,11 @@
         "name": "输入设备",
         "category": "音频源",
         "description": "引入所选的麦克风或其他 Windows 采集端点。"
+      },
+      "pl": {
+        "name": "Urządzenie wejściowe",
+        "category": "Źródła",
+        "description": "Wprowadź wybrany mikrofon lub inny punkt końcowy przechwytywania Windows."
       }
     },
     {
@@ -32,7 +38,8 @@
       "guide": "tools/application-capture.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Capture d’application",
@@ -43,6 +50,11 @@
         "name": "应用捕获",
         "category": "音频源",
         "description": "捕获所选的一个正在运行的应用的进程树音频。"
+      },
+      "pl": {
+        "name": "Przechwytywanie aplikacji",
+        "category": "Źródła",
+        "description": "Przechwytuj dźwięk z drzewa procesów wybranej działającej aplikacji."
       }
     },
     {
@@ -54,7 +66,8 @@
       "guide": "tools/endpoint-loopback.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Bouclage de sortie",
@@ -65,6 +78,11 @@
         "name": "输出回环",
         "category": "音频源",
         "description": "捕获所选输出端点正在渲染的声音。"
+      },
+      "pl": {
+        "name": "Pętla zwrotna",
+        "category": "Źródła",
+        "description": "Przechwytuj dźwięk renderowany przez wybrany punkt końcowy wyjścia."
       }
     },
     {
@@ -76,7 +94,8 @@
       "guide": "tools/test-signal.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Signal de test",
@@ -87,6 +106,11 @@
         "name": "测试信号",
         "category": "音频源",
         "description": "生成受控的音调，用来检查路由及其电平。"
+      },
+      "pl": {
+        "name": "Sygnał testowy",
+        "category": "Źródła",
+        "description": "Generuj kontrolowany ton, aby sprawdzić trasę i jej poziomy."
       }
     },
     {
@@ -98,7 +122,8 @@
       "guide": "tools/audio-file.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Fichier audio",
@@ -109,6 +134,11 @@
         "name": "音频文件",
         "category": "音频源",
         "description": "把导入的 WAV 或 MP3 音频播放到会话中，可选循环。"
+      },
+      "pl": {
+        "name": "Plik audio",
+        "category": "Źródła",
+        "description": "Odtwarzaj zaimportowane audio WAV lub MP3 w sesji, z opcjonalną pętlą."
       }
     },
     {
@@ -120,7 +150,8 @@
       "guide": "tools/soundboard.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Boîte à sons",
@@ -131,6 +162,11 @@
         "name": "音效板",
         "category": "音频源",
         "description": "通过按钮、快捷键、Stream Deck 或 API 按需播放简短的 WAV 或 MP3 音效。"
+      },
+      "pl": {
+        "name": "Tablica dźwięków",
+        "category": "Źródła",
+        "description": "Odtwarzaj krótkie dźwięki WAV lub MP3 na żądanie z przycisków, skrótów klawiszowych, Stream Deck lub API."
       }
     },
     {
@@ -142,7 +178,8 @@
       "guide": "tools/network-receive.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Réception réseau",
@@ -153,6 +190,11 @@
         "name": "网络接收",
         "category": "音频源",
         "description": "接收来自你网络中另一台电脑的 AudioRouter 音频流。"
+      },
+      "pl": {
+        "name": "Odbiór sieciowy",
+        "category": "Źródła",
+        "description": "Odbieraj strumień audio AudioRouter z innego komputera w sieci."
       }
     },
     {
@@ -164,7 +206,8 @@
       "guide": "tools/physical-output.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Périphérique de sortie",
@@ -175,6 +218,11 @@
         "name": "输出设备",
         "category": "输出目标",
         "description": "把路由渲染到所选的 Windows 音频输出。"
+      },
+      "pl": {
+        "name": "Urządzenie wyjściowe",
+        "category": "Wyjścia",
+        "description": "Renderuj trasę na wybrane wyjście audio Windows."
       }
     },
     {
@@ -186,7 +234,8 @@
       "guide": "tools/recorder.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Enregistreur",
@@ -197,6 +246,11 @@
         "name": "录音器",
         "category": "输出目标",
         "description": "把一条路由分支录制为 WAV、FLAC 或 MP3。"
+      },
+      "pl": {
+        "name": "Nagrywarka",
+        "category": "Wyjścia",
+        "description": "Nagraj jedną gałąź trasy do WAV, FLAC lub MP3."
       }
     },
     {
@@ -208,7 +262,8 @@
       "guide": "tools/network-send.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Envoi réseau",
@@ -219,6 +274,11 @@
         "name": "网络发送",
         "category": "输出目标",
         "description": "通过 UDP 把一条分支的音频发送到另一台运行 AudioRouter 的电脑。"
+      },
+      "pl": {
+        "name": "Wysyłanie sieciowe",
+        "category": "Wyjścia",
+        "description": "Wysyłaj dźwięk z gałęzi do innego komputera z AudioRouter przez UDP."
       }
     },
     {
@@ -230,7 +290,8 @@
       "guide": "tools/mixer.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Mélangeur",
@@ -241,6 +302,11 @@
         "name": "混音器",
         "category": "路由",
         "description": "合并明确的上游音频源，并设置每个输入的电平。"
+      },
+      "pl": {
+        "name": "Mikser",
+        "category": "Routing",
+        "description": "Łącz jawne źródła wcześniejsze i ustaw poziom każdego wejścia."
       }
     },
     {
@@ -252,7 +318,8 @@
       "guide": "tools/input-switch.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Sélecteur d’entrée",
@@ -263,6 +330,11 @@
         "name": "输入切换器",
         "category": "路由",
         "description": "用交叉淡化在输入 A 和 B 之间选择。"
+      },
+      "pl": {
+        "name": "Przełącznik wejścia",
+        "category": "Routing",
+        "description": "Wybierz między wejściem A i B z płynnym przenikaniem."
       }
     },
     {
@@ -274,7 +346,8 @@
       "guide": "tools/output-switch.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Sélecteur de sortie",
@@ -285,6 +358,11 @@
         "name": "输出切换器",
         "category": "路由",
         "description": "把一路输入送往输出 A 或 B，例如耳机或 OBS 的虚拟输入。"
+      },
+      "pl": {
+        "name": "Przełącznik wyjścia",
+        "category": "Routing",
+        "description": "Wyślij jedno wejście do wyjścia A lub B, na przykład słuchawek lub wirtualnego wejścia OBS."
       }
     },
     {
@@ -296,7 +374,8 @@
       "guide": "tools/gain.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Gain",
@@ -307,6 +386,11 @@
         "name": "增益",
         "category": "电平",
         "description": "以分贝为单位精确设定增益。"
+      },
+      "pl": {
+        "name": "Wzmocnienie",
+        "category": "Poziom",
+        "description": "Ustaw dokładne wzmocnienie w decybelach."
       }
     },
     {
@@ -318,7 +402,8 @@
       "guide": "tools/volume.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Volume",
@@ -329,6 +414,11 @@
         "name": "音量",
         "category": "电平",
         "description": "用简单的 0 到 200 百分比设定电平。"
+      },
+      "pl": {
+        "name": "Głośność",
+        "category": "Poziom",
+        "description": "Ustaw prosty poziom od 0 do 200 procent."
       }
     },
     {
@@ -340,7 +430,8 @@
       "guide": "tools/mute.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Coupure du son",
@@ -351,6 +442,11 @@
         "name": "静音",
         "category": "电平",
         "description": "让一条分支静音或恢复，同时保留它的路由。"
+      },
+      "pl": {
+        "name": "Wyciszenie",
+        "category": "Poziom",
+        "description": "Wycisz lub przywróć gałąź, zachowując jej trasę."
       }
     },
     {
@@ -362,7 +458,8 @@
       "guide": "tools/meter.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Vumètre",
@@ -373,6 +470,11 @@
         "name": "电平表",
         "category": "电平",
         "description": "检查峰值、RMS、削波和衰减遥测数据。"
+      },
+      "pl": {
+        "name": "Wskaźnik poziomu",
+        "category": "Poziom",
+        "description": "Sprawdzaj telemetrię szczytu, RMS, przesterowania i redukcji."
       }
     },
     {
@@ -384,7 +486,8 @@
       "guide": "tools/parametric-eq.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Égaliseur paramétrique",
@@ -395,6 +498,11 @@
         "name": "参数均衡器",
         "category": "音色",
         "description": "用搁架、高通/低通和陷波滤波器塑造最多十六个已启用的频段。"
+      },
+      "pl": {
+        "name": "Zaawansowany korektor",
+        "category": "Brzmienie",
+        "description": "Kształtuj do szesnastu włączonych pasm filtrami półkowymi, przepustowymi i zaporowymi."
       }
     },
     {
@@ -406,7 +514,8 @@
       "guide": "tools/graphic-eq.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Égaliseur graphique",
@@ -417,6 +526,11 @@
         "name": "图形均衡器",
         "category": "音色",
         "description": "调整十个熟悉的图形均衡器频段。"
+      },
+      "pl": {
+        "name": "Graficzny korektor",
+        "category": "Brzmienie",
+        "description": "Dostosuj dziesięć znanych pasm graficznego korektora."
       }
     },
     {
@@ -428,7 +542,8 @@
       "guide": "tools/bass-treble.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Graves et aigus",
@@ -439,6 +554,11 @@
         "name": "低音和高音",
         "category": "音色",
         "description": "用直观的控件调整低频和高频搁架。"
+      },
+      "pl": {
+        "name": "Niskie i wysokie tony",
+        "category": "Brzmienie",
+        "description": "Dostosuj półki niskich i wysokich tonów prostymi elementami sterującymi."
       }
     },
     {
@@ -450,7 +570,8 @@
       "guide": "tools/fir-filter.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Filtre FIR",
@@ -461,6 +582,11 @@
         "name": "FIR 滤波器",
         "category": "音色",
         "description": "使用卷积应用提供的脉冲响应。"
+      },
+      "pl": {
+        "name": "Filtr FIR",
+        "category": "Brzmienie",
+        "description": "Zastosuj dostarczoną odpowiedź impulsową za pomocą splotu."
       }
     },
     {
@@ -472,7 +598,8 @@
       "guide": "tools/compressor.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Compresseur",
@@ -483,6 +610,11 @@
         "name": "压缩器",
         "category": "动态",
         "description": "用阈值、比率、时间参数和补偿增益控制峰值，让电平更均匀。"
+      },
+      "pl": {
+        "name": "Kompresor",
+        "category": "Dynamika",
+        "description": "Kontroluj szczyty i wyrównuj poziom progiem, współczynnikiem, czasami reakcji i wzmocnieniem wyrównującym."
       }
     },
     {
@@ -494,7 +626,8 @@
       "guide": "tools/gate.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Porte de bruit / expandeur",
@@ -505,6 +638,11 @@
         "name": "噪声门 / 扩展器",
         "category": "动态",
         "description": "把低于阈值的音频压低，同时保留有意设置的信号流向。"
+      },
+      "pl": {
+        "name": "Bramka szumów",
+        "category": "Dynamika",
+        "description": "Ściszaj dźwięk poniżej progu, zachowując zamierzony przepływ sygnału."
       }
     },
     {
@@ -516,7 +654,8 @@
       "guide": "tools/limiter.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Limiteur",
@@ -527,6 +666,11 @@
         "name": "限幅器",
         "category": "动态",
         "description": "用前瞻设定采样峰值上限。"
+      },
+      "pl": {
+        "name": "Limiter",
+        "category": "Dynamika",
+        "description": "Ustaw limit szczytowy próbek z wyprzedzeniem."
       }
     },
     {
@@ -538,7 +682,8 @@
       "guide": "tools/duck.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Atténuation automatique",
@@ -549,6 +694,11 @@
         "name": "自动压低",
         "category": "动态",
         "description": "根据另一个节点的电平或受支持的游戏阶段，压低目标音频源。"
+      },
+      "pl": {
+        "name": "Automatyczne ściszanie",
+        "category": "Dynamika",
+        "description": "Ściszaj źródło docelowe w reakcji na poziom innego narzędzia lub obsługiwaną fazę gry."
       }
     },
     {
@@ -560,7 +710,8 @@
       "guide": "tools/delay.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Retard",
@@ -571,6 +722,11 @@
         "name": "延迟",
         "category": "时间与音高",
         "description": "增加 0 到 1,000 ms 的可控延迟。"
+      },
+      "pl": {
+        "name": "Synchronizacja (opóźnienie)",
+        "category": "Czas i wysokość",
+        "description": "Dodaj kontrolowane opóźnienie od 0 do 1,000 ms."
       }
     },
     {
@@ -582,7 +738,8 @@
       "guide": "tools/time-shift.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Décalage temporel",
@@ -593,6 +750,11 @@
         "name": "时移",
         "category": "时间与音高",
         "description": "暂停、后退或前进跳转，并借助有限的缓冲区回到实时音频。"
+      },
+      "pl": {
+        "name": "Przesunięcie w czasie",
+        "category": "Czas i wysokość",
+        "description": "Wstrzymuj, przeskakuj w tył lub do przodu i wracaj do dźwięku na żywo z ograniczonym buforem."
       }
     },
     {
@@ -604,7 +766,8 @@
       "guide": "tools/pitch.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Transposition",
@@ -615,6 +778,11 @@
         "name": "变调",
         "category": "时间与音高",
         "description": "在流式处理器中按半音和音分改变音高。"
+      },
+      "pl": {
+        "name": "Zmiana wysokości",
+        "category": "Czas i wysokość",
+        "description": "Przesuwaj wysokość w półtonach i centach w procesorze strumieniowym."
       }
     },
     {
@@ -626,7 +794,8 @@
       "guide": "tools/fun-voice-changer.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Transformateur de voix",
@@ -637,6 +806,11 @@
         "name": "趣味变声器",
         "category": "时间与音高",
         "description": "用可调整的预设把你的声音变成角色：音高校正、低沉、机器人、电台等。"
+      },
+      "pl": {
+        "name": "Zabawowy zmieniacz głosu",
+        "category": "Czas i wysokość",
+        "description": "Zamień głos w postać za pomocą dostrajalnych presetów: korekta wysokości, niski, robot, radio i więcej."
       }
     },
     {
@@ -648,7 +822,8 @@
       "guide": "tools/dehum.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Suppresseur de ronflement",
@@ -659,6 +834,11 @@
         "name": "工频嗡声消除",
         "category": "音频修复",
         "description": "降低 50 或 60 Hz 的工频嗡声及其谐波。"
+      },
+      "pl": {
+        "name": "Usuwanie przydźwięku",
+        "category": "Oczyszczanie",
+        "description": "Redukuj przydźwięk sieci i harmoniczne przy 50 lub 60 Hz."
       }
     },
     {
@@ -670,7 +850,8 @@
       "guide": "tools/declick.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Suppresseur de craquements",
@@ -681,6 +862,11 @@
         "name": "爆音消除",
         "category": "音频修复",
         "description": "修复爆音和噼啪声这类瞬态。"
+      },
+      "pl": {
+        "name": "Usuwanie trzasków",
+        "category": "Oczyszczanie",
+        "description": "Naprawiaj stany przejściowe trzasków i kliknięć."
       }
     },
     {
@@ -692,7 +878,8 @@
       "guide": "tools/denoise.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Réduction du bruit",
@@ -703,6 +890,11 @@
         "name": "降噪",
         "category": "音频修复",
         "description": "学习噪声档案，并降低稳定的背景噪声。"
+      },
+      "pl": {
+        "name": "Redukcja szumu",
+        "category": "Oczyszczanie",
+        "description": "Naucz się profilu szumu i redukuj stały szum tła."
       }
     },
     {
@@ -714,7 +906,8 @@
       "guide": "tools/speech-denoise.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Réduction du bruit de fond de la voix",
@@ -725,6 +918,11 @@
         "name": "语音降噪",
         "category": "音频修复",
         "description": "用针对语音调校的频谱处理来降低噪声。"
+      },
+      "pl": {
+        "name": "Redukcja szumu mowy",
+        "category": "Oczyszczanie",
+        "description": "Redukuj szum przetwarzaniem widmowym dostrojonym do mowy."
       }
     },
     {
@@ -736,7 +934,8 @@
       "guide": "tools/spectral-gate.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Porte spectrale",
@@ -747,6 +946,11 @@
         "name": "频谱噪声门",
         "category": "音频修复",
         "description": "学习每个频率的噪声底限，并把低于它的频段调低。"
+      },
+      "pl": {
+        "name": "Brama spektralna",
+        "category": "Oczyszczanie",
+        "description": "Naucz się progu szumu dla każdej częstotliwości i ściszaj pasma poniżej niego."
       }
     },
     {
@@ -758,7 +962,8 @@
       "guide": "tools/plugin.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Plugin VST",
@@ -769,6 +974,11 @@
         "name": "VST 插件",
         "category": "插件",
         "description": "在隔离的工作进程中托管已安装的 VST3 或 VST2 效果器，64 位或 32 位均可。"
+      },
+      "pl": {
+        "name": "Wtyczka VST",
+        "category": "Wtyczki",
+        "description": "Uruchamiaj zainstalowany efekt VST3 lub VST2, 64- lub 32-bitowy, w odizolowanym procesie roboczym."
       }
     },
     {
@@ -780,7 +990,8 @@
       "guide": "tools/instrument.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Instrument",
@@ -791,6 +1002,11 @@
         "name": "乐器",
         "category": "插件",
         "description": "用屏幕键盘、MIDI 键盘或脚本，演奏已安装的 VST 乐器。"
+      },
+      "pl": {
+        "name": "Instrument",
+        "category": "Wtyczki",
+        "description": "Grać zainstalowanym instrumentem VST z klawiatury ekranowej, klawiatury MIDI lub skryptu."
       }
     },
     {
@@ -802,7 +1018,8 @@
       "guide": "tools/virtual-render-source.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Entrée de câble",
@@ -813,6 +1030,11 @@
         "name": "虚拟线输入",
         "category": "虚拟音频线",
         "description": "把已安装的 AudioRouter 线缆上的应用播放流引入图中。"
+      },
+      "pl": {
+        "name": "Wejście kabla",
+        "category": "Kable wirtualne",
+        "description": "Wprowadź strumień odtwarzania aplikacji z zainstalowanego kabla AudioRouter do grafu."
       }
     },
     {
@@ -824,7 +1046,8 @@
       "guide": "tools/virtual-capture-sink.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Sortie de câble",
@@ -835,6 +1058,11 @@
         "name": "虚拟线输出",
         "category": "虚拟音频线",
         "description": "把图中的一条分支送到已安装的 AudioRouter 线缆，供另一个应用录制。"
+      },
+      "pl": {
+        "name": "Wyjście kabla",
+        "category": "Kable wirtualne",
+        "description": "Dostarcz gałąź grafu do zainstalowanego kabla AudioRouter, aby inna aplikacja mogła ją nagrać."
       }
     },
     {
@@ -846,7 +1074,8 @@
       "guide": "tools/group.html",
       "guideLangs": [
         "fr",
-        "zh-Hans"
+        "zh-Hans",
+        "pl"
       ],
       "fr": {
         "name": "Groupe visuel",
@@ -857,6 +1086,11 @@
         "name": "视觉分组",
         "category": "整理",
         "description": "为画布上的区域添加标签并整理。"
+      },
+      "pl": {
+        "name": "Grupa wizualna",
+        "category": "Organizacja",
+        "description": "Oznaczaj i porządkuj obszary płótna."
       }
     }
   ],

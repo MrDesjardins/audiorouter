@@ -2739,7 +2739,7 @@
       "kbLimit": "Możesz dodać maksymalnie {{max}} globalnych skrótów klawiszowych.",
       "kbActionSession": "Uruchom lub zatrzymaj sesję",
       "kbActionPrivacy": "Włącz lub wyłącz wyciszenie prywatności",
-      "kbActionPtt": "Naciśnij, aby mówić (wyciszenie włączone, gdy przytrzymujesz)",
+      "kbActionPtt": "Naciśnij i mów (wyłącza wyciszenie, gdy przytrzymujesz)",
       "kbActionSoundboard": "Odtwórz slot tablicy dźwięków",
       "kbDisabledSuffix": " (wyłączony)",
       "kbSlot": "Slot {{slot}}",

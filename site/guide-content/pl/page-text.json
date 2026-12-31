@@ -1,0 +1,291 @@
+{
+  "gain": {
+    "searchTitle": "Wzmocnienie: podbijaj lub obniżaj poziom audio w decybelach",
+    "demo": {
+      "gainDb": "Wzmocnienie"
+    }
+  },
+  "volume": {
+    "searchTitle": "Regulacja głośności dla dowolnego źródła audio w Windows",
+    "demo": {
+      "percent": "Głośność"
+    }
+  },
+  "bassTreble": {
+    "searchTitle": "Regulacja basu i sopranu dla dźwięku w Windows",
+    "demo": {
+      "bassDb": "Bas",
+      "bassFrequencyHz": "Częstotliwość basu",
+      "trebleDb": "Sopran",
+      "trebleFrequencyHz": "Częstotliwość sopranu"
+    }
+  },
+  "graphicEq": {
+    "searchTitle": "Dziesięciopasmowy graficzny korektor dla dźwięku w Windows"
+  },
+  "parametricEq": {
+    "searchTitle": "Korektor parametryczny dla Twojego mikrofonu w Windows",
+    "demo": {
+      "frequencyHz": "Częstotliwość wybranego pasma",
+      "gainDb": "Wzmocnienie wybranego pasma",
+      "q": "Q wybranego pasma"
+    },
+    "bands": [
+      "Niskie",
+      "Masa",
+      "Obecność",
+      "Powietrze"
+    ]
+  },
+  "compressor": {
+    "searchTitle": "Kompresor audio dla mikrofonu i streama",
+    "demo": {
+      "thresholdDb": "Próg",
+      "ratio": "Współczynnik"
+    }
+  },
+  "gate": {
+    "searchTitle": "Bramka szumów dla mikrofonu (Discord, OBS)",
+    "demo": {
+      "thresholdDb": "Próg",
+      "rangeDb": "Maksymalna redukcja"
+    }
+  },
+  "limiter": {
+    "searchTitle": "Limiter audio: zatrzymaj przesterowania i głośne szczyty",
+    "demo": {
+      "ceilingDb": "Limit szczytowy"
+    }
+  },
+  "delay": {
+    "searchTitle": "Opóźnienie audio: zsynchronizuj dźwięk z obrazem lub innym źródłem",
+    "demo": {
+      "delayMs": "Opóźnienie"
+    }
+  },
+  "pitch": {
+    "searchTitle": "Zmiana wysokości dla dźwięku na żywo w Windows",
+    "demo": {
+      "semitones": "Wysokość"
+    }
+  },
+  "dehum": {
+    "searchTitle": "Usuń przydźwięk 50/60 Hz z mikrofonu",
+    "demo": {
+      "frequencyHz": "Częstotliwość sieci",
+      "harmonics": "Harmoniki",
+      "amountPercent": "Głębokość nacięcia"
+    }
+  },
+  "declick": {
+    "searchTitle": "Usuń trzaski i kliki z dźwięku na żywo",
+    "demo": {
+      "thresholdPercent": "Próg trzasków"
+    }
+  },
+  "denoise": {
+    "searchTitle": "Usuń szum tła z mikrofonu",
+    "demo": {
+      "reductionPercent": "Redukcja",
+      "floorPercent": "Pozostawiony szum"
+    }
+  },
+  "speechDenoise": {
+    "searchTitle": "Redukcja szumu mowy do czatu głosowego i streamów",
+    "demo": {
+      "strengthPercent": "Siła"
+    }
+  },
+  "spectralGate": {
+    "searchTitle": "Brama szumów spektralna: usuń szum wentylatora i syczenie",
+    "demo": {
+      "thresholdDb": "Próg ponad szumem",
+      "reductionDb": "Redukcja zablokowanych pasm"
+    }
+  },
+  "firFilter": {
+    "searchTitle": "Splot: zastosuj odpowiedź impulsową (IR) na żywo",
+    "demo": {
+      "wetPercent": "Miks mokry",
+      "gainDb": "Wzmocnienie wyjścia"
+    }
+  },
+  "mute": {
+    "searchTitle": "Wycisz jedną ścieżkę audio bez ruszania innych",
+    "route": [
+      "Gałąź trasy",
+      "Wycisz / przywróć",
+      "Ten sam cel"
+    ],
+    "selects": {
+      "muted": {
+        "caption": "Stan gałęzi",
+        "aria": "Stan wyciszenia na ilustracji",
+        "options": {
+          "false": "Sygnał przechodzi",
+          "true": "Wyciszono"
+        }
+      }
+    }
+  },
+  "inputSwitch": {
+    "searchTitle": "Przełączaj natychmiast między dwoma wejściami audio",
+    "selects": {
+      "selected": {
+        "caption": "Wybrane wejście",
+        "aria": "Wybrane wejście na ilustracji",
+        "options": {
+          "a": "Wejście A",
+          "b": "Wejście B"
+        }
+      },
+      "fade": {
+        "caption": "Przenikanie",
+        "aria": "Przenikanie przełącznika na ilustracji",
+        "options": {
+          "normal": "Normalne · 0,5 s",
+          "slow": "Powolne · 2 s"
+        }
+      }
+    }
+  },
+  "outputSwitch": {
+    "searchTitle": "Przełączaj jeden sygnał audio między dwoma celami wyjściowymi",
+    "selects": {
+      "selected": {
+        "caption": "Wybrany cel",
+        "aria": "Wybrane wyjście na ilustracji",
+        "options": {
+          "a": "A · Słuchawki",
+          "b": "B · Kabel OBS"
+        }
+      }
+    }
+  },
+  "duck": {
+    "searchTitle": "Automatyczne ściszanie: zmniejszaj muzykę lub dźwięk gry automatycznie",
+    "demo": {
+      "amountDb": "Tłumienie celu"
+    }
+  },
+  "timeShift": {
+    "searchTitle": "Wstrzymuj i odtwarzaj ponownie dźwięk na żywo (przesunięcie w czasie)"
+  },
+  "mixer": {
+    "searchTitle": "Miksuj kilka źródeł audio w jedno w Windows",
+    "demo": {
+      "track1Percent": "Głośność wejścia A",
+      "track2Percent": "Głośność wejścia B"
+    }
+  },
+  "meter": {
+    "searchTitle": "Wskaźnik poziomu audio dla dowolnego punktu trasy"
+  },
+  "funVoiceChanger": {
+    "searchTitle": "Darmowy zmieniacz głosu w czasie rzeczywistym do Discorda i OBS",
+    "demo": {
+      "pitchSemitones": "Wysokość",
+      "formantSemitones": "Formant",
+      "ringDepthPercent": "Brzęczenie robota"
+    }
+  },
+  "physicalInput": {
+    "searchTitle": "Użyj mikrofonu lub interfejsu audio jako źródła",
+    "selects": {
+      "channelMode": {
+        "caption": "Tryb kanałów",
+        "aria": "Tryb kanałów na ilustracji",
+        "options": {
+          "mono": "Średnia mono",
+          "stereo": "Stereo",
+          "left": "Tylko lewy",
+          "right": "Tylko prawy"
+        }
+      }
+    }
+  },
+  "physicalOutput": {
+    "searchTitle": "Wysyłaj dźwięk do słuchawek lub głośników",
+    "route": [
+      "Trasa AudioRouter",
+      "Urządzenie wyjściowe",
+      "Głośniki / kabel"
+    ]
+  },
+  "applicationCapture": {
+    "searchTitle": "Przechwytuj dźwięk z jednej aplikacji (gra, przeglądarka)",
+    "route": [
+      "Wybrana aplikacja",
+      "Przechwytywanie procesu",
+      "Trasa AudioRouter"
+    ]
+  },
+  "endpointLoopback": {
+    "searchTitle": "Przechwyć to, co gra na wyjściu Windows (pętla zwrotna)",
+    "route": [
+      "Wyjście Windows",
+      "Przechwytywanie pętli zwrotnej",
+      "Trasa AudioRouter"
+    ]
+  },
+  "virtualRenderSource": {
+    "searchTitle": "Pobierz dźwięk aplikacji z kabla wirtualnego AudioRouter",
+    "route": [
+      "Odtwarzanie aplikacji",
+      "Renderowanie kabla A",
+      "Źródło AudioRouter"
+    ]
+  },
+  "virtualCaptureSink": {
+    "searchTitle": "Wysyłaj dźwięk do kabla wirtualnego AudioRouter",
+    "route": [
+      "Trasa AudioRouter",
+      "Przechwytywanie kabla A",
+      "Aplikacja odbierająca"
+    ]
+  },
+  "testSignal": {
+    "searchTitle": "Generator tonu testowego do sprawdzenia routingu audio",
+    "demo": {
+      "frequencyHz": "Częstotliwość",
+      "levelDb": "Poziom"
+    }
+  },
+  "audioFile": {
+    "searchTitle": "Odtwórz plik WAV lub MP3 przez trasę audio"
+  },
+  "soundboard": {
+    "searchTitle": "Tablica dźwięków: odtwarzaj dźwięki na żądanie z przycisków lub Stream Deck"
+  },
+  "recorder": {
+    "searchTitle": "Nagraj dowolną trasę audio do WAV, FLAC lub MP3"
+  },
+  "networkSend": {
+    "searchTitle": "Wysyłaj dźwięk do innego komputera w sieci domowej",
+    "route": [
+      "PC A · Wysyłanie sieciowe",
+      "Sieć UDP / IP",
+      "PC B · AudioRouter"
+    ]
+  },
+  "networkReceive": {
+    "searchTitle": "Odbieraj dźwięk z innego komputera (streaming między dwoma komputerami)",
+    "demo": {
+      "bufferMs": "Bufor odbioru"
+    },
+    "route": [
+      "PC A · AudioRouter",
+      "Sieć UDP / IP",
+      "PC B · Odbiór sieciowy"
+    ]
+  },
+  "plugin": {
+    "searchTitle": "Używaj wtyczek VST na mikrofonie, odpornie na awarie"
+  },
+  "instrument": {
+    "searchTitle": "Graj instrumentem VST lub syntezatorem w trasie audio"
+  },
+  "group": {
+    "searchTitle": "Porządkuj płótno routingu audio grupami"
+  }
+}

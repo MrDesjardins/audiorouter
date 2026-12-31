@@ -1,0 +1,744 @@
+{
+  "gain": {
+    "gain-demo": {
+      "title": "Wzmocnienie",
+      "description": "Wzmocnienie zmienia się z 0 dB na −60 dB około trzeciej sekundy, gdy przez Wzmocnienie przechodzi ton 220 Hz skaczący między cichym i głośnym. Bardziej ujemne wartości oznaczają ciszej."
+    },
+    "gain--gainDb": {
+      "title": "Wzmocnienie",
+      "description": "Wzmocnienie zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Wzmocnienie przechodzi ton 220 Hz skaczący między cichym i głośnym. Bardziej ujemne wartości oznaczają ciszej."
+    },
+    "gain-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wzmocnienie. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "volume": {
+    "volume-demo": {
+      "title": "Głośność",
+      "description": "Głośność zmienia się ze 100% na 0% około trzeciej sekundy, gdy przez Głośność przechodzi ton 220 Hz skaczący między cichym i głośnym. 0% wycisza to wyjście."
+    },
+    "volume--percent": {
+      "title": "Głośność",
+      "description": "Głośność zmienia się ze 100% na 0% około trzeciej sekundy, gdy przez Głośność przechodzi ton 220 Hz skaczący między cichym i głośnym. 0% wycisza to wyjście."
+    },
+    "volume-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Głośność. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "bassTreble": {
+    "bassTreble-demo": {
+      "title": "Bas",
+      "description": "Bas zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Obniża niskie częstotliwości."
+    },
+    "bassTreble--bassDb": {
+      "title": "Bas",
+      "description": "Bas zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Obniża niskie częstotliwości."
+    },
+    "bassTreble--trebleDb": {
+      "title": "Sopran",
+      "description": "Sopran zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Zmniejsza jasność."
+    },
+    "bassTreble--bassFrequencyHz": {
+      "title": "Częstotliwość basu",
+      "description": "Częstotliwość basu zmienia się z 500 Hz na 160 Hz około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Utrzymuje regulację niżej w widmie."
+    },
+    "bassTreble--trebleFrequencyHz": {
+      "title": "Częstotliwość sopranu",
+      "description": "Częstotliwość sopranu zmienia się z 1,500 Hz na 5,000 Hz około trzeciej sekundy, gdy przez Niskie i wysokie tony przechodzi stały szum różowy. Utrzymuje regulację w wyższych częstotliwościach."
+    },
+    "bassTreble-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Niskie i wysokie tony. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "graphicEq": {
+    "graphicEq--band0Db": {
+      "title": "31.5 Hz",
+      "description": "31.5 Hz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Podbijaj tylko wtedy, gdy źródło ma czysty subbas, a głośniki potrafią go odtworzyć."
+    },
+    "graphicEq--band1Db": {
+      "title": "63 Hz",
+      "description": "63 Hz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Dodaj niewiele, gdy czyste źródło brzmi zbyt cienko na dole."
+    },
+    "graphicEq--band2Db": {
+      "title": "125 Hz",
+      "description": "125 Hz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Dodaj trochę, gdy blisko ustawiony głos lub instrument wydaje się zbyt chudy."
+    },
+    "graphicEq--band3Db": {
+      "title": "250 Hz",
+      "description": "250 Hz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Podbij delikatnie, gdy źródłu brakuje masy i brzmi mało."
+    },
+    "graphicEq--band4Db": {
+      "title": "500 Hz",
+      "description": "500 Hz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Podbij umiarkowanie, jeśli po innych obniżeniach stracił masę."
+    },
+    "graphicEq-demo": {
+      "title": "1 kHz",
+      "description": "1 kHz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Dodaj trochę, gdy po dopasowaniu poziomu średnica wydaje się odległa."
+    },
+    "graphicEq--band5Db": {
+      "title": "1 kHz",
+      "description": "1 kHz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Dodaj trochę, gdy po dopasowaniu poziomu średnica wydaje się odległa."
+    },
+    "graphicEq--band6Db": {
+      "title": "2 kHz",
+      "description": "2 kHz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Podbij delikatnie, gdy głos jest czysty, ale artykulacja jest przykryta."
+    },
+    "graphicEq--band7Db": {
+      "title": "4 kHz",
+      "description": "4 kHz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Dodaj trochę, gdy mowie brakuje obecności na tle dźwięków."
+    },
+    "graphicEq--band8Db": {
+      "title": "8 kHz",
+      "description": "8 kHz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Podbij subtelnie, gdy czyste źródło brzmi matowo i potrzebuje trochę blasku."
+    },
+    "graphicEq--band9Db": {
+      "title": "16 kHz",
+      "description": "16 kHz zmienia się z 0 dB na 12 dB około trzeciej sekundy, gdy przez Graficzny korektor przechodzi stały szum różowy. Drobne podbicie może dodać powietrza czystemu, pełnopasmowemu źródłu."
+    },
+    "graphicEq-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Graficzny korektor. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "parametricEq": {
+    "parametricEq--band0Enabled": {
+      "title": "Włączone pasmo · pasmo 1",
+      "description": "Włączone pasmo · pasmo 1 jest wyłączane około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Wyłączone usuwa jego wkład przetwarzania."
+    },
+    "parametricEq--band0Type": {
+      "title": "Typ filtra · pasmo 1",
+      "description": "Typ filtra · pasmo 1 przełącza się ze Szczytowego/pasmowego na Dolnoprzepustowy około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Kształt wybranego filtra."
+    },
+    "parametricEq-demo": {
+      "title": "Częstotliwość · pasmo 1",
+      "description": "Częstotliwość · pasmo 1 zmienia się z 1,000 Hz na 20 Hz około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Przesuwa go w stronę niższych dźwięków."
+    },
+    "parametricEq--band0FrequencyHz": {
+      "title": "Częstotliwość · pasmo 1",
+      "description": "Częstotliwość · pasmo 1 zmienia się z 1,000 Hz na 20 Hz około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Przesuwa go w stronę niższych dźwięków."
+    },
+    "parametricEq--band0Q": {
+      "title": "Q · pasmo 1",
+      "description": "Q · pasmo 1 zmienia się z 1 na 8 około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Zawęża filtry dzwonowe, zaporowe i pasmowe; może zwiększać rezonans filtrów przepustowych."
+    },
+    "parametricEq--band0GainDb": {
+      "title": "Wzmocnienie · pasmo 1",
+      "description": "Wzmocnienie · pasmo 1 zmienia się z 9 dB na −12 dB około trzeciej sekundy, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Obniża objęty obszar."
+    },
+    "parametricEq--other-bands": {
+      "title": "Inne pasma",
+      "description": "Pasmo 2–16 działa tak samo jak pasmo 1, więc tylko pasmo 1 jest nagrywane pole po polu. Około trzeciej sekundy dodawane jest drugie pasmo przez dwukrotne kliknięcie wykresu w miejscu, gdzie ma leżeć (przycisk Dodaj punkt dodaje je zamiast tego przy 1,000 Hz), a potem ustawiane na obniżenie 9 dB przy 5,000 Hz. Pasmo 1 zachowuje podbicie 9 dB przy 1,000 Hz, więc słychać oba pasma naraz, gdy przez Zaawansowany korektor przechodzi stały szum różowy. Panel nazywa każde pasmo punktem: wybierz dowolny z nich w polu Wybierz punkt, aby zmienić jego filtr, częstotliwość, wzmocnienie i Q."
+    },
+    "parametricEq-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Zaawansowany korektor. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "compressor": {
+    "compressor-demo": {
+      "title": "Próg",
+      "description": "Próg zmienia się z −18 dBFS na −60 dBFS około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Niższe wartości kompresują większą część sygnału."
+    },
+    "compressor--thresholdDb": {
+      "title": "Próg",
+      "description": "Próg zmienia się z −35 dBFS na −60 dBFS około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Niższe wartości kompresują większą część sygnału."
+    },
+    "compressor--ratio": {
+      "title": "Współczynnik",
+      "description": "Współczynnik zmienia się z 3:1 na 8:1 około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Stosuje mocniejszą redukcję poziomu."
+    },
+    "compressor--attackMs": {
+      "title": "Atak",
+      "description": "Atak zmienia się z 10 ms na 100 ms około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Spowalnia zadziałanie."
+    },
+    "compressor--releaseMs": {
+      "title": "Uwolnienie",
+      "description": "Uwolnienie zmienia się z 150 ms na 600 ms około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Spowalnia powrót."
+    },
+    "compressor--kneeDb": {
+      "title": "Kolano",
+      "description": "Kolano zmienia się z 6 dB na 18 dB około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Powoduje łagodniejsze rozpoczęcie kompresji wokół granicy."
+    },
+    "compressor--makeupDb": {
+      "title": "Wzmocnienie wyrównujące",
+      "description": "Wzmocnienie wyrównujące zmienia się z 0 dB na 24 dB około trzeciej sekundy, gdy przez Kompresor przechodzi krótki, brzęczący głos testowy. Zwiększa głośność skompresowanego wyjścia."
+    },
+    "compressor-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Kompresor. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "gate": {
+    "gate-demo": {
+      "title": "Próg",
+      "description": "Próg zmienia się z −45 dBFS na −80 dBFS około trzeciej sekundy, gdy przez Bramkę szumów przechodzi krótki, brzęczący głos testowy. Otwiera się dla cichszego dźwięku i potencjalnie szumu pomieszczenia."
+    },
+    "gate--thresholdDb": {
+      "title": "Próg",
+      "description": "Próg zmienia się z −35 dBFS na −80 dBFS około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Otwiera się dla cichszego dźwięku i potencjalnie szumu pomieszczenia."
+    },
+    "gate--rangeDb": {
+      "title": "Zakres",
+      "description": "Zakres zmienia się z 60 dB na 12 dB około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej tła; 0 dB wyłącza tłumienie."
+    },
+    "gate--attackMs": {
+      "title": "Atak",
+      "description": "Atak zmienia się z 5 ms na 100 ms około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Spowalnia zadziałanie."
+    },
+    "gate--hysteresisDb": {
+      "title": "Histereza",
+      "description": "Histereza zmienia się z 3 dB na 9 dB około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Utrzymuje ją otwartą przy większych spadkach poziomu."
+    },
+    "gate--ratio": {
+      "title": "Współczynnik",
+      "description": "Współczynnik zmienia się z 4:1 na 1:1 około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Zbliża się do niezmienionej dynamiki przy 1:1."
+    },
+    "gate--holdMs": {
+      "title": "Przytrzymanie",
+      "description": "Przytrzymanie zmienia się z 50 ms na 600 ms około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Łączy dłuższe przerwy."
+    },
+    "gate--releaseMs": {
+      "title": "Uwolnienie",
+      "description": "Uwolnienie zmienia się z 150 ms na 600 ms około trzeciej sekundy, gdy przez Bramkę szumów przechodzi brzęczący głos testowy na tle syczenia. Spowalnia powrót."
+    },
+    "gate-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Bramka szumów. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "limiter": {
+    "limiter-demo": {
+      "title": "Limit szczytowy",
+      "description": "Limit szczytowy zmienia się z −1 dBFS na −12 dBFS około trzeciej sekundy, gdy przez Limiter przechodzi krótki, brzęczący głos testowy. Zostawia więcej zapasu poziomu."
+    },
+    "limiter--ceilingDb": {
+      "title": "Limit szczytowy",
+      "description": "Limit szczytowy zmienia się z −10 dBFS na −12 dBFS około trzeciej sekundy, gdy przez Limiter przechodzi prosta pętla perkusji. Zostawia więcej zapasu poziomu."
+    },
+    "limiter--lookaheadMs": {
+      "title": "Wyprzedzenie",
+      "description": "Wyprzedzenie zmienia się z 5 ms na 10 ms około trzeciej sekundy, gdy przez Limiter przechodzi prosta pętla perkusji. Dodaje więcej wyprzedzenia i opóźnienia."
+    },
+    "limiter--releaseMs": {
+      "title": "Uwolnienie",
+      "description": "Uwolnienie zmienia się z 100 ms na 600 ms około trzeciej sekundy, gdy przez Limiter przechodzi prosta pętla perkusji. Spowalnia powrót."
+    },
+    "limiter-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Limiter. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "delay": {
+    "delay-demo": {
+      "title": "Opóźnienie",
+      "description": "Opóźnienie zmienia się z 0 ms na 1,000 ms około trzeciej sekundy, gdy przez Synchronizację (opóźnienie) przechodzi prosta pętla perkusji. Przesuwa dźwięk później."
+    },
+    "delay--delayMs": {
+      "title": "Opóźnienie",
+      "description": "Opóźnienie zmienia się z 0 ms na 1,000 ms około trzeciej sekundy, gdy przez Synchronizację (opóźnienie) przechodzi prosta pętla perkusji. Przesuwa dźwięk później."
+    },
+    "delay-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Synchronizacja (opóźnienie). Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "pitch": {
+    "pitch-demo": {
+      "title": "Półtony",
+      "description": "Półtony zmieniają się z 0 na −12 około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1,760 Hz. Obniża wysokość."
+    },
+    "pitch--semitones": {
+      "title": "Półtony",
+      "description": "Półtony zmieniają się z 0 na −12 około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1,760 Hz. Obniża wysokość."
+    },
+    "pitch--cents": {
+      "title": "Dokładne strojenie",
+      "description": "Dokładne strojenie zmienia się z 0 centów na 70 centów około trzeciej sekundy, gdy przez Zmianę wysokości przechodzi ton wznoszący się z 220 Hz do 1,760 Hz. Lekko podnosi wysokość."
+    },
+    "pitch-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Zmiana wysokości. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "dehum": {
+    "dehum-demo": {
+      "title": "Częstotliwość sieci",
+      "description": "Częstotliwość sieci zmienia się z 60 Hz na 45 Hz około trzeciej sekundy, gdy przez Usuwanie przydźwięku przechodzi głos testowy na tle przydźwięku sieci 50 Hz. Przesuwa szereg niżej."
+    },
+    "dehum--frequencyHz": {
+      "title": "Częstotliwość sieci",
+      "description": "Częstotliwość sieci zmienia się z 60 Hz na 45 Hz około trzeciej sekundy, gdy przez Usuwanie przydźwięku przechodzi głos testowy na tle przydźwięku sieci 50 Hz. Przesuwa szereg niżej."
+    },
+    "dehum--amountPercent": {
+      "title": "Wielkość",
+      "description": "Wielkość zmienia się z 50% na 0% około trzeciej sekundy, gdy przez Usuwanie przydźwięku przechodzi głos testowy na tle przydźwięku sieci 50 Hz. Zbliża się do dokładnej jedności przy 0%."
+    },
+    "dehum--harmonics": {
+      "title": "Harmoniki",
+      "description": "Harmoniki zmieniają się z 4 na 1 około trzeciej sekundy, gdy przez Usuwanie przydźwięku przechodzi głos testowy na tle przydźwięku 50 Hz i jego alikwotów. Ogranicza obróbkę do mniejszej liczby składowych przydźwięku."
+    },
+    "dehum-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Usuwanie przydźwięku. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "declick": {
+    "declick-demo": {
+      "title": "Próg",
+      "description": "Próg zmienia się z 50% na 0% około trzeciej sekundy, gdy przez Usuwanie trzasków przechodzi ciche syczenie z ostrymi trzaskami. Wykrywa bardziej subtelne trzaski."
+    },
+    "declick--thresholdPercent": {
+      "title": "Próg",
+      "description": "Próg zmienia się z 50% na 0% około trzeciej sekundy, gdy przez Usuwanie trzasków przechodzi ciche syczenie z ostrymi trzaskami. Wykrywa bardziej subtelne trzaski."
+    },
+    "declick-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Usuwanie trzasków. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "denoise": {
+    "denoise-demo": {
+      "title": "Redukcja",
+      "description": "Redukcja zmienia się z 70% na 0% około trzeciej sekundy, gdy przez Redukcję szumu przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej oryginalnego dźwięku."
+    },
+    "denoise--reductionPercent": {
+      "title": "Redukcja",
+      "description": "Redukcja zmienia się z 70% na 0% około trzeciej sekundy, gdy przez Redukcję szumu przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej oryginalnego dźwięku."
+    },
+    "denoise--floorPercent": {
+      "title": "Pozostawiony szum",
+      "description": "Pozostawiony szum zmienia się z 10% na 60% około trzeciej sekundy, gdy przez Redukcję szumu przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej tła i może brzmieć naturalniej."
+    },
+    "denoise--learning": {
+      "title": "Naucz się szumu",
+      "description": "Naucz się szumu jest włączane około trzeciej sekundy, gdy przez Redukcję szumu przechodzi ciche syczenie tła. Rozpocznij uczenie tylko wtedy, gdy obecne jest niechciane tło."
+    },
+    "denoise-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Redukcja szumu. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "speechDenoise": {
+    "speechDenoise-demo": {
+      "title": "Siła",
+      "description": "Siła zmienia się z 70% na 0% około trzeciej sekundy, gdy przez Redukcję szumu mowy przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej oryginalnego sygnału."
+    },
+    "speechDenoise--strengthPercent": {
+      "title": "Siła",
+      "description": "Siła zmienia się z 70% na 0% około trzeciej sekundy, gdy przez Redukcję szumu mowy przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej oryginalnego sygnału."
+    },
+    "speechDenoise-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Redukcja szumu mowy. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "spectralGate": {
+    "spectralGate-demo": {
+      "title": "Próg ponad szumem",
+      "description": "Próg ponad szumem zmienia się z 3 dB na −20 dB około trzeciej sekundy, gdy przez Bramę spektralną przechodzi brzęczący głos testowy na tle syczenia. Przepuszcza więcej obszarów częstotliwości."
+    },
+    "spectralGate--thresholdDb": {
+      "title": "Próg ponad szumem",
+      "description": "Próg ponad szumem zmienia się z 3 dB na −20 dB około trzeciej sekundy, gdy przez Bramę spektralną przechodzi brzęczący głos testowy na tle syczenia. Przepuszcza więcej obszarów częstotliwości."
+    },
+    "spectralGate--reductionDb": {
+      "title": "Redukcja",
+      "description": "Redukcja zmienia się z 40 dB na 10 dB około trzeciej sekundy, gdy przez Bramę spektralną przechodzi brzęczący głos testowy na tle syczenia. Zachowuje więcej dźwięku w zablokowanych obszarach."
+    },
+    "spectralGate--learning": {
+      "title": "Naucz się szumu",
+      "description": "Naucz się szumu jest włączane około trzeciej sekundy, gdy przez Bramę spektralną przechodzi ciche syczenie tła. Rozpocznij uczenie tylko wtedy, gdy obecne jest niechciane tło."
+    },
+    "spectralGate-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Brama spektralna. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "firFilter": {
+    "firFilter-demo": {
+      "title": "Miks mokry",
+      "description": "Miks mokry zmienia się ze 100% na 0% około trzeciej sekundy, gdy przez Filtr FIR przechodzi stały szum różowy. Zawiera więcej dźwięku suchego."
+    },
+    "firFilter--gainDb": {
+      "title": "Wzmocnienie wyjścia",
+      "description": "Wzmocnienie wyjścia zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Filtr FIR przechodzi stały szum różowy. Bardziej ujemne wartości oznaczają ciszej."
+    },
+    "firFilter-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Filtr FIR. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "mute": {
+    "mute-demo": {
+      "title": "Wyciszono",
+      "description": "Wyciszono jest włączane około trzeciej sekundy, gdy przez Wyciszenie przechodzi ton 220 Hz skaczący między cichym i głośnym. Włączone wysyła ciszę z tego narzędzia."
+    },
+    "mute-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wyciszenie. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "inputSwitch": {
+    "inputSwitch-demo": {
+      "title": "Aktywne wejście",
+      "description": "Aktywne wejście przełącza się z A na B około trzeciej sekundy, gdy wejście A niesie niski ton 110 Hz, a wejście B wysoki ton 880 Hz. Które jawnie podłączone gniazdo jest słyszalne."
+    },
+    "inputSwitch--fade": {
+      "title": "Szybkość przełączania",
+      "description": "Szybkość przełączania przełącza się z Normalnego na Powolne około trzeciej sekundy, gdy wejście A niesie niski ton 110 Hz, a wejście B wysoki ton 880 Hz. Długość przenikania wejścia o równej mocy."
+    },
+    "inputSwitch-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Przełącznik wejścia. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "outputSwitch": {
+    "outputSwitch-demo": {
+      "title": "Aktywne wyjście",
+      "description": "Aktywne wyjście przełącza się z A na B około trzeciej sekundy, gdy przez Przełącznik wyjścia przechodzi niski ton 110 Hz. Które gniazdo wyjściowe odbiera dźwięk. Słuchasz wyjścia A, więc dźwięk milknie, gdy przełącznik przechodzi na B."
+    },
+    "outputSwitch-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Przełącznik wyjścia. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "duck": {
+    "duck-demo": {
+      "title": "Poziom wyzwalania",
+      "description": "Poziom wyzwalania zmienia się z −35 dBFS na −80 dBFS około trzeciej sekundy, gdy przez Automatyczne ściszanie przechodzi krótki, brzęczący głos testowy. Zaczyna się dla cichszego dźwięku wyzwalacza, potencjalnie szumu pomieszczenia."
+    },
+    "duck--amountDb": {
+      "title": "Wielkość",
+      "description": "Wielkość zmienia się z 6 dB na 0 dB około trzeciej sekundy, gdy przez Automatyczne ściszanie przechodzi krótki, brzęczący głos testowy. Utrzymuje go bliżej normalnego poziomu; 0 dB nie daje redukcji."
+    },
+    "duck--attackMs": {
+      "title": "Atak",
+      "description": "Atak zmienia się z 20 ms na 100 ms około trzeciej sekundy, gdy przez Automatyczne ściszanie przechodzi krótki, brzęczący głos testowy. Spowalnia zadziałanie."
+    },
+    "duck--holdMs": {
+      "title": "Przytrzymanie",
+      "description": "Przytrzymanie zmienia się z 300 ms na 600 ms około trzeciej sekundy, gdy przez Automatyczne ściszanie przechodzi krótki, brzęczący głos testowy. Łączy dłuższe przerwy."
+    },
+    "duck--releaseMs": {
+      "title": "Uwolnienie",
+      "description": "Uwolnienie zmienia się z 500 ms na 600 ms około trzeciej sekundy, gdy przez Automatyczne ściszanie przechodzi krótki, brzęczący głos testowy. Spowalnia powrót."
+    },
+    "duck-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Automatyczne ściszanie. Przewija wszystkie ustawienia, a potem wraca na górę."
+    },
+    "duck--game": {
+      "title": "Wyzwalacz rundy Siege",
+      "description": "Cichy przegląd wyzwalacza rundy Siege: wybierz, które części meczu Siege ściszają dźwięk. Aby usłyszeć działanie, potrzebne są dane na żywo z trwającego meczu, więc ten klip nie ma dźwięku."
+    },
+    "duck--level": {
+      "title": "Wyzwalane przez inne narzędzie",
+      "description": "Cichy przegląd ustawienia Wyzwalane przez: wybierz inne narzędzie w tej samej sesji, na przykład przetworzony głos, którego poziom ścisza ten dźwięk. Aby usłyszeć działanie, musi grać to drugie źródło, więc ten klip nie ma dźwięku."
+    }
+  },
+  "timeShift": {
+    "timeShift-demo": {
+      "title": "Bufor cofania",
+      "description": "Bufor cofania zmienia się z 60 s na 10 s około trzeciej sekundy, gdy przez Przesunięcie w czasie przechodzi prosta pętla perkusji. Przechowuje mniej historii."
+    },
+    "timeShift-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Przesunięcie w czasie. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "mixer": {
+    "mixer-demo": {
+      "title": "Głośność wejścia",
+      "description": "Głośność wejścia zmienia się ze 100% na 0% około trzeciej sekundy, gdy przez Mikser przechodzi dwutonowy akord 110 Hz i 880 Hz. Obniża go; 0% usuwa jego wkład."
+    },
+    "mixer-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Mikser. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "meter": {
+    "meter-demo": {
+      "title": "Poziom na żywo",
+      "description": "Ton 220 Hz skaczący między cichym i głośnym przechodzi przez Wskaźnik poziomu. Obserwuj, jak odczyty rosną i opadają razem z nim."
+    },
+    "meter-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wskaźnik poziomu. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "funVoiceChanger": {
+    "funVoiceChanger--preset": {
+      "title": "Preset",
+      "description": "Preset przełącza się z Własnego na Robot około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Głos wyjściowy. Wybranie go zapisuje wszystkie jego ustawienia naraz."
+    },
+    "funVoiceChanger-demo": {
+      "title": "Bramka szumów",
+      "description": "Bramka szumów zmienia się z −90 dBFS na −20 dBFS około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi krótki, brzęczący głos testowy. Ignoruje więcej szumu pomieszczenia i klawiatury."
+    },
+    "funVoiceChanger--correctEnabled": {
+      "title": "Korekta wysokości",
+      "description": "Korekta wysokości jest wyłączana około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Głos zachowuje własną wysokość."
+    },
+    "funVoiceChanger--key": {
+      "title": "Tonacja",
+      "description": "Tonacja przełącza się z C na C♯ około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Tonacja skali korekty."
+    },
+    "funVoiceChanger--scale": {
+      "title": "Skala",
+      "description": "Skala przełącza się z Molowej na Chromatyczną około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Które nuty może używać korekta."
+    },
+    "funVoiceChanger--retuneMs": {
+      "title": "Szybkość strojenia",
+      "description": "Szybkość strojenia zmienia się z 50 ms na 150 ms około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Wolniejsza, bardziej naturalna korekta."
+    },
+    "funVoiceChanger--humanizePercent": {
+      "title": "Humanizacja",
+      "description": "Humanizacja zmienia się z 0% na 80% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Długie nuty zachowują więcej naturalnego wibracji."
+    },
+    "funVoiceChanger--shiftEnabled": {
+      "title": "Wysokość i formant",
+      "description": "Wysokość i formant są wyłączane około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Głos zachowuje swoją wysokość i rozmiar."
+    },
+    "funVoiceChanger--pitchSemitones": {
+      "title": "Wysokość",
+      "description": "Wysokość zmienia się z 7 st na −7 st około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Niższy głos; −12 to oktawa w dół."
+    },
+    "funVoiceChanger--pitchCents": {
+      "title": "Precyzja wysokości",
+      "description": "Precyzja wysokości zmienia się z 0 centów na 70 centów około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Lekko wyżej."
+    },
+    "funVoiceChanger--formantSemitones": {
+      "title": "Formant",
+      "description": "Formant zmienia się z 3 st na −4 st około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Większy, ciemniejszy głos."
+    },
+    "funVoiceChanger--ringEnabled": {
+      "title": "Modulator pierścieniowy",
+      "description": "Modulator pierścieniowy jest wyłączany około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Brak modulacji pierścieniowej."
+    },
+    "funVoiceChanger--ringHz": {
+      "title": "Częstotliwość pierścieniowa",
+      "description": "Częstotliwość pierścieniowa zmienia się z 70 Hz na 160 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Dzwonowe, kosmiczne brzmienie."
+    },
+    "funVoiceChanger--ringDepthPercent": {
+      "title": "Głębokość pierścieniowa",
+      "description": "Głębokość pierścieniowa zmienia się z 70% na 20% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Więcej normalnego głosu."
+    },
+    "funVoiceChanger--crushEnabled": {
+      "title": "Bit crusher",
+      "description": "Bit crusher jest wyłączany około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Czysty dźwięk."
+    },
+    "funVoiceChanger--crushBits": {
+      "title": "Bity",
+      "description": "Bity zmieniają się z 6 na 12 około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Czyściej; 16 jest czyste."
+    },
+    "funVoiceChanger--crushDownsample": {
+      "title": "Downsample",
+      "description": "Downsample zmienia się z 4 na 12 około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Lo-fi, stłumione i z alisingiem."
+    },
+    "funVoiceChanger--driveEnabled": {
+      "title": "Nasycenie",
+      "description": "Nasycenie jest wyłączane około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Brak zniekształcenia."
+    },
+    "funVoiceChanger--drivePercent": {
+      "title": "Drive",
+      "description": "Drive zmienia się z 45% na 80% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Więcej zniekształcenia."
+    },
+    "funVoiceChanger--whisperPercent": {
+      "title": "Szept",
+      "description": "Szept zmienia się z 0% na 85% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Bardziej oddechowy szept."
+    },
+    "funVoiceChanger--toneEnabled": {
+      "title": "Ton",
+      "description": "Ton jest wyłączany około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Pełne pasmo."
+    },
+    "funVoiceChanger--lowCutHz": {
+      "title": "Odcięcie niskich",
+      "description": "Odcięcie niskich zmienia się z 20 Hz na 350 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Cieńszy dźwięk."
+    },
+    "funVoiceChanger--highCutHz": {
+      "title": "Odcięcie wysokich",
+      "description": "Odcięcie wysokich zmienia się z 20,000 Hz na 3,000 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Stłumiony, bardziej przytłumiony dźwięk."
+    },
+    "funVoiceChanger--peakHz": {
+      "title": "Częstotliwość szczytu",
+      "description": "Częstotliwość szczytu zmienia się z 1,000 Hz na 2,500 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Jaśniejszy, cieńszy charakter."
+    },
+    "funVoiceChanger--peakDb": {
+      "title": "Szczyt",
+      "description": "Szczyt zmienia się z 9 dB na −12 dB około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Obniża tę częstotliwość."
+    },
+    "funVoiceChanger--modEnabled": {
+      "title": "Modulacja",
+      "description": "Modulacja jest wyłączana około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Brak modulacji."
+    },
+    "funVoiceChanger--modType": {
+      "title": "Typ modulacji",
+      "description": "Typ modulacji przełącza się z Chorus na Flanger około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Chorus podwaja głos; flanger przesuwa go."
+    },
+    "funVoiceChanger--modRateHz": {
+      "title": "Tempo",
+      "description": "Tempo zmienia się z 0.5 Hz na 5 Hz około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Szybsze kołysanie."
+    },
+    "funVoiceChanger--modDepthPercent": {
+      "title": "Głębokość",
+      "description": "Głębokość zmienia się z 60% na 15% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Subtelniejszy efekt."
+    },
+    "funVoiceChanger--modFeedbackPercent": {
+      "title": "Sprzężenie",
+      "description": "Sprzężenie zmienia się z 0% na 70% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Dzwoniące, metaliczne przesunięcia."
+    },
+    "funVoiceChanger--spaceEnabled": {
+      "title": "Przestrzeń",
+      "description": "Przestrzeń jest wyłączana około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Suchy głos."
+    },
+    "funVoiceChanger--spaceSizePercent": {
+      "title": "Rozmiar pomieszczenia",
+      "description": "Rozmiar pomieszczenia zmienia się z 50% na 85% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Większa, odleglejsza przestrzeń."
+    },
+    "funVoiceChanger--spaceDecayMs": {
+      "title": "Długość echa",
+      "description": "Długość echa zmienia się z 1,000 ms na 3,000 ms około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Dłuższe echo."
+    },
+    "funVoiceChanger--spaceLevelPercent": {
+      "title": "Poziom echa",
+      "description": "Poziom echa zmienia się z 40% na 75% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Więcej echa."
+    },
+    "funVoiceChanger--mixPercent": {
+      "title": "Miks",
+      "description": "Miks zmienia się ze 100% na 30% około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Więcej normalnego głosu; 0% oznacza brak zmian."
+    },
+    "funVoiceChanger--outputDb": {
+      "title": "Wyjście",
+      "description": "Wyjście zmienia się z 0 dB na −12 dB około trzeciej sekundy, gdy przez Zabawowy zmieniacz głosu przechodzi głos testowy przesuwający się w górę i w dół. Ciszej."
+    },
+    "funVoiceChanger-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Zabawowy zmieniacz głosu. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "physicalInput": {
+    "physicalInput-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Urządzenie wejściowe. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "physicalOutput": {
+    "physicalOutput-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Urządzenie wyjściowe. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "applicationCapture": {
+    "applicationCapture-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Przechwytywanie aplikacji. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "endpointLoopback": {
+    "endpointLoopback-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Pętla zwrotna. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "virtualRenderSource": {
+    "virtualRenderSource-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wejście kabla. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "virtualCaptureSink": {
+    "virtualCaptureSink-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wyjście kabla. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "testSignal": {
+    "testSignal-demo": {
+      "title": "Częstotliwość tonu",
+      "description": "Częstotliwość tonu zmienia się z 440 Hz na 880 Hz około trzeciej sekundy, gdy Sygnał testowy odtwarza swój ton testowy. Powoduje szybsze drganie fali sinusoidalnej i wyższy dźwięk."
+    },
+    "testSignal--levelDb": {
+      "title": "Poziom",
+      "description": "Poziom zmienia się z −18 dBFS na −30 dBFS około trzeciej sekundy, gdy Sygnał testowy odtwarza swój ton testowy. Zmniejsza amplitudę tonu."
+    },
+    "testSignal--durationMs": {
+      "title": "Czas trwania",
+      "description": "Czas trwania zmienia się z 8,000 ms na 2,000 ms około trzeciej sekundy, gdy Sygnał testowy odtwarza swój ton testowy. Wytwarza krótszy sygnał."
+    },
+    "testSignal-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Sygnał testowy. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "audioFile": {
+    "audioFile-demo": {
+      "title": "Pętla",
+      "description": "Pętla jest włączana około trzeciej sekundy, gdy Plik audio odtwarza przygotowany plik tonu. Powtarza zaimportowany dźwięk po dojściu do końca. Klip jest krótszy niż plik, więc nie usłyszysz ponownego startu."
+    },
+    "audioFile-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Plik audio. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "soundboard": {
+    "soundboard--slot1Caption": {
+      "title": "Podpis · przycisk 1",
+      "description": "Podpis · przycisk 1 jest ustawiany na „Bright tone” około trzeciej sekundy. Zmiana sama nie ma dźwięku, więc ten klip jest cichy. Nazwa wyświetlana na przycisku. Gdy jest pusta, używana jest nazwa pliku dźwięku."
+    },
+    "soundboard-demo": {
+      "title": "Poziom · przycisk 1",
+      "description": "Poziom · przycisk 1 zmienia się z 0 dB na −24 dB około trzeciej sekundy, gdy Tablica dźwięków odtwarza przygotowany plik tonu. Dźwięk gra ciszej."
+    },
+    "soundboard--slot1Mode": {
+      "title": "Po naciśnięciu · przycisk 1",
+      "description": "Po naciśnięciu · przycisk 1 jest ustawiany na Przełącz około trzeciej sekundy. Zmiana sama nie ma dźwięku, więc ten klip jest cichy. Odtwórz raz (drugie naciśnięcie restartuje), Pętla, Przełącz włącz/wyłącz lub „Odtwarzaj, dopóki przytrzymywane”. Przy opcji „Odtwarzaj, dopóki przytrzymywane” trzymaj przycisk myszy, Spację lub Enter; puść, aby zatrzymać. Przeniesienie fokusu także zwalnia przytrzymywany dźwięk."
+    },
+    "soundboard--other-buttons": {
+      "title": "Inne przyciski",
+      "description": "Przyciski 2–9 mają te same elementy sterujące Podpis, Poziom i Po naciśnięciu co przycisk 1. Ten cichy klip konfiguracji zmienia podpis przycisku 2 na Oklaski, obniża jego poziom do −12 dB i wybiera Pętlę (naciśnij ponownie, aby zatrzymać), a potem wraca na górę. Oddzielne nagranie poziomu pozwala usłyszeć zmianę poziomu przez produkcyjny silnik. Upuść plik WAV lub MP3 na przycisk, aby zastąpić jego dźwięk, lub na kartę albo Właściwości, aby wypełnić następny wolny przycisk."
+    },
+    "soundboard-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Tablica dźwięków. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "recorder": {
+    "recorder-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Nagrywarka. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  },
+  "networkSend": {
+    "networkSend-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wysyłanie sieciowe, w tym przykładowy klucz parowania i notatka o szyfrowanym dźwięku. Aktualizuj oba komputery razem. To nagranie konfiguracji nie pokazuje strumienia sieciowego na żywo."
+    }
+  },
+  "networkReceive": {
+    "networkReceive-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Odbiór sieciowy, w tym przykładowy klucz parowania i notatka o szyfrowanym dźwięku. Aktualizuj oba komputery razem. To nagranie konfiguracji nie pokazuje strumienia sieciowego na żywo."
+    }
+  },
+  "plugin": {
+    "plugin-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Wtyczka. Pokazuje opcje odzyskiwania, na chwilę włącza opcję Zezwól na niezmieniony dźwięk, a potem dodaje i usuwa wejście łańcucha bocznego VST3 przed powrotem na górę. Klucz łańcucha bocznego podłącza się na płótnie i nie jest wmiksowany do głównego sygnału. W tym nagraniu konfiguracji nie wczytano żadnej wtyczki ani nie przetwarzano dźwięku."
+    }
+  },
+  "instrument": {
+    "instrument-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Instrument. Wybiera urządzenie MIDI w polu Nuty pochodzą z, gra klawiszami ekranowymi Enter, wskaźnikiem i Spacją, a potem używa Zatrzymaj wszystkie nuty. Puść klawisz lub przenieś fokus, aby zakończyć nutę. Nagranie nie odtwarza prawdziwego instrumentu."
+    }
+  },
+  "group": {
+    "group-overview": {
+      "title": "Wszystkie ustawienia",
+      "description": "Cichy przegląd panelu Właściwości narzędzia Grupa wizualna. Przewija wszystkie ustawienia, a potem wraca na górę."
+    }
+  }
+}

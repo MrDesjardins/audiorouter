@@ -1,5 +1,5 @@
-// Writes the tool guides: site/tools/ (English) and, for every language that has
-// an overlay folder with translated tools, site/fr/tools/ and site/zh-hans/tools/.
+// Writes the tool guides: site/tools/ (English) and, for every language in
+// guide-i18n.mjs with an overlay folder of translated tools, its <dir>/tools/.
 //   node site/generate-guides.mjs                  every language, strict
 //   node site/generate-guides.mjs --lang fr        only French (validated and written alone)
 //   node site/generate-guides.mjs --lang en        only English

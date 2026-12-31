@@ -151,9 +151,9 @@ generator copies both into the preview tags.
 
 ## Languages
 
-Pages exist in English (site root), French (`fr/`) and Simplified Chinese
-(`zh-hans/`). Folder names are lowercase because GitHub Pages is case-sensitive;
-`<html lang>` is `en`, `fr` or `zh-Hans`. A translated page keeps the English
+Pages exist in English (site root), French (`fr/`), Simplified Chinese
+(`zh-hans/`) and Polish (`pl/`). Folder names are lowercase because GitHub Pages
+is case-sensitive; `<html lang>` is `en`, `fr`, `zh-Hans` or `pl`. A translated page keeps the English
 file name, the same element ids and the same asset references (`../assets/...`).
 `assets/site.js` reads `<html lang>` to build the header, footer, language
 switcher (same page in the other languages), download and release status text,
@@ -165,11 +165,39 @@ notice, leftover English); `--strict` also fails on pages with no translation.
 Add `data-notice="..."` to an English element when its translation must not be
 dropped.
 
+The switcher fills two rows, so six languages take the width of three. The
+language claims on the homepage (`#languages`) list the languages of the app,
+which can be more than the website has.
+
+### Adding a website language
+
+1. `assets/site.js`: add the language to `langs` and a table to `T` with every
+   key of `en`. `slavic("ru")` gives the one/few/many picker for Russian.
+2. `assets/guide-i18n.js`: add the table and the `<html lang>` detection.
+3. `guide-strings.mjs`: add the page-frame table and export it in `strings`.
+4. `guide-i18n.mjs` (`languages`), `generate-social.mjs` (`locales`) and
+   `check-i18n.mjs` (`locales`; add words to `languageExclusions` if ordinary
+   words of the language are counted as English).
+5. Write `guide-content/<folder>/` (seven files) and the pages in `<folder>/`.
+6. Add the language to the lists in `guide-i18n.test.mjs` and
+   `ui/e2e/site-header.pw.ts`, add its line to the language note in the root
+   `404.html`, and update the list of website languages there.
+7. Run the generators (catalogs, guides, social, CSP), the tests and the
+   checks, and check the header at 1181 px and wider: long navigation labels
+   push into the Download button. French and Polish use a narrower navigation
+   gap (`html:lang(fr)` / `html:lang(pl) .topbar nav` in `assets/site.css`);
+   add the new language there if its labels need it, or shorten them in
+   `assets/site.js`.
+8. Screenshots, once the app has the language: add it to
+   `ui/e2e/site-screenshots.pw.ts` (the `Language` type, `names`, `shots` and
+   the session loop), then add its choice to `#language-shots` on every
+   language's `index.html`.
+
 ### Translating the tool guides
 
 `generate-guides.mjs` writes `tools/` (English) and, for each language with
-translated tools, `fr/tools/` and `zh-hans/tools/`. A translator only fills JSON
-files in `guide-content/fr/` and `guide-content/zh-hans/`; the file names are
+translated tools, `<folder>/tools/`. A translator only fills JSON files in
+`guide-content/<folder>/`; the file names are
 those of the English sources (`processing.json`, `routing.json`,
 `tutorials.json`, `recordings.json`, `shared-controls.json`, `page-text.json`)
 plus `catalog.json` (card name and description on `tools.html`). Each file is an

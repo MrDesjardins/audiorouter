@@ -1,0 +1,8 @@
+{
+  "recordings": {
+    "shared-flags": {
+      "title": "Włączone i Pomiń: przykład ze Wzmocnieniem (bez dźwięku)",
+      "description": "Cichy przegląd opcji Włączone i Pomiń na narzędziu Wzmocnienie. Każdy przełącznik pokazuje obok etykietę włączonego lub wyłączonego stanu. Obserwuj zmianę statusu przy użyciu każdego przełącznika, a potem powrót widoku na górę Właściwości."
+    }
+  }
+}

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Podstawowy podręcznik — AudioRouter</title>
+    <meta name="description" content="Zbuduj pierwszą trasę audio, ułóż grupy, dostosuj połączenia, wstaw efekty i nagrywaj w AudioRouter.">
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <script defer src="../assets/site.js"></script>
+
+  <!-- social --><link rel="canonical" href="https://audiorouter.org/pl/manual.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/manual.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/manual.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/manual.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/manual.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/manual.html"><meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Podstawowy podręcznik — AudioRouter"><meta property="og:description" content="Zbuduj pierwszą trasę audio, ułóż grupy, dostosuj połączenia, wstaw efekty i nagrywaj w AudioRouter."><meta property="og:url" content="https://audiorouter.org/pl/manual.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+  <body>
+    <div data-header></div>
+    <main>
+      <section class="page-hero wrap">
+        <div class="eyebrow">Przewodnik prostym językiem</div>
+        <h1>
+          Ustaw swoją <br /> <em>pierwszą trasę audio.</em>
+        </h1>
+        <p>Trasa to po prostu droga dźwięku. Wykonaj te kroki, aby przesłać sygnał z mikrofonu przez efekt do aplikacji.</p>
+        <div class="manual-flow">
+          <span>Mikrofon</span> <b>→</b> <span>Efekt</span> <b>→</b> <span>Cel</span>
+        </div>
+      </section>
+      <section class="manual-content wrap">
+        <nav class="manual-index">
+          <b>W tym przewodniku</b> <a href="#first-route">Twoja pierwsza trasa</a> <a href="#canvas">Grupy i połączenia</a> <a href="stream-deck.html#macros">Przyciski makr</a> <a href="#virtual">Kabel wirtualny</a> <a href="#record">Nagrywanie</a> <a href="#api">API lub MCP</a> <a href="#themes">Własny motyw</a> <a href="#keybindings">Skróty klawiszowe</a> <a href="#trouble">Brak dźwięku?</a>
+        </nav>
+        <div class="manual-steps">
+          <section id="first-route">
+            <div class="eyebrow">01 / Podłącz się</div>
+            <h2>Zbuduj pierwszą trasę.</h2>
+            <p>
+              Przy pierwszym uruchomieniu AudioRouter pyta <em>Co chcesz zrobić?</em> i proponuje gotowe trasy na start, takie jak <em>Oczyść mój mikrofon</em> i <em>Mikrofon do Discorda</em> (mikrofon, redukcja szumu mowy, bramka szumów, kompresor, a potem kabel, którego słucha Discord). Nic nie gra, dopóki nie klikniesz Odtwórz. Możesz też wybrać <em>Zacznij od pustej</em> i wykonać poniższe kroki.
+            </p>
+            <ol>
+              <li>
+                <b>Otwórz AudioRouter.</b> Zezwól na dostęp do urządzeń, gdy Windows o to zapyta. Dźwięk rusza dopiero po tym, jak zdecydujesz się uruchomić sesję.
+              </li>
+              <li>
+                <b>Dodaj wejście.</b> Wybierz mikrofon lub urządzenie audio, którego chcesz słuchać.
+              </li>
+              <li>
+                <b>Jeśli chcesz, dodaj efekt.</b> Podłącz korektor, bramkę lub kompresor za wejściem.
+              </li>
+              <li>
+                <b>Dodaj cel.</b> Wybierz wyjście lub zgodny wirtualny punkt końcowy.
+              </li>
+              <li>
+                <b>Połącz bloki.</b> Przeciągnij od wyjścia źródła do wejścia następnego narzędzia.
+              </li>
+              <li>
+                <b>Kliknij Odtwórz.</b> Obserwuj wskaźniki poziomu. Mów do mikrofonu i ustaw poziomy.
+              </li>
+            </ol>
+            <img
+              class="manual-image"
+              src="../assets/hero-route.svg"
+              alt="Mikrofon poprowadzony przez efekty do rozmowy i słuchawek"
+            />
+          </section>
+          <section id="canvas">
+            <h2>Trzymaj łańcuch razem.</h2>
+            <p>W Narzędziach dodaj Grupę i powiększ jej ramkę tak, aby w całości objęła karty, które mają pozostać razem. Na przykład włóż do środka bramkę szumów i kompresor, a słuchawki zostaw na zewnątrz. Kliknij <b>Ułóż</b>. Ramka i jej zawartość przesuwają się jako jedna całość, z zachowaniem wybranych odstępów. Karta, która tylko częściowo zachodzi na ramkę, pozostaje osobna. Zablokowane grupy zostają na miejscu. Użyj <b>Cofnij układanie</b>, aby wrócić.</p>
+            <h3>Zmień linie bez zmiany dźwięku</h3>
+            <p>Otwórz <b>Ustawienia → Wygląd → Zgięcia połączeń</b>. Wybierz Klasyczną krzywą, Łagodny łuk, Zgięcia pod kątem prostym lub Linie proste. AudioRouter pamięta jeden styl dla wszystkich sesji na tym komputerze. Dla pojedynczego połączenia użyj menu <b>+</b> i wybierz, z której strony każdej karty ma dochodzić linia.</p>
+            <h3>Wstaw narzędzie między dwie karty</h3>
+            <p>Kliknij <b>+</b> na linii. Trzymaj wskaźnik nad listą i przewijaj, aby dotrzeć do niższych narzędzi bez powiększania płótna. Możesz też użyć klawiszy strzałek, Home i End. Wybierz narzędzie klawiszem Enter lub kliknięciem; Escape anuluje. Sprawdź oba nowe połączenia, a potem <b>zapisz</b> trasę.</p>
+            <p>Ta instrukcja opisuje następną aktualizację po wersji 0.0.38. Jeśli brakuje któregoś elementu, zajrzyj do <a href="releases.html">notatek do wydania</a>.</p>
+          </section>
+          <section id="virtual">
+            <div class="eyebrow">02 / Połącz aplikację</div>
+            <h2>Wyślij dźwięk do kabla wirtualnego.</h2>
+            <p>Kabel wirtualny działa jak przewód między aplikacjami. Jedna aplikacja odtwarza do niego dźwięk, a druga wybiera go jako wejście.</p>
+            <ol>
+              <li>Zainstaluj zgodny wirtualny punkt końcowy audio, na przykład VB-CABLE lub Voicemeeter.</li>
+              <li>W aplikacji źródłowej wybierz stronę odtwarzania kabla jako jej wyjście.</li>
+              <li>
+                W AudioRouter wybierz punkt końcowy kabla w obsługiwanym węźle urządzenia wejściowego lub wyjściowego i podłącz go do trasy.
+              </li>
+              <li>W aplikacji docelowej wybierz stronę przechwytywania kabla jako mikrofon.</li>
+              <li>Odtwórz dźwięk i sprawdź wskaźniki poziomu na każdym etapie.</li>
+            </ol>
+            <p class="callout">
+              <b>Wskazówka:</b> uważnie czytaj kierunek urządzenia. Najpierw przetestuj cichym sygnałem.
+            </p>
+          </section>
+          <section id="record">
+            <div class="eyebrow">03 / Zapisz ujęcie</div>
+            <h2>Nagraj gałąź.</h2>
+            <ol>
+              <li>Dodaj węzeł Nagrywarka w tej części trasy, którą chcesz nagrywać.</li>
+              <li>Wybierz folder oraz format WAV, FLAC lub MP3.</li>
+              <li>Świadomie uzbrój tę nagrywarkę i sprawdź miejsce zapisu.</li>
+              <li>Uruchom sesję i zacznij nagrywać.</li>
+              <li>Zatrzymaj nagrywarkę i otwórz bibliotekę nagrań.</li>
+            </ol>
+            <p class="callout">Aby mieć osobne pliki z głosem i z dźwiękiem pulpitu, ustaw nagrywarkę na każdej gałęzi.</p>
+          </section>
+          <section id="api">
+            <div class="eyebrow">04 / Wyjdź poza płótno</div>
+            <h2>Podłącz narzędzie programistyczne lub asystenta.</h2>
+            <p>
+              Otwórz Ustawienia ikoną koła zębatego, a potem wybierz API dla lokalnego nasłuchu HTTP albo Asystenci AI (MCP), aby skonfigurować asystenta.
+            </p>
+            <ol>
+              <li>Dla skryptów i aplikacji użyj interfejsu wiersza poleceń lub lokalnego API HTTP.</li>
+              <li>Dla Codex, Claude Code, lokalnego Cowork lub ChatGPT postępuj według przewodnika konfiguracji dla swojego klienta.</li>
+              <li>Zacznij od dostępu tylko do odczytu i przyznawaj więcej uprawnień dopiero wtedy, gdy są potrzebne.</li>
+            </ol>
+            <a href="api.html">Przewodnik po API →</a> &nbsp; <a href="mcp.html">Przewodnik konfiguracji MCP →</a>
+          </section>
+          <section id="themes">
+            <div class="eyebrow">05 / Dopasuj do siebie</div>
+            <h2>Wybierz lub stwórz motyw kolorów.</h2>
+            <p>
+              Otwórz Ustawienia ikoną koła zębatego, a potem <b>Wygląd</b> . Lista <b>Motyw kolorów</b> zawiera motywy Ciemny, Jasny, Wysoki kontrast, gotowe motywy Neonowy cyberpunk, Haker i Złota oliwka oraz wszystkie Twoje własne.
+            </p>
+            <ol>
+              <li>
+                Wybierz <b>Utwórz nowy motyw</b> . Zaczyna od palety domyślnej albo od własnego motywu, którego teraz używasz.
+              </li>
+              <li>Nadaj mu nazwę i wybierz ciemną lub jasną bazę wyglądu.</li>
+              <li>
+                Otwórz <b>Edytuj kolory palety</b>, aby ustawić kolory tła, paneli, tekstu, akcentu, sygnału audio, portów i innych. Zmiany widać od razu w małym podglądzie obszaru roboczego i zapisują się automatycznie na tym komputerze. Jeśli jakaś para kolorów jest zbyt mało czytelna, ostrzeżenie ją wymienia; kliknij nazwę koloru, aby przejść do jego próbnika, który zaznacza odcienie niespełniające zaleceń.
+              </li>
+              <li>
+                Użyj <b>Eksportuj ten motyw</b>, aby zapisać go jako mały plik JSON, a <b>Importuj plik motywu</b>, aby dodać motyw udostępniony przez kogoś innego.
+              </li>
+              <li>
+                Aby usunąć własny motyw, wybierz go, kliknij <b>Usuń ten motyw…</b> i potwierdź. Wbudowanych motywów nie można usunąć.
+              </li>
+            </ol>
+            <p class="callout">
+              Plik motywu zawiera tylko kolory i nazwę. Jego import nigdy nie zmienia dźwięku, urządzeń ani sesji.
+            </p>
+            <p>
+              AudioRouter działa z <b>Narratorem systemu Windows</b> (naciśnij Win+Ctrl+Enter): każdy przycisk, karta i ustawienie odczytują swoją nazwę, gdy przechodzisz między nimi klawiszem Tab. Trasę można zbudować bez myszy z poziomu <b>Listy trasy</b> , a okno pozostaje czytelne przy skalowaniu ekranu 150% i 200%.
+            </p>
+          </section>
+          <section id="keybindings">
+            <div class="eyebrow">06 / Skróty klawiszowe</div>
+            <h2>Steruj trasą z dowolnego okna.</h2>
+            <p>
+              Globalne skróty klawiszowe działają w Windows nawet wtedy, gdy AudioRouter jest zminimalizowany do zasobnika, więc możesz wyciszyć mikrofon lub odpalić dźwięk bez wychodzenia z gry.
+            </p>
+            <ol>
+              <li>
+                Otwórz Ustawienia ikoną koła zębatego, potem <b>Skróty klawiszowe</b> i wybierz <b>Dodaj skrót klawiszowy</b> .
+              </li>
+              <li>
+                Nadaj mu nazwę i wybierz <b>Akcję</b> : uruchomienie lub zatrzymanie sesji, wyciszenie mikrofonu, „Naciśnij, aby mówić” (mikrofon jest włączony, gdy trzymasz klawisz) albo odtworzenie slotu z <b>Tablicy dźwięków</b> . W przypadku slotu najpierw dodaj do sesji narzędzie Tablica dźwięków.
+              </li>
+              <li>Kliknij pole skrótu i naciśnij kombinację klawiszy, klawisz funkcyjny (od F1 do F24) albo boczny przycisk myszy.</li>
+              <li>
+                Wybierz <b>Zapisz skrót klawiszowy</b> . Skrót działa dopiero po zapisaniu.
+              </li>
+            </ol>
+            <p class="callout">
+              Domyślnie klawisz nadal trafia do innych aplikacji. Odznacz <b>Przepuszczaj klawisz</b>, aby go przed nimi zatrzymać. Jeśli dwa skróty mają te same klawisze, uruchamiają się oba. To jedyne skróty audio w aplikacji.
+            </p>
+          </section>
+          <section id="trouble">
+            <div class="eyebrow">07 / Szybkie naprawy</div>
+            <h2>Gdy nie słychać dźwięku.</h2>
+            <ul>
+              <li>
+                <b>Sprawdź każde połączenie.</b> Niepodłączony blok nie dostaje dźwięku.
+              </li>
+              <li>
+                <b>Sprawdź urządzenie.</b> Upewnij się, że jest podłączone i że aplikacja używa właściwego punktu końcowego.
+              </li>
+              <li>
+                <b>Śledź wskaźniki poziomu.</b> Znajdź miejsce, w którym sygnał znika.
+              </li>
+              <li>
+                <b>Sprawdź wyciszenie i pominięcie.</b> Wyciszenie daje ciszę; pominięcie omija efekt.
+              </li>
+              <li>
+                <b>Sprawdź ustawienie wejścia w samej aplikacji.</b> AudioRouter nie zmienia po cichu wyboru w aplikacjach.
+              </li>
+              <li>
+                <b>Otwórz Logi</b>, jeśli pojawi się błąd urządzenia lub wtyczki.
+              </li>
+            </ul>
+            <p class="callout">Brakujący mikrofon daje ciszę. AudioRouter nie podmieni go po cichu na inne wejście.</p>
+          </section>
+        </div>
+      </section>
+    </main>
+    <div data-footer></div>
+  </body>
+</html>

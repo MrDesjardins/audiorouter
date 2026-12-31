@@ -121,13 +121,27 @@ test("catalog text follows the guide unless the English catalog differs from it"
 
 test("the page frame tables have the same keys in every language", () => {
   const keys = (table) => Object.keys(table).sort();
-  for (const lang of ["fr", "zh-Hans"]) {
+  for (const lang of ["fr", "zh-Hans", "pl"]) {
     assert.deepEqual(keys(strings[lang]), keys(strings.en), lang);
     assert.deepEqual(keys(strings[lang].shapes), keys(strings.en.shapes), lang + " shapes");
   }
   for (const [key, value] of Object.entries(strings.fr))
     if (typeof value === "string")
       assert(!/\S [:;!?»]/.test(value), "French " + key + " needs a no-break space before the punctuation");
+});
+
+test("Polish count strings use the Polish plural categories", () => {
+  assert.equal(strings.pl.count(1), "1 wizualny przewodnik");
+  assert.equal(strings.pl.count(2), "2 wizualne przewodniki");
+  assert.equal(strings.pl.count(5), "5 wizualnych przewodników");
+  assert.equal(strings.pl.count(22), "22 wizualne przewodniki");
+  assert.equal(strings.pl.count(12), "12 wizualnych przewodników");
+  assert.equal(strings.pl.controlsCount(1), "1 element sterujący");
+  assert.equal(strings.pl.controlsCount(3), "3 elementy sterujące");
+  assert.equal(strings.pl.controlsCount(12), "12 elementów sterujących");
+  assert.equal(strings.pl.tagControls(22), "22 elementy sterujące");
+  assert.equal(strings.pl.tagControls(25), "25 elementów sterujących");
+  assert.equal(strings.pl.exampleN(3), "Przykład 3");
 });
 
 test("every tool has English text for each translatable field and the total is counted", () => {
@@ -149,15 +163,16 @@ test("script strings wrapped in t() are translated in both languages", () => {
     for (const m of text.matchAll(/\b(?:tr|t)\(\s*("(?:[^"\\]|\\.)*")/g)) used.add(JSON.parse(m[1]));
   }
   assert(used.size > 60, "found " + used.size + " strings");
-  for (const lang of ["fr", "zh-Hans"]) {
+  for (const lang of ["fr", "zh-Hans", "pl"]) {
     const missing = [...used].filter((s) => !Object.hasOwn(tables[lang], s));
     assert.deepEqual(missing, [], lang + " lacks translations for wrapped strings");
     const stale = Object.keys(tables[lang]).filter((s) => !used.has(s));
     assert.deepEqual(stale, [], lang + " has entries nothing uses");
   }
-  assert.deepEqual(Object.keys(tables.fr).sort(), Object.keys(tables["zh-Hans"]).sort());
+  for (const lang of ["zh-Hans", "pl"])
+    assert.deepEqual(Object.keys(tables.fr).sort(), Object.keys(tables[lang]).sort());
   // The placeholders must survive translation.
-  for (const lang of ["fr", "zh-Hans"])
+  for (const lang of ["fr", "zh-Hans", "pl"])
     for (const [key, value] of Object.entries(tables[lang]))
       assert.deepEqual(
         (value.match(/\{\w+\}/g) ?? []).sort(),
@@ -178,5 +193,8 @@ test("t() fills placeholders, falls back to English and applies French spacing",
   assert.equal(load("fr").t("Example: {db} dB changes amplitude; timing stays the same.", { db: 3 }).includes("Exemple :"), true);
   assert.equal(load("zh-Hans").t("Paused"), "已暂停");
   assert.equal(load("zh-CN").lang, "zh-Hans");
+  assert.equal(load("pl").t("Paused"), "Wstrzymano");
+  assert.equal(load("pl-PL").lang, "pl");
+  assert.equal(load("pl").t("Copy link to {title}", { title: "Wzmocnienie" }), "Kopiuj link do „Wzmocnienie”");
   assert.equal(load("fr").t("A string nobody translated"), "A string nobody translated");
 });

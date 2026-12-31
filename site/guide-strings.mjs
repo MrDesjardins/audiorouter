@@ -2,11 +2,20 @@
 // exact text the generator has always written. Per-tool prose lives in
 // guide-content/ (and guide-content/<lang>/); only the page frame is here.
 // Control names (Properties, Enabled, Bypass, Save, Threshold...) follow
-// ui/src/i18n/locales/{fr,zh-Hans}.json so the guides name what the app shows.
+// ui/src/i18n/locales/{fr,zh-Hans,pl}.json so the guides name what the app shows.
 // French strings get no-break spaces before : ; ! ? and around « » when loaded.
 import { french } from "./guide-i18n.mjs";
 
 const pad = (n) => String(n).padStart(2, "0");
+// Polish counts: 1 element, 2–4 elementy (few), 5+ elementów (many), also for 22–24.
+const slavic = (lang) => {
+  const rules = new Intl.PluralRules(lang);
+  return (n, one, few, many) => {
+    const c = rules.select(n);
+    return c === "one" ? one : c === "few" ? few : many;
+  };
+};
+const plForm = slavic("pl");
 
 const en = {
   skip: "Skip to guide",
@@ -416,6 +425,149 @@ const zh = {
   },
 };
 
+const pl = {
+  ...en,
+  skip: "Przejdź do przewodnika",
+  exploreAll: "Zobacz wszystkie wizualne przewodniki →",
+  footerTag: "AudioRouter · Lokalne audio. Widoczny przepływ sygnału.",
+  manual: "Podręcznik",
+  source: "Kod źródłowy i opinie ↗",
+  back: "← Przewodniki narzędzi",
+  eyebrow: (n, total) => `Audio wyjaśnione · ${pad(n)} / ${total}`,
+  tagVisual: "Wizualny przewodnik",
+  tagControls: (n) => `${n} ${plForm(n, "element sterujący", "elementy sterujące", "elementów sterujących")}`,
+  tagAudio: "Przewodnik z synchronizowanym dźwiękiem",
+  tagAnimated: "Animowany przewodnik",
+  seeHow: "Zobacz, jak to działa ↓",
+  onThisPage: "Na tej stronie",
+  tocIdea: "Zasada działania",
+  tocSee: "Zobacz w ruchu",
+  tocControls: "Wszystkie elementy sterujące",
+  tocApp: "W aplikacji",
+  tocExamples: "Przykłady",
+  tocMistakes: "Częste błędy",
+  tabsLabel: "Sekcje przewodnika",
+  tabOverview: "Przegląd",
+  tabSettings: "Ustawienia",
+  tabVideos: "Filmy",
+  tabExamples: "Przykłady i poprawki",
+  step1: "01 / Zrozum",
+  howItWorks: "Jak to działa.",
+  routeLabel: "Przykładowa ścieżka sygnału",
+  useIt: "Użyj w AudioRouter",
+  success: "Jak wygląda poprawny efekt",
+  fails: "Jeśli nie działa",
+  noteGroup: "Grupy porządkują płótno i nigdy nie przetwarzają dźwięku.",
+  noteGeneric:
+    "Wybierz narzędzie, aby otworzyć Właściwości. Kliknij jego nazwę, aby zmienić nazwę. Podczas odtwarzania zmiany samych parametrów zapisują się po krótkiej pauzie. Przy zmianach strukturalnych kliknij Zapisz, gdy płótno oznaczy zmianę. Włączone i Pomiń to odrębne przełączniki działające na żywo; ich działanie opisuje pomoc w aplikacji.",
+  step2: "02 / Poznaj",
+  tryExample: "Wypróbuj przykład.",
+  bandPickerLabel: "Przykładowe ustawienia pasm korektora parametrycznego",
+  bandToEdit: "Pasmo do edycji",
+  bandSelectAria: "Wybierz pasmo do edycji",
+  filterShape: "Kształt filtra",
+  filterShapeAria: "Kształt filtra wybranego pasma",
+  bandOption: (n, label, hz) => `Pasmo ${n} · ${label} · ${hz} Hz`,
+  illusControls: "Elementy sterujące ilustracji",
+  illusAria: (label) => `Ilustracja: ${label}`,
+  noteRecorder:
+    "Nagraj przykład przechwytuje syntetyczne źródło raz; Zatrzymaj nagrywanie kończy ujęcie, a Odtwórz nagranie odtwarza je z etapu Plik audio. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteTimeline:
+    "Przykład powtarza się do chwili kliknięcia Zatrzymaj, a zmiany ustawień słychać od razu. Przebiegi są rysowane z tego dźwięku, a linia oznacza chwilę, którą słyszysz. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteAudio:
+    "Przykład powtarza się do chwili kliknięcia Zatrzymaj, a zmiany ustawień słychać od razu. Obraz pokazuje kształt narzędzia, a nie upływ czasu; zmiany w czasie śledź poniżej w sekcji „Podążaj za dźwiękiem”. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteStill:
+    "Ten diagram jest poglądowy i się nie porusza. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  noteAnimated:
+    "Ten animowany diagram jest poglądowy. To nie jest pomiar DSP ani element sterujący bieżącą sesją AudioRouter.",
+  step3: "03 / Skonfiguruj",
+  settingsH: "Ustawienia.",
+  bandsIntro:
+    "Każde pasmo ma te ustawienia. Dodaj maksymalnie 16 pasm (wyświetlanych jako 1–16), wybierz pasmo, a następnie dostosuj jego kształt, częstotliwość, Q i wzmocnienie, jeśli są dostępne.",
+  noNumericTitle: "Żadnych zgadywanych wartości liczbowych",
+  noNumericMeter:
+    "Wskaźnik poziomu obserwuje sygnał. We Właściwościach odczytasz RMS, bieżący szczyt, przytrzymany szczyt i przesterowanie; nie zmienia on poziomu.",
+  noNumericOther:
+    "To narzędzie konfiguruje się przez wybór źródła lub punktu końcowego opisany powyżej. Nie ma osobnego edytora właściwości liczbowych.",
+  rangeChoices: "Zakres / opcje",
+  defaultLabel: "Domyślnie",
+  lower: "↓ Niżej / inna opcja",
+  higher: "↑ Wyżej / inna opcja",
+  tryThis: "Wypróbuj",
+  keepInMind: "Pamiętaj",
+  watch: (label) => ` Zobacz ${label} w aplikacji`,
+  onOff: "Włączone / wyłączone",
+  explicitAction: "Działanie ręczne",
+  dependsSel: "Zależy od wyboru",
+  chooseExplicitly: "Wybierz jawnie",
+  shapesEyebrow: "Wybierz właściwy kształt",
+  shapesH: "Każdy filtr ma inne zadanie.",
+  actionsEyebrow: "Poza ustawieniami",
+  actionsH: "Działania i odtwarzanie",
+  actionDefault: "Działanie",
+  step4: "04 / Przykłady",
+  examplesH: "Przykładowe konfiguracje.",
+  exampleN: (n) => `Przykład ${n}`,
+  startingPoints:
+    "To punkty wyjścia. Porównuj przy komfortowym poziomie odsłuchu i dostosuj je do własnego źródła.",
+  step5: "05 / Rozwiązywanie problemów",
+  mistakesH: "Częste błędy.",
+  moreGuides: "Więcej przewodników",
+  inAppH: "W aplikacji.",
+  clipsSound:
+    "To nagrania ekranu prawdziwego panelu Właściwości. Jeśli klip ma dźwięk, to przygotowany sygnał testowy przetworzony przez własny silnik audio AudioRouter, a nie nagranie czyjegokolwiek mikrofonu lub urządzenia audio.",
+  clipsSilent:
+    "To nagrania ekranu prawdziwego panelu Właściwości. Nie mają dźwięku.",
+  pickClip: " Wybierz klip z listy, aby wczytać go do odtwarzacza.",
+  videoLanguage: "Nagrania pokazują aplikację w języku angielskim.",
+  recordingsLabel: "Nagrania",
+  sound: "Dźwięk",
+  silent: "Bez dźwięku",
+  indexTitle: "Przewodniki po narzędziach audio z przykładami na żywo",
+  indexDesc:
+    "Poznaj każde narzędzie AudioRouter dzięki animowanym schematom sygnału, objaśnieniom ustawień i przykładom.",
+  indexEyebrow: "Przewodniki po narzędziach AudioRouter",
+  indexLead:
+    "Jeden skupiony przewodnik na każde narzędzie. Zobacz, jak porusza się sygnał, dowiedz się, co oznacza każde ustawienie, i przejdź przez przykład, który możesz wypróbować.",
+  searchLabel: "Znajdź narzędzie lub ustawienie",
+  searchPlaceholder: "Wpisz próg, szum, opóźnienie, kabel…",
+  count: (n) =>
+    `${n} ${plForm(n, "wizualny przewodnik", "wizualne przewodniki", "wizualnych przewodników")}`,
+  gridLabel: "Wizualne przewodniki po narzędziach",
+  noResults: "Żaden przewodnik nie pasuje. Wpisz nazwę narzędzia lub ustawienie, np. próg.",
+  controlsCount: (n) =>
+    `${n} ${plForm(n, "element sterujący", "elementy sterujące", "elementów sterujących")}`,
+  cardAudio: "zsynchronizowany dźwięk i animacja",
+  cardAnim: "animacja i przykłady",
+  explore: "Poznaj to narzędzie ↗",
+  moreInEnglish: "Więcej przewodników jest na razie tylko po angielsku.",
+  moreInEnglishLink: "Zobacz wszystkie przewodniki po angielsku",
+  shapes: {
+    peaking: "Szczytowe/pasmowe",
+    lowShelf: "Półka niska",
+    highShelf: "Półka wysoka",
+    lowPass: "Dolnoprzepustowy",
+    highPass: "Górnoprzepustowy",
+    bandPass: "Pasmowy",
+    allPass: "Wszechprzepustowy",
+    notch: "Zaporowy",
+  },
+  units: { semitones: "półtony" },
+  categories: {
+    Sources: "Źródła",
+    Destinations: "Wyjścia",
+    Routing: "Routing",
+    Level: "Poziom",
+    Tone: "Brzmienie",
+    Dynamics: "Dynamika",
+    "Time & pitch": "Czas i wysokość",
+    Cleanup: "Oczyszczanie",
+    Plugins: "Wtyczki",
+    "Virtual cables": "Kable wirtualne",
+    Organization: "Organizacja",
+  },
+};
+
 const frenchTable = (table) =>
   Object.fromEntries(
     Object.entries(table).map(([key, value]) => [
@@ -428,4 +580,4 @@ const frenchTable = (table) =>
     ]),
   );
 
-export const strings = { en, fr: frenchTable(fr), "zh-Hans": zh };
+export const strings = { en, fr: frenchTable(fr), "zh-Hans": zh, pl };

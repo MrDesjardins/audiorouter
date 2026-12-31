@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.github.com; frame-src https://www.youtube.com https://github.com/sponsors/MrDesjardins/button; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0d1017" />
+    <meta name="description" content="Skonfiguruj klawisze Stream Deck i pokrętła Stream Deck + albo steruj AudioRouter z Macro Deck 3, Touch Portal lub OpenDeck w systemie Windows.">
+    <title>Sterowanie ze Stream Deck — AudioRouter</title>
+    <link rel="icon" href="../assets/mark.svg" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <script defer src="../assets/site.js"></script>
+
+  <!-- social --><link rel="canonical" href="https://audiorouter.org/pl/stream-deck.html"><link rel="alternate" hreflang="en" href="https://audiorouter.org/stream-deck.html"><link rel="alternate" hreflang="fr" href="https://audiorouter.org/fr/stream-deck.html"><link rel="alternate" hreflang="zh-Hans" href="https://audiorouter.org/zh-hans/stream-deck.html"><link rel="alternate" hreflang="pl" href="https://audiorouter.org/pl/stream-deck.html"><link rel="alternate" hreflang="x-default" href="https://audiorouter.org/stream-deck.html"><meta property="og:type" content="website"><meta property="og:locale" content="pl_PL"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="fr_FR"><meta property="og:locale:alternate" content="zh_CN"><meta property="og:site_name" content="AudioRouter"><meta property="og:title" content="Sterowanie ze Stream Deck — AudioRouter"><meta property="og:description" content="Skonfiguruj klawisze Stream Deck i pokrętła Stream Deck + albo steruj AudioRouter z Macro Deck 3, Touch Portal lub OpenDeck w systemie Windows."><meta property="og:url" content="https://audiorouter.org/pl/stream-deck.html"><meta property="og:image" content="https://audiorouter.org/assets/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="AudioRouter: see your sound, shape it, send it anywhere"><meta name="twitter:card" content="summary_large_image"><!-- /social --></head>
+  <body>
+    <div data-header></div>
+    <main>
+      <section class="page-hero wrap integration-hero">
+        <div>
+          <div class="eyebrow">Pod palcami</div>
+          <h1>
+            Steruj dźwiękiem <br /> <em>bez wychodzenia z gry.</em>
+          </h1>
+          <p>
+            Integracja AudioRouter ze Stream Deck przenosi używane na co dzień elementy sterujące na osobne klawisze. Uruchom Stream Deck i akcjami AudioRouter zarządzaj odtwarzaniem, sesjami, nagrywaniem, stanem narzędzi, wyciszeniem prywatności mikrofonu i poziomami na żywo.
+          </p>
+          <div class="actions">
+            <a class="button primary streamdeck-link" href="https://github.com/MrDesjardins/audiorouter/releases"> Pobierz wtyczkę Stream Deck ↓ </a> <a class="button" href="#get-started">Jak ją skonfigurować</a> <a class="button" href="#dials">Pokrętła Stream Deck +</a> <a class="button" href="#macros">Inne aplikacje do makr</a>
+          </div>
+          <div class="facts">
+            <b>Lokalne API</b> <b>Jedno wspólne połączenie</b> <b>Osiem akcji klawiszy</b>
+          </div>
+          <small class="release-note" data-streamdeck-status>Link do wtyczki wczytuje się z GitHub Releases</small> <small class="release-note"> Wymaga AudioRouter ( <a href="download.html">pobierz aplikację</a> ) i Stream Deck 7.1 lub nowszego. </small>
+        </div>
+        <img
+          class="integration-art"
+          src="../assets/streamdeck.svg"
+          alt="Klawisze Stream Deck do odtwarzania, nagrywania, wyciszenia prywatności, wskaźników poziomu, sesji i regulacji poziomu"
+        />
+      </section>
+      <section class="section muted">
+        <div class="wrap">
+          <div class="heading">
+            <div>
+              <div class="eyebrow">Wybierz potrzebny element</div>
+              <h2>Dostępne akcje.</h2>
+            </div>
+            <p>
+              Klawisze domyślnie podążają za sesją wybraną w AudioRouter, więc panel jest zgodny z sesją otwartą w aplikacji.
+            </p>
+          </div>
+          <div class="cards three">
+            <article>
+              <div class="symbol">◉</div>
+              <h3>Przełącz narzędzie</h3>
+              <p>
+                Włącz lub pomiń dowolne narzędzie albo przełączaj obsługiwane ustawienie z dwiema opcjami. Użyj klawisza przełączającego lub przytrzymaj go, aby zmienić coś tylko na chwilę, na przykład jako „Naciśnij, aby mówić” albo szybkie porównanie A/B wtyczek.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">▥</div>
+              <h3>Śledź poziomy na żywo</h3>
+              <p>
+                Trzymaj wskaźnik poziomu na panelu. Widzisz sygnał wybranego węzła w trakcie gry; odczyty na żywo działają tylko wtedy, gdy klawisz wskaźnika jest widoczny.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">●</div>
+              <h3>Wyciszenie prywatności</h3>
+              <p>
+                Włączaj i wyłączaj wyciszenie prywatności mikrofonu w AudioRouter osobnym klawiszem. Stan widać na klawiszu, więc wiesz, kiedy przechwytywanie jest wyciszone.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">▶</div>
+              <h3>Odtwórz lub zatrzymaj</h3>
+              <p>Uruchom lub zatrzymaj wybraną sesję bez przełączania się z gry, rozmowy czy programu nagrywającego.</p>
+            </article>
+            <article>
+              <div class="symbol">↻</div>
+              <h3>Wybierz sesję</h3>
+              <p>Wyświetl dostępne sesje na klawiszu i wybierz konfigurację, której chcesz użyć. Zmieniaj sesje przy otwartym panelu.</p>
+            </article>
+            <article>
+              <div class="symbol">●</div>
+              <h3>Nagraj ujęcie</h3>
+              <p>
+                Uruchom lub zatrzymaj wybrany węzeł Nagrywarka. Sesja musi być odtwarzana; nagrania trafiają do folderu już ustawionego w AudioRouter.
+              </p>
+            </article>
+            <article>
+              <div class="symbol">±</div>
+              <h3>Zmieniaj poziom krokowo</h3>
+              <p>Zwiększaj lub zmniejszaj krokami Głośność albo Wzmocnienie i sprawdzaj bieżącą wartość na klawiszu.</p>
+            </article>
+            <article>
+              <div class="symbol">▦</div>
+              <h3>Odtwórz dźwięk</h3>
+              <p>
+                Naciśnij klawisz, aby odtworzyć jeden dźwięk z narzędzia Tablica dźwięków, na przykład klakson, brawa albo fanfarę. Dźwięki ustawione na granie przy przytrzymaniu milkną po puszczeniu klawisza. AudioRouter pokazuje nazwę dźwięku na klawiszu.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="section wrap" id="get-started">
+        <div class="split">
+          <div>
+            <div class="eyebrow">Prosta konfiguracja</div>
+            <h2>Zainstaluj wtyczkę Stream Deck.</h2>
+            <p>
+              Wtyczka Stream Deck jest dołączona do instalatora AudioRouter (wersja 0.0.14 i nowsze). Zainstaluj ją raz, a akcje AudioRouter pojawią się na liście akcji Stream Deck; przeciągnij wybrane na klawisze. Bez skryptów, konta w chmurze i osobnej usługi routingu.
+            </p>
+            <ol class="setup-steps">
+              <li>
+                W AudioRouter otwórz kartę <b>API</b>, wybierz <b>Zainstaluj wtyczkę Stream Deck</b> , a potem potwierdź w Stream Deck (7.1 lub nowszy). Jeśli Stream Deck jest na innym komputerze, <a class="streamdeck-link" href="https://github.com/MrDesjardins/audiorouter/releases">pobierz wtyczkę</a> na tamtym komputerze i kliknij dwukrotnie plik <b>.streamDeckPlugin</b>.
+              </li>
+              <li>
+                Otwórz AudioRouter i sprawdź, czy lokalne API działa. Opcja uruchamiania API przy starcie pozwala zachować jego gotowość po ponownym uruchomieniu.
+              </li>
+              <li>
+                Otwórz Stream Deck i wyszukaj <b>AudioRouter</b> na liście akcji.
+              </li>
+              <li>Przeciągnij element na klawisz. Otwórz Właściwości tego klawisza i wybierz sesję, narzędzie lub ustawienie, którym ma sterować.</li>
+              <li>
+                Jeśli to pierwsze połączenie na tym komputerze, podaj raz adres lokalnego API i token w ustawieniach połączenia dowolnego klawisza AudioRouter. Wszystkie klawisze AudioRouter korzystają z tego zapisanego połączenia.
+              </li>
+            </ol>
+            <p>
+              Po konfiguracji Stream Deck łączy się ponownie z lokalnym API zawsze, gdy obie aplikacje działają. Dźwięk i sterowanie zostają na tym komputerze.
+            </p>
+          </div>
+          <div class="connection-diagram">
+            <div class="connection-app">
+              <span>●</span> <b>Stream Deck</b> <small>Wybrany klawisz</small>
+            </div>
+            <div class="connection-link">
+              <i></i>
+              <span>lokalne API</span> <i></i>
+            </div>
+            <div class="connection-app">
+              <span>⌁</span> <b>AudioRouter</b> <small>Bieżąca sesja i trasa</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="section muted">
+        <div class="wrap split">
+          <div>
+            <div class="eyebrow">Zrób własny panel sterowania</div>
+            <h2>Ustaw swoje klawisze.</h2>
+            <p>
+              Użyj klawisza odtwarzania, klawisza sesji, klawisza wyciszenia prywatności, wskaźnika poziomu gry na żywo i przełącznika wtyczki VST lub korektora. Nadaj klawiszom w Stream Deck własne tytuły i obrazki. Ustawienia każdej akcji podsuwają opcje z sesji AudioRouter.
+            </p>
+            <p>
+              Wtyczka komunikuje się z API HTTP AudioRouter przez interfejs zwrotny (loopback) i korzysta z tych samych lokalnych uprawnień co inne klienty API. Nie przesyła dźwięku ani poleceń sterujących do usługi w chmurze.
+            </p>
+          </div>
+          <img class="wide-art" src="../assets/api-visual.svg" alt="Lokalne polecenie sterujące steruje wybranym węzłem AudioRouter" />
+        </div>
+      </section>
+      <section class="section wrap" id="dials">
+        <h2>Kręć pokrętłem, aby zmieniać wzmocnienie.</h2>
+        <p>Używaj wtyczki <b>0.2.0.0</b> razem z pasującą aktualizacją AudioRouter. Pokrętło i pomocnik makr nie są dostępne w wersji 0.0.38. Przed instalacją sprawdź <a href="releases.html">notatki do wydania</a>.</p>
+        <ol class="setup-steps">
+          <li>Zapisz trasę, sprawdź, czy Odtwórz działa w AudioRouter, i <a href="#get-started">połącz wtyczkę</a>.</li>
+          <li>Przeciągnij <b>Value dial</b> na pokrętło Stream Deck +. Wybierz narzędzie Wzmocnienie, <b>Gain Db</b> i wartość <b>0.5</b> na jeden skok pokrętła. Użyj liczby dodatniej. Lista zawiera ustawienia ciągłe, a nie poszczególne wejścia Miksera.</li>
+          <li>Obróć o dwa skoki w prawo, aby dodać 1 dB, albo w lewo, aby zmniejszyć wzmocnienie. Odczekaj ćwierć sekundy, aby zmiana została zastosowana i zapisana. Pasek dotykowy pokazuje zapisaną wartość. Jeśli w tym czasie wygra inna zmiana, sprawdź wartość i obróć ponownie.</li>
+        </ol>
+        <p>Do odtwarzania przypisz do klawisza <b>Play / Stop</b> i wybierz <b>Plays and stops (toggle)</b>. Naciśnij raz, aby uruchomić wybraną sesję, drugi raz, aby ją zatrzymać, i jeszcze raz, aby uruchomić od nowa. Jeśli klawisz tylko zatrzymuje, sprawdź dostęp do urządzeń oraz zapisane wejście i wyjście w AudioRouter, a potem zaktualizuj aplikację i wtyczkę.</p>
+      </section>
+      <section class="section muted" id="macros"><div class="wrap">
+        <h2>Użyj telefonu lub tabletu jako panelu przycisków.</h2>
+        <p>Komputerowa aplikacja do makr uruchamia polecenie na komputerze z AudioRouter. Nie potrzebujesz sprzętu Elgato ani dostępu sieciowego do AudioRouter. Te przyciski wysyłają polecenia, ale nie pokazują poziomów na żywo.</p>
+        <ol class="setup-steps">
+          <li>W AudioRouter otwórz <b>Ustawienia → API</b>, wybierz <b>Tylko ten komputer</b>, uruchom API i skopiuj token.</li>
+          <li>Otwórz terminal w folderze z plikiem <b>AudioRouter.ps1</b> obok zainstalowanej aplikacji. Uruchom poniższe polecenie konfiguracji. Token wklej tylko w ukrytym polu monitu. Windows szyfruje go dla Twojego konta.</li>
+        </ol>
+        <pre style="overflow:auto"><code>powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\AudioRouter.ps1 -Action Setup</code></pre>
+        <p>W Macro Deck 3 wybierz <b>System → Launch Application</b>, a w Touch Portal wybierz <b>Start / Run Application</b>. Przypisz tylko naciśnięcie. Jako program ustaw <b>powershell.exe</b>, a jako argumenty podaj poniższe, zastępując przykładową ścieżkę swoją:</p>
+        <pre style="overflow:auto"><code>-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Tools\AudioRouter.ps1" -Action PlayStop</code></pre>
+        <p>W OpenDeck wybierz <b>Run Command</b>. Wpisz całe polecenie ze ścieżką do skryptu w polu <b>Key down</b>. Pole <b>Key up</b> zostaw puste.</p>
+        <pre style="overflow:auto"><code>powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "C:\Tools\AudioRouter.ps1" -Action PlayStop</code></pre>
+        <p>Zamiast <code>PlayStop</code> wpisz <code>Play</code>, <code>Stop</code>, <code>Mute</code>, <code>Unmute</code> lub <code>ToggleMute</code>. Wyciszenie prywatności działa na wszystkie sesje. Dla konkretnego narzędzia użyj <code>-Action Set -Node "Mic gain" -Setting gainDb -Value -3.5</code> albo <code>-Action Toggle -Node "Voice EQ" -Setting bypass</code> z dokładnie taką nazwą, jaka jest zapisana.</p>
+        <p>Używasz portu innego niż 17891? Dodaj <code>-Port 18000</code> ze swoim portem do konfiguracji i do każdego przycisku. Po zmianie tokenu powtórz konfigurację. Więcej przykładów znajdziesz w <a href="https://github.com/MrDesjardins/audiorouter/blob/main/docs/operations/macro-buttons.md">przewodniku po makrach (po angielsku)</a>.</p>
+      </div></section>
+    </main>
+    <div data-footer></div>
+  </body>
+</html>
