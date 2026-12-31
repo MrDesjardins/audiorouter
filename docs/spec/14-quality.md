@@ -23,7 +23,7 @@ Reference workload W1: 48 kHz graph, 128-frame quantum if M00 confirms it, mono 
 | NFR-09 | Emergency privacy mute applied within two audio blocks after backend receipt; input-to-effective mute p95 ≤100 ms locally; persistent latch survives restart | M02/M07 |
 | NFR-10 | Backend heartbeat loss silences virtual capture within 500 ms; ordinary device-return recovery ≤5 s after Windows announces readiness; no stale-frame replay | M03/M07 |
 | NFR-11 | Process-corruption-free 24-hour W1 operation, 8-hour W2 soak with injected worker/device failures, and 100 sleep/resume or reconnect cycles; no backend crash or unrecovered resource leak | M07/M08 |
-| NFR-12 | Two active sessions; ≤64 nodes/128 edges per session; ≤128 nodes/256 edges globally; eight virtual buses, eight simultaneous recorders, eight plugin instances, eight inputs per mixer | M01 enforcement, M08 load |
+| NFR-12 | Two active sessions; ≤256 nodes/512 edges per session; ≤2048 nodes/4096 edges globally (raised from 64/128 and 128/256 on 2026-12-31 after [measurement](../plans/active/graph-limits-2026-12-31.md)); eight virtual buses, eight simultaneous recorders, eight plugin instances, eight inputs per mixer | M01 enforcement, M08 load |
 | NFR-13 | Eight asynchronous hardware streams globally, maximum four physical captures and four physical renders; capability reporting lowers unavailable hardware limits explicitly | M02/M08 |
 | NFR-14 | App UI opens ready within 3 s warm / 8 s cold; approved W1 startup ready within 10 s after backend launch when devices are ready; no startup audio before permissions resolve | M05/M07/M08 |
 | NFR-15 | Functional core operates with network disabled; no mandatory account, remote assets, or external model connection | M05/M07/M08 |

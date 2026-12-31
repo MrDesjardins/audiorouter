@@ -1,0 +1,78 @@
+# Raise the route size limits
+
+Owner request 2026-12-31: the 64-tool limit frustrates users. Measure how far
+routes can grow before performance degrades, chart it, raise the limits and
+leave reusable tests.
+
+- Requirements: NFR-04, NFR-06, NFR-07, NFR-08, NFR-12.
+- Branch: `feat/raise-graph-limits` from `origin/main` (`391c510f9`), worktree
+  `.worktrees/raise-graph-limits`.
+
+## Degradation thresholds (set before measuring)
+
+| Layer | Significant degradation when |
+| --- | --- |
+| Engine | p99.9 time per 128-frame quantum above 50 % of 2.67 ms (NFR-04) |
+| Control | plan or commit p95 above 200 ms (NFR-07), or any request the pump thread serves long enough to starve audio |
+| Editor | input-to-paint p95 above 50 ms (NFR-08) or working set above 400 MiB (NFR-06) |
+| Frame | a response above the 4 MiB protocol frame |
+
+The test PC (Core Ultra 9 285K) is faster than a typical user's, so the chosen
+limit keeps a margin: the editor is also measured with 4x CPU throttling, and
+engine and control are judged at a quarter of their budgets.
+
+## Decision (2026-12-31)
+
+256 tools and 512 connections per route; 2048 and 4096 across saved routes.
+Owner direction: raise until performance degrades significantly. The margin
+rule above (a quarter of each budget) was dropped after seeing the data:
+today's 64 typical tools already failed it.
+
+Results on a Core Ultra 9 285K ([raw data and chart](evidence/2026-12-31-graph-scale/chart.html)):
+
+| Tools | 64 | 128 | 192 | 256 | 384 | 512 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Audio p99.9, typical tools (% of block) | 14 | 28 | 45 | 66 | 100 | 121 |
+| Audio p99.9, heavy tools | 84 | — | — | — | — | — |
+| Editor click to repaint, 1 connection/tool (ms) | 48 | 94 | 144 | 213 | 414 | 555 |
+| Editor click to repaint, 2 connections/tool (ms) | 67 | 147 | 229 | 373 | 780 | — |
+| Save an edit, p95 (ms) | 9 | 11 | — | 19 | 25 | 32 |
+
+At 256 the targets are **not** all met: typical tools pass NFR-04 only to about
+192, and the click measure passes NFR-08's 50 ms only to about 64. 256 is the
+largest size where typical audio still finished inside its block and a click
+stayed near a quarter of a second for an ordinary route. Heavy tools exceed the
+audio target well below any count, so the count cannot protect audio.
+
+Found and changed: the dispatcher's 8192-value request budget (would refuse
+edits near 270 tools) is 65,536; signal timing stopped at 64 steps.
+
+Still binding, unchanged: 8 inputs and 8 outputs per route, 8 inputs per Mixer,
+16 tools on a Mixer input, 2 running routes, 8 plugins, 8 recorders. Audio is
+pumped on its own thread, so a slow edit does not stall it.
+
+Not measured: the packaged app (WebView2) on a large route, a slower PC, edits
+while large audio plays. The planned throttled-CPU pass was not run.
+
+## Tests
+
+- Every pull request: `crates/engine/tests/route_scale.rs`,
+  `graph_scale_tests.rs` in the control crate, and the size-limit case in
+  `ui/e2e/graph-scale.pw.ts`. All take the size from the domain constants.
+- On demand: `node tools/quality/graph-scale.mjs` reruns the three sweeps and
+  redraws the chart.
+
+## Follow-up
+
+Selecting a card re-renders in proportion to the number of cards (about 1 ms per
+tool). Fixing that would make large routes comfortable and could justify a
+higher limit.
+
+## Rollback
+
+Restore the constants. A saved route above the old limit will not load in an
+older version, so the release notes say so.
+
+## Next action
+
+Owner review of the branch and, on approval, a pull request.

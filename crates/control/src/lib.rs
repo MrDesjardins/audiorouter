@@ -85,6 +85,8 @@ mod edit_soak_tests;
 #[cfg(test)]
 mod fake_devices;
 mod graph;
+#[cfg(test)]
+mod graph_scale_tests;
 mod input_silence;
 #[cfg(all(test, windows))]
 mod live_save_worker_tests;
@@ -183,7 +185,7 @@ pub const WINDOW_ONLY_METHODS: &[&str] = &[
     "virtualCable.beginMaintenance",
     "virtualCable.endMaintenance",
 ];
-const MAX_CONTROL_VALUE_COUNT: usize = 8192;
+const MAX_CONTROL_VALUE_COUNT: usize = 65_536;
 const MAX_EVENT_SUBSCRIPTION_ITEMS: usize = 500;
 const MAX_SESSION_LIST_ITEMS: usize = 500;
 const MAX_GRAPH_HISTORY_ITEMS: usize = 100;

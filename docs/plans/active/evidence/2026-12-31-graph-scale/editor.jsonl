@@ -1,0 +1,13 @@
+{"layer":"editor","shape":"paths","nodes":32,"edges":24,"throttle":1,"loadMs":1102,"cpuPercent":70,"inputFirstMs":47,"inputMedianMs":39,"inputP95Ms":52,"heapMiB":18,"privateMiB":659,"domNodes":12084}
+{"layer":"editor","shape":"paths","nodes":64,"edges":56,"throttle":1,"loadMs":499,"cpuPercent":38,"inputFirstMs":70,"inputMedianMs":48,"inputP95Ms":63,"heapMiB":23,"privateMiB":636,"domNodes":22949}
+{"layer":"editor","shape":"paths","nodes":128,"edges":120,"throttle":1,"loadMs":904,"cpuPercent":60,"inputFirstMs":180,"inputMedianMs":94,"inputP95Ms":154,"heapMiB":31,"privateMiB":734,"domNodes":45349}
+{"layer":"editor","shape":"paths","nodes":192,"edges":184,"throttle":1,"loadMs":1051,"cpuPercent":67,"inputFirstMs":188,"inputMedianMs":144,"inputP95Ms":177,"heapMiB":41,"privateMiB":881,"domNodes":67749}
+{"layer":"editor","shape":"paths","nodes":256,"edges":248,"throttle":1,"loadMs":1325,"cpuPercent":89,"inputFirstMs":244,"inputMedianMs":213,"inputP95Ms":247,"heapMiB":47,"privateMiB":939,"domNodes":90149}
+{"layer":"editor","shape":"paths","nodes":384,"edges":376,"throttle":1,"loadMs":1924,"cpuPercent":131,"inputFirstMs":359,"inputMedianMs":414,"inputP95Ms":496,"heapMiB":67,"privateMiB":1209,"domNodes":134949}
+{"layer":"editor","shape":"paths","nodes":512,"edges":504,"throttle":1,"loadMs":2560,"cpuPercent":150,"inputFirstMs":571,"inputMedianMs":555,"inputP95Ms":644,"heapMiB":82,"privateMiB":1362,"domNodes":179749}
+{"layer":"editor","shape":"dense","nodes":34,"edges":57,"throttle":1,"loadMs":421,"cpuPercent":32,"inputFirstMs":75,"inputMedianMs":38,"inputP95Ms":48,"heapMiB":20,"privateMiB":630,"domNodes":18215}
+{"layer":"editor","shape":"dense","nodes":66,"edges":113,"throttle":1,"loadMs":605,"cpuPercent":54,"inputFirstMs":79,"inputMedianMs":67,"inputP95Ms":95,"heapMiB":26,"privateMiB":721,"domNodes":33488}
+{"layer":"editor","shape":"dense","nodes":130,"edges":225,"throttle":1,"loadMs":1086,"cpuPercent":77,"inputFirstMs":172,"inputMedianMs":147,"inputP95Ms":170,"heapMiB":39,"privateMiB":1255,"domNodes":64032}
+{"layer":"editor","shape":"dense","nodes":194,"edges":337,"throttle":1,"loadMs":1392,"cpuPercent":102,"inputFirstMs":260,"inputMedianMs":229,"inputP95Ms":270,"heapMiB":48,"privateMiB":1011,"domNodes":94576}
+{"layer":"editor","shape":"dense","nodes":258,"edges":449,"throttle":1,"loadMs":1790,"cpuPercent":130,"inputFirstMs":421,"inputMedianMs":373,"inputP95Ms":410,"heapMiB":62,"privateMiB":1167,"domNodes":125120}
+{"layer":"editor","shape":"dense","nodes":386,"edges":673,"throttle":1,"loadMs":3180,"cpuPercent":155,"inputFirstMs":795,"inputMedianMs":780,"inputP95Ms":853,"heapMiB":82,"privateMiB":1366,"domNodes":186208}
