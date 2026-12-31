@@ -16,7 +16,7 @@ import {
 } from "./refusalReasons";
 import { findingText } from "./SetupCheck";
 
-const LANGUAGES = ["en", "fr", "zh-Hans"] as const;
+const LANGUAGES = ["en", "fr", "pl", "zh-Hans"] as const;
 
 const NAMES: Record<string, string> = {
   fx: "Voice fx",
@@ -161,7 +161,7 @@ describe("refusal reasons in the window", () => {
   it("does not leave French or Chinese on the English sentence", async () => {
     await applyLanguage("en");
     const english = REFUSAL_CODES.map((code) => describeRefusal(SAMPLES[code]).message);
-    for (const language of ["fr", "zh-Hans"] as const) {
+    for (const language of ["fr", "pl", "zh-Hans"] as const) {
       await applyLanguage(language);
       REFUSAL_CODES.forEach((code, index) => {
         expect(describeRefusal(SAMPLES[code]).message, `${language}/${code}`).not.toBe(english[index]);

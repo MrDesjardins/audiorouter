@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLanguageTag, resolveLanguage } from "./resolve";
 
-const supported = ["de", "en", "fr", "pt-BR", "zh-Hant", "zh-Hans"];
+const supported = ["de", "en", "fr", "pl", "pt-BR", "zh-Hant", "zh-Hans"];
 
 describe("language tags", () => {
   it("canonicalizes casing without changing meaning", () => {
@@ -18,6 +18,8 @@ describe("language tags", () => {
 
   it("matches a parent and then a script parent before giving up", () => {
     expect(resolveLanguage("fr-CA", [], supported)).toBe("fr");
+    expect(resolveLanguage("pl-PL", [], supported)).toBe("pl");
+    expect(resolveLanguage(null, ["pl-PL"], supported)).toBe("pl");
     expect(resolveLanguage("zh-Hant-TW", [], supported)).toBe("zh-Hant");
     expect(resolveLanguage("zh-Hans-CN", [], supported)).toBe("zh-Hans");
     expect(resolveLanguage(null, ["zh-CN"], supported)).toBe("zh-Hans");

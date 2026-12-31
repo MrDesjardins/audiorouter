@@ -78,7 +78,7 @@ const box = async (page: Page, selector: string) => {
 };
 
 for (const theme of ["dark", "light", "high-contrast"]) {
-  for (const language of ["en", "fr", "zh-Hans"]) {
+  for (const language of ["en", "fr", "pl", "zh-Hans"]) {
     test(`background update never moves the header or the panel (${theme}, ${language})`, async ({
       page,
     }, testInfo) => {

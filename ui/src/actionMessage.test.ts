@@ -96,7 +96,7 @@ describe("translated status messages", () => {
   });
 
   it("keep the severity, expiry and buttons of the message in every language", async () => {
-    for (const language of ["fr", "zh-Hans"]) {
+    for (const language of ["fr", "pl", "zh-Hans"]) {
       await applyLanguage(language);
       expect(i18n.language).toBe(language);
 

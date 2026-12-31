@@ -2,7 +2,7 @@
 // Run `npm --prefix ui run i18n:generate` after changing a language catalog.
 //! Native shell text drawn from the interface catalogs.
 
-pub const SUPPORTED: &[&str] = &["en", "fr", "zh-Hans"];
+pub const SUPPORTED: &[&str] = &["en", "fr", "pl", "zh-Hans"];
 
 /// One canonical supported tag, or `None` for an unsupported or malformed tag.
 pub fn canonical(candidate: &str) -> Option<&'static str> {
@@ -64,6 +64,7 @@ pub fn text(language: &str, key: &str) -> &'static str {
     match language {
         "en" => text_en(key),
         "fr" => text_fr(key),
+        "pl" => text_pl(key),
         "zh-Hans" => text_zh_hans(key),
         _ => text_en(key),
     }
@@ -181,6 +182,59 @@ fn text_fr(key: &str) -> &'static str {
         "native.stopFailed" => "Échec de l’arrêt : {{reason}}",
         "native.stopped" => "À l’arrêt",
         "native.stoppedStatus" => "À l’arrêt · {{mic}}",
+        _ => "",
+    }
+}
+
+fn text_pl(key: &str) -> &'static str {
+    match key {
+        "native.alreadyPlaying" => "Już odtwarza",
+        "native.autoplayFailed" => "Autoodtwarzanie nie powiodło się: silnik audio nie uruchomił się",
+        "native.autoplayPaused" => "Autoodtwarzanie wstrzymane: niedostępne zapisane sesje wymagają odzyskania w AudioRouter.",
+        "native.instanceCheckApps" => "Nie udało się sprawdzić działających aplikacji. Zamknij AudioRouter i spróbuj ponownie.",
+        "native.instanceCheckOwnership" => "Nie udało się sprawdzić właściciela instancji AudioRouter.",
+        "native.instanceCheckSession" => "Nie udało się sprawdzić tej sesji Windows.",
+        "native.instanceCloseAndReopen" => "Jedna instancja już działa. Zamknij ją i ponownie otwórz AudioRouter.",
+        "native.instanceCloseBlocked" => "Jedna instancja już działa. Zamknij ją. Windows nie pozwolił tej aplikacji zamknąć jej automatycznie.",
+        "native.instanceContent" => "Możesz normalnie zamknąć istniejące okno AudioRouter, a potem ponownie otworzyć tę wersję. Jeśli stara aplikacja jest zawieszona, wymuś jej zamknięcie poniżej, aby kontynuować z tą wersją.",
+        "native.instanceCouldNotClose" => "Nie udało się zamknąć starej aplikacji. Zamknij ją w Menedżerze zadań, a potem spróbuj ponownie.",
+        "native.instanceExtraInstances" => "Zamknij dodatkowe instancje AudioRouter i spróbuj ponownie.",
+        "native.instanceForceClose" => "Wymuś zamknięcie starej instancji i kontynuuj\nZatrzymuje jej dźwięk. Niezapisane zmiany i niedokończone nagrania mogą zostać utracone.",
+        "native.instanceInstruction" => "Jedna instancja już działa. Zamknij ją.",
+        "native.instanceOtherSession" => "AudioRouter działa w innej sesji Windows. Zamknij go tam i spróbuj ponownie.",
+        "native.instanceStarting" => "Jedna instancja już się uruchamia. Zamknij ją lub poczekaj, a potem spróbuj ponownie.",
+        "native.instanceStillClosing" => "Stara aplikacja nadal się zamyka. Poczekaj i ponownie otwórz AudioRouter.",
+        "native.instanceVerifyUser" => "Nie udało się zweryfikować tego użytkownika Windows.",
+        "native.liveRecordersUnavailable" => "Aktywne nagrywarki: niedostępne",
+        "native.micMuted" => "Mikrofon wyciszony",
+        "native.micOn" => "Mikrofon włączony",
+        "native.noSession" => "Brak sesji do odtworzenia. Otwórz AudioRouter i utwórz sesję.",
+        "native.notRecording" => "Brak nagrywania",
+        "native.open" => "Otwórz AudioRouter",
+        "native.play" => "Odtwórz",
+        "native.playFailed" => "Odtwarzanie nie powiodło się: {{reason}}",
+        "native.playFailedConsent" => "Odtwarzanie nie powiodło się: najpierw zezwól na dostęp do urządzeń w oknie (kliknij tam raz Odtwórz).",
+        "native.playFailedNoRoute" => "Odtwarzanie nie powiodło się: brak trasy urządzenia. Otwórz AudioRouter i wybierz urządzenia.",
+        "native.playing" => "Odtwarzanie",
+        "native.playingSessionsStatus" => "Odtwarzanie sesji: {{count}} · {{mic}}",
+        "native.playingStatus" => "Odtwarzanie · {{mic}}",
+        "native.quit" => "Zamknij i zatrzymaj dźwięk",
+        "native.quitRefused" => "Odmówiono zamknięcia: kończenie pracy backendu nie powiodło się",
+        "native.recorderActive" => "aktywna",
+        "native.recorderArmed" => "uzbrojona",
+        "native.recorderFailed" => "niepowodzenie",
+        "native.recorderPaused" => "wstrzymana",
+        "native.recorders" => "Nagrywarki: {{parts}}",
+        "native.recordingStatusUnavailable" => "Stan nagrywania niedostępny",
+        "native.restoreFailed" => "Przywracanie nie powiodło się: silnik audio nie uruchomił się",
+        "native.restorePaused" => "Przywracanie wstrzymane: niedostępne zapisane sesje wymagają odzyskania.",
+        "native.restoredAll" => "Ponowne odtwarzanie po restarcie",
+        "native.restoredPartial" => "Przywrócono {{restored}} z {{total}} tras po restarcie",
+        "native.statusUnavailable" => "Stan niedostępny",
+        "native.stopAudio" => "Zatrzymaj dźwięk",
+        "native.stopFailed" => "Zatrzymanie nie powiodło się: {{reason}}",
+        "native.stopped" => "Zatrzymano",
+        "native.stoppedStatus" => "Zatrzymano · {{mic}}",
         _ => "",
     }
 }

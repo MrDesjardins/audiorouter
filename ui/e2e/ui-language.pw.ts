@@ -1,6 +1,28 @@
 import { expect, test } from "./browser-test";
 import { openSettings } from "./workbench";
 
+// Add each new shipped language to these maps and row lists.
+const helpSearchByTag: Record<string, string> = {
+  fr: "Appuyez sur Ctrl+K où que vous soyez",
+  pl: "Naciśnij Ctrl+K w dowolnym miejscu",
+  "zh-Hans": "在任意位置按 Ctrl+K",
+};
+const backByTag: Record<string, string> = {
+  fr: "Retour à la route",
+  pl: "Powrót do trasy",
+  "zh-Hans": "返回路由",
+};
+const gainEditorByTag: Record<string, string> = {
+  fr: "Éditeur de gain",
+  pl: "Edytor wzmocnienia",
+  "zh-Hans": "增益编辑器",
+};
+const gainChoicesByTag: Record<string, string> = {
+  fr: "Réglages rapides du gain",
+  pl: "Wartości wzmocnienia",
+  "zh-Hans": "增益选项",
+};
+
 for (const [tag, pagesLabel, help, apiIntro, hotkeys, hotkeysIntro] of [
   [
     "fr",
@@ -10,6 +32,14 @@ for (const [tag, pagesLabel, help, apiIntro, hotkeys, hotkeysIntro] of [
     "Raccourcis clavier",
     "Ces raccourcis fonctionnent dans tout Windows",
   ],
+  [
+    "pl",
+    "Strony ustawień",
+    "Pomoc",
+    "Używaj wywołań REST z tego komputera",
+    "Skróty klawiszowe",
+    "Skróty klawiszowe działające w całym systemie Windows",
+  ],
   ["zh-Hans", "设置页面", "帮助", "可从此电脑或家庭网络中的设备", "键盘快捷键", "即使 AudioRouter 已最小化到系统托盘"],
 ]) {
   test(`${tag}: Settings translates help, API, and keyboard shortcut copy`, async ({ page }) => {
@@ -18,9 +48,7 @@ for (const [tag, pagesLabel, help, apiIntro, hotkeys, hotkeysIntro] of [
     await page.getByRole("combobox", { name: "Language", exact: true }).selectOption(tag);
     const pages = page.getByRole("tablist", { name: pagesLabel });
     await pages.getByRole("tab", { name: help, exact: true }).click();
-    await expect(
-      page.getByText(tag === "fr" ? "Appuyez sur Ctrl+K où que vous soyez" : "在任意位置按 Ctrl+K", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText(helpSearchByTag[tag], { exact: false })).toBeVisible();
     await pages.getByRole("tab", { name: "API", exact: true }).click();
     await expect(page.getByText(apiIntro, { exact: false })).toBeVisible();
     await pages.getByRole("tab", { name: hotkeys, exact: true }).click();
@@ -40,6 +68,18 @@ for (const [tag, back, session, chooser, history, file, recording, recorder, lib
     "Enregistreur",
     "Bibliothèque d’enregistrements",
     "Rechercher des enregistrements",
+  ],
+  [
+    "pl",
+    "Powrót do trasy",
+    "Sesja",
+    "Wybierz sesję",
+    "Historia zmian",
+    "Plik sesji",
+    "Nagrywanie",
+    "Nagrywarka",
+    "Biblioteka nagrań",
+    "Szukaj nagrań",
   ],
   ["zh-Hans", "返回路由", "会话", "选择会话", "更改历史", "会话文件", "录音", "录音器", "录音库", "搜索录音"],
 ]) {
@@ -90,6 +130,7 @@ for (const [tag, back, heading, undo, redo, legend] of [
     "Rétablir la disposition",
     "Légende du canevas",
   ],
+  ["pl", "Powrót do trasy", "Przepływ sygnału", "Cofnij układ", "Ponów układ", "Legenda płótna"],
   ["zh-Hans", "返回路由", "信号流", "撤销布局", "重做布局", "画布图例"],
 ]) {
   test(`${tag}: localizes the canvas heading, layout actions, and legend`, async ({ page }) => {
@@ -115,6 +156,17 @@ for (const [tag, back, tools, card, title, group, browse, hint, closeDialog] of 
     "Parcourir pour trouver un .exe",
     "Saisissez le chemin complet du fichier .exe de l’application.",
     "Fermer le sélecteur d’application",
+  ],
+  [
+    "pl",
+    "Powrót do trasy",
+    "Narzędzia",
+    "Aplikacja jako źródło",
+    "Dodaj źródło przechwytywania aplikacji",
+    "Grupa aplikacji",
+    "Przeglądaj pliki .exe",
+    "Wpisz pełną ścieżkę do pliku .exe aplikacji.",
+    "Zamknij wybór aplikacji",
   ],
   [
     "zh-Hans",
@@ -158,6 +210,17 @@ for (const [tag, tools, search, common, guide, gain, help, properties, enabled] 
     "Activé",
   ],
   [
+    "pl",
+    "Narzędzia",
+    "Znajdź narzędzie",
+    "Popularne narzędzia",
+    "Jak zbudować trasę",
+    "Wzmocnienie",
+    "Zwiększ lub zmniejsz głośność dźwięku, w decybelach.",
+    "Właściwości",
+    "Włączone",
+  ],
+  [
     "zh-Hans",
     "工具",
     "查找工具",
@@ -173,7 +236,7 @@ for (const [tag, tools, search, common, guide, gain, help, properties, enabled] 
     await page.goto("/route-harness.html");
     await openSettings(page, "Appearance");
     await page.getByRole("combobox", { name: "Language", exact: true }).selectOption(tag);
-    await page.getByRole("button", { name: tag === "fr" ? "Retour à la route" : "返回路由" }).click();
+    await page.getByRole("button", { name: backByTag[tag] }).click();
     await page.getByRole("tab", { name: tools, exact: true }).click();
     await expect(page.getByRole("heading", { name: common })).toBeVisible();
     await expect(page.getByText(guide, { exact: true })).toBeVisible();
@@ -185,9 +248,7 @@ for (const [tag, tools, search, common, guide, gain, help, properties, enabled] 
     await page.getByRole("tab", { name: properties, exact: true }).click();
     await expect(page.locator(".tool-description")).toHaveText(help);
     await expect(page.getByRole("checkbox", { name: enabled, exact: true })).toBeVisible();
-    const editor = page.getByRole("region", { name: tag === "fr" ? "Éditeur de gain" : "增益编辑器", exact: true });
-    await expect(
-      editor.getByRole("group", { name: tag === "fr" ? "Réglages rapides du gain" : "增益选项" }),
-    ).toBeVisible();
+    const editor = page.getByRole("region", { name: gainEditorByTag[tag], exact: true });
+    await expect(editor.getByRole("group", { name: gainChoicesByTag[tag], exact: true })).toBeVisible();
   });
 }

@@ -3,7 +3,7 @@ import { openSettings } from "./workbench";
 
 // CSS viewport equivalents only: actual Windows display scaling and Narrator
 // remain attended gates F3/F4. Keep all shipped languages in this layout probe.
-for (const language of ["en", "fr", "zh-Hans"]) {
+for (const language of ["en", "fr", "pl", "zh-Hans"]) {
   for (const theme of ["dark", "light", "high-contrast"]) {
     for (const [scale, width, height] of [
       ["150-percent", 960, 666],
