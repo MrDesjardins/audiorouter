@@ -43,7 +43,8 @@ DIST-02/05/08. Contents: the route size limit raised to 256 tools and 512
 connections ([decision and measurements](graph-limits-2026-12-31.md)). Same
 release steps as 0.0.42, plus a large route opened in the built app. Rollback:
 keep the 0.0.42 installer and a database backup; older versions refuse routes
-above 64 tools. Next: owner approval to open the pull request.
+above 64 tools. The built app played a 256-tool route. Next: owner approval to
+open the pull request.
 
 ### 0.0.42 app-only preview — 2026-12-31
 

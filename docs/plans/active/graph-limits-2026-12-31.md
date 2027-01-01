@@ -88,3 +88,24 @@ After the corrected figures the owner decided: 256 is the new limit.
 
 Verify the limit in the built app, then ask the owner to approve the pull
 request.
+
+## Built app check, 0.0.43 (2026-12-31)
+
+Release shell built with `--features custom-protocol`, with its own database,
+log folder and WebView2 profile, no developer variables and no other
+AudioRouter running. Through the window's own bridge: a route of Test Signal,
+254 Gain tools (the first at -60 dB) and one output (CABLE-B Input), 256 tools
+and 255 connections, committed in 72 ms; all 256 cards shown 179 ms after a
+reload. Header Play, then two counter readings 8 s apart: running, 3003 more
+quanta delivered, audio-thread late gaps 0 to 0, output underruns 1 to 1 (from
+startup), no backpressure, no page errors, no backend log errors. Stop worked.
+
+Checks on the same commit: both `cargo fmt --check`, both Clippy runs, both
+`cargo test --locked` runs, contracts drift, UI i18n/format/lint/typecheck/
+unit/build, site i18n, documentation validation, `e2e:ci` (1154 passed, 36
+skipped) and the production at-limit editor test (1 passed, 15 opt-in
+measurements skipped).
+
+Not covered: a listening test, and 256 heavy tools or 512 connections on real
+devices.
+
