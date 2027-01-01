@@ -12,7 +12,7 @@
   .note { border-left:3px solid #f2a600; padding:2px 12px; }
 </style>
 <h1>AudioRouter: route size and performance</h1>
-<p class="note">Released versions, including 0.0.42, allow <strong>64 tools</strong> on a route. 256 is a proposal that has not been released.</p>
+<p class="note">The limit is <strong>256 tools</strong> per route, chosen from these measurements. Versions up to 0.0.42 allow 64.</p>
 <h2>Largest measured route within each target</h2>
 <table><tr><th>Measure</th><th>Within target up to</th></tr><tr><td>Audio processing time, worst route layout: Light tools (50 %)</td><td>384 tools</td></tr><tr><td>Audio processing time, worst route layout: Typical tools (50 %)</td><td>192 tools</td></tr><tr><td>Audio processing time, worst route layout: Heavy tools (denoise, pitch) (50 %)</td><td>32 tools</td></tr><tr><td>Editor: click a card until the screen repaints: About 1 connection per tool (50 ms)</td><td>none measured (smallest size: 32)</td></tr><tr><td>Editor: click a card until the screen repaints: About 2 connections per tool (50 ms)</td><td>32 tools</td></tr><tr><td>Backend: saving an edit: Check the change (200 ms)</td><td>512 tools</td></tr><tr><td>Backend: saving an edit: Save it (200 ms)</td><td>512 tools</td></tr><tr><td>Backend: saving an edit: Change one setting (200 ms)</td><td>512 tools</td></tr></table>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" font-family="system-ui, Segoe UI, sans-serif" role="img" aria-label="Audio processing time, worst route layout">
@@ -44,9 +44,9 @@
 <text x="700.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">512</text>
 <text x="374.0" y="382.0" fill="#666666" font-size="12" text-anchor="middle">tools on the route</text>
 <line x1="129.5" y1="100.0" x2="129.5" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
-<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">released limit: 64</text>
+<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">old limit: 64</text>
 <line x1="374.0" y1="100.0" x2="374.0" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
-<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">proposed: 256</text>
+<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">new limit: 256</text>
 <line x1="48.0" y1="285.5" x2="700.0" y2="285.5" stroke="#191919" stroke-dasharray="6 4"/>
 <text x="468.2" y="280.5" fill="#666666" font-size="12">target 50 %</text>
 <line x1="48.0" y1="225.0" x2="700.0" y2="225.0" stroke="#ec4647" stroke-width="1.5"/>
@@ -102,9 +102,9 @@
 <text x="700.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">512</text>
 <text x="374.0" y="382.0" fill="#666666" font-size="12" text-anchor="middle">tools on the route</text>
 <line x1="129.5" y1="100.0" x2="129.5" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
-<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">released limit: 64</text>
+<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">old limit: 64</text>
 <line x1="374.0" y1="100.0" x2="374.0" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
-<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">proposed: 256</text>
+<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">new limit: 256</text>
 <line x1="48.0" y1="332.6" x2="700.0" y2="332.6" stroke="#191919" stroke-dasharray="6 4"/>
 <text x="468.2" y="327.6" fill="#666666" font-size="12">target 50 ms</text>
 <polyline fill="none" stroke="#257de0" stroke-width="2" points="88.8,332.0 129.5,329.1 211.0,304.6 292.5,298.4 374.0,279.6 537.0,212.6 700.0,172.8"/>
@@ -155,9 +155,9 @@
 <text x="700.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">512</text>
 <text x="374.0" y="382.0" fill="#666666" font-size="12" text-anchor="middle">tools on the route</text>
 <line x1="129.5" y1="100.0" x2="129.5" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
-<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">released limit: 64</text>
+<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">old limit: 64</text>
 <line x1="374.0" y1="100.0" x2="374.0" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
-<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">proposed: 256</text>
+<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">new limit: 256</text>
 <line x1="48.0" y1="184.7" x2="700.0" y2="184.7" stroke="#191919" stroke-dasharray="6 4"/>
 <text x="468.2" y="179.7" fill="#666666" font-size="12">target 200 ms</text>
 <polyline fill="none" stroke="#257de0" stroke-width="2" points="88.8,340.4 129.5,339.5 211.0,336.3 374.0,329.1 537.0,323.4 700.0,316.2"/>

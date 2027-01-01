@@ -188,7 +188,7 @@ function draw(panel) {
   }
   for (const n of SIZES) out.push(text(x(n), H - B + 16, n, `${muted} text-anchor="middle"`));
   out.push(text((L + W - R) / 2, H - 8, "tools on the route", `${muted} text-anchor="middle"`));
-  for (const [n, label] of [[64, "released limit: 64"], [256, "proposed: 256"]]) {
+  for (const [n, label] of [[64, "old limit: 64"], [256, "new limit: 256"]]) {
     out.push(line(x(n), T - 4, x(n), H - B, 'stroke="#999999" stroke-dasharray="2 4"'));
     out.push(text(x(n), T - 10, label, `${muted} text-anchor="middle"`));
   }
@@ -261,7 +261,7 @@ const html = `<!doctype html>
   .note { border-left:3px solid #f2a600; padding:2px 12px; }
 </style>
 <h1>AudioRouter: route size and performance</h1>
-<p class="note">Released versions, including 0.0.42, allow <strong>64 tools</strong> on a route. 256 is a proposal that has not been released.</p>
+<p class="note">The limit is <strong>256 tools</strong> per route, chosen from these measurements. Versions up to 0.0.42 allow 64.</p>
 <h2>Largest measured route within each target</h2>
 <table><tr><th>Measure</th><th>Within target up to</th></tr>${panels
   .flatMap((panel) =>

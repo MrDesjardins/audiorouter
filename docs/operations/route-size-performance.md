@@ -2,9 +2,9 @@
 
 How AudioRouter behaves as a route gets more tools. Measured on 2026-12-31.
 
-**Released versions, including 0.0.42, allow 64 tools and 128 connections on a
-route.** A limit of 256 tools and 512 connections is a proposal that has not
-been released. The charts show what that change would and would not give.
+**A route can have 256 tools and 512 connections.** Versions up to 0.0.42 allow
+64 tools and 128 connections. The limit was raised on 2026-12-31 knowing that
+some targets are missed at large sizes; the charts show which.
 
 ## Summary
 
@@ -12,7 +12,7 @@ been released. The charts show what that change would and would not give.
   the worst layout stayed within the 50 % safety target up to 192 tools, used
   73 % of the time available at 256, and ran over it at about 384, where some
   audio blocks finish late and dropouts are possible.
-- **Heavy tools run out much sooner, even within today's limit.** 32 noise
+- **Heavy tools run out much sooner, even at the old limit of 64.** 32 noise
   removal and pitch tools stayed within target. With 64, one long chain needed
   199 % of the time available for its slowest blocks, so dropouts are possible;
   other layouts used 82 % or more.

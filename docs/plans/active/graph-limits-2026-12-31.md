@@ -26,7 +26,7 @@ engine and control are judged at a quarter of their budgets.
 256 tools and 512 connections per route; 2048 and 4096 across saved routes.
 Owner direction: raise until performance degrades significantly. The margin
 rule above (a quarter of each budget) was dropped after seeing the data:
-today's 64 typical tools already failed it.
+the old limit of 64 typical tools already failed it.
 
 Results on a Core Ultra 9 285K ([charts and tables](../../operations/route-size-performance.md),
 [raw data](evidence/2026-12-31-graph-scale/chart.html)). Audio is the worst of
@@ -41,7 +41,7 @@ four route layouts; the editor and save times are p95:
 | Save an edit, p95 (ms) | 9 | 11 | — | 19 | 25 | 32 |
 
 At 256 the targets are **not** all met: typical tools pass NFR-04 only to about
-192, and the editor misses NFR-08's 50 ms already at 64, today's limit. Editor
+192, and the editor misses NFR-08's 50 ms already at 64, the old limit. Editor
 memory in the harness was also above NFR-06's 400 MiB figure at every size (a
 different measure from the app's working set). 256 is the largest size measured
 where typical audio still finished inside its block in every layout and a click
@@ -80,6 +80,11 @@ higher limit.
 Restore the constants. A saved route above the old limit will not load in an
 older version, so the release notes say so.
 
+## Owner decision (2026-12-31)
+
+After the corrected figures the owner decided: 256 is the new limit.
+
 ## Next action
 
-Owner review of the branch and, on approval, a pull request.
+Verify the limit in the built app, then ask the owner to approve the pull
+request.
