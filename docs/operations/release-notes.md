@@ -1,6 +1,6 @@
 # AudioRouter release notes
 
-## Unreleased
+## 0.0.43 — unsigned experimental preview
 
 - **Bigger routes.** A route can now have 256 tools and 512 connections (it was
   64 and 128), and your saved routes 2048 tools between them (it was 128). Audio
@@ -10,6 +10,10 @@
   more at 256.
 - A route with more than 64 tools will not open in an older AudioRouter. Keep a
   database backup if you may need to go back.
+- **Installing or rolling back:** This Windows x64 per-user MSI requires
+  WebView2 Evergreen and includes no AudioRouter virtual cable driver. Quit
+  AudioRouter before installing manually. Back up your database and recordings
+  and keep the 0.0.42 installer in case you need to revert.
 
 ## 0.0.42 — unsigned experimental preview
 
