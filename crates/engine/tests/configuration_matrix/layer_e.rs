@@ -238,17 +238,18 @@ fn session_size_limits_are_named_by_the_domain() {
     println!("layer e: node limit {MAX_NODES_PER_SESSION} refused with {error:?}");
     assert!(format!("{error:?}").to_lowercase().contains("node"));
 
-    // Edges: 16 inputs into each of 8 Mixers make 128, the limit; one more is
+    // Edges: 16 inputs into each of enough Mixers make the limit; one more is
     // refused. (Sessions of this shape are not for playing: they exceed the
     // per-path limits, so only the saved-session limit is judged.)
+    let mixers = MAX_EDGES_PER_SESSION / 16;
     let edges = |extra: bool| {
         let mut list: Vec<_> = (0..16).map(|i| node(&format!("s{i}"), Mic, 2)).collect();
-        list.extend((0..8).map(|j| node(&format!("m{j}"), Mixer, 2)));
+        list.extend((0..mixers).map(|j| node(&format!("m{j}"), Mixer, 2)));
         if extra {
             list.push(node("s16", Mic, 2));
         }
         let mut session = new_session(list);
-        for j in 0..8 {
+        for j in 0..mixers {
             for i in 0..16 {
                 connect(&mut session, &format!("s{i}"), &format!("m{j}"));
             }

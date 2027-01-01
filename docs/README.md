@@ -41,6 +41,9 @@ Read 01–04 first, then the feature areas needed for a milestone. `MUST`/`shall
 
 ## Operational runbooks
 
+[Route size and performance](operations/route-size-performance.md) charts how
+audio, editor and save times grow with the number of tools on a route.
+
 The [database recovery guide](operations/database-recovery.md) explains desktop
 backups, explicit corruption restoration, preserved originals and access reset.
 

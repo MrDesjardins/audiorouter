@@ -1,6 +1,6 @@
 [package]
 name = "audiorouter-engine"
-version = "0.0.42"
+version = "0.0.43"
 edition.workspace = true
 license.workspace = true
 publish = false
@@ -19,4 +19,8 @@ symphonia = { version = "0.6.1", default-features = false, features = ["wav", "m
 
 [[bench]]
 name = "realtime"
+harness = false
+
+[[bench]]
+name = "graph_scale"
 harness = false

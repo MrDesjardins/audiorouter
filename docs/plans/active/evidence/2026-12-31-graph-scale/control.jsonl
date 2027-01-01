@@ -1,0 +1,10 @@
+{"layer":"control","nodes":32,"planP95Ms":7.38,"commitP95Ms":6.37,"setP95Ms":2.13,"getP95Ms":0.06,"statusP95Ms":0.03,"reloadMs":9.8,"responseBytes":14988,"requestBytes":12759,"databaseMiB":4.6}
+{"layer":"control","nodes":64,"planP95Ms":8.42,"commitP95Ms":9.31,"setP95Ms":5.21,"getP95Ms":0.11,"statusP95Ms":0.04,"reloadMs":18.5,"responseBytes":29964,"requestBytes":25687,"databaseMiB":5.6}
+{"layer":"control","nodes":128,"planP95Ms":11.71,"commitP95Ms":10.81,"setP95Ms":12.27,"getP95Ms":0.20,"statusP95Ms":0.04,"reloadMs":34.9,"responseBytes":60029,"requestBytes":51682,"databaseMiB":7.3}
+{"layer":"control","nodes":256,"planP95Ms":21.46,"commitP95Ms":19.33,"setP95Ms":23.10,"getP95Ms":0.46,"statusP95Ms":0.06,"reloadMs":67.3,"responseBytes":120446,"requestBytes":104034,"databaseMiB":10.6}
+{"layer":"control","nodes":384,"planP95Ms":28.12,"commitP95Ms":25.13,"setP95Ms":37.39,"getP95Ms":0.79,"statusP95Ms":0.07,"reloadMs":98.4,"responseBytes":180862,"requestBytes":156386,"databaseMiB":13.9}
+{"layer":"control","nodes":512,"planP95Ms":36.61,"commitP95Ms":31.89,"setP95Ms":48.15,"getP95Ms":0.97,"statusP95Ms":0.10,"reloadMs":139.8,"responseBytes":241278,"requestBytes":208738,"databaseMiB":17.0}
+{"layer":"control","nodes":768,"planP95Ms":50.93,"commitP95Ms":43.63,"setP95Ms":73.03,"getP95Ms":1.39,"statusP95Ms":0.06,"reloadMs":194.2,"responseBytes":362110,"requestBytes":313442,"databaseMiB":24.0}
+{"layer":"control","nodes":1024,"planP95Ms":65.65,"commitP95Ms":56.41,"setP95Ms":100.71,"getP95Ms":2.02,"statusP95Ms":0.09,"reloadMs":252.7,"responseBytes":483039,"requestBytes":418265,"databaseMiB":30.1}
+{"layer":"control","nodes":1536,"planP95Ms":108.68,"commitP95Ms":82.56,"setP95Ms":162.85,"getP95Ms":3.08,"statusP95Ms":0.11,"reloadMs":429.6,"responseBytes":726751,"requestBytes":630233,"databaseMiB":43.8}
+{"layer":"control","nodes":2048,"planP95Ms":144.90,"commitP95Ms":131.10,"setP95Ms":225.23,"getP95Ms":3.96,"statusP95Ms":0.14,"reloadMs":599.4,"responseBytes":970464,"requestBytes":842201,"databaseMiB":55.9}

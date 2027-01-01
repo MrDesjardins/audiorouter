@@ -36,6 +36,16 @@ execution records. Specifications and evidence stay at their stable paths.
 
 ## Current priorities
 
+### 0.0.43 app-only preview — 2026-12-31
+
+Owner asked for a version with the 256-tool limit. M08, NFR-04/06/07/08/12,
+DIST-02/05/08. Contents: the route size limit raised to 256 tools and 512
+connections ([decision and measurements](graph-limits-2026-12-31.md)). Same
+release steps as 0.0.42, plus a large route opened in the built app. Rollback:
+keep the 0.0.42 installer and a database backup; older versions refuse routes
+above 64 tools. The built app played a 256-tool route. Next: owner approval to
+open the pull request.
+
 ### 0.0.42 app-only preview — 2026-12-31
 
 Owner asked for the fixes found after 0.0.41 and a new version. UI-37,

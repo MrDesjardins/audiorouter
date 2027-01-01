@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
-pub const MAX_NODES_PER_SESSION: usize = 64;
-pub const MAX_EDGES_PER_SESSION: usize = 128;
+pub const MAX_NODES_PER_SESSION: usize = 256;
+pub const MAX_EDGES_PER_SESSION: usize = 512;
 pub const CURRENT_SESSION_SCHEMA_VERSION: u32 = 1;
-pub const MAX_NODES_GLOBAL: usize = 128;
-pub const MAX_EDGES_GLOBAL: usize = 256;
+pub const MAX_NODES_GLOBAL: usize = 2048;
+pub const MAX_EDGES_GLOBAL: usize = 4096;
 /// Maximum number of persisted/in-memory session records in one backend.
 /// This prevents empty sessions from bypassing the aggregate node/edge budget.
 pub const MAX_SESSIONS_GLOBAL: usize = 128;
@@ -5685,47 +5685,42 @@ mod tests {
 
     #[test]
     fn global_graph_rejects_empty_bus_ids_and_aggregate_budget_overflow() {
-        let mut first = session(
-            (0..MAX_NODES_PER_SESSION)
-                .map(|index| {
-                    node(
-                        &format!("first-{index}"),
-                        NodeKind::Gain,
-                        PortDirection::Input,
-                    )
-                })
-                .collect(),
-            vec![],
-        );
-        first.id = EntityId::new("first");
-        let mut second = session(
-            (0..MAX_NODES_PER_SESSION)
-                .map(|index| {
-                    node(
-                        &format!("second-{index}"),
-                        NodeKind::Gain,
-                        PortDirection::Input,
-                    )
-                })
-                .collect(),
-            vec![],
-        );
-        second.id = EntityId::new("second");
+        let full = |id: &str| {
+            let mut value = session(
+                (0..MAX_NODES_PER_SESSION)
+                    .map(|index| {
+                        node(
+                            &format!("{id}-{index}"),
+                            NodeKind::Gain,
+                            PortDirection::Input,
+                        )
+                    })
+                    .collect(),
+                vec![],
+            );
+            value.id = EntityId::new(id);
+            value
+        };
+        let mut sessions = vec![full("first"), full("second")];
+        for index in 2..MAX_NODES_GLOBAL / MAX_NODES_PER_SESSION {
+            sessions.push(full(&format!("full-{index}")));
+        }
         let mut third = session(
             vec![node("third", NodeKind::Gain, PortDirection::Input)],
             vec![],
         );
         third.id = EntityId::new("third");
+        sessions.push(third);
         let route = VirtualBusRoute {
             bus_id: EntityId::new(""),
             producer_session_id: EntityId::new("first"),
             consumer_session_id: EntityId::new("second"),
         };
-        let errors = validate_global_graph(&[first, second, third], &[route]).unwrap_err();
+        let errors = validate_global_graph(&sessions, &[route]).unwrap_err();
         assert!(errors.iter().any(|error| matches!(
             error,
-            ValidationError::LimitExceeded { path, requested: 129, maximum: MAX_NODES_GLOBAL }
-                if path == "global.nodes"
+            ValidationError::LimitExceeded { path, requested, maximum: MAX_NODES_GLOBAL }
+                if path == "global.nodes" && *requested == MAX_NODES_GLOBAL + 1
         )));
         assert!(errors.iter().any(|error| matches!(
             error,
@@ -5853,8 +5848,15 @@ mod tests {
             value
         };
         let mut store = GraphStore::default();
-        store.insert_session(make_session("one", 64)).unwrap();
-        store.insert_session(make_session("two", 64)).unwrap();
+        store
+            .insert_session(make_session("one", MAX_NODES_PER_SESSION))
+            .unwrap();
+        for index in 1..MAX_NODES_GLOBAL / MAX_NODES_PER_SESSION {
+            let id = format!("full-{index}");
+            store
+                .insert_session(make_session(&id, MAX_NODES_PER_SESSION))
+                .unwrap();
+        }
         let error = store.insert_session(make_session("three", 1)).unwrap_err();
         assert!(matches!(
             error,
@@ -5862,7 +5864,10 @@ mod tests {
                 if matches!(errors.as_slice(), [ValidationError::LimitExceeded { path, maximum: MAX_NODES_GLOBAL, .. }] if path == "global.nodes")
         ));
         store.insert_session(make_session("one", 1)).unwrap();
-        assert_eq!(store.sessions(10).len(), 2);
+        assert_eq!(
+            store.sessions(100).len(),
+            MAX_NODES_GLOBAL / MAX_NODES_PER_SESSION
+        );
     }
 
     #[test]
@@ -5909,8 +5914,15 @@ mod tests {
             value
         };
         let mut store = GraphStore::default();
-        store.insert_session(make_session("existing", 64)).unwrap();
-        store.insert_session(make_session("full", 64)).unwrap();
+        store
+            .insert_session(make_session("existing", MAX_NODES_PER_SESSION))
+            .unwrap();
+        for index in 1..MAX_NODES_GLOBAL / MAX_NODES_PER_SESSION {
+            let id = format!("full-{index}");
+            store
+                .insert_session(make_session(&id, MAX_NODES_PER_SESSION))
+                .unwrap();
+        }
         let error = store
             .restore_history(vec![make_session("restored", 1)])
             .unwrap_err();
@@ -5926,7 +5938,7 @@ mod tests {
                 .unwrap()
                 .nodes
                 .len(),
-            64
+            MAX_NODES_PER_SESSION
         );
     }
 

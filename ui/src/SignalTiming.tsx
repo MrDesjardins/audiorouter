@@ -34,7 +34,7 @@ export function signalTimingRoutes(session: Session, telemetry: DiagnosticsSnaps
   const incoming = (nodeId: string) => session.edges.filter((edge) => edge.enabled && edge.destinationNode === nodeId);
   const delay = (node: Node) => (!node.enabled || node.bypass ? null : (timing.get(node.id)?.delayMs ?? null));
   const upstream = (node: Node, seen: Set<string>): { steps: Node[]; total: number } => {
-    if (seen.has(node.id) || seen.size > 64) return { steps: [node], total: delay(node) ?? 0 };
+    if (seen.has(node.id) || seen.size > 256) return { steps: [node], total: delay(node) ?? 0 };
     const next = new Set(seen).add(node.id);
     let best: { steps: Node[]; total: number } | null = null;
     for (const edge of incoming(node.id)) {

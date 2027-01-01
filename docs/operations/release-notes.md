@@ -1,5 +1,20 @@
 # AudioRouter release notes
 
+## 0.0.43 — unsigned experimental preview
+
+- **Bigger routes.** A route can now have 256 tools and 512 connections (it was
+  64 and 128), and your saved routes 2048 tools between them (it was 128). Audio
+  still has to keep up: 64 heavy tools such as noise removal and pitch can be
+  too much even for a fast PC. Clicking in the editor gets slower as a route
+  grows, from under a tenth of a second at 64 tools to a quarter of a second or
+  more at 256.
+- A route with more than 64 tools will not open in an older AudioRouter. Keep a
+  database backup if you may need to go back.
+- **Installing or rolling back:** This Windows x64 per-user MSI requires
+  WebView2 Evergreen and includes no AudioRouter virtual cable driver. Quit
+  AudioRouter before installing manually. Back up your database and recordings
+  and keep the 0.0.42 installer in case you need to revert.
+
 ## 0.0.42 — unsigned experimental preview
 
 - **File pickers are translated.** The "Choose File" button and "No file

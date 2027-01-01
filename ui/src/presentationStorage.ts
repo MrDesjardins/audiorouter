@@ -1,4 +1,4 @@
-/** Far above 64 nodes/128 edges/64 groups, but bounded before JSON parsing. */
+/** Far above 256 nodes/512 edges/64 groups, but bounded before JSON parsing. */
 export const MAX_PRESENTATION_JSON_CHARS = 1_048_576;
 export function optionalLocalStorage(): Storage | null {
   try {
