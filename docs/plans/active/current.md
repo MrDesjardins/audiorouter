@@ -50,10 +50,14 @@ backend (one in-app update test timed out in the 4.5-minute audit run and passed
 with its file alone, 19/19). `file-field.pw.ts` clicks the drawn button and
 checks the fit in six languages. The picker was viewed in dark, light and high
 contrast in English, in the narrow Properties panel in Russian and French, and
-matches the native control there, so no guide video changes. Not run locally:
-any Cargo build or test (the owner's app was running) and the real-backend
-Playwright specs, which CI runs. Release steps and rollback as for 0.0.41,
-keeping the 0.0.41 installer. Next: owner approval to open the PR.
+matches the native control there, so no guide video changes.
+
+**Released 2026-12-31** as a prerelease from tag `v0.0.42` (`dd772b240`, #279):
+CI green, fresh-install test and packaged-app smoke passed on the built exe. The
+MSI was not installed and the in-app update was not run. Record and rollback:
+[release evidence](evidence/2026-12-31-release-0.0.42.md). Next: owner tries the
+update from 0.0.41; update the ESLint packages for the moderate dev-only
+advisories.
 
 ### 0.0.41 app-only preview — 2026-12-31
 
