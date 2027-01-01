@@ -10,12 +10,12 @@ been released. The charts show what that change would and would not give.
 
 - **Audio depends on the tools, not only on their number.** With typical tools,
   the worst layout stayed within the 50 % safety target up to 192 tools, used
-  73 % of the time available at 256, and ran out of time (audio breaks up) at
-  about 384.
+  73 % of the time available at 256, and ran over it at about 384, where some
+  audio blocks finish late and dropouts are possible.
 - **Heavy tools run out much sooner, even within today's limit.** 32 noise
   removal and pitch tools stayed within target. With 64, one long chain needed
-  199 % of the time available, so it would break up; other layouts used 82 % or
-  more.
+  199 % of the time available for its slowest blocks, so dropouts are possible;
+  other layouts used 82 % or more.
 - **The editor is the slowest part.** At the 95th percentile, clicking a card
   took 63–95 ms at 64 tools and 247–410 ms at 256, against a 50 ms target.
 - **Saving an edit is not a problem.** It stayed under 50 ms up to 512 tools,
@@ -25,8 +25,10 @@ been released. The charts show what that change would and would not give.
 
 ![Audio processing time by route size](../plans/active/evidence/2026-12-31-graph-scale/audio.svg)
 
-Share of one 2.67 ms audio block needed to process it (99.9th percentile),
-shown as best layout to worst layout. Target: 50 % or less.
+Share of one 2.67 ms audio block needed to process it, shown as best layout to
+worst layout. Target: 50 % or less. The figure is the 99.9th percentile: 999 of
+every 1,000 blocks were processed at least this fast. Above 100 % the slowest
+blocks finish late, so dropouts are possible.
 
 | Tools | Light tools | Typical tools | Heavy tools |
 | --- | --- | --- | --- |
@@ -99,8 +101,9 @@ measures, so this does not show whether the app meets it.
 - **Editor:** one run, a production build of the interface in a desktop browser,
   with Gain and Mixer cards.
 - **Saving:** one run of the backend with a real database.
-- **Not measured:** the packaged app on a large route, a slower PC, or editing
-  while a large route plays.
+- **Not measured:** playback dropouts (only processing time was timed), the
+  packaged app on a large route, a slower PC, or editing while a large route
+  plays.
 
 Other limits stay as they are whatever the tool limit: 8 inputs and 8 outputs
 per route, 8 inputs per Mixer, 16 tools on a Mixer input, 2 running routes,

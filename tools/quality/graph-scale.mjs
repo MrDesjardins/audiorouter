@@ -7,8 +7,10 @@
 //
 // The sweeps stop at the product limits. To see beyond them, raise the
 // constants in crates/domain/src/lib.rs for the run and restore them after.
+// The data folder's measurement.json records when and where it was measured.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,6 +36,10 @@ if (!chartOnly) {
   mkdirSync(folder, { recursive: true });
   for (const file of ["engine", "control", "editor"])
     writeFileSync(path.join(folder, `${file}.jsonl`), "");
+  writeFileSync(
+    path.join(folder, "measurement.json"),
+    `${JSON.stringify({ date: new Date().toLocaleDateString("en-CA"), machine: `${os.cpus()[0].model.trim()}, ${os.version()}` }, null, 2)}\n`,
+  );
   sweep("engine", "cargo", ["bench", "--locked", "-p", "audiorouter-engine", "--bench", "graph_scale"]);
   sweep("control", "cargo", [
     "test", "--release", "--locked", "-p", "audiorouter-control", "--lib", "graph_scale",
@@ -58,6 +64,11 @@ const rows = readdirSync(folder)
       .filter(Boolean)
       .map((line) => ({ ...JSON.parse(line), file })),
   );
+const measurement = JSON.parse(readFileSync(path.join(folder, "measurement.json"), "utf8"));
+const runs = (layer) => {
+  const count = new Set(rows.filter((row) => row.layer === layer).map((row) => row.file)).size;
+  return count === 1 ? "one run" : `${count} runs`;
+};
 const SIZES = [32, 64, 128, 192, 256, 384, 512];
 const SHAPES = ["chain", "paths", "mixers", "dense"];
 // Route shapes land a few tools either side of a size.
@@ -104,7 +115,7 @@ const panels = [
   {
     file: "audio",
     title: "Audio processing time, worst route layout",
-    subtitle: "p99.9 as % of one 2.67 ms block. Above 100 % the block is late and the sound breaks up.",
+    subtitle: "p99.9 as % of one 2.67 ms block. Above 100 % some blocks finish late, so dropouts are possible.",
     unit: " %",
     target: 50,
     series: [
@@ -185,7 +196,7 @@ function draw(panel) {
   out.push(text(x(330), y(panel.target) - 5, `target ${panel.target}${panel.unit}`, muted));
   if (panel.unit === " %" && max >= 100) {
     out.push(line(L, y(100), W - R, y(100), 'stroke="#ec4647" stroke-width="1.5"'));
-    out.push(text(x(96), y(100) - 5, "100 %: audio breaks up", muted));
+    out.push(text(x(96), y(100) - 5, "100 %: late blocks, dropouts possible", muted));
   }
   const ends = [];
   panel.series.forEach((s, i) => {
@@ -266,12 +277,13 @@ ${panels.map((panel) => `${draw(panel)}\n${table(panel.series)}`).join("\n")}
 ${table(memory)}
 <h2>How this was measured</h2>
 <ul>
-<li>One PC, faster than most: Intel Core Ultra 9 285K, Windows 11, release builds. Measured 2026-12-31.</li>
-<li>Audio: three runs. Each point is the worst of four layouts (one long chain, 8 parallel paths, 8 inputs into Mixers, about 2 connections per tool); the tables give the best to worst layout. 4,000 blocks of 128 frames at 48 kHz per case, on one thread.</li>
+<li>One PC: ${escapeXml(measurement.machine)}, release builds. Measured ${measurement.date}. A slower PC will do worse.</li>
+<li>p99.9 means 999 of every 1,000 audio blocks were processed at least this fast.</li>
+<li>Audio: ${runs("engine")}. Each point is the worst of four layouts (one long chain, 8 parallel paths, 8 inputs into Mixers, about 2 connections per tool); the tables give the best to worst layout. 4,000 blocks of 128 frames at 48 kHz per case, on one thread.</li>
 <li>Light tools: Gain, Volume, Meter. Typical: Gain, Parametric EQ, Compressor, Meter, Gate, Delay, Limiter, Bass &amp; Treble. Heavy: Speech Denoise, Denoise, Spectral Gate, Pitch, Fun Voice Changer, Graphic EQ.</li>
 <li>A series stops at the size where it misses the whole block, so larger sizes are empty and values above 100 % rest on fewer cases.</li>
-<li>Editor: one run, production UI build in a desktop browser with Gain and Mixer cards. Backend: one run.</li>
-<li>Not measured: the packaged app on a large route, a slower PC, editing while a large route plays.</li>
+<li>Editor: ${runs("editor")}, production UI build in a desktop browser with Gain and Mixer cards. Backend: ${runs("control")}.</li>
+<li>Not measured: playback dropouts (only processing time was timed), the packaged app on a large route, a slower PC, editing while a large route plays.</li>
 </ul>
 `;
 for (const panel of panels) writeFileSync(path.join(folder, `${panel.file}.svg`), `${draw(panel)}\n`);

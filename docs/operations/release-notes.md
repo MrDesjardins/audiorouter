@@ -4,9 +4,10 @@
 
 - **Bigger routes.** A route can now have 256 tools and 512 connections (it was
   64 and 128), and your saved routes 2048 tools between them (it was 128). Audio
-  still has to keep up: heavy tools such as noise removal and pitch reach the
-  limit of a fast PC well before 64, and clicks in the editor get slower above
-  about 128 tools.
+  still has to keep up: 64 heavy tools such as noise removal and pitch can be
+  too much even for a fast PC. Clicking in the editor gets slower as a route
+  grows, from under a tenth of a second at 64 tools to a quarter of a second or
+  more at 256.
 - A route with more than 64 tools will not open in an older AudioRouter. Keep a
   database backup if you may need to go back.
 
