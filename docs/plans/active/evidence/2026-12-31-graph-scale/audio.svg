@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" font-family="system-ui, Segoe UI, sans-serif" role="img" aria-label="Audio processing time, worst route layout">
+<rect width="760" height="390" fill="#ffffff"/>
+<text x="12.0" y="24.0" fill="#191919" font-size="16" font-weight="600">Audio processing time, worst route layout</text>
+<text x="12.0" y="44.0" fill="#666666" font-size="12">p99.9 as % of one 2.67 ms block. Above 100 % the block is late and the sound breaks up.</text>
+<line x1="12.0" y1="66.0" x2="28.0" y2="66.0" stroke="#257de0" stroke-width="3"/>
+<text x="34.0" y="70.0" fill="#191919" font-size="12">Light tools</text>
+<line x1="126.4" y1="66.0" x2="142.4" y2="66.0" stroke="#f47230" stroke-width="3"/>
+<text x="148.4" y="70.0" fill="#191919" font-size="12">Typical tools</text>
+<line x1="253.6" y1="66.0" x2="269.6" y2="66.0" stroke="#00b894" stroke-width="3"/>
+<text x="275.6" y="70.0" fill="#191919" font-size="12">Heavy tools (denoise, pitch)</text>
+<line x1="48.0" y1="346.0" x2="700.0" y2="346.0" stroke="#e6e6e6"/>
+<text x="42.0" y="350.0" fill="#666666" font-size="12" text-anchor="end">0</text>
+<line x1="48.0" y1="285.5" x2="700.0" y2="285.5" stroke="#e6e6e6"/>
+<text x="42.0" y="289.5" fill="#666666" font-size="12" text-anchor="end">50</text>
+<line x1="48.0" y1="225.0" x2="700.0" y2="225.0" stroke="#e6e6e6"/>
+<text x="42.0" y="229.0" fill="#666666" font-size="12" text-anchor="end">100</text>
+<line x1="48.0" y1="164.5" x2="700.0" y2="164.5" stroke="#e6e6e6"/>
+<text x="42.0" y="168.5" fill="#666666" font-size="12" text-anchor="end">150</text>
+<line x1="48.0" y1="104.0" x2="700.0" y2="104.0" stroke="#e6e6e6"/>
+<text x="42.0" y="108.0" fill="#666666" font-size="12" text-anchor="end">200</text>
+<text x="88.8" y="362.0" fill="#666666" font-size="12" text-anchor="middle">32</text>
+<text x="129.5" y="362.0" fill="#666666" font-size="12" text-anchor="middle">64</text>
+<text x="211.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">128</text>
+<text x="292.5" y="362.0" fill="#666666" font-size="12" text-anchor="middle">192</text>
+<text x="374.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">256</text>
+<text x="537.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">384</text>
+<text x="700.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">512</text>
+<text x="374.0" y="382.0" fill="#666666" font-size="12" text-anchor="middle">tools on the route</text>
+<line x1="129.5" y1="100.0" x2="129.5" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
+<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">released limit: 64</text>
+<line x1="374.0" y1="100.0" x2="374.0" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
+<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">proposed: 256</text>
+<line x1="48.0" y1="285.5" x2="700.0" y2="285.5" stroke="#191919" stroke-dasharray="6 4"/>
+<text x="468.2" y="280.5" fill="#666666" font-size="12">target 50 %</text>
+<line x1="48.0" y1="225.0" x2="700.0" y2="225.0" stroke="#ec4647" stroke-width="1.5"/>
+<text x="170.3" y="220.0" fill="#666666" font-size="12">100 %: audio breaks up</text>
+<polyline fill="none" stroke="#257de0" stroke-width="2" points="88.8,341.2 129.5,335.1 211.0,325.4 292.5,320.6 374.0,313.3 537.0,292.8 700.0,263.7"/>
+<circle cx="88.8" cy="341.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 32 tools: 4 %</title></circle>
+<circle cx="129.5" cy="335.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 64 tools: 9 %</title></circle>
+<circle cx="211.0" cy="325.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 128 tools: 17 %</title></circle>
+<circle cx="292.5" cy="320.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 192 tools: 21 %</title></circle>
+<circle cx="374.0" cy="313.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 256 tools: 27 %</title></circle>
+<circle cx="537.0" cy="292.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 384 tools: 44 %</title></circle>
+<circle cx="700.0" cy="263.7" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Light tools, 512 tools: 68 %</title></circle>
+<polyline fill="none" stroke="#f47230" stroke-width="2" points="88.8,333.9 129.5,325.4 211.0,308.5 292.5,286.7 374.0,257.7 537.0,222.6 700.0,189.9"/>
+<circle cx="88.8" cy="333.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 32 tools: 10 %</title></circle>
+<circle cx="129.5" cy="325.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 64 tools: 17 %</title></circle>
+<circle cx="211.0" cy="308.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 128 tools: 31 %</title></circle>
+<circle cx="292.5" cy="286.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 192 tools: 49 %</title></circle>
+<circle cx="374.0" cy="257.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 256 tools: 73 %</title></circle>
+<circle cx="537.0" cy="222.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 384 tools: 102 %</title></circle>
+<circle cx="700.0" cy="189.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Typical tools, 512 tools: 129 %</title></circle>
+<polyline fill="none" stroke="#00b894" stroke-width="2" points="88.8,295.2 129.5,105.2"/>
+<circle cx="88.8" cy="295.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Heavy tools (denoise, pitch), 32 tools: 42 %</title></circle>
+<circle cx="129.5" cy="105.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Heavy tools (denoise, pitch), 64 tools: 199 %</title></circle>
+<text x="708.0" y="267.7" fill="#191919" font-size="12">68 %</text>
+<text x="708.0" y="193.9" fill="#191919" font-size="12">129 %</text>
+<text x="137.5" y="109.2" fill="#191919" font-size="12">199 %</text>
+</svg>

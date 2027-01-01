@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" font-family="system-ui, Segoe UI, sans-serif" role="img" aria-label="Backend: saving an edit">
+<rect width="760" height="390" fill="#ffffff"/>
+<text x="12.0" y="24.0" fill="#191919" font-size="16" font-weight="600">Backend: saving an edit</text>
+<text x="12.0" y="44.0" fill="#666666" font-size="12">95th percentile, milliseconds. Lower is better.</text>
+<line x1="12.0" y1="66.0" x2="28.0" y2="66.0" stroke="#257de0" stroke-width="3"/>
+<text x="34.0" y="70.0" fill="#191919" font-size="12">Check the change</text>
+<line x1="158.4" y1="66.0" x2="174.4" y2="66.0" stroke="#f47230" stroke-width="3"/>
+<text x="180.4" y="70.0" fill="#191919" font-size="12">Save it</text>
+<line x1="247.2" y1="66.0" x2="263.2" y2="66.0" stroke="#00b894" stroke-width="3"/>
+<text x="269.2" y="70.0" fill="#191919" font-size="12">Change one setting</text>
+<line x1="48.0" y1="346.0" x2="700.0" y2="346.0" stroke="#e6e6e6"/>
+<text x="42.0" y="350.0" fill="#666666" font-size="12" text-anchor="end">0</text>
+<line x1="48.0" y1="285.5" x2="700.0" y2="285.5" stroke="#e6e6e6"/>
+<text x="42.0" y="289.5" fill="#666666" font-size="12" text-anchor="end">75</text>
+<line x1="48.0" y1="225.0" x2="700.0" y2="225.0" stroke="#e6e6e6"/>
+<text x="42.0" y="229.0" fill="#666666" font-size="12" text-anchor="end">150</text>
+<line x1="48.0" y1="164.5" x2="700.0" y2="164.5" stroke="#e6e6e6"/>
+<text x="42.0" y="168.5" fill="#666666" font-size="12" text-anchor="end">225</text>
+<line x1="48.0" y1="104.0" x2="700.0" y2="104.0" stroke="#e6e6e6"/>
+<text x="42.0" y="108.0" fill="#666666" font-size="12" text-anchor="end">300</text>
+<text x="88.8" y="362.0" fill="#666666" font-size="12" text-anchor="middle">32</text>
+<text x="129.5" y="362.0" fill="#666666" font-size="12" text-anchor="middle">64</text>
+<text x="211.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">128</text>
+<text x="292.5" y="362.0" fill="#666666" font-size="12" text-anchor="middle">192</text>
+<text x="374.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">256</text>
+<text x="537.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">384</text>
+<text x="700.0" y="362.0" fill="#666666" font-size="12" text-anchor="middle">512</text>
+<text x="374.0" y="382.0" fill="#666666" font-size="12" text-anchor="middle">tools on the route</text>
+<line x1="129.5" y1="100.0" x2="129.5" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
+<text x="129.5" y="94.0" fill="#666666" font-size="12" text-anchor="middle">released limit: 64</text>
+<line x1="374.0" y1="100.0" x2="374.0" y2="346.0" stroke="#999999" stroke-dasharray="2 4"/>
+<text x="374.0" y="94.0" fill="#666666" font-size="12" text-anchor="middle">proposed: 256</text>
+<line x1="48.0" y1="184.7" x2="700.0" y2="184.7" stroke="#191919" stroke-dasharray="6 4"/>
+<text x="468.2" y="179.7" fill="#666666" font-size="12">target 200 ms</text>
+<polyline fill="none" stroke="#257de0" stroke-width="2" points="88.8,340.4 129.5,339.5 211.0,336.3 374.0,329.1 537.0,323.4 700.0,316.2"/>
+<circle cx="88.8" cy="340.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Check the change, 32 tools: 7 ms</title></circle>
+<circle cx="129.5" cy="339.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Check the change, 64 tools: 8 ms</title></circle>
+<circle cx="211.0" cy="336.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Check the change, 128 tools: 12 ms</title></circle>
+<circle cx="374.0" cy="329.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Check the change, 256 tools: 21 ms</title></circle>
+<circle cx="537.0" cy="323.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Check the change, 384 tools: 28 ms</title></circle>
+<circle cx="700.0" cy="316.2" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Check the change, 512 tools: 37 ms</title></circle>
+<polyline fill="none" stroke="#f47230" stroke-width="2" points="88.8,341.2 129.5,338.7 211.0,337.1 374.0,330.7 537.0,325.8 700.0,320.2"/>
+<circle cx="88.8" cy="341.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Save it, 32 tools: 6 ms</title></circle>
+<circle cx="129.5" cy="338.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Save it, 64 tools: 9 ms</title></circle>
+<circle cx="211.0" cy="337.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Save it, 128 tools: 11 ms</title></circle>
+<circle cx="374.0" cy="330.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Save it, 256 tools: 19 ms</title></circle>
+<circle cx="537.0" cy="325.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Save it, 384 tools: 25 ms</title></circle>
+<circle cx="700.0" cy="320.2" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>Save it, 512 tools: 32 ms</title></circle>
+<polyline fill="none" stroke="#00b894" stroke-width="2" points="88.8,344.4 129.5,342.0 211.0,336.3 374.0,327.4 537.0,316.2 700.0,307.3"/>
+<circle cx="88.8" cy="344.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Change one setting, 32 tools: 2 ms</title></circle>
+<circle cx="129.5" cy="342.0" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Change one setting, 64 tools: 5 ms</title></circle>
+<circle cx="211.0" cy="336.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Change one setting, 128 tools: 12 ms</title></circle>
+<circle cx="374.0" cy="327.4" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Change one setting, 256 tools: 23 ms</title></circle>
+<circle cx="537.0" cy="316.2" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Change one setting, 384 tools: 37 ms</title></circle>
+<circle cx="700.0" cy="307.3" r="4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>Change one setting, 512 tools: 48 ms</title></circle>
+<text x="708.0" y="324.2" fill="#191919" font-size="12">32 ms</text>
+<text x="708.0" y="311.2" fill="#191919" font-size="12">37 ms</text>
+<text x="708.0" y="298.2" fill="#191919" font-size="12">48 ms</text>
+</svg>

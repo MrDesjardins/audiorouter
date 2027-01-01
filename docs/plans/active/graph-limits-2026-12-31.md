@@ -28,21 +28,28 @@ Owner direction: raise until performance degrades significantly. The margin
 rule above (a quarter of each budget) was dropped after seeing the data:
 today's 64 typical tools already failed it.
 
-Results on a Core Ultra 9 285K ([raw data and chart](evidence/2026-12-31-graph-scale/chart.html)):
+Results on a Core Ultra 9 285K ([charts and tables](../../operations/route-size-performance.md),
+[raw data](evidence/2026-12-31-graph-scale/chart.html)). Audio is the worst of
+four route layouts; the editor and save times are p95:
 
 | Tools | 64 | 128 | 192 | 256 | 384 | 512 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Audio p99.9, typical tools (% of block) | 14 | 28 | 45 | 66 | 100 | 121 |
-| Audio p99.9, heavy tools | 84 | — | — | — | — | — |
-| Editor click to repaint, 1 connection/tool (ms) | 48 | 94 | 144 | 213 | 414 | 555 |
-| Editor click to repaint, 2 connections/tool (ms) | 67 | 147 | 229 | 373 | 780 | — |
+| Audio p99.9, typical tools (% of block) | 17 | 31 | 49 | 73 | 102 | 129 |
+| Audio p99.9, heavy tools (% of block) | 199 | — | — | — | — | — |
+| Editor click to repaint, 1 connection/tool (ms) | 63 | 154 | 177 | 247 | 496 | 644 |
+| Editor click to repaint, 2 connections/tool (ms) | 95 | 170 | 270 | 410 | 853 | — |
 | Save an edit, p95 (ms) | 9 | 11 | — | 19 | 25 | 32 |
 
 At 256 the targets are **not** all met: typical tools pass NFR-04 only to about
-192, and the click measure passes NFR-08's 50 ms only to about 64. 256 is the
-largest size where typical audio still finished inside its block and a click
-stayed near a quarter of a second for an ordinary route. Heavy tools exceed the
-audio target well below any count, so the count cannot protect audio.
+192, and the editor misses NFR-08's 50 ms already at 64, today's limit. Editor
+memory in the harness was also above NFR-06's 400 MiB figure at every size (a
+different measure from the app's working set). 256 is the largest size measured
+where typical audio still finished inside its block in every layout and a click
+stayed near a quarter of a second for an ordinary route. Heavy tools can exceed
+the block at 64, so the count cannot protect audio.
+
+(Corrected 2026-12-31: an earlier version blended the route layouts and used the
+editor median, which made both look better.)
 
 Found and changed: the dispatcher's 8192-value request budget (would refuse
 edits near 270 tools) is 65,536; signal timing stopped at 64 steps.
