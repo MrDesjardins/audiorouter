@@ -9,6 +9,7 @@ import { uiIdempotencyKey } from "./idempotency";
 import { PanelMessage } from "./PanelMessage";
 import { BooleanField } from "./BooleanField";
 import { useMessages } from "./i18n/useMessages";
+import { FileField } from "./FileField";
 
 export function AudioFileNodeEditor(props: Parameters<typeof AudioFileNodeEditorContent>[0]) {
   return <AudioFileNodeEditorContent key={JSON.stringify([props.sessionId, props.node.id])} {...props} />;
@@ -189,8 +190,8 @@ function AudioFileNodeEditorContent({
       </div>
       <label>
         {tr("g2.afChooseFile")}
-        <input
-          type="file"
+        <FileField
+          aria-label={tr("g2.afChooseFile")}
           accept="audio/wav,audio/mpeg,.wav,.mp3"
           disabled={disabled || busy || takeState !== "idle"}
           onChange={(event) => {

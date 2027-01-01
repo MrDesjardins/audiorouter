@@ -830,7 +830,9 @@
       "loading": "正在加载…",
       "saving": "正在保存设置…",
       "availableInDesktop": "请在 AudioRouter 桌面应用中使用此功能。",
-      "checkAgain": "重新检查"
+      "checkAgain": "重新检查",
+      "chooseFile": "选择文件",
+      "noFileChosen": "未选择文件"
     },
     "topbar": {
       "donation": "捐助",

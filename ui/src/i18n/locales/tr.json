@@ -837,7 +837,9 @@
       "loading": "Yükleniyor…",
       "saving": "Ayar kaydediliyor…",
       "availableInDesktop": "AudioRouter masaüstü uygulamasında kullanılabilir.",
-      "checkAgain": "Tekrar kontrol et"
+      "checkAgain": "Tekrar kontrol et",
+      "chooseFile": "Dosya seç",
+      "noFileChosen": "Dosya seçilmedi"
     },
     "topbar": {
       "donation": "Bağış yap",

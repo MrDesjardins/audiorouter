@@ -851,7 +851,9 @@
       "loading": "Загрузка…",
       "saving": "Сохранение параметра…",
       "availableInDesktop": "Доступно в настольном приложении AudioRouter.",
-      "checkAgain": "Проверить снова"
+      "checkAgain": "Проверить снова",
+      "chooseFile": "Выбрать файл",
+      "noFileChosen": "Файл не выбран"
     },
     "topbar": {
       "donation": "Пожертвовать",

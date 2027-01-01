@@ -851,7 +851,9 @@
       "loading": "Wczytywanie…",
       "saving": "Zapisywanie ustawienia…",
       "availableInDesktop": "Dostępne w aplikacji desktopowej AudioRouter.",
-      "checkAgain": "Sprawdź ponownie"
+      "checkAgain": "Sprawdź ponownie",
+      "chooseFile": "Wybierz plik",
+      "noFileChosen": "Nie wybrano pliku"
     },
     "topbar": {
       "donation": "Przekaż darowiznę",

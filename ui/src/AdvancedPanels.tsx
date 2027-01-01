@@ -15,6 +15,7 @@ import {
 } from "./processorCatalog";
 import { PanelMessage } from "./PanelMessage";
 import { EqResponsePreview } from "./NodeEditors";
+import { FileField } from "./FileField";
 
 export function RecoveryCheckpointPanel({ backend }: { backend: UiBackend }) {
   const tr = useMessages();
@@ -747,9 +748,8 @@ export function SessionTransferPanel({
         </button>
         <label className="file-picker">
           {tr("g3Adv.importSession")}
-          <input
+          <FileField
             aria-label={tr("g3Adv.importAria")}
-            type="file"
             accept=".json,.audiorouter.json,application/json"
             onChange={(event) => void inspectImport(event)}
             disabled={!backend.connected || busy}

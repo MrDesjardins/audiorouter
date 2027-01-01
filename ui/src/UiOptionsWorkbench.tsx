@@ -24,6 +24,7 @@ import { TextField } from "./TextField";
 import { ThemeColorPicker } from "./ThemeColorPicker";
 import { ThemePreview } from "./ThemePreview";
 import { themeContrastWarnings } from "./themeContrast";
+import { FileField } from "./FileField";
 import { supportedLocales } from "./i18n";
 import { useMessages } from "./i18n/useMessages";
 import { languageLowerCase } from "./searchText";
@@ -246,8 +247,7 @@ export function UiOptionsWorkbench({
         </button>
         <label>
           {tr("g1.themeImportFile")}
-          <input
-            type="file"
+          <FileField
             accept=".json,application/json"
             aria-label={tr("g1.themeImportFile")}
             onChange={(event) => {

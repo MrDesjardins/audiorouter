@@ -844,7 +844,9 @@
       "loading": "Chargement…",
       "saving": "Enregistrement du réglage…",
       "availableInDesktop": "Disponible dans l’application de bureau AudioRouter.",
-      "checkAgain": "Vérifier à nouveau"
+      "checkAgain": "Vérifier à nouveau",
+      "chooseFile": "Choisir un fichier",
+      "noFileChosen": "Aucun fichier choisi"
     },
     "topbar": {
       "donation": "Faire un don",

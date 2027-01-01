@@ -797,7 +797,7 @@
           "increase": "",
           "decrease": "",
           "example": "Use Generate, then privately copy the resulting key to the other node.",
-          "caution": "Pairing does not encrypt audio. Use a trusted local network. Never include a real pairing key in examples or diagnostics.",
+          "caution": "Without a pairing key, audio travels unencrypted and anyone on the network can listen to it or fake it. Set the same key on both computers to encrypt and authenticate it. Use a trusted local network, and never include a real pairing key in examples or diagnostics.",
           "constraints": "Blank or 16–128 printable ASCII characters, no leading/trailing spaces."
         }
       ],
@@ -896,7 +896,7 @@
           "increase": "",
           "decrease": "",
           "example": "Use Generate, then privately copy the resulting key to the other node.",
-          "caution": "Pairing does not encrypt audio. Use a trusted local network. Never include a real pairing key in examples or diagnostics.",
+          "caution": "Without a pairing key, audio travels unencrypted and anyone on the network can listen to it or fake it. Set the same key on both computers to encrypt and authenticate it. Use a trusted local network, and never include a real pairing key in examples or diagnostics.",
           "constraints": "Blank or 16–128 printable ASCII characters, no leading/trailing spaces."
         }
       ],

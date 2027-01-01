@@ -464,7 +464,7 @@
           "label": "Eşleştirme anahtarı",
           "meaning": "Paketlerin kimliğini doğrulamak için iki düğümde aynı üretilmiş anahtarı kullanın. Boş bırakılırsa eşleştirme yapılmaz; yalnızca yazdırılabilir ASCII, baş ve sonda boşluk olmadan.",
           "example": "Oluştur’u kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
-          "caution": "Eşleştirme sesi şifrelemez. Güvendiğiniz bir yerel ağ kullanın. Örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
+          "caution": "Eşleştirme anahtarı yoksa ses şifrelenmeden iletilir ve ağdaki herkes onu dinleyebilir veya taklit edebilir. Sesi şifrelemek ve kimliğini doğrulamak için iki bilgisayarda aynı anahtarı kullanın. Güvendiğiniz bir yerel ağ kullanın ve örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
         }
       },
       "recipes": [
@@ -521,7 +521,7 @@
           "label": "Eşleştirme anahtarı",
           "meaning": "Paketlerin kimliğini doğrulamak için iki düğümde aynı üretilmiş anahtarı kullanın. Boş bırakılırsa eşleştirme yapılmaz; yalnızca yazdırılabilir ASCII, baş ve sonda boşluk olmadan.",
           "example": "Oluştur’u kullanın, sonra oluşan anahtarı diğer düğüme özel olarak kopyalayın.",
-          "caution": "Eşleştirme sesi şifrelemez. Güvendiğiniz bir yerel ağ kullanın. Örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
+          "caution": "Eşleştirme anahtarı yoksa ses şifrelenmeden iletilir ve ağdaki herkes onu dinleyebilir veya taklit edebilir. Sesi şifrelemek ve kimliğini doğrulamak için iki bilgisayarda aynı anahtarı kullanın. Güvendiğiniz bir yerel ağ kullanın ve örneklere veya tanılama bilgilerine asla gerçek bir eşleştirme anahtarı koymayın."
         }
       },
       "recipes": [
